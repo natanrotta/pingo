@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { recordChatActivity } from "@core/database/chat-activity";
+import { linkChatContact } from "@core/database/chat-contact";
 import { injectable } from "tsyringe";
 import type { StoredContent } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { saveMessageReaction } from "@core/database/save-message-reaction";
 import { Prisma } from "@generated/prisma/client";
@@ -48,7 +50,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     message: InstagramMessage,
   ): Promise<{ outcome: InboxOutcome; chatId: string; needsProfile: boolean }> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const chat = await resolvePersonChat(tx, target, message.peer);
         const outcome = message.isDeleted
           ? await this.delete(tx, target.deviceId, chat.id, message)
@@ -67,7 +69,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     edit: { peer: string; mid: string; text: string | null; occurredAt: Date },
   ): Promise<InboxOutcome> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const chatId = await lockPersonChat(tx, deviceId, edit.peer);
         if (!chatId) return "unknown";
         const [edited] = await tx.$queryRaw<
@@ -109,7 +111,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<InboxOutcome> {
     const { accountId, deviceId } = target;
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const chatId = await lockPersonChat(tx, deviceId, reaction.peer);
         if (!chatId) return "unknown";
         // As before it stopped being a message: the chat moves up, but the
@@ -156,7 +158,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
       (before) => before !== "PENDING" && before !== "SENDING",
     );
     try {
-      return await prisma.$transaction(async (tx): Promise<InboxOutcome> => {
+      return await inTransaction(async (tx): Promise<InboxOutcome> => {
         const chatId = await lockPersonChat(tx, deviceId, receipt.peer);
         if (!chatId) return "done";
         // The newest of what it names: everything sent before it is covered too.
@@ -188,11 +190,11 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     profile: { name: string | null; username: string | null },
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         if (profile.username !== null) {
           await adoptUsernameChat(tx, deviceId, chatId, profile.username);
         }
-        await tx.chat.updateMany({
+        const { count } = await tx.chat.updateMany({
           where: { id: chatId, device_id: deviceId, type: "INSTAGRAM" },
           data: {
             ...(profile.name === null ? {} : { name: profile.name }),
@@ -201,6 +203,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
               : { username: profile.username }),
           },
         });
+        if (count > 0) await linkChatContact(tx, chatId);
       });
     } catch (error) {
       throw mapPrismaError(error);
@@ -209,7 +212,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
 
   async markRead(deviceId: string, chatId: string, now: Date): Promise<number> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // The trigger changes the chat for each message: first the chat.
         await tx.$executeRaw`SELECT 1 FROM chat
           WHERE id = ${chatId} AND device_id = ${deviceId} FOR UPDATE`;

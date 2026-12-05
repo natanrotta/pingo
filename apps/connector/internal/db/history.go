@@ -42,9 +42,15 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 			}
 		}
 		// fromMe: the chat's last inbound time is the seed's business.
-		stored, err := upsertChat(ctx, tx, deviceID, chat, newest, true)
+		stored, err := upsertChatRow(ctx, tx, deviceID, chat, newest, true)
 		if err != nil {
 			return err
+		}
+		// Old messages bring no deleted contact back.
+		if !chat.IsGroup {
+			if stored, err = linkChatContact(ctx, tx, stored, false); err != nil {
+				return err
+			}
 		}
 		for i := range messages {
 			messages[i].Historic = true

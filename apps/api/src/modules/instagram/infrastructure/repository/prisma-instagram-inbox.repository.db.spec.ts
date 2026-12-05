@@ -124,6 +124,25 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       instagramMessage({ mid: "m-2" }),
     );
     expect(named.needsProfile).toBe(false);
+    // Its contact has the name and both of the person's identifiers.
+    const { contact_id } = await prisma.chat.findUniqueOrThrow({
+      where: { id: first.chatId },
+    });
+    const contact = await prisma.contact.findUniqueOrThrow({
+      where: { id: contact_id! },
+      include: { identities: { orderBy: { identifier_type: "asc" } } },
+    });
+    expect(contact.name).toBe("Ana");
+    expect(
+      contact.identities.map((i) => [
+        i.identifier_type,
+        i.scope,
+        i.external_id,
+      ]),
+    ).toEqual([
+      ["IGSID", target.deviceId, "998877"],
+      ["IG_USERNAME", "", "ana"],
+    ]);
   });
 
   it("one row per file, a URL for each, and a deletion empties them all", async () => {

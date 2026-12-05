@@ -1,6 +1,8 @@
 import { injectable } from "tsyringe";
+import { resolveChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
+import { inTransaction } from "@core/database/transaction";
 import { Prisma } from "@generated/prisma/client";
 import {
   contactEmailTaken,
@@ -14,6 +16,8 @@ import type {
   ContactPage,
   CreateContactData,
   IContactsRepository,
+  PendingChatCursor,
+  PendingChatsLinked,
 } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import {
   type Phone,
@@ -195,6 +199,8 @@ export class PrismaContactsRepository implements IContactsRepository {
               ...key,
               account_id: accountId,
               deleted_at: deleted ? { not: null } : null,
+              // One that merged into another is that one now.
+              merged_into_id: null,
             },
             orderBy: { deleted_at: "desc" },
             include,
@@ -406,5 +412,49 @@ export class PrismaContactsRepository implements IContactsRepository {
     } catch (error) {
       throw mapPrismaError(error);
     }
+  }
+
+  async linkPendingChatsInternal(
+    after: PendingChatCursor | null,
+    limit: number,
+  ): Promise<PendingChatsLinked> {
+    // The predicate of `chat_contact_pending_idx`: a chat with nothing to
+    // resolve is never read.
+    const page = await prisma.$queryRaw<{ id: string; created_at: Date }[]>`
+      SELECT id, created_at FROM chat
+      WHERE contact_id IS NULL AND NOT is_group
+        AND chat_person_key(type, jid, phone, bsuid, igsid, username)
+        ${after ? Prisma.sql`AND (created_at, id) > (${after.createdAt}, ${after.id})` : Prisma.empty}
+      ORDER BY created_at, id
+      LIMIT ${limit}`;
+    let linked = 0;
+    const failed: string[] = [];
+    for (const { id } of page) {
+      try {
+        // Nobody talked: a contact the user deleted stays deleted.
+        const contactId = await inTransaction(async (tx) => {
+          const [free] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM chat
+            WHERE id = ${id} AND contact_id IS NULL
+            FOR UPDATE SKIP LOCKED`;
+          if (!free) return null;
+          return (await resolveChatContact(tx, id, { revive: false }))
+            .contactId;
+        });
+        if (contactId) linked++;
+      } catch {
+        // One chat that cannot be linked does not stop the others.
+        failed.push(id);
+      }
+    }
+    const last = page.at(-1);
+    return {
+      linked,
+      failed,
+      next:
+        last && page.length === limit
+          ? { createdAt: last.created_at, id: last.id }
+          : null,
+    };
   }
 }

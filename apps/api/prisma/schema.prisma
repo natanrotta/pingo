@@ -166,6 +166,7 @@ model account {
   official_accounts  whatsapp_official_account[]
   phones             phone[]
   contacts           contact[]
+  contact_merges     contact_merge[]
   tags               tag[]
 
   @@map("account")
@@ -457,8 +458,9 @@ model device_event {
 // CONVERSATIONS (short-lived message store)
 // ============================================================
 
-/// A conversation, which is also all that Pingo knows about a person: there is
-/// no contact. It survives the message purge.
+/// A conversation of a device. Its identity columns still say how the channel
+/// finds it (and every read uses them); a person chat also points to its
+/// contact. It survives the message purge.
 ///
 /// An unofficial one is identified by `jid` (the LID of a person when known,
 /// `@g.us` for a group). An official one, by `bsuid`, by `phone` or by both,
@@ -489,6 +491,11 @@ model chat {
   username String?
   name     String?
   is_group Boolean @default(false)
+  /// The person of a private chat; a group has none (`chat_contact_chk`, not
+  /// modeled). Written after the identity columns above, which still say how
+  /// the channel finds the chat, by `link_chat_contact` (SQL): every writer of
+  /// a person chat calls it in the transaction that writes the chat.
+  contact_id String?
 
   /// The photo of the person or of the group, in the storage, and when the
   /// channel was last asked for it. The media loop writes them, and
@@ -542,11 +549,16 @@ model chat {
   updated_at DateTime @default(now()) @updatedAt
 
   device   device    @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+  // A contact is only soft-deleted (a merge too): checked at the end of the
+  // statement, so deleting an account still works.
+  contact  contact?  @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
   messages message[]
 
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
   @@unique([id, device_id])
+  /// One chat per contact and device.
+  @@unique([contact_id, device_id])
   @@unique([id, device_id, account_id])
   @@unique([device_id, jid])
   @@unique([device_id, bsuid])
@@ -999,9 +1011,7 @@ model contact {
   avatar_checked_at DateTime?
   source            contact_source
   /// Set with `deleted_at` when a channel showed it is the same person as
-  /// another contact.
-  /// Reserved for the merge of contacts: nothing writes it yet, and no FK
-  /// guards it until then.
+  /// another contact (`merge_contacts`, SQL). No FK guards it.
   merged_into_id    String?
   deleted_at        DateTime?
   created_at        DateTime            @default(now())
@@ -1011,6 +1021,7 @@ model contact {
   phone      phone?               @relation(fields: [phone_id], references: [id], onDelete: SetNull)
   tags       contact_tag[]
   identities messaging_identity[]
+  chats      chat[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
@@ -1041,6 +1052,32 @@ model messaging_identity {
   @@unique([account_id, channel, identifier_type, scope, external_id])
   @@index([contact_id])
   @@map("messaging_identity")
+}
+
+/// One merge of two contacts that a channel showed to be one person
+/// (`merge_contacts`, SQL), kept for the audit: ids and the channel only.
+/// `merged_chat_ids` are the chats of a device that had one of each and
+/// joined the other; `chat_ids` the ones that moved as they were.
+model contact_merge {
+  id              String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  from_contact_id String
+  into_contact_id String
+  identity_ids    String[]
+  chat_ids        String[]
+  merged_chat_ids String[]
+  /// The chat being linked when it happened, and its channel.
+  trigger_chat_id String?
+  channel         messaging_channel?
+  /// The two had different e-mails and one was dropped (never which).
+  email_dropped   Boolean            @default(false)
+  created_at      DateTime           @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, created_at])
+  @@index([into_contact_id])
+  @@map("contact_merge")
 }
 
 /// Not modeled by Prisma: `tag_label_key`, one label per account whatever its case.

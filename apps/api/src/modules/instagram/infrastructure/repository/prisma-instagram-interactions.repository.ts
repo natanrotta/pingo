@@ -7,7 +7,9 @@ import type {
 } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
+import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { storedAt } from "@core/database/stored-at";
 import { Prisma } from "@generated/prisma/client";
@@ -152,7 +154,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
     const id = randomUUID();
     const type = data.kind === "PUBLIC" ? "comment" : "text";
     try {
-      const outcome = await prisma.$transaction(async (tx) => {
+      const outcome = await inTransaction(async (tx) => {
         // The chat of what it answers: one answer at a time for a comment.
         const chatId = await lockChatOf(tx, deviceId, interactionId);
         const answered =
@@ -251,7 +253,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
   ): Promise<void> {
     const { deviceId } = target;
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         if (sent.kind === "PUBLIC") {
           const chatId = await lockChatOf(tx, deviceId, id);
           if (!chatId) return;
@@ -322,7 +324,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
     now: Date,
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         if (!(await lockChatOf(tx, deviceId, id))) return;
         await tx.message.updateMany({
           where: { id, device_id: deviceId, status: "PENDING" },
@@ -362,7 +364,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
       instagram: { post },
     };
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         if (data.isOurs) {
           // Ours, posted here or on the Instagram app: an answer to a comment
           // that is in a chat goes to that chat. Nobody is told about it.
@@ -498,7 +500,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
       : null;
     // The username first, as every transaction that may merge.
     if (username !== null) await lockUsername(tx, deviceId, username);
-    const chat = await resolveChat(tx, target, person);
+    let chat = await resolveChat(tx, target, person);
     // A chat that already knows another username is somebody else's view of
     // the person: it is left as it is.
     const [known] = await tx.$queryRaw<{ username: string | null }[]>`
@@ -512,6 +514,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
       await tx.$executeRaw`
         UPDATE chat SET username = COALESCE(username, ${username})
         WHERE id = ${chat.id}`;
+      chat = { ...chat, id: await linkChatContact(tx, chat.id) };
     }
     // Not merged: the answer alone moves, from the chat of the comment.
     const from = await lockChatOf(tx, deviceId, id);

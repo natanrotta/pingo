@@ -5,6 +5,7 @@ import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
 import { carrierStatus, NOT_A_CARRIER } from "@core/database/reaction-carrier";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { saveMessageReaction } from "@core/database/save-message-reaction";
 import type { Prisma } from "@generated/prisma/client";
@@ -64,7 +65,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const content = JSON.stringify(message.content);
     const raw = JSON.stringify(message.raw);
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const chatId = await resolveChat(tx, target, message.from, {
           seenAt: occurredAt,
         });
@@ -119,7 +120,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   ): Promise<void> {
     const { from, occurredAt } = reaction;
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const chatId = await resolveChat(tx, target, from, {
           seenAt: occurredAt,
         });
@@ -150,7 +151,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   async applyStatus(deviceId: string, update: StatusUpdate): Promise<boolean> {
     const { status: to, occurredAt, error } = update;
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const found = await this.findSent(tx, deviceId, update);
         if (!found) return false;
         // Only Meta knows the id of somebody we wrote to first.
@@ -214,7 +215,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     { previousBsuid, current }: IdentityChange,
   ): Promise<boolean> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const known = await tx.chat.findFirst({
           where: { device_id: deviceId, bsuid: previousBsuid },
           select: { account_id: true },
@@ -272,7 +273,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     now: Date,
   ): Promise<number> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // The trigger changes the chat for each message: first the chat.
         await tx.$executeRaw`SELECT 1 FROM chat
           WHERE id = ${chatId} AND device_id = ${deviceId} FOR UPDATE`;

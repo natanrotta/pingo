@@ -151,14 +151,23 @@ what official devices had stored encrypted.
    when it queues a send to it or a person starts it ("Nova conversa", `core/database/open-whatsapp-chat.ts`): the inbox shows it before the
    connector sends; `upsertChat` completes the row. A chat deleted in the dashboard
    (`chat.deleted_at`) keeps its row: every lookup here still finds it, and a new message brings it
-   back (`trackChat`, not for a history import). Lists leave it out.
+   back (`trackChat`, not for a history import). Lists leave it out. A person chat gets its
+   contact right after its row is written (`linkChatContact` → `link_chat_contact`, the SQL
+   rule the API's writers also call: `contacts` in `backend-modules.md` §9). When that shows
+   another chat of the device to be the same person, the two become one and the one with the
+   LID stays (`kept_chat`): the writer goes on with the chat `linkChatContact` returns, and the
+   event names its JID. Only a message brings a deleted contact back: the history links with
+   `revive` off, and `SeedChats` writes its chats first and links them after its transaction,
+   one chat per transaction (`linkSeededChats`); what it leaves unlinked, the API's loop
+   `contact-links` links.
 11. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
     chat changes its JID and **keeps its id**. If the LID already has a chat, the messages move to
     it with their ids (one that both have is kept once), and only then the other chat is deleted:
     deleting it first would delete its messages. Both chats are locked before that, in the order of
     their ids. The sends that wait are messages of the chat, so they follow it, and the claim reads
     the JID of the chat they are in. The chat that stays takes the last answer of the two
-    and waits since the first message after it (`mergeChats`, after the messages moved), and keeps
+    and waits since the first message after it (`mergeChats` runs the SQL `merge_person_chats`, which
+    the contacts' merges also run: one statement for both), and keeps
     what the API's `replies` had announced, reserved or dismissed in either. The photo of the chat
     that goes away is not carried over: the API fetches it again.
 12. **Bad timing must not become a reconnection.** A failed save makes the session reconnect. The

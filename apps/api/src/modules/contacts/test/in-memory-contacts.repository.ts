@@ -14,6 +14,7 @@ import type {
   ContactPage,
   CreateContactData,
   IContactsRepository,
+  PendingChatsLinked,
 } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { InMemoryTagsRepository } from "./in-memory-tags.repository";
 
@@ -235,5 +236,10 @@ export class InMemoryContactsRepository implements IContactsRepository {
       row.tagIds = row.tagIds.filter((other) => other !== tagId);
     }
     return tagged.length;
+  }
+
+  /** No chats in memory: every page is empty. */
+  async linkPendingChatsInternal(): Promise<PendingChatsLinked> {
+    return { linked: 0, failed: [], next: null };
   }
 }

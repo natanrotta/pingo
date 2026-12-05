@@ -1,4 +1,5 @@
 import { Prisma } from "@generated/prisma/client";
+import { linkChatContact } from "./chat-contact";
 
 /** How a chat opened by the API takes its place in the inbox. */
 export type ChatPlace =
@@ -15,8 +16,8 @@ export type ChatPlace =
  * is a row from the moment it is accepted. The connector owns every other
  * write of a WhatsApp chat (`upsertChat`, same conflict key): when the message
  * is sent it completes this row (its name, its LID through `mergePhoneChat`).
- * A chat that is new or comes back is told to the dashboard here: `chat_live`
- * only hears updates.
+ * A person chat gets its contact here too. A chat that is new or comes back is
+ * told to the dashboard here: `chat_live` only hears updates.
  *
  * Null when the device is not a WhatsApp one of a QR code (any more).
  */
@@ -49,7 +50,9 @@ export async function openWhatsAppChat(
       updated_at = now()
     RETURNING id, account_id`;
   if (!row) return null;
+  // A phone JID of a person whose LID chat this device has: that one stays.
+  const chatId = isGroup ? row.id : await linkChatContact(tx, row.id);
   await tx.$executeRaw`
-    SELECT live_event(${row.account_id}, 'chat.updated', ${deviceId}, ${row.id}, NULL)`;
-  return row.id;
+    SELECT live_event(${row.account_id}, 'chat.updated', ${deviceId}, ${chatId}, NULL)`;
+  return chatId;
 }

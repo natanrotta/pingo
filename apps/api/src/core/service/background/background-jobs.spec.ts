@@ -1,4 +1,5 @@
 import { DI_TOKENS } from "@core/container/tokens";
+import { runContactLinks } from "@modules/contacts/infrastructure/job/contact-links.job";
 import { runMediaStore } from "@modules/conversations/infrastructure/job/media.job";
 import { runDeviceProfiles } from "@modules/devices/infrastructure/job/device-profile.job";
 import { runOfficialHealthChecks } from "@modules/whatsapp-official/infrastructure/job/official.job";
@@ -19,6 +20,10 @@ vi.mock("./daily", () => ({ startDaily: vi.fn(() => stop) }));
 vi.mock("@core/http/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@modules/alerts/infrastructure/job/alerts.job", () => ({
   runAlerts: vi.fn(),
+}));
+vi.mock("@modules/contacts/infrastructure/job/contact-links.job", () => ({
+  CONTACT_LINKS_INTERVAL_MS: 60_000,
+  runContactLinks: vi.fn(),
 }));
 vi.mock("./interrupted-sends", () => ({
   INTERRUPTED_SENDS_INTERVAL_MS: 60_000,
@@ -60,6 +65,7 @@ describe("startBackgroundJobs", () => {
       "replies",
       "media-store",
       "device-profiles",
+      "contact-links",
       "official-health",
     ]);
   });
@@ -68,6 +74,7 @@ describe("startBackgroundJobs", () => {
     ["interrupted-sends", 60_000, runInterruptedSends],
     ["media-store", 5_000, runMediaStore],
     ["device-profiles", 5_000, runDeviceProfiles],
+    ["contact-links", 60_000, runContactLinks],
     ["official-health", 5_000, runOfficialHealthChecks],
   ] as const)("runs %s every %d ms", (name, interval, task) => {
     startBackgroundJobs();
@@ -87,8 +94,8 @@ describe("startBackgroundJobs", () => {
 
   it("stops the sync now imports, then every job it started", async () => {
     await startBackgroundJobs()();
-    // Five repeating jobs, the webhook loop and the daily tasks.
-    expect(stop).toHaveBeenCalledTimes(8);
+    // Six repeating jobs, the webhook loop and the daily tasks.
+    expect(stop).toHaveBeenCalledTimes(9);
     expect(tracker.stopAll).toHaveBeenCalledExactlyOnceWith(
       "HISTORY_SYNC_UNAVAILABLE",
       expect.any(Date),

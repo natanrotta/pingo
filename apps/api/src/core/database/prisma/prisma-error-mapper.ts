@@ -42,6 +42,13 @@ function driverCause(error: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/** Postgres undid the whole transaction to break a deadlock: running it again
+ *  is safe, and usually goes through. */
+export function isDeadlock(error: unknown): boolean {
+  if ((error as { code?: unknown } | null)?.code === "P2034") return true;
+  return driverCause(error)?.["originalCode"] === "40P01";
+}
+
 /** The database could not do it now, and may in a moment. */
 function isTransient(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;

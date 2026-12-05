@@ -210,7 +210,7 @@ func tellReactionChange(
 		return err
 	}
 	return appendEvent(ctx, tx, deviceID, EventMessageReaction, messageReaction{
-		ChatID: chat.ID, ChatJID: r.Chat.JID, MessageID: messageID,
+		ChatID: chat.ID, ChatJID: chat.JID, MessageID: messageID,
 		TargetWaMessageID: r.TargetWaID, Emoji: after, FromMe: r.FromMe,
 		Sender: nullable(r.SenderJID), SenderName: nullable(r.SenderName),
 		OutboxID: outboxID,
