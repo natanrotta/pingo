@@ -8,6 +8,7 @@ import {
 } from "@modules/instagram/test/instagram.seed";
 import type { SaveInteractionData } from "@modules/instagram/domain/repository/instagram-interactions-repository.interface";
 import { ErrorCodes } from "@shared/error/error-codes";
+import { withPerson } from "@test/chats";
 import { noTestDatabase } from "@test/database";
 import { PrismaInstagramInboxRepository } from "./prisma-instagram-inbox.repository";
 import { PrismaInstagramInteractionsRepository } from "./prisma-instagram-interactions.repository";
@@ -396,11 +397,14 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     const saveKept = async (
       ...args: Parameters<PrismaInstagramInboxRepository["saveMessage"]>
     ) => kept(await inbox.saveMessage(...args));
-    const chatsOf = () =>
-      prisma.chat.findMany({
-        where: { device_id: target.deviceId },
-        orderBy: { created_at: "asc" },
-      });
+    /** With who each one is with: the contact's name and identities. */
+    const chatsOf = async () =>
+      withPerson(
+        await prisma.chat.findMany({
+          where: { device_id: target.deviceId },
+          orderBy: { created_at: "asc" },
+        }),
+      );
     const messagesOf = (chatId: string) =>
       prisma.message.findMany({
         where: { chat_id: chatId },
@@ -579,9 +583,9 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
       const { chatId } = await saveKept(target, instagramMessage());
       await sut.save(target, comment({ authorId: "a1" }));
       expect(await chatsOf()).toHaveLength(2);
-      expect(
-        await prisma.chat.findUniqueOrThrow({ where: { id: chatId } }),
-      ).toMatchObject({ username: null });
+      expect((await chatsOf()).find(({ id }) => id === chatId)).toMatchObject({
+        username: null,
+      });
       // Nor does a later direct message take that username.
       expect(
         (await saveKept(target, instagramMessage({ mid: "m2" }))).needsProfile,

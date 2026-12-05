@@ -4,9 +4,7 @@ import {
   mergeChatActivity,
   recordChatActivity,
 } from "@core/database/chat-activity";
-import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { inTransaction } from "@core/database/transaction";
 import { reactionContent } from "@core/database/save-message-reaction";
 import type { chat as PrismaChat, Prisma } from "@generated/prisma/client";
 import { seedInstagram } from "@modules/instagram/test/instagram.seed";
@@ -16,6 +14,7 @@ import {
   type SeededDevice,
   seedOfficialDevice,
 } from "@test/database";
+import { addPersonChat, addWhatsAppChat } from "@test/chats";
 import { PrismaConversationsRepository } from "./prisma-conversations.repository";
 
 type MessageData = Partial<Prisma.messageUncheckedCreateInput>;
@@ -75,13 +74,8 @@ describe.skipIf(noTestDatabase)(
       jid: string,
       minute = 0,
     ) =>
-      prisma.chat.create({
-        data: {
-          account_id: accountId,
-          device_id: deviceId,
-          jid,
-          last_message_at: at(minute),
-        },
+      addWhatsAppChat({ accountId, deviceId }, jid, {
+        last_message_at: at(minute),
       });
     const chatRow = ({ id }: { id: string }) =>
       prisma.chat.findUniqueOrThrow({ where: { id } });
@@ -127,23 +121,15 @@ describe.skipIf(noTestDatabase)(
     /** A person chat with its contact, as its writer leaves it: the contact
      *  takes the channel's name and phone. */
     const addPerson = async (
-      { accountId, deviceId }: SeededDevice,
+      seeded: SeededDevice,
       jid: string,
       data: { name?: string; phone?: string; minute?: number } = {},
-    ) => {
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: accountId,
-          device_id: deviceId,
-          jid,
-          name: data.name ?? null,
-          phone: data.phone ?? null,
-          last_message_at: at(data.minute ?? 0),
-        },
+    ) =>
+      addWhatsAppChat(seeded, jid, {
+        name: data.name,
+        phone: data.phone,
+        last_message_at: at(data.minute ?? 0),
       });
-      await inTransaction((tx) => linkChatContact(tx, chat.id));
-      return chatRow(chat);
-    };
     const lastText = async () =>
       (await previews([device.deviceId]))[0]?.lastMessage?.content?.text;
 
@@ -199,14 +185,8 @@ describe.skipIf(noTestDatabase)(
     });
 
     it("finds nothing with the id of another account, even with the right device", async () => {
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "a@lid",
-          phone: "5511999990000",
-          last_message_at: at(0),
-        },
+      const chat = await addPerson(device, "a@lid", {
+        phone: "5511999990000",
       });
       const { id } = await add(chat, "oi", 1);
       const [mine, theirs] = [device.accountId, other.accountId];
@@ -252,15 +232,11 @@ describe.skipIf(noTestDatabase)(
     it("reads an official chat, which has no jid", async () => {
       const official = await seedOfficialDevice();
       const closes = at(30);
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: official.accountId,
-          device_id: official.deviceId,
-          type: "WHATSAPP_OFFICIAL",
-          phone: "5511999990000",
-          close_window_at: closes,
-        },
-      });
+      const chat = await addPersonChat(
+        official.deviceId,
+        { phone: "5511999990000" },
+        { close_window_at: closes },
+      );
       const { id } = await add(chat, "oi", 1);
 
       expect(
@@ -992,13 +968,7 @@ describe.skipIf(noTestDatabase)(
         content_type: "comment",
       });
       // No activity at all: not in the inbox.
-      await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "silent@lid",
-        },
-      });
+      await addWhatsAppChat(device, "silent@lid");
 
       const tab = async (name: "all" | "unread" | "waiting" | "groups") =>
         (
@@ -1067,13 +1037,7 @@ describe.skipIf(noTestDatabase)(
     it("a chat with no message is in no list, and is found by its id", async () => {
       const said = await addChat(device, "said@lid", 1);
       // "Nova conversa": nothing was said yet.
-      const empty = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "new@lid",
-        },
-      });
+      const empty = await addWhatsAppChat(device, "new@lid");
       const jids = async (filter: { chatIds?: string[] }) =>
         (
           await sut.listInbox(device.accountId, {
@@ -1261,11 +1225,13 @@ describe.skipIf(noTestDatabase)(
         where: { id: ana.contact_id! },
         data: { name: "Ana Paula", avatar_key: "avatars/ana.jpg" },
       });
-      // The chat's own columns say something else: nobody reads them.
-      await prisma.chat.update({
-        where: { id: ana.id },
-        data: { name: "Old", avatar_key: "avatars/old.jpg" },
-      });
+      // A person chat has no name or photo of its own: the CHECK refuses one.
+      await expect(
+        prisma.chat.update({
+          where: { id: ana.id },
+          data: { name: "Old", avatar_key: "avatars/old.jpg" },
+        }),
+      ).rejects.toThrow(/chat_group_only_chk/);
       const chat = await sut.findChatById(
         device.accountId,
         device.deviceId,
@@ -1550,14 +1516,7 @@ describe.skipIf(noTestDatabase)(
     describe("what a send leaves behind", () => {
       const OLD = new Date(Date.UTC(2000, 0, 1));
       const officialChat = (official: SeededDevice) =>
-        prisma.chat.create({
-          data: {
-            account_id: official.accountId,
-            device_id: official.deviceId,
-            type: "WHATSAPP_OFFICIAL",
-            phone: "5511999990000",
-          },
-        });
+        addPersonChat(official.deviceId, { phone: "5511999990000" });
       const send = (
         chat: PrismaChat,
         status: NonNullable<MessageData["status"]>,
@@ -1595,13 +1554,8 @@ describe.skipIf(noTestDatabase)(
           const instagram = await seedInstagram();
           try {
             const chat = await officialChat(official);
-            const direct = await prisma.chat.create({
-              data: {
-                account_id: instagram.accountId,
-                device_id: instagram.deviceId,
-                type: "INSTAGRAM",
-                igsid: "998877",
-              },
+            const direct = await addPersonChat(instagram.deviceId, {
+              igsid: "998877",
             });
             const stuck = await send(chat, "PENDING");
             const reaction = await send(chat, "PENDING", {

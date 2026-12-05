@@ -17,6 +17,7 @@ const raw = (originalCode: string) =>
 describe("retryDeadlock", () => {
   it("tells a deadlock, as a raw query or as Prisma's write conflict", () => {
     expect(isDeadlock(raw("40P01"))).toBe(true);
+    expect(isDeadlock(raw("40001"))).toBe(true);
     expect(
       isDeadlock(
         new Prisma.PrismaClientKnownRequestError("conflict", {

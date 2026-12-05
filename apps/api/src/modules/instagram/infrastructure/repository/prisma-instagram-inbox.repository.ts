@@ -3,7 +3,7 @@ import { recordChatActivity } from "@core/database/chat-activity";
 import {
   isDeletedChatRefusal,
   isInboundDropped,
-  linkChatContact,
+  personChat,
   logRefusedDrop,
 } from "@core/database/chat-contact";
 import { injectable } from "tsyringe";
@@ -30,6 +30,7 @@ import type {
 import { parseJson } from "@shared/util/parse-json";
 import {
   adoptUsernameChat,
+  lockChat,
   lockPersonChat,
   resolvePersonChat,
 } from "./instagram-chat.transaction";
@@ -66,7 +67,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
           message.mid,
         );
         if (isDropped) return { outcome: "dropped" };
-        const chat = await resolvePersonChat(tx, target, message.peer);
+        const chat = await resolvePersonChat(tx, target, message.peer, true);
         const outcome = message.isDeleted
           ? await this.delete(tx, target.deviceId, chat.id, message)
           : message.isEcho
@@ -231,19 +232,28 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<void> {
     try {
       await inTransaction(async (tx) => {
+        // The person's: the username joins the chat of their comments, the
+        // name is the contact's while it is the channel's.
         if (profile.username !== null) {
-          await adoptUsernameChat(tx, deviceId, chatId, profile.username);
+          await adoptUsernameChat(
+            tx,
+            deviceId,
+            chatId,
+            profile.username,
+            profile.name,
+          );
+          return;
         }
-        const { count } = await tx.chat.updateMany({
-          where: { id: chatId, device_id: deviceId, type: "INSTAGRAM" },
-          data: {
-            ...(profile.name === null ? {} : { name: profile.name }),
-            ...(profile.username === null
-              ? {}
-              : { username: profile.username }),
-          },
-        });
-        if (count > 0) await linkChatContact(tx, chatId);
+        if (profile.name === null) return;
+        const person = (await lockChat(tx, deviceId, chatId))
+          ? await findChatPerson(tx, chatId)
+          : null;
+        if (person?.igsid) {
+          await personChat(tx, deviceId, {
+            igsid: person.igsid,
+            name: profile.name,
+          });
+        }
       });
     } catch (error) {
       throw mapPrismaError(error);

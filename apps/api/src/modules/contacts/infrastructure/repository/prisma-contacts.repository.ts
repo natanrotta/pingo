@@ -356,7 +356,9 @@ export class PrismaContactsRepository implements IContactsRepository {
     try {
       return await inTransaction(async (tx) => {
         // Chats before contacts, each in the order of their ids, as the link
-        // and the merges lock them: no deadlock with a message that arrives.
+        // and the merges lock them. A cycle with a merge running at the same
+        // time is still possible: Postgres detects it and `inTransaction`
+        // runs this again.
         await tx.$executeRaw`
           SELECT 1 FROM chat
           WHERE account_id = ${accountId} AND contact_id = ANY(${ids}::text[])

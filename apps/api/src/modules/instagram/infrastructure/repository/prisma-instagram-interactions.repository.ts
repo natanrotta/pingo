@@ -10,10 +10,9 @@ import { recordChatActivity } from "@core/database/chat-activity";
 import {
   isDeletedChatRefusal,
   isInboundDropped,
-  linkChatContact,
   logRefusedDrop,
-  releaseDeletedChats,
 } from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -37,7 +36,6 @@ import {
   adoptUsernameChat,
   lockChatOf,
   lockFoundChat,
-  lockUsername,
   postMessageId,
   resolveChat,
   resolveUsernameChat,
@@ -416,6 +414,7 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
           target,
           data.username,
           data.authorId,
+          true,
         );
         if (await isStored(tx, deviceId, waMessageId)) return false;
         const message = await savePostMessage(tx, target, chatId, {
@@ -523,35 +522,28 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
     const username = answered
       ? (contentOf(answered.content).instagram?.post?.username ?? null)
       : null;
-    // The username first, as every transaction that may merge.
-    if (username !== null) await lockUsername(tx, deviceId, username);
-    // The user starts the direct conversation: a deleted one of the person
-    // gives its key up, and this is a new chat (deleting is final).
-    await releaseDeletedChats(tx, deviceId, { igsid: person });
-    let chat = await resolveChat(tx, target, person);
-    // A chat that already knows another username is somebody else's view of
-    // the person: it is left as it is.
-    const [known] = await tx.$queryRaw<{ username: string | null }[]>`
-      SELECT username FROM chat WHERE id = ${chat.id}`;
+    // The user starts the direct conversation: a deleted chat of the person
+    // stays deleted, and this is a new chat (deleting is final).
+    const chat = await resolveChat(tx, target, person);
+    let chatId = chat.id;
+    // A person who already has another username is somebody else's view of
+    // the person: the chat of the comment is left as it is.
+    const known = await findChatPerson(tx, chatId);
     const isSamePerson =
       username !== null &&
       (!known?.username ||
         known.username.toLowerCase() === username.toLowerCase());
     if (isSamePerson) {
-      await adoptUsernameChat(tx, deviceId, chat.id, username);
-      await tx.$executeRaw`
-        UPDATE chat SET username = COALESCE(username, ${username})
-        WHERE id = ${chat.id}`;
-      chat = { ...chat, id: await linkChatContact(tx, chat.id) };
+      chatId = await adoptUsernameChat(tx, deviceId, chatId, username);
     }
     // Not merged: the answer alone moves, from the chat of the comment.
     const from = await lockChatOf(tx, deviceId, id);
     if (from === null) return null;
-    if (from !== chat.id) {
+    if (from !== chatId) {
       await tx.$executeRaw`
-        UPDATE message SET chat_id = ${chat.id} WHERE id = ${id}`;
+        UPDATE message SET chat_id = ${chatId} WHERE id = ${id}`;
     }
-    return chat.id;
+    return chatId;
   }
 }
 

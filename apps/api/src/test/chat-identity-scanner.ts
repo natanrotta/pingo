@@ -1,9 +1,10 @@
 import ts from "typescript";
 
 /**
- * Finds where the source uses the identity columns of `chat` (contacts,
- * Etapa 4b): who a person is (name, phone, photo, the channel's ids) is read
- * from the contact, and these columns only stay until 4c drops them. Read by
+ * Finds where the source names the identity columns that `chat` lost
+ * (contacts, Etapa 4c): who a person is (phone, the channel's ids) is the
+ * contact's and its identities'. Prisma's types refuse them already; raw SQL
+ * only fails when it runs, so this reads it. Read by
  * `chat-identity-reads.spec.ts`; the connector has its twin in Go.
  *
  * It looks at two things, and names the function each one is in:
@@ -21,9 +22,6 @@ export const IDENTITY_COLUMNS = [
   "bsuid",
   "igsid",
   "username",
-  "name",
-  "avatar_key",
-  "avatar_checked_at",
 ] as const;
 export type IdentityColumn = (typeof IDENTITY_COLUMNS)[number] | "*";
 

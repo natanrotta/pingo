@@ -332,7 +332,9 @@ func (s *Session) onHistory(client *whatsmeow.Client, e *events.HistorySync) boo
 	}
 	if len(chats) > 0 {
 		if err := s.deps.db.SeedChats(ctx, s.id, chats); err != nil {
-			s.log.Error("could not save the chats from the history", "error", err)
+			// Chats skipped, or a seed that stopped: not the history's fault,
+			// whose messages are kept.
+			s.log.Warn("could not save every chat from the history", "error", err)
 		} else {
 			s.log.Info("learned existing chats from the history", "count", len(chats))
 		}

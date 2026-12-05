@@ -83,6 +83,12 @@ func (d *DB) ClaimNext(ctx context.Context, deviceID, newWaID string) (*OutboxIt
 // message as WhatsApp has it. Its echo may have done that first (SaveMessage),
 // and then nothing is left to do here.
 func (d *DB) CompleteSend(ctx context.Context, deviceID, outboxID string, m Message) error {
+	// No chat can hold it (the worker refuses such a recipient before it
+	// sends): settled as failed, never left claimed.
+	if !isConversation(m.Chat.JID) {
+		logNotConversation(deviceID, m.WaID)
+		return d.EndSend(ctx, deviceID, outboxID, "FAILED", "invalid_recipient")
+	}
 	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		chat, err := upsertChat(ctx, tx, deviceID, m.Chat, m.SentAt, true)
 		if err != nil {

@@ -190,7 +190,7 @@ func TestAChangedPhotoIsFetchedAgain(t *testing.T) {
 	if err := d.SaveMessage(t.Context(), deviceID, group); err != nil {
 		t.Fatal(err)
 	}
-	exec(t, d, `UPDATE chat SET avatar_checked_at = now() WHERE device_id = $1`, deviceID)
+	exec(t, d, `UPDATE chat SET avatar_checked_at = now() WHERE device_id = $1 AND is_group`, deviceID)
 	exec(t, d, `UPDATE contact SET avatar_checked_at = now()
 		WHERE id = (SELECT contact_id FROM chat WHERE device_id = $1 AND jid = '1@lid')`, deviceID)
 	contactChecked := func() bool {

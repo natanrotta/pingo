@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat, withPerson } from "@test/chats";
 import type { EnqueueData } from "@modules/messaging/domain/repository/outbox-repository.interface";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import { PrismaOutboxRepository } from "./prisma-outbox.repository";
@@ -307,7 +308,9 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
         }),
       );
 
-      const chat = await chatOf("5511988887777@s.whatsapp.net");
+      const [chat] = await withPerson([
+        (await chatOf("5511988887777@s.whatsapp.net"))!,
+      ]);
       expect(chat).toMatchObject({
         account_id: device.accountId,
         phone: "5511988887777",
@@ -328,15 +331,10 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     // Deleting is final (the user's decision, Etapa 4b).
     it("starts a new chat for the JID of a deleted one, which stays as it was", async () => {
       const old = new Date("2026-01-01T00:00:00.000Z");
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "ana@lid",
-          phone: "5511900000000",
-          last_message_at: old,
-          deleted_at: old,
-        },
+      const chat = await addWhatsAppChat(device, "ana@lid", {
+        phone: "5511900000000",
+        last_message_at: old,
+        deleted_at: old,
       });
 
       const message = await created();
@@ -349,7 +347,6 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
         deleted_at: old,
         last_message_at: old,
         jid: null,
-        phone: null,
       });
       expect(await chatOf("ana@lid")).toMatchObject({
         id: message.chatId,
@@ -440,13 +437,7 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     it("a reaction to a message of another device names no target", async () => {
       const other = await seedDevice();
       try {
-        const chat = await prisma.chat.create({
-          data: {
-            account_id: other.accountId,
-            device_id: other.deviceId,
-            jid: "ana@lid",
-          },
-        });
+        const chat = await addWhatsAppChat(other, "ana@lid");
         const theirs = await prisma.message.create({
           data: {
             account_id: other.accountId,
@@ -551,13 +542,8 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     });
 
     it("never moves a chat that has its place", async () => {
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "bia@lid",
-          last_message_at: NOW,
-        },
+      const chat = await addWhatsAppChat(device, "bia@lid", {
+        last_message_at: NOW,
       });
       await sut.openChat({
         deviceId: device.deviceId,
@@ -619,6 +605,22 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
           phone: null,
         }),
       ).toBeNull();
+    });
+
+    it("is null, and writes nothing, for a JID of no conversation", async () => {
+      for (const jid of ["status@broadcast", "120363@newsletter", "1@bot"]) {
+        expect(
+          await sut.openChat({ deviceId: device.deviceId, jid, phone: null }),
+        ).toBeNull();
+      }
+      expect(
+        await prisma.chat.count({
+          where: {
+            device_id: device.deviceId,
+            jid: { in: ["status@broadcast", "120363@newsletter", "1@bot"] },
+          },
+        }),
+      ).toBe(0);
     });
   });
 });

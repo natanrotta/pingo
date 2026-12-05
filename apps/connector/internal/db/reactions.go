@@ -75,6 +75,10 @@ func reactionEmoji(content string) string {
 // changes nothing. One for a deleted chat or contact is dropped, as a message
 // is (inboundDropped).
 func (d *DB) SaveReaction(ctx context.Context, deviceID string, r Reaction) error {
+	if !isConversation(r.Chat.JID) {
+		logNotConversation(deviceID, r.WaID)
+		return nil
+	}
 	return refusedDrop(deviceID, r.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		dropped, err := inboundDropped(ctx, tx, deviceID, r.Chat)
 		if err != nil || dropped {
@@ -98,6 +102,10 @@ func (d *DB) SaveReaction(ctx context.Context, deviceID string, r Reaction) erro
 // CompleteReaction records that WhatsApp accepted a reaction of ours: its row,
 // which the API created with the send, counts from now on.
 func (d *DB) CompleteReaction(ctx context.Context, deviceID, outboxID string, r Reaction) error {
+	if !isConversation(r.Chat.JID) {
+		logNotConversation(deviceID, r.WaID)
+		return nil
+	}
 	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		chat, err := upsertChat(ctx, tx, deviceID, r.Chat, r.At, true)
 		if err != nil {

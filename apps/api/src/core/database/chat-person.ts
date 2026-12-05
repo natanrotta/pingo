@@ -12,11 +12,10 @@ export const CHAT_CHANNEL: Record<DeviceType, Channel> = {
 };
 
 /**
- * What a read needs to say who a chat is with (contacts, Etapa 4b): the
- * person's contact and its identities. The chat's own identity columns are
- * only written until 4c (the guard `chat-identity-reads.spec.ts`), except a
- * group's name and photo, which are nobody's contact and stay on the chat:
- * `personOf` reads those two only for a group.
+ * What a read needs to say who a chat is with: the person's contact and its
+ * identities (the chat has no identity columns of its own: the guard
+ * `chat-identity-reads.spec.ts`). A group's name and photo are nobody's
+ * contact and stay on the chat: `personOf` reads those two only for a group.
  */
 export const CHAT_PERSON = {
   type: true,
@@ -41,8 +40,9 @@ export const CHAT_PERSON = {
           scope: true,
           external_id: true,
         },
-        // The newest first: what the channel said last.
-        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        // The newest first: what the channel said last (`resolve_chat_contact`
+        // touches an identity said again).
+        orderBy: [{ updated_at: "desc" }, { id: "desc" }],
       },
     },
   },

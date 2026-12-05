@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { linkChatContact } from "@core/database/chat-contact";
+import { personChat } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import type { BeginOfficialSend } from "@modules/whatsapp-official/domain/repository/official-sends-repository.interface";
@@ -10,6 +10,7 @@ import {
   seedOfficial,
 } from "@modules/whatsapp-official/test/official.seed";
 import { ErrorCodes } from "@shared/error/error-codes";
+import { addWhatsAppChat, withPerson } from "@test/chats";
 import { noTestDatabase, seedDevice } from "@test/database";
 import { PrismaConversationsRepository } from "@modules/conversations/infrastructure/repository/prisma-conversations.repository";
 import { PrismaOfficialInboxRepository } from "./prisma-official-inbox.repository";
@@ -64,8 +65,11 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
   });
   const stored = (id: string) =>
     prisma.message.findUniqueOrThrow({ where: { id } });
-  const chatOf = (id: string) =>
-    prisma.chat.findUniqueOrThrow({ where: { id } });
+  /** With who the person is, as the API reads it (`findChatPerson`). */
+  const chatOf = async (id: string) =>
+    (
+      await withPerson([await prisma.chat.findUniqueOrThrow({ where: { id } })])
+    )[0]!;
   const events = () =>
     prisma.device_event.findMany({
       where: { device_id: device.deviceId },
@@ -96,9 +100,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
       wa_message_id: null,
       occurred_at: NOW,
     });
-    const chat = await prisma.chat.findUniqueOrThrow({
-      where: { id: message.chatId },
-    });
+    const chat = await chatOf(message.chatId);
     expect(chat).toMatchObject({
       phone: "5511",
       bsuid: null,
@@ -177,9 +179,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
 
     it("creates the chat of the phone, with no place in the inbox and no window", async () => {
       const chatId = await open();
-      const chat = await prisma.chat.findUniqueOrThrow({
-        where: { id: chatId },
-      });
+      const chat = await chatOf(chatId);
       expect(chat).toMatchObject({
         type: "WHATSAPP_OFFICIAL",
         phone: "5511988887777",
@@ -214,12 +214,14 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
   it("tells who the chat belongs to, to the request that sends it", async () => {
     const first = await begin({ to: { phone: "5511" } });
     expect(first.to).toEqual({ phone: "5511", bsuid: null });
-    // Meta told the BSUID: the writer links it to the contact.
-    await prisma.chat.update({
-      where: { id: first.message.chatId },
-      data: { bsuid: "BR.1" },
-    });
-    await inTransaction((tx) => linkChatContact(tx, first.message.chatId));
+    // Meta told the BSUID: the writer gives it to the chat's contact.
+    await inTransaction((tx) =>
+      personChat(tx, device.deviceId, {
+        bsuid: "BR.1",
+        phone: "5511",
+        knownChatId: first.message.chatId,
+      }),
+    );
     const next = await begin({ to: { chatId: first.message.chatId } });
     expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
   });
@@ -414,13 +416,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
         replyToMessageId: null,
         now: NOW,
       });
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: unofficial.accountId,
-          device_id: unofficial.deviceId,
-          jid: "1@lid",
-        },
-      });
+      const chat = await addWhatsAppChat(unofficial, "1@lid");
       for (const chatId of [message.chatId, chat.id, randomUUID()]) {
         await expect(begin({ to: { chatId } })).rejects.toMatchObject({
           code: ErrorCodes.CHAT_NOT_FOUND,

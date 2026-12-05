@@ -242,6 +242,14 @@ export class SendInstagramMessageUseCase {
         ErrorCodes.MESSAGE_NOT_RESENDABLE,
       );
     }
+    // As a send: a chat whose person is known only by comments has no one.
+    if (chat.igsid === null) {
+      throw new ConflictError(
+        "This chat only has comments and mentions",
+        undefined,
+        ErrorCodes.INSTAGRAM_PUBLIC_ONLY_CHAT,
+      );
+    }
     const now = new Date();
     if (!hasWindow(chat.windowClosesAt, now)) {
       throw new ConflictError(

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { inTransaction } from "@core/database/transaction";
+import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import { PrismaConversationsRepository } from "./prisma-conversations.repository";
 import { PrismaMessageMediaRepository } from "./prisma-message-media.repository";
@@ -12,18 +11,12 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
   let chatId: string;
 
   /** A person chat with its contact, as its writer leaves it. */
-  const addPerson = async (deviceId: string, jid = `${randomUUID()}@lid`) => {
-    const { id } = await prisma.chat.create({
-      data: {
-        account_id: device.accountId,
-        device_id: deviceId,
-        jid,
+  const addPerson = async (deviceId: string, jid = `${randomUUID()}@lid`) =>
+    (
+      await addWhatsAppChat({ accountId: device.accountId, deviceId }, jid, {
         name: "Ana",
-      },
-    });
-    await inTransaction((tx) => linkChatContact(tx, id));
-    return id;
-  };
+      })
+    ).id;
 
   beforeEach(async () => {
     device = await seedDevice();

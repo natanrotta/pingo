@@ -13,24 +13,13 @@ import (
 	"testing"
 )
 
-// Who a person is (name, phone, photo) is read from the contact and its
-// identities (contacts, Etapa 4b), never from the chat's identity columns:
-// only their writers touch them until 4c drops them, and a group's name and
-// photo stay on the chat. The API has its twin
+// Who a person is (phone, the channel's ids, name, photo) is the contact's and
+// its identities' (contacts, Etapa 4c): chat lost the columns below, and no
+// SQL here may name them again (it would only fail when it runs). A group's
+// name and photo stay on the chat. The API has its twin
 // (apps/api/src/core/database/chat-identity-reads.spec.ts).
 
-var identityColumns = []string{"phone", "bsuid", "igsid", "username", "name", "avatar_key", "avatar_checked_at"}
-
-// allowedIdentityUses is, by function, the identity columns of chat it may
-// name, and why.
-var allowedIdentityUses = map[string]struct {
-	columns []string
-	why     string
-}{
-	"upsertChatRow":    {[]string{"name", "phone"}, "writes the chat's keys until 4c"},
-	"DB.SetChatName":   {[]string{"name"}, "a group's name is the chat's"},
-	"DB.RecheckAvatar": {[]string{"avatar_checked_at"}, "a group's photo is the chat's"},
-}
+var identityColumns = []string{"phone", "bsuid", "igsid", "username"}
 
 var (
 	sqlWord   = regexp.MustCompile(`\b(SELECT|UPDATE|INSERT|DELETE|FROM|WHERE|JOIN|SET)\b`)
@@ -146,38 +135,27 @@ func identityUses(t *testing.T, dir string) map[string][]string {
 	return uses
 }
 
-func TestOnlyTheAllowedFunctionsNameTheChatsIdentityColumns(t *testing.T) {
+func TestNoFunctionNamesTheColumnsChatLost(t *testing.T) {
 	dir, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	uses := identityUses(t, dir)
-	for name, columns := range uses {
-		allowed := allowedIdentityUses[name]
+	for name, columns := range identityUses(t, dir) {
 		for _, column := range columns {
-			if !slices.Contains(allowed.columns, column) {
-				t.Errorf("%s names chat.%s: read who a person is from the contact", name, column)
-			}
-		}
-	}
-	for name, allowed := range allowedIdentityUses {
-		for _, column := range allowed.columns {
-			if !slices.Contains(uses[name], column) {
-				t.Errorf("stale allowance: %s no longer names chat.%s", name, column)
-			}
+			t.Errorf("%s names chat.%s: who a person is is the contact's", name, column)
 		}
 	}
 }
 
 func TestTheGuardReadsSQLAsItIs(t *testing.T) {
 	cases := map[string][]string{
-		`SELECT c.name, m.content FROM chat c JOIN message m ON m.chat_id = c.id`: {"name"},
-		`UPDATE chat SET avatar_key = NULL WHERE id = $1`:                         {"avatar_key"},
-		`SELECT ct.name FROM chat c JOIN contact ct ON ct.id = c.contact_id`:      {},
-		`SELECT name, phone FROM contact WHERE id = $1`:                           {},
+		`SELECT c.username, m.content FROM chat c JOIN message m ON m.chat_id = c.id`: {"username"},
+		`UPDATE chat SET bsuid = NULL WHERE id = $1`:                                  {"bsuid"},
+		`SELECT ct.phone FROM chat c JOIN contact ct ON ct.id = c.contact_id`:         {},
+		`SELECT name, phone FROM contact WHERE id = $1`:                               {},
 		`INSERT INTO chat (id, phone) VALUES ($1, $2)
 		 ON CONFLICT (device_id, jid) DO UPDATE SET phone = EXCLUDED.phone`: {"phone"},
-		`SELECT id FROM chat WHERE jid = 'name'`: {},
+		`SELECT id FROM chat WHERE jid = 'phone'`: {},
 	}
 	for sql, want := range cases {
 		if got := chatIdentityColumns(sql); !slices.Equal(got, want) {

@@ -31,6 +31,10 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 	if len(messages) == 0 {
 		return nil
 	}
+	if !isConversation(chat.JID) {
+		logNotConversation(deviceID, "")
+		return nil
+	}
 	return refusedDrop(deviceID, "", ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT set_config('pingo.history_import', 'on', true)`); err != nil {
 			return err
@@ -56,7 +60,7 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 			return err
 		}
 		if !chat.IsGroup {
-			if stored, err = linkChatContact(ctx, tx, stored); err != nil {
+			if stored, err = linkChatContact(ctx, tx, stored, chat); err != nil {
 				return err
 			}
 		}

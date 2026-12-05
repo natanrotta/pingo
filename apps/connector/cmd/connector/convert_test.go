@@ -77,10 +77,17 @@ func TestConvertContent(t *testing.T) {
 	exec(`INSERT INTO device_whatsapp (device_id) VALUES ($1)`, device)
 	secret := seal(device+":receive-secret", "whsec_x")
 	exec(`INSERT INTO device_webhook (device_id, hook, secret_encrypted) VALUES ($1, 'onReceive', $2)`, device, secret)
-	exec(`INSERT INTO chat (id, account_id, device_id, jid) VALUES ($1, $2, $3, 'a@lid')`, chat, account, device)
+	// Person chats, each with its contact (the writers link it).
 	exec(`
-		INSERT INTO chat (id, account_id, device_id, type, phone)
-		VALUES ($1, $2, $3, 'WHATSAPP_OFFICIAL', '5511')`, officialChat, account, official)
+		WITH person AS (
+			INSERT INTO contact (account_id, name, source) VALUES ($2, 'Ana', 'CHANNEL') RETURNING id)
+		INSERT INTO chat (id, account_id, device_id, jid, contact_id)
+		SELECT $1, $2, $3, 'a@lid', person.id FROM person`, chat, account, device)
+	exec(`
+		WITH person AS (
+			INSERT INTO contact (account_id, name, source) VALUES ($2, '+5511', 'CHANNEL') RETURNING id)
+		INSERT INTO chat (id, account_id, device_id, type, contact_id)
+		SELECT $1, $2, $3, 'WHATSAPP_OFFICIAL', person.id FROM person`, officialChat, account, official)
 	message := func(device, chat, content, raw string) {
 		t.Helper()
 		exec(`

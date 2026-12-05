@@ -4,21 +4,16 @@ import { noTestDatabase } from "@test/database";
 import {
   isDeletedChatRefusal,
   isInboundDropped,
-  linkChatContact,
+  linkWhatsAppChat,
+  personChat,
+  type PersonChatKeys,
 } from "./chat-contact";
+import { findChatPerson } from "./chat-person";
 import { sqlStateOf } from "./prisma/prisma-error-mapper";
 import { inTransaction } from "./transaction";
 
-type ChatData = {
-  jid?: string;
-  phone?: string;
-  bsuid?: string;
-  igsid?: string;
-  username?: string;
-  name?: string;
-  is_group?: boolean;
-  created_at?: Date;
-};
+/** What a WhatsApp message says of its person, besides the chat's JID. */
+type WhatsAppKeys = { phone?: string; name?: string };
 
 const PHONE = "5548991023381";
 const at = (minute: number): Date =>
@@ -88,36 +83,36 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       })
     ).id;
 
-  const chatOf = async (deviceId: string, data: ChatData) => {
-    const device = await prisma.device.findUniqueOrThrow({
-      where: { id: deviceId },
+  /** A WhatsApp person chat as its writer leaves it: written by its JID and
+   *  linked in one transaction. Returns the chat that stays. */
+  const whatsAppChat = (
+    deviceId: string,
+    jid: string,
+    { created_at, ...keys }: WhatsAppKeys & { created_at?: Date } = {},
+  ) =>
+    inTransaction(async (tx) => {
+      const chat = await tx.chat.create({
+        data: { account_id: accountId, device_id: deviceId, jid, created_at },
+      });
+      return linkWhatsAppChat(tx, chat.id, keys);
     });
-    return (
+  /** What a later message of a WhatsApp chat says: the chat that stays. */
+  const relink = (chatId: string, keys: WhatsAppKeys = {}) =>
+    inTransaction((tx) => linkWhatsAppChat(tx, chatId, keys));
+  /** An official or Instagram person's chat and contact (`person_chat`). */
+  const personOf = (deviceId: string, keys: PersonChatKeys) =>
+    inTransaction((tx) => personChat(tx, deviceId, keys));
+  const group = async (deviceId: string, jid: string) =>
+    (
       await prisma.chat.create({
         data: {
           account_id: accountId,
           device_id: deviceId,
-          type: device.type,
-          ...data,
+          jid,
+          is_group: true,
         },
       })
     ).id;
-  };
-  /** The chat that stays, as the writers go on with it. */
-  const keep = (
-    chatId: string,
-    options: { previousBsuid?: string | null } = {},
-  ) => inTransaction((tx) => linkChatContact(tx, chatId, options));
-  /** The contact of the chat that stays. */
-  const link = async (
-    chatId: string,
-    options: { previousBsuid?: string | null } = {},
-  ) =>
-    (
-      await prisma.chat.findUniqueOrThrow({
-        where: { id: await keep(chatId, options) },
-      })
-    ).contact_id;
   const contactOf = async (chatId: string) =>
     (await prisma.chat.findUniqueOrThrow({ where: { id: chatId } })).contact_id;
   const contacts = () =>
@@ -153,13 +148,12 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
 
   it("creates the contact of a new person, with its identities and phone", async () => {
     const device = await whatsapp();
-    const chat = await chatOf(device, {
-      jid: "111@lid",
+    const chat = await whatsAppChat(device, "111@lid", {
       phone: PHONE,
       name: "Ana",
     });
 
-    const contactId = await link(chat);
+    const contactId = await contactOf(chat);
 
     const [contact] = await contacts();
     expect(contact).toMatchObject({
@@ -183,23 +177,20 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     ]);
     expect(await contactOf(chat)).toBe(contactId);
     // Linking again changes nothing.
-    expect(await link(chat)).toBe(contactId);
+    expect(await relink(chat, { phone: PHONE, name: "Ana" })).toBe(chat);
+    expect(await contactOf(chat)).toBe(contactId);
     expect(await contacts()).toHaveLength(1);
   });
 
   it("stands in a name for a person whose channel gave none", async () => {
-    const lid = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const ig = await chatOf(await instagram(), { username: "Ana.Lu" });
-
-    await link(lid);
-    await link(ig);
+    const lid = await whatsAppChat(await whatsapp(), "111@lid");
+    await personOf(await instagram(), { username: "Ana.Lu" });
 
     expect((await contacts()).map((c) => c.name).sort()).toEqual([
       "",
       "@ana.lu",
     ]);
-    await prisma.chat.update({ where: { id: lid }, data: { phone: PHONE } });
-    await link(lid);
+    await relink(lid, { phone: PHONE });
     expect(
       (
         await prisma.contact.findFirst({
@@ -210,33 +201,33 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("is one contact for the same person on two WhatsApp numbers", async () => {
-    const first = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const first = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const byLid = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const byPhone = await chatOf(await whatsapp(), {
-      jid: `${PHONE}@s.whatsapp.net`,
-      phone: PHONE,
-    });
+    const byLid = await whatsAppChat(await whatsapp(), "111@lid");
+    const byPhone = await whatsAppChat(
+      await whatsapp(),
+      `${PHONE}@s.whatsapp.net`,
+      { phone: PHONE },
+    );
 
-    const contactId = await link(first);
-    expect(await link(byLid)).toBe(contactId);
-    expect(await link(byPhone)).toBe(contactId);
+    const contactId = await contactOf(first);
+    expect(await contactOf(byLid)).toBe(contactId);
+    expect(await contactOf(byPhone)).toBe(contactId);
     expect(await contacts()).toHaveLength(1);
   });
 
   it("does not create a contact for a LID revealed after the phone", async () => {
     const device = await whatsapp();
-    const chat = await chatOf(device, {
-      jid: `${PHONE}@s.whatsapp.net`,
+    const chat = await whatsAppChat(device, `${PHONE}@s.whatsapp.net`, {
       phone: PHONE,
     });
-    const contactId = await link(chat);
+    const contactId = await contactOf(chat);
     // What `renameChat` does once WhatsApp shows the LID.
     await prisma.chat.update({ where: { id: chat }, data: { jid: "111@lid" } });
 
-    expect(await link(chat)).toBe(contactId);
+    expect(await relink(chat, { phone: PHONE })).toBe(chat);
+    expect(await contactOf(chat)).toBe(contactId);
     expect(await contacts()).toHaveLength(1);
     expect(await identities(contactId!)).toEqual([
       "WHATSAPP_WEB:LID::111",
@@ -245,18 +236,17 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("scopes a BSUID to its official account, and finds the phone's contact", async () => {
-    const web = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const web = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const cloud = await chatOf(await official(), {
+    const contactId = await contactOf(web);
+
+    const cloud = await personOf(await official(), {
       bsuid: "BR.1",
       phone: PHONE,
       name: "Ana B",
     });
-
-    const contactId = await link(web);
-    expect(await link(cloud)).toBe(contactId);
+    expect(cloud?.contactId).toBe(contactId);
     expect(await identities(contactId!)).toEqual(
       [
         "WHATSAPP_WEB:LID::111",
@@ -286,13 +276,13 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
         phone_id: phone.id,
       },
     });
-    const chat = await chatOf(await whatsapp(), {
-      jid: `${PHONE}@s.whatsapp.net`,
-      phone: PHONE,
-      name: "ana",
-    });
+    const chat = await whatsAppChat(
+      await whatsapp(),
+      `${PHONE}@s.whatsapp.net`,
+      { phone: PHONE, name: "ana" },
+    );
 
-    expect(await link(chat)).toBe(imported.id);
+    expect(await contactOf(chat)).toBe(imported.id);
     const [contact] = await contacts();
     // A name a person gave is never the channel's.
     expect(contact).toMatchObject({
@@ -304,13 +294,13 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
 
   it("merges two contacts a channel shows to be one, keeping the older", async () => {
     const webDevice = await whatsapp();
-    const lidChat = await chatOf(webDevice, { jid: "111@lid", name: "Ana" });
-    const older = (await link(lidChat))!;
-    const cloud = await chatOf(await official(), {
+    const lidChat = await whatsAppChat(webDevice, "111@lid", { name: "Ana" });
+    const older = (await contactOf(lidChat))!;
+    const cloud = (await personOf(await official(), {
       bsuid: "BR.1",
       phone: PHONE,
-    });
-    const newer = (await link(cloud))!;
+    }))!;
+    const newer = cloud.contactId;
     const tag = await prisma.tag.create({
       data: { account_id: accountId, label: "VIP", color: "blue" },
     });
@@ -329,11 +319,8 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(older).not.toBe(newer);
 
     // WhatsApp shows the phone of the LID.
-    await prisma.chat.update({
-      where: { id: lidChat },
-      data: { phone: PHONE },
-    });
-    expect(await link(lidChat)).toBe(older);
+    expect(await relink(lidChat, { phone: PHONE, name: "Ana" })).toBe(lidChat);
+    expect(await contactOf(lidChat)).toBe(older);
 
     const [kept, gone] = await contacts();
     expect(kept).toMatchObject({
@@ -361,7 +348,7 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       expect.objectContaining({
         from_contact_id: newer,
         into_contact_id: older,
-        chat_ids: [cloud],
+        chat_ids: [cloud.chatId],
         merged_chat_ids: [],
         trigger_chat_id: lidChat,
         channel: "WHATSAPP_WEB",
@@ -371,26 +358,19 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(audit[0]!.identity_ids).toHaveLength(2);
     expect(gone!.deleted_at).not.toBeNull();
     expect(gone!.identities).toEqual([]);
-    expect(await contactOf(cloud)).toBe(older);
+    expect(await contactOf(cloud.chatId)).toBe(older);
     // A later channel name does not replace a person's.
-    await prisma.chat.update({
-      where: { id: lidChat },
-      data: { name: "Aninha" },
-    });
-    await link(lidChat);
+    await relink(lidChat, { phone: PHONE, name: "Aninha" });
     expect((await live())[0]!.name).toBe("Ana Paula");
   });
 
   it("joins two chats of one device that end on one contact", async () => {
     const device = await whatsapp();
-    const byPhone = await chatOf(device, {
-      jid: `${PHONE}@s.whatsapp.net`,
+    const byPhone = await whatsAppChat(device, `${PHONE}@s.whatsapp.net`, {
       phone: PHONE,
       created_at: at(0),
     });
-    const byLid = await chatOf(device, { jid: "111@lid", created_at: at(1) });
-    await link(byPhone);
-    await link(byLid);
+    const byLid = await whatsAppChat(device, "111@lid", { created_at: at(1) });
     for (const [chatId, wa, minute] of [
       [byPhone, "a", 2],
       [byLid, "b", 3],
@@ -414,11 +394,10 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     });
 
     // Another number of the account learns that the LID has that phone.
-    const other = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const other = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const contactId = await link(other);
+    const contactId = await contactOf(other);
 
     expect(await live()).toHaveLength(1);
     const chats = await prisma.chat.findMany({
@@ -430,7 +409,6 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(chats[0]).toMatchObject({
       id: byLid,
       jid: "111@lid",
-      phone: PHONE,
       contact_id: contactId,
       waiting_since: at(2),
       dismissed_at: at(2),
@@ -439,42 +417,46 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       "a",
       "b",
     ]);
+    expect((await findChatPerson(prisma, byLid))?.phone).toBe(PHONE);
   });
 
   it("keeps the chat with the channel's key when the one being written joins it, and says so", async () => {
     const device = await whatsapp();
-    const byLid = await chatOf(device, { jid: "111@lid" });
-    await link(byLid);
-    const byPhone = await chatOf(device, {
-      jid: `${PHONE}@s.whatsapp.net`,
-      phone: PHONE,
-    });
+    const byLid = await whatsAppChat(device, "111@lid");
 
-    const [row] = await prisma.$queryRaw<
-      { linked_contact_id: string; linked_chat_id: string }[]
-    >`SELECT * FROM resolve_chat_contact(${byPhone}, '111', ${PHONE}, NULL, NULL, NULL, NULL)`;
+    const row = await inTransaction(async (tx) => {
+      const byPhone = await tx.chat.create({
+        data: {
+          account_id: accountId,
+          device_id: device,
+          jid: `${PHONE}@s.whatsapp.net`,
+        },
+      });
+      const [linked] = await tx.$queryRaw<
+        { linked_contact_id: string; linked_chat_id: string }[]
+      >`SELECT * FROM resolve_chat_contact(${byPhone.id}, '111', ${PHONE}, NULL, NULL, NULL, NULL)`;
+      return linked;
+    });
 
     // The next message comes by the LID: its chat stays, and the writer of
     // the phone's chat goes on with it.
     expect(row!.linked_chat_id).toBe(byLid);
     const chats = await prisma.chat.findMany({ where: { device_id: device } });
-    expect(chats.map((c) => [c.id, c.jid, c.phone, c.contact_id])).toEqual([
-      [byLid, "111@lid", PHONE, row!.linked_contact_id],
+    expect(chats.map((c) => [c.id, c.jid, c.contact_id])).toEqual([
+      [byLid, "111@lid", row!.linked_contact_id],
     ]);
   });
 
   it("moves a phone that shows up with another LID to the new person", async () => {
-    const first = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const first = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const before = (await link(first))!;
-    const recycled = await chatOf(await whatsapp(), {
-      jid: "222@lid",
-      phone: PHONE,
-    });
+    const before = (await contactOf(first))!;
 
-    const after = (await link(recycled))!;
+    const recycled = await whatsAppChat(await whatsapp(), "222@lid", {
+      phone: PHONE,
+    });
+    const after = (await contactOf(recycled))!;
 
     expect(after).not.toBe(before);
     expect(await identities(before)).toEqual(["WHATSAPP_WEB:LID::111"]);
@@ -489,14 +471,17 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("follows a BSUID that Meta says changed", async () => {
-    const chat = await chatOf(await official(), {
-      bsuid: "BR.1",
-      phone: PHONE,
-    });
-    const contactId = (await link(chat))!;
-    await prisma.chat.update({ where: { id: chat }, data: { bsuid: "BR.2" } });
+    const device = await official();
+    const chat = (await personOf(device, { bsuid: "BR.1", phone: PHONE }))!;
 
-    expect(await link(chat, { previousBsuid: "BR.1" })).toBe(contactId);
+    expect(
+      await personOf(device, {
+        bsuid: "BR.2",
+        phone: PHONE,
+        previousBsuid: "BR.1",
+      }),
+    ).toEqual(chat);
+    const contactId = chat.contactId;
     expect(await identities(contactId)).toEqual(
       [
         `WHATSAPP_CLOUD:PHONE::${PHONE}`,
@@ -505,19 +490,51 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     );
   });
 
+  it("sends to the phone the channel said last, also when it said it again", async () => {
+    const device = await official();
+    const first = (await personOf(device, { bsuid: "BR.1", phone: PHONE }))!;
+    const other = "5548988887777";
+    await personOf(device, { bsuid: "BR.1", phone: other });
+    expect((await findChatPerson(prisma, first.chatId))?.phone).toBe(other);
+
+    // The older number is said again: it is the one to send to.
+    expect(await personOf(device, { bsuid: "BR.1", phone: PHONE })).toEqual(
+      first,
+    );
+    expect((await findChatPerson(prisma, first.chatId))?.phone).toBe(PHONE);
+    expect(await identities(first.contactId)).toEqual(
+      [
+        `WHATSAPP_CLOUD:PHONE::${PHONE}`,
+        `WHATSAPP_CLOUD:PHONE::${other}`,
+        `WHATSAPP_CLOUD:BSUID:${officialAccountId}:BR.1`,
+      ].sort(),
+    );
+    // Said again while it is the newest, it is not written.
+    const before = await prisma.messaging_identity.findFirstOrThrow({
+      where: { contact_id: first.contactId, external_id: PHONE },
+    });
+    await personOf(device, { bsuid: "BR.1", phone: PHONE });
+    expect(
+      (
+        await prisma.messaging_identity.findFirstOrThrow({
+          where: { id: before.id },
+        })
+      ).updated_at,
+    ).toEqual(before.updated_at);
+  });
+
   it("joins the Instagram chat of a username to the one of its direct messages", async () => {
     const device = await instagram();
-    const comments = await chatOf(device, { username: "Ana.Lu" });
-    const direct = await chatOf(device, { igsid: "998877", name: "Ana" });
-    await link(comments);
-    await link(direct);
+    await personOf(device, { username: "Ana.Lu" });
+    const direct = (await personOf(device, { igsid: "998877", name: "Ana" }))!;
     expect(await live()).toHaveLength(2);
 
-    await prisma.chat.update({
-      where: { id: direct },
-      data: { username: "ana.lu" },
-    });
-    const contactId = (await link(direct))!;
+    const joined = (await personOf(device, {
+      igsid: "998877",
+      username: "ana.lu",
+    }))!;
+    expect(joined.chatId).toBe(direct.chatId);
+    const contactId = joined.contactId;
 
     expect(await live()).toHaveLength(1);
     expect(await identities(contactId)).toEqual([
@@ -525,25 +542,24 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       "INSTAGRAM:IG_USERNAME::ana.lu",
     ]);
     const chats = await prisma.chat.findMany({ where: { device_id: device } });
-    expect(chats.map((c) => c.id)).toEqual([direct]);
+    expect(chats.map((c) => c.id)).toEqual([direct.chatId]);
   });
 
   // Deleting is final (the user's decision, Etapa 4b): a conversation started
   // again gets a new contact, which takes the deleted one's identities.
   it("hands a deleted contact's identities to a new one, and leaves a group alone", async () => {
     const device = await whatsapp();
-    const chat = await chatOf(device, { jid: "111@lid", phone: PHONE });
-    const contactId = (await link(chat))!;
+    const chat = await whatsAppChat(device, "111@lid", { phone: PHONE });
+    const contactId = (await contactOf(chat))!;
     await prisma.contact.update({
       where: { id: contactId },
       data: { deleted_at: new Date() },
     });
 
-    const again = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const again = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const created = (await link(again))!;
+    const created = (await contactOf(again))!;
 
     expect(created).not.toBe(contactId);
     expect((await live()).map((c) => c.id)).toEqual([created]);
@@ -572,27 +588,33 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       },
     ]);
 
-    const group = await chatOf(device, { jid: "1203@g.us", is_group: true });
-    expect(await link(group)).toBeNull();
-    expect(await contactOf(group)).toBeNull();
+    const groupChat = await group(device, "1203@g.us");
+    expect(await relink(groupChat)).toBe(groupChat);
+    expect(await contactOf(groupChat)).toBeNull();
     await expect(
       prisma.chat.update({
-        where: { id: group },
+        where: { id: groupChat },
         data: { contact_id: contactId },
       }),
     ).rejects.toThrow();
   });
 
   it("creates one contact for a new person written to on two numbers at once", async () => {
-    const chats = await Promise.all([
-      whatsapp().then((d) => chatOf(d, { jid: "111@lid", phone: PHONE })),
-      whatsapp().then((d) =>
-        chatOf(d, { jid: `${PHONE}@s.whatsapp.net`, phone: PHONE }),
-      ),
-      official().then((d) => chatOf(d, { bsuid: "BR.1", phone: PHONE })),
+    const [lid, phoneJid, cloud] = await Promise.all([
+      whatsapp(),
+      whatsapp(),
+      official(),
     ]);
 
-    const linked = await Promise.all(chats.map((chat) => link(chat)));
+    const linked = await Promise.all([
+      whatsAppChat(lid, "111@lid", { phone: PHONE }).then(contactOf),
+      whatsAppChat(phoneJid, `${PHONE}@s.whatsapp.net`, {
+        phone: PHONE,
+      }).then(contactOf),
+      personOf(cloud, { bsuid: "BR.1", phone: PHONE }).then(
+        (found) => found?.contactId,
+      ),
+    ]);
 
     expect(new Set(linked).size).toBe(1);
     expect(await live()).toHaveLength(1);
@@ -601,17 +623,15 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     );
   });
   it("never joins a username to a contact with another IGSID, on any Instagram account", async () => {
-    const first = await chatOf(await instagram(), {
+    const before = (await personOf(await instagram(), {
       igsid: "111",
       username: "ana.lu",
-    });
-    const before = (await link(first))!;
-    const other = await chatOf(await instagram(), {
+    }))!.contactId;
+
+    const after = (await personOf(await instagram(), {
       igsid: "222",
       username: "ana.lu",
-    });
-
-    const after = (await link(other))!;
+    }))!.contactId;
 
     expect(after).not.toBe(before);
     expect(await live()).toHaveLength(2);
@@ -625,25 +645,24 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("joins a phone to its contact when that one's BSUID is of another official account", async () => {
-    const first = await chatOf(await official(), {
+    const { contactId } = (await personOf(await official(), {
       bsuid: "BR.1",
       phone: PHONE,
-    });
-    const contactId = (await link(first))!;
-    const second = await chatOf(await official(await officialAccount()), {
+    }))!;
+
+    // Meta gives each business its own BSUID for one person.
+    const second = await personOf(await official(await officialAccount()), {
       bsuid: "BR.9",
       phone: PHONE,
     });
-
-    // Meta gives each business its own BSUID for one person.
-    expect(await link(second)).toBe(contactId);
+    expect(second?.contactId).toBe(contactId);
     expect(await live()).toHaveLength(1);
   });
 
   it("never merges a deleted contact into a live one", async () => {
     const device = await whatsapp();
-    const byLid = await chatOf(device, { jid: "111@lid" });
-    const deleted = (await link(byLid))!;
+    const byLid = await whatsAppChat(device, "111@lid");
+    const deleted = (await contactOf(byLid))!;
     await prisma.contact.update({
       where: { id: deleted },
       data: { deleted_at: new Date() },
@@ -652,11 +671,10 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       where: { id: byLid },
       data: { deleted_at: new Date() },
     });
-    const byPhone = await chatOf(device, {
-      jid: `${PHONE}@s.whatsapp.net`,
+    const byPhone = await whatsAppChat(device, `${PHONE}@s.whatsapp.net`, {
       phone: PHONE,
     });
-    const live = (await link(byPhone))!;
+    const live = (await contactOf(byPhone))!;
 
     await expect(
       prisma.$executeRaw`SELECT merge_contacts(${deleted}, ${live}, NULL)`,
@@ -667,25 +685,22 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("links nothing for a deleted chat", async () => {
-    const chat = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const contactId = (await link(chat))!;
+    const chat = await whatsAppChat(await whatsapp(), "111@lid");
+    const contactId = (await contactOf(chat))!;
     await prisma.chat.update({
       where: { id: chat },
-      data: { deleted_at: new Date(), phone: PHONE },
+      data: { deleted_at: new Date() },
     });
 
-    expect(await keep(chat)).toBe(chat);
+    expect(await relink(chat, { phone: PHONE })).toBe(chat);
     expect(await contactOf(chat)).toBe(contactId);
     expect(await identities(contactId)).toEqual(["WHATSAPP_WEB:LID::111"]);
   });
 
   it("caps the channel's name at 120 characters, with no control characters", async () => {
-    const chat = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    await whatsAppChat(await whatsapp(), "111@lid", {
       name: `\u0007Ana\nLu${"x".repeat(200)}`,
     });
-
-    await link(chat);
 
     const [contact] = await contacts();
     expect(contact!.name).toHaveLength(120);
@@ -704,10 +719,8 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
         },
       })
     ).id;
-    const chat = await chatOf(bare, { bsuid: "BR.1", phone: PHONE });
-
-    expect(await keep(chat)).toBe(chat);
-    expect(await contactOf(chat)).toBeNull();
+    expect(await personOf(bare, { bsuid: "BR.1", phone: PHONE })).toBeNull();
+    expect(await prisma.chat.count({ where: { device_id: bare } })).toBe(0);
     expect(await contacts()).toEqual([]);
   });
 
@@ -733,8 +746,8 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       await expect(
         prisma.$queryRaw`SELECT merge_contacts(${theirs.id}, ${mine.id}, NULL)`,
       ).rejects.toThrow();
-      const a = await chatOf(await whatsapp(), { jid: "111@lid" });
-      const b = await chatOf(await whatsapp(), { jid: "111@lid" });
+      const a = await whatsAppChat(await whatsapp(), "111@lid");
+      const b = await whatsAppChat(await whatsapp(), "111@lid");
       await expect(
         prisma.$queryRaw`SELECT merge_person_chats(${a}, ${b})`,
       ).rejects.toThrow();
@@ -747,13 +760,12 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   });
 
   it("keeps the e-mail of the contact that stays, and records that the other was dropped", async () => {
-    const lidChat = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const older = (await link(lidChat))!;
-    const cloud = await chatOf(await official(), {
+    const lidChat = await whatsAppChat(await whatsapp(), "111@lid");
+    const older = (await contactOf(lidChat))!;
+    const newer = (await personOf(await official(), {
       bsuid: "BR.1",
       phone: PHONE,
-    });
-    const newer = (await link(cloud))!;
+    }))!.contactId;
     await prisma.contact.update({
       where: { id: older },
       data: { email: "ana@x.com" },
@@ -763,11 +775,8 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       data: { email: "ana.paula@y.com" },
     });
 
-    await prisma.chat.update({
-      where: { id: lidChat },
-      data: { phone: PHONE },
-    });
-    expect(await link(lidChat)).toBe(older);
+    await relink(lidChat, { phone: PHONE });
+    expect(await contactOf(lidChat)).toBe(older);
 
     expect((await live()).map((c) => c.email)).toEqual(["ana@x.com"]);
     const [audit] = await prisma.contact_merge.findMany({
@@ -783,13 +792,12 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   // Inbound and resolve read one rule (person_live_contacts): a weak holder
   // with another strong identifier of the channel is not this person.
   it("drops what a deleted person sends with a phone that moved on, and hands nothing over", async () => {
-    const chat = await chatOf(await whatsapp(), {
-      jid: "111@lid",
+    const chat = await whatsAppChat(await whatsapp(), "111@lid", {
       phone: PHONE,
     });
-    const deleted = (await link(chat))!;
-    const other = (await link(
-      await chatOf(await whatsapp(), { jid: "222@lid" }),
+    const deleted = (await contactOf(chat))!;
+    const other = (await contactOf(
+      await whatsAppChat(await whatsapp(), "222@lid"),
     ))!;
     // The phone row went to the other contact; the deleted one keeps its PHONE identity.
     const { phone_id } = await prisma.contact.findUniqueOrThrow({
@@ -825,9 +833,72 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(await identities(other)).toEqual(["WHATSAPP_WEB:LID::222"]);
   });
 
+  // A WhatsApp writer and an official one of the same person share the key
+  // of the person's phone. Each takes the keys before any row: the WhatsApp
+  // one, holding nothing, waits for the official one, which merges the
+  // WhatsApp chat's contact (the chat's row), commits, and lets it go on.
+  // Before, the WhatsApp one locked its chat first: a deadlock.
+  it("lets a WhatsApp and an official writer of one person wait for each other, not deadlock", async () => {
+    const cloud = await official();
+    // The official contact is the older: the merge moves the WhatsApp chat.
+    const older = (await personOf(cloud, { bsuid: "BR.1" }))!;
+    const waChat = await whatsAppChat(await whatsapp(), "111@lid", {
+      phone: PHONE,
+    });
+    expect(await contactOf(waChat)).not.toBe(older.contactId);
+
+    let waPid = 0;
+    let keysHeld!: () => void;
+    const held = new Promise<void>((resolve) => (keysHeld = resolve));
+    const waitingForKeys = async () => {
+      for (let tries = 0; tries < 200; tries++) {
+        const [row] = await prisma.$queryRaw<{ waiting: boolean }[]>`
+          SELECT wait_event_type = 'Lock' AS waiting
+          FROM pg_stat_activity WHERE pid = ${waPid}`;
+        if (row?.waiting) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error("the WhatsApp writer never waited");
+    };
+
+    const officialWriter = prisma.$transaction(
+      async (tx) => {
+        // What `person_chat` takes first, held while the other one starts.
+        await tx.$executeRaw`SELECT lock_person_keys(${accountId}, 'WHATSAPP_CLOUD',
+          'BSUID', ${officialAccountId}, 'BR.1', NULL, 'PHONE', ${PHONE}, ${PHONE})`;
+        keysHeld();
+        await waitingForKeys();
+        return tx.$queryRaw<{ linked_contact_id: string }[]>`
+          SELECT linked_contact_id FROM person_chat(${cloud}, ${PHONE}, 'BR.1',
+            NULL, NULL, NULL)`;
+      },
+      { timeout: 20_000 },
+    );
+    const whatsAppWriter = prisma.$transaction(
+      async (tx) => {
+        const [me] = await tx.$queryRaw<{ pid: number }[]>`
+          SELECT pg_backend_pid() AS pid`;
+        await held;
+        waPid = me!.pid;
+        return tx.$queryRaw<{ linked_contact_id: string }[]>`
+          SELECT linked_contact_id FROM link_whatsapp_chat(${waChat}, ${PHONE}, NULL)`;
+      },
+      { timeout: 20_000 },
+    );
+
+    const [[merged], [linked]] = await Promise.all([
+      officialWriter,
+      whatsAppWriter,
+    ]);
+    expect(merged!.linked_contact_id).toBe(older.contactId);
+    expect(linked!.linked_contact_id).toBe(older.contactId);
+    expect(await contactOf(waChat)).toBe(older.contactId);
+    expect(await live()).toHaveLength(1);
+  });
+
   it("refuses a message for a deleted chat with SQLSTATE PD001", async () => {
     const device = await whatsapp();
-    const chat = await chatOf(device, { jid: "111@lid" });
+    const chat = await whatsAppChat(device, "111@lid");
     await prisma.chat.update({
       where: { id: chat },
       data: { deleted_at: new Date() },

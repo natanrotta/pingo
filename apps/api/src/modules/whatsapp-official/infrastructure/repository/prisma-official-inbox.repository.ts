@@ -8,6 +8,7 @@ import {
   isInboundDropped,
   logRefusedDrop,
 } from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
 import { carrierStatus, NOT_A_CARRIER } from "@core/database/reaction-carrier";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
@@ -81,6 +82,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         if (isDropped) return;
         const chatId = await resolveChat(tx, target, message.from, {
           seenAt: occurredAt,
+          inbound: true,
         });
         // The chat is locked. `created_at`: see `core/database/stored-at.ts`.
         const [saved] = await tx.$queryRaw<{ id: string; chat_id: string }[]>`
@@ -147,6 +149,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         if (isDropped) return;
         const chatId = await resolveChat(tx, target, from, {
           seenAt: occurredAt,
+          inbound: true,
         });
         // As before it stopped being a message: it is something the person did,
         // so it opens the window and moves the chat up, but it is no preview.
@@ -244,36 +247,52 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   ): Promise<boolean> {
     try {
       return await inTransaction(async (tx) => {
-        const known = await tx.chat.findFirst({
-          where: { device_id: deviceId, bsuid: previousBsuid },
-          select: { account_id: true, deleted_at: true },
-        });
+        // The keys `person_chat` takes, before anything is read: what is
+        // captured below (the chats, the old phones) cannot change under it.
+        const digits = current.phone?.replace(/\D/g, "") || null;
+        await tx.$executeRaw`
+          SELECT lock_person_keys(d.account_id, 'WHATSAPP_CLOUD', 'BSUID',
+            o.official_account_id, ${current.bsuid}, ${previousBsuid}, 'PHONE',
+            ${digits}, ${digits})
+          FROM device d JOIN device_whatsapp_official o ON o.device_id = d.id
+          WHERE d.id = ${deviceId}`;
+        const known = await chatOfBsuid(tx, deviceId, previousBsuid);
         // Deleting is final: the person of a deleted chat is nobody's now,
         // and a deleted chat keeps the new id (what comes with it is
         // dropped): the live one keeps the old.
-        if (known?.deleted_at) return true;
-        const isNewDeleted = await tx.chat.count({
-          where: {
-            device_id: deviceId,
-            bsuid: current.bsuid ?? "",
-            deleted_at: { not: null },
-          },
-        });
-        if (isNewDeleted > 0) return true;
-        if (!known) {
-          // Already applied, or else the notice of the change before this one
-          // may still be on its way.
-          const applied = await tx.chat.count({
-            where: { device_id: deviceId, bsuid: current.bsuid ?? "" },
-          });
-          return applied > 0;
-        }
-        await resolveChat(
+        if (known?.deleted) return true;
+        const renamed = current.bsuid
+          ? await chatOfBsuid(tx, deviceId, current.bsuid)
+          : null;
+        if (renamed?.deleted) return true;
+        // Already applied, or else the notice of the change before this one
+        // may still be on its way.
+        if (!known) return renamed !== null;
+        // The phones Meta gave for the old BSUID's person, before the change
+        // can merge in a contact with others.
+        const oldPhones = await tx.$queryRaw<{ id: string }[]>`
+          SELECT i.id FROM messaging_identity i JOIN chat c
+            ON c.id = ${known.id} AND i.contact_id = c.contact_id
+          WHERE i.channel = 'WHATSAPP_CLOUD' AND i.identifier_type = 'PHONE'`;
+        const chatId = await resolveChat(
           tx,
           { accountId: known.account_id, deviceId },
           current,
           { previousBsuid },
         );
+        // A new number that is not shared: the old one Meta gave is not
+        // theirs any more. Only those: never the phone a person typed on the
+        // contact (`contact.phone_id`), nor one a merge brought.
+        if (renamed === null && current.phone === null && oldPhones.length) {
+          await tx.$executeRaw`
+            DELETE FROM messaging_identity i
+            USING chat c JOIN contact ct ON ct.id = c.contact_id
+            WHERE c.id = ${chatId} AND i.contact_id = ct.id
+              AND i.id = ANY(${oldPhones.map(({ id }) => id)}::text[])
+              AND NOT EXISTS (
+                SELECT 1 FROM phone p
+                WHERE p.id = ct.phone_id AND p.e164 = '+' || i.external_id)`;
+        }
         return true;
       });
     } catch (error) {
@@ -388,22 +407,47 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   ): Promise<string | null> {
     const message = await tx.message.findUnique({
       where: { id: messageId },
-      select: { account_id: true, chat: true },
+      select: {
+        account_id: true,
+        chat_id: true,
+        chat: { select: { deleted_at: true } },
+      },
     });
     if (!message || !to) return null;
-    const { chat, account_id: accountId } = message;
+    const person = await findChatPerson(tx, message.chat_id);
     const isLinked =
-      (to.bsuid === null || chat.bsuid === to.bsuid) &&
-      (to.phone === null || chat.phone === to.phone);
+      (to.bsuid === null || person?.bsuid === to.bsuid) &&
+      (to.phone === null || person?.phone === to.phone);
     // With another BSUID, or with nothing but a phone to compare, this is not
     // enough to change who the chat belongs to.
-    const canLink = chat.bsuid === null || chat.bsuid === to.bsuid;
+    const canLink = !person?.bsuid || person.bsuid === to.bsuid;
     // A send queued before its chat was deleted: the chat stays as it is.
-    if (!isLinked && canLink && chat.deleted_at === null) {
-      await resolveChat(tx, { accountId, deviceId }, to, {
-        knownChatId: chat.id,
+    if (!isLinked && canLink && message.chat.deleted_at === null) {
+      await resolveChat(tx, { accountId: message.account_id, deviceId }, to, {
+        knownChatId: message.chat_id,
       });
     }
     return lockChatOf(tx, deviceId, messageId);
   }
+}
+
+/** The chat of the device whose contact has this BSUID (the live one first). */
+async function chatOfBsuid(
+  tx: Prisma.TransactionClient,
+  deviceId: string,
+  bsuid: string,
+): Promise<{ id: string; account_id: string; deleted: boolean } | null> {
+  const [row] = await tx.$queryRaw<
+    { id: string; account_id: string; deleted: boolean }[]
+  >`
+    SELECT c.id, c.account_id, c.deleted_at IS NOT NULL AS deleted
+    FROM chat c
+    JOIN device_whatsapp_official o ON o.device_id = c.device_id
+    JOIN messaging_identity i ON i.contact_id = c.contact_id
+      AND i.channel = 'WHATSAPP_CLOUD' AND i.identifier_type = 'BSUID'
+      AND i.scope = o.official_account_id AND i.external_id = ${bsuid}
+    WHERE c.device_id = ${deviceId}
+    ORDER BY c.deleted_at IS NULL DESC, c.id
+    LIMIT 1`;
+  return row ?? null;
 }

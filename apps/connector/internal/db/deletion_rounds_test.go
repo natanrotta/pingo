@@ -92,9 +92,8 @@ func TestAStartByPhoneFreesTheDeletedLIDChat(t *testing.T) {
 			// The start, as the API's openWhatsAppChat does it.
 			exec(t, d, `SELECT release_deleted_chats($1, $2, $3, NULL, NULL, NULL)`,
 				deviceID, phone+"@s.whatsapp.net", phone)
+			// enqueue writes the chat and links it, in one transaction.
 			enqueue(t, d, deviceID, phone+"@s.whatsapp.net", true, 0)
-			exec(t, d, `SELECT link_chat_contact(id) FROM chat WHERE device_id = $1 AND jid = $2`,
-				deviceID, phone+"@s.whatsapp.net")
 
 			if err := d.SaveMessage(ctx, deviceID, inbound("WA2", "b@lid", "")); err != nil {
 				t.Fatal(err)

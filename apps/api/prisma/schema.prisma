@@ -458,47 +458,38 @@ model device_event {
 // CONVERSATIONS (short-lived message store)
 // ============================================================
 
-/// A conversation of a device. Its identity columns still say how the channel
-/// finds it (and every read uses them); a person chat also points to its
-/// contact. It survives the message purge.
+/// A conversation of a device. It survives the message purge. Who a person
+/// chat is with is its contact (`contact_id`) and the contact's
+/// `messaging_identity` rows: the chat has no phone, BSUID, IGSID or username.
 ///
-/// An unofficial one is identified by `jid` (the LID of a person when known,
-/// `@g.us` for a group). An official one, by `bsuid`, by `phone` or by both,
-/// because Meta can send either alone. One of Instagram, by `igsid`, which only
-/// means something for that account. All of them are opaque: never read a
-/// phone out of a LID or a BSUID. Not modeled by Prisma: the CHECK
-/// `chat_identity_chk`, and the unique index `chat_official_phone_key`, on
-/// (device_id, phone) of the official ones.
+/// An unofficial one is found by `jid` (the LID of a person when known, else
+/// the phone JID; `@g.us` for a group). An official or Instagram one has no
+/// JID: it is found through its contact (`person_chat`). Not modeled by
+/// Prisma: the CHECKs `chat_identity_chk` and `chat_group_only_chk`, and the
+/// deferred constraint trigger `chat_person_contact`.
 model chat {
   id         String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
   device_id  String
   type       device_type @default(WHATSAPP)
 
-  /// The person's phone (digits), when WhatsApp revealed it.
-  phone    String?
+  /// WhatsApp's address of the chat: a person's LID JID (else phone JID), or a
+  /// group's JID. Official and Instagram chats have none (`chat_identity_chk`,
+  /// not modeled). Who the person is (phone, BSUID, IGSID, username, name,
+  /// photo) is their contact's (contacts, Etapa 4c).
   jid      String?
-  bsuid    String?
-  /// An Instagram chat has its `igsid` once the person wrote in a direct
-  /// message. Until then, one that only has comments and mentions is known by
-  /// `username` alone: `chat_instagram_username_key` (a partial unique index
-  /// that Prisma does not model) keeps one such chat per username and device,
-  /// and `chat_identity_chk` asks an Instagram chat for one of the two. A
-  /// comment or a mention finds the chat of its username, of direct messages
-  /// or not, through `chat_instagram_username_idx` (an expression index on
-  /// `lower(username)`, also not modeled).
-  igsid    String?
-  username String?
+  /// A group's name; a person's is the contact's (`chat_group_only_chk`).
   name     String?
   is_group Boolean @default(false)
   /// The person of a private chat; a group has none (`chat_contact_chk`, not
-  /// modeled). Written after the identity columns above, which still say how
-  /// the channel finds the chat, by `link_chat_contact` (SQL): every writer of
-  /// a person chat calls it in the transaction that writes the chat.
+  /// modeled), and every person chat has one by the commit of the transaction
+  /// that writes it (the deferred trigger `chat_person_contact`): its writer
+  /// finds or creates it with `person_chat` (official, Instagram) or links it
+  /// by its JID with `link_whatsapp_chat` (SQL).
   contact_id String?
 
-  /// The photo of the person or of the group, in the storage, and when the
-  /// channel was last asked for it. The media loop writes them, and
+  /// The photo of a group, in the storage, and when the channel was last
+  /// asked for it (a person's is the contact's). The media loop writes them, and
   /// deletes the file of a key it replaces or drops.
   avatar_key        String?
   avatar_checked_at DateTime?
@@ -541,9 +532,9 @@ model chat {
   /// Deleted by a person in the dashboard ("Apagar conversa", or with its
   /// contact): for good. The chat leaves every list, search and count, keeps
   /// its messages and its contact, and nothing brings it back: what the person
-  /// sends to it is dropped (`inbound_dropped`, SQL). Its channel keys stay, so
-  /// that drop finds it, until a user starts a conversation with the person
-  /// (`release_deleted_chats`): that is a new chat.
+  /// sends to it is dropped (`inbound_dropped`, SQL). A WhatsApp one keeps its
+  /// JID, so that drop finds it, until a user starts a conversation with the
+  /// person (`release_deleted_chats`): that is a new chat.
   deleted_at DateTime?
 
   created_at DateTime @default(now())
@@ -564,13 +555,10 @@ model chat {
   @@index([contact_id])
   @@unique([id, device_id, account_id])
   @@unique([device_id, jid])
-  @@unique([device_id, bsuid])
-  @@unique([device_id, igsid])
-  @@index([device_id, phone])
   @@index([device_id, last_message_at])
   /// The inbox of the account. Also, not modeled: `chat_unread_idx`,
   /// `chat_waiting_idx` and `chat_groups_idx` (partial, for the tabs, without
-  /// the deleted chats) and `chat_search_idx` (trigrams of `chat_search_text`).
+  /// the deleted chats) and `chat_group_search_idx` (trigrams of a group's name).
   @@index([account_id, last_message_at(sort: Desc), id(sort: Desc)])
   @@index([device_id, last_inbound_at])
   @@map("chat")

@@ -10,9 +10,7 @@ import (
 // sealedMessages gives the device the chat its messages are in.
 func sealedMessages(t *testing.T, d *DB, deviceID string) {
 	t.Helper()
-	exec(t, d, `
-		INSERT INTO chat (account_id, device_id, jid, updated_at)
-		SELECT account_id, id, 'a@lid', now() FROM device WHERE id = $1`, deviceID)
+	addChat(t, d, deviceID, "a@lid", "")
 }
 
 func TestConvertContentGoesThroughEveryBatch(t *testing.T) {

@@ -162,14 +162,21 @@ what official devices had stored encrypted.
    `message_live_chat` refuses a message for a deleted chat (SQLSTATE PD001), and the writer takes
    that as a drop (`refusedDrop`). A send of Pingo's queued before the deletion is
    still completed (`CompleteSend`). No merge touches a deleted chat (`mergePhoneChat`). A person chat gets its
-   contact right after its row is written (`linkChatContact` → `link_chat_contact`, the SQL
-   rule the API's writers also call: `contacts` in `backend-modules.md` §9). When that shows
-   another chat of the device to be the same person, the two become one and the one with the
+   contact in the transaction that writes its row (`linkChatContact` → the SQL
+   `link_whatsapp_chat(chat, phone, name)`, which reads the LID from a `@lid` JID and the phone from
+   the one WhatsApp gave or the phone JID: `contacts` in `backend-modules.md` §9); the deferred
+   trigger `chat_person_contact` refuses a commit that leaves a person chat without one. When that
+   shows another chat of the device to be the same person, the two become one and the one with the
    LID stays (`kept_chat`): the writer goes on with the chat `linkChatContact` returns, and the
-   event names its JID. `SeedChats` writes its chats first and links them after its transaction,
-   one chat per transaction (`linkSeededChats`); one it leaves unlinked is linked by its next
-   message. Who a person is (name, phone, photo) is read from the contact, never from the chat's
-   identity columns, which only `upsertChatRow` writes until Etapa 4c drops them (the guard
+   event names its JID. Every writer of a person chat takes the person's identity keys first
+   (`lockPerson` → the SQL `lock_whatsapp_person`, in `inboundDropped` and `upsertChat`), before it
+   locks any chat or contact row: the API's official writer shares the phone's key, and the same
+   order on both sides is what keeps them from deadlocking. A JID of no conversation (status,
+   broadcast list, newsletter, bot: `isConversation`, after the session's `wa.IsConversation`) is
+   dropped before any write, logged at debug by ids. `SeedChats` writes and links each person chat
+   in a transaction of its own (`seedChat`); one that fails is skipped and logged, the rest go on. The chat has no phone, BSUID, IGSID or username columns, and a person chat has no
+   name or photo (the CHECK `chat_group_only_chk`): `upsertChatRow` writes the name of a group
+   only. Who a person is (name, phone, photo) is the contact's (the guard
    `internal/db/chat_identity_reads_test.go`); WhatsApp's photo notice re-checks the contact's
    photo, or the group's (`RecheckAvatar`).
 11. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
@@ -186,9 +193,9 @@ what official devices had stored encrypted.
     trigger locks the chat after the message (when marking as read too), and the saves do the
     opposite. So `db.inTx` retries a deadlock, and also a chat whose new JID was taken meanwhile
     (what runs inside it must be safe to repeat). Whoever locks several chats takes them in the
-    order of their ids (`mergePhoneChat`, the API's `replies`). `SeedChats` writes many in one
+    order of their ids (`mergePhoneChat`, the API's `replies`). `SeedChats` writes the groups in one
     transaction: it first locks the ones that exist in that order, and writes the new ones in the
-    order of their JIDs.
+    order of their JIDs; each person chat goes in a transaction of its own, holding no other chat.
 
 13. **Only the author changes a message.** An edit or a delete for everyone (`wa.ChangeOf`) is
     saved like a received message, with the event `message.updated` (its `messageType` is what

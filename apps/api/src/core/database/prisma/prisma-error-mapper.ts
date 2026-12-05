@@ -49,11 +49,14 @@ export function sqlStateOf(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-/** Postgres undid the whole transaction to break a deadlock: running it again
- *  is safe, and usually goes through. */
+/** Postgres undid the whole transaction to break a deadlock, or for bad
+ *  timing (40001): running it again is safe, and usually goes through. */
 export function isDeadlock(error: unknown): boolean {
   if ((error as { code?: unknown } | null)?.code === "P2034") return true;
-  return driverCause(error)?.["originalCode"] === "40P01";
+  // 40001: a serialization failure, as `person_chat` raises when the chat it
+  // found kept moving: bad timing too.
+  const code = driverCause(error)?.["originalCode"];
+  return code === "40P01" || code === "40001";
 }
 
 /** The database could not do it now, and may in a moment. */

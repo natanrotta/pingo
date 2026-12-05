@@ -290,10 +290,12 @@ func TestAMessageIsStoredInClearAndAcknowledgedOnlyThen(t *testing.T) {
 	if !h.onEvent(h.client, message) {
 		t.Fatal("the message was not acknowledged")
 	}
+	// The phone the LID revealed is the contact's identity.
 	var content, raw, phone string
 	err := h.conn.QueryRow(t.Context(), `
-		SELECT m.content, m.raw, c.phone FROM message m
+		SELECT m.content, m.raw, i.external_id FROM message m
 		JOIN chat c ON c.id = m.chat_id
+		JOIN messaging_identity i ON i.contact_id = c.contact_id AND i.identifier_type = 'PHONE'
 		WHERE m.device_id = $1`, h.id).Scan(&content, &raw, &phone)
 	if err != nil || phone != "5511888" {
 		t.Fatalf("phone %q, %v", phone, err)

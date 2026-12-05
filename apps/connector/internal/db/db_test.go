@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,31 @@ func exec(t *testing.T, d *DB, sql string, args ...any) {
 	}
 }
 
+// addChat writes a chat of the JID as the API does when it opens one: a
+// person's linked to its contact in the same transaction (a person chat has
+// its contact at the commit). An empty id lets the database choose it.
+func addChat(t *testing.T, d *DB, deviceID, jid, id string) string {
+	t.Helper()
+	err := d.inTx(context.Background(), func(tx pgx.Tx) error {
+		err := tx.QueryRow(context.Background(), `
+			INSERT INTO chat (id, account_id, device_id, jid, is_group, updated_at)
+			SELECT COALESCE(NULLIF($3, ''), gen_random_uuid()::text), account_id, id, $2,
+				$2 LIKE '%@g.us', now()
+			FROM device WHERE id = $1
+			ON CONFLICT (device_id, jid) DO UPDATE SET updated_at = chat.updated_at
+			RETURNING id`, deviceID, jid, id).Scan(&id)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(context.Background(), `SELECT link_whatsapp_chat($1, NULL, NULL)`, id)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 func one[T any](t *testing.T, d *DB, sql string, args ...any) T {
 	t.Helper()
 	var value T
@@ -71,10 +97,7 @@ func inbound(waID, chatJID, phone string) Message {
 func enqueue(t *testing.T, d *DB, deviceID, toJID string, firstContact bool, age time.Duration) string {
 	t.Helper()
 	id := uuid.NewString()
-	exec(t, d, `
-		INSERT INTO chat (account_id, device_id, jid, is_group, updated_at)
-		SELECT account_id, id, $2, $2 LIKE '%@g.us', now() FROM device WHERE id = $1
-		ON CONFLICT (device_id, jid) DO NOTHING`, deviceID, toJID)
+	addChat(t, d, deviceID, toJID, "")
 	exec(t, d, `
 		INSERT INTO message (id, account_id, device_id, chat_id, type, content_type, content, outgoing,
 			status, source, idempotency_key, request_hash, is_first_contact, send_after, expires_at,
@@ -153,10 +176,12 @@ func TestABadNameDoesNotCostTheMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The chat's name is its contact's.
 	var sender, chat string
 	err = d.pool.QueryRow(t.Context(), `
-		SELECT m.sender_name, c.name FROM message m
+		SELECT m.sender_name, ct.name FROM message m
 		JOIN chat c ON c.id = m.chat_id
+		JOIN contact ct ON ct.id = c.contact_id
 		WHERE m.device_id = $1`, deviceID).Scan(&sender, &chat)
 	if err != nil || sender != "Ana" || chat != "Ana" {
 		t.Errorf("got %q and %q, %v", sender, chat, err)
@@ -177,8 +202,7 @@ func TestOnlyRefusedDataIsPermanent(t *testing.T) {
 func TestADeadlockIsTriedAgain(t *testing.T) {
 	d, deviceID := testDB(t)
 	for _, jid := range []string{"a@lid", "b@lid"} {
-		exec(t, d, `INSERT INTO chat (account_id, device_id, jid)
-			SELECT account_id, id, $2 FROM device WHERE id = $1`, deviceID, jid)
+		addChat(t, d, deviceID, jid, "")
 	}
 	var runs atomic.Int32
 	var holding sync.WaitGroup // each one holds its first chat, then wants the other's
@@ -187,11 +211,11 @@ func TestADeadlockIsTriedAgain(t *testing.T) {
 		retry := false
 		return d.inTx(t.Context(), func(tx pgx.Tx) error {
 			runs.Add(1)
-			rename := func(jid string) error {
-				_, err := tx.Exec(t.Context(), `UPDATE chat SET name = 'x' WHERE device_id = $1 AND jid = $2`, deviceID, jid)
+			touch := func(jid string) error {
+				_, err := tx.Exec(t.Context(), `UPDATE chat SET updated_at = now() WHERE device_id = $1 AND jid = $2`, deviceID, jid)
 				return err
 			}
-			if err := rename(first); err != nil {
+			if err := touch(first); err != nil {
 				return err
 			}
 			if !retry {
@@ -199,7 +223,7 @@ func TestADeadlockIsTriedAgain(t *testing.T) {
 				holding.Done()
 				holding.Wait()
 			}
-			return rename(second)
+			return touch(second)
 		})
 	}
 
@@ -452,7 +476,9 @@ func TestASeedLeavesADeletedChatAsItWas(t *testing.T) {
 	}
 }
 
-// The chat of the LID can be created between the lock and the rename.
+// The chat of the LID is created while a message of its phone JID chat comes
+// with that LID: the message waits (for the person's keys, which the other
+// writer holds, or, without them, at the rename) and then joins the two.
 func TestAChatGetsItsLIDWhileTheChatOfThatLIDIsCreated(t *testing.T) {
 	d, deviceID := testDB(t)
 	if err := d.SaveMessage(t.Context(), deviceID, inbound("OLD", "5511@s.whatsapp.net", "5511")); err != nil {
@@ -471,7 +497,8 @@ func TestAChatGetsItsLIDWhileTheChatOfThatLIDIsCreated(t *testing.T) {
 	go func() { saved <- d.SaveMessage(t.Context(), deviceID, inbound("NEW", "99@lid", "5511")) }()
 	waitUntil(t, d, `SELECT EXISTS (
 		SELECT 1 FROM pg_stat_activity
-		WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'UPDATE chat SET jid%')`)
+		WHERE datname = current_database() AND wait_event_type = 'Lock'
+			AND (query LIKE 'UPDATE chat SET jid%' OR query LIKE '%lock_whatsapp_person%'))`)
 	if err := other.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -832,49 +859,55 @@ func TestSeededChatsOnlyCountAsKnownWhenThePersonWrote(t *testing.T) {
 
 // The API's replies lock the chats they change in the order of their ids. The
 // seed holds no chat while it waits for one with a smaller id, whatever the
-// order of the history and of the JIDs.
+// order of the history and of the JIDs: the groups, written in one
+// transaction, are locked in the order of their ids first; each person chat is
+// written and linked to its contact in a transaction of its own, so it holds
+// no other chat.
 func TestSeedingLocksTheChatsThatExistInTheOrderOfTheirIDs(t *testing.T) {
-	d, deviceID := testDB(t)
-	suffix := uuid.NewString()[8:]
-	low, high := "00000000"+suffix, "ffffffff"+suffix
-	// The JIDs sort the other way round, and so does the history below.
-	for id, jid := range map[string]string{high: "a@lid", low: "b@lid"} {
-		exec(t, d, `INSERT INTO chat (id, account_id, device_id, jid)
-			SELECT $2, account_id, id, $3 FROM device WHERE id = $1`, deviceID, id, jid)
-	}
-	holder, err := d.pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = holder.Rollback(context.Background()) }()
-	if _, err := holder.Exec(t.Context(), `SELECT 1 FROM chat WHERE id = $1 FOR UPDATE`, low); err != nil {
-		t.Fatal(err)
-	}
+	for _, server := range []string{"g.us", "lid"} {
+		t.Run(server, func(t *testing.T) {
+			d, deviceID := testDB(t)
+			suffix := uuid.NewString()[8:]
+			low, high := "00000000"+suffix, "ffffffff"+suffix
+			jid := func(user string) string { return user + "@" + server }
+			// The JIDs sort the other way round, and so does the history below.
+			for id, user := range map[string]string{high: "a", low: "b"} {
+				addChat(t, d, deviceID, jid(user), id)
+			}
+			holder, err := d.pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = holder.Rollback(context.Background()) }()
+			if _, err := holder.Exec(t.Context(), `SELECT 1 FROM chat WHERE id = $1 FOR UPDATE`, low); err != nil {
+				t.Fatal(err)
+			}
 
-	seeded := make(chan error, 1)
-	go func() {
-		seeded <- d.SeedChats(t.Context(), deviceID, []KnownChat{
-			{Chat: Chat{JID: "a@lid"}, LastMessageAt: time.Now()},
-			{Chat: Chat{JID: "new@lid"}, LastMessageAt: time.Now()},
-			{Chat: Chat{JID: "b@lid"}, LastMessageAt: time.Now()},
+			known := func(user string) KnownChat {
+				return KnownChat{Chat: Chat{JID: jid(user), IsGroup: server == "g.us"}, LastMessageAt: time.Now()}
+			}
+			seeded := make(chan error, 1)
+			go func() {
+				seeded <- d.SeedChats(t.Context(), deviceID, []KnownChat{known("a"), known("new"), known("b")})
+			}()
+			waitUntil(t, d, `SELECT EXISTS (
+				SELECT 1 FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock')`)
+			free := one[int](t, d, `SELECT count(*)::int FROM (
+				SELECT 1 FROM chat WHERE id = $1 FOR UPDATE SKIP LOCKED) free`, high)
+			if free != 1 {
+				t.Error("the seed holds the chat with the larger id while it waits for the smaller one")
+			}
+			if err := holder.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-seeded; err != nil {
+				t.Fatal(err)
+			}
+			if n := one[int](t, d, `SELECT count(*)::int FROM chat WHERE device_id = $1 AND last_message_at IS NOT NULL`, deviceID); n != 3 {
+				t.Errorf("%d chats seeded, want 3", n)
+			}
 		})
-	}()
-	waitUntil(t, d, `SELECT EXISTS (
-		SELECT 1 FROM pg_stat_activity
-		WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FROM chat WHERE device_id%')`)
-	free := one[int](t, d, `SELECT count(*)::int FROM (
-		SELECT 1 FROM chat WHERE id = $1 FOR UPDATE SKIP LOCKED) free`, high)
-	if free != 1 {
-		t.Error("the seed holds the chat with the larger id while it waits for the smaller one")
-	}
-	if err := holder.Commit(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-seeded; err != nil {
-		t.Fatal(err)
-	}
-	if n := one[int](t, d, `SELECT count(*)::int FROM chat WHERE device_id = $1 AND last_message_at IS NOT NULL`, deviceID); n != 3 {
-		t.Errorf("%d chats seeded, want 3", n)
 	}
 }
 
@@ -1415,8 +1448,12 @@ func TestAnOfficialDeviceDoesNotExistHere(t *testing.T) {
 		SELECT $2, account_id, 'WHATSAPP_OFFICIAL', 'official', '5599', 's', '2026-01-01' FROM device WHERE id = $1`,
 		deviceID, official)
 	exec(t, d, `
-		INSERT INTO chat (account_id, device_id, type, phone)
-		SELECT account_id, id, type, '5511' FROM device WHERE id = $1`, official)
+		WITH person AS (
+			INSERT INTO contact (account_id, name, source)
+			SELECT account_id, '+5511', 'CHANNEL' FROM device WHERE id = $1
+			RETURNING id, account_id)
+		INSERT INTO chat (account_id, device_id, type, contact_id)
+		SELECT d.account_id, d.id, d.type, person.id FROM device d, person WHERE d.id = $1`, official)
 
 	message := inbound("WA1", "1@lid", "5511")
 	for name, run := range map[string]func() error{
@@ -1587,4 +1624,114 @@ func TestASessionRemembersItsRecentConnectionsForTheStormBreaker(t *testing.T) {
 		return
 	}
 	t.Fatal("not resumable")
+}
+
+// A status update, a broadcast list, a newsletter or a bot is no conversation:
+// it has no contact, and a person chat must have one by the commit. What comes
+// for one is dropped, and a seed with one writes the others.
+func TestWhatIsOfNoConversationIsDropped(t *testing.T) {
+	d, deviceID := testDB(t)
+	ctx := t.Context()
+	for _, jid := range []string{"status@broadcast", "120363@newsletter", "1@broadcast", "1@bot"} {
+		if err := d.SaveMessage(ctx, deviceID, inbound("WA-"+jid, jid, "")); err != nil {
+			t.Fatalf("%s: %v", jid, err)
+		}
+		if err := d.SaveHistory(ctx, deviceID, Chat{JID: jid}, []Message{inbound("H-"+jid, jid, "")}); err != nil {
+			t.Fatalf("%s: %v", jid, err)
+		}
+		reaction := Reaction{Chat: Chat{JID: jid}, WaID: "R-" + jid, TargetWaID: "T", Reactor: jid, SenderJID: jid, Emoji: "👍", At: time.Now()}
+		if err := d.SaveReaction(ctx, deviceID, reaction); err != nil {
+			t.Fatalf("%s: %v", jid, err)
+		}
+	}
+	err := d.SeedChats(ctx, deviceID, []KnownChat{
+		{Chat: Chat{JID: "status@broadcast"}, LastMessageAt: time.Now()},
+		{Chat: Chat{JID: "1@lid"}, LastMessageAt: time.Now()},
+		{Chat: Chat{JID: "120363@newsletter"}, LastMessageAt: time.Now()},
+		{Chat: Chat{JID: "1203@g.us", IsGroup: true}, LastMessageAt: time.Now()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := one[[]string](t, d, `SELECT array_agg(jid ORDER BY jid) FROM chat WHERE device_id = $1`, deviceID); !slices.Equal(got, []string{"1203@g.us", "1@lid"}) {
+		t.Errorf("chats %v", got)
+	}
+	if n := one[int](t, d, `SELECT count(*) FROM message WHERE device_id = $1`, deviceID); n != 0 {
+		t.Errorf("%d messages", n)
+	}
+	if n := one[int](t, d, `SELECT count(*) FROM device_event WHERE device_id = $1`, deviceID); n != 0 {
+		t.Errorf("%d events", n)
+	}
+}
+
+// A WhatsApp writer takes the person's identity keys (those an official
+// writer of the same person takes: the phone's) before it locks the chat: while
+// another transaction holds them, the chat's row is free, so that one can merge
+// the chat's contact (and change the row) without a deadlock.
+func TestAMessageTakesThePersonsKeysBeforeItsChat(t *testing.T) {
+	d, deviceID := testDB(t)
+	ctx := t.Context()
+	chatID := addChat(t, d, deviceID, "111@lid", "")
+
+	holder, err := d.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	if _, err := holder.Exec(ctx, `SELECT lock_whatsapp_person($1, NULL, '5548991023381')`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	saved := make(chan error, 1)
+	go func() {
+		saved <- d.SaveMessage(context.Background(), deviceID, inbound("WA1", "111@lid", "5548991023381"))
+	}()
+	waiting := false
+	for range 200 {
+		var n int
+		if err := d.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			waiting = true
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if !waiting {
+		t.Fatal("the message never waited for the person's keys")
+	}
+	// The row is free: what holds the keys can change it.
+	if _, err := holder.Exec(ctx, `SELECT 1 FROM chat WHERE id = $1 FOR UPDATE NOWAIT`, chatID); err != nil {
+		t.Fatalf("the chat was locked before the keys: %v", err)
+	}
+	if err := holder.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-saved; err != nil {
+		t.Fatal(err)
+	}
+	if n := one[int](t, d, `SELECT count(*) FROM message WHERE chat_id = $1`, chatID); n != 1 {
+		t.Errorf("%d messages", n)
+	}
+}
+
+// A send whose chat turns out to be of no conversation is settled as failed,
+// never left claimed.
+func TestASendToNoConversationEndsFailed(t *testing.T) {
+	d, deviceID := testDB(t)
+	id := enqueue(t, d, deviceID, "a@lid", false, 0)
+	if _, err := d.ClaimNext(t.Context(), deviceID, "WA1"); err != nil {
+		t.Fatal(err)
+	}
+	sent := inbound("WA1", "status@broadcast", "")
+	sent.FromMe = true
+	if err := d.CompleteSend(t.Context(), deviceID, id, sent); err != nil {
+		t.Fatal(err)
+	}
+	if got := one[string](t, d, `SELECT concat_ws(' ', status, error_reason) FROM message WHERE id = $1`, id); got != "FAILED invalid_recipient" {
+		t.Errorf("got %q", got)
+	}
+	if n := one[int](t, d, `SELECT count(*) FROM chat WHERE device_id = $1 AND jid = 'status@broadcast'`, deviceID); n != 0 {
+		t.Errorf("%d chats", n)
+	}
 }

@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DeviceEventPayloads, MessageStatus } from "@pingo/shared-types";
-import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { inTransaction } from "@core/database/transaction";
 import type { Prisma } from "@generated/prisma/client";
 import type { UnannouncedSummary } from "@modules/replies/domain/repository/replies-repository.interface";
 import {
@@ -11,6 +9,7 @@ import {
   type SeededDevice,
   seedOfficialDevice,
 } from "@test/database";
+import { addPersonChat, addWhatsAppChat } from "@test/chats";
 import { PrismaRepliesRepository } from "./prisma-replies.repository";
 
 const MINUTE = 60_000;
@@ -24,22 +23,8 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
 
   /** With its contact, as its writer leaves it: the phone is the contact's
    *  identity. */
-  const addChat = async (jid: string, phone: string | null = null) => {
-    const chat = await prisma.chat.create({
-      data: {
-        account_id: device.accountId,
-        device_id: device.deviceId,
-        jid,
-        phone,
-        is_group: jid.endsWith("@g.us"),
-        last_inbound_at: now,
-      },
-    });
-    if (!chat.is_group) {
-      await inTransaction((tx) => linkChatContact(tx, chat.id));
-    }
-    return chat;
-  };
+  const addChat = (jid: string, phone: string | null = null) =>
+    addWhatsAppChat(device, jid, { phone, last_inbound_at: now });
   const chatIdOf = async (jid: string): Promise<string> =>
     (
       await prisma.chat.findUnique({
@@ -288,14 +273,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
         await addChat("ana@lid");
         await addMessage("ana@lid", 10);
         // The same person also has a chat there, with nothing in it.
-        await prisma.chat.create({
-          data: {
-            account_id: other.accountId,
-            device_id: other.deviceId,
-            jid: "ana@lid",
-            last_inbound_at: now,
-          },
-        });
+        await addWhatsAppChat(other, "ana@lid", { last_inbound_at: now });
         expect(
           await sut.listWaiting(other.deviceId, {
             ...window,
@@ -562,20 +540,14 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     const PHONE = "5511999990000";
     let chatId: string;
 
-    const addOfficialChat = async (phone: string): Promise<string> => {
-      const { id } = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          type: "WHATSAPP_OFFICIAL",
-          phone,
-          last_inbound_at: now,
-          close_window_at: ago(1),
-        },
-      });
-      await inTransaction((tx) => linkChatContact(tx, id));
-      return id;
-    };
+    const addOfficialChat = async (phone: string): Promise<string> =>
+      (
+        await addPersonChat(
+          device.deviceId,
+          { phone },
+          { last_inbound_at: now, close_window_at: ago(1) },
+        )
+      ).id;
     const add = async (
       minutesAgo: number,
       data: Partial<Prisma.messageUncheckedCreateInput> = {},

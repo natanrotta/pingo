@@ -21,7 +21,6 @@ import {
   type MessageType,
 } from "@modules/messaging/domain/value-object/message-type";
 import type { QueuedOutgoing } from "@modules/messaging/domain/value-object/outgoing-content";
-import { isGroupJid } from "@modules/messaging/domain/value-object/wa-jid";
 import { NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { parseJson } from "@shared/util/parse-json";
@@ -262,7 +261,6 @@ export class PrismaOutboxRepository implements IOutboxRepository {
           deviceId: data.deviceId,
           jid: data.toJid,
           phone: data.phone ?? null,
-          isGroup: isGroupJid(data.toJid),
           at: now,
           place: "move-up",
         });

@@ -853,8 +853,13 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("the database refuses a chat without its person", async () => {
+    // Who it is with is its contact, by the commit.
     await expect(
-      prisma.$executeRaw`INSERT INTO chat (id, account_id, device_id, type, phone) VALUES (gen_random_uuid()::text, ${target.accountId}, ${target.deviceId}, 'INSTAGRAM', '5511999')`,
+      prisma.$executeRaw`INSERT INTO chat (id, account_id, device_id, type) VALUES (gen_random_uuid()::text, ${target.accountId}, ${target.deviceId}, 'INSTAGRAM')`,
+    ).rejects.toThrow(/a person chat has no contact/);
+    // And an Instagram chat has no WhatsApp address.
+    await expect(
+      prisma.$executeRaw`INSERT INTO chat (id, account_id, device_id, type, jid) VALUES (gen_random_uuid()::text, ${target.accountId}, ${target.deviceId}, 'INSTAGRAM', '5511999@s.whatsapp.net')`,
     ).rejects.toThrow(/chat_identity_chk/);
   });
 });

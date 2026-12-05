@@ -21,7 +21,7 @@ export async function retryDeadlock<T>(run: () => Promise<T>): Promise<T> {
 
 /**
  * A transaction that writes a person chat and links its contact
- * (`linkChatContact`): it locks the chat before the contacts and their other
+ * (`linkWhatsAppChat`, `personChat`): it locks the chat before the contacts and their other
  * chats, so a merge running at the same time can deadlock with it, and it is
  * tried again, as the connector's `inTx` does.
  */

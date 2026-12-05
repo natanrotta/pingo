@@ -3,10 +3,7 @@ import { injectable } from "tsyringe";
 import type { StoredMessageType } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
-import {
-  isDeletedChatRefusal,
-  releaseDeletedChats,
-} from "@core/database/chat-contact";
+import { isDeletedChatRefusal } from "@core/database/chat-contact";
 import { findChatPerson } from "@core/database/chat-person";
 import {
   reactionContent,
@@ -230,17 +227,19 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
         if (identity.phone !== null || identity.bsuid !== null) {
           const message = await tx.message.findUnique({
             where: { id },
-            select: { chat: true },
+            select: { chat_id: true },
           });
-          const known = message?.chat;
+          const known = message && (await findChatPerson(tx, message.chat_id));
           // Meta may know the phone under another form than the one typed. With
           // a BSUID, the chat already knows who it belongs to.
           if (
-            known?.bsuid === null &&
+            message &&
+            known &&
+            known.bsuid === null &&
             (identity.bsuid !== null || identity.phone !== known.phone)
           ) {
             await resolveChat(tx, { accountId, deviceId }, identity, {
-              knownChatId: known.id,
+              knownChatId: message.chat_id,
             });
           }
         }
@@ -344,9 +343,9 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
   }): Promise<string> {
     try {
       return await inTransaction(async (tx) => {
-        // A user starts it: a deleted chat of the number gives it up, and
-        // this is a new one (deleting is final).
-        await releaseDeletedChats(tx, deviceId, { phone });
+        // A user starts it: a deleted chat of the person stays deleted, and
+        // this is a new one (deleting is final; `person_chat` finds live chats
+        // only).
         // Nothing was said: it keeps its place, and one with no message has
         // none (the inbox lists it at its first message).
         const chatId = await resolveChat(
@@ -370,7 +369,6 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     { accountId, deviceId, to }: BeginOfficialSend,
   ): Promise<string> {
     if ("phone" in to) {
-      await releaseDeletedChats(tx, deviceId, { phone: to.phone });
       return resolveChat(
         tx,
         { accountId, deviceId },

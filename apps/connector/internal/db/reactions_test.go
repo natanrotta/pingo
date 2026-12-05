@@ -143,8 +143,9 @@ func TestReactionsInTheSameSecond(t *testing.T) {
 
 func TestAReactionDoesNotWaitForItsMessage(t *testing.T) {
 	d, deviceID := testDB(t)
-	if err := d.SaveReaction(t.Context(), deviceID,
-		reaction("R1", "g@g.us", "", "LATER", "2@lid", "🔥", time.Now())); err != nil {
+	r := reaction("R1", "g@g.us", "", "LATER", "2@lid", "🔥", time.Now())
+	r.Chat.IsGroup = true // as wa.ChatFor gives a group JID
+	if err := d.SaveReaction(t.Context(), deviceID, r); err != nil {
 		t.Fatal(err)
 	}
 	if !one[bool](t, d, `

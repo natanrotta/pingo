@@ -112,12 +112,14 @@ func (d *DB) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	}
 }
 
-// isBadTiming reports a deadlock, or a chat that got its LID while another
-// transaction created the chat of that LID: the next attempt sees both.
+// isBadTiming reports a deadlock, a serialization failure (40001: what the
+// database's own retries gave up on, as person_chat's), or a chat that got its
+// LID while another transaction created the chat of that LID: the next attempt
+// sees both.
 func isBadTiming(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) &&
-		(pgErr.Code == "40P01" || pgErr.ConstraintName == "chat_device_id_jid_key")
+		(pgErr.Code == "40P01" || pgErr.Code == "40001" || pgErr.ConstraintName == "chat_device_id_jid_key")
 }
 
 // utc keeps a time out of the server's local zone: pgx writes the wall clock of
