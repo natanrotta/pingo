@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
+import { isDeletedChatRefusal } from "@core/database/chat-contact";
 import { openWhatsAppChat } from "@core/database/open-whatsapp-chat";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
@@ -201,7 +202,10 @@ export class PrismaOutboxRepository implements IOutboxRepository {
             expires_at: data.expiresAt,
             occurred_at: now,
             // The chat is locked by now (`chatFor`), unless this only carries
-            // a reaction or a delete, which waits for nobody.
+            // a reaction or a delete: then the insert itself locks it
+            // (`message_live_chat`), and may wait for whoever holds it (a
+            // message being stored); accepted, a carrier is no message of the
+            // chat and `replies` never counts it.
             created_at: await storedAt(tx),
           },
           include: withChat,
@@ -210,6 +214,14 @@ export class PrismaOutboxRepository implements IOutboxRepository {
       });
     } catch (error) {
       if (error instanceof NotFoundError) throw error;
+      // The chat of the carrier was deleted meanwhile: it is gone.
+      if (isDeletedChatRefusal(error)) {
+        throw new NotFoundError(
+          "Chat not found",
+          undefined,
+          ErrorCodes.CHAT_NOT_FOUND,
+        );
+      }
       throw mapPrismaError(error);
     }
   }
@@ -235,9 +247,9 @@ export class PrismaOutboxRepository implements IOutboxRepository {
   /**
    * The chat is in the inbox now, and not only once the connector sent it: a
    * send that waits for its turn, for the session or that fails still shows
-   * where it went, and a deleted chat comes back. What only changes a message
-   * (a reaction, a delete for everyone) is in the chat of that message, which
-   * neither moves nor comes back for it.
+   * where it went; a deleted chat stays deleted, and the send opens a new one
+   * (`openWhatsAppChat`). What only changes a message (a reaction, a delete
+   * for everyone) is in the live chat of that message, which does not move.
    */
   private async chatFor(
     tx: Tx,
@@ -258,6 +270,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
       where: {
         device_id: data.deviceId,
         type: "WHATSAPP",
+        deleted_at: null,
         ...(id === null ? { jid: data.toJid } : { id }),
       },
       select: { id: true, account_id: true },

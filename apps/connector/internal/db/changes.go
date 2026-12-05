@@ -111,7 +111,7 @@ func target(ctx context.Context, tx pgx.Tx, deviceID string, c MessageChange, ex
 	err := tx.QueryRow(ctx, `
 		SELECT m.id, m.chat_id, m.content_type, m.content
 		FROM message m JOIN chat c ON c.id = m.chat_id
-		WHERE c.device_id = $1 AND c.jid = $2
+		WHERE c.device_id = $1 AND c.jid = $2 AND c.deleted_at IS NULL
 		  AND m.wa_message_id = $3 AND m.type = $4::message_direction
 		  AND (coalesce(cardinality($5::text[]), 0) = 0 OR m.sender_jid = ANY($5))
 		  AND m.deleted_at IS NULL AND m.content_type NOT IN ('reaction', 'revoke') `+extra+`
@@ -169,12 +169,24 @@ func edit(ctx context.Context, tx pgx.Tx, deviceID string, c MessageChange) (cha
 }
 
 // RecheckAvatar makes the photo of a chat be fetched again soon: WhatsApp said
-// it changed. The API's queue `avatar-fetch` takes the chats never checked
-// first.
+// it changed. A group's photo is the chat's, a person's is the contact's
+// (contacts, Etapa 4b). The API's queue `avatar-fetch` takes the ones never
+// checked first. A deleted chat is left as it is.
 func (d *DB) RecheckAvatar(ctx context.Context, deviceID, jid string) error {
 	_, err := d.pool.Exec(ctx, `
-		UPDATE chat SET avatar_checked_at = NULL
-		WHERE device_id = $1 AND jid = $2 AND avatar_checked_at IS NOT NULL`,
+		WITH target AS (
+			SELECT id, contact_id, is_group FROM chat
+			WHERE device_id = $1 AND jid = $2 AND deleted_at IS NULL
+		), groups AS (
+			UPDATE chat SET avatar_checked_at = NULL
+			FROM target
+			WHERE chat.id = target.id AND target.is_group
+				AND chat.avatar_checked_at IS NOT NULL
+		)
+		UPDATE contact SET avatar_checked_at = NULL
+		FROM target
+		WHERE contact.id = target.contact_id AND NOT target.is_group
+			AND contact.avatar_checked_at IS NOT NULL`,
 		deviceID, jid)
 	return err
 }

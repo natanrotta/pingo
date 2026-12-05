@@ -2,6 +2,7 @@
   "title": "Conversas",
   "searchPlaceholder": "Buscar",
   "searchLabel": "Buscar conversa",
+  "searchTooShort": "Digite ao menos {{count}} letras para buscar pessoas",
   "list": "Conversas",
   "tabs": {
     "label": "Mostrar",
@@ -225,7 +226,7 @@
   "deleteChat": {
     "action": "Apagar conversa",
     "title": "Apagar esta conversa?",
-    "description": "Ela sai da lista, da busca e dos filtros só no Pingo; a pessoa não é avisada. As mensagens e o contato ficam guardados, e uma nova mensagem traz a conversa de volta com o histórico.",
+    "description": "Apagar é definitivo e vale só no Pingo; a pessoa não é avisada. As novas mensagens dela são descartadas, e só uma conversa que você iniciar a traz de novo, como uma conversa nova.",
     "confirm": "Apagar conversa",
     "done": "Conversa apagada"
   }

@@ -149,17 +149,29 @@ what official devices had stored encrypted.
    a chat was announced or dismissed (`core/database/stored-at.ts` there: change both together).
    The API also creates a chat (a group too: a queued send needs its `chat_id`), by the same key,
    when it queues a send to it or a person starts it ("Nova conversa", `core/database/open-whatsapp-chat.ts`): the inbox shows it before the
-   connector sends; `upsertChat` completes the row. A chat deleted in the dashboard
-   (`chat.deleted_at`) keeps its row: every lookup here still finds it, and a new message brings it
-   back (`trackChat`, not for a history import). Lists leave it out. A person chat gets its
+   connector sends; `upsertChat` completes the row. Deleting a chat or a contact is final
+   (`chat.deleted_at`, `contact.deleted_at`): the row stays with its messages and keys, and what
+   comes from WhatsApp for it (a message, one typed on the phone, a reaction, an edit or delete, the
+   history, the seed) is dropped before anything is written (`inboundDropped` → the SQL
+   `inbound_dropped`, logged at debug by ids). It blocks only while no live contact holds the
+   person: once one does (a user imported or created them again with the phone), the message is
+   kept, the deleted chats give their keys up, and the link hands the deleted contact's identities
+   to the live one (a HANDOVER). A conversation a user starts in the API reopens the person the same
+   way (`release_deleted_chats`: by the keys, the phone a LID chat knows, or the contact that holds
+   them). A delete that commits after the check is caught at the insert: the trigger
+   `message_live_chat` refuses a message for a deleted chat (SQLSTATE PD001), and the writer takes
+   that as a drop (`refusedDrop`). A send of Pingo's queued before the deletion is
+   still completed (`CompleteSend`). No merge touches a deleted chat (`mergePhoneChat`). A person chat gets its
    contact right after its row is written (`linkChatContact` → `link_chat_contact`, the SQL
    rule the API's writers also call: `contacts` in `backend-modules.md` §9). When that shows
    another chat of the device to be the same person, the two become one and the one with the
    LID stays (`kept_chat`): the writer goes on with the chat `linkChatContact` returns, and the
-   event names its JID. Only a message brings a deleted contact back: the history links with
-   `revive` off, and `SeedChats` writes its chats first and links them after its transaction,
-   one chat per transaction (`linkSeededChats`); what it leaves unlinked, the API's loop
-   `contact-links` links.
+   event names its JID. `SeedChats` writes its chats first and links them after its transaction,
+   one chat per transaction (`linkSeededChats`); one it leaves unlinked is linked by its next
+   message. Who a person is (name, phone, photo) is read from the contact, never from the chat's
+   identity columns, which only `upsertChatRow` writes until Etapa 4c drops them (the guard
+   `internal/db/chat_identity_reads_test.go`); WhatsApp's photo notice re-checks the contact's
+   photo, or the group's (`RecheckAvatar`).
 11. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
     chat changes its JID and **keeps its id**. If the LID already has a chat, the messages move to
     it with their ids (one that both have is kept once), and only then the other chat is deleted:
@@ -168,8 +180,8 @@ what official devices had stored encrypted.
     the JID of the chat they are in. The chat that stays takes the last answer of the two
     and waits since the first message after it (`mergeChats` runs the SQL `merge_person_chats`, which
     the contacts' merges also run: one statement for both), and keeps
-    what the API's `replies` had announced, reserved or dismissed in either. The photo of the chat
-    that goes away is not carried over: the API fetches it again.
+    what the API's `replies` had announced, reserved or dismissed in either. The photo is the
+    contact's, so nothing of it moves.
 12. **Bad timing must not become a reconnection.** A failed save makes the session reconnect. The
     trigger locks the chat after the message (when marking as read too), and the saves do the
     opposite. So `db.inTx` retries a deadlock, and also a chat whose new JID was taken meanwhile

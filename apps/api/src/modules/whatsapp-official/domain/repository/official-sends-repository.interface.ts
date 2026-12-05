@@ -108,8 +108,7 @@ export interface IOfficialSendsRepository {
   ): Promise<void>;
   /**
    * "Nova conversa": the chat of a phone (digits), found as a send to it would
-   * find it (or created), and brought back if it was
-   * deleted. It never moves: a chat with no message stays out of the inbox
+   * find it (or created); a new one when it was deleted. It never moves: a chat with no message stays out of the inbox
    * list (`last_message_at` NULL) until its first one, and is opened by its id.
    * The caller resolved the device, by its account.
    */

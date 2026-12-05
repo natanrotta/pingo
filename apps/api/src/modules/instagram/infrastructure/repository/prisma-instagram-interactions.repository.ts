@@ -7,7 +7,13 @@ import type {
 } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
-import { linkChatContact } from "@core/database/chat-contact";
+import {
+  isDeletedChatRefusal,
+  isInboundDropped,
+  linkChatContact,
+  logRefusedDrop,
+  releaseDeletedChats,
+} from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -239,6 +245,8 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
       if (outcome === "gone") return null;
     } catch (error) {
       if (error instanceof ConflictError) throw error;
+      // Its chat was deleted while the answer was being stored: gone.
+      if (isDeletedChatRefusal(error)) return null;
       if (!isKeyInUse(error)) throw mapPrismaError(error);
     }
     const reply = await this.findReplyByKey(deviceId, idempotencyKey);
@@ -375,6 +383,9 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
           if (parent === null || (await isStored(tx, deviceId, waMessageId))) {
             return false;
           }
+          // Under a comment of a deleted chat there is no parent (its lock
+          // is of live chats); one deleted meanwhile, the database refuses
+          // (`message_live_chat`), and it is dropped.
           const saved = await savePostMessage(tx, target, parent.chatId, {
             id,
             type: "comment",
@@ -391,6 +402,14 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
         // Without who wrote it there is no chat to show it in, and nothing
         // that could be done about it.
         if (data.username === null) return false;
+        // Of a deleted chat or contact: nothing of it is kept.
+        const isDropped = await isInboundDropped(
+          tx,
+          deviceId,
+          { igsid: data.authorId, username: data.username },
+          waMessageId,
+        );
+        if (isDropped) return false;
         // Locked: the same comment told twice waits here.
         const chatId = await resolveUsernameChat(
           tx,
@@ -421,6 +440,12 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
         return true;
       });
     } catch (error) {
+      // For a chat deleted meanwhile (or, for ours, under a comment of a
+      // deleted chat): dropped, nothing of it kept.
+      if (isDeletedChatRefusal(error)) {
+        logRefusedDrop(deviceId, waMessageId);
+        return false;
+      }
       throw mapPrismaError(error);
     }
   }
@@ -500,6 +525,9 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
       : null;
     // The username first, as every transaction that may merge.
     if (username !== null) await lockUsername(tx, deviceId, username);
+    // The user starts the direct conversation: a deleted one of the person
+    // gives its key up, and this is a new chat (deleting is final).
+    await releaseDeletedChats(tx, deviceId, { igsid: person });
     let chat = await resolveChat(tx, target, person);
     // A chat that already knows another username is somebody else's view of
     // the person: it is left as it is.

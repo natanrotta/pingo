@@ -4,10 +4,6 @@ import { DI_TOKENS } from "@core/container/tokens";
 import { logger } from "@core/http/logger";
 import { runAlerts } from "@modules/alerts/infrastructure/job/alerts.job";
 import {
-  CONTACT_LINKS_INTERVAL_MS,
-  runContactLinks,
-} from "@modules/contacts/infrastructure/job/contact-links.job";
-import {
   MEDIA_STORE_INTERVAL_MS,
   runMediaStore,
 } from "@modules/conversations/infrastructure/job/media.job";
@@ -63,13 +59,6 @@ export function startBackgroundJobs(): () => Promise<void> {
       "device-profiles",
       DEVICE_PROFILE_INTERVAL_MS,
       runDeviceProfiles,
-      logger,
-    ),
-    // The person chats that no writer linked to a contact yet.
-    startRepeating(
-      "contact-links",
-      CONTACT_LINKS_INTERVAL_MS,
-      runContactLinks,
       logger,
     ),
     startWebhookLoop(logger),

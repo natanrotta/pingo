@@ -179,23 +179,48 @@ func TestAGroupMemberChangesOnlyTheirOwn(t *testing.T) {
 	}
 }
 
+// A person's photo is the contact's, a group's the chat's (contacts, Etapa 4b).
 func TestAChangedPhotoIsFetchedAgain(t *testing.T) {
 	d, deviceID := testDB(t)
 	if err := d.SaveMessage(t.Context(), deviceID, inbound("A", "1@lid", "")); err != nil {
 		t.Fatal(err)
 	}
+	group := inbound("G", "g@g.us", "")
+	group.Chat.IsGroup = true
+	if err := d.SaveMessage(t.Context(), deviceID, group); err != nil {
+		t.Fatal(err)
+	}
 	exec(t, d, `UPDATE chat SET avatar_checked_at = now() WHERE device_id = $1`, deviceID)
+	exec(t, d, `UPDATE contact SET avatar_checked_at = now()
+		WHERE id = (SELECT contact_id FROM chat WHERE device_id = $1 AND jid = '1@lid')`, deviceID)
+	contactChecked := func() bool {
+		return one[bool](t, d, `
+			SELECT ct.avatar_checked_at IS NOT NULL FROM contact ct
+			JOIN chat c ON c.contact_id = ct.id WHERE c.device_id = $1 AND c.jid = '1@lid'`, deviceID)
+	}
+	groupChecked := func() bool {
+		return one[bool](t, d, `SELECT avatar_checked_at IS NOT NULL FROM chat WHERE device_id = $1 AND jid = 'g@g.us'`, deviceID)
+	}
 
 	if err := d.RecheckAvatar(t.Context(), deviceID, "2@lid"); err != nil {
 		t.Fatal(err)
 	}
-	if one[bool](t, d, `SELECT avatar_checked_at IS NULL FROM chat WHERE device_id = $1`, deviceID) {
-		t.Fatal("another chat's photo was marked")
+	if !contactChecked() || !groupChecked() {
+		t.Fatal("another photo was marked")
 	}
 	if err := d.RecheckAvatar(t.Context(), deviceID, "1@lid"); err != nil {
 		t.Fatal(err)
 	}
-	if !one[bool](t, d, `SELECT avatar_checked_at IS NULL FROM chat WHERE device_id = $1`, deviceID) {
-		t.Error("the photo is not fetched again")
+	if contactChecked() {
+		t.Error("the contact's photo is not fetched again")
+	}
+	if !groupChecked() {
+		t.Error("the group's photo was marked for a person's notice")
+	}
+	if err := d.RecheckAvatar(t.Context(), deviceID, "g@g.us"); err != nil {
+		t.Fatal(err)
+	}
+	if groupChecked() {
+		t.Error("the group's photo is not fetched again")
 	}
 }

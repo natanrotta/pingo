@@ -4,6 +4,7 @@ import { PrismaRepliesRepository } from "@modules/replies/infrastructure/reposit
 import {
   eventTypes,
   instagramMessage,
+  kept,
   seedInstagram,
 } from "@modules/instagram/test/instagram.seed";
 import { readInstagramWebhook } from "@modules/instagram/domain/value-object/instagram-webhook";
@@ -13,6 +14,9 @@ import { PrismaInstagramSendsRepository } from "./prisma-instagram-sends.reposit
 
 describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   const sut = new PrismaInstagramInboxRepository();
+  const saveKept = async (
+    ...args: Parameters<PrismaInstagramInboxRepository["saveMessage"]>
+  ) => kept(await sut.saveMessage(...args));
   const sends = new PrismaInstagramSendsRepository();
   const conversations = new PrismaConversationsRepository();
   let target: Awaited<ReturnType<typeof seedInstagram>>;
@@ -63,12 +67,12 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
     const minute = (m: number) => new Date(Date.UTC(2026, 0, 1, 12, m));
     const chatOf = (id: string) =>
       prisma.chat.findUniqueOrThrow({ where: { id } });
-    const { chatId } = await sut.saveMessage(
+    const { chatId } = await saveKept(
       target,
       instagramMessage({ occurredAt: minute(1) }),
     );
     // Meta sent it again: nothing moves.
-    await sut.saveMessage(target, instagramMessage({ occurredAt: minute(1) }));
+    await saveKept(target, instagramMessage({ occurredAt: minute(1) }));
     expect(await chatOf(chatId)).toMatchObject({
       waiting_since: minute(1),
       answered_at: null,
@@ -76,7 +80,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
     });
 
     // Typed on the Instagram app: it arrives as an echo, and it is an answer.
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: "m-app", isEcho: true, occurredAt: minute(2) }),
     );
@@ -85,7 +89,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       answered_at: minute(2),
     });
 
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: "m-3", occurredAt: minute(3) }),
     );
@@ -93,8 +97,8 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("saves a message once, opens the window and counts it as unread", async () => {
-    const first = await sut.saveMessage(target, instagramMessage());
-    const again = await sut.saveMessage(target, instagramMessage());
+    const first = await saveKept(target, instagramMessage());
+    const again = await saveKept(target, instagramMessage());
     expect(first).toMatchObject({ outcome: "done", needsProfile: true });
     expect(again).toMatchObject({ chatId: first.chatId, needsProfile: true });
     expect(await messagesOf(first.chatId)).toHaveLength(1);
@@ -109,20 +113,14 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       name: "Ana",
       username: null,
     });
-    const nameless = await sut.saveMessage(
-      target,
-      instagramMessage({ mid: "m-1b" }),
-    );
+    const nameless = await saveKept(target, instagramMessage({ mid: "m-1b" }));
     expect(nameless.needsProfile).toBe(true);
     // Once the person has a username, nobody asks Meta again.
     await sut.saveProfile(target.deviceId, first.chatId, {
       name: "Ana",
       username: "ana",
     });
-    const named = await sut.saveMessage(
-      target,
-      instagramMessage({ mid: "m-2" }),
-    );
+    const named = await saveKept(target, instagramMessage({ mid: "m-2" }));
     expect(named.needsProfile).toBe(false);
     // Its contact has the name and both of the person's identifiers.
     const { contact_id } = await prisma.chat.findUniqueOrThrow({
@@ -147,7 +145,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
 
   it("one row per file, a URL for each, and a deletion empties them all", async () => {
     const at = new Date();
-    const { chatId } = await sut.saveMessage(
+    const { chatId } = await saveKept(
       target,
       instagramMessage({
         mid: "m2",
@@ -176,7 +174,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       "https://cdn.fbsbx.com/a",
     );
 
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: "m2", isDeleted: true, parts: [] }),
     );
@@ -195,7 +193,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("an older edit never undoes a newer one, and an unknown message waits", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const later = new Date(Date.now() + 5000);
     const edit = (
       text: string | null,
@@ -229,7 +227,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
         occurredAt: at(minute),
       });
     const twoFiles = () =>
-      sut.saveMessage(
+      saveKept(
         target,
         instagramMessage({
           mid: "m2",
@@ -395,8 +393,8 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       if (item?.kind !== "message") throw new Error("not a message");
       return item.message;
     };
-    const first = await sut.saveMessage(target, tap());
-    await sut.saveMessage(target, tap());
+    const first = await saveKept(target, tap());
+    await saveKept(target, tap());
     const saved = await messagesOf(first.chatId);
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({
@@ -411,13 +409,13 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   const ECHO_ID = "aWdfZG1faXRlbToxOmVjaG8";
 
   it("send, then echo: the echo is that send, which takes its id, and nothing is stored twice", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-1", "olá", "dashboard");
     await sends.complete(send, SEND_ID);
     const echo = instagramMessage({ mid: ECHO_ID, isEcho: true, text: "olá" });
-    expect((await sut.saveMessage(target, echo)).outcome).toBe("done");
+    expect((await saveKept(target, echo)).outcome).toBe("done");
     // Meta sent it again: found by its id now.
-    expect((await sut.saveMessage(target, echo)).outcome).toBe("done");
+    expect((await saveKept(target, echo)).outcome).toBe("done");
 
     const sent = await sentOf(chatId);
     expect(sent).toHaveLength(1);
@@ -436,7 +434,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("the echo never takes a send back from seen", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-1");
     await sends.complete(send, SEND_ID);
     await sut.saveReceipt(target, {
@@ -445,7 +443,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       mids: [],
       watermark: new Date(Date.now() + 1_000),
     });
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: ECHO_ID, isEcho: true, text: "olá" }),
     );
@@ -455,11 +453,11 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("echo, then Meta's answer: the echo settles the send, and the answer finds it settled", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-1");
     const echo = instagramMessage({ mid: ECHO_ID, isEcho: true, text: "olá" });
     // Meta did not answer the send yet, and its echo is already here.
-    expect((await sut.saveMessage(target, echo)).outcome).toBe("done");
+    expect((await saveKept(target, echo)).outcome).toBe("done");
     const settled = await sentOf(chatId);
     expect(settled).toHaveLength(1);
     expect(settled[0]).toMatchObject({
@@ -471,7 +469,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
     expect(settled[0]!.delivered_at).not.toBeNull();
 
     await sends.complete(send, SEND_ID);
-    expect((await sut.saveMessage(target, echo)).outcome).toBe("done");
+    expect((await saveKept(target, echo)).outcome).toBe("done");
     // One row, with the id every later call of Meta's names, and nothing left
     // PENDING for the next boot to fail as interrupted.
     expect(await sentOf(chatId)).toMatchObject([
@@ -497,10 +495,10 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("an echo stored as typed on the app, with the id Meta then answers the send with, becomes that send", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-1", "olá", "dashboard");
     // It says something else (Meta changed the text), so nothing claimed it.
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: "same-id", isEcho: true, text: "olá!" }),
     );
@@ -526,7 +524,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("a receipt never reaches a send Meta did not answer yet, and reaches it after", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-read-first");
     const seen = () =>
       sut.saveReceipt(target, {
@@ -552,7 +550,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("an echo of a message typed on the Instagram app is a new row", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-3", "olá", "dashboard");
     await sends.complete(send, SEND_ID);
     // Another text: no send of Pingo's says that.
@@ -561,8 +559,8 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       isEcho: true,
       text: "pelo app",
     });
-    expect((await sut.saveMessage(target, typed)).outcome).toBe("done");
-    expect((await sut.saveMessage(target, typed)).outcome).toBe("done");
+    expect((await saveKept(target, typed)).outcome).toBe("done");
+    expect((await saveKept(target, typed)).outcome).toBe("done");
     expect(await sentOf(chatId)).toMatchObject([
       { id: send.id, wa_message_id: SEND_ID, source: "dashboard" },
       {
@@ -580,14 +578,14 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("the same text typed on the app long after a send is no echo of it", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-old");
     await sends.complete(send, SEND_ID);
     await prisma.message.update({
       where: { id: send.id },
       data: { occurred_at: new Date(Date.now() - 10 * 60_000) },
     });
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: ECHO_ID, isEcho: true, text: "olá" }),
     );
@@ -598,7 +596,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("the same text sent twice in a row: each echo claims one send, the oldest first", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const older = await beginSend(chatId, "key-a", "olá", "dashboard");
     await sends.complete(older, "bmV3X2Ffb2xk");
     const newer = await beginSend(chatId, "key-b", "olá", "dashboard");
@@ -607,7 +605,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
     for (const mid of ["echo-1", "echo-2", "echo-1"]) {
       expect(
         (
-          await sut.saveMessage(
+          await saveKept(
             target,
             instagramMessage({ mid, isEcho: true, text: "olá" }),
           )
@@ -619,7 +617,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       { id: newer.id, wa_message_id: "echo-2", source: "dashboard" },
     ]);
     // A third one has no send left to be: it was typed on the app.
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: "echo-3", isEcho: true, text: "olá" }),
     );
@@ -631,8 +629,8 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("an echo is never a send that failed, a reaction, or a send of another chat", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
-    const other = await sut.saveMessage(
+    const { chatId } = await saveKept(target, instagramMessage());
+    const other = await saveKept(
       target,
       instagramMessage({ mid: "m-other", peer: "112233" }),
     );
@@ -643,7 +641,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       { code: 100, reason: "invalid_request", details: null },
       new Date(),
     );
-    await sut.saveMessage(
+    await saveKept(
       target,
       instagramMessage({ mid: ECHO_ID, isEcho: true, text: "olá" }),
     );
@@ -657,7 +655,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("with nothing waiting, an echo no row has was typed on the app", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     // What is settled holds no echo: one Meta took, one that failed, and a
     // reaction that still waits (it has no echo of its own).
     const done = await beginSend(chatId, "key-done");
@@ -686,7 +684,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
 
     expect(
       (
-        await sut.saveMessage(
+        await saveKept(
           target,
           instagramMessage({ mid: "out-3", isEcho: true, text: "pelo app" }),
         )
@@ -707,7 +705,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   it("receipts move our messages forward up to their watermark, never back", async () => {
     const t0 = new Date("2026-01-01T10:00:00Z");
     const at = (seconds: number) => new Date(t0.getTime() + seconds * 1000);
-    const { chatId } = await sut.saveMessage(
+    const { chatId } = await saveKept(
       target,
       instagramMessage({ occurredAt: t0 }),
     );
@@ -716,7 +714,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       ["out-b", 20],
       ["out-c", 30],
     ] as const) {
-      await sut.saveMessage(
+      await saveKept(
         target,
         instagramMessage({ mid, isEcho: true, occurredAt: at(second) }),
       );
@@ -792,7 +790,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
   });
 
   it("the inbox lists them and finds them by username", async () => {
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     await sut.saveProfile(target.deviceId, chatId, {
       name: "Ana",
       username: "ana.silva",
@@ -828,7 +826,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       messagesPerChat: 15,
       reserveUntil: null,
     });
-    const { chatId } = await sut.saveMessage(target, instagramMessage());
+    const { chatId } = await saveKept(target, instagramMessage());
     const waiting = await replies.listWaiting(target.deviceId, window());
     expect(waiting.chats.map(({ chat }) => chat.toJSON())).toEqual([
       expect.objectContaining({ id: chatId, type: "INSTAGRAM", jid: null }),

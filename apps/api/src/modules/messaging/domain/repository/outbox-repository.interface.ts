@@ -77,7 +77,7 @@ export interface IOutboxRepository {
   ): Promise<OutboxMessage | null>;
   /**
    * Checks the key and the first-contact limit, finds or creates the chat (a
-   * group's too; brought back if it was deleted) and inserts the message, all
+   * group's too; a new one when it was deleted) and inserts the message, all
    * in one transaction that is serialized per device. Counting first and
    * inserting later would let simultaneous sends all fit under the limit. A
    * reaction or a delete for everyone needs its chat to exist
@@ -85,8 +85,8 @@ export interface IOutboxRepository {
    */
   enqueue(data: EnqueueData): Promise<EnqueueResult>;
   /**
-   * The private chat of `jid`, found or created, and
-   * brought back if it was deleted ("Nova conversa"). It never moves: a chat
+   * The private chat of `jid`, found or created; a new one when it was
+   * deleted ("Nova conversa"). It never moves: a chat
    * with no message stays out of the inbox list (`last_message_at` NULL) until
    * its first one, and is opened by its id. Null when the device is not a
    * WhatsApp one of a QR code.

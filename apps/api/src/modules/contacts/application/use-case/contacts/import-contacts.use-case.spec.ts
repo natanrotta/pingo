@@ -118,14 +118,18 @@ describe("ImportContactsUseCase", () => {
     expect(live()).toMatchObject([{ name: "Ana", nameSource: "USER" }]);
   });
 
-  it("brings back a deleted contact", async () => {
-    await run([{ email: "ana@x.com", name: "Ana" }]);
-    await contacts.bulkDelete("a", [only().id]);
-    await expect(run([{ email: "ana@x.com" }])).resolves.toMatchObject({
-      created: 0,
-      updated: 1,
-    });
-    expect(live()).toHaveLength(1);
+  it("creates a new contact for a deleted one, which gives up its phone", async () => {
+    await run([{ email: "ana@x.com", name: "Ana", phone: "48991023381" }]);
+    const deleted = only();
+    await contacts.bulkDelete("a", [deleted.id]);
+    await expect(
+      run([{ email: "ana@x.com", phone: "48991023381" }]),
+    ).resolves.toMatchObject({ created: 1, updated: 0 });
+    // Deleting is final: the old one stays deleted.
+    expect(only().id).not.toBe(deleted.id);
+    expect(only().phone?.e164).toBe("+5548991023381");
+    expect(contacts.rows.get(deleted.id)).toMatchObject({ phone: null });
+    expect(contacts.rows.get(deleted.id)?.deletedAt).toBeInstanceOf(Date);
   });
 
   it("collapses the lines of one contact", async () => {

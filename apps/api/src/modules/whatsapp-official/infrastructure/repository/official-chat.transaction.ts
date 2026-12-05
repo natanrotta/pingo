@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mergeChatActivity } from "@core/database/chat-activity";
-import { linkChatContact } from "@core/database/chat-contact";
+import {
+  DeletedChatRefusal,
+  linkChatContact,
+} from "@core/database/chat-contact";
 import type { Prisma } from "@generated/prisma/client";
 import type { OfficialTarget } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
 import type { OfficialIdentity } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
@@ -39,6 +42,9 @@ interface Hints {
  *
  * A phone that shows up with another BSUID belongs to somebody else now, so the
  * old chat keeps its messages and loses the phone.
+ *
+ * Only live chats: what a person sends to a deleted one is dropped before
+ * (`isInboundDropped`), and a start releases its keys (`releaseDeletedChats`).
  */
 export async function resolveChat(
   tx: Tx,
@@ -60,8 +66,9 @@ async function resolveChatRow(
 ): Promise<string> {
   // Two messages of a new person at once must not create two chats.
   await lockIdentities(tx, deviceId, [bsuid, previousBsuid, phone]);
-  const rows = await tx.$queryRaw<ChatRow[]>`
-    SELECT id, bsuid, phone, last_inbound_at FROM chat
+  const locked = await tx.$queryRaw<(ChatRow & { deleted: boolean })[]>`
+    SELECT id, bsuid, phone, last_inbound_at, deleted_at IS NOT NULL AS deleted
+    FROM chat
     WHERE device_id = ${deviceId}
       AND type = 'WHATSAPP_OFFICIAL'
       AND (bsuid IN (${bsuid}, ${previousBsuid ?? null})
@@ -69,6 +76,11 @@ async function resolveChatRow(
         OR id = ${knownChatId ?? null})
     ORDER BY id
     FOR UPDATE`;
+  // A deleted chat that still has these keys: it was deleted after the drop
+  // check (a start or a kept message released the keys of any other), so
+  // what was about to be written is dropped.
+  if (locked.some((row) => row.deleted)) throw new DeletedChatRefusal();
+  const rows: ChatRow[] = locked;
 
   // A late message does not bring back an old name, or a phone that may belong
   // to somebody else by now.
@@ -155,6 +167,7 @@ export async function lockChatOf(
   return null;
 }
 
+/** Locks a live chat to send to; false when it is gone or deleted. */
 export async function lockChat(
   tx: Tx,
   deviceId: string,
@@ -163,7 +176,7 @@ export async function lockChat(
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM chat
     WHERE id = ${chatId} AND device_id = ${deviceId}
-      AND type = 'WHATSAPP_OFFICIAL'
+      AND type = 'WHATSAPP_OFFICIAL' AND deleted_at IS NULL
     FOR UPDATE`;
   return rows.length > 0;
 }
@@ -215,9 +228,7 @@ async function mergeChat(tx: Tx, from: string, into: string): Promise<void> {
       username = COALESCE(c.username, old.username),
       last_message_at = GREATEST(c.last_message_at, old.last_message_at),
       last_inbound_at = GREATEST(c.last_inbound_at, old.last_inbound_at),
-      close_window_at = GREATEST(c.close_window_at, old.close_window_at),
-      -- A live chat that merges in keeps the one that stays live.
-      deleted_at = CASE WHEN old.deleted_at IS NULL THEN NULL ELSE c.deleted_at END
+      close_window_at = GREATEST(c.close_window_at, old.close_window_at)
     FROM chat old
     WHERE c.id = ${into} AND old.id = ${from}`;
   await mergeChatActivity(tx, from, into);

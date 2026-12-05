@@ -354,6 +354,19 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     deviceId: string,
     ids: string[],
   ): Promise<ChatMessage[]> {
+    const deleted = new Set(
+      this.chats.filter((chat) => chat.deletedAt).map((chat) => chat.id),
+    );
+    return (await this.findMessagesForRelay(accountId, deviceId, ids)).filter(
+      (message) => !deleted.has(message.chatId),
+    );
+  }
+
+  async findMessagesForRelay(
+    accountId: string,
+    deviceId: string,
+    ids: string[],
+  ): Promise<ChatMessage[]> {
     return this.messages
       .filter(
         (message) =>

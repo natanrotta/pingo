@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Chat identifies a conversation by its canonical JID.
@@ -68,8 +70,21 @@ type messageSent struct {
 // SaveMessage stores a message that came from WhatsApp, with its event, in one
 // transaction. WhatsApp gets its ack only after this succeeds, so a redelivery
 // is expected: it must neither fail nor produce a second event.
+//
+// What the person sends to a deleted chat or contact is dropped, before
+// anything of it is stored (inboundDropped), and so is what the owner typed on
+// the phone into such a chat: deleting is final. A send of Pingo's that was
+// queued before the chat was deleted is still completed by CompleteSend.
 func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error {
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, m.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+		dropped, err := inboundDropped(ctx, tx, deviceID, m.Chat)
+		if err != nil {
+			return err
+		}
+		if dropped {
+			logDropped(deviceID, m.WaID)
+			return nil
+		}
 		chat, err := upsertChat(ctx, tx, deviceID, m.Chat, m.SentAt, m.FromMe)
 		if err != nil {
 			return err
@@ -96,7 +111,7 @@ func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error 
 		if err != nil || !inserted {
 			return err
 		}
-		if err := trackChat(ctx, tx, chat.ID, m, true); err != nil {
+		if err := trackChat(ctx, tx, chat.ID, m); err != nil {
 			return err
 		}
 		event := messageReceived{MessageID: m.ID, ChatID: chat.ID, ChatJID: chat.JID, MessageType: m.Type}
@@ -105,7 +120,49 @@ func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error 
 				messageSent{messageReceived: event, Origin: "phone"})
 		}
 		return appendEvent(ctx, tx, deviceID, EventMessageReceived, event)
-	}))
+	})))
+}
+
+// inboundDropped reports whether what comes from WhatsApp for this chat is for
+// a chat, or a contact, that the user deleted (the database's
+// inbound_dropped, which the API's writers run too). A group is dropped only
+// when its chat was deleted.
+func inboundDropped(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) (bool, error) {
+	// As link_chat_contact reads the chat: the user of a LID or phone JID.
+	user, server, _ := strings.Cut(chat.JID, "@")
+	var lid string
+	phone := chat.Phone
+	switch server {
+	case "lid":
+		lid = user
+	case "s.whatsapp.net":
+		if phone == "" {
+			phone = user
+		}
+	}
+	var dropped bool
+	err := tx.QueryRow(ctx, `SELECT inbound_dropped($1, $2, $3, $4, NULL, NULL, NULL)`,
+		deviceID, chat.JID, nullable(lid), nullable(phone)).Scan(&dropped)
+	return dropped, err
+}
+
+// refusedDrop takes the database's refusal of a message for a deleted chat
+// (the trigger message_live_chat, SQLSTATE PD001: a delete committed between
+// inboundDropped and the insert) as a drop. The transaction was rolled back,
+// so nothing of the message is kept, and WhatsApp gets its ack.
+func refusedDrop(deviceID, waID string, err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "PD001" {
+		logDropped(deviceID, waID)
+		return nil
+	}
+	return err
+}
+
+// logDropped notes a message dropped by inboundDropped, by ids only.
+func logDropped(deviceID, waID string) {
+	slog.Debug("dropped a message for a deleted chat or contact",
+		"deviceId", deviceID, "waMessageId", waID)
 }
 
 // ownExists reports whether the device has a message of ours with this
@@ -169,8 +226,6 @@ func insertMessage(
 // besides the preview and the unread count (the trigger message_sync_chat).
 // The chat is locked by upsertChat.
 //
-//   - A deleted chat comes back, when revive: the history a sync imports is old
-//     and brings nothing back.
 //   - waiting_since is the first message the person sent after our last one
 //     (answered_at), null when nobody waits. A message saved late, older than
 //     our answer, does not reopen the wait, and an answer saved late can come
@@ -178,13 +233,12 @@ func insertMessage(
 //
 // The API runs the same statement for what it stores (recordChatActivity, in
 // core/database/chat-activity.ts): change both together.
-func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message, revive bool) error {
+func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message) error {
 	if m.Type == "reaction" {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `
 		UPDATE chat SET
-			deleted_at = CASE WHEN $5 THEN NULL ELSE deleted_at END,
 			waiting_since = CASE
 				WHEN NOT $4 OR answered_at >= $2::timestamp(3) THEN waiting_since
 				WHEN $3 THEN LEAST(waiting_since, $2::timestamp(3))
@@ -195,7 +249,7 @@ func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message, revive 
 				WHEN $4 AND NOT $3 THEN GREATEST(answered_at, $2::timestamp(3))
 				ELSE answered_at END
 		WHERE id = $1`,
-		chatID, utc(m.SentAt), !m.FromMe, m.Type != "system", revive)
+		chatID, utc(m.SentAt), !m.FromMe, m.Type != "system")
 	return err
 }
 
@@ -223,10 +277,11 @@ func mediaSize(size uint64) *int32 {
 	return new(int32(size))
 }
 
-// upsertChat writes the chat of a message and links its contact; the person
-// talked, so a contact the user deleted comes back. It returns the chat to go
-// on with, which may be another one of the person's (linkChatContact), and
-// ErrNotFound when the device does not exist (any more).
+// upsertChat writes the chat of a message and links its contact. It returns
+// the chat to go on with, which may be another one of the person's
+// (linkChatContact), and ErrNotFound when the device does not exist (any
+// more). What is for a deleted chat or contact was dropped before
+// (inboundDropped), except a send of Pingo's.
 func upsertChat(
 	ctx context.Context, tx pgx.Tx, deviceID string, chat Chat, at time.Time, fromMe bool,
 ) (storedChat, error) {
@@ -234,7 +289,7 @@ func upsertChat(
 	if err != nil || chat.IsGroup {
 		return stored, err
 	}
-	return linkChatContact(ctx, tx, stored, true)
+	return linkChatContact(ctx, tx, stored)
 }
 
 // upsertChatRow writes the chat alone, locked; its contact is linked by the
@@ -275,13 +330,12 @@ func upsertChatRow(
 // just written; the API's writers call the same function
 // (core/database/chat-contact.ts). When another chat of the device turns out to
 // be the same person, the two become one, and the one that stays is the one
-// with the LID (kept_chat): it returns that one, locked. revive: the person
-// talked, so a contact the user deleted comes back; false for the history and
-// the seed.
-func linkChatContact(ctx context.Context, tx pgx.Tx, chat storedChat, revive bool) (storedChat, error) {
+// with the LID (kept_chat): it returns that one, locked. A deleted chat is
+// left as it is.
+func linkChatContact(ctx context.Context, tx pgx.Tx, chat storedChat) (storedChat, error) {
 	var keptID *string
-	err := tx.QueryRow(ctx, `SELECT linked_chat_id FROM link_chat_contact($1, NULL, $2)`,
-		chat.ID, revive).Scan(&keptID)
+	err := tx.QueryRow(ctx, `SELECT linked_chat_id FROM link_chat_contact($1, NULL)`,
+		chat.ID).Scan(&keptID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return chat, nil
 	}
@@ -296,7 +350,8 @@ func linkChatContact(ctx context.Context, tx pgx.Tx, chat storedChat, revive boo
 // mergePhoneChat moves a conversation stored under the phone JID to its LID,
 // once WhatsApp reveals it. Otherwise one person would have two chats, and the
 // first-contact rule would not see that they had already written. The chat keeps
-// its id, unless the LID already has one.
+// its id, unless the LID already has one. A deleted chat is neither merged nor
+// renamed: what comes for it is dropped, and only a send of Pingo's gets here.
 func mergePhoneChat(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) error {
 	if chat.IsGroup || chat.Phone == "" {
 		return nil
@@ -308,18 +363,25 @@ func mergePhoneChat(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) 
 	// Both are locked, always in the same order, before anything changes: no
 	// message can arrive in the chat that leaves.
 	rows, err := tx.Query(ctx, `
-		SELECT id, jid FROM chat WHERE device_id = $1 AND jid IN ($2, $3)
+		SELECT id, jid, deleted_at IS NOT NULL FROM chat
+		WHERE device_id = $1 AND jid IN ($2, $3)
 		ORDER BY id FOR UPDATE`, deviceID, phoneJID, chat.JID)
 	if err != nil {
 		return err
 	}
-	type found struct{ ID, JID string }
+	type found struct {
+		ID, JID string
+		Deleted bool
+	}
 	chats, err := pgx.CollectRows(rows, pgx.RowToStructByPos[found])
 	if err != nil {
 		return err
 	}
 	var phoneID, lidID string
 	for _, c := range chats {
+		if c.Deleted {
+			return nil
+		}
 		if c.JID == phoneJID {
 			phoneID = c.ID
 		} else {
@@ -393,6 +455,14 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 			return err
 		}
 		for _, chat := range ordered {
+			// A chat the user deleted stays as it was.
+			dropped, err := inboundDropped(ctx, tx, deviceID, chat.Chat)
+			if err != nil {
+				return err
+			}
+			if dropped {
+				continue
+			}
 			if _, err := upsertChatRow(ctx, tx, deviceID, chat.Chat, chat.LastMessageAt, true); err != nil {
 				return err
 			}
@@ -416,13 +486,13 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 
 // linkSeededChats links the contacts of the chats a seed wrote, after it, one
 // chat per transaction: thousands of them in the seed's would hold the locks of
-// as many contacts. Nobody talked, so a contact the user deleted stays deleted.
-// A chat that is not linked here (the connector stops, or a link fails) is
-// linked by the API's loop (contact-links).
+// as many contacts. A chat that is not linked here (the connector stops, or a
+// link fails) is linked by its next message.
 func (d *DB) linkSeededChats(ctx context.Context, deviceID string, jids []string) error {
 	rows, err := d.pool.Query(ctx, `
 		SELECT id FROM chat
 		WHERE device_id = $1 AND jid = ANY($2) AND contact_id IS NULL AND NOT is_group
+			AND deleted_at IS NULL
 		ORDER BY id`, deviceID, jids)
 	if err != nil {
 		return err
@@ -448,7 +518,7 @@ func (d *DB) linkSeededChats(ctx context.Context, deviceID string, jids []string
 			if err != nil {
 				return err
 			}
-			_, err = linkChatContact(ctx, tx, stored, false)
+			_, err = linkChatContact(ctx, tx, stored)
 			return err
 		})
 		if err != nil {

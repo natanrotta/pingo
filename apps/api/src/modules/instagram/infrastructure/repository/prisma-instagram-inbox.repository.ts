@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { recordChatActivity } from "@core/database/chat-activity";
-import { linkChatContact } from "@core/database/chat-contact";
+import {
+  isDeletedChatRefusal,
+  isInboundDropped,
+  linkChatContact,
+  logRefusedDrop,
+} from "@core/database/chat-contact";
 import { injectable } from "tsyringe";
 import type { StoredContent } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
+import { findChatPerson } from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -15,6 +21,7 @@ import type { InstagramTarget } from "@modules/instagram/domain/repository/insta
 import type {
   IInstagramInboxRepository,
   InboxOutcome,
+  SavedInstagramMessage,
 } from "@modules/instagram/domain/repository/instagram-inbox-repository.interface";
 import type {
   InstagramMessage,
@@ -48,9 +55,17 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   async saveMessage(
     target: InstagramTarget,
     message: InstagramMessage,
-  ): Promise<{ outcome: InboxOutcome; chatId: string; needsProfile: boolean }> {
+  ): Promise<SavedInstagramMessage> {
     try {
       return await inTransaction(async (tx) => {
+        // For a deleted chat or contact (an echo too): nothing of it is kept.
+        const isDropped = await isInboundDropped(
+          tx,
+          target.deviceId,
+          { igsid: message.peer },
+          message.mid,
+        );
+        if (isDropped) return { outcome: "dropped" };
         const chat = await resolvePersonChat(tx, target, message.peer);
         const outcome = message.isDeleted
           ? await this.delete(tx, target.deviceId, chat.id, message)
@@ -60,6 +75,10 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
         return { outcome, chatId: chat.id, needsProfile: chat.needsProfile };
       });
     } catch (error) {
+      if (isDeletedChatRefusal(error)) {
+        logRefusedDrop(target.deviceId, message.mid);
+        return { outcome: "dropped" };
+      }
       throw mapPrismaError(error);
     }
   }
@@ -70,6 +89,13 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<InboxOutcome> {
     try {
       return await inTransaction(async (tx) => {
+        const isDropped = await isInboundDropped(
+          tx,
+          deviceId,
+          { igsid: edit.peer },
+          edit.mid,
+        );
+        if (isDropped) return "done";
         const chatId = await lockPersonChat(tx, deviceId, edit.peer);
         if (!chatId) return "unknown";
         const [edited] = await tx.$queryRaw<
@@ -112,15 +138,24 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     const { accountId, deviceId } = target;
     try {
       return await inTransaction(async (tx) => {
+        const isDropped = () =>
+          isInboundDropped(
+            tx,
+            deviceId,
+            { igsid: reaction.peer },
+            reaction.mid,
+          );
+        if (await isDropped()) return "done";
         const chatId = await lockPersonChat(tx, deviceId, reaction.peer);
-        if (!chatId) return "unknown";
+        // No chat yet, or one deleted while the lock waited: dropped then.
+        if (!chatId) return (await isDropped()) ? "done" : "unknown";
         // As before it stopped being a message: the chat moves up, but the
         // window stays as it is, and it is no preview.
-        const [chat] = await tx.$queryRaw<{ name: string | null }[]>`
+        await tx.$executeRaw`
           UPDATE chat SET
             last_message_at = GREATEST(last_message_at, ${reaction.occurredAt}::timestamp)
-          WHERE id = ${chatId}
-          RETURNING name`;
+          WHERE id = ${chatId}`;
+        const person = await findChatPerson(tx, chatId);
         // A reaction to a message of several files is to its first one, `mid`.
         await saveMessageReaction(tx, {
           accountId,
@@ -132,13 +167,18 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
           targetWaMessageId: reaction.mid,
           fromMe: false,
           sender: reaction.peer,
-          senderName: chat?.name ?? null,
+          senderName: person?.name ?? null,
           emoji: reaction.emoji,
           occurredAt: reaction.occurredAt,
         });
         return "done";
       });
     } catch (error) {
+      // Its chat was deleted meanwhile: dropped, and Meta is done with it.
+      if (isDeletedChatRefusal(error)) {
+        logRefusedDrop(deviceId, reaction.mid);
+        return "done";
+      }
       throw mapPrismaError(error);
     }
   }

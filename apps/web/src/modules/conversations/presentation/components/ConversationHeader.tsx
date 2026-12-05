@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FiArrowLeft, FiSidebar } from "@/shared/components/icons";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
+import { ChatContact } from "@/modules/contacts";
 import type { Device } from "@/modules/devices";
 import { WindowIndicator } from "@/modules/conversations/presentation/components/WindowIndicator";
 import type { MessagingWindow } from "@/modules/conversations/presentation/hooks/useMessagingWindow";
@@ -23,8 +24,8 @@ interface ConversationHeaderProps {
 
 /**
  * The top of a conversation (`.hdr`): who it is with, from which device, the
- * 24 h window when the channel has one, and the details. The name opens the
- * details too.
+ * person's contact (its tags, and its drawer), the 24 h window when the
+ * channel has one, and the details. The name opens the details too.
  */
 export function ConversationHeader({
   chat,
@@ -115,6 +116,7 @@ export function ConversationHeader({
         </chakra.button>
       </chakra.h2>
       <chakra.span flex="1" />
+      {chat.contactId ? <ChatContact contactId={chat.contactId} /> : null}
       {messagingWindow ? <WindowIndicator window={messagingWindow} /> : null}
       <IconButton
         variant={"quiet" as "ghost"}

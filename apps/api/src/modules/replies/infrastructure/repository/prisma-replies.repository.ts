@@ -1,6 +1,11 @@
 import { injectable } from "tsyringe";
 import type { DeviceType } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
+import {
+  CHAT_PERSON,
+  type ChatPerson,
+  personOf,
+} from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { notACarrier } from "@core/database/reaction-carrier";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -21,9 +26,6 @@ type WaitingRow = Pick<
   | "type"
   | "device_id"
   | "jid"
-  | "phone"
-  | "name"
-  | "username"
   | "is_group"
   | "last_message_at"
   | "last_inbound_at"
@@ -203,16 +205,20 @@ const announcedUpTo = (
 
 @injectable()
 export class PrismaRepliesRepository implements IRepliesRepository {
-  private toEntity(row: WaitingRow): WaitingChat {
+  private toEntity(
+    row: WaitingRow,
+    person: ChatPerson | undefined,
+  ): WaitingChat {
     return {
       chat: new Chat({
         id: row.id,
         type: row.type,
         deviceId: row.device_id,
         jid: row.jid,
-        phone: row.phone,
-        name: row.name,
-        username: row.username,
+        contactId: person?.contactId ?? null,
+        phone: person?.phone ?? null,
+        name: person?.name ?? null,
+        username: person?.username ?? null,
         isGroup: row.is_group,
         lastMessageAt: row.last_message_at,
         lastInboundAt: row.last_inbound_at,
@@ -247,7 +253,7 @@ export class PrismaRepliesRepository implements IRepliesRepository {
         return tx.$queryRaw<WaitingRow[]>`
           WITH waiting AS MATERIALIZED (${WAITING_MESSAGES[filter.type](deviceId, filter)}),
           chosen AS MATERIALIZED (
-            SELECT c.id, c.type, c.device_id, c.jid, c.phone, c.name, c.username, c.is_group,
+            SELECT c.id, c.type, c.device_id, c.jid, c.is_group,
                    c.last_message_at, c.last_inbound_at, c.unread_count,
                    c.close_window_at,
                    COALESCE(c.close_window_at <= ${now}::timestamp, false) AS closed,
@@ -257,11 +263,17 @@ export class PrismaRepliesRepository implements IRepliesRepository {
                    count(*) OVER ()::int AS ready
             FROM waiting w
             JOIN chat c ON c.id = w.chat_id
-            -- A deleted chat waits for nobody; a new message brings it back.
+            -- A deleted chat waits for nobody, for good.
             WHERE c.deleted_at IS NULL
               AND (cardinality(${allowedRecipients}::text[]) = 0
                 OR COALESCE(c.jid, c.id) = ANY(${allowedRecipients}::text[])
-                OR c.phone = ANY(${allowedRecipients}::text[]))
+                -- A phone the chat's channel gave for the person.
+                OR EXISTS (
+                  SELECT 1 FROM messaging_identity i
+                  WHERE i.contact_id = c.contact_id
+                    AND i.channel = chat_channel(c.type)
+                    AND i.identifier_type = 'PHONE'
+                    AND i.external_id = ANY(${allowedRecipients}::text[])))
             GROUP BY c.id
             HAVING NOT bool_or(w.reserved)
             ORDER BY closed, waiting_since, c.jid, c.id
@@ -283,8 +295,15 @@ export class PrismaRepliesRepository implements IRepliesRepository {
           ) newest
           ORDER BY chosen.closed, chosen.waiting_since, chosen.jid, chosen.id`;
       });
+      // Who each chat is with, read after the reservation: the reservation
+      // only needs the chats.
+      const people = await prisma.chat.findMany({
+        where: { id: { in: rows.map((row) => row.id) } },
+        select: { id: true, ...CHAT_PERSON },
+      });
+      const personById = new Map(people.map((row) => [row.id, personOf(row)]));
       return {
-        chats: rows.map((row) => this.toEntity(row)),
+        chats: rows.map((row) => this.toEntity(row, personById.get(row.id))),
         hasMore: (rows[0]?.ready ?? 0) > rows.length,
       };
     } catch (error) {

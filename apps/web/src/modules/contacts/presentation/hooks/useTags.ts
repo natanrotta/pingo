@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -27,8 +32,16 @@ export function useCreateTag() {
   });
 }
 
-/** No `onError`: the drawer owns it, like `useCreateTag`. The rows of the
- *  list carry the tag's label and color, so they are read again. */
+/** The rows of the lists, and every contact read on its own (a chat's
+ *  header), carry the tags' label and color: they are read again. */
+function invalidateContactsWithTags(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.contacts.lists() });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.contacts.details(),
+  });
+}
+
+/** No `onError`: the drawer owns it, like `useCreateTag`. */
 export function useUpdateTag() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -37,9 +50,7 @@ export function useUpdateTag() {
     // The tags are one short read; the lists of contacts may be many pages,
     // so they are not awaited.
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.contacts.lists(),
-      });
+      invalidateContactsWithTags(queryClient);
       return queryClient.invalidateQueries({ queryKey: queryKeys.tags.list() });
     },
   });
@@ -54,9 +65,7 @@ export function useDeleteTag() {
     // The tags are one short read; the lists of contacts may be many pages,
     // so they are not awaited.
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.contacts.lists(),
-      });
+      invalidateContactsWithTags(queryClient);
       return queryClient.invalidateQueries({ queryKey: queryKeys.tags.list() });
     },
     onError: (error) => handleError(error),

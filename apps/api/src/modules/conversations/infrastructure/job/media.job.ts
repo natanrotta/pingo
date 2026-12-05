@@ -38,9 +38,9 @@ export const mediaRetryAt =
  * The media loop: every few seconds, in each process of the API, it copies to
  * the storage the files of the messages that arrived (`media_status` PENDING),
  * deletes the files of the messages that were deleted, and fetches the photos
- * of the chats that are due. The state is all in `message` and `chat`, so a
- * restart continues where it stopped, and several processes never take the
- * same file (SKIP LOCKED). Without a storage nothing is copied: the files are
+ * of the groups and people that are due. The state is all in `message`,
+ * `chat` and `contact`, so a restart continues where it stopped, and several
+ * processes never take the same file (SKIP LOCKED). Without a storage nothing is copied: the files are
  * read live, and wait.
  */
 export async function runMediaStore(): Promise<void> {
@@ -92,9 +92,10 @@ export async function runMediaStore(): Promise<void> {
 }
 
 /**
- * The photos of the chats: a few that were never fetched, or not for a week.
- * Taking one moves its `avatar_checked_at`, so a failure waits for the next
- * week, and loses nothing that the chat had.
+ * The photos of the groups and of the people (on their contacts): a few that
+ * were never fetched, or not for a week. Taking one moves its
+ * `avatar_checked_at`, so a failure waits for the next week, and loses
+ * nothing that it had.
  */
 async function fetchAvatars(
   media: IMessageMediaRepository,

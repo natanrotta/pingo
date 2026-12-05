@@ -3,6 +3,7 @@ import { PrismaRepliesRepository } from "@modules/replies/infrastructure/reposit
 import {
   eventTypes,
   instagramMessage,
+  kept,
   seedInstagram,
 } from "@modules/instagram/test/instagram.seed";
 import type { SaveInteractionData } from "@modules/instagram/domain/repository/instagram-interactions-repository.interface";
@@ -392,6 +393,9 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
 
   describe("in the chats", () => {
     const inbox = new PrismaInstagramInboxRepository();
+    const saveKept = async (
+      ...args: Parameters<PrismaInstagramInboxRepository["saveMessage"]>
+    ) => kept(await inbox.saveMessage(...args));
     const chatsOf = () =>
       prisma.chat.findMany({
         where: { device_id: target.deviceId },
@@ -468,7 +472,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
 
     it("a comment goes to the chat of the direct messages that has the username, and never waits", async () => {
       const replies = new PrismaRepliesRepository();
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       await inbox.saveProfile(target.deviceId, chatId, {
         name: "Ana",
         username: "ana",
@@ -505,7 +509,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     it("the chat of the direct messages takes over the one of the username once it learns it", async () => {
       await sut.save(target, comment());
       const [byUsername] = await chatsOf();
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       await inbox.saveProfile(target.deviceId, chatId, {
         name: "Ana",
         username: "ana",
@@ -527,7 +531,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     // messages (seen in a real test): the chat of the direct messages, which
     // Meta's profile never named, is theirs.
     it("a comment whose author is the person of a chat goes to it, which learns the username", async () => {
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       await sut.save(target, comment({ authorId: "998877" }));
       const chats = await chatsOf();
       expect(chats.map(({ id }) => id)).toEqual([chatId]);
@@ -548,7 +552,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     it("a comment by the person's id joins the chat of their earlier comments into the one of their direct messages", async () => {
       // Before: the comment went by username alone, to a chat of its own.
       await sut.save(target, comment());
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       expect(await chatsOf()).toHaveLength(2);
       await sut.save(target, comment({ commentId: "c2", authorId: "998877" }));
       const chats = await chatsOf();
@@ -562,7 +566,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     it("a direct message after a comment by the same id joins its chat, with no profile to ask", async () => {
       await sut.save(target, comment({ authorId: "998877" }));
       const [byUsername] = await chatsOf();
-      const saved = await inbox.saveMessage(target, instagramMessage());
+      const saved = await saveKept(target, instagramMessage());
       expect(saved.needsProfile).toBe(false);
       const chats = await chatsOf();
       expect(chats.map(({ id }) => id)).toEqual([saved.chatId]);
@@ -572,7 +576,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     });
 
     it("a comment by another id stays apart from the chat of direct messages", async () => {
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       await sut.save(target, comment({ authorId: "a1" }));
       expect(await chatsOf()).toHaveLength(2);
       expect(
@@ -580,30 +584,57 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
       ).toMatchObject({ username: null });
       // Nor does a later direct message take that username.
       expect(
-        (await inbox.saveMessage(target, instagramMessage({ mid: "m2" })))
-          .needsProfile,
+        (await saveKept(target, instagramMessage({ mid: "m2" }))).needsProfile,
       ).toBe(true);
     });
 
-    it("a live username chat merged into a deleted chat of direct messages leaves it live", async () => {
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
-      await prisma.chat.update({
-        where: { id: chatId },
-        data: { deleted_at: new Date() },
-      });
-      await sut.save(target, comment());
-      // The moved messages are an UPDATE, which brings no chat back.
+    // Deleting is final (the user's decision, Etapa 4b).
+    it("drops what the person of a deleted chat sends: messages, reactions, edits, comments", async () => {
+      const { chatId } = await saveKept(target, instagramMessage());
       await inbox.saveProfile(target.deviceId, chatId, {
         name: "Ana",
         username: "ana",
       });
-      const chats = await chatsOf();
-      expect(chats.map(({ id }) => id)).toEqual([chatId]);
-      expect(chats[0]).toMatchObject({ deleted_at: null });
+      await prisma.chat.update({
+        where: { id: chatId },
+        data: { deleted_at: new Date() },
+      });
+
+      expect(
+        await inbox.saveMessage(target, instagramMessage({ mid: "m-2" })),
+      ).toEqual({ outcome: "dropped" });
+      expect(
+        await inbox.saveReaction(target, {
+          peer: "998877",
+          mid: "m1",
+          emoji: "👍",
+          occurredAt: new Date(),
+        }),
+      ).toBe("done");
+      expect(
+        await inbox.saveEdit(target, {
+          peer: "998877",
+          mid: "m1",
+          text: "trocado",
+          occurredAt: new Date(),
+        }),
+      ).toBe("done");
+      // By the id Meta gave its author, or by the username.
+      expect(await sut.save(target, comment({ authorId: "998877" }))).toBe(
+        false,
+      );
+      expect(
+        await sut.save(target, comment({ commentId: "c2", authorId: null })),
+      ).toBe(false);
+
+      expect((await chatsOf()).map(({ id }) => id)).toEqual([chatId]);
+      expect(
+        (await messagesOf(chatId)).map(({ edited_at }) => edited_at),
+      ).toEqual([null]);
     });
 
     it("a chat of direct messages that already has a name takes over the username chat once it learns the username", async () => {
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       await inbox.saveProfile(target.deviceId, chatId, {
         name: "Ana",
         username: null,
@@ -611,10 +642,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
       await sut.save(target, comment());
       expect(await chatsOf()).toHaveLength(2);
       // Still no username: the next message asks Meta again, which answers.
-      const next = await inbox.saveMessage(
-        target,
-        instagramMessage({ mid: "m-2" }),
-      );
+      const next = await saveKept(target, instagramMessage({ mid: "m-2" }));
       expect(next.needsProfile).toBe(true);
       await inbox.saveProfile(target.deviceId, chatId, {
         name: "Ana",
@@ -652,7 +680,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     it("a public answer waiting for a chat that a merge takes away lands in the chat that stays", async () => {
       await sut.save(target, comment());
       const answered = await interactionOf("c1");
-      const { chatId } = await inbox.saveMessage(target, instagramMessage());
+      const { chatId } = await saveKept(target, instagramMessage());
       const replyId = await reply(answered.id, "r-1", "PUBLIC");
       let release!: () => void;
       const gate = new Promise<void>((resolve) => {
@@ -795,12 +823,111 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
       expect(await sut.isOurReplyInternal(target.deviceId, "app-1")).toBe(true);
     });
 
+    // Deleting is final: nothing of ours is added to a deleted chat.
+    it("an answer under a comment of a deleted chat is gone, typed here or on the app", async () => {
+      await sut.save(target, comment());
+      const answered = await interactionOf("c1");
+      await prisma.chat.update({
+        where: { id: answered.chatId! },
+        data: { deleted_at: new Date() },
+      });
+
+      expect(
+        await sut.save(
+          target,
+          comment({
+            commentId: "app-1",
+            parentId: "c1",
+            username: target.username,
+            isOurs: true,
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        await sut.startReply(target, {
+          deviceId: target.deviceId,
+          interactionId: answered.id,
+          kind: "PUBLIC",
+          idempotencyKey: "r-gone",
+          requestHash: "r-gone",
+          text: "R$ 10",
+          source: "dashboard",
+          sentByUserId: null,
+          now: new Date(),
+        }),
+      ).toBeNull();
+      expect(await messagesOf(answered.chatId!)).toHaveLength(1);
+    });
+
+    /** Deletes the chat in a transaction that commits when told to. */
+    const deleteInFlight = async (chatId: string) => {
+      let commit = (): void => undefined;
+      const deleting = prisma.$transaction(
+        async (tx) => {
+          await tx.chat.update({
+            where: { id: chatId },
+            data: { deleted_at: new Date() },
+          });
+          await new Promise<void>((resolve) => {
+            commit = resolve;
+          });
+        },
+        { timeout: 10_000 },
+      );
+      await until(async () => (await waitingOnLocks()) === 0);
+      return async () => {
+        commit();
+        await deleting;
+      };
+    };
+
+    // A delete that commits between the drop check and the insert: the
+    // database refuses the row (`message_live_chat`, PD001), and the writer
+    // takes it as a drop, not as an error.
+    it("drops a comment, a reaction or an answer of ours whose chat is deleted while it is saved", async () => {
+      const { chatId } = await saveKept(target, instagramMessage());
+      await inbox.saveProfile(target.deviceId, chatId, {
+        name: "Ana",
+        username: "ana",
+      });
+      await sut.save(target, comment({ authorId: "998877" }));
+      const before = await messagesOf(chatId);
+
+      const commit = await deleteInFlight(chatId);
+      const late = Promise.all([
+        sut.save(target, comment({ commentId: "c2", authorId: "998877" })),
+        inbox.saveReaction(target, {
+          peer: "998877",
+          mid: "m1",
+          emoji: "👍",
+          occurredAt: new Date(),
+        }),
+        sut.startReply(target, {
+          deviceId: target.deviceId,
+          interactionId: (await interactionOf("c1")).id,
+          kind: "PUBLIC",
+          idempotencyKey: "r-late",
+          requestHash: "r-late",
+          text: "R$ 10",
+          source: "dashboard",
+          sentByUserId: null,
+          now: new Date(),
+        }),
+      ]);
+      // They wait for the delete in flight.
+      await until(async () => (await waitingOnLocks()) > 0);
+      await commit();
+
+      expect(await late).toEqual([false, "done", null]);
+      expect(await messagesOf(chatId)).toEqual(before);
+    });
+
     it("a private answer goes to the person's chat, which takes over the one of the comment", async () => {
       await sut.save(target, comment());
       const answered = await interactionOf("c1");
       const replyId = await reply(answered.id, "r-1", "PRIVATE");
       // Its echo came first, to the chat of the person, not knowing who sent.
-      await inbox.saveMessage(
+      await saveKept(
         target,
         instagramMessage({ mid: "pm-1", peer: "777", isEcho: true }),
       );
@@ -866,10 +993,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     it("a private answer to somebody whose chat has another username moves alone", async () => {
       await sut.save(target, comment());
       const answered = await interactionOf("c1");
-      const person = await inbox.saveMessage(
-        target,
-        instagramMessage({ peer: "777" }),
-      );
+      const person = await saveKept(target, instagramMessage({ peer: "777" }));
       await inbox.saveProfile(target.deviceId, person.chatId, {
         name: "Bia",
         username: "bia",

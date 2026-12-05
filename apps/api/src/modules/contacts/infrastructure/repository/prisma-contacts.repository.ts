@@ -1,8 +1,7 @@
 import { injectable } from "tsyringe";
-import { resolveChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
+import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import {
   contactEmailTaken,
@@ -16,8 +15,6 @@ import type {
   ContactPage,
   CreateContactData,
   IContactsRepository,
-  PendingChatCursor,
-  PendingChatsLinked,
 } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import {
   type Phone,
@@ -192,21 +189,12 @@ export class PrismaContactsRepository implements IContactsRepository {
         : []),
     ];
     try {
-      for (const deleted of [false, true]) {
-        for (const key of keys) {
-          const row = await prisma.contact.findFirst({
-            where: {
-              ...key,
-              account_id: accountId,
-              deleted_at: deleted ? { not: null } : null,
-              // One that merged into another is that one now.
-              merged_into_id: null,
-            },
-            orderBy: { deleted_at: "desc" },
-            include,
-          });
-          if (row) return this.toEntity(row);
-        }
+      for (const key of keys) {
+        const row = await prisma.contact.findFirst({
+          where: { ...key, account_id: accountId, deleted_at: null },
+          include,
+        });
+        if (row) return this.toEntity(row);
       }
       return null;
     } catch (error) {
@@ -311,8 +299,7 @@ export class PrismaContactsRepository implements IContactsRepository {
         // Locked: a delete cannot land between this read and the write.
         const [current] = await tx.$queryRaw<{ phone_id: string | null }[]>`
           SELECT phone_id FROM contact
-          WHERE id = ${id} AND account_id = ${accountId}
-            ${changes.revive ? Prisma.empty : Prisma.sql`AND deleted_at IS NULL`}
+          WHERE id = ${id} AND account_id = ${accountId} AND deleted_at IS NULL
           FOR UPDATE`;
         if (!current) return null;
 
@@ -329,9 +316,6 @@ export class PrismaContactsRepository implements IContactsRepository {
             name_source: changes.nameSource,
             email: changes.email,
             phone_id: phoneId,
-            ...(changes.revive
-              ? { deleted_at: null, merged_into_id: null }
-              : {}),
           },
         });
         // A number nobody has any more is not kept.
@@ -366,13 +350,37 @@ export class PrismaContactsRepository implements IContactsRepository {
     return (await this.bulkDelete(accountId, [id])) > 0;
   }
 
+  /** Final: the contacts and their chats on every device are deleted, and
+   *  what the people send afterwards is dropped (`inbound_dropped`). */
   async bulkDelete(accountId: string, ids: string[]): Promise<number> {
     try {
-      const { count } = await prisma.contact.updateMany({
-        where: { id: { in: ids }, account_id: accountId, deleted_at: null },
-        data: { deleted_at: new Date() },
+      return await inTransaction(async (tx) => {
+        // Chats before contacts, each in the order of their ids, as the link
+        // and the merges lock them: no deadlock with a message that arrives.
+        await tx.$executeRaw`
+          SELECT 1 FROM chat
+          WHERE account_id = ${accountId} AND contact_id = ANY(${ids}::text[])
+            AND deleted_at IS NULL
+          ORDER BY id
+          FOR UPDATE`;
+        const deleted = await tx.$queryRaw<{ id: string }[]>`
+          WITH picked AS (
+            SELECT id FROM contact
+            WHERE id = ANY(${ids}::text[]) AND account_id = ${accountId}
+              AND deleted_at IS NULL
+            ORDER BY id
+            FOR UPDATE)
+          UPDATE contact SET deleted_at = now(), updated_at = now()
+          FROM picked WHERE contact.id = picked.id
+          RETURNING contact.id`;
+        if (deleted.length === 0) return 0;
+        await tx.$executeRaw`
+          UPDATE chat SET deleted_at = now(), updated_at = now()
+          WHERE account_id = ${accountId}
+            AND contact_id = ANY(${deleted.map(({ id }) => id)}::text[])
+            AND deleted_at IS NULL`;
+        return deleted.length;
       });
-      return count;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -412,49 +420,5 @@ export class PrismaContactsRepository implements IContactsRepository {
     } catch (error) {
       throw mapPrismaError(error);
     }
-  }
-
-  async linkPendingChatsInternal(
-    after: PendingChatCursor | null,
-    limit: number,
-  ): Promise<PendingChatsLinked> {
-    // The predicate of `chat_contact_pending_idx`: a chat with nothing to
-    // resolve is never read.
-    const page = await prisma.$queryRaw<{ id: string; created_at: Date }[]>`
-      SELECT id, created_at FROM chat
-      WHERE contact_id IS NULL AND NOT is_group
-        AND chat_person_key(type, jid, phone, bsuid, igsid, username)
-        ${after ? Prisma.sql`AND (created_at, id) > (${after.createdAt}, ${after.id})` : Prisma.empty}
-      ORDER BY created_at, id
-      LIMIT ${limit}`;
-    let linked = 0;
-    const failed: string[] = [];
-    for (const { id } of page) {
-      try {
-        // Nobody talked: a contact the user deleted stays deleted.
-        const contactId = await inTransaction(async (tx) => {
-          const [free] = await tx.$queryRaw<{ id: string }[]>`
-            SELECT id FROM chat
-            WHERE id = ${id} AND contact_id IS NULL
-            FOR UPDATE SKIP LOCKED`;
-          if (!free) return null;
-          return (await resolveChatContact(tx, id, { revive: false }))
-            .contactId;
-        });
-        if (contactId) linked++;
-      } catch {
-        // One chat that cannot be linked does not stop the others.
-        failed.push(id);
-      }
-    }
-    const last = page.at(-1);
-    return {
-      linked,
-      failed,
-      next:
-        last && page.length === limit
-          ? { createdAt: last.created_at, id: last.id }
-          : null,
-    };
   }
 }

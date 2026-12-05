@@ -538,11 +538,12 @@ model chat {
   reserved_until DateTime?
   dismissed_at   DateTime?
 
-  /// Deleted by a person in the dashboard ("Apagar conversa"): the chat leaves
-  /// every list, search and count, and keeps its messages. Any new message, in
-  /// or out, brings it back with its history (the same writers as
-  /// `waiting_since`). Lookups by identity (a send, the connector's saves)
-  /// still find it, so it is never created twice.
+  /// Deleted by a person in the dashboard ("Apagar conversa", or with its
+  /// contact): for good. The chat leaves every list, search and count, keeps
+  /// its messages and its contact, and nothing brings it back: what the person
+  /// sends to it is dropped (`inbound_dropped`, SQL). Its channel keys stay, so
+  /// that drop finds it, until a user starts a conversation with the person
+  /// (`release_deleted_chats`): that is a new chat.
   deleted_at DateTime?
 
   created_at DateTime @default(now())
@@ -557,8 +558,10 @@ model chat {
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
   @@unique([id, device_id])
-  /// One chat per contact and device.
-  @@unique([contact_id, device_id])
+  /// One live chat per contact and device: the partial unique index
+  /// `chat_contact_live_key` (not modeled). A deleted chat stays with its
+  /// contact, and a conversation the user starts again is a new chat.
+  @@index([contact_id])
   @@unique([id, device_id, account_id])
   @@unique([device_id, jid])
   @@unique([device_id, bsuid])
@@ -944,6 +947,11 @@ enum contact_source {
   API
 }
 
+enum contact_merge_kind {
+  MERGE
+  HANDOVER
+}
+
 enum messaging_channel {
   WHATSAPP_WEB
   WHATSAPP_CLOUD
@@ -993,7 +1001,9 @@ model phone {
 
 /// A person of the account, the same in every channel and device. Not modeled
 /// by Prisma: the partial unique index `contact_email_key` (one live contact per
-/// e-mail and account), and the trigram index `contact_search_idx`. A contact
+/// e-mail and account), the trigram index `contact_search_idx`, and
+/// `contact_avatar_due_idx` (live contacts by `avatar_checked_at`, for the
+/// photo loop). A contact
 /// that only wrote on Instagram has neither e-mail nor phone, so the database
 /// does not ask for one; the dashboard and the import do.
 model contact {
@@ -1013,6 +1023,10 @@ model contact {
   /// Set with `deleted_at` when a channel showed it is the same person as
   /// another contact (`merge_contacts`, SQL). No FK guards it.
   merged_into_id    String?
+  /// For good: nothing brings a deleted contact back. It keeps its identities
+  /// (what the person sends is dropped: `inbound_dropped`) until a live
+  /// contact holds the person again (a start, an import, a contact created
+  /// with the phone), which takes them (a HANDOVER).
   deleted_at        DateTime?
   created_at        DateTime            @default(now())
   updated_at        DateTime            @default(now()) @updatedAt
@@ -1028,8 +1042,8 @@ model contact {
   @@map("contact")
 }
 
-/// How a channel reaches a contact. A deleted contact keeps its identities: a
-/// new message of the channel finds it and brings it back. `external_id` is opaque: never read a phone
+/// How a channel reaches a contact. A deleted contact keeps its identities
+/// until a live contact holds the person again and takes them. `external_id` is opaque: never read a phone
 /// out of a LID or a BSUID. `scope` is empty for an identifier that is the same
 /// everywhere (LID, phone, username) and names what the identifier only means
 /// something for otherwise (the official account of a BSUID, the device of an
@@ -1055,7 +1069,8 @@ model messaging_identity {
 }
 
 /// One merge of two contacts that a channel showed to be one person
-/// (`merge_contacts`, SQL), kept for the audit: ids and the channel only.
+/// (`merge_contacts`, SQL), or the identities a deleted contact gave up to the
+/// live contact that holds the person again (HANDOVER, `resolve_chat_contact`), kept for the audit: ids and the channel only.
 /// `merged_chat_ids` are the chats of a device that had one of each and
 /// joined the other; `chat_ids` the ones that moved as they were.
 model contact_merge {
@@ -1063,6 +1078,7 @@ model contact_merge {
   account_id      String
   from_contact_id String
   into_contact_id String
+  kind            contact_merge_kind @default(MERGE)
   identity_ids    String[]
   chat_ids        String[]
   merged_chat_ids String[]

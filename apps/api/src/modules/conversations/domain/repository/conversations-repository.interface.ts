@@ -81,7 +81,8 @@ export interface SearchMessagesFilter {
  * Never pass a device id that came straight from a request.
  */
 export interface IConversationsRepository {
-  /** By WhatsApp's id, which only an unofficial chat has. */
+  /** By WhatsApp's id, which only an unofficial chat has. Live chats only,
+   *  as `findChatById` and `findChatByPhone`: a deleted one is gone for good. */
   findChat(
     accountId: string,
     deviceId: string,
@@ -92,6 +93,7 @@ export interface IConversationsRepository {
     deviceId: string,
     id: string,
   ): Promise<Chat | null>;
+  /** Deleted ones too: the events of their messages still go out. */
   findChatsById(
     accountId: string,
     deviceId: string,
@@ -120,20 +122,29 @@ export interface IConversationsRepository {
   countUnreadChats(accountId: string): Promise<number>;
   /**
    * "Apagar conversa": the chat leaves every list, search and count of the
-   * account; its messages stay, and a new message, in or out,
-   * brings it back (`recordChatActivity`). Its inbound messages are read (in
-   * Pingo only, no receipt) and nobody waits in it any more, so it comes back
-   * with no old badge. A message newer than `now` that landed meanwhile wins:
+   * account, for good: its messages stay, what the person sends afterwards
+   * is dropped (`inbound_dropped`), and a conversation a user starts with them
+   * is a new chat. Its inbound messages are read (in Pingo only, no receipt)
+   * and nobody waits in it any more. A message newer than `now` that landed meanwhile wins:
    * the chat stays (true). False when the account has no such chat; one
    * already deleted stays as it was (true).
    */
   deleteChat(accountId: string, chatId: string, now: Date): Promise<boolean>;
+  /** Only of a live chat: what was in a deleted one is gone for the user. */
   findMessage(
     accountId: string,
     deviceId: string,
     id: string,
   ): Promise<ChatMessage | null>;
+  /** Only of live chats, as `findMessage`. */
   findMessages(
+    accountId: string,
+    deviceId: string,
+    ids: string[],
+  ): Promise<ChatMessage[]>;
+  /** Of deleted chats too: only for the webhooks of events that were queued
+   *  before the chat was deleted (`RelayEventsUseCase`). Never for a request. */
+  findMessagesForRelay(
     accountId: string,
     deviceId: string,
     ids: string[],

@@ -86,6 +86,15 @@ describe("ApplyInstagramWebhookUseCase", () => {
     expect(retries.schedule).not.toHaveBeenCalled();
   });
 
+  it("asks nothing of Meta and retries nothing for a message it dropped", async () => {
+    const { execute, inbox, graph, retries } = setup(items([], [dm()]));
+    inbox.saveMessage.mockResolvedValue({ outcome: "dropped" });
+    await execute();
+    await settled();
+    expect(graph.profile).not.toHaveBeenCalled();
+    expect(retries.schedule).not.toHaveBeenCalled();
+  });
+
   it("marks our messages as seen or delivered by the person", async () => {
     const receipt = {
       sender: { id: "998877" },

@@ -8,6 +8,11 @@ import {
   type StoredMessageType,
 } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
+import {
+  CHAT_CHANNEL,
+  CHAT_PERSON,
+  personOf,
+} from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import {
   carrierStatus,
@@ -19,10 +24,7 @@ import {
 import { reactionEmojiOf } from "@core/database/save-message-reaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
-import type {
-  chat as PrismaChat,
-  message as PrismaMessage,
-} from "@generated/prisma/client";
+import type { message as PrismaMessage } from "@generated/prisma/client";
 import { Chat } from "@modules/conversations/domain/entity/chat.entity";
 import {
   ChatMessage,
@@ -42,19 +44,35 @@ import type {
 } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { ReadReceiptTarget } from "@modules/conversations/domain/provider/channel.interface";
 import { readMessageError } from "@modules/conversations/domain/value-object/message-error";
-import { containsPattern } from "@shared/util/search-terms";
+import { containsPattern, searchFold } from "@shared/util/search-terms";
 import { parseJson } from "@shared/util/parse-json";
 
 /** The original message, which only who received it reads, and what a send
  *  sends. They can be large. */
 const WITHOUT_RAW = { raw: true, outgoing: true } as const;
-/** Only the list with previews shows it. */
-const WITHOUT_LAST = { last_message: true } as const;
+/** A chat and who it is with (`chat-person`): never its identity columns. */
+const CHAT = {
+  id: true,
+  jid: true,
+  last_message_at: true,
+  last_inbound_at: true,
+  unread_count: true,
+  close_window_at: true,
+  ...CHAT_PERSON,
+} as const satisfies Prisma.chatSelect;
+/** Only the list with previews reads these. */
+const PREVIEW = {
+  ...CHAT,
+  last_message: true,
+  waiting_since: true,
+  has_post_messages: true,
+} as const satisfies Prisma.chatSelect;
 const WITH_JID = {
   chat: { select: { jid: true } },
 } as const;
 
-type ChatRow = Omit<PrismaChat, keyof typeof WITHOUT_LAST>;
+type ChatRow = Prisma.chatGetPayload<{ select: typeof CHAT }>;
+type PreviewRow = Prisma.chatGetPayload<{ select: typeof PREVIEW }>;
 type MessageRow = Omit<PrismaMessage, keyof typeof WITHOUT_RAW> & {
   chat: { jid: string | null };
 };
@@ -113,52 +131,67 @@ const RAW_BATCH = 2000;
 const reactionKey = (chatId: string, waMessageId: string): string =>
   `${chatId}\u0000${waMessageId}`;
 
-function chatsOf(
-  accountId: string,
-  deviceIds: string[],
-  filter: ListChatsFilter,
-) {
-  const search = filter.search?.trim();
-  const digits = search?.replace(/\D/g, "");
-  return {
-    where: {
-      account_id: accountId,
-      device_id: { in: deviceIds },
-      deleted_at: null,
-      ...(search
-        ? {
-            OR: [
-              { name: { contains: search, mode: "insensitive" as const } },
-              {
-                username: {
-                  contains: search.replace(/^@/, ""),
-                  mode: "insensitive" as const,
-                },
-              },
-              ...(digits ? [{ phone: { contains: digits } }] : []),
-            ],
-          }
-        : {}),
-    },
-    orderBy: {
-      last_message_at: { sort: "desc" as const, nulls: "last" as const },
-    },
-    take: filter.limit,
-  };
+/** The shortest piece of a person's name, e-mail or number that is looked
+ *  for: a trigram index needs three characters, and with fewer every contact
+ *  of the account matches (measured on 200k contacts: 0.9 s for one letter,
+ *  0.55 s for two, 0.12 s for three). A shorter search finds groups only. */
+const MIN_PERSON_SEARCH = 3;
+
+/**
+ * A search of chats: the person's contact by its name, e-mail or phone, the
+ * phones and usernames the channels gave for the person, and a group by its
+ * name (a group is nobody's contact). Each piece is read from its own trigram
+ * index (`contact_search_idx`, `phone_search_idx`,
+ * `messaging_identity_search_idx`, `chat_group_search_idx`), with the same
+ * expression and fold. A number typed with its punctuation ("+55 (11) 9888")
+ * is also looked for by its digits; a name with a number in it ("Apto 12") is
+ * not, or every phone with a 12 would come. People are looked for only from
+ * `MIN_PERSON_SEARCH` characters.
+ */
+function chatSearch(accountId: string, search: string): Prisma.Sql {
+  const term = search.trim().replace(/^@/, "");
+  const words = containsPattern(term);
+  const groups = Prisma.sql`(c.is_group AND search_fold(c.name) LIKE ${words})`;
+  if ([...searchFold(term)].length < MIN_PERSON_SEARCH) {
+    return Prisma.sql`AND ${groups}`;
+  }
+  const digits = PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
+  const number =
+    digits.length >= MIN_PERSON_SEARCH && digits !== term
+      ? containsPattern(digits)
+      : null;
+  return Prisma.sql`AND (
+    ${groups}
+    OR c.contact_id IN (
+      SELECT ct.id FROM contact ct
+      WHERE ct.account_id = ${accountId}
+        AND contact_search_text(ct.name, ct.email) LIKE ${words}
+      UNION ALL
+      SELECT ct.id FROM phone p JOIN contact ct ON ct.phone_id = p.id
+      WHERE p.account_id = ${accountId}
+        AND p.e164 LIKE ${number ?? words}
+      UNION ALL
+      SELECT i.contact_id FROM messaging_identity i
+      WHERE i.account_id = ${accountId}
+        AND i.identifier_type IN ('PHONE', 'IG_USERNAME')
+        AND (i.external_id LIKE ${words}
+          ${number ? Prisma.sql`OR i.external_id LIKE ${number}` : Prisma.empty})))`;
 }
 
 @injectable()
 export class PrismaConversationsRepository implements IConversationsRepository {
   private toChat(row: ChatRow): Chat {
+    const person = personOf(row);
     return new Chat({
       id: row.id,
       type: row.type,
       deviceId: row.device_id,
       jid: row.jid,
-      phone: row.phone,
-      name: row.name,
-      username: row.username,
-      igsid: row.igsid,
+      contactId: person.contactId,
+      phone: person.phone,
+      name: person.name,
+      username: person.username,
+      igsid: person.igsid,
       isGroup: row.is_group,
       lastMessageAt: row.last_message_at,
       lastInboundAt: row.last_inbound_at,
@@ -167,7 +200,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     });
   }
 
-  private toLastMessage(row: PrismaChat): LastMessageProps | null {
+  private toLastMessage(row: PreviewRow): LastMessageProps | null {
     const last = row.last_message as StoredLastMessage | null;
     return (
       last && {
@@ -313,8 +346,13 @@ export class PrismaConversationsRepository implements IConversationsRepository {
   ): Promise<Chat | null> {
     try {
       const row = await prisma.chat.findFirst({
-        omit: WITHOUT_LAST,
-        where: { account_id: accountId, device_id: deviceId, jid },
+        select: CHAT,
+        where: {
+          account_id: accountId,
+          device_id: deviceId,
+          jid,
+          deleted_at: null,
+        },
       });
       return row ? this.toChat(row) : null;
     } catch (error) {
@@ -327,7 +365,8 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     deviceId: string,
     id: string,
   ): Promise<Chat | null> {
-    return (await this.findChatsById(accountId, deviceId, [id]))[0] ?? null;
+    const [chat] = await this.findChats(accountId, deviceId, [id], true);
+    return chat ?? null;
   }
 
   async findChatsById(
@@ -335,11 +374,25 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     deviceId: string,
     ids: string[],
   ): Promise<Chat[]> {
+    return this.findChats(accountId, deviceId, ids, false);
+  }
+
+  private async findChats(
+    accountId: string,
+    deviceId: string,
+    ids: string[],
+    liveOnly: boolean,
+  ): Promise<Chat[]> {
     if (ids.length === 0) return [];
     try {
       const rows = await prisma.chat.findMany({
-        omit: WITHOUT_LAST,
-        where: { account_id: accountId, device_id: deviceId, id: { in: ids } },
+        select: CHAT,
+        where: {
+          account_id: accountId,
+          device_id: deviceId,
+          id: { in: ids },
+          ...(liveOnly ? { deleted_at: null } : {}),
+        },
       });
       return rows.map((row) => this.toChat(row));
     } catch (error) {
@@ -353,16 +406,24 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     phone: string,
   ): Promise<Chat | null> {
     try {
+      // The person the chat's channel gave this phone for. One chat per
+      // contact and device; the order only matters for a chat not linked yet.
       const row = await prisma.chat.findFirst({
-        omit: WITHOUT_LAST,
+        select: CHAT,
         where: {
           account_id: accountId,
           device_id: deviceId,
-          phone,
           is_group: false,
+          deleted_at: null,
+          OR: Object.entries(CHAT_CHANNEL).map(([type, channel]) => ({
+            type: type as DeviceType,
+            contact: {
+              identities: {
+                some: { channel, identifier_type: "PHONE", external_id: phone },
+              },
+            },
+          })),
         },
-        // Two rows for one phone are possible only until the connector merges
-        // them. The one where the person wrote is the one that counts.
         orderBy: { last_inbound_at: { sort: "desc", nulls: "last" } },
       });
       return row ? this.toChat(row) : null;
@@ -377,11 +438,20 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     filter: ListChatsFilter,
   ): Promise<Chat[]> {
     try {
-      const rows = await prisma.chat.findMany({
-        ...chatsOf(accountId, [deviceId], filter),
-        omit: WITHOUT_LAST,
-      });
-      return rows.map((row) => this.toChat(row));
+      const search = filter.search?.trim();
+      const query = (db: Prisma.TransactionClient) => db.$queryRaw<
+        { id: string }[]
+      >`
+        SELECT c.id FROM chat c
+        WHERE c.account_id = ${accountId} AND c.device_id = ${deviceId}
+          AND c.deleted_at IS NULL
+          ${search ? chatSearch(accountId, search) : Prisma.empty}
+        ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
+        LIMIT ${filter.limit}`;
+      const ids = (await (search ? bounded(query) : query(prisma))).map(
+        ({ id }) => id,
+      );
+      return inOrderOf(ids, await this.findChatsById(accountId, deviceId, ids));
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -403,22 +473,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
   ): Promise<InboxPage> {
     try {
       const term = search?.trim();
-      // A number typed with its punctuation ("+55 (11) 9888") is also looked
-      // for by its digits; a name with a number in it ("Apto 12") is not, or
-      // every phone with a 12 would come.
-      const digits =
-        term && PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
-      // The trigrams of `chat_search_idx`: the same expression, the same fold.
-      const matches = term
-        ? Prisma.sql`AND (chat_search_text(c.name, c.phone, c.username)
-              LIKE ${containsPattern(term.replace(/^@/, ""))}
-            ${
-              digits && digits !== term
-                ? Prisma.sql`OR chat_search_text(c.name, c.phone, c.username)
-                    LIKE ${containsPattern(digits)}`
-                : Prisma.empty
-            })`
-        : Prisma.empty;
+      const matches = term ? chatSearch(accountId, term) : Prisma.empty;
       // One more row tells whether there is another page.
       const rows = await bounded(
         (tx) => tx.$queryRaw<{ id: string; last_message_at: Date | null }[]>`
@@ -471,6 +526,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     if (chatIds.length === 0) return [];
     try {
       const rows = await prisma.chat.findMany({
+        select: PREVIEW,
         where: { account_id: accountId, id: { in: chatIds }, deleted_at: null },
       });
       return inOrderOf(chatIds, rows).map(
@@ -478,7 +534,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           new ChatPreview(
             this.toChat(row),
             this.toLastMessage(row),
-            row.avatar_key,
+            personOf(row).avatarKey,
             {
               waitingSince: row.waiting_since,
               hasPostMessages: row.has_post_messages,
@@ -524,8 +580,9 @@ export class PrismaConversationsRepository implements IConversationsRepository {
             deleted_at = COALESCE(deleted_at, ${now}::timestamp),
             waiting_since = NULL
           WHERE id = ${chatId}`;
-        // Back with a new message, it has no old badge nor wait. Read only in
-        // Pingo: no receipt goes to the person (`readReceiptTargetInternal`
+        // Deleting is final: what the person sends afterwards is dropped
+        // (`inbound_dropped`), and a conversation a user starts is a new chat.
+        // Read only in Pingo: no receipt goes to the person (`readReceiptTargetInternal`
         // reads the rows of one mark, by its time).
         await tx.message.updateMany({
           where: {
@@ -552,10 +609,27 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     return message ?? null;
   }
 
-  async findMessages(
+  findMessages(
     accountId: string,
     deviceId: string,
     ids: string[],
+  ): Promise<ChatMessage[]> {
+    return this.findMessagesIn(accountId, deviceId, ids, true);
+  }
+
+  findMessagesForRelay(
+    accountId: string,
+    deviceId: string,
+    ids: string[],
+  ): Promise<ChatMessage[]> {
+    return this.findMessagesIn(accountId, deviceId, ids, false);
+  }
+
+  private async findMessagesIn(
+    accountId: string,
+    deviceId: string,
+    ids: string[],
+    liveOnly: boolean,
   ): Promise<ChatMessage[]> {
     if (ids.length === 0) return [];
     try {
@@ -567,6 +641,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           device_id: deviceId,
           id: { in: ids },
           ...NOT_A_CARRIER,
+          ...(liveOnly ? { chat: { deleted_at: null } } : {}),
         },
       });
       return await this.toMessages(rows);
@@ -825,11 +900,9 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         where: { id: chatId },
         select: {
           account_id: true,
-          device_id: true,
-          type: true,
           jid: true,
-          igsid: true,
           close_window_at: true,
+          ...CHAT_PERSON,
         },
       });
       if (!chat) return null;
@@ -855,7 +928,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         deviceType: chat.type,
         chatId,
         jid: chat.jid,
-        igsid: chat.igsid,
+        igsid: personOf(chat).igsid,
         windowClosesAt: chat.close_window_at,
         messages: read.map((row) => ({
           waMessageId: row.wa_message_id!,

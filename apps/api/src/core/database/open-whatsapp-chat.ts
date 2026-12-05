@@ -1,5 +1,5 @@
 import { Prisma } from "@generated/prisma/client";
-import { linkChatContact } from "./chat-contact";
+import { linkChatContact, releaseDeletedChats } from "./chat-contact";
 
 /** How a chat opened by the API takes its place in the inbox. */
 export type ChatPlace =
@@ -11,13 +11,16 @@ export type ChatPlace =
   | { place: "keep" };
 
 /**
- * The chat of a WhatsApp (QR code) device with this JID, found or created, and
- * brought back if it was deleted. A send needs it, a group's too: its message
+ * The chat of a WhatsApp (QR code) device with this JID, found or created. A
+ * user starts or goes on with the conversation here, so a deleted chat of
+ * these keys gives them up first (`releaseDeletedChats`): deleting is final,
+ * and this one is a new chat, of a new contact when the person's was deleted.
+ * A send needs it, a group's too: its message
  * is a row from the moment it is accepted. The connector owns every other
  * write of a WhatsApp chat (`upsertChat`, same conflict key): when the message
  * is sent it completes this row (its name, its LID through `mergePhoneChat`).
- * A person chat gets its contact here too. A chat that is new or comes back is
- * told to the dashboard here: `chat_live` only hears updates.
+ * A person chat gets its contact here too. A chat that is new is told to the
+ * dashboard here: `chat_live` only hears updates.
  *
  * Null when the device is not a WhatsApp one of a QR code (any more).
  */
@@ -37,6 +40,7 @@ export async function openWhatsAppChat(
   } & ChatPlace,
 ): Promise<string | null> {
   const at = where.place === "move-up" ? where.at : null;
+  await releaseDeletedChats(tx, deviceId, { jid, phone });
   const [row] = await tx.$queryRaw<{ id: string; account_id: string }[]>`
     INSERT INTO chat
       (account_id, device_id, jid, phone, is_group, last_message_at, updated_at)
@@ -46,7 +50,6 @@ export async function openWhatsAppChat(
     ON CONFLICT (device_id, jid) DO UPDATE SET
       phone = COALESCE(chat.phone, EXCLUDED.phone),
       last_message_at = GREATEST(chat.last_message_at, EXCLUDED.last_message_at),
-      deleted_at = NULL,
       updated_at = now()
     RETURNING id, account_id`;
   if (!row) return null;

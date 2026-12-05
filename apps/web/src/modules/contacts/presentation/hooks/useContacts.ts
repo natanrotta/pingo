@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import {
@@ -9,6 +10,7 @@ import {
   type ContactBulkAction,
 } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
+import { AppError } from "@/core/errors/AppError";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
@@ -33,15 +35,49 @@ export function useContactsList(filter: ContactFilter, enabled = true) {
   });
 }
 
-/** A change of contacts moves the counts of the tags too. Not awaited by the
- *  mutations: with many pages loaded the refetch is slow, and the change
- *  itself is already done. */
+/** One contact, by its id: the one a chat is with. A contact that is gone
+ *  (deleted: a 404) is not asked for again, and says nothing: the header just
+ *  shows no contact. */
+export function useContact(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.contacts.detail(id ?? ""),
+    queryFn: ({ signal }) => repositories.contacts.get(id ?? "", signal),
+    enabled: id !== null,
+    retry: (failureCount, error) =>
+      !(error instanceof AppError && error.statusCode < 500) &&
+      failureCount < 2,
+  });
+}
+
+/** Which contacts a change touched: none read on its own yet (a new one),
+ *  these, or any (a run of a bulk action). */
+type Touched = "none" | readonly string[] | "any";
+
+/** A change of contacts moves the counts of the tags too, and the chats show
+ *  their contact's name and tags. Not awaited by the mutations: with many
+ *  pages loaded the refetch is slow, and the change itself is already done. */
 function useRefreshContacts() {
   const queryClient = useQueryClient();
-  return () =>
+  return (touched: Touched) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.contacts.lists() }),
+      ...(touched === "any"
+        ? [
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.contacts.details(),
+            }),
+          ]
+        : touched === "none"
+          ? []
+          : touched.map((id) =>
+              queryClient.invalidateQueries({
+                queryKey: queryKeys.contacts.detail(id),
+              }),
+            )),
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.list() }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.conversations.allChats(),
+      }),
     ]);
 }
 
@@ -53,7 +89,7 @@ export function useCreateContact() {
     mutationFn: (input: CreateContactInput) =>
       repositories.contacts.create(input),
     onSuccess: () => {
-      void refresh();
+      void refresh("none");
     },
   });
 }
@@ -64,8 +100,8 @@ export function useUpdateContact() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateContactInput }) =>
       repositories.contacts.update(id, input),
-    onSuccess: () => {
-      void refresh();
+    onSuccess: (_contact, { id }) => {
+      void refresh([id]);
     },
   });
 }
@@ -75,8 +111,8 @@ export function useDeleteContact() {
   const { handleError } = useErrorHandler();
   return useMutation({
     mutationFn: (id: string) => repositories.contacts.delete(id),
-    onSuccess: () => {
-      void refresh();
+    onSuccess: (_result, id) => {
+      void refresh([id]);
     },
     onError: (error) => handleError(error),
   });
@@ -108,7 +144,7 @@ export function useBulkContacts() {
     },
     // Also after a failure: an earlier run may have gone through.
     onSettled: () => {
-      void refresh();
+      void refresh("any");
     },
     onError: (error) => handleError(error),
   });

@@ -101,6 +101,8 @@ export const makeChat = (
   phone: "5511999990000",
   name: "Ana",
   username: null,
+  // No contact: a header that has one reads it.
+  contactId: null,
   isGroup: false,
   lastMessageAt: null,
   lastInboundAt: null,
