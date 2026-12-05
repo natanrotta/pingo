@@ -156,7 +156,7 @@ func ownSent(ctx context.Context, tx pgx.Tx, deviceID string, chat storedChat, m
 	}
 	return appendEvent(ctx, tx, deviceID, EventMessageSent, messageSent{
 		messageReceived: messageReceived{
-			MessageID: m.ID, ChatID: chat.ID, ChatJID: m.Chat.JID, MessageType: m.Type,
+			MessageID: m.ID, ChatID: chat.ID, ChatJID: chat.JID, MessageType: m.Type,
 		},
 		Origin: "pingo", OutboxID: m.ID,
 	})

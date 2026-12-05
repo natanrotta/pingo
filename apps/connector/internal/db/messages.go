@@ -47,7 +47,9 @@ type Message struct {
 }
 
 // storedChat is the row of a chat, locked until the end of the transaction.
-type storedChat struct{ ID, AccountID string }
+// JID is its key now: a chat that another one of the person joined may have
+// the other's (the LID).
+type storedChat struct{ ID, AccountID, JID string }
 
 type messageReceived struct {
 	MessageID   string `json:"messageId"`
@@ -97,7 +99,7 @@ func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error 
 		if err := trackChat(ctx, tx, chat.ID, m, true); err != nil {
 			return err
 		}
-		event := messageReceived{MessageID: m.ID, ChatID: chat.ID, ChatJID: m.Chat.JID, MessageType: m.Type}
+		event := messageReceived{MessageID: m.ID, ChatID: chat.ID, ChatJID: chat.JID, MessageType: m.Type}
 		if m.FromMe {
 			return appendEvent(ctx, tx, deviceID, EventMessageSent,
 				messageSent{messageReceived: event, Origin: "phone"})
@@ -221,8 +223,23 @@ func mediaSize(size uint64) *int32 {
 	return new(int32(size))
 }
 
-// upsertChat returns ErrNotFound when the device does not exist (any more).
+// upsertChat writes the chat of a message and links its contact; the person
+// talked, so a contact the user deleted comes back. It returns the chat to go
+// on with, which may be another one of the person's (linkChatContact), and
+// ErrNotFound when the device does not exist (any more).
 func upsertChat(
+	ctx context.Context, tx pgx.Tx, deviceID string, chat Chat, at time.Time, fromMe bool,
+) (storedChat, error) {
+	stored, err := upsertChatRow(ctx, tx, deviceID, chat, at, fromMe)
+	if err != nil || chat.IsGroup {
+		return stored, err
+	}
+	return linkChatContact(ctx, tx, stored, true)
+}
+
+// upsertChatRow writes the chat alone, locked; its contact is linked by the
+// caller (linkChatContact).
+func upsertChatRow(
 	ctx context.Context, tx pgx.Tx, deviceID string, chat Chat, at time.Time, fromMe bool,
 ) (storedChat, error) {
 	var stored storedChat
@@ -245,13 +262,35 @@ func upsertChat(
 			last_message_at = GREATEST(chat.last_message_at, EXCLUDED.last_message_at),
 			last_inbound_at = GREATEST(chat.last_inbound_at, EXCLUDED.last_inbound_at),
 			updated_at = now()
-		RETURNING id, account_id`,
+		RETURNING id, account_id, jid`,
 		deviceID, chat.JID, nullable(chat.Phone), nullable(chat.Name), chat.IsGroup,
-		nullableTime(at), inboundAt).Scan(&stored.ID, &stored.AccountID)
+		nullableTime(at), inboundAt).Scan(&stored.ID, &stored.AccountID, &stored.JID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return stored, err
+}
+
+// linkChatContact links a person chat to its contact, from the LID or phone
+// just written; the API's writers call the same function
+// (core/database/chat-contact.ts). When another chat of the device turns out to
+// be the same person, the two become one, and the one that stays is the one
+// with the LID (kept_chat): it returns that one, locked. revive: the person
+// talked, so a contact the user deleted comes back; false for the history and
+// the seed.
+func linkChatContact(ctx context.Context, tx pgx.Tx, chat storedChat, revive bool) (storedChat, error) {
+	var keptID *string
+	err := tx.QueryRow(ctx, `SELECT linked_chat_id FROM link_chat_contact($1, NULL, $2)`,
+		chat.ID, revive).Scan(&keptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return chat, nil
+	}
+	if err != nil || keptID == nil || *keptID == chat.ID {
+		return chat, err
+	}
+	err = tx.QueryRow(ctx, `SELECT id, account_id, jid FROM chat WHERE id = $1`, *keptID).
+		Scan(&chat.ID, &chat.AccountID, &chat.JID)
+	return chat, err
 }
 
 // mergePhoneChat moves a conversation stored under the phone JID to its LID,
@@ -306,39 +345,13 @@ func renameChat(ctx context.Context, tx pgx.Tx, chatID, toJID string) error {
 	return err
 }
 
-// mergeChats needs both chats locked. A message that both have is kept once;
-// the reactions are messages, and move with the others. The chat that stays has the last answer
-// of the two and waits since the first message after it, read once the
-// messages have moved (as mergeChatActivity, in the API).
+// mergeChats needs both chats locked. It is the database's merge_person_chats,
+// which the contacts' merges run too: a message that both have is kept once
+// (the reactions are messages, and move with the others), the chat that stays
+// has the last answer of the two and waits since the first message after it,
+// and takes the keys it lacks (the phone).
 func mergeChats(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	if _, err := tx.Exec(ctx, `
-		UPDATE message m SET chat_id = $2, updated_at = now()
-		WHERE m.chat_id = $1 AND NOT EXISTS (
-			SELECT 1 FROM message o
-			WHERE o.chat_id = $2 AND o.wa_message_id = m.wa_message_id)`,
-		fromID, toID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE chat SET
-			name = COALESCE(chat.name, old.name),
-			last_message_at = GREATEST(chat.last_message_at, old.last_message_at),
-			last_inbound_at = GREATEST(chat.last_inbound_at, old.last_inbound_at),
-			-- A live chat that merges in keeps the one that stays live.
-			deleted_at = CASE WHEN old.deleted_at IS NULL THEN NULL ELSE chat.deleted_at END,
-			answered_at = GREATEST(chat.answered_at, old.answered_at),
-			has_post_messages = chat.has_post_messages OR old.has_post_messages,
-			waiting_since = `+firstWaitingAfter("chat.id",
-		"COALESCE(GREATEST(chat.answered_at, old.answered_at), '-infinity')")+`,
-			-- What was announced, reserved or dismissed in either still is.
-			announced_at = GREATEST(chat.announced_at, old.announced_at),
-			reserved_until = GREATEST(chat.reserved_until, old.reserved_until),
-			dismissed_at = GREATEST(chat.dismissed_at, old.dismissed_at),
-			updated_at = now()
-		FROM chat old WHERE old.id = $1 AND chat.id = $2`, fromID, toID); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `DELETE FROM chat WHERE id = $1`, fromID)
+	_, err := tx.Exec(ctx, `SELECT merge_person_chats($1, $2)`, fromID, toID)
 	return err
 }
 
@@ -373,14 +386,14 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 			jids = append(jids, chat.Phone+"@s.whatsapp.net")
 		}
 	}
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	err := ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			SELECT id FROM chat WHERE device_id = $1 AND jid = ANY($2)
 			ORDER BY id FOR UPDATE`, deviceID, jids); err != nil {
 			return err
 		}
 		for _, chat := range ordered {
-			if _, err := upsertChat(ctx, tx, deviceID, chat.Chat, chat.LastMessageAt, true); err != nil {
+			if _, err := upsertChatRow(ctx, tx, deviceID, chat.Chat, chat.LastMessageAt, true); err != nil {
 				return err
 			}
 			if chat.LastInboundAt.IsZero() {
@@ -395,6 +408,54 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 		}
 		return nil
 	}))
+	if err != nil {
+		return err
+	}
+	return d.linkSeededChats(ctx, deviceID, jids)
+}
+
+// linkSeededChats links the contacts of the chats a seed wrote, after it, one
+// chat per transaction: thousands of them in the seed's would hold the locks of
+// as many contacts. Nobody talked, so a contact the user deleted stays deleted.
+// A chat that is not linked here (the connector stops, or a link fails) is
+// linked by the API's loop (contact-links).
+func (d *DB) linkSeededChats(ctx context.Context, deviceID string, jids []string) error {
+	rows, err := d.pool.Query(ctx, `
+		SELECT id FROM chat
+		WHERE device_id = $1 AND jid = ANY($2) AND contact_id IS NULL AND NOT is_group
+		ORDER BY id`, deviceID, jids)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := d.inTx(ctx, func(tx pgx.Tx) error {
+			var stored storedChat
+			err := tx.QueryRow(ctx, `
+				SELECT id, account_id, jid FROM chat
+				WHERE id = $1 AND contact_id IS NULL
+				FOR UPDATE SKIP LOCKED`, id).Scan(&stored.ID, &stored.AccountID, &stored.JID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				// Gone, linked meanwhile, or held by a writer that links it.
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			_, err = linkChatContact(ctx, tx, stored, false)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *DB) SetChatName(ctx context.Context, deviceID, jid, name string) error {

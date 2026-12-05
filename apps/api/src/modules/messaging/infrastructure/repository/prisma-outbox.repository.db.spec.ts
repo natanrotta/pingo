@@ -315,6 +315,14 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
         deleted_at: null,
       });
       expect(chat?.last_message_at).not.toBeNull();
+      // Its person is a contact, found by the phone.
+      const identity = await prisma.messaging_identity.findFirst({
+        where: { contact_id: chat!.contact_id! },
+      });
+      expect(identity).toMatchObject({
+        identifier_type: "PHONE",
+        external_id: "5511988887777",
+      });
     });
 
     it("brings back a deleted chat and moves it up", async () => {
@@ -345,6 +353,7 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
       expect(await chatOf("1-2@g.us")).toMatchObject({
         id: chatId,
         is_group: true,
+        contact_id: null,
       });
     });
 

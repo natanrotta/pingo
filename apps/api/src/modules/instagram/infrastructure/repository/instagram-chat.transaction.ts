@@ -3,6 +3,7 @@ import {
   mergeChatActivity,
   recordChatActivity,
 } from "@core/database/chat-activity";
+import { linkChatContact } from "@core/database/chat-contact";
 import type { StoredContent, StoredMessageSource } from "@pingo/shared-types";
 import type { Prisma } from "@generated/prisma/client";
 import { parseJson } from "@shared/util/parse-json";
@@ -13,8 +14,9 @@ type Tx = Prisma.TransactionClient;
 /*
  * Every transaction that changes an Instagram chat, its messages or its place in
  * the queue locks, in this order: the username (`lockUsername`), the chat, the
- * rows of the queue, the messages, and the event stream. Any other order can
- * deadlock with these.
+ * contact (`linkChatContact`), the rows of the queue, the messages, and the
+ * event stream. Any other order can deadlock with these. Whatever writes the
+ * igsid or the username of a chat links its contact after it.
  */
 
 /** The chat of a person, locked, created when it is the first time. */
@@ -32,7 +34,8 @@ export async function resolveChat(
     VALUES (${randomUUID()}, ${accountId}, ${deviceId}, 'INSTAGRAM', ${igsid})
     ON CONFLICT (device_id, igsid) DO UPDATE SET igsid = EXCLUDED.igsid
     RETURNING id, (username IS NULL) AS needs_profile`;
-  return { id: row!.id, needsProfile: row!.needs_profile };
+  const id = await linkChatContact(tx, row!.id);
+  return { id, needsProfile: row!.needs_profile };
 }
 
 /** The chat of a person, locked; null when there is none. */
@@ -150,7 +153,7 @@ export async function resolvePersonChat(
   await tx.$executeRaw`
     UPDATE chat SET username = COALESCE(username, ${commented})
     WHERE id = ${chat.id}`;
-  return { id: chat.id, needsProfile: false };
+  return { id: await linkChatContact(tx, chat.id), needsProfile: false };
 }
 
 /** The username of the newest comment of a person, by the id Meta gave its
@@ -200,6 +203,7 @@ export async function resolveUsernameChat(
         await adoptUsernameChat(tx, deviceId, person.id, username);
         await tx.$executeRaw`
           UPDATE chat SET username = ${username} WHERE id = ${person.id}`;
+        return linkChatContact(tx, person.id);
       }
       return person.id;
     }
@@ -216,7 +220,7 @@ export async function resolveUsernameChat(
     INSERT INTO chat (id, account_id, device_id, type, username)
     VALUES (${randomUUID()}, ${accountId}, ${deviceId}, 'INSTAGRAM', ${username})
     RETURNING id`;
-  return created!.id;
+  return linkChatContact(tx, created!.id);
 }
 
 /**

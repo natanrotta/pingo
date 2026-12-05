@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import { openWhatsAppChat } from "@core/database/open-whatsapp-chat";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { isCarrier } from "@core/database/reaction-carrier";
 import { reactionContent } from "@core/database/save-message-reaction";
@@ -121,7 +122,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
 
   async enqueue(data: EnqueueData): Promise<EnqueueResult> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // Serializes this device until the commit; other devices are not held.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`outbox:${data.deviceId}`}, 0))`;
 
@@ -223,7 +224,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
     phone: string | null;
   }): Promise<string | null> {
     try {
-      return await prisma.$transaction((tx) =>
+      return await inTransaction((tx) =>
         openWhatsAppChat(tx, { deviceId, jid, phone, place: "keep" }),
       );
     } catch (error) {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mergeChatActivity } from "@core/database/chat-activity";
+import { linkChatContact } from "@core/database/chat-contact";
 import type { Prisma } from "@generated/prisma/client";
 import type { OfficialTarget } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
 import type { OfficialIdentity } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
@@ -31,18 +32,31 @@ interface Hints {
  */
 
 /**
- * The chat of a person, locked. It creates the chat, or completes it, or merges
- * two that turned out to be of one person: one known only by phone (we wrote
- * first), and one by BSUID (they wrote, without showing their phone).
+ * The chat of a person, locked, with its contact. It creates the chat, or
+ * completes it, or merges two that turned out to be of one person: one known
+ * only by phone (we wrote first), and one by BSUID (they wrote, without showing
+ * their phone).
  *
  * A phone that shows up with another BSUID belongs to somebody else now, so the
  * old chat keeps its messages and loses the phone.
  */
 export async function resolveChat(
   tx: Tx,
+  target: OfficialTarget,
+  identity: OfficialIdentity,
+  hints: Hints = {},
+): Promise<string> {
+  const chatId = await resolveChatRow(tx, target, identity, hints);
+  return linkChatContact(tx, chatId, {
+    previousBsuid: hints.previousBsuid ?? null,
+  });
+}
+
+async function resolveChatRow(
+  tx: Tx,
   { accountId, deviceId }: OfficialTarget,
   { bsuid, phone, username = null, name = null }: OfficialIdentity,
-  { seenAt, previousBsuid, knownChatId }: Hints = {},
+  { seenAt, previousBsuid, knownChatId }: Hints,
 ): Promise<string> {
   // Two messages of a new person at once must not create two chats.
   await lockIdentities(tx, deviceId, [bsuid, previousBsuid, phone]);

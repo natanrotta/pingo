@@ -512,6 +512,43 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
     });
 
+    it("is one contact, whose BSUID is of the official account", async () => {
+      await sut.saveInbound(device, inbound(identity(null, "5511")));
+      await sut.saveInbound(
+        device,
+        inbound({ ...identity("BR.1", "5511"), name: "Ana" }),
+      );
+      const [chat] = await chats();
+      const contact = await prisma.contact.findUniqueOrThrow({
+        where: { id: chat!.contact_id! },
+        include: { identities: { orderBy: { identifier_type: "asc" } } },
+      });
+      expect(contact).toMatchObject({ name: "Ana", source: "CHANNEL" });
+      expect(
+        contact.identities.map((i) => [
+          i.identifier_type,
+          i.scope,
+          i.external_id,
+        ]),
+      ).toEqual([
+        ["PHONE", "", "5511"],
+        ["BSUID", device.officialAccountId, "BR.1"],
+      ]);
+    });
+
+    it("a change of BSUID keeps one contact, whichever came first", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2", "5522"),
+      });
+      const live = await prisma.contact.findMany({
+        where: { account_id: device.accountId, deleted_at: null },
+      });
+      expect(live.map((c) => c.id)).toEqual([(await chats())[0]!.contact_id]);
+    });
+
     it("a phone with another BSUID is another person", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       await sut.saveInbound(device, inbound(identity("BR.2", "5511")));
@@ -520,6 +557,8 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         ["BR.1", null],
         ["BR.2", "5511"],
       ]);
+      // And another contact, which the phone moved to.
+      expect(new Set(found.map((chat) => chat.contact_id)).size).toBe(2);
     });
 
     it("keeps the chat when the person changes their number", async () => {

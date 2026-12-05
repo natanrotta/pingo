@@ -83,4 +83,24 @@ export interface IContactsRepository {
     tagId: string,
   ): Promise<number>;
   bulkDelete(accountId: string, ids: string[]): Promise<number>;
+  /** Links to their contacts up to `limit` person chats that have none yet
+   *  and have an identifier to resolve (written before contacts, or by a
+   *  connector of the previous version), the ones after `after` in the order
+   *  they were created, each in its own short transaction; a chat that a
+   *  writer holds is left for the next round. `linked` counts the chats that
+   *  got a contact, `failed` the ids of those whose link threw (the others go
+   *  on). `next` is where the next page starts, null when there is no other. */
+  linkPendingChatsInternal(
+    after: PendingChatCursor | null,
+    limit: number,
+  ): Promise<PendingChatsLinked>;
 }
+
+/** Where a page of chats with no contact ends. */
+export type PendingChatCursor = { createdAt: Date; id: string };
+
+export type PendingChatsLinked = {
+  linked: number;
+  failed: string[];
+  next: PendingChatCursor | null;
+};

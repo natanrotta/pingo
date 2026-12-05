@@ -8,6 +8,7 @@ import {
   tellReactionChange,
 } from "@core/database/save-message-reaction";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { carrierStatus, shownType } from "@core/database/reaction-carrier";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { isKeyInUse, KeyInUseError } from "@core/database/send-key";
@@ -125,7 +126,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
       data.outgoing.type === "reaction" ? data.outgoing.reaction : undefined;
     let to: OfficialIdentity | null = null;
     try {
-      to = await prisma.$transaction(async (tx) => {
+      to = await inTransaction(async (tx) => {
         const chatId = await this.chatFor(tx, data);
         // Undoes the chat too, if this created it.
         const used = await tx.message.count({
@@ -212,7 +213,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     sent: { waMessageId: string; phone: string | null; bsuid: string | null },
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const { waMessageId, ...identity } = sent;
         if (identity.phone !== null || identity.bsuid !== null) {
           const message = await tx.message.findUnique({
@@ -286,7 +287,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     now: Date,
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const chatId = await lockChatOf(tx, deviceId, id);
         if (!chatId) return;
         // Only one that nothing settled yet: a status may have come first.
@@ -330,7 +331,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     phone: string;
   }): Promise<string> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const chatId = await resolveChat(
           tx,
           { accountId, deviceId },
