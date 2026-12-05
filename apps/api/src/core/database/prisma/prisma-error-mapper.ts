@@ -42,6 +42,23 @@ function driverCause(error: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/** The SQLSTATE Postgres answered with, as the driver adapter reports it
+ *  (`originalCode`); null when the error did not come from Postgres. */
+export function sqlStateOf(error: unknown): string | null {
+  const code = driverCause(error)?.["originalCode"];
+  return typeof code === "string" ? code : null;
+}
+
+/** Postgres undid the whole transaction to break a deadlock, or for bad
+ *  timing (40001): running it again is safe, and usually goes through. */
+export function isDeadlock(error: unknown): boolean {
+  if ((error as { code?: unknown } | null)?.code === "P2034") return true;
+  // 40001: a serialization failure, as `person_chat` raises when the chat it
+  // found kept moving: bad timing too.
+  const code = driverCause(error)?.["originalCode"];
+  return code === "40P01" || code === "40001";
+}
+
 /** The database could not do it now, and may in a moment. */
 function isTransient(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;

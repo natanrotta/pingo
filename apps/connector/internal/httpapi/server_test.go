@@ -116,7 +116,11 @@ func TestMediaReadsBothFormsOfTheRawMessage(t *testing.T) {
 		`INSERT INTO account (id, name, updated_at) VALUES ($1, 'media test', now())`,
 		`INSERT INTO device (id, account_id, name, signing_secret, updated_at) VALUES ($1, $1, 'test', 's', now())`,
 		`INSERT INTO device_whatsapp (device_id) VALUES ($1)`,
-		`INSERT INTO chat (id, account_id, device_id, jid) VALUES ($1, $1, $1, 'a@lid')`,
+		// A person chat has its contact (the API and the connector link it).
+		`WITH person AS (
+			INSERT INTO contact (account_id, name, source) VALUES ($1, 'Ana', 'CHANNEL') RETURNING id)
+		INSERT INTO chat (id, account_id, device_id, jid, contact_id)
+		SELECT $1, $1, $1, 'a@lid', person.id FROM person`,
 		`INSERT INTO message (id, account_id, device_id, chat_id, type, content_type, content, raw,
 			wa_message_id, sender_jid, occurred_at)
 		VALUES ($1, $1, $1, $1, 'INBOUND', 'image', '{}', '', $1, 'a@lid', now())`,

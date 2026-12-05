@@ -11,6 +11,9 @@ import {
   inbound,
   seedOfficial,
 } from "@modules/whatsapp-official/test/official.seed";
+import { PrismaContactsRepository } from "@modules/contacts/infrastructure/repository/prisma-contacts.repository";
+import { parsePhone } from "@modules/contacts/domain/value-object/phone";
+import { withPerson } from "@test/chats";
 import { noTestDatabase } from "@test/database";
 import { PrismaOfficialInboxRepository } from "./prisma-official-inbox.repository";
 import type { OfficialOutgoing } from "@modules/whatsapp-official/domain/value-object/official-outgoing";
@@ -27,12 +30,15 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
   const sends = new PrismaOfficialSendsRepository();
   let device: Awaited<ReturnType<typeof seedOfficial>>;
 
-  const chats = () =>
-    prisma.chat.findMany({
-      where: { device_id: device.deviceId },
-      orderBy: { created_at: "asc" },
-      include: { messages: { orderBy: { occurred_at: "asc" } } },
-    });
+  /** With who the person is, as the API reads it (`findChatPerson`). */
+  const chats = async () =>
+    withPerson(
+      await prisma.chat.findMany({
+        where: { device_id: device.deviceId },
+        orderBy: { created_at: "asc" },
+        include: { messages: { orderBy: { occurred_at: "asc" } } },
+      }),
+    );
   const events = async (type: string) =>
     prisma.device_event.findMany({
       where: { device_id: device.deviceId, type },
@@ -441,10 +447,11 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       await sut.saveInbound(device, inbound(identity("BR.1")));
       const found = await chats();
       expect(found).toHaveLength(1);
+      // Meta's username of a WhatsApp user is not kept (contacts, Etapa 4c:
+      // the person is read from the contact, which has no such identity).
       expect(found[0]).toMatchObject({
         bsuid: "BR.1",
         phone: "5511",
-        username: "ana",
         name: "Ana",
       });
       expect(found[0]!.messages).toHaveLength(3);
@@ -512,6 +519,43 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
     });
 
+    it("is one contact, whose BSUID is of the official account", async () => {
+      await sut.saveInbound(device, inbound(identity(null, "5511")));
+      await sut.saveInbound(
+        device,
+        inbound({ ...identity("BR.1", "5511"), name: "Ana" }),
+      );
+      const [chat] = await chats();
+      const contact = await prisma.contact.findUniqueOrThrow({
+        where: { id: chat!.contact_id! },
+        include: { identities: { orderBy: { identifier_type: "asc" } } },
+      });
+      expect(contact).toMatchObject({ name: "Ana", source: "CHANNEL" });
+      expect(
+        contact.identities.map((i) => [
+          i.identifier_type,
+          i.scope,
+          i.external_id,
+        ]),
+      ).toEqual([
+        ["PHONE", "", "5511"],
+        ["BSUID", device.officialAccountId, "BR.1"],
+      ]);
+    });
+
+    it("a change of BSUID keeps one contact, whichever came first", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2", "5522"),
+      });
+      const live = await prisma.contact.findMany({
+        where: { account_id: device.accountId, deleted_at: null },
+      });
+      expect(live.map((c) => c.id)).toEqual([(await chats())[0]!.contact_id]);
+    });
+
     it("a phone with another BSUID is another person", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       await sut.saveInbound(device, inbound(identity("BR.2", "5511")));
@@ -520,6 +564,8 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         ["BR.1", null],
         ["BR.2", "5511"],
       ]);
+      // And another contact, which the phone moved to.
+      expect(new Set(found.map((chat) => chat.contact_id)).size).toBe(2);
     });
 
     it("keeps the chat when the person changes their number", async () => {
@@ -545,6 +591,29 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         current: identity("BR.2"),
       });
       expect((await chats())[0]).toMatchObject({ bsuid: "BR.2", phone: null });
+    });
+
+    it("keeps the number a user typed to start the chat: it is still where a send goes", async () => {
+      // "Nova conversa" by a typed number: the contact has it in `phone`.
+      const { chatId } = await queued({ phone: "5511999990000" });
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511999990000")));
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2"),
+      });
+
+      const [chat, ...others] = await chats();
+      expect(others).toEqual([]);
+      expect(chat).toMatchObject({
+        id: chatId,
+        bsuid: "BR.2",
+        phone: "5511999990000",
+      });
+      const contact = await prisma.contact.findUniqueOrThrow({
+        where: { id: chat!.contact_id! },
+        include: { phone: true },
+      });
+      expect(contact.phone?.e164).toBe("+5511999990000");
     });
 
     it("merges when the new id wrote before the notice of the change", async () => {
@@ -613,37 +682,182 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       ]);
     });
 
-    it("a live chat merged into a deleted one leaves it live", async () => {
+    // Deleting is final (the user's decision, Etapa 4b): a change of BSUID
+    // never joins a deleted chat with a live one.
+    it("a change to the id of a deleted chat leaves both as they are", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
-      // The one that stays was deleted; the moved messages bring no chat back.
-      await prisma.chat.updateMany({
-        where: { device_id: device.deviceId, bsuid: "BR.2" },
+      await prisma.chat.update({
+        where: { id: (await chats()).find((c) => c.bsuid === "BR.2")!.id },
         data: { deleted_at: at("12:00") },
       });
-      await sut.changeIdentity(device.deviceId, {
-        previousBsuid: "BR.1",
-        current: identity("BR.2", "5522"),
-      });
-      const found = await chats();
-      expect(found).toHaveLength(1);
-      expect(found[0]).toMatchObject({ bsuid: "BR.2", deleted_at: null });
+      expect(
+        await sut.changeIdentity(device.deviceId, {
+          previousBsuid: "BR.1",
+          current: identity("BR.2", "5522"),
+        }),
+      ).toBe(true);
+      expect(
+        (await chats()).map(({ bsuid, deleted_at }) => [bsuid, deleted_at]),
+      ).toEqual([
+        ["BR.1", null],
+        ["BR.2", at("12:00")],
+      ]);
     });
 
-    it("a deleted chat merged into a live one changes nothing of it", async () => {
+    it("a change from the id of a deleted chat changes nothing", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
-      await prisma.chat.updateMany({
-        where: { device_id: device.deviceId, bsuid: "BR.1" },
+      await prisma.chat.update({
+        where: { id: (await chats()).find((c) => c.bsuid === "BR.1")!.id },
         data: { deleted_at: at("12:00") },
       });
       await sut.changeIdentity(device.deviceId, {
         previousBsuid: "BR.1",
         current: identity("BR.2", "5522"),
       });
-      expect(await chats()).toMatchObject([
-        { bsuid: "BR.2", deleted_at: null },
+      expect(
+        (await chats()).map(({ bsuid, deleted_at, messages }) => [
+          bsuid,
+          deleted_at,
+          messages.length,
+        ]),
+      ).toEqual([
+        ["BR.1", at("12:00"), 1],
+        ["BR.2", null, 1],
       ]);
+    });
+
+    it("drops what a person sends to a deleted chat or contact: no row, no event, no change", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      const [chat] = await chats();
+      await prisma.chat.update({
+        where: { id: chat!.id },
+        data: { deleted_at: at("12:00") },
+      });
+      const before = await prisma.chat.findUniqueOrThrow({
+        where: { id: chat!.id },
+      });
+      const eventsBefore = (await events("message.received")).length;
+
+      // By its BSUID, by its phone alone, and a reaction.
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity(null, "5511")));
+      await sut.saveReaction(device, {
+        from: identity("BR.1"),
+        waMessageId: `wamid.${randomUUID()}`,
+        targetWaMessageId: chat!.messages[0]!.wa_message_id!,
+        emoji: "👍",
+        occurredAt: at("13:00"),
+      });
+
+      const after = await chats();
+      expect(after).toHaveLength(1);
+      expect(after[0]!.messages).toHaveLength(1);
+      expect(after[0]).toMatchObject({
+        updated_at: before.updated_at,
+        unread_count: before.unread_count,
+        waiting_since: before.waiting_since,
+      });
+      expect(await events("message.received")).toHaveLength(eventsBefore);
+      expect(await events("message.reaction")).toHaveLength(0);
+
+      // A live chat of a deleted contact is dropped too.
+      await sut.saveInbound(device, inbound(identity("BR.7", "5577")));
+      const live = (await chats()).find(({ bsuid }) => bsuid === "BR.7")!;
+      await prisma.contact.update({
+        where: { id: live.contact_id! },
+        data: { deleted_at: at("12:00") },
+      });
+      await sut.saveInbound(device, inbound(identity("BR.7", "5577")));
+      expect(await prisma.message.count({ where: { chat_id: live.id } })).toBe(
+        1,
+      );
+    });
+
+    // Deleting blocks only while nobody holds the person: the user imported
+    // them again with the same phone, and what they send goes to that
+    // contact, which takes the deleted one's identities.
+    it("hears a deleted person again once a live contact holds the phone", async () => {
+      const contacts = new PrismaContactsRepository();
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
+      const [old] = await chats();
+      expect(
+        await contacts.bulkDelete(device.accountId, [old!.contact_id!]),
+      ).toBe(1);
+      const imported = await contacts.create({
+        accountId: device.accountId,
+        name: "Ana importada",
+        nameSource: "USER",
+        email: null,
+        phone: parsePhone("+5511988887777"),
+        tagIds: [],
+        source: "MANUAL",
+      });
+
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
+
+      const live = (await chats()).filter(({ deleted_at }) => !deleted_at);
+      expect(live).toHaveLength(1);
+      expect(live[0]).toMatchObject({ contact_id: imported.id });
+      expect(live[0]!.messages).toHaveLength(1);
+      expect(await prisma.message.count({ where: { chat_id: old!.id } })).toBe(
+        1,
+      );
+      expect(
+        await prisma.contact_merge.count({
+          where: {
+            kind: "HANDOVER",
+            from_contact_id: old!.contact_id!,
+            into_contact_id: imported.id,
+          },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.messaging_identity.count({
+          where: { contact_id: old!.contact_id! },
+        }),
+      ).toBe(0);
+    });
+
+    // A delete that commits between the drop check and the insert: the
+    // database refuses the message (`message_live_chat`), and the writer
+    // takes it as a drop.
+    it("drops a message whose chat was deleted while it was being saved", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      const [chat] = await chats();
+      const eventsBefore = (await events("message.received")).length;
+      let commit = (): void => undefined;
+      const deleting = prisma.$transaction(
+        async (tx) => {
+          await tx.chat.update({
+            where: { id: chat!.id },
+            data: { deleted_at: at("12:00") },
+          });
+          await new Promise<void>((resolve) => {
+            commit = resolve;
+          });
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      let saved = false;
+      const late = sut
+        .saveInbound(device, inbound(identity("BR.1", "5511")))
+        .then(() => {
+          saved = true;
+        });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // It waits for the delete in flight.
+      expect(saved).toBe(false);
+      commit();
+      await deleting;
+      await late;
+
+      expect(await prisma.message.count({ where: { chat_id: chat!.id } })).toBe(
+        1,
+      );
+      expect(await events("message.received")).toHaveLength(eventsBefore);
     });
 
     it("two changes can come in the wrong order", async () => {
@@ -777,15 +991,21 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
     await sut.saveInbound(device, inbound(person, { occurredAt: new Date() }));
     const [chat] = await chats();
 
-    // Somebody holds the person (what `resolveChat` takes before the chat):
-    // the next save begins its transaction, and waits.
+    // Somebody holds the person (the identity lock `person_chat` takes
+    // before the chat): the next save begins its transaction, and waits.
     let release = (): void => undefined;
     const holder = prisma.$transaction(
       async (tx) => {
-        for (const id of [person.bsuid, person.phone].sort()) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(
-            hashtextextended(${`official-chat:${device.deviceId}:${id}`}, 0))`;
-        }
+        const key = [
+          "contact-identity",
+          device.accountId,
+          "WHATSAPP_CLOUD",
+          "BSUID",
+          device.officialAccountId,
+          person.bsuid,
+        ].join(":");
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(
+          hashtextextended(${key}, 0))`;
         await new Promise<void>((resolve) => {
           release = resolve;
         });

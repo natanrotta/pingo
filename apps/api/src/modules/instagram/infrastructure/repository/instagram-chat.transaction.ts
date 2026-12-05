@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
-import {
-  mergeChatActivity,
-  recordChatActivity,
-} from "@core/database/chat-activity";
+import { recordChatActivity } from "@core/database/chat-activity";
+import { personChat } from "@core/database/chat-contact";
 import type { StoredContent, StoredMessageSource } from "@pingo/shared-types";
 import type { Prisma } from "@generated/prisma/client";
 import { parseJson } from "@shared/util/parse-json";
@@ -11,43 +9,78 @@ import type { InstagramTarget } from "@modules/instagram/domain/repository/insta
 type Tx = Prisma.TransactionClient;
 
 /*
- * Every transaction that changes an Instagram chat, its messages or its place in
- * the queue locks, in this order: the username (`lockUsername`), the chat, the
- * rows of the queue, the messages, and the event stream. Any other order can
- * deadlock with these.
+ * Deleting is final: what a person sends to a deleted chat or contact is
+ * dropped before any of these runs (`isInboundDropped`), so they find, merge
+ * and create live chats only.
+ *
+ * A person's chat is the live chat of their contact (contacts, Etapa 4c): the
+ * contact of the IGSID, else of the username, found or created by
+ * `personChat`, which takes the identities' locks first. Every transaction
+ * that changes an Instagram chat, its messages or its place in the queue
+ * locks, in this order: the identities, the chat, the contact, the rows of
+ * the queue, the messages, and the event stream. Any other order can deadlock
+ * with these. Two chats of one person become one when their contacts merge
+ * (`merge_contacts`): the chat of their comments joins the one of their
+ * direct messages once that one learns the username.
  */
 
-/** The chat of a person, locked, created when it is the first time. */
-export async function resolveChat(
+/** The live chat of a person, with its contact, created the first time. */
+async function chatOf(
   tx: Tx,
-  { accountId, deviceId }: Pick<InstagramTarget, "accountId" | "deviceId">,
-  igsid: string,
-): Promise<{ id: string; needsProfile: boolean }> {
-  // The upsert locks the row, and two messages of a new person at once never
-  // create two chats. A chat with no username yet (new, or Meta did not answer
-  // before) needs the person's profile, even with a name: the username is what
-  // joins their comments and mentions to it.
-  const [row] = await tx.$queryRaw<{ id: string; needs_profile: boolean }[]>`
-    INSERT INTO chat (id, account_id, device_id, type, igsid)
-    VALUES (${randomUUID()}, ${accountId}, ${deviceId}, 'INSTAGRAM', ${igsid})
-    ON CONFLICT (device_id, igsid) DO UPDATE SET igsid = EXCLUDED.igsid
-    RETURNING id, (username IS NULL) AS needs_profile`;
-  return { id: row!.id, needsProfile: row!.needs_profile };
+  deviceId: string,
+  keys: {
+    igsid?: string | null;
+    username?: string | null;
+    name?: string | null;
+  },
+  inbound = false,
+): Promise<string> {
+  const found = await personChat(tx, deviceId, { ...keys, inbound });
+  if (!found) throw new Error("An Instagram chat needs an IGSID or a username");
+  return found.chatId;
 }
 
-/** The chat of a person, locked; null when there is none. */
+/** Whether the person of the chat has no username yet. */
+async function lacksUsername(tx: Tx, chatId: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ lacks: boolean }[]>`
+    SELECT NOT EXISTS (
+      SELECT 1 FROM chat c JOIN messaging_identity i ON i.contact_id = c.contact_id
+      WHERE c.id = ${chatId} AND i.channel = 'INSTAGRAM'
+        AND i.identifier_type = 'IG_USERNAME') AS lacks`;
+  return row?.lacks ?? true;
+}
+
+/** The chat of a person, locked, created when it is the first time. A chat
+ *  with no username yet (new, or Meta did not answer before) needs the
+ *  person's profile, even with a name: the username is what joins their
+ *  comments and mentions to it. */
+export async function resolveChat(
+  tx: Tx,
+  { deviceId }: Pick<InstagramTarget, "accountId" | "deviceId">,
+  igsid: string,
+  inbound = false,
+): Promise<{ id: string; needsProfile: boolean }> {
+  const id = await chatOf(tx, deviceId, { igsid }, inbound);
+  return { id, needsProfile: await lacksUsername(tx, id) };
+}
+
+/** The live chat of a person, locked; null when there is none. */
 export async function lockPersonChat(
   tx: Tx,
   deviceId: string,
   igsid: string,
 ): Promise<string | null> {
   const [row] = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM chat
-    WHERE device_id = ${deviceId} AND igsid = ${igsid}
-    FOR UPDATE`;
+    SELECT c.id FROM chat c
+    JOIN messaging_identity i ON i.contact_id = c.contact_id
+      AND i.channel = 'INSTAGRAM' AND i.identifier_type = 'IGSID'
+      AND i.scope = ${deviceId} AND i.external_id = ${igsid}
+    WHERE c.device_id = ${deviceId} AND c.deleted_at IS NULL
+    FOR UPDATE OF c`;
   return row?.id ?? null;
 }
 
+/** Locks a live chat to send to; false when it is gone or deleted. */
 export async function lockChat(
   tx: Tx,
   deviceId: string,
@@ -56,11 +89,13 @@ export async function lockChat(
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM chat
     WHERE id = ${chatId} AND device_id = ${deviceId} AND type = 'INSTAGRAM'
+      AND deleted_at IS NULL
     FOR UPDATE`;
   return rows.length > 0;
 }
 
-/** Locks the chat of a message and returns it. Null when the message is gone. */
+/** Locks the chat of a message and returns it. Null when the message is gone,
+ *  or its chat was deleted. */
 export async function lockChatOf(
   tx: Tx,
   deviceId: string,
@@ -78,7 +113,9 @@ export async function lockChatOf(
  * none. A merge (a username chat joining a chat of direct messages) can move
  * what `find` looks at while this waits for the old chat, which is then gone:
  * it looks again, so the move is not taken for "gone". With the chat locked no
- * merge can move it any more, and a second look that agrees is final.
+ * merge can move it any more, and a second look that agrees is final. A
+ * deleted chat is none: what would be written to it (a send's result, an
+ * answer) is not, as a delete is final.
  */
 export async function lockFoundChat(
   tx: Tx,
@@ -88,9 +125,10 @@ export async function lockFoundChat(
   for (let attempt = 0; attempt < 3; attempt++) {
     const chatId = await find();
     if (chatId === null) return null;
+    // A deleted chat is gone for this too (its row stays).
     const rows = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM chat
-      WHERE id = ${chatId} AND device_id = ${deviceId}
+      WHERE id = ${chatId} AND device_id = ${deviceId} AND deleted_at IS NULL
       FOR UPDATE`;
     if (rows.length > 0 && (await find()) === chatId) return chatId;
   }
@@ -113,44 +151,31 @@ export async function closeWindow(
       AND close_window_at - interval '24 hours' <= ${askedAt}`;
 }
 
-/** Serializes who looks for, creates or merges the chat of a username. Taken
- *  again in the same transaction, it is already held. */
-export async function lockUsername(
-  tx: Tx,
-  deviceId: string,
-  username: string,
-): Promise<void> {
-  const key = `instagram-username:${deviceId}:${username.toLowerCase()}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-}
-
 /**
  * The chat of a person's direct messages, as `resolveChat`. When that chat
  * does not know their username yet (Meta did not give their profile: a token
  * without the Page, a limit), a comment of theirs may: Meta gives a comment's
- * author the same id as the direct messages. Then the chat takes that username,
- * and the chat of their comments and mentions joins it.
+ * author the same id as the direct messages. Then the person takes that
+ * username, and the chat of their comments and mentions joins theirs.
  */
 export async function resolvePersonChat(
   tx: Tx,
   target: Pick<InstagramTarget, "accountId" | "deviceId">,
   igsid: string,
+  inbound = false,
 ): Promise<{ id: string; needsProfile: boolean }> {
   const { deviceId } = target;
-  const [known] = await tx.$queryRaw<{ username: string | null }[]>`
-    SELECT username FROM chat WHERE device_id = ${deviceId} AND igsid = ${igsid}`;
-  const commented = known?.username
-    ? null
-    : await usernameOfAuthor(tx, deviceId, igsid);
-  // The username first, as every transaction that may merge.
-  if (commented !== null) await lockUsername(tx, deviceId, commented);
-  const chat = await resolveChat(tx, target, igsid);
-  if (commented === null || !chat.needsProfile) return chat;
-  await adoptUsernameChat(tx, deviceId, chat.id, commented);
-  await tx.$executeRaw`
-    UPDATE chat SET username = COALESCE(username, ${commented})
-    WHERE id = ${chat.id}`;
-  return { id: chat.id, needsProfile: false };
+  const chat = await resolveChat(tx, target, igsid, inbound);
+  if (!chat.needsProfile) return chat;
+  const commented = await usernameOfAuthor(tx, deviceId, igsid);
+  if (commented === null) return chat;
+  const id = await chatOf(
+    tx,
+    deviceId,
+    { igsid, username: commented },
+    inbound,
+  );
+  return { id, needsProfile: false };
 }
 
 /** The username of the newest comment of a person, by the id Meta gave its
@@ -176,108 +201,47 @@ async function usernameOfAuthor(
 /**
  * The chat of whoever wrote a comment or a mention, locked. The one of their
  * direct messages when Meta gave the author the same id as there (it does, for
- * an Instagram-scoped id): it learns the username, and the chat that only had
- * it joins. Else the chat of direct messages that has their username, or else
- * the one that only has the username, created the first time.
+ * an Instagram-scoped id): the person takes the username, and the chat that
+ * only had it joins. Else the chat of the username's contact, created the
+ * first time.
  */
 export async function resolveUsernameChat(
   tx: Tx,
-  { accountId, deviceId }: Pick<InstagramTarget, "accountId" | "deviceId">,
+  { deviceId }: Pick<InstagramTarget, "accountId" | "deviceId">,
   username: string,
   authorId: string | null = null,
+  inbound = false,
 ): Promise<string> {
-  await lockUsername(tx, deviceId, username);
-  if (authorId !== null) {
-    const [person] = await tx.$queryRaw<
-      { id: string; username: string | null }[]
-    >`
-      SELECT id, username FROM chat
-      WHERE device_id = ${deviceId} AND type = 'INSTAGRAM' AND igsid = ${authorId}
-      FOR UPDATE`;
-    if (person) {
-      if (person.username?.toLowerCase() !== username.toLowerCase()) {
-        // New to the chat, or the person changed it: Meta's comment is now.
-        await adoptUsernameChat(tx, deviceId, person.id, username);
-        await tx.$executeRaw`
-          UPDATE chat SET username = ${username} WHERE id = ${person.id}`;
-      }
-      return person.id;
-    }
+  if (authorId !== null && (await lockPersonChat(tx, deviceId, authorId))) {
+    return chatOf(tx, deviceId, { igsid: authorId, username }, inbound);
   }
-  const [found] = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM chat
-    WHERE device_id = ${deviceId} AND type = 'INSTAGRAM'
-      AND lower(username) = lower(${username})
-    ORDER BY (igsid IS NULL), last_message_at DESC NULLS LAST, id
-    LIMIT 1
-    FOR UPDATE`;
-  if (found) return found.id;
-  const [created] = await tx.$queryRaw<{ id: string }[]>`
-    INSERT INTO chat (id, account_id, device_id, type, username)
-    VALUES (${randomUUID()}, ${accountId}, ${deviceId}, 'INSTAGRAM', ${username})
-    RETURNING id`;
-  return created!.id;
+  return chatOf(tx, deviceId, { username }, inbound);
 }
 
 /**
- * A chat of direct messages learned the person's username: the chat that only
- * had that username (their comments and mentions) joins it, and goes away.
- * Nothing happens when there is none. Returns the id of the chat that was
- * merged.
+ * A chat of direct messages learned the person's username: the chat of the
+ * contact that only had that username (their comments and mentions) joins it,
+ * when that contact has no other IGSID (`person_chat`). Returns the chat that
+ * stays; nothing happens to a chat that is no live one of an IGSID.
  */
 export async function adoptUsernameChat(
   tx: Tx,
   deviceId: string,
   chatId: string,
   username: string,
-): Promise<string | null> {
-  await lockUsername(tx, deviceId, username);
-  const rows = await tx.$queryRaw<{ id: string; igsid: string | null }[]>`
-    SELECT id, igsid FROM chat
-    WHERE device_id = ${deviceId} AND type = 'INSTAGRAM'
-      AND (id = ${chatId}
-        OR (igsid IS NULL AND lower(username) = lower(${username})))
-    ORDER BY id
-    FOR UPDATE`;
-  const into = rows.find((row) => row.id === chatId);
-  const from = rows.find((row) => row.id !== chatId && row.igsid === null);
-  if (!into || !from) return null;
-  await mergeChat(tx, from.id, into.id);
-  return from.id;
-}
-
-/** Both are locked. The unread count and the preview follow the messages
- *  (the trigger `message_sync_chat`). */
-async function mergeChat(tx: Tx, from: string, into: string): Promise<void> {
-  // One that is in both stays in the old chat, and goes away with it.
-  await tx.$executeRaw`
-    UPDATE message m SET chat_id = ${into}
-    WHERE m.chat_id = ${from}
-      AND NOT EXISTS (
-        SELECT 1 FROM message o
-        WHERE o.chat_id = ${into} AND o.wa_message_id = m.wa_message_id)`;
-  // GREATEST ignores the nulls.
-  await tx.$executeRaw`
-    UPDATE chat c SET
-      name = COALESCE(c.name, old.name),
-      username = COALESCE(c.username, old.username),
-      last_message_at = GREATEST(c.last_message_at, old.last_message_at),
-      last_inbound_at = GREATEST(c.last_inbound_at, old.last_inbound_at),
-      close_window_at = GREATEST(c.close_window_at, old.close_window_at),
-      -- A live chat that merges in keeps the one that stays live.
-      deleted_at = CASE WHEN old.deleted_at IS NULL THEN NULL ELSE c.deleted_at END
-    FROM chat old
-    WHERE c.id = ${into} AND old.id = ${from}`;
-  await mergeChatActivity(tx, from, into);
-  // A comment that both have keeps its answers, on the copy that stays.
-  await tx.$executeRaw`
-    UPDATE message r SET reply_to_message_id = kept.id
-    FROM message gone
-    JOIN message kept
-      ON kept.chat_id = ${into} AND kept.wa_message_id = gone.wa_message_id
-    WHERE gone.chat_id = ${from} AND r.chat_id = ${into}
-      AND r.reply_to_message_id = gone.id`;
-  await tx.$executeRaw`DELETE FROM chat WHERE id = ${from}`;
+  name: string | null = null,
+): Promise<string> {
+  const [row] = await tx.$queryRaw<{ igsid: string }[]>`
+    SELECT i.external_id AS igsid FROM chat c
+    JOIN messaging_identity i ON i.contact_id = c.contact_id
+      AND i.channel = 'INSTAGRAM' AND i.identifier_type = 'IGSID'
+      AND i.scope = ${deviceId}
+    WHERE c.id = ${chatId} AND c.device_id = ${deviceId} AND c.deleted_at IS NULL
+    ORDER BY i.created_at DESC, i.id
+    LIMIT 1
+    FOR UPDATE OF c`;
+  if (!row) return chatId;
+  return chatOf(tx, deviceId, { igsid: row.igsid, username, name });
 }
 
 /** The id of a comment or a mention as a message of the chat. Meta's ids of

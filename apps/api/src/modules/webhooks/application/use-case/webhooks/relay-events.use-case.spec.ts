@@ -182,7 +182,7 @@ describe("RelayEventsUseCase", () => {
       chatJid: "x@lid",
       messageType: "text",
     });
-    const find = vi.spyOn(conversations, "findMessages");
+    const find = vi.spyOn(conversations, "findMessagesForRelay");
     expect((await relay()).deliveries).toEqual([]);
     expect(find).toHaveBeenCalledWith("a", deviceId, []);
   });
@@ -366,7 +366,7 @@ describe("RelayEventsUseCase", () => {
         messageType: "text",
       });
     }
-    const findMessages = vi.spyOn(conversations, "findMessages");
+    const findMessages = vi.spyOn(conversations, "findMessagesForRelay");
     const findChats = vi.spyOn(conversations, "findChatsById");
     expect((await relay()).deliveries).toHaveLength(5);
     expect(findMessages).toHaveBeenCalledTimes(1);

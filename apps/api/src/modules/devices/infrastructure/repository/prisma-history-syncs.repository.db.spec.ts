@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import { PrismaHistorySyncsRepository } from "./prisma-history-syncs.repository";
 
@@ -115,14 +116,7 @@ describe.skipIf(noTestDatabase)(
     });
 
     it("lists the chats that have a message to start from, in a stable order", async () => {
-      const chat = (jid: string) =>
-        prisma.chat.create({
-          data: {
-            account_id: device.accountId,
-            device_id: device.deviceId,
-            jid,
-          },
-        });
+      const chat = (jid: string) => addWhatsAppChat(device, jid);
       const [empty, withMessage, second] = await Promise.all([
         chat("1@lid"),
         chat("2@lid"),

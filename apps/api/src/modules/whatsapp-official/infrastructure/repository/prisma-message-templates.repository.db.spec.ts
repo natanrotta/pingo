@@ -3,6 +3,7 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import type { MetaTemplate } from "@modules/whatsapp-official/domain/provider/meta-cloud-api.interface";
 import { seedOfficial } from "@modules/whatsapp-official/test/official.seed";
 import type { Prisma } from "@generated/prisma/client";
+import { addPersonChat } from "@test/chats";
 import { noTestDatabase } from "@test/database";
 import { fakeContentCipher } from "@test/mocks";
 import { PrismaMessageTemplatesRepository } from "./prisma-message-templates.repository";
@@ -280,14 +281,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageTemplatesRepository", () => {
       const ago = (days: number) => new Date(NOW.getTime() - days * DAY_MS);
 
       const chatOf = async (of: { accountId: string; deviceId: string }) =>
-        prisma.chat.create({
-          data: {
-            account_id: of.accountId,
-            device_id: of.deviceId,
-            type: "WHATSAPP_OFFICIAL",
-            phone: "5511999990000",
-          },
-        });
+        addPersonChat(of.deviceId, { phone: "5511999990000" });
       const send = async (
         of: { accountId: string; deviceId: string },
         chatId: string,

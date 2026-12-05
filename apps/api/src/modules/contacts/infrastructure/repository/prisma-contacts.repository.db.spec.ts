@@ -138,10 +138,10 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
       1,
     );
 
-    // Brought back, Ana has her e-mail taken.
-    await expect(
-      contacts.update(accountId, ana.id, { revive: true }),
-    ).rejects.toMatchObject({ code: ErrorCodes.CONTACT_EMAIL_TAKEN });
+    // Deleting is final: Ana is never written again.
+    expect(
+      await contacts.update(accountId, ana.id, { name: "Ana" }),
+    ).toBeNull();
   });
 
   it("changes the phone and the tags, dropping the old number", async () => {
@@ -167,7 +167,7 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     expect(await contacts.update(otherId, ana.id, { name: "X" })).toBeNull();
   });
 
-  it("finds an import's contact: live by e-mail, by phone, then deleted", async () => {
+  it("finds an import's live contact by e-mail, then by phone; a deleted one is nobody's", async () => {
     const ana = await create("Ana", "ana@x.com", "48991023381");
     expect(
       (await contacts.findForImport(accountId, "ana@x.com", null))?.id,
@@ -176,9 +176,22 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
       (await contacts.findForImport(accountId, null, "+5548991023381"))?.id,
     ).toBe(ana.id);
     await contacts.softDelete(accountId, ana.id);
-    const found = await contacts.findForImport(accountId, "ana@x.com", null);
-    expect(found?.isDeleted).toBe(true);
+    expect(
+      await contacts.findForImport(accountId, "ana@x.com", "+5548991023381"),
+    ).toBeNull();
     expect(await contacts.findForImport(otherId, "ana@x.com", null)).toBeNull();
+  });
+
+  it("never brings back a contact that merged into another", async () => {
+    const bia = await create("Bia", "bia@x.com");
+    const ana = await create("Ana", "ana@x.com");
+    await prisma.contact.update({
+      where: { id: ana.id },
+      data: { merged_into_id: bia.id, deleted_at: new Date() },
+    });
+    expect(
+      await contacts.findForImport(accountId, "ana@x.com", null),
+    ).toBeNull();
   });
 
   it("tags and deletes in bulk the account's live contacts only", async () => {
@@ -197,6 +210,33 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     expect(await contacts.findById(otherId, theirs.id)).toBeTruthy();
   });
 
+  it("deletes a contact's chats with it, and only those", async () => {
+    const ana = await create("Ana", "ana@x.com");
+    const bia = await create("Bia", "bia@x.com");
+    const device = await prisma.device.create({
+      data: { account_id: accountId, name: "d", signing_secret: "s" },
+    });
+    const chatOf = (contactId: string, jid: string) =>
+      prisma.chat.create({
+        data: {
+          account_id: accountId,
+          device_id: device.id,
+          jid,
+          contact_id: contactId,
+        },
+        select: { id: true },
+      });
+    const anas = await chatOf(ana.id, "1@lid");
+    const bias = await chatOf(bia.id, "2@lid");
+
+    expect(await contacts.softDelete(accountId, ana.id)).toBe(true);
+    const deleted = await prisma.chat.findMany({
+      where: { id: { in: [anas.id, bias.id] }, deleted_at: { not: null } },
+      select: { id: true },
+    });
+    expect(deleted).toEqual([{ id: anas.id }]);
+  });
+
   it("keeps a label to one tag per account, whatever its case", async () => {
     const lead = await tags.create(accountId, { label: "Lead", color: "blue" });
     await expect(
@@ -210,8 +250,9 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
 
     const found = await tags.findOrCreateByLabels(
       accountId,
-      ["lead", "Novo"],
+      ["lead", "Novo", "Outro"],
       "gray",
+      1,
     );
     expect(found.map((tag) => tag.id)).toContain(lead.id);
     expect(found.map((tag) => tag.label).sort()).toEqual(["Lead", "Novo"]);

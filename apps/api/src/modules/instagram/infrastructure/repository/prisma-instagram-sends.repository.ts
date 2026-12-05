@@ -3,6 +3,8 @@ import { injectable } from "tsyringe";
 import type { StoredMessageType } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
+import { isDeletedChatRefusal } from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { storedAt } from "@core/database/stored-at";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -184,14 +186,20 @@ export class PrismaInstagramSendsRepository implements IInstagramSendsRepository
             occurredAt: now,
           });
         }
-        const chat = await tx.chat.findUniqueOrThrow({
-          where: { id: chatId },
-          select: { igsid: true },
-        });
-        return chat.igsid;
+        // Who it goes to: the contact's IGSID for this device.
+        const person = await findChatPerson(tx, chatId);
+        return person?.igsid ?? null;
       });
     } catch (error) {
       if (error instanceof NotFoundError) throw error;
+      // The chat was deleted while the send was being stored.
+      if (isDeletedChatRefusal(error)) {
+        throw new NotFoundError(
+          "Chat not found",
+          undefined,
+          ErrorCodes.CHAT_NOT_FOUND,
+        );
+      }
       if (!isKeyInUse(error)) throw mapPrismaError(error);
     }
     const message = await this.findByIdempotencyKey(deviceId, idempotencyKey);

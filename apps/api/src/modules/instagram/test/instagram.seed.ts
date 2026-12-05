@@ -1,7 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import type { InstagramTarget } from "@modules/instagram/domain/repository/instagram-accounts-repository.interface";
+import type { SavedInstagramMessage } from "@modules/instagram/domain/repository/instagram-inbox-repository.interface";
 import type { InstagramMessage } from "@modules/instagram/domain/value-object/instagram-webhook";
+
+/** What `saveMessage` saved, for a spec that expects it kept: it fails on a
+ *  drop, and gives the chat. */
+export function kept(
+  saved: SavedInstagramMessage,
+): Exclude<SavedInstagramMessage, { outcome: "dropped" }> {
+  if (saved.outcome === "dropped") throw new Error("the message was dropped");
+  return saved;
+}
 
 /** An account with one Instagram device, for the specs with a real Postgres. */
 export async function seedInstagram(): Promise<

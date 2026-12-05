@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import { PrismaConversationsRepository } from "./prisma-conversations.repository";
 import { PrismaMessageMediaRepository } from "./prisma-message-media.repository";
@@ -9,18 +10,17 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
   let device: SeededDevice;
   let chatId: string;
 
-  beforeEach(async () => {
-    device = await seedDevice();
-    chatId = (
-      await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: `${randomUUID()}@lid`,
-          name: "Ana",
-        },
+  /** A person chat with its contact, as its writer leaves it. */
+  const addPerson = async (deviceId: string, jid = `${randomUUID()}@lid`) =>
+    (
+      await addWhatsAppChat({ accountId: device.accountId, deviceId }, jid, {
+        name: "Ana",
       })
     ).id;
+
+  beforeEach(async () => {
+    device = await seedDevice();
+    chatId = await addPerson(device.deviceId);
   });
   afterEach(() => device.remove());
 
@@ -385,7 +385,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     expect(await sut.markStoredInternal(message.id, stored())).toBe(false);
   });
 
-  it("the photo goes on the chat, and a new one says which file it replaced", async () => {
+  it("the photo goes on the contact, and a new one says which file it replaced", async () => {
     const now = new Date();
     expect(
       await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000),
@@ -457,6 +457,29 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     expect((await row(large.id)).raw).toBe("{}");
   });
 
+  it("shows no photo of a deleted chat or of a deleted contact", async () => {
+    const now = new Date();
+    const chatGone = await addPerson(device.deviceId);
+    const contactGone = await addPerson(device.deviceId);
+    await sut.setAvatarInternal(chatGone, "avatars/a", now);
+    await sut.setAvatarInternal(contactGone, "avatars/b", now);
+    await prisma.chat.update({
+      where: { id: chatGone },
+      data: { deleted_at: now },
+    });
+    const { contact_id } = await prisma.chat.findUniqueOrThrow({
+      where: { id: contactGone },
+      select: { contact_id: true },
+    });
+    await prisma.contact.update({
+      where: { id: contact_id! },
+      data: { deleted_at: now },
+    });
+
+    expect(await sut.findAvatar(device.accountId, chatGone)).toBeNull();
+    expect(await sut.findAvatar(device.accountId, contactGone)).toBeNull();
+  });
+
   it("a group and a private chat keep their photo the same way", async () => {
     const group = await prisma.chat.create({
       data: {
@@ -467,14 +490,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
         is_group: true,
       },
     });
-    const lone = await prisma.chat.create({
-      data: {
-        account_id: device.accountId,
-        device_id: device.deviceId,
-        jid: `${randomUUID()}@lid`,
-        name: "Ana",
-      },
-    });
+    const lone = { id: await addPerson(device.deviceId) };
     const now = new Date();
     expect(await sut.setAvatarInternal(group.id, "avatars/g", now)).toEqual({
       saved: true,
@@ -496,5 +512,86 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     expect(await sut.setAvatarInternal(randomUUID(), "avatars/x", now)).toEqual(
       { saved: false, replaced: null },
     );
+    // Each key has one owner: the group's chat, the person's contact.
+    expect(
+      await prisma.chat.findUniqueOrThrow({
+        where: { id: group.id },
+        select: { avatar_key: true },
+      }),
+    ).toEqual({ avatar_key: "avatars/g" });
+    const person = await prisma.chat.findUniqueOrThrow({
+      where: { id: lone.id },
+      select: { avatar_key: true, contact: { select: { avatar_key: true } } },
+    });
+    expect(person).toEqual({
+      avatar_key: null,
+      contact: { avatar_key: "avatars/l" },
+    });
+  });
+
+  it("is one photo for a person on two numbers, checked once", async () => {
+    const sibling = await prisma.device.create({
+      data: {
+        account_id: device.accountId,
+        name: randomUUID(),
+        whatsapp: { create: {} },
+        signing_secret: "s",
+      },
+    });
+    const jid = (await prisma.chat.findUniqueOrThrow({ where: { id: chatId } }))
+      .jid!;
+    const other = await addPerson(sibling.id, jid);
+    const now = new Date();
+
+    const claimed = (
+      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000)
+    ).filter((id) => id === chatId || id === other);
+    expect(claimed).toHaveLength(1);
+
+    await sut.setAvatarInternal(claimed[0]!, "avatars/ana", now);
+    for (const id of [chatId, other]) {
+      expect(await sut.findAvatar(device.accountId, id)).toEqual({
+        storageKey: "avatars/ana",
+        checkedAt: now,
+      });
+    }
+  });
+
+  it("marks a contact with no chat, and asks for its photo once a chat is linked", async () => {
+    const phone = `55119${String(Date.now()).slice(-8)}`;
+    const imported = await prisma.contact.create({
+      data: {
+        account_id: device.accountId,
+        name: "Bia",
+        source: "MANUAL",
+        identities: {
+          create: {
+            channel: "WHATSAPP_WEB",
+            identifier_type: "PHONE",
+            external_id: phone,
+          },
+        },
+      },
+    });
+    const now = new Date();
+    const checkedAt = async () =>
+      (
+        await prisma.contact.findUniqueOrThrow({
+          where: { id: imported.id },
+          select: { avatar_checked_at: true },
+        })
+      ).avatar_checked_at;
+
+    await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000);
+    expect(await checkedAt()).toEqual(now);
+
+    const chat = await addPerson(device.deviceId, `${phone}@s.whatsapp.net`);
+    expect(
+      (await prisma.chat.findUniqueOrThrow({ where: { id: chat } })).contact_id,
+    ).toBe(imported.id);
+    expect(await checkedAt()).toBeNull();
+    expect(
+      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000),
+    ).toContain(chat);
   });
 });

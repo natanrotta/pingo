@@ -34,7 +34,6 @@ const firstWaitingAfter = (
  * of `message` that was really inserted, after it, in its transaction and with
  * the chat locked:
  *
- * - a deleted chat comes back (not for the carrier of a reaction or a revoke);
  * - an inbound comment or mention puts the chat in the "Mídias" tab;
  * - `waiting_since` is the first message the person sent after our last one
  *   (`answered_at`), null when nobody waits. A message saved late, older than
@@ -43,7 +42,9 @@ const firstWaitingAfter = (
  *   reaction, a system notice and a comment or a mention of a post neither
  *   wait nor answer.
  *
- * The connector runs the same statement for what it stores (`trackChat`, in
+ * A deleted chat never comes back: what is for it was dropped before
+ * (`isInboundDropped`). The connector runs the same statement for what it
+ * stores (`trackChat`, in
  * `apps/connector/internal/db/messages.go`): change both together.
  */
 export async function recordChatActivity(
@@ -61,7 +62,6 @@ export async function recordChatActivity(
   const at = Prisma.sql`${occurredAt}::timestamp(3)`;
   await tx.$executeRaw`
     UPDATE chat SET
-      deleted_at = NULL,
       has_post_messages = has_post_messages OR ${marksPosts},
       waiting_since = CASE
         WHEN NOT ${counts} OR answered_at >= ${at} THEN waiting_since

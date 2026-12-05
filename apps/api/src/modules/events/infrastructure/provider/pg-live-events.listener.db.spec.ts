@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { LiveEventDTO } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat } from "@test/chats";
 import { reactionContent } from "@core/database/save-message-reaction";
 import { PrismaConversationsRepository } from "@modules/conversations/infrastructure/repository/prisma-conversations.repository";
 import { PrismaHistorySyncsRepository } from "@modules/devices/infrastructure/repository/prisma-history-syncs.repository";
@@ -69,10 +70,8 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     stream.events = stream.events.filter((event) => event.deviceId !== probe);
   };
 
-  const addChat = (jid = `${randomUUID()}@lid`) =>
-    prisma.chat.create({
-      data: { account_id: device.accountId, device_id: device.deviceId, jid },
-    });
+  /** A person chat with its contact, or a group's (`@g.us`). */
+  const addChat = (jid = `${randomUUID()}@lid`) => addWhatsAppChat(device, jid);
   const addMessage = (
     chat: { id: string },
     data: {
@@ -366,11 +365,12 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     ]);
   });
 
+  // A person's name is the contact's (`contact_live`); a group's, the chat's.
   it("tells a chat that was read or renamed, not one that got a message", async () => {
     const tab = heard();
     replicas[0].subscribe(device.accountId, tab);
     await listening(1);
-    const chat = await addChat();
+    const chat = await addChat(`${randomUUID()}@g.us`);
     await addMessage(chat);
     await settle(tab);
     tab.events = [];
@@ -401,11 +401,11 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     expect(tab.events).toEqual([updated, updated]);
   });
 
-  it("tells the chat of a person whose photo changed", async () => {
+  it("tells the chat of a group whose photo changed", async () => {
     const tab = heard();
     replicas[0].subscribe(device.accountId, tab);
     await listening(1);
-    const chat = await addChat();
+    const chat = await addChat(`${randomUUID()}@g.us`);
     await settle(tab);
     tab.events = [];
 
@@ -420,6 +420,45 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     await prisma.chat.update({
       where: { id: chat.id },
       data: { avatar_key: `avatars/${randomUUID()}` },
+    });
+    await settle(tab);
+    expect(tab.events).toEqual([
+      {
+        type: "chat.updated",
+        deviceId: device.deviceId,
+        chatId: chat.id,
+        messageId: null,
+      },
+    ]);
+  });
+
+  // The phone or username a channel gives the person is shown with the chat.
+  it("tells the chats of a person who got a phone or a username", async () => {
+    const tab = heard();
+    replicas[0].subscribe(device.accountId, tab);
+    await listening(1);
+    const chat = await addChat();
+    await settle(tab);
+    tab.events = [];
+
+    await prisma.messaging_identity.create({
+      data: {
+        account_id: device.accountId,
+        contact_id: chat.contact_id!,
+        channel: "WHATSAPP_WEB",
+        identifier_type: "PHONE",
+        external_id: "5511999990000",
+      },
+    });
+    // Of another channel: no chat of this device shows it.
+    await prisma.messaging_identity.create({
+      data: {
+        account_id: device.accountId,
+        contact_id: chat.contact_id!,
+        channel: "INSTAGRAM",
+        identifier_type: "IG_USERNAME",
+        external_id: "ana",
+      },
     });
     await settle(tab);
     expect(tab.events).toEqual([
@@ -514,6 +553,7 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     await listening(1);
     const chat = await addChat();
     await settle(tab);
+    tab.events = [];
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('pingo.history_import', 'on', true)`;
       await tx.message.create({

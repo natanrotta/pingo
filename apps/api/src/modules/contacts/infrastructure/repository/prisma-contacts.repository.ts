@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import {
@@ -188,19 +189,12 @@ export class PrismaContactsRepository implements IContactsRepository {
         : []),
     ];
     try {
-      for (const deleted of [false, true]) {
-        for (const key of keys) {
-          const row = await prisma.contact.findFirst({
-            where: {
-              ...key,
-              account_id: accountId,
-              deleted_at: deleted ? { not: null } : null,
-            },
-            orderBy: { deleted_at: "desc" },
-            include,
-          });
-          if (row) return this.toEntity(row);
-        }
+      for (const key of keys) {
+        const row = await prisma.contact.findFirst({
+          where: { ...key, account_id: accountId, deleted_at: null },
+          include,
+        });
+        if (row) return this.toEntity(row);
       }
       return null;
     } catch (error) {
@@ -305,8 +299,7 @@ export class PrismaContactsRepository implements IContactsRepository {
         // Locked: a delete cannot land between this read and the write.
         const [current] = await tx.$queryRaw<{ phone_id: string | null }[]>`
           SELECT phone_id FROM contact
-          WHERE id = ${id} AND account_id = ${accountId}
-            ${changes.revive ? Prisma.empty : Prisma.sql`AND deleted_at IS NULL`}
+          WHERE id = ${id} AND account_id = ${accountId} AND deleted_at IS NULL
           FOR UPDATE`;
         if (!current) return null;
 
@@ -323,9 +316,6 @@ export class PrismaContactsRepository implements IContactsRepository {
             name_source: changes.nameSource,
             email: changes.email,
             phone_id: phoneId,
-            ...(changes.revive
-              ? { deleted_at: null, merged_into_id: null }
-              : {}),
           },
         });
         // A number nobody has any more is not kept.
@@ -360,13 +350,39 @@ export class PrismaContactsRepository implements IContactsRepository {
     return (await this.bulkDelete(accountId, [id])) > 0;
   }
 
+  /** Final: the contacts and their chats on every device are deleted, and
+   *  what the people send afterwards is dropped (`inbound_dropped`). */
   async bulkDelete(accountId: string, ids: string[]): Promise<number> {
     try {
-      const { count } = await prisma.contact.updateMany({
-        where: { id: { in: ids }, account_id: accountId, deleted_at: null },
-        data: { deleted_at: new Date() },
+      return await inTransaction(async (tx) => {
+        // Chats before contacts, each in the order of their ids, as the link
+        // and the merges lock them. A cycle with a merge running at the same
+        // time is still possible: Postgres detects it and `inTransaction`
+        // runs this again.
+        await tx.$executeRaw`
+          SELECT 1 FROM chat
+          WHERE account_id = ${accountId} AND contact_id = ANY(${ids}::text[])
+            AND deleted_at IS NULL
+          ORDER BY id
+          FOR UPDATE`;
+        const deleted = await tx.$queryRaw<{ id: string }[]>`
+          WITH picked AS (
+            SELECT id FROM contact
+            WHERE id = ANY(${ids}::text[]) AND account_id = ${accountId}
+              AND deleted_at IS NULL
+            ORDER BY id
+            FOR UPDATE)
+          UPDATE contact SET deleted_at = now(), updated_at = now()
+          FROM picked WHERE contact.id = picked.id
+          RETURNING contact.id`;
+        if (deleted.length === 0) return 0;
+        await tx.$executeRaw`
+          UPDATE chat SET deleted_at = now(), updated_at = now()
+          WHERE account_id = ${accountId}
+            AND contact_id = ANY(${deleted.map(({ id }) => id)}::text[])
+            AND deleted_at IS NULL`;
+        return deleted.length;
       });
-      return count;
     } catch (error) {
       throw mapPrismaError(error);
     }

@@ -43,7 +43,8 @@ export interface IMessageMediaRepository {
     deviceId: string,
     messageId: string,
   ): Promise<MessageMedia | null>;
-  /** Of the person of a private chat, or of the group. */
+  /** Of the person of a private chat, or of the group; none for a deleted
+   *  chat or contact. */
   findAvatar(accountId: string, chatId: string): Promise<StoredAvatar | null>;
   /** Whether a message of the account has this file. */
   isKeyUsed(accountId: string, storageKey: string): Promise<boolean>;
@@ -80,8 +81,11 @@ export interface IMessageMediaRepository {
    */
   releaseDeletedInternal(limit: number): Promise<string[]>;
 
-  /** The chats of these types whose photo was not asked for since `before`.
-   *  They then count as asked. */
+  /** The chats of these types whose photo was not asked for since `before`:
+   *  a group's, on its chat, and a person's, on its contact, asked through its
+   *  newest live chat (one per contact). They then count as asked; a contact
+   *  without such a chat too (it is asked again once a chat is linked). At
+   *  most `limit` are taken, so fewer chats may come back. */
   claimAvatarChecksInternal(
     types: DeviceType[],
     before: Date,
@@ -91,9 +95,10 @@ export interface IMessageMediaRepository {
   avatarTargetInternal(
     chatId: string,
   ): Promise<(AvatarTarget & { deviceType: DeviceType }) | null>;
-  /** On the chat, of a person or of a group. Null: it has none. `saved` is
-   *  false when there is nowhere to keep it; `replaced` is the key it had
-   *  before, whose file is the caller's to delete. */
+  /** On the group's chat, or on the contact of a person's. Null: it has none.
+   *  `saved` is false when there is nowhere to keep it (the chat is gone, or
+   *  not linked to a contact yet); `replaced` is the key it had before, whose
+   *  file is the caller's to delete. */
   setAvatarInternal(
     chatId: string,
     storageKey: string | null,

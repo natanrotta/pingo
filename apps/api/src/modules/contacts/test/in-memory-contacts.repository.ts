@@ -143,14 +143,11 @@ export class InMemoryContactsRepository implements IContactsRepository {
     const all = [...this.rows.values()].filter(
       (row) => row.accountId === accountId,
     );
-    for (const deleted of [false, true]) {
-      const pool = all.filter((row) => !!row.deletedAt === deleted);
-      const found =
-        (email && pool.find((row) => row.email === email)) ||
-        (e164 && pool.find((row) => row.phone?.e164 === e164));
-      if (found) return this.toEntity(found);
-    }
-    return null;
+    const pool = all.filter((row) => !row.deletedAt);
+    const found =
+      (email && pool.find((row) => row.email === email)) ||
+      (e164 && pool.find((row) => row.phone?.e164 === e164));
+    return found ? this.toEntity(found) : null;
   }
 
   async create(data: CreateContactData): Promise<Contact> {
@@ -180,11 +177,7 @@ export class InMemoryContactsRepository implements IContactsRepository {
     changes: ContactChanges,
   ): Promise<Contact | null> {
     const current = this.rows.get(id);
-    if (
-      !current ||
-      current.accountId !== accountId ||
-      (current.deletedAt && !changes.revive)
-    ) {
+    if (!current || current.accountId !== accountId || current.deletedAt) {
       return null;
     }
     const next: Row = {
@@ -199,7 +192,6 @@ export class InMemoryContactsRepository implements IContactsRepository {
           ...(changes.addTagIds ?? []),
         ]),
       ],
-      deletedAt: changes.revive ? null : current.deletedAt,
     };
     this.assertFree(next);
     this.releasePhone(next);

@@ -7,6 +7,7 @@ import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import {
   makeChat,
+  makeContact,
   makeInstagramDevice,
   makeInteraction,
   makeMessage,
@@ -27,6 +28,8 @@ const repositories = vi.hoisted(() => ({
   },
   messaging: { send: vi.fn(), getSent: vi.fn(), uploadMedia: vi.fn() },
   official: { send: vi.fn() },
+  contacts: { get: vi.fn() },
+  tags: { list: vi.fn() },
   instagram: {
     getInteractions: vi.fn(),
     reply: vi.fn(),
@@ -285,6 +288,34 @@ describe("ChatConversation", () => {
     expect(
       screen.queryByTitle("Janela de 24 h para responder com texto livre"),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the contact's tags in the header, and opens its drawer", async () => {
+    repositories.contacts.get.mockResolvedValue(
+      makeContact({
+        id: "ct1",
+        name: "Ana Souza",
+        tags: [{ id: "t1", label: "VIP", color: "red" }],
+      }),
+    );
+    repositories.tags.list.mockResolvedValue([]);
+    renderConversation(
+      <ChatConversation
+        device={makeWhatsAppDevice({ id: "d1" })}
+        chat={makeChat({ id: "c1", deviceId: "d1", contactId: "ct1" })}
+        {...props}
+      />,
+    );
+    const header = screen.getByRole("banner");
+    expect(await within(header).findByText("VIP")).toBeInTheDocument();
+    await userEvent.click(
+      within(header).getByRole("button", { name: "Ver o contato Ana Souza" }),
+    );
+    expect(await screen.findByLabelText("Nome")).toHaveValue("Ana Souza");
+    expect(repositories.contacts.get).toHaveBeenCalledWith(
+      "ct1",
+      expect.anything(),
+    );
   });
 
   it("answers an Instagram comment from the menu of its bubble, in a dialog", async () => {

@@ -3,6 +3,8 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Chat identifies a conversation by its canonical JID.
@@ -47,7 +50,9 @@ type Message struct {
 }
 
 // storedChat is the row of a chat, locked until the end of the transaction.
-type storedChat struct{ ID, AccountID string }
+// JID is its key now: a chat that another one of the person joined may have
+// the other's (the LID).
+type storedChat struct{ ID, AccountID, JID string }
 
 type messageReceived struct {
 	MessageID   string `json:"messageId"`
@@ -66,8 +71,25 @@ type messageSent struct {
 // SaveMessage stores a message that came from WhatsApp, with its event, in one
 // transaction. WhatsApp gets its ack only after this succeeds, so a redelivery
 // is expected: it must neither fail nor produce a second event.
+//
+// What the person sends to a deleted chat or contact is dropped, before
+// anything of it is stored (inboundDropped), and so is what the owner typed on
+// the phone into such a chat: deleting is final. A send of Pingo's that was
+// queued before the chat was deleted is still completed by CompleteSend.
 func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error {
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	if !isConversation(m.Chat.JID) {
+		logNotConversation(deviceID, m.WaID)
+		return nil
+	}
+	return refusedDrop(deviceID, m.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+		dropped, err := inboundDropped(ctx, tx, deviceID, m.Chat)
+		if err != nil {
+			return err
+		}
+		if dropped {
+			logDropped(deviceID, m.WaID)
+			return nil
+		}
 		chat, err := upsertChat(ctx, tx, deviceID, m.Chat, m.SentAt, m.FromMe)
 		if err != nil {
 			return err
@@ -94,16 +116,97 @@ func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error 
 		if err != nil || !inserted {
 			return err
 		}
-		if err := trackChat(ctx, tx, chat.ID, m, true); err != nil {
+		if err := trackChat(ctx, tx, chat.ID, m); err != nil {
 			return err
 		}
-		event := messageReceived{MessageID: m.ID, ChatID: chat.ID, ChatJID: m.Chat.JID, MessageType: m.Type}
+		event := messageReceived{MessageID: m.ID, ChatID: chat.ID, ChatJID: chat.JID, MessageType: m.Type}
 		if m.FromMe {
 			return appendEvent(ctx, tx, deviceID, EventMessageSent,
 				messageSent{messageReceived: event, Origin: "phone"})
 		}
 		return appendEvent(ctx, tx, deviceID, EventMessageReceived, event)
-	}))
+	})))
+}
+
+// inboundDropped reports whether what comes from WhatsApp for this chat is for
+// a chat, or a contact, that the user deleted (the database's
+// inbound_dropped, which the API's writers run too). A group is dropped only
+// when its chat was deleted.
+func inboundDropped(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) (bool, error) {
+	// It may free the person's deleted chats: their keys come first.
+	if err := lockPerson(ctx, tx, deviceID, chat); err != nil {
+		return false, err
+	}
+	// As link_whatsapp_chat reads the chat: the user of a LID or phone JID.
+	user, server, _ := strings.Cut(chat.JID, "@")
+	var lid string
+	phone := chat.Phone
+	switch server {
+	case "lid":
+		lid = user
+	case "s.whatsapp.net":
+		if phone == "" {
+			phone = user
+		}
+	}
+	var dropped bool
+	err := tx.QueryRow(ctx, `SELECT inbound_dropped($1, $2, $3, $4, NULL, NULL, NULL)`,
+		deviceID, chat.JID, nullable(lid), nullable(phone)).Scan(&dropped)
+	return dropped, err
+}
+
+// refusedDrop takes the database's refusal of a message for a deleted chat
+// (the trigger message_live_chat, SQLSTATE PD001: a delete committed between
+// inboundDropped and the insert) as a drop. The transaction was rolled back,
+// so nothing of the message is kept, and WhatsApp gets its ack.
+func refusedDrop(deviceID, waID string, err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "PD001" {
+		logDropped(deviceID, waID)
+		return nil
+	}
+	return err
+}
+
+// lockPerson takes the identity keys of a person chat's person
+// (lock_whatsapp_person: those link_whatsapp_chat takes) before the writer
+// locks any chat or contact row, in the one order every writer of a person
+// takes them: a WhatsApp message and an official one of the same person wait
+// for each other instead of deadlocking. Taking them again is free. Nothing
+// for a group.
+func lockPerson(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) error {
+	if chat.IsGroup {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT lock_whatsapp_person($1, $2, $3)`,
+		deviceID, chat.JID, nullable(chat.Phone))
+	return err
+}
+
+// isConversation reports whether a JID is of a chat Pingo keeps: a person (a
+// LID or a phone JID) or a group. Status updates, broadcast lists, newsletters
+// and bots are not: a person chat needs its contact by the commit
+// (chat_person_contact), and those have none. The session filters them first
+// (wa.IsConversation); this is the database's own guard.
+func isConversation(jid string) bool {
+	_, server, _ := strings.Cut(jid, "@")
+	switch server {
+	case "lid", "s.whatsapp.net", "g.us":
+		return true
+	}
+	return false
+}
+
+// logNotConversation notes what was dropped because its JID is of no
+// conversation (isConversation), by ids only.
+func logNotConversation(deviceID, waID string) {
+	slog.Debug("dropped what is of no conversation", "deviceId", deviceID, "waMessageId", waID)
+}
+
+// logDropped notes a message dropped by inboundDropped, by ids only.
+func logDropped(deviceID, waID string) {
+	slog.Debug("dropped a message for a deleted chat or contact",
+		"deviceId", deviceID, "waMessageId", waID)
 }
 
 // ownExists reports whether the device has a message of ours with this
@@ -167,8 +270,6 @@ func insertMessage(
 // besides the preview and the unread count (the trigger message_sync_chat).
 // The chat is locked by upsertChat.
 //
-//   - A deleted chat comes back, when revive: the history a sync imports is old
-//     and brings nothing back.
 //   - waiting_since is the first message the person sent after our last one
 //     (answered_at), null when nobody waits. A message saved late, older than
 //     our answer, does not reopen the wait, and an answer saved late can come
@@ -176,13 +277,12 @@ func insertMessage(
 //
 // The API runs the same statement for what it stores (recordChatActivity, in
 // core/database/chat-activity.ts): change both together.
-func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message, revive bool) error {
+func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message) error {
 	if m.Type == "reaction" {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `
 		UPDATE chat SET
-			deleted_at = CASE WHEN $5 THEN NULL ELSE deleted_at END,
 			waiting_since = CASE
 				WHEN NOT $4 OR answered_at >= $2::timestamp(3) THEN waiting_since
 				WHEN $3 THEN LEAST(waiting_since, $2::timestamp(3))
@@ -193,7 +293,7 @@ func trackChat(ctx context.Context, tx pgx.Tx, chatID string, m Message, revive 
 				WHEN $4 AND NOT $3 THEN GREATEST(answered_at, $2::timestamp(3))
 				ELSE answered_at END
 		WHERE id = $1`,
-		chatID, utc(m.SentAt), !m.FromMe, m.Type != "system", revive)
+		chatID, utc(m.SentAt), !m.FromMe, m.Type != "system")
 	return err
 }
 
@@ -221,8 +321,30 @@ func mediaSize(size uint64) *int32 {
 	return new(int32(size))
 }
 
-// upsertChat returns ErrNotFound when the device does not exist (any more).
+// upsertChat writes the chat of a message and links its contact. It returns
+// the chat to go on with, which may be another one of the person's
+// (linkChatContact), and ErrNotFound when the device does not exist (any
+// more). What is for a deleted chat or contact was dropped before
+// (inboundDropped), except a send of Pingo's.
 func upsertChat(
+	ctx context.Context, tx pgx.Tx, deviceID string, chat Chat, at time.Time, fromMe bool,
+) (storedChat, error) {
+	if err := lockPerson(ctx, tx, deviceID, chat); err != nil {
+		return storedChat{}, err
+	}
+	stored, err := upsertChatRow(ctx, tx, deviceID, chat, at, fromMe)
+	if err != nil || chat.IsGroup {
+		return stored, err
+	}
+	return linkChatContact(ctx, tx, stored, chat)
+}
+
+// upsertChatRow writes the chat alone, locked: by its JID, which is all a
+// person chat keeps (who the person is, phone and name, is the contact's:
+// contacts, Etapa 4c). A group keeps its name. A new person chat must be
+// linked in the same transaction (linkChatContact): the database refuses one
+// without its contact at the commit (chat_person_contact).
+func upsertChatRow(
 	ctx context.Context, tx pgx.Tx, deviceID string, chat Chat, at time.Time, fromMe bool,
 ) (storedChat, error) {
 	var stored storedChat
@@ -233,31 +355,56 @@ func upsertChat(
 	if !fromMe {
 		inboundAt = nullableTime(at)
 	}
+	var groupName *string
+	if chat.IsGroup {
+		groupName = nullable(chat.Name)
+	}
 	err := tx.QueryRow(ctx, `
-		INSERT INTO chat (account_id, device_id, jid, phone, name, is_group,
+		INSERT INTO chat (account_id, device_id, jid, name, is_group,
 			last_message_at, last_inbound_at, updated_at)
-		SELECT d.account_id, d.id, $2, $3, $4, $5, $6, $7, now()
+		SELECT d.account_id, d.id, $2, $3, $4, $5, $6, now()
 		FROM device d JOIN device_whatsapp w ON w.device_id = d.id
 		WHERE d.id = $1
 		ON CONFLICT (device_id, jid) DO UPDATE SET
-			phone = COALESCE(EXCLUDED.phone, chat.phone),
 			name = COALESCE(EXCLUDED.name, chat.name),
 			last_message_at = GREATEST(chat.last_message_at, EXCLUDED.last_message_at),
 			last_inbound_at = GREATEST(chat.last_inbound_at, EXCLUDED.last_inbound_at),
 			updated_at = now()
-		RETURNING id, account_id`,
-		deviceID, chat.JID, nullable(chat.Phone), nullable(chat.Name), chat.IsGroup,
-		nullableTime(at), inboundAt).Scan(&stored.ID, &stored.AccountID)
+		RETURNING id, account_id, jid`,
+		deviceID, chat.JID, groupName, chat.IsGroup,
+		nullableTime(at), inboundAt).Scan(&stored.ID, &stored.AccountID, &stored.JID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return stored, err
 }
 
+// linkChatContact links a person chat to its contact, from the LID of its JID
+// and the phone and name the message gave (link_whatsapp_chat); the API's
+// writers call the same function (core/database/chat-contact.ts). When another
+// chat of the device turns out to be the same person, the two become one, and
+// the one that stays is the one with the LID (kept_chat): it returns that one,
+// locked. A deleted chat is left as it is.
+func linkChatContact(ctx context.Context, tx pgx.Tx, stored storedChat, chat Chat) (storedChat, error) {
+	var keptID *string
+	err := tx.QueryRow(ctx, `SELECT linked_chat_id FROM link_whatsapp_chat($1, $2, $3)`,
+		stored.ID, nullable(chat.Phone), nullable(chat.Name)).Scan(&keptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return stored, nil
+	}
+	if err != nil || keptID == nil || *keptID == stored.ID {
+		return stored, err
+	}
+	err = tx.QueryRow(ctx, `SELECT id, account_id, jid FROM chat WHERE id = $1`, *keptID).
+		Scan(&stored.ID, &stored.AccountID, &stored.JID)
+	return stored, err
+}
+
 // mergePhoneChat moves a conversation stored under the phone JID to its LID,
 // once WhatsApp reveals it. Otherwise one person would have two chats, and the
 // first-contact rule would not see that they had already written. The chat keeps
-// its id, unless the LID already has one.
+// its id, unless the LID already has one. A deleted chat is neither merged nor
+// renamed: what comes for it is dropped, and only a send of Pingo's gets here.
 func mergePhoneChat(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) error {
 	if chat.IsGroup || chat.Phone == "" {
 		return nil
@@ -269,18 +416,25 @@ func mergePhoneChat(ctx context.Context, tx pgx.Tx, deviceID string, chat Chat) 
 	// Both are locked, always in the same order, before anything changes: no
 	// message can arrive in the chat that leaves.
 	rows, err := tx.Query(ctx, `
-		SELECT id, jid FROM chat WHERE device_id = $1 AND jid IN ($2, $3)
+		SELECT id, jid, deleted_at IS NOT NULL FROM chat
+		WHERE device_id = $1 AND jid IN ($2, $3)
 		ORDER BY id FOR UPDATE`, deviceID, phoneJID, chat.JID)
 	if err != nil {
 		return err
 	}
-	type found struct{ ID, JID string }
+	type found struct {
+		ID, JID string
+		Deleted bool
+	}
 	chats, err := pgx.CollectRows(rows, pgx.RowToStructByPos[found])
 	if err != nil {
 		return err
 	}
 	var phoneID, lidID string
 	for _, c := range chats {
+		if c.Deleted {
+			return nil
+		}
 		if c.JID == phoneJID {
 			phoneID = c.ID
 		} else {
@@ -306,39 +460,13 @@ func renameChat(ctx context.Context, tx pgx.Tx, chatID, toJID string) error {
 	return err
 }
 
-// mergeChats needs both chats locked. A message that both have is kept once;
-// the reactions are messages, and move with the others. The chat that stays has the last answer
-// of the two and waits since the first message after it, read once the
-// messages have moved (as mergeChatActivity, in the API).
+// mergeChats needs both chats locked. It is the database's merge_person_chats,
+// which the contacts' merges run too: a message that both have is kept once
+// (the reactions are messages, and move with the others), the chat that stays
+// has the last answer of the two and waits since the first message after it,
+// and takes the keys it lacks (the phone).
 func mergeChats(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	if _, err := tx.Exec(ctx, `
-		UPDATE message m SET chat_id = $2, updated_at = now()
-		WHERE m.chat_id = $1 AND NOT EXISTS (
-			SELECT 1 FROM message o
-			WHERE o.chat_id = $2 AND o.wa_message_id = m.wa_message_id)`,
-		fromID, toID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE chat SET
-			name = COALESCE(chat.name, old.name),
-			last_message_at = GREATEST(chat.last_message_at, old.last_message_at),
-			last_inbound_at = GREATEST(chat.last_inbound_at, old.last_inbound_at),
-			-- A live chat that merges in keeps the one that stays live.
-			deleted_at = CASE WHEN old.deleted_at IS NULL THEN NULL ELSE chat.deleted_at END,
-			answered_at = GREATEST(chat.answered_at, old.answered_at),
-			has_post_messages = chat.has_post_messages OR old.has_post_messages,
-			waiting_since = `+firstWaitingAfter("chat.id",
-		"COALESCE(GREATEST(chat.answered_at, old.answered_at), '-infinity')")+`,
-			-- What was announced, reserved or dismissed in either still is.
-			announced_at = GREATEST(chat.announced_at, old.announced_at),
-			reserved_until = GREATEST(chat.reserved_until, old.reserved_until),
-			dismissed_at = GREATEST(chat.dismissed_at, old.dismissed_at),
-			updated_at = now()
-		FROM chat old WHERE old.id = $1 AND chat.id = $2`, fromID, toID); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `DELETE FROM chat WHERE id = $1`, fromID)
+	_, err := tx.Exec(ctx, `SELECT merge_person_chats($1, $2)`, fromID, toID)
 	return err
 }
 
@@ -354,47 +482,105 @@ type KnownChat struct {
 // phone sends at pairing. Without it every old contact would count as a first
 // contact. Message content is not kept.
 //
-// It writes many chats in one transaction, so the order of its locks matters:
-// whoever else locks several chats (the API's replies, mergePhoneChat) takes
-// them in the order of their ids. The chats that already exist, and the ones
-// under the phone JID that a merge would touch, are locked first, in that
-// order. The ones that do not exist yet have no id to sort by: they are
-// written in the order of the key they are upserted on (the JID), and nobody
-// else can lock a row before its insert commits. A chat the API creates
-// between the two steps is the gap that is left; inTx retries the deadlock.
+// Each person chat is written and linked to its contact in a transaction of
+// its own, as a message would write it (upsertChat): a person chat has its
+// contact at the commit, and thousands of them in one transaction would hold
+// the locks of as many contacts. Groups have no contact, and are written
+// together first: the ones that exist are locked in the order of their ids,
+// as whoever else locks several chats does (the API's replies,
+// mergePhoneChat); the new ones in the order of their JID, which nobody else
+// can lock before their insert commits. A chat the API creates between the
+// two steps is the gap that is left; inTx retries the deadlock. A chat the
+// user deleted stays as it was.
 func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) error {
 	ordered := slices.Clone(chats)
 	// Stable: two entries of one JID keep their order, and the last name wins.
 	slices.SortStableFunc(ordered, func(a, b KnownChat) int { return strings.Compare(a.JID, b.JID) })
-	jids := make([]string, 0, 2*len(ordered))
+	var groups, people []KnownChat
 	for _, chat := range ordered {
-		jids = append(jids, chat.JID)
-		if !chat.IsGroup && chat.Phone != "" {
-			jids = append(jids, chat.Phone+"@s.whatsapp.net")
+		if !isConversation(chat.JID) {
+			logNotConversation(deviceID, "")
+			continue
+		}
+		if chat.IsGroup {
+			groups = append(groups, chat)
+		} else {
+			people = append(people, chat)
 		}
 	}
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			SELECT id FROM chat WHERE device_id = $1 AND jid = ANY($2)
-			ORDER BY id FOR UPDATE`, deviceID, jids); err != nil {
+	if len(groups) > 0 {
+		jids := make([]string, 0, len(groups))
+		for _, chat := range groups {
+			jids = append(jids, chat.JID)
+		}
+		err := ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `
+				SELECT id FROM chat WHERE device_id = $1 AND jid = ANY($2)
+				ORDER BY id FOR UPDATE`, deviceID, jids); err != nil {
+				return err
+			}
+			for _, chat := range groups {
+				if err := seedChat(ctx, tx, deviceID, chat); err != nil {
+					return err
+				}
+			}
+			return nil
+		}))
+		if err != nil {
 			return err
 		}
-		for _, chat := range ordered {
-			if _, err := upsertChat(ctx, tx, deviceID, chat.Chat, chat.LastMessageAt, true); err != nil {
-				return err
-			}
-			if chat.LastInboundAt.IsZero() {
-				continue
-			}
-			if _, err := tx.Exec(ctx, `
-				UPDATE chat SET last_inbound_at = GREATEST(last_inbound_at, $3)
-				WHERE device_id = $1 AND jid = $2`,
-				deviceID, chat.JID, utc(chat.LastInboundAt)); err != nil {
-				return err
-			}
+	}
+	// One person chat that cannot be written is skipped, not the rest; many in
+	// a row is the database, not the chats: it stops.
+	const maxFailuresInARow = 20
+	skipped, inARow := 0, 0
+	var first error
+	for _, chat := range people {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return nil
-	}))
+		err := ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+			return seedChat(ctx, tx, deviceID, chat)
+		}))
+		if err == nil {
+			inARow = 0
+			continue
+		}
+		if ctx.Err() != nil {
+			return err
+		}
+		slog.Warn("skipped a chat of the seed", "deviceId", deviceID, "error", err)
+		skipped++
+		inARow++
+		if first == nil {
+			first = err
+		}
+		if inARow >= maxFailuresInARow {
+			return fmt.Errorf("stopped the seed after %d chats failed in a row: %w", inARow, err)
+		}
+	}
+	if first != nil {
+		return fmt.Errorf("skipped %d chats of the seed: %w", skipped, first)
+	}
+	return nil
+}
+
+// seedChat writes one chat of the seed (a person's with its contact), unless
+// it is of a deleted chat or contact.
+func seedChat(ctx context.Context, tx pgx.Tx, deviceID string, chat KnownChat) error {
+	dropped, err := inboundDropped(ctx, tx, deviceID, chat.Chat)
+	if err != nil || dropped {
+		return err
+	}
+	stored, err := upsertChat(ctx, tx, deviceID, chat.Chat, chat.LastMessageAt, true)
+	if err != nil || chat.LastInboundAt.IsZero() {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE chat SET last_inbound_at = GREATEST(last_inbound_at, $2)
+		WHERE id = $1`,
+		stored.ID, utc(chat.LastInboundAt))
+	return err
 }
 
 func (d *DB) SetChatName(ctx context.Context, deviceID, jid, name string) error {

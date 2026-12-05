@@ -44,8 +44,6 @@ export interface ContactChanges {
   tagIds?: string[];
   /** Added to the ones it has. */
   addTagIds?: string[];
-  /** Brings a deleted contact back. */
-  revive?: boolean;
 }
 
 export type ContactBulkTagAction = "addTag" | "removeTag";
@@ -53,21 +51,22 @@ export type ContactBulkTagAction = "addTag" | "removeTag";
 /**
  * The e-mail is one live contact's per account (409 `CONTACT_EMAIL_TAKEN`), and
  * so is the phone (409 `CONTACT_PHONE_TAKEN`). A phone that only a deleted
- * contact still holds goes to whom asks for it.
+ * contact still holds goes to whom asks for it. Deleting is final: a deleted
+ * contact is never brought back, and its chats are deleted with it.
  */
 export interface IContactsRepository {
   list(accountId: string, filter: ContactFilter): Promise<ContactPage>;
   findById(accountId: string, id: string): Promise<Contact | null>;
-  /** The contact an import line is about: the live one with the e-mail, else
-   *  the one with the phone, else a deleted one with either. */
+  /** The live contact an import line is about: the one with the e-mail, else
+   *  the one with the phone. A deleted one is nobody's: the line creates a new
+   *  contact, which takes the phone. */
   findForImport(
     accountId: string,
     email: string | null,
     e164: string | null,
   ): Promise<Contact | null>;
   create(data: CreateContactData): Promise<Contact>;
-  /** null when the account has no such live contact (or deleted one, with
-   *  `revive`). */
+  /** null when the account has no such live contact. */
   update(
     accountId: string,
     id: string,

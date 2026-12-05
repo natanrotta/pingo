@@ -331,6 +331,17 @@ describe("SendInstagramMessageUseCase", () => {
       expect(outbox.begin).not.toHaveBeenCalled();
     });
 
+    it("never sends it again to a chat that only has comments and mentions", async () => {
+      const { sut, outbox, graph } = setup({ igsid: null });
+      outbox.findSent.mockResolvedValue(failed());
+      await expect(sut.resend(again())).rejects.toMatchObject({
+        statusCode: 409,
+        code: ErrorCodes.INSTAGRAM_PUBLIC_ONLY_CHAT,
+      });
+      expect(outbox.begin).not.toHaveBeenCalled();
+      expect(graph.send).not.toHaveBeenCalled();
+    });
+
     it("a token limited to other chats may not send it again", async () => {
       const { sut, outbox } = setup();
       outbox.findSent.mockResolvedValue(failed());

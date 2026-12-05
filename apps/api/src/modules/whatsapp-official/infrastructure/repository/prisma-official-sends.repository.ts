@@ -3,11 +3,14 @@ import { injectable } from "tsyringe";
 import type { StoredMessageType } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
+import { isDeletedChatRefusal } from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
 import {
   reactionContent,
   tellReactionChange,
 } from "@core/database/save-message-reaction";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { carrierStatus, shownType } from "@core/database/reaction-carrier";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { isKeyInUse, KeyInUseError } from "@core/database/send-key";
@@ -125,7 +128,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
       data.outgoing.type === "reaction" ? data.outgoing.reaction : undefined;
     let to: OfficialIdentity | null = null;
     try {
-      to = await prisma.$transaction(async (tx) => {
+      to = await inTransaction(async (tx) => {
         const chatId = await this.chatFor(tx, data);
         // Undoes the chat too, if this created it.
         const used = await tx.message.count({
@@ -187,13 +190,20 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
           waMessageId: null,
           occurredAt: now,
         });
-        return tx.chat.findUniqueOrThrow({
-          where: { id: chatId },
-          select: { phone: true, bsuid: true },
-        });
+        // Who it goes to: the contact's identities of the chat.
+        const person = await findChatPerson(tx, chatId);
+        return { phone: person?.phone ?? null, bsuid: person?.bsuid ?? null };
       });
     } catch (error) {
       if (error instanceof NotFoundError) throw error;
+      // The chat was deleted while the send was being stored.
+      if (isDeletedChatRefusal(error)) {
+        throw new NotFoundError(
+          "Chat not found",
+          undefined,
+          ErrorCodes.CHAT_NOT_FOUND,
+        );
+      }
       if (!isKeyInUse(error)) throw mapPrismaError(error);
     }
     const message = await this.findByIdempotencyKey(deviceId, idempotencyKey);
@@ -212,22 +222,24 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     sent: { waMessageId: string; phone: string | null; bsuid: string | null },
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const { waMessageId, ...identity } = sent;
         if (identity.phone !== null || identity.bsuid !== null) {
           const message = await tx.message.findUnique({
             where: { id },
-            select: { chat: true },
+            select: { chat_id: true },
           });
-          const known = message?.chat;
+          const known = message && (await findChatPerson(tx, message.chat_id));
           // Meta may know the phone under another form than the one typed. With
           // a BSUID, the chat already knows who it belongs to.
           if (
-            known?.bsuid === null &&
+            message &&
+            known &&
+            known.bsuid === null &&
             (identity.bsuid !== null || identity.phone !== known.phone)
           ) {
             await resolveChat(tx, { accountId, deviceId }, identity, {
-              knownChatId: known.id,
+              knownChatId: message.chat_id,
             });
           }
         }
@@ -286,7 +298,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     now: Date,
   ): Promise<void> {
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
         const chatId = await lockChatOf(tx, deviceId, id);
         if (!chatId) return;
         // Only one that nothing settled yet: a status may have come first.
@@ -330,17 +342,18 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     phone: string;
   }): Promise<string> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
+        // A user starts it: a deleted chat of the person stays deleted, and
+        // this is a new one (deleting is final; `person_chat` finds live chats
+        // only).
+        // Nothing was said: it keeps its place, and one with no message has
+        // none (the inbox lists it at its first message).
         const chatId = await resolveChat(
           tx,
           { accountId, deviceId },
           { phone, bsuid: null },
         );
-        // Nothing was said: it keeps its place, and one with no message has
-        // none (the inbox lists it at its first message).
-        await tx.$executeRaw`
-          UPDATE chat SET deleted_at = NULL WHERE id = ${chatId}`;
-        // A new chat: `chat_live` only hears an update (one that came back).
+        // A new chat: `chat_live` only hears an update.
         await tx.$executeRaw`
           SELECT live_event(${accountId}, 'chat.updated', ${deviceId}, ${chatId}, NULL)`;
         return chatId;

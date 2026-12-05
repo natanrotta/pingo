@@ -154,7 +154,7 @@ export class RelayEventsUseCase {
       this.conversations.findChatsById(device.accountId, device.id, [
         ...chatIds,
       ]),
-      this.conversations.findMessages(device.accountId, device.id, [
+      this.conversations.findMessagesForRelay(device.accountId, device.id, [
         ...messageIds,
       ]),
     ]);

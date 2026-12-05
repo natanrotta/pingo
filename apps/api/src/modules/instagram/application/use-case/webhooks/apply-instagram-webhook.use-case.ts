@@ -206,14 +206,14 @@ export class ApplyInstagramWebhookUseCase {
     target: InstagramTarget,
     { message }: Item<"message">,
   ): Promise<Outcome> {
-    const { outcome, chatId, needsProfile } = await this.inbox.saveMessage(
-      target,
-      message,
-    );
+    const saved = await this.inbox.saveMessage(target, message);
+    // For a deleted chat or contact: dropped, and Meta is done with it.
+    if (saved.outcome === "dropped") return "done";
     // The message is saved, and Meta's answer about who wrote it is not
     // waited for.
-    if (needsProfile) void this.saveProfile(target, chatId, message.peer);
-    return outcome;
+    if (saved.needsProfile)
+      void this.saveProfile(target, saved.chatId, message.peer);
+    return saved.outcome;
   }
 
   /**
