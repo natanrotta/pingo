@@ -270,6 +270,19 @@ describe("InboxPage", () => {
     ).toHaveValue("");
   });
 
+  it("says that people are searched from 3 letters while the term is shorter", async () => {
+    renderInbox();
+    await row("Suporte");
+    const search = screen.getByRole("textbox", { name: "Buscar conversa" });
+    const hint = "Digite ao menos 3 letras para buscar pessoas";
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+
+    await userEvent.type(search, "an");
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    await userEvent.type(search, "a");
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("opens a chat from the list, in the URL, and answers from the device of the chat", async () => {
     renderInbox("/inbox?device=support");
     await userEvent.click(await row("Suporte"));

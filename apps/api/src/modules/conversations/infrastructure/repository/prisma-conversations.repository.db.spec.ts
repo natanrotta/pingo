@@ -4,7 +4,9 @@ import {
   mergeChatActivity,
   recordChatActivity,
 } from "@core/database/chat-activity";
+import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { reactionContent } from "@core/database/save-message-reaction";
 import type { chat as PrismaChat, Prisma } from "@generated/prisma/client";
 import { seedInstagram } from "@modules/instagram/test/instagram.seed";
@@ -121,6 +123,26 @@ describe.skipIf(noTestDatabase)(
         deviceId: sibling.id,
         remove: () => prisma.device.delete({ where: { id: sibling.id } }),
       };
+    };
+    /** A person chat with its contact, as its writer leaves it: the contact
+     *  takes the channel's name and phone. */
+    const addPerson = async (
+      { accountId, deviceId }: SeededDevice,
+      jid: string,
+      data: { name?: string; phone?: string; minute?: number } = {},
+    ) => {
+      const chat = await prisma.chat.create({
+        data: {
+          account_id: accountId,
+          device_id: deviceId,
+          jid,
+          name: data.name ?? null,
+          phone: data.phone ?? null,
+          last_message_at: at(data.minute ?? 0),
+        },
+      });
+      await inTransaction((tx) => linkChatContact(tx, chat.id));
+      return chatRow(chat);
     };
     const lastText = async () =>
       (await previews([device.deviceId]))[0]?.lastMessage?.content?.text;
@@ -1126,16 +1148,11 @@ describe.skipIf(noTestDatabase)(
       expect((await chatRow(kept)).waiting_since).toEqual(at(2));
     });
 
-    it("finds a chat by a piece of its name without accents, or its number", async () => {
-      const ana = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "ana@lid",
-          name: "João da Conceição",
-          phone: "5511988887777",
-          last_message_at: at(1),
-        },
+    it("finds a chat by a piece of its contact's name without accents, or its number", async () => {
+      const ana = await addPerson(device, "ana@lid", {
+        name: "João da Conceição",
+        phone: "5511988887777",
+        minute: 1,
       });
       await addChat(device, "b@lid", 2);
       const found = async (search: string) =>
@@ -1152,27 +1169,130 @@ describe.skipIf(noTestDatabase)(
       expect(await found("50%")).toEqual([]);
       // A name with a number in it is no phone: "Apto 12" does not bring
       // every chat whose number has a 12.
-      const apto = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "apto@lid",
-          name: "Apto 12",
-          last_message_at: at(3),
-        },
+      const apto = await addPerson(device, "apto@lid", {
+        name: "Apto 12",
+        minute: 3,
       });
-      const twelve = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "twelve@lid",
-          phone: "5512991234567",
-          last_message_at: at(4),
-        },
+      const twelve = await addPerson(device, "twelve@lid", {
+        phone: "5512991234567",
+        minute: 4,
       });
       expect(await found("apto 12")).toEqual([apto.id]);
       expect(await found("(12) 9912")).toEqual([twelve.id]);
       expect(await found("88887")).toEqual([ana.id]);
+    });
+
+    it("finds a chat by what the contact has: a new name, its e-mail, its own phone; a group by its name", async () => {
+      const ana = await addPerson(device, "ana@lid", {
+        name: "Ana",
+        minute: 1,
+      });
+      await prisma.contact.update({
+        where: { id: ana.contact_id! },
+        data: { name: "Ana Paula", email: "ana.paula@x.com" },
+      });
+      const group = await prisma.chat.create({
+        data: {
+          account_id: device.accountId,
+          device_id: device.deviceId,
+          jid: "1203@g.us",
+          is_group: true,
+          name: "Família Souza",
+          last_message_at: at(2),
+        },
+      });
+      const found = async (search: string, deviceIds?: string[]) =>
+        (
+          await sut.listInbox(device.accountId, {
+            tab: "all",
+            search,
+            deviceIds,
+            limit: 50,
+          })
+        ).chats.map((preview) => preview.id);
+
+      expect(await found("paula")).toEqual([ana.id]);
+      expect(await found("ana.paula@x")).toEqual([ana.id]);
+      expect(await found("familia")).toEqual([group.id]);
+      // Fewer than three characters look for groups only: with no trigram,
+      // every contact of the account would match.
+      expect(await found("pa")).toEqual([]);
+      expect(await found("fa")).toEqual([group.id]);
+      expect(await found("pau")).toEqual([ana.id]);
+      // The old name the channel gave is the contact's no more.
+      expect(await found("ana paula")).toEqual([ana.id]);
+      // The phone a user typed on the contact.
+      const phone = await prisma.phone.create({
+        data: {
+          account_id: device.accountId,
+          owner_type: "CONTACT",
+          e164: "+5548991023381",
+          country_code: "55",
+          national_number: "48991023381",
+        },
+      });
+      await prisma.contact.update({
+        where: { id: ana.contact_id! },
+        data: { phone_id: phone.id },
+      });
+      expect(await found("48 99102")).toEqual([ana.id]);
+      // Scoped by device and by account.
+      const sibling = await addSibling(device);
+      expect(await found("paula", [sibling.deviceId])).toEqual([]);
+      const theirs = await addPerson(other, "ana@lid", { name: "Ana Paula" });
+      expect(await found("paula")).not.toContain(theirs.id);
+      expect(
+        (
+          await sut.listChats(device.accountId, device.deviceId, {
+            search: "paula",
+            limit: 50,
+          })
+        ).map((chat) => chat.id),
+      ).toEqual([ana.id]);
+    });
+
+    it("tells who a chat is with from its contact; a group from the chat", async () => {
+      const ana = await addPerson(device, "ana@lid", {
+        name: "Ana",
+        phone: "5511988887777",
+        minute: 1,
+      });
+      await prisma.contact.update({
+        where: { id: ana.contact_id! },
+        data: { name: "Ana Paula", avatar_key: "avatars/ana.jpg" },
+      });
+      // The chat's own columns say something else: nobody reads them.
+      await prisma.chat.update({
+        where: { id: ana.id },
+        data: { name: "Old", avatar_key: "avatars/old.jpg" },
+      });
+      const chat = await sut.findChatById(
+        device.accountId,
+        device.deviceId,
+        ana.id,
+      );
+      expect(chat?.toJSON()).toMatchObject({
+        contactId: ana.contact_id,
+        name: "Ana Paula",
+        phone: "5511988887777",
+      });
+      const [preview] = await sut.findChatPreviews(device.accountId, [ana.id]);
+      expect(preview?.toJSON()).toMatchObject({ name: "Ana Paula" });
+
+      const group = await prisma.chat.create({
+        data: {
+          account_id: device.accountId,
+          device_id: device.deviceId,
+          jid: "1203@g.us",
+          is_group: true,
+          name: "Família",
+        },
+      });
+      expect(
+        (
+          await sut.findChatById(device.accountId, device.deviceId, group.id)
+        )?.toJSON(),
+      ).toMatchObject({ contactId: null, name: "Família", phone: null });
     });
 
     it("finds messages by their words, newest first, and not the deleted ones", async () => {
@@ -1281,15 +1401,42 @@ describe.skipIf(noTestDatabase)(
         ).toEqual([kept.id]);
       });
 
-      it("keeps its messages, and a lookup by identity finds it", async () => {
-        const gone = await addChat(device, "gone@lid", 1);
-        await add(gone, "oi", 1);
+      it("keeps its messages, and no lookup finds it but the events'", async () => {
+        const gone = await addPerson(device, "gone@lid", {
+          phone: "5511988887777",
+          minute: 1,
+        });
+        const message = await add(gone, "oi", 1);
 
         await sut.deleteChat(device.accountId, gone.id, NOW);
 
         expect(
           await sut.findChat(device.accountId, device.deviceId, "gone@lid"),
-        ).not.toBeNull();
+        ).toBeNull();
+        // Its messages are gone for the user (media, reactions, deletes by
+        // id), and only the webhooks still read them.
+        expect(
+          await sut.findMessage(device.accountId, device.deviceId, message.id),
+        ).toBeNull();
+        expect(
+          await sut.findMessagesForRelay(device.accountId, device.deviceId, [
+            message.id,
+          ]),
+        ).toHaveLength(1);
+        expect(
+          await sut.findChatById(device.accountId, device.deviceId, gone.id),
+        ).toBeNull();
+        expect(
+          await sut.findChatByPhone(
+            device.accountId,
+            device.deviceId,
+            "5511988887777",
+          ),
+        ).toBeNull();
+        // The webhooks of what happened before still say whose it was.
+        expect(
+          await sut.findChatsById(device.accountId, device.deviceId, [gone.id]),
+        ).toHaveLength(1);
         expect(
           await prisma.message.count({ where: { chat_id: gone.id } }),
         ).toBe(1);
@@ -1310,33 +1457,33 @@ describe.skipIf(noTestDatabase)(
         expect((await chatRow(theirs)).deleted_at).toBeNull();
       });
 
+      // Deleting is final (the user's decision, Etapa 4b): the writers drop
+      // what comes for it, and the database refuses a message written to it
+      // anyway (`message_live_chat`: a delete that won the race).
       it.each(["INBOUND", "OUTBOUND"] as const)(
-        "comes back, with its history, on a new %s message",
+        "never comes back: a %s message written to it is refused",
         async (type) => {
           const chat = await addChat(device, "back@lid", 1);
           await add(chat, "old", 1);
           await sut.deleteChat(device.accountId, chat.id, NOW);
 
-          await add(
-            chat,
-            "new",
-            5,
-            type === "OUTBOUND"
-              ? { type, status: "SERVER_ACK", source: "phone" }
-              : {},
-          );
+          await expect(
+            add(
+              chat,
+              "new",
+              5,
+              type === "OUTBOUND"
+                ? { type, status: "SERVER_ACK", source: "phone" }
+                : {},
+            ),
+          ).rejects.toThrow(/message for a deleted chat/);
 
-          expect((await chatRow(chat)).deleted_at).toBeNull();
-          const [preview] = await previews([device.deviceId]);
-          expect(preview?.id).toBe(chat.id);
-          expect(preview?.lastMessage?.content?.text).toBe("new");
-          expect(
-            await prisma.message.count({ where: { chat_id: chat.id } }),
-          ).toBe(2);
+          expect((await chatRow(chat)).deleted_at).toEqual(NOW);
+          expect(await previews([device.deviceId])).toEqual([]);
         },
       );
 
-      it("reads its inbound messages and ends the wait, so it comes back with no old badge", async () => {
+      it("reads its inbound messages and ends the wait", async () => {
         const chat = await addChat(device, "back@lid", 1);
         await add(chat, "oi", 1);
         await add(chat, "alguém?", 2);
@@ -1356,13 +1503,6 @@ describe.skipIf(noTestDatabase)(
             where: { chat_id: chat.id, read_at: NOW },
           }),
         ).toBe(2);
-
-        await add(chat, "voltei", 5);
-        expect(await chatRow(chat)).toMatchObject({
-          deleted_at: null,
-          unread_count: 1,
-          waiting_since: at(5),
-        });
       });
 
       it("a message newer than the request wins: the chat stays, unread", async () => {
@@ -1381,24 +1521,28 @@ describe.skipIf(noTestDatabase)(
         });
       });
 
-      it("does not come back for a reaction", async () => {
+      it("does not come back for a reaction: it is refused", async () => {
         const chat = await addChat(device, "back@lid", 1);
         await sut.deleteChat(device.accountId, chat.id, NOW);
         // One that the person sent.
-        await add(chat, "", 5, {
-          content_type: "reaction",
-          content: reactionContent("👍"),
-          target_wa_message_id: "x",
-        });
+        await expect(
+          add(chat, "", 5, {
+            content_type: "reaction",
+            content: reactionContent("👍"),
+            target_wa_message_id: "x",
+          }),
+        ).rejects.toThrow(/message for a deleted chat/);
         expect((await chatRow(chat)).deleted_at).toEqual(NOW);
         // Nor for one that we send.
-        await add(chat, "", 6, {
-          type: "OUTBOUND",
-          status: "SERVER_ACK",
-          content_type: "reaction",
-          content: reactionContent("👍"),
-          target_wa_message_id: "x",
-        });
+        await expect(
+          add(chat, "", 6, {
+            type: "OUTBOUND",
+            status: "SERVER_ACK",
+            content_type: "reaction",
+            content: reactionContent("👍"),
+            target_wa_message_id: "x",
+          }),
+        ).rejects.toThrow(/message for a deleted chat/);
         expect((await chatRow(chat)).deleted_at).toEqual(NOW);
       });
     });

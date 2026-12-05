@@ -31,7 +31,7 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 	if len(messages) == 0 {
 		return nil
 	}
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, "", ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT set_config('pingo.history_import', 'on', true)`); err != nil {
 			return err
 		}
@@ -41,14 +41,22 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 				newest = m.SentAt
 			}
 		}
+		// The history of a deleted chat or contact is dropped with the rest.
+		dropped, err := inboundDropped(ctx, tx, deviceID, chat)
+		if err != nil {
+			return err
+		}
+		if dropped {
+			logDropped(deviceID, "")
+			return nil
+		}
 		// fromMe: the chat's last inbound time is the seed's business.
 		stored, err := upsertChatRow(ctx, tx, deviceID, chat, newest, true)
 		if err != nil {
 			return err
 		}
-		// Old messages bring no deleted contact back.
 		if !chat.IsGroup {
-			if stored, err = linkChatContact(ctx, tx, stored, false); err != nil {
+			if stored, err = linkChatContact(ctx, tx, stored); err != nil {
 				return err
 			}
 		}
@@ -61,16 +69,15 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 			if !inserted {
 				continue
 			}
-			// It counts for who waits and who answered, but it is old: it
-			// brings no deleted chat back.
-			if err := trackChat(ctx, tx, stored.ID, messages[i], false); err != nil {
+			// It counts for who waits and who answered.
+			if err := trackChat(ctx, tx, stored.ID, messages[i]); err != nil {
 				return err
 			}
 		}
 		_, err = tx.Exec(ctx, `SELECT live_event($1, 'chat.updated', $2, $3, NULL)`,
 			stored.AccountID, deviceID, stored.ID)
 		return err
-	}))
+	})))
 }
 
 // HistoryProgress records where the import asked for at pairing is: the

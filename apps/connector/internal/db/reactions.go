@@ -72,9 +72,17 @@ func reactionEmoji(content string) string {
 // SaveReaction stores a reaction that came from WhatsApp, received or typed on
 // the phone, in one transaction with its chat and its event. As with a
 // message, WhatsApp gets its ack only after this succeeds, and a redelivery
-// changes nothing.
+// changes nothing. One for a deleted chat or contact is dropped, as a message
+// is (inboundDropped).
 func (d *DB) SaveReaction(ctx context.Context, deviceID string, r Reaction) error {
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, r.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+		dropped, err := inboundDropped(ctx, tx, deviceID, r.Chat)
+		if err != nil || dropped {
+			if dropped {
+				logDropped(deviceID, r.WaID)
+			}
+			return err
+		}
 		// It still moves the chat up, and counts as the person writing, as when
 		// it was a message. The preview only follows the messages of the chat.
 		chat, err := upsertChat(ctx, tx, deviceID, r.Chat, r.At, r.FromMe)
@@ -84,7 +92,7 @@ func (d *DB) SaveReaction(ctx context.Context, deviceID string, r Reaction) erro
 		return tellReactionChange(ctx, tx, deviceID, chat, r, "", func() error {
 			return insertReaction(ctx, tx, deviceID, chat, r)
 		})
-	}))
+	})))
 }
 
 // CompleteReaction records that WhatsApp accepted a reaction of ours: its row,
@@ -152,7 +160,7 @@ func insertReaction(ctx context.Context, tx pgx.Tx, deviceID string, chat stored
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
-	return trackChat(ctx, tx, chat.ID, Message{Type: "reaction", FromMe: r.FromMe, SentAt: r.At}, true)
+	return trackChat(ctx, tx, chat.ID, Message{Type: "reaction", FromMe: r.FromMe, SentAt: r.At})
 }
 
 // shownReaction is the emoji that a message shows from one person: the one of

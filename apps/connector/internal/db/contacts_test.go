@@ -174,9 +174,9 @@ func TestASeedLinksThousandsOfChats(t *testing.T) {
 	}
 }
 
-// Nobody talked: neither the seed nor the history brings back a contact the
-// user deleted. A message does.
-func TestOnlyAMessageBringsBackADeletedContact(t *testing.T) {
+// Deleting is final (contacts, Etapa 4b): neither a message, the seed nor the
+// history brings back a contact the user deleted, on any number.
+func TestNothingBringsBackADeletedContact(t *testing.T) {
 	d, deviceID := testDB(t)
 	other := secondDevice(t, d, deviceID)
 	if err := d.SaveMessage(t.Context(), deviceID, inbound("A1", "111@lid", "5511988887777")); err != nil {
@@ -194,17 +194,24 @@ func TestOnlyAMessageBringsBackADeletedContact(t *testing.T) {
 	if err := d.SaveHistory(t.Context(), other, old.Chat, []Message{old}); err != nil {
 		t.Fatal(err)
 	}
-	if linked := one[string](t, d, `SELECT contact_id FROM chat WHERE device_id = $1`, other); linked != contactID {
-		t.Error("the seeded chat is not the deleted contact's")
+	// By the LID, and by the phone alone.
+	for _, m := range []Message{
+		inbound("B1", "111@lid", "5511988887777"),
+		inbound("B2", "5511988887777@s.whatsapp.net", "5511988887777"),
+	} {
+		for _, device := range []string{deviceID, other} {
+			if err := d.SaveMessage(t.Context(), device, m); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	if n := contactsOf(t, d, deviceID); n != 0 {
-		t.Fatalf("the seed or the history brought the contact back (%d live)", n)
+		t.Errorf("the contact came back, or another took its place (%d live)", n)
 	}
-
-	if err := d.SaveMessage(t.Context(), other, inbound("B1", "111@lid", "5511988887777")); err != nil {
-		t.Fatal(err)
+	if n := one[int](t, d, `SELECT count(*)::int FROM chat WHERE device_id = $1`, other); n != 0 {
+		t.Errorf("%d chats of the deleted contact on the other number", n)
 	}
-	if n := contactsOf(t, d, deviceID); n != 1 {
-		t.Errorf("a message did not bring the contact back (%d live)", n)
+	if n := one[int](t, d, `SELECT count(*)::int FROM message WHERE device_id IN ($1, $2)`, deviceID, other); n != 1 {
+		t.Errorf("%d messages, want only the first", n)
 	}
 }

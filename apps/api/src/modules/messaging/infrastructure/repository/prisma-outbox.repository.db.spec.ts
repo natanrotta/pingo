@@ -325,7 +325,8 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
       });
     });
 
-    it("brings back a deleted chat and moves it up", async () => {
+    // Deleting is final (the user's decision, Etapa 4b).
+    it("starts a new chat for the JID of a deleted one, which stays as it was", async () => {
       const old = new Date("2026-01-01T00:00:00.000Z");
       const chat = await prisma.chat.create({
         data: {
@@ -338,14 +339,22 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
         },
       });
 
-      await sut.enqueue(data());
+      const message = await created();
 
+      expect(message.chatId).not.toBe(chat.id);
       const after = await prisma.chat.findUniqueOrThrow({
         where: { id: chat.id },
       });
-      expect(after.deleted_at).toBeNull();
-      expect(after.last_message_at!.getTime()).toBeGreaterThan(old.getTime());
-      expect(after.phone).toBe("5511900000000");
+      expect(after).toMatchObject({
+        deleted_at: old,
+        last_message_at: old,
+        jid: null,
+        phone: null,
+      });
+      expect(await chatOf("ana@lid")).toMatchObject({
+        id: message.chatId,
+        deleted_at: null,
+      });
     });
 
     it("creates the chat of a group too: its message is a row from the send on", async () => {
@@ -469,13 +478,13 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     });
 
     it.each(["reaction", "revoke"] as const)(
-      "a %s neither moves its chat, nor brings it back, nor is its preview",
+      "a %s neither moves its chat nor is its preview",
       async (type) => {
         const old = new Date("2026-01-01T00:00:00.000Z");
         const { chatId } = await created();
         await prisma.chat.update({
           where: { id: chatId },
-          data: { last_message_at: old, deleted_at: old },
+          data: { last_message_at: old },
         });
         const before = await prisma.chat.findUniqueOrThrow({
           where: { id: chatId },
@@ -494,9 +503,22 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
           where: { id: chatId },
         });
         expect(after.last_message_at).toEqual(old);
-        expect(after.deleted_at).toEqual(old);
         expect(after.last_message).toEqual(before.last_message);
         expect(before.last_message).not.toBeNull();
+      },
+    );
+
+    it.each(["reaction", "revoke"] as const)(
+      "a %s in a deleted chat finds no chat",
+      async (type) => {
+        const { chatId } = await created();
+        await prisma.chat.update({
+          where: { id: chatId },
+          data: { deleted_at: new Date() },
+        });
+        await expect(
+          sut.enqueue(carrier(type, "ana@lid")),
+        ).rejects.toMatchObject({ code: "CHAT_NOT_FOUND" });
       },
     );
   });
@@ -548,26 +570,45 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
       ).toEqual(NOW);
     });
 
-    it("brings back a deleted chat", async () => {
-      const chat = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          jid: "ana@lid",
-          last_message_at: NOW,
-          deleted_at: NOW,
-        },
+    it("starts a new chat, of a new contact, for a deleted person", async () => {
+      const id = await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "ana@lid",
+        phone: "5511988887777",
       });
-      expect(
-        await sut.openChat({
-          deviceId: device.deviceId,
-          jid: "ana@lid",
-          phone: null,
-        }),
-      ).toBe(chat.id);
+      const chat = await prisma.chat.findUniqueOrThrow({ where: { id: id! } });
+      await prisma.chat.update({
+        where: { id: chat.id },
+        data: { deleted_at: NOW },
+      });
+      await prisma.contact.update({
+        where: { id: chat.contact_id! },
+        data: { deleted_at: NOW },
+      });
+
+      const again = await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "ana@lid",
+        phone: "5511988887777",
+      });
+
+      expect(again).not.toBe(chat.id);
+      const started = await prisma.chat.findUniqueOrThrow({
+        where: { id: again! },
+      });
+      expect(started.contact_id).not.toBe(chat.contact_id);
       expect(
         await prisma.chat.findUniqueOrThrow({ where: { id: chat.id } }),
-      ).toMatchObject({ deleted_at: null, last_message_at: NOW });
+      ).toMatchObject({ deleted_at: NOW, contact_id: chat.contact_id });
+      expect(
+        await prisma.contact_merge.count({
+          where: {
+            kind: "HANDOVER",
+            from_contact_id: chat.contact_id!,
+            into_contact_id: started.contact_id!,
+          },
+        }),
+      ).toBe(1);
     });
 
     it("is null for a device that is not a QR code one", async () => {

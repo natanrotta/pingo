@@ -18,6 +18,7 @@ describe("Chat", () => {
       phone: null,
       name: "Ana",
       username: null,
+      contactId: null,
       isGroup: false,
       lastMessageAt: "2025-01-01T00:00:00.000Z",
       lastInboundAt: null,
@@ -41,5 +42,13 @@ describe("Chat", () => {
       unreadCount: 2,
       windowClosesAt: "2025-01-02T00:00:00.000Z",
     });
+  });
+
+  it("names the person's contact, which a group has not", () => {
+    expect(makeChat({ contactId: "contact-1" }).toJSON().contactId).toBe(
+      "contact-1",
+    );
+    expect(makeChat({ contactId: "contact-1" }).contactId).toBe("contact-1");
+    expect(makeChat({ jid: "1@g.us" }).contactId).toBeNull();
   });
 });

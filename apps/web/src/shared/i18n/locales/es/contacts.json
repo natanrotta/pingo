@@ -69,7 +69,7 @@
     },
     "deleteTitle_one": "¿Eliminar {{count}} contacto?",
     "deleteTitle_other": "¿Eliminar {{count}} contactos?",
-    "deleteDescription": "Salen de la lista de contactos. Sus conversaciones siguen en la bandeja."
+    "deleteDescription": "Eliminar es definitivo: sus conversaciones también se eliminan, y los mensajes nuevos de estas personas se descartan. Solo una conversación que inicies crea un contacto nuevo."
   },
   "form": {
     "newTitle": "Nuevo contacto",
@@ -105,7 +105,7 @@
   },
   "delete": {
     "title": "¿Eliminar a {{name}}?",
-    "description": "El contacto sale de la lista de contactos. Sus conversaciones siguen en la bandeja."
+    "description": "Eliminar es definitivo: sus conversaciones también se eliminan, y los mensajes nuevos de esta persona se descartan. Solo una conversación que inicies crea un contacto nuevo."
   },
   "tags": {
     "open": "Etiquetas",
@@ -160,5 +160,10 @@
     "title": "No se pudieron cargar los contactos",
     "description": "Verifica la conexión e inténtalo de nuevo.",
     "retry": "Intentar de nuevo"
+  },
+  "chat": {
+    "open": "Ver contacto",
+    "openNamed": "Ver el contacto {{name}}",
+    "tags": "Etiquetas del contacto"
   }
 }

@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import type { DeviceType, MediaStatus } from "@pingo/shared-types";
+import { CHAT_PERSON, personOf } from "@core/database/chat-person";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { Prisma } from "@generated/prisma/client";
@@ -78,12 +79,19 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
 
   findAvatar(accountId: string, chatId: string): Promise<StoredAvatar | null> {
     return run(async () => {
+      // Nothing of a deleted chat, or of a deleted contact, is shown again.
       const chat = await prisma.chat.findFirst({
-        where: { id: chatId, account_id: accountId },
-        select: { avatar_key: true, avatar_checked_at: true },
+        where: {
+          id: chatId,
+          account_id: accountId,
+          deleted_at: null,
+          OR: [{ contact_id: null }, { contact: { deleted_at: null } }],
+        },
+        select: CHAT_PERSON,
       });
-      return chat?.avatar_key && chat.avatar_checked_at
-        ? { storageKey: chat.avatar_key, checkedAt: chat.avatar_checked_at }
+      const person = chat && personOf(chat);
+      return person?.avatarKey && person.avatarCheckedAt
+        ? { storageKey: person.avatarKey, checkedAt: person.avatarCheckedAt }
         : null;
     });
   }
@@ -208,19 +216,52 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
   ): Promise<string[]> {
     if (types.length === 0) return Promise.resolve([]);
     return run(async () => {
-      // Never waits for a chat in use: the connector locks it to save a message.
-      const rows = await prisma.$queryRaw<{ id: string }[]>`
+      // Never waits for a row in use: the connector locks a chat to save a
+      // message, and a link locks the contacts. A group's photo is the
+      // chat's.
+      const groups = await prisma.$queryRaw<{ id: string }[]>`
         UPDATE chat SET avatar_checked_at = ${now}
         WHERE id IN (
           SELECT id FROM chat
-          WHERE type::text = ANY(${types}::text[])
+          WHERE is_group AND type::text = ANY(${types}::text[])
             AND deleted_at IS NULL
             AND (avatar_checked_at IS NULL OR avatar_checked_at < ${before})
           ORDER BY avatar_checked_at NULLS FIRST
           LIMIT ${limit}
           FOR UPDATE SKIP LOCKED)
         RETURNING id`;
-      return rows.map((row) => row.id);
+      const left = limit - groups.length;
+      if (left <= 0) return groups.map((row) => row.id);
+      // A person's is the contact's, asked through its newest live chat of
+      // these channels: one photo per person, whatever chats it has. The
+      // contacts due come first, from their index (`contact_avatar_due_idx`),
+      // and only then their chat. One with no such chat is marked too, and
+      // asked again in a week, or as soon as a chat is linked to it
+      // (`resolve_chat_contact` clears its check).
+      const people = await prisma.$queryRaw<{ chat_id: string }[]>`
+        WITH picked AS (
+          SELECT ct.id FROM contact ct
+          WHERE ct.deleted_at IS NULL
+            AND (ct.avatar_checked_at IS NULL OR ct.avatar_checked_at < ${before})
+          ORDER BY ct.avatar_checked_at ASC NULLS FIRST, ct.id
+          LIMIT ${left}
+          FOR UPDATE SKIP LOCKED
+        ), marked AS (
+          UPDATE contact SET avatar_checked_at = ${now}
+          FROM picked WHERE contact.id = picked.id
+          RETURNING contact.id
+        )
+        SELECT newest.id AS chat_id FROM marked
+        CROSS JOIN LATERAL (
+          SELECT c.id FROM chat c
+          WHERE c.contact_id = marked.id AND c.deleted_at IS NULL
+            AND c.type::text = ANY(${types}::text[])
+          ORDER BY c.last_message_at DESC NULLS LAST, c.id
+          LIMIT 1) AS newest`;
+      return [
+        ...groups.map((row) => row.id),
+        ...people.map((row) => row.chat_id),
+      ];
     });
   }
 
@@ -230,30 +271,21 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
     return run(async () => {
       const chat = await prisma.chat.findUnique({
         where: { id: chatId },
-        select: {
-          account_id: true,
-          device_id: true,
-          type: true,
-          is_group: true,
-          jid: true,
-          phone: true,
-          igsid: true,
-          username: true,
-        },
+        select: { account_id: true, jid: true, ...CHAT_PERSON },
       });
-      return chat
-        ? {
-            accountId: chat.account_id,
-            deviceId: chat.device_id,
-            deviceType: chat.type,
-            chatId,
-            isGroup: chat.is_group,
-            jid: chat.jid,
-            phone: chat.phone,
-            igsid: chat.igsid,
-            username: chat.username,
-          }
-        : null;
+      if (!chat) return null;
+      const person = personOf(chat);
+      return {
+        accountId: chat.account_id,
+        deviceId: chat.device_id,
+        deviceType: chat.type,
+        chatId,
+        isGroup: chat.is_group,
+        jid: chat.jid,
+        phone: person.phone,
+        igsid: person.igsid,
+        username: person.username,
+      };
     });
   }
 
@@ -263,12 +295,33 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
     now: Date,
   ): Promise<{ saved: boolean; replaced: string | null }> {
     return run(async () => {
+      // On the group's chat, or on the person's contact: one owner per key.
       const [row] = await prisma.$queryRaw<{ replaced: string | null }[]>`
-        UPDATE chat c
-        SET avatar_key = ${storageKey}, avatar_checked_at = ${now}
-        FROM (SELECT id, avatar_key FROM chat WHERE id = ${chatId} FOR UPDATE) old
-        WHERE c.id = old.id
-        RETURNING old.avatar_key AS replaced`;
+        WITH target AS (
+          -- Held, so its contact cannot change meanwhile (a merge).
+          SELECT id, is_group, contact_id FROM chat WHERE id = ${chatId}
+          FOR SHARE
+        ), old_group AS (
+          SELECT c.id, c.avatar_key FROM chat c JOIN target t ON t.id = c.id
+          WHERE t.is_group
+          FOR UPDATE OF c
+        ), old_person AS (
+          SELECT ct.id, ct.avatar_key FROM contact ct
+          JOIN target t ON t.contact_id = ct.id
+          WHERE NOT t.is_group
+          FOR UPDATE OF ct
+        ), saved_group AS (
+          UPDATE chat c SET avatar_key = ${storageKey}, avatar_checked_at = ${now}
+          FROM old_group old WHERE c.id = old.id
+          RETURNING old.avatar_key AS replaced
+        ), saved_person AS (
+          UPDATE contact ct SET avatar_key = ${storageKey}, avatar_checked_at = ${now}
+          FROM old_person old WHERE ct.id = old.id
+          RETURNING old.avatar_key AS replaced
+        )
+        SELECT replaced FROM saved_group
+        UNION ALL
+        SELECT replaced FROM saved_person`;
       if (!row) return { saved: false, replaced: null };
       return {
         saved: true,

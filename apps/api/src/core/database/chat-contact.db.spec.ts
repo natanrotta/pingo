@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { noTestDatabase } from "@test/database";
-import { linkChatContact } from "./chat-contact";
+import {
+  isDeletedChatRefusal,
+  isInboundDropped,
+  linkChatContact,
+} from "./chat-contact";
+import { sqlStateOf } from "./prisma/prisma-error-mapper";
 import { inTransaction } from "./transaction";
 
 type ChatData = {
@@ -101,12 +106,12 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
   /** The chat that stays, as the writers go on with it. */
   const keep = (
     chatId: string,
-    options: { previousBsuid?: string | null; revive?: boolean } = {},
+    options: { previousBsuid?: string | null } = {},
   ) => inTransaction((tx) => linkChatContact(tx, chatId, options));
   /** The contact of the chat that stays. */
   const link = async (
     chatId: string,
-    options: { previousBsuid?: string | null; revive?: boolean } = {},
+    options: { previousBsuid?: string | null } = {},
   ) =>
     (
       await prisma.chat.findUniqueOrThrow({
@@ -523,17 +528,49 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(chats.map((c) => c.id)).toEqual([direct]);
   });
 
-  it("brings back a deleted contact, and leaves a group alone", async () => {
+  // Deleting is final (the user's decision, Etapa 4b): a conversation started
+  // again gets a new contact, which takes the deleted one's identities.
+  it("hands a deleted contact's identities to a new one, and leaves a group alone", async () => {
     const device = await whatsapp();
-    const chat = await chatOf(device, { jid: "111@lid" });
+    const chat = await chatOf(device, { jid: "111@lid", phone: PHONE });
     const contactId = (await link(chat))!;
     await prisma.contact.update({
       where: { id: contactId },
       data: { deleted_at: new Date() },
     });
 
-    expect(await link(chat)).toBe(contactId);
-    expect((await live()).map((c) => c.id)).toEqual([contactId]);
+    const again = await chatOf(await whatsapp(), {
+      jid: "111@lid",
+      phone: PHONE,
+    });
+    const created = (await link(again))!;
+
+    expect(created).not.toBe(contactId);
+    expect((await live()).map((c) => c.id)).toEqual([created]);
+    expect(await identities(created)).toEqual([
+      "WHATSAPP_WEB:LID::111",
+      `WHATSAPP_WEB:PHONE::${PHONE}`,
+    ]);
+    expect(await identities(contactId)).toEqual([]);
+    // The deleted one gave its phone up too.
+    const [gone, taken] = await Promise.all([
+      prisma.contact.findUniqueOrThrow({ where: { id: contactId } }),
+      prisma.contact.findUniqueOrThrow({ where: { id: created } }),
+    ]);
+    expect(gone.phone_id).toBeNull();
+    expect(taken.phone_id).not.toBeNull();
+    expect(
+      await prisma.contact_merge.findMany({
+        where: { account_id: accountId },
+        select: { kind: true, from_contact_id: true, into_contact_id: true },
+      }),
+    ).toEqual([
+      {
+        kind: "HANDOVER",
+        from_contact_id: contactId,
+        into_contact_id: created,
+      },
+    ]);
 
     const group = await chatOf(device, { jid: "1203@g.us", is_group: true });
     expect(await link(group)).toBeNull();
@@ -603,41 +640,43 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
     expect(await live()).toHaveLength(1);
   });
 
-  it("brings back a deleted contact without the e-mail a live one took meanwhile", async () => {
-    const chat = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const contactId = (await link(chat))!;
+  it("never merges a deleted contact into a live one", async () => {
+    const device = await whatsapp();
+    const byLid = await chatOf(device, { jid: "111@lid" });
+    const deleted = (await link(byLid))!;
     await prisma.contact.update({
-      where: { id: contactId },
-      data: { deleted_at: new Date(), email: "ana@x.com" },
-    });
-    await prisma.contact.create({
-      data: {
-        account_id: accountId,
-        name: "Outra Ana",
-        name_source: "USER",
-        source: "MANUAL",
-        email: "ana@x.com",
-      },
-    });
-
-    expect(await link(chat)).toBe(contactId);
-
-    const back = await prisma.contact.findUniqueOrThrow({
-      where: { id: contactId },
-    });
-    expect(back).toMatchObject({ deleted_at: null, email: null });
-  });
-
-  it("leaves a deleted contact deleted when nobody talked (revive off)", async () => {
-    const chat = await chatOf(await whatsapp(), { jid: "111@lid" });
-    const contactId = (await link(chat))!;
-    await prisma.contact.update({
-      where: { id: contactId },
+      where: { id: deleted },
       data: { deleted_at: new Date() },
     });
+    await prisma.chat.update({
+      where: { id: byLid },
+      data: { deleted_at: new Date() },
+    });
+    const byPhone = await chatOf(device, {
+      jid: `${PHONE}@s.whatsapp.net`,
+      phone: PHONE,
+    });
+    const live = (await link(byPhone))!;
 
-    expect(await link(chat, { revive: false })).toBe(contactId);
-    expect(await live()).toEqual([]);
+    await expect(
+      prisma.$executeRaw`SELECT merge_contacts(${deleted}, ${live}, NULL)`,
+    ).rejects.toThrow();
+    await expect(
+      prisma.$executeRaw`SELECT merge_contacts(${live}, ${deleted}, NULL)`,
+    ).rejects.toThrow();
+  });
+
+  it("links nothing for a deleted chat", async () => {
+    const chat = await chatOf(await whatsapp(), { jid: "111@lid" });
+    const contactId = (await link(chat))!;
+    await prisma.chat.update({
+      where: { id: chat },
+      data: { deleted_at: new Date(), phone: PHONE },
+    });
+
+    expect(await keep(chat)).toBe(chat);
+    expect(await contactOf(chat)).toBe(contactId);
+    expect(await identities(contactId)).toEqual(["WHATSAPP_WEB:LID::111"]);
   });
 
   it("caps the channel's name at 120 characters, with no control characters", async () => {
@@ -739,5 +778,90 @@ describe.skipIf(noTestDatabase)("resolve_chat_contact (Postgres)", () => {
       email_dropped: true,
     });
     expect(JSON.stringify(audit)).not.toContain("ana.paula");
+  });
+
+  // Inbound and resolve read one rule (person_live_contacts): a weak holder
+  // with another strong identifier of the channel is not this person.
+  it("drops what a deleted person sends with a phone that moved on, and hands nothing over", async () => {
+    const chat = await chatOf(await whatsapp(), {
+      jid: "111@lid",
+      phone: PHONE,
+    });
+    const deleted = (await link(chat))!;
+    const other = (await link(
+      await chatOf(await whatsapp(), { jid: "222@lid" }),
+    ))!;
+    // The phone row went to the other contact; the deleted one keeps its PHONE identity.
+    const { phone_id } = await prisma.contact.findUniqueOrThrow({
+      where: { id: deleted },
+    });
+    await prisma.contact.update({
+      where: { id: deleted },
+      data: { phone_id: null, deleted_at: new Date() },
+    });
+    await prisma.contact.update({ where: { id: other }, data: { phone_id } });
+    await prisma.chat.update({
+      where: { id: chat },
+      data: { deleted_at: new Date() },
+    });
+
+    const device = await whatsapp();
+    const dropped = await inTransaction((tx) =>
+      isInboundDropped(tx, device, {
+        jid: "111@lid",
+        lid: "111",
+        phone: PHONE,
+      }),
+    );
+
+    expect(dropped).toBe(true);
+    expect(
+      await prisma.contact_merge.count({ where: { account_id: accountId } }),
+    ).toBe(0);
+    expect(await identities(deleted)).toEqual([
+      "WHATSAPP_WEB:LID::111",
+      `WHATSAPP_WEB:PHONE::${PHONE}`,
+    ]);
+    expect(await identities(other)).toEqual(["WHATSAPP_WEB:LID::222"]);
+  });
+
+  it("refuses a message for a deleted chat with SQLSTATE PD001", async () => {
+    const device = await whatsapp();
+    const chat = await chatOf(device, { jid: "111@lid" });
+    await prisma.chat.update({
+      where: { id: chat },
+      data: { deleted_at: new Date() },
+    });
+
+    const error = await prisma.message
+      .create({
+        data: {
+          account_id: accountId,
+          device_id: device,
+          chat_id: chat,
+          type: "INBOUND",
+          content_type: "text",
+          content: "oi",
+          occurred_at: new Date(),
+        },
+      })
+      .then(
+        () => null,
+        (cause: unknown) => cause,
+      );
+
+    expect(error).not.toBeNull();
+    expect(sqlStateOf(error)).toBe("PD001");
+    expect(isDeletedChatRefusal(error)).toBe(true);
+    // Read by the code, not by the text.
+    expect(
+      isDeletedChatRefusal(
+        Object.assign(new Error("other words"), {
+          name: "DriverAdapterError",
+          cause: { originalCode: "PD001" },
+        }),
+      ),
+    ).toBe(true);
+    expect(isDeletedChatRefusal(new Error("duplicate key"))).toBe(false);
   });
 });

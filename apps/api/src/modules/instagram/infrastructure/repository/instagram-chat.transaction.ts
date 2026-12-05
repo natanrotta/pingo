@@ -12,6 +12,10 @@ import type { InstagramTarget } from "@modules/instagram/domain/repository/insta
 type Tx = Prisma.TransactionClient;
 
 /*
+ * Deleting is final: what a person sends to a deleted chat or contact is
+ * dropped before any of these runs (`isInboundDropped`), so they find, merge
+ * and create live chats only.
+ *
  * Every transaction that changes an Instagram chat, its messages or its place in
  * the queue locks, in this order: the username (`lockUsername`), the chat, the
  * contact (`linkChatContact`), the rows of the queue, the messages, and the
@@ -38,7 +42,7 @@ export async function resolveChat(
   return { id, needsProfile: row!.needs_profile };
 }
 
-/** The chat of a person, locked; null when there is none. */
+/** The live chat of a person, locked; null when there is none. */
 export async function lockPersonChat(
   tx: Tx,
   deviceId: string,
@@ -46,11 +50,12 @@ export async function lockPersonChat(
 ): Promise<string | null> {
   const [row] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM chat
-    WHERE device_id = ${deviceId} AND igsid = ${igsid}
+    WHERE device_id = ${deviceId} AND igsid = ${igsid} AND deleted_at IS NULL
     FOR UPDATE`;
   return row?.id ?? null;
 }
 
+/** Locks a live chat to send to; false when it is gone or deleted. */
 export async function lockChat(
   tx: Tx,
   deviceId: string,
@@ -59,11 +64,13 @@ export async function lockChat(
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM chat
     WHERE id = ${chatId} AND device_id = ${deviceId} AND type = 'INSTAGRAM'
+      AND deleted_at IS NULL
     FOR UPDATE`;
   return rows.length > 0;
 }
 
-/** Locks the chat of a message and returns it. Null when the message is gone. */
+/** Locks the chat of a message and returns it. Null when the message is gone,
+ *  or its chat was deleted. */
 export async function lockChatOf(
   tx: Tx,
   deviceId: string,
@@ -81,7 +88,9 @@ export async function lockChatOf(
  * none. A merge (a username chat joining a chat of direct messages) can move
  * what `find` looks at while this waits for the old chat, which is then gone:
  * it looks again, so the move is not taken for "gone". With the chat locked no
- * merge can move it any more, and a second look that agrees is final.
+ * merge can move it any more, and a second look that agrees is final. A
+ * deleted chat is none: what would be written to it (a send's result, an
+ * answer) is not, as a delete is final.
  */
 export async function lockFoundChat(
   tx: Tx,
@@ -91,9 +100,10 @@ export async function lockFoundChat(
   for (let attempt = 0; attempt < 3; attempt++) {
     const chatId = await find();
     if (chatId === null) return null;
+    // A deleted chat is gone for this too (its row stays).
     const rows = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM chat
-      WHERE id = ${chatId} AND device_id = ${deviceId}
+      WHERE id = ${chatId} AND device_id = ${deviceId} AND deleted_at IS NULL
       FOR UPDATE`;
     if (rows.length > 0 && (await find()) === chatId) return chatId;
   }
@@ -211,7 +221,7 @@ export async function resolveUsernameChat(
   const [found] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM chat
     WHERE device_id = ${deviceId} AND type = 'INSTAGRAM'
-      AND lower(username) = lower(${username})
+      AND lower(username) = lower(${username}) AND deleted_at IS NULL
     ORDER BY (igsid IS NULL), last_message_at DESC NULLS LAST, id
     LIMIT 1
     FOR UPDATE`;
@@ -240,7 +250,8 @@ export async function adoptUsernameChat(
     SELECT id, igsid FROM chat
     WHERE device_id = ${deviceId} AND type = 'INSTAGRAM'
       AND (id = ${chatId}
-        OR (igsid IS NULL AND lower(username) = lower(${username})))
+        OR (igsid IS NULL AND lower(username) = lower(${username})
+          AND deleted_at IS NULL))
     ORDER BY id
     FOR UPDATE`;
   const into = rows.find((row) => row.id === chatId);
@@ -267,9 +278,7 @@ async function mergeChat(tx: Tx, from: string, into: string): Promise<void> {
       username = COALESCE(c.username, old.username),
       last_message_at = GREATEST(c.last_message_at, old.last_message_at),
       last_inbound_at = GREATEST(c.last_inbound_at, old.last_inbound_at),
-      close_window_at = GREATEST(c.close_window_at, old.close_window_at),
-      -- A live chat that merges in keeps the one that stays live.
-      deleted_at = CASE WHEN old.deleted_at IS NULL THEN NULL ELSE c.deleted_at END
+      close_window_at = GREATEST(c.close_window_at, old.close_window_at)
     FROM chat old
     WHERE c.id = ${into} AND old.id = ${from}`;
   await mergeChatActivity(tx, from, into);

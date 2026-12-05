@@ -2,6 +2,7 @@
   "title": "Inbox",
   "searchPlaceholder": "Search",
   "searchLabel": "Search conversations",
+  "searchTooShort": "Type at least {{count}} characters to search for people",
   "list": "Conversations",
   "tabs": {
     "label": "Show",
@@ -225,7 +226,7 @@
   "deleteChat": {
     "action": "Delete chat",
     "title": "Delete this chat?",
-    "description": "It leaves the list, the search and the filters in Pingo only; the person is not told. Its messages and contact are kept, and a new message brings the chat back with its history.",
+    "description": "Deleting is final, and in Pingo only; the person is not told. Their new messages are discarded, and only a conversation you start brings them back, as a new chat.",
     "confirm": "Delete chat",
     "done": "Chat deleted"
   }

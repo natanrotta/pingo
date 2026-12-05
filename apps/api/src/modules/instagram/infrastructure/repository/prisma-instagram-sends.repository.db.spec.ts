@@ -6,6 +6,7 @@ import type { BeginInstagramSend } from "@modules/instagram/domain/repository/in
 import {
   eventTypes,
   instagramMessage,
+  kept,
   seedInstagram,
 } from "@modules/instagram/test/instagram.seed";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -24,7 +25,7 @@ describe.skipIf(noTestDatabase)("PrismaInstagramSendsRepository", () => {
 
   beforeEach(async () => {
     target = await seedInstagram();
-    chatId = (await inbox.saveMessage(target, instagramMessage())).chatId;
+    chatId = kept(await inbox.saveMessage(target, instagramMessage())).chatId;
   });
   afterEach(() => target.remove());
 
@@ -129,8 +130,8 @@ describe.skipIf(noTestDatabase)("PrismaInstagramSendsRepository", () => {
   it("refuses a chat that is not of this device, and saves nothing", async () => {
     const other = await seedInstagram();
     try {
-      const theirs = (
-        await inbox.saveMessage(other, instagramMessage({ mid: "m9" }))
+      const theirs = kept(
+        await inbox.saveMessage(other, instagramMessage({ mid: "m9" })),
       ).chatId;
       for (const id of [theirs, randomUUID()]) {
         await expect(begin({ chatId: id })).rejects.toMatchObject({

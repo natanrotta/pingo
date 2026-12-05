@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
+import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import type { BeginOfficialSend } from "@modules/whatsapp-official/domain/repository/official-sends-repository.interface";
 import type { OfficialOutgoing } from "@modules/whatsapp-official/domain/value-object/official-outgoing";
-import { seedOfficial } from "@modules/whatsapp-official/test/official.seed";
+import {
+  identity,
+  inbound,
+  seedOfficial,
+} from "@modules/whatsapp-official/test/official.seed";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase, seedDevice } from "@test/database";
 import { PrismaConversationsRepository } from "@modules/conversations/infrastructure/repository/prisma-conversations.repository";
+import { PrismaOfficialInboxRepository } from "./prisma-official-inbox.repository";
 import { PrismaOfficialSendsRepository } from "./prisma-official-sends.repository";
 
 const at = (time: string): Date => new Date(`2026-01-01T${time}.000Z`);
@@ -101,18 +108,63 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
     });
   });
 
-  it("a send brings back a deleted chat (F5)", async () => {
+  // Deleting is final (the user's decision, Etapa 4b).
+  it("a send to the number of a deleted chat starts a new one; by its id, it is gone", async () => {
     const { message } = await begin();
     await prisma.chat.update({
       where: { id: message.chatId },
       data: { deleted_at: NOW },
     });
     const next = await begin({ now: at("12:05:00") });
-    expect(next.message.chatId).toBe(message.chatId);
+    expect(next.message.chatId).not.toBe(message.chatId);
+    expect(next.to).toEqual({ phone: "5511", bsuid: null });
+    expect(await chatOf(message.chatId)).toMatchObject({ deleted_at: NOW });
     expect(
-      (await prisma.chat.findUniqueOrThrow({ where: { id: message.chatId } }))
-        .deleted_at,
-    ).toBeNull();
+      await prisma.message.count({ where: { chat_id: message.chatId } }),
+    ).toBe(1);
+    await expect(
+      begin({ to: { chatId: message.chatId } }),
+    ).rejects.toMatchObject({ code: ErrorCodes.CHAT_NOT_FOUND });
+  });
+
+  it("a start to a deleted contact's number makes a new contact, where its answer lands", async () => {
+    const { message } = await begin({ to: { phone: "5511988887777" } });
+    const old = await chatOf(message.chatId);
+    await prisma.contact.update({
+      where: { id: old.contact_id! },
+      data: { deleted_at: NOW },
+    });
+    await prisma.chat.update({
+      where: { id: old.id },
+      data: { deleted_at: NOW },
+    });
+    const inbox = new PrismaOfficialInboxRepository();
+    // Before the start, what the person sends is dropped.
+    await inbox.saveInbound(device, inbound(identity(null, "5511988887777")));
+    expect(await prisma.message.count({ where: { chat_id: old.id } })).toBe(1);
+
+    const chatId = await sut.openChat({
+      accountId: device.accountId,
+      deviceId: device.deviceId,
+      phone: "5511988887777",
+    });
+    const started = await chatOf(chatId);
+    expect(started.id).not.toBe(old.id);
+    expect(started.contact_id).not.toBe(old.contact_id);
+    expect(
+      await prisma.contact.findUniqueOrThrow({
+        where: { id: old.contact_id! },
+      }),
+    ).toMatchObject({ deleted_at: NOW, phone_id: null });
+
+    await inbox.saveInbound(
+      device,
+      inbound(identity("BR.1", "5511988887777"), {
+        occurredAt: at("13:00:00"),
+      }),
+    );
+    expect(await prisma.message.count({ where: { chat_id: chatId } })).toBe(1);
+    expect(await prisma.message.count({ where: { chat_id: old.id } })).toBe(1);
   });
 
   describe("openChat (Nova conversa)", () => {
@@ -138,27 +190,36 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
       });
     });
 
-    it("finds the chat a send uses, keeps its place, and brings it back if deleted", async () => {
+    it("finds the chat a send uses and keeps its place; a deleted one stays deleted", async () => {
       const { message } = await begin({ to: { phone: "5511988887777" } });
+      expect(await open("5511988887777")).toBe(message.chatId);
+      expect(await chatOf(message.chatId)).toMatchObject({
+        last_message_at: NOW,
+      });
+
       await prisma.chat.update({
         where: { id: message.chatId },
         data: { deleted_at: NOW },
       });
-
-      expect(await open("5511988887777")).toBe(message.chatId);
-      expect(
-        await prisma.chat.findUniqueOrThrow({ where: { id: message.chatId } }),
-      ).toMatchObject({ deleted_at: null, last_message_at: NOW });
+      const started = await open("5511988887777");
+      expect(started).not.toBe(message.chatId);
+      expect(await chatOf(message.chatId)).toMatchObject({ deleted_at: NOW });
+      expect(await chatOf(started)).toMatchObject({
+        deleted_at: null,
+        last_message_at: null,
+      });
     });
   });
 
   it("tells who the chat belongs to, to the request that sends it", async () => {
     const first = await begin({ to: { phone: "5511" } });
     expect(first.to).toEqual({ phone: "5511", bsuid: null });
+    // Meta told the BSUID: the writer links it to the contact.
     await prisma.chat.update({
       where: { id: first.message.chatId },
       data: { bsuid: "BR.1" },
     });
+    await inTransaction((tx) => linkChatContact(tx, first.message.chatId));
     const next = await begin({ to: { chatId: first.message.chatId } });
     expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
   });

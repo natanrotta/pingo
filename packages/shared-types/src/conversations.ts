@@ -194,6 +194,9 @@ export interface ChatDTO {
   name: string | null;
   /** Instagram's `@username`, when Meta told it. */
   username: string | null;
+  /** The person's contact, where the name and the photo come from. `null` for
+   *  a group, and for a person not linked to one yet. */
+  contactId: string | null;
   isGroup: boolean;
   lastMessageAt: string | null;
   /** `null` when the person never wrote: messaging them is a first contact. */

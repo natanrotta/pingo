@@ -195,8 +195,9 @@ export interface IChannel {
    *  is saved, in the background. An error is logged and never tried again; it
    *  never changes the read. A channel without it sends no receipt. */
   sendReadReceipt?(target: ReadReceiptTarget): Promise<void>;
-  /** "Nova conversa": the chat of a number, found or created (with its
-   *  contact), and brought back if it was deleted. A chat that had no message
+  /** "Nova conversa": the live chat of a number, found or created (with its
+   *  contact); a deleted one stays deleted, and this is a new chat (of a new
+   *  contact when the person's was deleted). A chat that had no message
    *  gets its place in the inbox now. Only a channel where a number starts a
    *  conversation has it (WhatsApp, QR code or official). */
   startChat?(input: StartChatInput): Promise<{ chatId: string }>;

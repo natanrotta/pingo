@@ -4,6 +4,11 @@ import type { StoredMessageType } from "@pingo/shared-types";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
 import {
+  isDeletedChatRefusal,
+  releaseDeletedChats,
+} from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
+import {
   reactionContent,
   tellReactionChange,
 } from "@core/database/save-message-reaction";
@@ -188,13 +193,20 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
           waMessageId: null,
           occurredAt: now,
         });
-        return tx.chat.findUniqueOrThrow({
-          where: { id: chatId },
-          select: { phone: true, bsuid: true },
-        });
+        // Who it goes to: the contact's identities of the chat.
+        const person = await findChatPerson(tx, chatId);
+        return { phone: person?.phone ?? null, bsuid: person?.bsuid ?? null };
       });
     } catch (error) {
       if (error instanceof NotFoundError) throw error;
+      // The chat was deleted while the send was being stored.
+      if (isDeletedChatRefusal(error)) {
+        throw new NotFoundError(
+          "Chat not found",
+          undefined,
+          ErrorCodes.CHAT_NOT_FOUND,
+        );
+      }
       if (!isKeyInUse(error)) throw mapPrismaError(error);
     }
     const message = await this.findByIdempotencyKey(deviceId, idempotencyKey);
@@ -332,16 +344,17 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
   }): Promise<string> {
     try {
       return await inTransaction(async (tx) => {
+        // A user starts it: a deleted chat of the number gives it up, and
+        // this is a new one (deleting is final).
+        await releaseDeletedChats(tx, deviceId, { phone });
+        // Nothing was said: it keeps its place, and one with no message has
+        // none (the inbox lists it at its first message).
         const chatId = await resolveChat(
           tx,
           { accountId, deviceId },
           { phone, bsuid: null },
         );
-        // Nothing was said: it keeps its place, and one with no message has
-        // none (the inbox lists it at its first message).
-        await tx.$executeRaw`
-          UPDATE chat SET deleted_at = NULL WHERE id = ${chatId}`;
-        // A new chat: `chat_live` only hears an update (one that came back).
+        // A new chat: `chat_live` only hears an update.
         await tx.$executeRaw`
           SELECT live_event(${accountId}, 'chat.updated', ${deviceId}, ${chatId}, NULL)`;
         return chatId;
@@ -357,6 +370,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     { accountId, deviceId, to }: BeginOfficialSend,
   ): Promise<string> {
     if ("phone" in to) {
+      await releaseDeletedChats(tx, deviceId, { phone: to.phone });
       return resolveChat(
         tx,
         { accountId, deviceId },

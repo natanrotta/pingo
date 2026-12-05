@@ -422,7 +422,9 @@ func TestTwoChatsOfOnePersonBecomeOne(t *testing.T) {
 
 // The moved messages are an UPDATE, which brings no chat back: a live chat that
 // merges into a deleted one must leave the one that stays live.
-func TestALiveChatMergedIntoADeletedOneKeepsItLive(t *testing.T) {
+// Deleting is final (contacts, Etapa 4b): the seed neither merges a deleted
+// chat nor writes to it.
+func TestASeedLeavesADeletedChatAsItWas(t *testing.T) {
 	d, deviceID := testDB(t)
 	start := time.Now()
 	for _, m := range []Message{inbound("ON-LID", "99@lid", ""), inbound("ON-PHONE", "5511@s.whatsapp.net", "5511")} {
@@ -432,18 +434,21 @@ func TestALiveChatMergedIntoADeletedOneKeepsItLive(t *testing.T) {
 		}
 	}
 	exec(t, d, `UPDATE chat SET deleted_at = now() WHERE device_id = $1 AND jid = '99@lid'`, deviceID)
+	before := one[time.Time](t, d, `SELECT updated_at FROM chat WHERE device_id = $1 AND jid = '99@lid'`, deviceID)
 
-	// Nothing new comes with the merge: only the move can bring it back.
 	if err := d.SeedChats(t.Context(), deviceID, []KnownChat{{
-		Chat: Chat{JID: "99@lid", Phone: "5511"}, LastMessageAt: start,
+		Chat: Chat{JID: "99@lid", Phone: "5511"}, LastMessageAt: start.Add(time.Hour),
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if n := one[int](t, d, `SELECT count(*) FROM chat WHERE device_id = $1`, deviceID); n != 1 {
-		t.Fatalf("%d chats for one person", n)
+	if n := one[int](t, d, `SELECT count(*)::int FROM chat WHERE device_id = $1`, deviceID); n != 2 {
+		t.Fatalf("%d chats: the deleted one was merged", n)
 	}
-	if one[bool](t, d, `SELECT deleted_at IS NOT NULL FROM chat WHERE device_id = $1`, deviceID) {
-		t.Error("the live conversation was hidden by the merge")
+	if !one[bool](t, d, `SELECT updated_at = $2 AND deleted_at IS NOT NULL FROM chat WHERE device_id = $1 AND jid = '99@lid'`, deviceID, before) {
+		t.Error("the seed wrote to the deleted chat")
+	}
+	if one[bool](t, d, `SELECT deleted_at IS NOT NULL FROM chat WHERE device_id = $1 AND jid = '5511@s.whatsapp.net'`, deviceID) {
+		t.Error("the live conversation was hidden")
 	}
 }
 
@@ -571,44 +576,105 @@ func TestASendKeepsWhoAskedForIt(t *testing.T) {
 // one chat: the connector finds it by its JID, and a new message, received or
 // sent, brings it back with its history (trackChat). The history a sync
 // imports does not.
-func TestANewMessageBringsBackADeletedChat(t *testing.T) {
+func TestWhatComesForADeletedChatIsDropped(t *testing.T) {
 	d, deviceID := testDB(t)
 	ctx := t.Context()
-	deleted := func() bool {
-		return one[bool](t, d, `
-			SELECT deleted_at IS NOT NULL FROM chat WHERE device_id = $1 AND jid = 'a@lid'`, deviceID)
-	}
 	if err := d.SaveMessage(ctx, deviceID, inbound("WA1", "a@lid", "5511")); err != nil {
 		t.Fatal(err)
 	}
 	chatID := one[string](t, d, `SELECT id FROM chat WHERE device_id = $1`, deviceID)
-
 	exec(t, d, `UPDATE chat SET deleted_at = now() WHERE id = $1`, chatID)
+	events := one[int](t, d, `SELECT count(*)::int FROM device_event WHERE device_id = $1`, deviceID)
+	before := one[time.Time](t, d, `SELECT updated_at FROM chat WHERE id = $1`, chatID)
+
+	// By its LID, by its phone JID, typed on the phone, a reaction, an edit.
 	if err := d.SaveMessage(ctx, deviceID, inbound("WA2", "a@lid", "5511")); err != nil {
 		t.Fatal(err)
 	}
-	if deleted() {
-		t.Error("a received message did not bring the chat back")
-	}
-
-	exec(t, d, `UPDATE chat SET deleted_at = now() WHERE id = $1`, chatID)
-	id := enqueue(t, d, deviceID, "a@lid", false, 0)
-	if _, err := d.ClaimNext(ctx, deviceID, "WA3"); err != nil {
+	if err := d.SaveMessage(ctx, deviceID, inbound("WA3", "5511@s.whatsapp.net", "5511")); err != nil {
 		t.Fatal(err)
 	}
-	sent := inbound("WA3", "a@lid", "")
+	typed := inbound("WA4", "a@lid", "5511")
+	typed.FromMe = true
+	if err := d.SaveMessage(ctx, deviceID, typed); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveReaction(ctx, deviceID, reaction("R1", "a@lid", "5511", "WA1", "a@lid", "👍", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ApplyChange(ctx, deviceID, MessageChange{
+		ChatJID: "a@lid", WaID: "WA1", Kind: ChangeEdited, Text: "trocado", At: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := one[int](t, d, `SELECT count(*)::int FROM message WHERE device_id = $1`, deviceID); n != 1 {
+		t.Errorf("%d messages: something for the deleted chat was stored", n)
+	}
+	if n := one[int](t, d, `SELECT count(*)::int FROM device_event WHERE device_id = $1`, deviceID); n != events {
+		t.Errorf("%d events for what was dropped", n-events)
+	}
+	if n := one[int](t, d, `SELECT count(*)::int FROM chat WHERE device_id = $1`, deviceID); n != 1 {
+		t.Errorf("%d chats: a new one was created", n)
+	}
+	if !one[bool](t, d, `
+		SELECT chat.deleted_at IS NOT NULL AND chat.updated_at = $2 AND message.edited_at IS NULL
+		FROM chat JOIN message ON message.chat_id = chat.id WHERE chat.id = $1`, chatID, before) {
+		t.Error("the deleted chat or its message changed")
+	}
+}
+
+// A user starts a conversation with the person again: the deleted chat gives
+// its keys up (release_deleted_chats, which the API runs), and the send and
+// what the person answers go to a new chat, of a new contact.
+func TestAConversationStartedAgainIsANewChat(t *testing.T) {
+	d, deviceID := testDB(t)
+	ctx := t.Context()
+	if err := d.SaveMessage(ctx, deviceID, inbound("WA1", "a@lid", "5511")); err != nil {
+		t.Fatal(err)
+	}
+	oldChat := one[string](t, d, `SELECT id FROM chat WHERE device_id = $1`, deviceID)
+	oldContact := one[string](t, d, `SELECT contact_id FROM chat WHERE id = $1`, oldChat)
+	exec(t, d, `UPDATE contact SET deleted_at = now() WHERE id = $1`, oldContact)
+	exec(t, d, `UPDATE chat SET deleted_at = now() WHERE id = $1`, oldChat)
+
+	exec(t, d, `SELECT release_deleted_chats($1, 'a@lid', '5511', NULL, NULL, NULL)`, deviceID)
+	id := enqueue(t, d, deviceID, "a@lid", false, 0)
+	if _, err := d.ClaimNext(ctx, deviceID, "WA2"); err != nil {
+		t.Fatal(err)
+	}
+	sent := inbound("WA2", "a@lid", "")
 	sent.FromMe = true
 	if err := d.CompleteSend(ctx, deviceID, id, sent); err != nil {
 		t.Fatal(err)
 	}
-	if deleted() {
-		t.Error("a sent message did not bring the chat back")
+	if err := d.SaveMessage(ctx, deviceID, inbound("WA3", "a@lid", "5511")); err != nil {
+		t.Fatal(err)
 	}
-	if n := one[int](t, d, `SELECT count(*) FROM message WHERE chat_id = $1`, chatID); n != 3 {
-		t.Errorf("the chat came back with %d messages, want its history (3)", n)
+	newChat := one[string](t, d, `SELECT id FROM chat WHERE device_id = $1 AND deleted_at IS NULL`, deviceID)
+	if newChat == oldChat {
+		t.Fatal("the deleted chat came back")
 	}
-	if n := one[int](t, d, `SELECT count(*) FROM chat WHERE device_id = $1`, deviceID); n != 1 {
-		t.Errorf("%d chats: the deleted one was not found again", n)
+	if n := one[int](t, d, `SELECT count(*)::int FROM message WHERE chat_id = $1`, newChat); n != 2 {
+		t.Errorf("the new chat has %d messages, want the send and the answer", n)
+	}
+	newContact := one[string](t, d, `SELECT contact_id FROM chat WHERE id = $1`, newChat)
+	if newContact == oldContact {
+		t.Fatal("the deleted contact came back")
+	}
+	if !one[bool](t, d, `SELECT deleted_at IS NOT NULL FROM contact WHERE id = $1`, oldContact) {
+		t.Error("the deleted contact is live again")
+	}
+	if n := one[int](t, d, `SELECT count(*)::int FROM message WHERE chat_id = $1`, oldChat); n != 1 {
+		t.Errorf("the deleted chat has %d messages, want its own one", n)
+	}
+	// Each link that took identities of the deleted contact says so.
+	if n := one[int](t, d, `
+		SELECT count(*)::int FROM contact_merge
+		WHERE kind = 'HANDOVER' AND from_contact_id = $1 AND into_contact_id = $2`, oldContact, newContact); n == 0 {
+		t.Error("the handover was not recorded")
+	}
+	if n := one[int](t, d, `SELECT count(*)::int FROM messaging_identity WHERE contact_id = $1`, oldContact); n != 0 {
+		t.Errorf("the deleted contact kept %d identities", n)
 	}
 }
 

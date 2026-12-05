@@ -2,6 +2,7 @@
   "title": "Conversaciones",
   "searchPlaceholder": "Buscar",
   "searchLabel": "Buscar conversación",
+  "searchTooShort": "Escribe al menos {{count}} letras para buscar personas",
   "list": "Conversaciones",
   "tabs": {
     "label": "Mostrar",
@@ -225,7 +226,7 @@
   "deleteChat": {
     "action": "Eliminar conversación",
     "title": "¿Eliminar esta conversación?",
-    "description": "Sale de la lista, de la búsqueda y de los filtros solo en Pingo; la persona no recibe aviso. Los mensajes y el contacto se guardan, y un mensaje nuevo trae la conversación de vuelta con el historial.",
+    "description": "Eliminar es definitivo y solo en Pingo; la persona no recibe aviso. Sus mensajes nuevos se descartan, y solo una conversación que inicies la trae de vuelta, como una conversación nueva.",
     "confirm": "Eliminar conversación",
     "done": "Conversación eliminada"
   }

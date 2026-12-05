@@ -42,6 +42,13 @@ function driverCause(error: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/** The SQLSTATE Postgres answered with, as the driver adapter reports it
+ *  (`originalCode`); null when the error did not come from Postgres. */
+export function sqlStateOf(error: unknown): string | null {
+  const code = driverCause(error)?.["originalCode"];
+  return typeof code === "string" ? code : null;
+}
+
 /** Postgres undid the whole transaction to break a deadlock: running it again
  *  is safe, and usually goes through. */
 export function isDeadlock(error: unknown): boolean {

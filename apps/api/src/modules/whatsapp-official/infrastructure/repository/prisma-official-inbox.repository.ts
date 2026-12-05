@@ -3,6 +3,11 @@ import { injectable } from "tsyringe";
 import { toMessageError } from "@modules/conversations/domain/value-object/message-error";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import { recordChatActivity } from "@core/database/chat-activity";
+import {
+  isDeletedChatRefusal,
+  isInboundDropped,
+  logRefusedDrop,
+} from "@core/database/chat-contact";
 import { carrierStatus, NOT_A_CARRIER } from "@core/database/reaction-carrier";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
@@ -66,6 +71,14 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const raw = JSON.stringify(message.raw);
     try {
       await inTransaction(async (tx) => {
+        // For a deleted chat or contact: nothing of it is kept.
+        const isDropped = await isInboundDropped(
+          tx,
+          deviceId,
+          message.from,
+          message.waMessageId,
+        );
+        if (isDropped) return;
         const chatId = await resolveChat(tx, target, message.from, {
           seenAt: occurredAt,
         });
@@ -110,6 +123,10 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         });
       });
     } catch (cause) {
+      if (isDeletedChatRefusal(cause)) {
+        logRefusedDrop(deviceId, message.waMessageId);
+        return;
+      }
       throw mapPrismaError(cause);
     }
   }
@@ -121,6 +138,13 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const { from, occurredAt } = reaction;
     try {
       await inTransaction(async (tx) => {
+        const isDropped = await isInboundDropped(
+          tx,
+          target.deviceId,
+          from,
+          reaction.waMessageId,
+        );
+        if (isDropped) return;
         const chatId = await resolveChat(tx, target, from, {
           seenAt: occurredAt,
         });
@@ -144,6 +168,10 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         });
       });
     } catch (cause) {
+      if (isDeletedChatRefusal(cause)) {
+        logRefusedDrop(target.deviceId, reaction.waMessageId);
+        return;
+      }
       throw mapPrismaError(cause);
     }
   }
@@ -218,8 +246,20 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
       return await inTransaction(async (tx) => {
         const known = await tx.chat.findFirst({
           where: { device_id: deviceId, bsuid: previousBsuid },
-          select: { account_id: true },
+          select: { account_id: true, deleted_at: true },
         });
+        // Deleting is final: the person of a deleted chat is nobody's now,
+        // and a deleted chat keeps the new id (what comes with it is
+        // dropped): the live one keeps the old.
+        if (known?.deleted_at) return true;
+        const isNewDeleted = await tx.chat.count({
+          where: {
+            device_id: deviceId,
+            bsuid: current.bsuid ?? "",
+            deleted_at: { not: null },
+          },
+        });
+        if (isNewDeleted > 0) return true;
         if (!known) {
           // Already applied, or else the notice of the change before this one
           // may still be on its way.
@@ -358,7 +398,8 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     // With another BSUID, or with nothing but a phone to compare, this is not
     // enough to change who the chat belongs to.
     const canLink = chat.bsuid === null || chat.bsuid === to.bsuid;
-    if (!isLinked && canLink) {
+    // A send queued before its chat was deleted: the chat stays as it is.
+    if (!isLinked && canLink && chat.deleted_at === null) {
       await resolveChat(tx, { accountId, deviceId }, to, {
         knownChatId: chat.id,
       });

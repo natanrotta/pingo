@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { DeviceEventPayloads, MessageStatus } from "@pingo/shared-types";
+import { linkChatContact } from "@core/database/chat-contact";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import type { Prisma } from "@generated/prisma/client";
 import type { UnannouncedSummary } from "@modules/replies/domain/repository/replies-repository.interface";
 import {
@@ -20,8 +22,10 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
   const window = { type: "WHATSAPP" as const, since: ago(600), now };
   let device: SeededDevice;
 
-  const addChat = (jid: string, phone: string | null = null) =>
-    prisma.chat.create({
+  /** With its contact, as its writer leaves it: the phone is the contact's
+   *  identity. */
+  const addChat = async (jid: string, phone: string | null = null) => {
+    const chat = await prisma.chat.create({
       data: {
         account_id: device.accountId,
         device_id: device.deviceId,
@@ -31,6 +35,11 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
         last_inbound_at: now,
       },
     });
+    if (!chat.is_group) {
+      await inTransaction((tx) => linkChatContact(tx, chat.id));
+    }
+    return chat;
+  };
   const chatIdOf = async (jid: string): Promise<string> =>
     (
       await prisma.chat.findUnique({
@@ -564,6 +573,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
           close_window_at: ago(1),
         },
       });
+      await inTransaction((tx) => linkChatContact(tx, id));
       return id;
     };
     const add = async (

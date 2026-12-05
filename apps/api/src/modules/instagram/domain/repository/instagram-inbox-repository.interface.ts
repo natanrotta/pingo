@@ -5,6 +5,12 @@ import type { InstagramTarget } from "./instagram-accounts-repository.interface"
  *  result of a send), and may be once Meta's other calls arrive. */
 export type InboxOutcome = "done" | "unknown";
 
+/** What `saveMessage` did: `dropped` when it was for a deleted chat or
+ *  contact, and nothing of it was kept (deleting is final). */
+export type SavedInstagramMessage =
+  | { outcome: "dropped" }
+  | { outcome: InboxOutcome; chatId: string; needsProfile: boolean };
+
 /**
  * What Meta's webhook about Instagram means for the chats. No method
  * has a tenant: they are only for the webhook and the loops, and the caller
@@ -21,12 +27,13 @@ export interface IInstagramInboxRepository {
    * settled if Meta had not answered it), and one typed elsewhere is saved and
    * raises `message.sent`. A deleted one loses its content. `needsProfile`:
    * the chat has no username yet, new or not (a name alone does not join it to
-   * the person's comments and mentions).
+   * the person's comments and mentions). What is for a deleted chat or
+   * contact is dropped.
    */
   saveMessage(
     target: InstagramTarget,
     message: InstagramMessage,
-  ): Promise<{ outcome: InboxOutcome; chatId: string; needsProfile: boolean }>;
+  ): Promise<SavedInstagramMessage>;
   /** Only an edit newer than the last one. Without its text, the message is
    *  only marked as edited. */
   saveEdit(

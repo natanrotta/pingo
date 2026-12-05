@@ -151,7 +151,7 @@ func fillOwn(
 // answered, and the one `message.sent` of the send. The event is the last
 // statement.
 func ownSent(ctx context.Context, tx pgx.Tx, deviceID string, chat storedChat, m Message) error {
-	if err := trackChat(ctx, tx, chat.ID, m, true); err != nil {
+	if err := trackChat(ctx, tx, chat.ID, m); err != nil {
 		return err
 	}
 	return appendEvent(ctx, tx, deviceID, EventMessageSent, messageSent{

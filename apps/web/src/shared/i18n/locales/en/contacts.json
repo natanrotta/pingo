@@ -69,7 +69,7 @@
     },
     "deleteTitle_one": "Delete {{count}} contact?",
     "deleteTitle_other": "Delete {{count}} contacts?",
-    "deleteDescription": "They leave the contact list. Their conversations stay in the inbox."
+    "deleteDescription": "Deleting is final: their conversations are deleted too, and new messages from these people are discarded. Only a conversation you start creates a new contact."
   },
   "form": {
     "newTitle": "New contact",
@@ -105,7 +105,7 @@
   },
   "delete": {
     "title": "Delete {{name}}?",
-    "description": "The contact leaves the contact list. Its conversations stay in the inbox."
+    "description": "Deleting is final: its conversations are deleted too, and new messages from this person are discarded. Only a conversation you start creates a new contact."
   },
   "tags": {
     "open": "Tags",
@@ -160,5 +160,10 @@
     "title": "Could not load the contacts",
     "description": "Check the connection and try again.",
     "retry": "Try again"
+  },
+  "chat": {
+    "open": "View contact",
+    "openNamed": "View the contact {{name}}",
+    "tags": "Contact tags"
   }
 }

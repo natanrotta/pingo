@@ -6,6 +6,10 @@ export interface ChatProps {
   deviceId: string;
   /** null in an official one. */
   jid: string | null;
+  /** Who the chat is with (`core/database/chat-person.ts`): read from the
+   *  person's contact and its identities, a group's from the chat. */
+  contactId?: string | null;
+  /** Digits: the newest phone the channel gave for the person. */
   phone: string | null;
   name: string | null;
   /** Instagram only. */
@@ -20,7 +24,7 @@ export interface ChatProps {
   windowClosesAt: Date | null;
 }
 
-/** A conversation of either type. It is also all we know about the person. */
+/** A conversation of either type, with who it is with. */
 export class Chat {
   constructor(private readonly props: ChatProps) {}
 
@@ -34,6 +38,10 @@ export class Chat {
 
   get jid(): string | null {
     return this.props.jid;
+  }
+
+  get contactId(): string | null {
+    return this.props.contactId ?? null;
   }
 
   get phone(): string | null {
@@ -70,6 +78,7 @@ export class Chat {
       phone: this.phone,
       name: this.name,
       username: this.props.username,
+      contactId: this.contactId,
       isGroup: this.props.isGroup,
       lastMessageAt: this.props.lastMessageAt?.toISOString() ?? null,
       lastInboundAt: this.props.lastInboundAt?.toISOString() ?? null,

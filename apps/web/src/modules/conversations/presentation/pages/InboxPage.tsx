@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Flex, Heading, Icon, IconButton } from "@chakra-ui/react";
+import { Box, Flex, Heading, Icon, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { INBOX_TABS } from "@pingo/shared-types";
@@ -36,6 +36,8 @@ import type {
 
 /** The waits on screen move on with the clock. */
 const CLOCK_TICK_MS = 30_000;
+/** The API looks for people from this many characters; fewer find groups only. */
+const MIN_PERSON_SEARCH = 3;
 const TITLE_ID = "inbox-title";
 
 /** The conversations of every device: the list (`.ilist`) beside the open
@@ -271,6 +273,17 @@ export function InboxPage() {
                 searchPlaceholder={t("searchPlaceholder")}
                 searchLabel={t("searchLabel")}
               />
+              {isShortSearch(filters.search) ? (
+                <Text
+                  mt="1"
+                  fontSize="xs"
+                  color="text.muted"
+                  aria-live="polite"
+                  data-cy="inbox-search-hint"
+                >
+                  {t("searchTooShort", { count: MIN_PERSON_SEARCH })}
+                </Text>
+              ) : null}
             </Box>
           </Flex>
           <PageTabs
@@ -349,4 +362,10 @@ export function InboxPage() {
       </Flex>
     </ChatSendsProvider>
   );
+}
+
+/** A term the API searches only among groups. */
+function isShortSearch(search: string): boolean {
+  const length = [...search.trim()].length;
+  return length > 0 && length < MIN_PERSON_SEARCH;
 }

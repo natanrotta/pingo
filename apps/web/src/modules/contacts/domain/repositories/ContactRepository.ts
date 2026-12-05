@@ -11,6 +11,8 @@ import type {
 export interface ContactRepository {
   /** A page of the contacts that match, the newest first. */
   list(query: ContactListQuery, signal?: AbortSignal): Promise<ContactPage>;
+  /** A live contact of the account (404 when deleted or not its). */
+  get(id: string, signal?: AbortSignal): Promise<Contact>;
   create(input: CreateContactInput): Promise<Contact>;
   update(id: string, input: UpdateContactInput): Promise<Contact>;
   delete(id: string): Promise<void>;

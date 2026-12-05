@@ -21,6 +21,8 @@ const limitField = z.number().int().min(1).max(MAX_PAGE_SIZE).default(50);
 // are logged by every proxy on the way.
 export const ListChatsDTOSchema = z
   .object({
+    /** The person (contact name, e-mail, phone, username) from 3 characters;
+     *  a shorter term finds groups by name only. */
     search: z.string().trim().min(1).max(100).optional(),
     limit: limitField,
   })
@@ -52,6 +54,8 @@ export const ListChatPreviewsDTOSchema = z
       .min(1)
       .max(DEVICE_TYPES.length)
       .optional(),
+    /** The person (contact name, e-mail, phone, username) from 3 characters;
+     *  a shorter term finds groups by name only. */
     search: z.string().trim().min(1).max(100).optional(),
     /** Only chats whose last message is in this range (inclusive). */
     from: instantField.optional(),

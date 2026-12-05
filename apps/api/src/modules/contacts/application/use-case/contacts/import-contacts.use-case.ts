@@ -141,8 +141,9 @@ const merge = (into: ImportItem, line: ImportItem): void => {
  * e-mail, else by its phone (when that contact has no other e-mail). It only
  * fills what the contact lacks: an import never clears nor replaces an
  * e-mail, a phone or a name a person gave (a name from the channel, or one
- * made up of the e-mail or the number, it does replace), and a deleted contact
- * it names comes back. What it did not apply is reported in `kept`.
+ * made up of the e-mail or the number, it does replace). A deleted contact is
+ * nobody's: a line with its e-mail or phone creates a new contact, which takes
+ * the phone (deleting is final). What it did not apply is reported in `kept`.
  * Its tags are found by label; up to 20 missing ones are created, the others
  * are left out and reported in `ignoredTags`.
  *
@@ -304,7 +305,6 @@ export class ImportContactsUseCase {
       ...(item.email && !match.email ? { email: item.email } : {}),
       ...(item.phone && !match.phone ? { phone: item.phone } : {}),
       addTagIds: tagIds,
-      revive: match.isDeleted,
     });
     // Deleted between the read and the write.
     if (!updated) throw contactNotFound();

@@ -20,6 +20,10 @@ export class HttpContactRepository implements ContactRepository {
     );
   }
 
+  get(id: string, signal?: AbortSignal): Promise<Contact> {
+    return httpClient.get<never, Contact>(`/contacts/${id}`, { signal });
+  }
+
   create(input: CreateContactInput): Promise<Contact> {
     return httpClient.post<CreateContactInput, Contact>("/contacts", input);
   }
