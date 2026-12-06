@@ -15,6 +15,7 @@ export * from "./events.js";
 export * from "./webhooks.js";
 export * from "./account.js";
 export * from "./contacts.js";
+export * from "./pipeline.js";
 export * from "./email-marketing.js";
 export * from "./uploads.js";
 export * from "./samples.js";

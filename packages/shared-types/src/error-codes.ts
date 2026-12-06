@@ -214,6 +214,19 @@ export const ErrorCodes = {
   /** The account already has a tag with this label, whatever its case. */
   TAG_LABEL_TAKEN: "TAG_LABEL_TAKEN",
 
+  // Pipeline
+  /** The account already has a group with this name, whatever its case. */
+  PIPELINE_GROUP_NAME_TAKEN: "PIPELINE_GROUP_NAME_TAKEN",
+  /** The default group is never deleted. */
+  PIPELINE_GROUP_DEFAULT: "PIPELINE_GROUP_DEFAULT",
+  /** The account already has a pipeline with this name, whatever its case. */
+  PIPELINE_NAME_TAKEN: "PIPELINE_NAME_TAKEN",
+  /** Base and Concluído are never renamed, recolored, moved or deleted. */
+  PIPELINE_STAGE_FIXED: "PIPELINE_STAGE_FIXED",
+  /** An open deal goes to a stage other than Concluído; a won or lost one
+   *  only to Concluído. */
+  DEAL_STATUS_STAGE_MISMATCH: "DEAL_STATUS_STAGE_MISMATCH",
+
   // E-mail marketing
   /** MillionSend refused the API key. */
   EMAIL_PROVIDER_KEY_INVALID: "EMAIL_PROVIDER_KEY_INVALID",
