@@ -55,8 +55,12 @@ const ana: DealCard = {
   createdAt: new Date().toISOString(),
 };
 
+const onCreate = vi.fn();
+
 const render = (path = "/pipeline/p1") =>
-  renderWithProviders(<DealsBoard detail={detail} />, { initialEntries: [path] });
+  renderWithProviders(<DealsBoard detail={detail} onCreate={onCreate} />, {
+    initialEntries: [path],
+  });
 
 const card = () => screen.findByRole("article", { name: "Ana Souza" });
 
@@ -94,9 +98,25 @@ describe("DealsBoard", () => {
     expect(within(deal).getByText("VIP")).toBeInTheDocument();
     expect(within(deal).getByText("Quente")).toBeInTheDocument();
     expect(within(deal).getByText("8d")).toBeInTheDocument();
+    // Base is the fixed entry and Concluído the fixed exit; every column
+    // says how many deals it holds, zero included.
+    expect(screen.getByTitle("Etapa de entrada, fixa")).toHaveTextContent("Entrada");
+    expect(screen.getByTitle("Etapa de saída, fixa")).toHaveTextContent("Saída");
+    const counts = Array.from(document.querySelectorAll('[data-cy="pipeline-stage-count"]'));
+    expect(counts.map((count) => count.textContent)).toEqual([
+      "11 negócio",
+      "0Nenhum negócio",
+      "0Nenhum negócio",
+    ]);
     expect(screen.getByRole("button", { name: "Adicionar negócio em Base" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Adicionar negócio em Proposta" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Adicionar negócio em Concluído" })).not.toBeInTheDocument();
+    // Every column but Concluído ends with "Adicionar negócio", which asks the
+    // page for a deal in that stage.
+    const adds = screen.getAllByRole("button", { name: "Adicionar negócio" });
+    expect(adds).toHaveLength(2);
+    await userEvent.click(adds[1]!);
+    expect(onCreate).toHaveBeenCalledWith("s1");
     expect(pipeline.listDeals).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ stageId: "s0", sort: "manual", limit: 30 }),

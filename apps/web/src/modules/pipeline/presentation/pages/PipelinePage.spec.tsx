@@ -88,7 +88,9 @@ describe("PipelinePage", () => {
     localStorage.setItem(STORAGE_KEYS.lastPipeline, "p2");
     render("/pipeline");
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/pipeline/p2"));
-    expect(await screen.findByRole("heading", { name: "Eventos" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Origem: Marketing › Eventos" }),
+    ).toBeInTheDocument();
     const stages = allCy("pipeline-stage");
     expect(stages.map((stage) => stage.getAttribute("aria-label"))).toEqual(["Base", "Concluído"]);
   });
@@ -96,7 +98,7 @@ describe("PipelinePage", () => {
   it("opens the first origin when none was opened, and remembers it", async () => {
     render("/pipeline");
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/pipeline/p1"));
-    await screen.findByRole("heading", { name: "Inbound" });
+    await screen.findByRole("button", { name: "Origem: Geral › Inbound" });
     expect(localStorage.getItem(STORAGE_KEYS.lastPipeline)).toBe("p1");
   });
 
@@ -128,6 +130,36 @@ describe("PipelinePage", () => {
     expect(screen.queryByRole("button", { name: "Excluir o grupo Geral" })).not.toBeInTheDocument();
     await userEvent.click(options[1]!);
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/pipeline/p2"));
+  });
+
+  it("deletes an origin from the selector, after a confirmation", async () => {
+    pipeline.deletePipeline.mockResolvedValue(undefined);
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-origin-switcher"));
+    await userEvent.click(await screen.findByRole("button", { name: "Excluir a origem Eventos" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Excluir a origem Eventos?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Excluir origem" }));
+    await waitFor(() => expect(pipeline.deletePipeline).toHaveBeenCalledWith("p2"));
+  });
+
+  it("opens a new origin in the group on the board from the selector's foot", async () => {
+    render("/pipeline/p2");
+    await userEvent.click(await findCy("pipeline-origin-switcher"));
+    await userEvent.click(await findCy("pipeline-new-origin"));
+    const dialog = await screen.findByRole("dialog", { name: "Nova origem" });
+    expect(within(dialog).getByRole("button", { name: "Criar em Marketing" })).toBeInTheDocument();
+  });
+
+  it("opens a new deal from the header", async () => {
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-add-deal"));
+    expect(await screen.findByRole("dialog", { name: "Novo negócio" })).toBeInTheDocument();
+  });
+
+  it("opens the import from the header", async () => {
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-import"));
+    expect(await screen.findByRole("dialog", { name: "Importar da base" })).toBeInTheDocument();
   });
 
   it("deletes a group after a confirmation that says its origins move", async () => {

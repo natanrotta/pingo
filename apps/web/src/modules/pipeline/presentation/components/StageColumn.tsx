@@ -1,5 +1,14 @@
 import { memo, useMemo } from "react";
-import { Button, Flex, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
+import {
+  Button,
+  Flex,
+  Icon,
+  IconButton,
+  Skeleton,
+  Stack,
+  Text,
+  VisuallyHidden,
+} from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -14,12 +23,11 @@ import type {
   PipelineStage,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
-import { FiPlus } from "@/shared/components/icons";
-import { CountBadge } from "@/shared/components/ui/CountBadge";
+import { FiFlag, FiLock, FiPlus } from "@/shared/components/icons";
 import type { DealActions } from "./DealCardView";
 import { type DragData, SortableDealCard } from "./SortableDealCard";
 
-export const COLUMN_WIDTH = "280px";
+export const COLUMN_WIDTH = "300px";
 
 /** In a time order a column is not reordered by hand: nothing makes room. */
 const keepInPlace: SortingStrategy = () => null;
@@ -37,8 +45,9 @@ interface StageColumnProps extends DealActions {
   onAdd?: (stage: PipelineStage) => void;
 }
 
-/** One stage of the board: its header (color, name, count, entry or exit)
- *  and its deals, a page at a time. */
+/** One stage of the board: its header (color, name, count, entry or exit),
+ *  its deals a page at a time and, but in Concluído, "Adicionar negócio" at
+ *  the end. */
 export const StageColumn = memo(function StageColumn({
   pipelineId,
   stage,
@@ -62,44 +71,79 @@ export const StageColumn = memo(function StageColumn({
     data: { type: "stage", stageId: stage.id, items } satisfies DragData,
   });
   const fixed =
-    stage.kind === "ENTRY" ? t("deals.entry") : stage.kind === "EXIT" ? t("deals.exit") : null;
+    stage.kind === "ENTRY"
+      ? { label: t("deals.entry"), title: t("deals.entryLocked"), icon: FiLock }
+      : stage.kind === "EXIT"
+        ? { label: t("deals.exit"), title: t("deals.exitLocked"), icon: FiFlag }
+        : null;
+  const FixedIcon = fixed?.icon;
 
   return (
     <Stack
       as="section"
       aria-label={stage.name}
       flex={`0 0 ${COLUMN_WIDTH}`}
-      gap="2"
+      gap="1"
       p="2"
-      borderRadius="12px"
+      borderRadius="2xl"
       bg="bg.subtle"
       borderWidth="1px"
       borderColor={isOver ? "border.focus" : "border.subtle"}
+      transition="border-color 0.15s"
       maxH="full"
       minH={0}
       data-cy="pipeline-stage"
     >
-      <Flex align="center" gap="2" px="1" minH="8">
+      <Flex align="center" gap="2" ps="2" pe="1" minH="10">
         <TagDot color={stage.color} />
-        <Text flex="1" minW={0} fontSize="sm" fontWeight="semibold" truncate>
+        <Text minW={0} fontSize="sm" fontWeight="semibold" color="text.primary" truncate>
           {stage.name}
         </Text>
-        {fixed ? (
-          <Text fontSize="2xs" color="text.muted" textTransform="uppercase" letterSpacing="wide">
-            {fixed}
-          </Text>
+        <Flex
+          align="center"
+          justify="center"
+          minW="5"
+          h="5"
+          px="1.5"
+          borderRadius="full"
+          borderWidth="1px"
+          borderColor="border.subtle"
+          bg="bg.surface"
+          fontSize="2xs"
+          fontWeight="semibold"
+          color="text.secondary"
+          fontVariantNumeric="tabular-nums"
+          data-cy="pipeline-stage-count"
+        >
+          <span aria-hidden>{count ?? 0}</span>
+          <VisuallyHidden>{t("deals.total", { count: count ?? 0 })}</VisuallyHidden>
+        </Flex>
+        {fixed && FixedIcon ? (
+          <Flex
+            align="center"
+            gap="1"
+            h="5"
+            px="1.5"
+            borderRadius="md"
+            bg="bg.emphasized"
+            fontSize="2xs"
+            fontWeight="medium"
+            color="text.muted"
+            title={fixed.title}
+          >
+            <Icon boxSize="2.5" aria-hidden>
+              <FixedIcon />
+            </Icon>
+            {fixed.label}
+          </Flex>
         ) : null}
-        <CountBadge
-          count={count ?? 0}
-          max={Number.MAX_SAFE_INTEGER}
-          variant="subtle"
-          ariaLabel={t("deals.total", { count: count ?? 0 })}
-        />
+        <Flex flex="1" />
         {onAdd ? (
           <IconButton
             aria-label={t("deals.addTo", { stage: stage.name })}
-            size="2xs"
+            size="xs"
             variant="ghost"
+            color="text.muted"
             onClick={() => onAdd(stage)}
             data-cy="pipeline-stage-add-deal"
           >
@@ -127,7 +171,17 @@ export const StageColumn = memo(function StageColumn({
               </Button>
             </Stack>
           ) : deals.length === 0 ? (
-            <Text fontSize="xs" color="text.muted" textAlign="center" py="6" px="2">
+            <Text
+              fontSize="xs"
+              color="text.muted"
+              textAlign="center"
+              py="6"
+              px="2"
+              borderWidth="1px"
+              borderStyle="dashed"
+              borderColor="border.subtle"
+              borderRadius="xl"
+            >
               {isFiltered ? t("deals.emptyFiltered") : t("board.emptyStage")}
             </Text>
           ) : (
@@ -141,6 +195,21 @@ export const StageColumn = memo(function StageColumn({
             isLoading={column.isFetchingNextPage}
             onLoadMore={() => void column.fetchNextPage()}
           />
+        ) : null}
+        {onAdd && !column.isPending ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            color="text.muted"
+            fontWeight="normal"
+            flexShrink={0}
+            _hover={{ bg: "bg.emphasized", color: "text.primary" }}
+            onClick={() => onAdd(stage)}
+            data-cy="pipeline-stage-add-bottom"
+          >
+            <FiPlus aria-hidden />
+            {t("deals.add")}
+          </Button>
         ) : null}
       </Stack>
     </Stack>

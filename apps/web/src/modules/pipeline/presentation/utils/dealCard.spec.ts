@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
+  avatarColorOf,
   contactLineOf,
   daysInStage,
+  stageAge,
   stageAgeTone,
   visibleTags,
 } from "./dealCard";
@@ -25,6 +27,23 @@ const deal = (overrides: Partial<DealCard> = {}): DealCard => ({
 });
 
 describe("deal card", () => {
+  it("writes the time in the stage in hours, then days, then weeks", () => {
+    const now = Date.parse("2026-12-30T12:00:00.000Z");
+    expect(stageAge("2026-12-30T11:30:00.000Z", now)).toEqual({ unit: "now", count: 0 });
+    expect(stageAge("2026-12-30T09:00:00.000Z", now)).toEqual({ unit: "hours", count: 3 });
+    expect(stageAge("2026-12-29T12:00:00.000Z", now)).toEqual({ unit: "days", count: 1 });
+    expect(stageAge("2026-12-17T12:00:00.000Z", now)).toEqual({ unit: "days", count: 13 });
+    expect(stageAge("2026-12-16T12:00:00.000Z", now)).toEqual({ unit: "weeks", count: 2 });
+    expect(stageAge("2027-01-01T12:00:00.000Z", now)).toEqual({ unit: "now", count: 0 });
+  });
+
+  it("gives a name the same color every time, never gray", () => {
+    expect(avatarColorOf("Ana Souza")).toBe(avatarColorOf("Ana Souza"));
+    const colors = ["Ana", "Bruno", "Carla", "Diego", "Eva", "Fabio", "Gil"].map(avatarColorOf);
+    expect(colors).not.toContain("gray");
+    expect(new Set(colors).size).toBeGreaterThan(1);
+  });
+
   it("counts whole days in the stage, and colors them from 3 and from 7", () => {
     const now = Date.parse("2026-12-04T11:00:00.000Z");
     expect(daysInStage("2026-12-01T12:00:00.000Z", now)).toBe(2);

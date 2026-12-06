@@ -1,24 +1,27 @@
 import { memo } from "react";
-import { Box, chakra, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { TagChip } from "@/modules/contacts";
+import { Avatar } from "@/components/ui/avatar";
+import { TagChip, tagColorToken, tagTint } from "@/modules/contacts";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
+  avatarColorOf,
   contactLineOf,
   daysInStage,
   STAGE_AGE_COLORS,
+  stageAge,
   stageAgeTone,
   visibleTags,
 } from "@/modules/pipeline/presentation/utils/dealCard";
 import {
   FiCheck,
+  FiClock,
   FiCornerUpLeft,
   FiExternalLink,
   FiTrash2,
   FiX,
 } from "@/shared/components/icons";
 import { ActionMenu, type ActionMenuItem } from "@/shared/components/ui/ActionMenu";
-import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 
 export interface DealActions {
@@ -34,8 +37,9 @@ interface DealCardViewProps extends DealActions {
   now: number;
 }
 
-/** A deal in its column: the contact, its e-mail or phone, up to two tags,
- *  the time in the stage and the ⋮ menu. A closed one says won or lost. */
+/** A deal in its column: the contact on a tinted avatar, its e-mail or phone,
+ *  up to two tags and, under a hairline, won or lost and the time in the
+ *  stage. The ⋮ menu shows on hover or focus. */
 export const DealCardView = memo(function DealCardView({
   deal,
   now,
@@ -48,6 +52,9 @@ export const DealCardView = memo(function DealCardView({
   const { shown, hidden } = visibleTags(deal);
   const line = contactLineOf(deal);
   const days = daysInStage(deal.stageEnteredAt, now);
+  const age = stageAge(deal.stageEnteredAt, now);
+  const ageColor = STAGE_AGE_COLORS[stageAgeTone(days)];
+  const avatarColor = avatarColorOf(deal.contact.name);
   const isOpen = deal.status === "OPEN";
   const items: ActionMenuItem[] = [
     { label: t("deals.menu.open"), icon: FiExternalLink, onClick: () => onOpen(deal) },
@@ -64,17 +71,33 @@ export const DealCardView = memo(function DealCardView({
     <Stack
       as="article"
       aria-label={deal.contact.name}
-      gap="2"
-      p="3"
-      borderRadius="10px"
+      data-deal-card
+      gap="2.5"
+      p="3.5"
+      pb="2.5"
+      borderRadius="xl"
       borderWidth="1px"
       borderColor="border.subtle"
       bg="bg.surface"
-      _hover={{ borderColor: "border.strong" }}
+      boxShadow="xs"
+      transition="border-color 0.15s, box-shadow 0.15s"
+      _hover={{
+        borderColor: "border.default",
+        boxShadow: "sm",
+      }}
       data-cy="pipeline-deal"
     >
-      <Flex align="center" gap="2" minW={0}>
-        <ChatAvatar name={deal.contact.name} size="sm" />
+      <Flex align="center" gap="2.5" minW={0}>
+        <Avatar
+          aria-hidden="true"
+          name={deal.contact.name}
+          boxSize="9"
+          flexShrink={0}
+          fontSize="xs"
+          fontWeight="600"
+          bg={tagTint(avatarColor)}
+          color={tagColorToken(avatarColor)}
+        />
         <Box flex="1" minW={0}>
           <chakra.button
             type="button"
@@ -84,23 +107,33 @@ export const DealCardView = memo(function DealCardView({
             fontSize="sm"
             fontWeight="semibold"
             color="text.primary"
+            lineHeight="1.35"
             truncate
             onClick={() => onOpen(deal)}
-            _hover={{ textDecoration: "underline" }}
+            _hover={{ textDecoration: "underline", textUnderlineOffset: "2px" }}
             data-cy="pipeline-deal-open"
           >
             {deal.contact.name}
           </chakra.button>
           {line ? (
-            <Text fontSize="xs" color="text.muted" truncate>
+            <Text fontSize="xs" color="text.muted" lineHeight="1.4" truncate>
               {line}
             </Text>
           ) : null}
         </Box>
-        <ActionMenu
-          items={items}
-          triggerLabel={t("deals.menu.label", { name: deal.contact.name })}
-        />
+        <Box
+          css={{
+            "& button": { opacity: 0, transition: "opacity 0.15s" },
+            "[data-deal-card]:hover & button, & button:focus-visible, & button[aria-expanded=true]":
+              { opacity: 1 },
+            "@media (hover: none)": { "& button": { opacity: 1 } },
+          }}
+        >
+          <ActionMenu
+            items={items}
+            triggerLabel={t("deals.menu.label", { name: deal.contact.name })}
+          />
+        </Box>
       </Flex>
       {shown.length > 0 ? (
         <Flex gap="1" wrap="wrap" minW={0}>
@@ -108,13 +141,31 @@ export const DealCardView = memo(function DealCardView({
             <TagChip key={tag.id} label={tag.label} color={tag.color} />
           ))}
           {hidden > 0 ? (
-            <Text as="span" fontSize="xs" color="text.muted" alignSelf="center">
+            <Flex
+              as="span"
+              align="center"
+              h="5"
+              px="1.5"
+              borderRadius="full"
+              bg="bg.muted"
+              fontSize="2xs"
+              fontWeight="medium"
+              color="text.secondary"
+            >
               {t("deals.moreTags", { count: hidden })}
-            </Text>
+            </Flex>
           ) : null}
         </Flex>
       ) : null}
-      <Flex align="center" justify="space-between" gap="2" minW={0}>
+      <Flex
+        align="center"
+        justify="space-between"
+        gap="2"
+        minW={0}
+        pt="2"
+        borderTopWidth="1px"
+        borderColor="border.subtle"
+      >
         {isOpen ? (
           <span />
         ) : (
@@ -130,16 +181,21 @@ export const DealCardView = memo(function DealCardView({
             ) : null}
           </Flex>
         )}
-        <Text
-          fontSize="xs"
-          fontWeight="medium"
-          color={STAGE_AGE_COLORS[stageAgeTone(days)]}
-          title={t("deals.ageLabel", { count: days })}
+        <Flex
+          align="center"
+          gap="1"
           flexShrink={0}
+          color={ageColor}
+          title={t("deals.ageLabel", { count: days })}
           data-cy="pipeline-deal-age"
         >
-          {t("deals.age", { count: days })}
-        </Text>
+          <Icon boxSize="3" aria-hidden>
+            <FiClock />
+          </Icon>
+          <Text fontSize="xs" fontWeight="medium" fontVariantNumeric="tabular-nums">
+            {t(`deals.ageShort.${age.unit}`, { count: age.count })}
+          </Text>
+        </Flex>
       </Flex>
     </Stack>
   );

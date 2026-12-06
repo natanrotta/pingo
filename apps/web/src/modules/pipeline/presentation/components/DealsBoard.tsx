@@ -23,23 +23,22 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { BoardToolbar } from "./BoardToolbar";
 import { CloseDealModal } from "./CloseDealModal";
-import { DealCreateModal } from "./DealCreateModal";
 import { DealDrawer } from "./DealDrawer";
-import { ImportContactsModal } from "./ImportContactsModal";
 import { PipelineBoard } from "./PipelineBoard";
 
 interface DealsBoardProps {
   /** The origin shown. Mount one board per origin (`key`). */
   detail: PipelineDetail;
+  /** A new deal, in a stage: the "+" of a column. The page owns the form. */
+  onCreate: (stageId: string) => void;
 }
 
-type Creating = { opening: number; stageId?: string };
 /** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
 type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 
 /** The deals of an origin: the filters, the columns, the deal beside them
- *  and every action on a deal. */
-export function DealsBoard({ detail }: DealsBoardProps) {
+ *  and every action on a deal but creating and importing (the header's). */
+export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
   const queryClient = useQueryClient();
@@ -57,8 +56,6 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   const moveDeal = useMoveDeal(pipelineId, filters.filter, filters.sort);
   // Days in a stage are counted from when the board opened.
   const [now] = useState(() => Date.now());
-  const [creating, setCreating] = useState<Creating | null>(null);
-  const [importing, setImporting] = useState(false);
   const [openDealId, setOpenDealId] = useState<string | null>(null);
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
@@ -68,12 +65,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   const tags = tagsQuery.data ?? [];
   const isFiltered = isBoardFiltered(filters.filter);
 
-  const create = useCallback(
-    (stageId?: string) =>
-      setCreating((previous) => ({ opening: (previous?.opening ?? 0) + 1, stageId })),
-    [],
-  );
-  const addToStage = useCallback((stage: PipelineStage) => create(stage.id), [create]);
+  const addToStage = useCallback((stage: PipelineStage) => onCreate(stage.id), [onCreate]);
   const openDeal = useCallback((deal: DealCard) => setOpenDealId(deal.id), []);
   const closeDeal = useCallback(
     (deal: DealCard, status: "WON" | "LOST") => setClosing({ deal, status }),
@@ -150,7 +142,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   };
 
   return (
-    <Stack gap="3">
+    <Stack gap="4">
       <BoardToolbar
         search={filters.search}
         onSearchChange={filters.setSearch}
@@ -163,8 +155,6 @@ export function DealsBoard({ detail }: DealsBoardProps) {
         sort={filters.sort}
         onSortChange={filters.setSort}
         counts={boardQuery.data}
-        onAdd={() => create()}
-        onImport={() => setImporting(true)}
       />
       <PipelineBoard
         pipelineId={pipelineId}
@@ -182,24 +172,6 @@ export function DealsBoard({ detail }: DealsBoardProps) {
         onMove={moveTo}
         onDropOnExit={dropOnExit}
       />
-      {creating ? (
-        <DealCreateModal
-          key={creating.opening}
-          isOpen
-          onClose={() => setCreating(null)}
-          detail={detail}
-          initialStageId={creating.stageId}
-          tags={tags}
-        />
-      ) : null}
-      {importing ? (
-        <ImportContactsModal
-          isOpen
-          onClose={() => setImporting(false)}
-          detail={detail}
-          tags={tags}
-        />
-      ) : null}
       <DealDrawer
         dealId={openDealId}
         pipelineId={pipelineId}

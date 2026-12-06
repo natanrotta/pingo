@@ -22,3 +22,4 @@ export { LoadMoreFooter } from "@/modules/contacts/presentation/components/LoadM
 export { canHaveRecipients } from "@/modules/contacts/presentation/utils/campaignFilter";
 export { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
 export { TagDot } from "@/modules/contacts/presentation/components/TagDot";
+export { tagColorToken, tagTint } from "@/modules/contacts/presentation/utils/tagColors";

@@ -56,6 +56,7 @@ import {
   KeyRound,
   Info,
   Link,
+  Lock,
   List,
   LogOut,
   Mail,
@@ -67,7 +68,9 @@ import {
   PanelRight,
   SquareKanban,
   Columns3,
+  Flag,
   Folder,
+  FolderPlus,
   GripVertical,
   Paperclip,
   Pause,
@@ -172,6 +175,9 @@ export const FiSidebar = lucide(PanelRight, "FiSidebar");
 export const FiKanban = lucide(SquareKanban, "FiKanban");
 export const FiColumns = lucide(Columns3, "FiColumns");
 export const FiFolder = lucide(Folder, "FiFolder");
+export const FiFolderPlus = lucide(FolderPlus, "FiFolderPlus");
+export const FiFlag = lucide(Flag, "FiFlag");
+export const FiLock = lucide(Lock, "FiLock");
 export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");
 export const FiList = lucide(List, "FiList");
