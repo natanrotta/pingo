@@ -2,6 +2,7 @@ import { matchPath } from "react-router-dom";
 import {
   FiCode,
   FiFileText,
+  FiMail,
   FiMessageCircle,
   FiSmartphone,
   FiUsers,
@@ -10,7 +11,13 @@ import type { IconType } from "@/shared/components/icons";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 
 export interface NavigationItem {
-  id: "inbox" | "contacts" | "devices" | "templates" | "api";
+  id:
+    | "inbox"
+    | "contacts"
+    | "emailMarketing"
+    | "devices"
+    | "templates"
+    | "api";
   labelKey: string;
   to: string;
   icon: IconType;
@@ -33,6 +40,12 @@ export const navigationItems: NavigationItem[] = [
     labelKey: "nav.contacts",
     to: ROUTE_PATHS.contacts,
     icon: FiUsers,
+  },
+  {
+    id: "emailMarketing",
+    labelKey: "nav.emailMarketing",
+    to: ROUTE_PATHS.emailMarketing,
+    icon: FiMail,
   },
   {
     id: "devices",

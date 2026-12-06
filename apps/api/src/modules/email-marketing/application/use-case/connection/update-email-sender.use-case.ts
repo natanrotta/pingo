@@ -1,0 +1,55 @@
+import { inject, injectable } from "tsyringe";
+import type { EmailConnectionDTO } from "@pingo/shared-types";
+import { DI_TOKENS } from "@core/container/tokens";
+import type { UpdateEmailSenderDTO } from "@modules/email-marketing/application/dto/email-connection.dto";
+import {
+  checkSender,
+  markInvalidOnRefusal,
+  openConnection,
+} from "@modules/email-marketing/application/service/connection-key";
+import { emailNotConnected } from "@modules/email-marketing/application/service/email-errors";
+import type { IEmailCampaignProvider } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
+import type {
+  EmailSenderChanges,
+  IEmailConnectionsRepository,
+} from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
+import { domainOf } from "@modules/email-marketing/domain/value-object/sending-domain";
+
+export interface UpdateEmailSenderInput extends UpdateEmailSenderDTO {
+  accountId: string;
+}
+
+/** Changes who the e-mails come from. A sender on another domain is checked
+ *  with MillionSend again, like a new connection. */
+@injectable()
+export class UpdateEmailSenderUseCase {
+  constructor(
+    @inject(DI_TOKENS.EmailConnectionsRepository)
+    private readonly connections: IEmailConnectionsRepository,
+    @inject(DI_TOKENS.EmailCampaignProvider)
+    private readonly provider: IEmailCampaignProvider,
+  ) {}
+
+  async execute({
+    accountId,
+    ...changes
+  }: UpdateEmailSenderInput): Promise<EmailConnectionDTO> {
+    const update: EmailSenderChanges = { ...changes };
+    const current = await this.connections.find(accountId);
+    if (!current) throw emailNotConnected();
+    const { fromEmail } = changes;
+    if (fromEmail && domainOf(fromEmail) !== current.domain) {
+      const { apiKey } = await openConnection(this.connections, accountId);
+      const { domain } = await markInvalidOnRefusal(
+        this.connections,
+        accountId,
+        () => checkSender(this.provider, apiKey, fromEmail),
+      );
+      update.domain = domain.name;
+      update.providerDomainId = domain.id;
+    }
+    const connection = await this.connections.updateSender(accountId, update);
+    if (!connection) throw emailNotConnected();
+    return connection.toJSON();
+  }
+}

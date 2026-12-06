@@ -21,6 +21,7 @@
     "api": "API e MCP",
     "inbox": "Conversas",
     "contacts": "Contatos",
+    "emailMarketing": "E-mail",
     "templates": "Modelos",
     "withUnread": "{{label}}, com mensagens não lidas"
   },

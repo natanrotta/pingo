@@ -73,6 +73,14 @@ export const queryKeys = {
     /** Every tag of the account, with its count of contacts. */
     list: () => [...queryKeys.tags.all, "list"] as const,
   },
+  emailMarketing: {
+    all: ["email-marketing"] as const,
+    /** The account's MillionSend connection (`null` when none). */
+    connection: () => [...queryKeys.emailMarketing.all, "connection"] as const,
+    templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
+    template: (id: string) =>
+      [...queryKeys.emailMarketing.templates(), id] as const,
+  },
   account: {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,

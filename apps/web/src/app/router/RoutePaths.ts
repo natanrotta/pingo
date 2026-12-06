@@ -10,6 +10,9 @@ export const ROUTE_PATHS = {
   inbox: "/inbox",
   templates: "/templates",
   contacts: "/contacts",
+  emailMarketing: "/email-marketing",
+  /** `:id` is `new` for a template not saved yet. */
+  emailTemplateEditor: "/email-marketing/templates/:id",
   api: "/api",
   settings: "/settings",
 

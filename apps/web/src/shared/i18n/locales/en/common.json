@@ -21,6 +21,7 @@
     "api": "API & MCP",
     "inbox": "Inbox",
     "contacts": "Contacts",
+    "emailMarketing": "E-mail",
     "templates": "Templates",
     "withUnread": "{{label}}, with unread messages"
   },

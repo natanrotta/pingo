@@ -57,6 +57,7 @@ import {
   Link,
   List,
   LogOut,
+  Mail,
   MapPin,
   MessageCircle,
   Mic,
@@ -165,6 +166,7 @@ export const FiSidebar = lucide(PanelRight, "FiSidebar");
 export const FiLink = lucide(Link, "FiLink");
 export const FiList = lucide(List, "FiList");
 export const FiLogOut = lucide(LogOut, "FiLogOut");
+export const FiMail = lucide(Mail, "FiMail");
 export const FiMapPin = lucide(MapPin, "FiMapPin");
 export const FiMessageCircle = lucide(MessageCircle, "FiMessageCircle");
 export const FiMic = lucide(Mic, "FiMic");

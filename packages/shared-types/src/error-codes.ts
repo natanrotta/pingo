@@ -214,6 +214,26 @@ export const ErrorCodes = {
   /** The account already has a tag with this label, whatever its case. */
   TAG_LABEL_TAKEN: "TAG_LABEL_TAKEN",
 
+  // E-mail marketing
+  /** MillionSend refused the API key. */
+  EMAIL_PROVIDER_KEY_INVALID: "EMAIL_PROVIDER_KEY_INVALID",
+  /** The sender's domain is not a domain of the key that can send campaigns
+   *  (`details.sendingDomains` lists the ones that can). */
+  EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED: "EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED",
+  /** The account has no MillionSend connection. */
+  EMAIL_PROVIDER_NOT_CONNECTED: "EMAIL_PROVIDER_NOT_CONNECTED",
+  /** MillionSend did not answer, or failed. */
+  EMAIL_PROVIDER_UNAVAILABLE: "EMAIL_PROVIDER_UNAVAILABLE",
+  /** MillionSend refused the e-mail (`details.reason` is its error name). */
+  EMAIL_PROVIDER_REJECTED: "EMAIL_PROVIDER_REJECTED",
+  EMAIL_TEMPLATE_NOT_FOUND: "EMAIL_TEMPLATE_NOT_FOUND",
+  /** 422: the template's HTML cannot be saved; `details.reason` says why
+   *  (`EmailTemplateHtmlRefusal`). */
+  EMAIL_TEMPLATE_HTML_REFUSED: "EMAIL_TEMPLATE_HTML_REFUSED",
+  /** 503: the saved MillionSend key could not be read here (the API's own
+   *  cipher), not a key MillionSend refused. */
+  EMAIL_CONNECTION_KEY_UNREADABLE: "EMAIL_CONNECTION_KEY_UNREADABLE",
+
   // Transport-level (HTTP status defaults). Used by AppError subclasses and by
   // middleware that responds outside of a thrown AppError (rate-limit, 404
   // fallback).

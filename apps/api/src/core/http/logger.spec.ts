@@ -90,6 +90,60 @@ describe("logger redact paths", () => {
   });
 });
 
+describe("e-mail marketing bodies", () => {
+  const logRejected = (body: Record<string, unknown>) => {
+    let line = "";
+    const sink = pino(
+      { redact: { paths: redactPaths, censor: "[REDACTED]" } },
+      { write: (s: string) => (line = s) },
+    );
+    sink.warn({ request: { method: "PUT", url: "/x", headers: {}, body } });
+    return line;
+  };
+
+  it("never logs the MillionSend key or the sender of a refused connection", () => {
+    const line = logRejected({
+      apiKey: "ms_live_supersecret",
+      fromName: "Cuidda",
+      fromEmail: "oi@cuidda.digital",
+      replyTo: "ana@cuidda.digital",
+    });
+    const body = JSON.parse(line).request.body;
+    expect(body).toMatchObject({
+      apiKey: "[REDACTED]",
+      fromEmail: "[REDACTED]",
+      replyTo: "[REDACTED]",
+    });
+    expect(line).not.toContain("ms_live_supersecret");
+    expect(line).not.toContain("cuidda.digital");
+  });
+
+  it("never logs the content of a refused template", () => {
+    const line = logRejected({
+      name: "Promo",
+      subject: "Oi Ana",
+      preheader: "segredo",
+      ctaUrl: "https://x.com/?t=tok",
+      html: "<p>conteúdo do cliente</p>",
+    });
+    for (const text of ["Oi Ana", "segredo", "tok", "conteúdo do cliente"]) {
+      expect(line).not.toContain(text);
+    }
+    for (const field of [
+      "apiKey",
+      "fromEmail",
+      "replyTo",
+      "html",
+      "subject",
+      "preheader",
+      "ctaUrl",
+    ]) {
+      expect(redactPaths).toContain(`req.body.${field}`);
+      expect(redactPaths).toContain(`request.body.${field}`);
+    }
+  });
+});
+
 describe("pathOnly", () => {
   it("strips the query string (PHI/token) from a URL", () => {
     expect(pathOnly("/patients?search=Jo%C3%A3o+Silva")).toBe("/patients");

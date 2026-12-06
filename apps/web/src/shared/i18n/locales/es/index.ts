@@ -10,6 +10,7 @@ import official from "./official.json";
 import templates from "./templates.json";
 import instagram from "./instagram.json";
 import contacts from "./contacts.json";
+import emailMarketing from "./emailMarketing.json";
 
 export default {
   common: common,
@@ -22,4 +23,5 @@ export default {
   templates: templates,
   instagram: instagram,
   contacts: contacts,
+  emailMarketing: emailMarketing,
 } as const;

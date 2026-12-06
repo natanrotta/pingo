@@ -11,6 +11,7 @@ import {
   csrfProtection,
 } from "./middlewares";
 import { createRateLimitStore } from "./middlewares/rate-limit-store";
+import { isEmailTemplateWrite } from "./email-template-body";
 import { router } from "./routes";
 import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
@@ -124,7 +125,12 @@ app.use(
   ["/api/official", /^\/api\/devices\/[^/]+\/messages$/],
   express.json({ limit: "64kb" }),
 );
-app.use(express.json({ limit: "10kb" }));
+// An e-mail template carries up to 512 KB of HTML: its router parses it with
+// a 1 MB limit, after the session is checked. Every other body is 10 KB.
+const defaultJson = express.json({ limit: "10kb" });
+app.use((req, res, next) =>
+  isEmailTemplateWrite(req) ? next() : defaultJson(req, res, next),
+);
 
 app.use(httpLogger);
 
