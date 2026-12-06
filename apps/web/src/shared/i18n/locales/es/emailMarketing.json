@@ -186,6 +186,8 @@
     "htmlCode": "Código HTML",
     "previewTitle": "Vista previa",
     "uploadShort": "Subir .html",
+    "format": "Formatear",
+    "moreActions": "Más acciones de la plantilla",
     "view": "Ver como"
   },
   "quota": {

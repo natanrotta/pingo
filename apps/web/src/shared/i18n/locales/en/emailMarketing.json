@@ -186,6 +186,8 @@
     "htmlCode": "HTML code",
     "previewTitle": "Preview",
     "uploadShort": "Upload .html",
+    "format": "Format",
+    "moreActions": "More template actions",
     "view": "View as"
   },
   "quota": {

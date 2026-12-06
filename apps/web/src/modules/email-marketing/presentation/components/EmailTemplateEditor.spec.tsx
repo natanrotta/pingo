@@ -18,6 +18,31 @@ const repositories = vi.hoisted(() => ({
   emailConnection: { get: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
+const notify = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showWarning: vi.fn(),
+  showInfo: vi.fn(),
+}));
+vi.mock("@/shared/hooks/useNotify", () => ({ useNotify: () => notify }));
+// The code editor (CodeMirror) has its own spec: here a textarea stands in.
+vi.mock("@/shared/components/ui/CodeView", () => ({
+  CodeView: ({
+    value,
+    onChange,
+    ariaLabel,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+  }) => (
+    <textarea
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}));
 
 const { EmailTemplateEditor } = await import("./EmailTemplateEditor");
 const { emailTemplates } = repositories;
@@ -42,6 +67,11 @@ const render = async (template: EmailTemplate | null = null) => {
 };
 
 const htmlField = () => screen.getByLabelText("Código HTML") as HTMLTextAreaElement;
+const sendTest = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Mais ações do template" }));
+  // The menu is still fading in: a pointer check would see it as inert.
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Enviar teste para mim" }));
+};
 const showHtml = () => userEvent.click(screen.getByRole("radio", { name: "HTML" }));
 const upload = (file: File) =>
   fireEvent.change(screen.getByLabelText("Enviar arquivo .html"), {
@@ -94,6 +124,49 @@ describe("EmailTemplateEditor", () => {
     await waitFor(() => expect(htmlField().value).toBe("<h1>Promo</h1>"));
   });
 
+  it("shows the saved HTML formatted, without counting it as a change", async () => {
+    await render({ ...TEMPLATE, html: "<div><p>Oi</p></div>" });
+    await showHtml();
+    expect(htmlField().value).toBe("<div>\n  <p>Oi</p>\n</div>");
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
+
+  it("formats pasted HTML on request", async () => {
+    await render(TEMPLATE);
+    await showHtml();
+    fireEvent.change(htmlField(), { target: { value: "<table><tr><td>a</td></tr></table>" } });
+    await userEvent.click(screen.getByRole("button", { name: "Formatar" }));
+    expect(htmlField().value).toBe(
+      "<table>\n  <tr>\n    <td>a</td>\n  </tr>\n</table>",
+    );
+  });
+
+  it("does not warn when the API only changed the spacing", async () => {
+    emailTemplates.update.mockImplementation(async (id: string, input) => ({
+      ...TEMPLATE,
+      ...input,
+      id,
+      html: input.html.replace(/\s+/g, ""),
+    }));
+    await render(TEMPLATE);
+    await showHtml();
+    fireEvent.change(htmlField(), { target: { value: "<div>\n  <p>Oi</p>\n</div>" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith("Template salvo"));
+    expect(notify.showWarning).not.toHaveBeenCalled();
+    // Shown again as it was typed: the saved HTML, formatted.
+    expect(htmlField().value).toBe("<div>\n  <p>Oi</p>\n</div>");
+  });
+
+  it("keeps Enviar teste and Excluir in the menu beside the close button", async () => {
+    await render(TEMPLATE);
+    expect(screen.queryByRole("button", { name: "Enviar teste para mim" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações do template" }));
+    expect(await screen.findByRole("menuitem", { name: "Enviar teste para mim" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
+    expect(await screen.findByRole("alertdialog", { hidden: true })).toBeInTheDocument();
+  });
+
   it("refuses a file that is not HTML, or is over the limit", async () => {
     await render(TEMPLATE);
     upload(new File(["x"], "promo.txt", { type: "text/plain" }));
@@ -126,7 +199,7 @@ describe("EmailTemplateEditor", () => {
 
   it("sends the saved template to the user without saving again", async () => {
     await render(TEMPLATE);
-    await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
+    await sendTest();
     await waitFor(() => expect(emailTemplates.sendTest).toHaveBeenCalledWith("t-1"));
     expect(emailTemplates.update).not.toHaveBeenCalled();
   });
@@ -136,7 +209,7 @@ describe("EmailTemplateEditor", () => {
     await userEvent.type(screen.getByLabelText("Nome"), "Promo");
     await userEvent.type(screen.getByLabelText("Assunto"), "Oferta");
     fireEvent.change(htmlField(), { target: { value: "<p>Oi</p>" } });
-    await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
+    await sendTest();
 
     await waitFor(() => expect(emailTemplates.sendTest).toHaveBeenCalledWith("t-new"));
     expect(emailTemplates.create).toHaveBeenCalledWith({
@@ -150,7 +223,7 @@ describe("EmailTemplateEditor", () => {
 
   it("does not save or send a draft that is not valid", async () => {
     await render();
-    await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
+    await sendTest();
     expect(await screen.findAllByText("Preencha este campo.")).toHaveLength(3);
     expect(emailTemplates.create).not.toHaveBeenCalled();
     expect(emailTemplates.sendTest).not.toHaveBeenCalled();

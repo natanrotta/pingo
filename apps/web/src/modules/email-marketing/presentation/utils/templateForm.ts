@@ -9,6 +9,7 @@ import type {
   CreateEmailTemplateInput,
   EmailTemplate,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import { formatHtml } from "@/modules/email-marketing/presentation/utils/htmlFormat";
 import { htmlBytes } from "@/modules/email-marketing/presentation/utils/htmlUpload";
 
 export interface TemplateDraft {
@@ -28,10 +29,11 @@ export const EMPTY_TEMPLATE: TemplateDraft = {
   html: "",
 };
 
+/** The template as the editor shows it: its HTML formatted to be read. */
 export const draftOf = (template: EmailTemplate): TemplateDraft => ({
   name: template.name,
   subject: template.subject,
-  html: template.html,
+  html: formatHtml(template.html),
 });
 
 /** What the editor can tell before saving (the API checks it again). */

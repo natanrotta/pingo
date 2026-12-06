@@ -35,6 +35,11 @@ interface AppModalProps extends PropsWithChildren {
    *  recipe for — no call site passed either, so they are dropped rather than
    *  kept as props that silently render at the default size. */
   size?: "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
+  /** A width between the sizes, for a workspace that wants more room than
+   *  "xl" and less than "cover" (an editor beside its preview). */
+  maxW?: string;
+  /** A fixed height: the body fills it and lays out its own scrolling. */
+  height?: string;
   borderRadius?: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
@@ -85,6 +90,8 @@ export function AppModal({
   isBodyFlush = false,
   hideFooter = false,
   size,
+  maxW,
+  height,
   borderRadius,
   primaryActionLabel,
   onPrimaryAction,
@@ -149,6 +156,8 @@ export function AppModal({
       <DialogContent
         data-cy="app-modal"
         borderRadius={borderRadius}
+        maxW={maxW}
+        h={height}
         mx={{ base: 3, md: 0 }}
         overflow={allowOverflow ? "visible" : undefined}
       >
@@ -168,7 +177,7 @@ export function AppModal({
           aria-label={t("actions.close")}
           disabled={isLocked}
         />
-        <DialogBody p={isBodyFlush ? "0" : undefined}>{children}</DialogBody>
+        <DialogBody p={isBodyFlush ? "0" : undefined} minH={height ? "0" : undefined}>{children}</DialogBody>
         {hideFooter ? null : (
           <DialogFooter
             flexDirection={{ base: "column-reverse", sm: "row" }}

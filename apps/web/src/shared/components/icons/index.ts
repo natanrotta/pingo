@@ -34,6 +34,7 @@ import {
   Clock,
   CloudUpload,
   Code,
+  WandSparkles,
   Copy,
   CornerUpLeft,
   Download,
@@ -142,6 +143,7 @@ export const FiChevronLeft = lucide(ChevronLeft, "FiChevronLeft");
 export const FiChevronRight = lucide(ChevronRight, "FiChevronRight");
 export const FiClock = lucide(Clock, "FiClock");
 export const FiCode = lucide(Code, "FiCode");
+export const FiWand = lucide(WandSparkles, "FiWand");
 export const FiCopy = lucide(Copy, "FiCopy");
 export const FiCornerUpLeft = lucide(CornerUpLeft, "FiCornerUpLeft");
 export const FiDownload = lucide(Download, "FiDownload");

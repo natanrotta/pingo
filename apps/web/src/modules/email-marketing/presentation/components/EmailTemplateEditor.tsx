@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Box, Button, chakra, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, Grid, Separator, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_TEMPLATE_LIMITS } from "@pingo/shared-types";
 import { FormField } from "@/shared/components/forms/FormField";
@@ -11,7 +11,9 @@ import {
   FiSmartphone,
   FiTrash2,
   FiUploadCloud,
+  FiWand,
 } from "@/shared/components/icons";
+import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CodeView } from "@/shared/components/ui/CodeView";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
@@ -28,6 +30,10 @@ import {
   useSendTestEmail,
   useUpdateEmailTemplate,
 } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
+import {
+  differsBeyondSpacing,
+  formatHtml,
+} from "@/modules/email-marketing/presentation/utils/htmlFormat";
 import {
   checkHtmlUpload,
   readHtmlFile,
@@ -53,9 +59,10 @@ interface EmailTemplateEditorProps {
 }
 
 /**
- * The template editor, in a large modal: the name and the subject on the
- * left, the e-mail on the right as it is sent (computer or phone) or its HTML
- * (typed, pasted or uploaded). "Enviar teste" saves first when there is
+ * The template editor, in a modal: the name and the subject on the left, the
+ * e-mail on the right as it is sent (computer or phone) or its HTML in a code
+ * editor, formatted to be read (typed, pasted or uploaded; "Formatar" lays it
+ * out again). "Enviar teste" saves first when there is
  * something to save, then sends the template to the user's own e-mail.
  * Rendered only while open, with a key per template, so it starts from it.
  */
@@ -104,7 +111,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
       return;
     }
     try {
-      change("html")(await readHtmlFile(file));
+      change("html")(formatHtml(await readHtmlFile(file)));
     } catch {
       setErrors((state) => ({ ...state, html: "editor.errors.htmlRead" }));
     }
@@ -130,7 +137,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
       // which is what will be sent.
       setTemplate(result);
       setDraft(draftOf(result));
-      if (result.html !== input.html) showWarning(t("editor.sanitized"));
+      if (differsBeyondSpacing(result.html, input.html)) showWarning(t("editor.sanitized"));
       return result;
     } catch (error) {
       const refusal = templateFailure(error);
@@ -174,35 +181,12 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
       isOpen
       onClose={onClose}
       title={template ? template.name : t("editor.newTitle")}
-      size="cover"
+      maxW="1120px"
+      height="min(760px, calc(100dvh - 4rem))"
       isBodyFlush
       hideFooter
       headerActions={
         <>
-          {template ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              colorPalette="red"
-              onClick={() => setIsConfirmingDelete(true)}
-              disabled={isBusy}
-              data-cy="email-template-delete"
-            >
-              <FiTrash2 />
-              {t("editor.delete")}
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleSendTest}
-            loading={sendTest.isPending}
-            disabled={isBusy && !sendTest.isPending}
-            data-cy="email-template-send-test"
-          >
-            <FiSend />
-            {t("editor.sendTest")}
-          </Button>
           <Button
             size="sm"
             onClick={handleSave}
@@ -212,19 +196,42 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
           >
             {tc("actions.save")}
           </Button>
+          <ActionMenu
+            triggerLabel={t("editor.moreActions")}
+            items={[
+              {
+                label: t("editor.sendTest"),
+                icon: FiSend,
+                onClick: handleSendTest,
+                isDisabled: isBusy,
+              },
+              ...(template
+                ? [
+                    {
+                      label: t("editor.delete"),
+                      icon: FiTrash2,
+                      onClick: () => setIsConfirmingDelete(true),
+                      isDisabled: isBusy,
+                      isDanger: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <Separator orientation="vertical" h="5" ms="1" />
         </>
       }
     >
       <Grid
-        templateColumns={{ base: "1fr", lg: "320px minmax(0, 1fr)" }}
-        h={{ lg: "full" }}
+        templateColumns={{ base: "1fr", lg: "260px minmax(0, 1fr)" }}
+        h="full"
         minH="0"
         data-cy="email-template-editor"
       >
         <Stack
-          gap="4"
-          px="5"
-          py="5"
+          gap="3.5"
+          px="4"
+          py="4"
           borderRightWidth={{ lg: "1px" }}
           borderBottomWidth={{ base: "1px", lg: "0" }}
           borderColor="border.subtle"
@@ -259,8 +266,8 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
             justify="space-between"
             gap="2"
             wrap="wrap"
-            px="5"
-            py="3"
+            px="4"
+            py="2"
             borderBottomWidth="1px"
             borderColor="border.subtle"
             bg="bg.surface"
@@ -285,14 +292,26 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
                 ]}
               />
             ) : (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => fileRef.current?.click()}
-              >
-                <FiUploadCloud />
-                {t("editor.uploadShort")}
-              </Button>
+              <Flex gap="2">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => change("html")(formatHtml(draft.html))}
+                  disabled={!draft.html.trim()}
+                  data-cy="email-template-format"
+                >
+                  <FiWand />
+                  {t("editor.format")}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <FiUploadCloud />
+                  {t("editor.uploadShort")}
+                </Button>
+              </Flex>
             )}
             <chakra.input
               ref={fileRef}
@@ -304,7 +323,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
               data-cy="email-template-upload"
             />
           </Flex>
-          <Box flex="1" minH="0" overflowY="auto" px="5" py="5">
+          <Box flex="1" minH="0" overflowY="auto" px="4" py="4">
             {view === "preview" ? (
               <Stack gap="2">
                 <Text fontSize="sm" color="text.secondary" truncate>
@@ -320,7 +339,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
                 />
               </Stack>
             ) : (
-              <Stack gap="2" h="full">
+              <Stack gap="2" h="full" minH="320px">
                 <CodeView
                   value={draft.html}
                   onChange={change("html")}
@@ -328,7 +347,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
                   isInvalid={Boolean(errors.html)}
                   describedBy="email-template-html-note"
                   dataCy="email-template-html"
-                  minH="480px"
+                  minH="0"
                 />
                 <Text
                   id="email-template-html-note"
