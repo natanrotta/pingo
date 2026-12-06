@@ -1,9 +1,6 @@
 {
   "title": "Pipeline",
   "description": "Seus contatos em etapas, por origem.",
-  "newOrigin": "Nova origem",
-  "editOrigin": "Editar origem",
-  "originActions": "Ações de {{name}}",
   "board": {
     "emptyStage": "Nenhum negócio nesta etapa."
   },
@@ -28,7 +25,20 @@
     "deleteGroup": "Excluir o grupo {{group}}",
     "deals_zero": "Nenhum negócio",
     "deals_one": "{{count}} negócio",
-    "deals_other": "{{count}} negócios"
+    "deals_other": "{{count}} negócios",
+    "title": "Origens",
+    "origins_one": "{{count}} origem",
+    "origins_other": "{{count}} origens",
+    "groups_one": "{{count}} grupo",
+    "groups_other": "{{count}} grupos",
+    "default": "Padrão",
+    "stages_one": "{{count}} etapa",
+    "stages_other": "{{count}} etapas",
+    "editOrigin": "Editar a origem {{origin}}",
+    "deleteOrigin": "Excluir a origem {{origin}}",
+    "newOrigin": "Nova origem",
+    "current": "Origem: {{group}} › {{origin}}",
+    "origins_zero": "Nenhuma origem"
   },
   "groupModal": {
     "createTitle": "Novo grupo",
@@ -62,7 +72,6 @@
     "done": "Grupo excluído"
   },
   "deleteOrigin": {
-    "action": "Excluir origem",
     "title": "Excluir a origem {{name}}?",
     "description": "As etapas e os negócios dela são excluídos para sempre. Os contatos continuam na sua base.",
     "confirm": "Excluir origem",
@@ -126,14 +135,12 @@
       "label": "Ordem",
       "manual": "Manual",
       "longestInStage": "Mais tempo na etapa",
-      "shortestInStage": "Menos tempo na etapa"
+      "shortestInStage": "Menos tempo na etapa",
+      "idle": "Ordem manual"
     },
     "entry": "Entrada",
     "exit": "Saída",
     "emptyFiltered": "Nenhum negócio com esses filtros.",
-    "age_zero": "Hoje",
-    "age_one": "{{count}}d",
-    "age_other": "{{count}}d",
     "ageLabel_zero": "Entrou hoje nesta etapa",
     "ageLabel_one": "Há {{count}} dia nesta etapa",
     "ageLabel_other": "Há {{count}} dias nesta etapa",
@@ -225,6 +232,14 @@
       "done_other": "{{count}} negócios adicionados",
       "none": "Nenhum negócio adicionado: os contatos não estão mais na base."
     },
-    "columnError": "Não foi possível carregar esta etapa."
+    "columnError": "Não foi possível carregar esta etapa.",
+    "ageShort": {
+      "now": "agora",
+      "hours": "{{count}}h",
+      "days": "{{count}}d",
+      "weeks": "{{count}} sem"
+    },
+    "entryLocked": "Etapa de entrada, fixa",
+    "exitLocked": "Etapa de saída, fixa"
   }
 }

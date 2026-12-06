@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
-import { Button, Flex } from "@chakra-ui/react";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import { queryKeys } from "@/core/query/queryKeys";
+import { useTags } from "@/modules/contacts";
 import type {
   Pipeline,
   PipelineGroup,
 } from "@/modules/pipeline/domain/entities/Pipeline";
+import { DealCreateModal } from "@/modules/pipeline/presentation/components/DealCreateModal";
 import { GroupModal } from "@/modules/pipeline/presentation/components/GroupModal";
+import { ImportContactsModal } from "@/modules/pipeline/presentation/components/ImportContactsModal";
 import { OriginModal } from "@/modules/pipeline/presentation/components/OriginModal";
 import { OriginSwitcher } from "@/modules/pipeline/presentation/components/OriginSwitcher";
 import { DealsBoard } from "@/modules/pipeline/presentation/components/DealsBoard";
@@ -28,11 +31,16 @@ import {
 } from "@/modules/pipeline/presentation/utils/lastPipeline";
 import { pickOrigin } from "@/modules/pipeline/presentation/utils/originSelection";
 import { pipelinePath } from "@/modules/pipeline/presentation/utils/pipelinePath";
-import { FiColumns, FiEdit2, FiKanban, FiPlus, FiTrash2 } from "@/shared/components/icons";
-import { ActionMenu } from "@/shared/components/ui/ActionMenu";
+import { FiColumns, FiKanban, FiPlus, FiUsers } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import {
+  PAGE_GUTTER_TOP,
+  PAGE_GUTTER_TOP_BLEED,
+  PAGE_GUTTER_X,
+  PAGE_GUTTER_X_BLEED,
+} from "@/shared/constants/layout";
 import { useNotify } from "@/shared/hooks/useNotify";
 
 /** What a modal shows; every opening has its own number, so the form starts
@@ -40,7 +48,9 @@ import { useNotify } from "@/shared/hooks/useNotify";
 type Opening =
   | { kind: "group"; group: PipelineGroup | null }
   | { kind: "origin"; origin: Pipeline | null; groupId?: string }
-  | { kind: "stages" };
+  | { kind: "stages" }
+  | { kind: "deal"; stageId?: string }
+  | { kind: "import" };
 type Opened = Opening & { opening: number };
 
 type PendingDelete =
@@ -50,8 +60,10 @@ type PendingDelete =
 const isPipelineMissing = (error: unknown): boolean =>
   error instanceof AppError && error.code === ErrorCodes.PIPELINE_NOT_FOUND;
 
-/** The board of one origin, chosen in the selector of the header. With no
- *  origin in the address, the one opened last (or the first) opens. */
+/** The board of one origin, chosen in the selector of the header
+ *  ("Pipeline / group › origin"), with the stages, the import and a new deal
+ *  beside it. With no origin in the address, the one opened last (or the
+ *  first) opens. */
 export function PipelinePage() {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
@@ -59,6 +71,7 @@ export function PipelinePage() {
   const queryClient = useQueryClient();
   const { pipelineId } = useParams<{ pipelineId?: string }>();
   const groupsQuery = usePipelineGroups();
+  const tagsQuery = useTags();
   const detailQuery = usePipelineDetail(pipelineId);
   const deleteGroup = useDeletePipelineGroup();
   const deletePipeline = useDeletePipeline();
@@ -155,19 +168,27 @@ export function PipelinePage() {
       );
     }
     if (!detail) return <PipelineBoardSkeleton />;
-    return <DealsBoard key={detail.pipeline.id} detail={detail} />;
+    return (
+      <DealsBoard
+        key={detail.pipeline.id}
+        detail={detail}
+        onCreate={(stageId) => open({ kind: "deal", stageId })}
+      />
+    );
   };
 
   return (
     <>
       <PageHeader
         icon={FiKanban}
-        accent="purple"
-        title={detail?.pipeline.name ?? t("title")}
-        description={detail ? `${detail.group.emoji} ${detail.group.name}` : t("description")}
-        actions={
-          <Flex gap="2" align="center" wrap="wrap">
-            {groups && groups.length > 0 ? (
+        accent="teal"
+        title={t("title")}
+        titleAfter={
+          groups && groups.length > 0 ? (
+            <Flex align="baseline" gap="2.5" minW={0} ms="1">
+              <Text as="span" aria-hidden color="text.muted" fontSize="lg" fontWeight="light">
+                /
+              </Text>
               <OriginSwitcher
                 groups={groups}
                 currentId={pipelineId}
@@ -175,52 +196,68 @@ export function PipelinePage() {
                 onCreateGroup={() => open({ kind: "group", group: null })}
                 onEditGroup={(group) => open({ kind: "group", group })}
                 onDeleteGroup={(group) => setPendingDelete({ kind: "group", group })}
-                onCreateOrigin={(groupId) => open({ kind: "origin", origin: null, groupId })}
+                onCreateOrigin={(groupId) =>
+                  open({ kind: "origin", origin: null, groupId: groupId ?? detail?.group.id })
+                }
+                onEditOrigin={(origin) => open({ kind: "origin", origin })}
+                onDeleteOrigin={(origin) => setPendingDelete({ kind: "origin", origin })}
               />
-            ) : null}
-            {detail ? (
-              <ActionMenu
-                triggerLabel={t("originActions", { name: detail.pipeline.name })}
-                items={[
-                  {
-                    label: t("editOrigin"),
-                    icon: FiEdit2,
-                    onClick: () => open({ kind: "origin", origin: detail.pipeline }),
-                  },
-                  {
-                    label: t("deleteOrigin.action"),
-                    icon: FiTrash2,
-                    isDanger: true,
-                    onClick: () => setPendingDelete({ kind: "origin", origin: detail.pipeline }),
-                  },
-                ]}
-              />
-            ) : null}
-            {detail ? (
+            </Flex>
+          ) : null
+        }
+        // Kept while another origin loads, so the header does not jump.
+        actions={
+          hasOrigins ? (
+            <Flex gap="2" align="center" wrap="wrap">
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => open({ kind: "stages" })}
+                disabled={!detail}
                 data-cy="pipeline-edit-stages"
               >
                 <FiColumns aria-hidden />
                 {t("stages.open")}
               </Button>
-            ) : null}
-            {hasOrigins ? (
               <Button
                 size="sm"
-                onClick={() => open({ kind: "origin", origin: null, groupId: detail?.group.id })}
-                data-cy="pipeline-new-origin"
+                variant="outline"
+                onClick={() => open({ kind: "import" })}
+                disabled={!detail}
+                data-cy="pipeline-import"
+              >
+                <FiUsers aria-hidden />
+                {t("deals.import.open")}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => open({ kind: "deal" })}
+                disabled={!detail}
+                data-cy="pipeline-add-deal"
               >
                 <FiPlus aria-hidden />
-                {t("newOrigin")}
+                {t("deals.add")}
               </Button>
-            ) : null}
-          </Flex>
+            </Flex>
+          ) : null
         }
       />
-      {renderBody()}
+      {/* The board on the canvas gray, from the header's hairline to the
+          panel's foot. */}
+      <Box
+        flex="1"
+        display="flex"
+        flexDirection="column"
+        mx={PAGE_GUTTER_X_BLEED}
+        mt={PAGE_GUTTER_TOP_BLEED}
+        mb="-6"
+        px={PAGE_GUTTER_X}
+        pt={PAGE_GUTTER_TOP}
+        pb="6"
+        bg="bg.canvas"
+      >
+        {renderBody()}
+      </Box>
       {opened?.kind === "group" ? (
         <GroupModal
           key={opened.opening}
@@ -238,6 +275,25 @@ export function PipelinePage() {
           origin={opened.origin}
           initialGroupId={opened.groupId}
           onCreated={(id) => navigate(pipelinePath(id))}
+        />
+      ) : null}
+      {opened?.kind === "deal" && detail ? (
+        <DealCreateModal
+          key={opened.opening}
+          isOpen
+          onClose={() => setOpened(null)}
+          detail={detail}
+          initialStageId={opened.stageId}
+          tags={tagsQuery.data ?? []}
+        />
+      ) : null}
+      {opened?.kind === "import" && detail ? (
+        <ImportContactsModal
+          key={opened.opening}
+          isOpen
+          onClose={() => setOpened(null)}
+          detail={detail}
+          tags={tagsQuery.data ?? []}
         />
       ) : null}
       {opened?.kind === "stages" && detail ? (

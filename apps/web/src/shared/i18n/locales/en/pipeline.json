@@ -1,9 +1,6 @@
 {
   "title": "Pipeline",
   "description": "Your contacts in stages, by origin.",
-  "newOrigin": "New origin",
-  "editOrigin": "Edit origin",
-  "originActions": "Actions for {{name}}",
   "board": {
     "emptyStage": "No deals in this stage."
   },
@@ -28,7 +25,20 @@
     "deleteGroup": "Delete group {{group}}",
     "deals_zero": "No deals",
     "deals_one": "{{count}} deal",
-    "deals_other": "{{count}} deals"
+    "deals_other": "{{count}} deals",
+    "title": "Origins",
+    "origins_one": "{{count}} origin",
+    "origins_other": "{{count}} origins",
+    "groups_one": "{{count}} group",
+    "groups_other": "{{count}} groups",
+    "default": "Default",
+    "stages_one": "{{count}} stage",
+    "stages_other": "{{count}} stages",
+    "editOrigin": "Edit the origin {{origin}}",
+    "deleteOrigin": "Delete the origin {{origin}}",
+    "newOrigin": "New origin",
+    "current": "Origin: {{group}} › {{origin}}",
+    "origins_zero": "No origins"
   },
   "groupModal": {
     "createTitle": "New group",
@@ -62,7 +72,6 @@
     "done": "Group deleted"
   },
   "deleteOrigin": {
-    "action": "Delete origin",
     "title": "Delete origin {{name}}?",
     "description": "Its stages and deals are deleted for good. The contacts stay in your base.",
     "confirm": "Delete origin",
@@ -126,14 +135,12 @@
       "label": "Order",
       "manual": "Manual",
       "longestInStage": "Longest in stage",
-      "shortestInStage": "Shortest in stage"
+      "shortestInStage": "Shortest in stage",
+      "idle": "Manual order"
     },
     "entry": "Entry",
     "exit": "Exit",
     "emptyFiltered": "No deals match these filters.",
-    "age_zero": "Today",
-    "age_one": "{{count}}d",
-    "age_other": "{{count}}d",
     "ageLabel_zero": "Entered this stage today",
     "ageLabel_one": "{{count}} day in this stage",
     "ageLabel_other": "{{count}} days in this stage",
@@ -223,6 +230,14 @@
       "done_other": "{{count}} deals added",
       "none": "No deals added: the contacts are no longer in the base."
     },
-    "columnError": "This stage could not be loaded."
+    "columnError": "This stage could not be loaded.",
+    "ageShort": {
+      "now": "now",
+      "hours": "{{count}}h",
+      "days": "{{count}}d",
+      "weeks": "{{count}}w"
+    },
+    "entryLocked": "Entry stage, fixed",
+    "exitLocked": "Exit stage, fixed"
   }
 }

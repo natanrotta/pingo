@@ -143,7 +143,7 @@ export const PipelineBoard = memo(function PipelineBoard({
         overflowX="auto"
         pb="2"
         align="stretch"
-        h="calc(100dvh - 260px)"
+        h="calc(100dvh - 220px)"
         minH="420px"
         data-cy="pipeline-board"
       >
