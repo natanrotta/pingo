@@ -15,6 +15,7 @@ import type {
   PipelineGroup,
   PipelineGroupWithPipelines,
   SavePipelineStagesInput,
+  MoveDealInput,
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
@@ -112,6 +113,10 @@ export class HttpPipelineRepository implements PipelineRepository {
       `/pipeline/deals/${id}/status`,
       input,
     );
+  }
+
+  moveDeal(id: string, input: MoveDealInput): Promise<DealCard> {
+    return httpClient.patch<MoveDealInput, DealCard>(`/pipeline/deals/${id}/move`, input);
   }
 
   setDealTags(id: string, tagIds: string[]): Promise<DealCard> {

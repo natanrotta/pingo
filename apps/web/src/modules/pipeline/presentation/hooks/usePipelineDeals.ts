@@ -1,4 +1,5 @@
 import {
+  type InfiniteData,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -13,9 +14,15 @@ import type {
   CreateDealInput,
   DealCard,
   DealFilter,
+  DealPage,
   DealSort,
+  PipelineBoard,
   UpdateDealStatusInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
+import {
+  type DropPlace,
+  withCardMoved,
+} from "@/modules/pipeline/presentation/utils/dealMove";
 
 /** How many deals match the filter, per stage and per status. */
 export function usePipelineBoard(pipelineId: string, filter: DealFilter) {
@@ -110,6 +117,97 @@ export function useUpdateDealStatus(pipelineId: string) {
         queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.lostReasons() }),
       ]),
     onError: (error) => handleError(error),
+  });
+}
+
+export interface DealMove {
+  deal: DealCard;
+  toStageId: string;
+  place: DropPlace;
+}
+
+type ColumnData = InfiniteData<DealPage, string | null>;
+
+const MOVE_SCOPE = "pipeline-deal-move";
+
+/**
+ * A card dropped on the board: it moves on screen at once (the columns, the
+ * counts of the filter shown and the open deal), the server places it, and a
+ * failure puts back what the move changed. One move at a time, in the order
+ * they were made; the board is read again once the last one is answered.
+ */
+export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSort) {
+  const refresh = useRefreshDeals();
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    scope: { id: MOVE_SCOPE },
+    mutationFn: ({ deal, toStageId, place }: DealMove) =>
+      repositories.pipeline.moveDeal(deal.id, {
+        stageId: toStageId,
+        ...(place.beforeId ? { beforeId: place.beforeId } : {}),
+        ...(place.afterId ? { afterId: place.afterId } : {}),
+      }),
+    onMutate: async ({ deal, toStageId, place }) => {
+      const from = queryKeys.pipeline.column(pipelineId, deal.stageId, filter, sort);
+      const to = queryKeys.pipeline.column(pipelineId, toStageId, filter, sort);
+      const board = queryKeys.pipeline.board(pipelineId, filter);
+      const open = queryKeys.pipeline.deal(pipelineId, deal.id);
+      const touched = [from, to, board, open];
+      await Promise.all(touched.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+      const snapshot = touched.map((key) => [key, queryClient.getQueryData(key)] as const);
+
+      const changesStage = deal.stageId !== toStageId;
+      // Only a closed deal sits in Concluído, and leaving it opens the deal.
+      const reopens = changesStage && deal.status !== "OPEN";
+      const moved: DealCard = reopens
+        ? { ...deal, stageId: toStageId, status: "OPEN", lostReason: null, closedAt: null }
+        : { ...deal, stageId: toStageId };
+      if (changesStage) {
+        queryClient.setQueryData<ColumnData>(from, (data) =>
+          data ? withCardMoved(data, deal, null) : data,
+        );
+        queryClient.setQueryData<PipelineBoard>(
+          board,
+          (counts) =>
+            counts && {
+              ...counts,
+              stages: counts.stages.map((item) => ({
+                ...item,
+                count:
+                  item.count +
+                  (item.stageId === toStageId ? 1 : item.stageId === deal.stageId ? -1 : 0),
+              })),
+              ...(reopens
+                ? {
+                    open: counts.open + 1,
+                    won: counts.won - (deal.status === "WON" ? 1 : 0),
+                    lost: counts.lost - (deal.status === "LOST" ? 1 : 0),
+                  }
+                : {}),
+            },
+        );
+      }
+      queryClient.setQueryData<ColumnData>(to, (data) =>
+        data ? withCardMoved(data, moved, place.index) : data,
+      );
+      queryClient.setQueryData<DealCard>(open, (current) =>
+        current ? { ...current, ...moved } : current,
+      );
+      return { snapshot };
+    },
+    onError: (error, _move, context) => {
+      for (const [key, data] of context?.snapshot ?? []) queryClient.setQueryData(key, data);
+      handleError(error);
+    },
+    onSettled: (deal) => {
+      // A move still waiting has its card on screen already: reading the
+      // board now would show it back where it was until its answer.
+      const pending = queryClient.isMutating({
+        predicate: (mutation) => mutation.options.scope?.id === MOVE_SCOPE,
+      });
+      if (pending <= 1) void refresh(pipelineId, deal);
+    },
   });
 }
 

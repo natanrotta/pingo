@@ -195,6 +195,16 @@
       "remove": "Remover da pipeline",
       "notFound": "Este negócio não existe mais.",
       "loadError": "Não foi possível carregar este negócio."
+    },
+    "drag": {
+      "instructions": "Para mover um negócio, foque o card e aperte espaço. Use as setas para escolher o lugar, espaço para soltar e Esc para cancelar.",
+      "pickedUp": "Você pegou {{name}}.",
+      "over": "{{name}} sobre {{stage}}.",
+      "dropped": "{{name}} solto em {{stage}}.",
+      "cancelled": "Movimento de {{name}} cancelado.",
+      "moved": "Negócio movido para {{stage}}",
+      "closeTitle": "Fechar negócio",
+      "closeDescription": "{{name}} vai para Concluído. Ganho ou perdido?"
     }
   }
 }

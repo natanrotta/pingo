@@ -80,7 +80,17 @@ describe("DealsController", () => {
       accountId: "acc-1",
       id: "x1",
     });
-    expect(status).toHaveBeenCalledTimes(3);
+    await controller.move(
+      { ...req, body: { stageId: "s1", beforeId: "x2" } } as unknown as Request,
+      res,
+    );
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      stageId: "s1",
+      beforeId: "x2",
+      accountId: "acc-1",
+      id: "x1",
+    });
+    expect(status).toHaveBeenCalledTimes(4);
     expect(status).toHaveBeenLastCalledWith(200);
   });
 

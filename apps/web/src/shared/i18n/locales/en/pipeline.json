@@ -195,6 +195,16 @@
       "remove": "Remove from pipeline",
       "notFound": "This deal no longer exists.",
       "loadError": "This deal could not be loaded."
+    },
+    "drag": {
+      "instructions": "To move a deal, focus its card and press space. Use the arrow keys to choose the place, space to drop and Esc to cancel.",
+      "pickedUp": "You picked up {{name}}.",
+      "over": "{{name}} over {{stage}}.",
+      "dropped": "{{name}} dropped in {{stage}}.",
+      "cancelled": "Moving {{name}} was cancelled.",
+      "moved": "Deal moved to {{stage}}",
+      "closeTitle": "Close deal",
+      "closeDescription": "{{name}} goes to Done. Won or lost?"
     }
   }
 }

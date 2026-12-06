@@ -61,6 +61,16 @@ export const UpdateDealStatusDTOSchema = z
 
 export type UpdateDealStatusDTO = z.infer<typeof UpdateDealStatusDTOSchema>;
 
+export const MoveDealDTOSchema = z
+  .object({
+    stageId: z.string().uuid(),
+    beforeId: z.string().uuid().optional(),
+    afterId: z.string().uuid().optional(),
+  })
+  .strict();
+
+export type MoveDealDTO = z.infer<typeof MoveDealDTOSchema>;
+
 export const SetDealTagsDTOSchema = z.object({ tagIds: tagIdsField }).strict();
 
 export type SetDealTagsDTO = z.infer<typeof SetDealTagsDTOSchema>;

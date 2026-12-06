@@ -2,6 +2,7 @@ import {
   CreateDealDTOSchema,
   DealFilterDTOSchema,
   ListDealsDTOSchema,
+  MoveDealDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "./deal.dto";
@@ -72,5 +73,19 @@ describe("deal DTOs", () => {
       false,
     );
     expect(SetDealTagsDTOSchema.safeParse({}).success).toBe(false);
+  });
+
+  it("moves to a stage, between the neighbours the client saw", () => {
+    expect(MoveDealDTOSchema.parse({ stageId: id, beforeId: other })).toEqual({
+      stageId: id,
+      beforeId: other,
+    });
+    expect(MoveDealDTOSchema.parse({ stageId: id })).toEqual({ stageId: id });
+    expect(
+      MoveDealDTOSchema.safeParse({ stageId: id, position: "a0" }).success,
+    ).toBe(false);
+    expect(MoveDealDTOSchema.safeParse({ stageId: "nope" }).success).toBe(
+      false,
+    );
   });
 });

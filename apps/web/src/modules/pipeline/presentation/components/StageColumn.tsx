@@ -1,5 +1,11 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Flex, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { useDroppable } from "@dnd-kit/core";
+import {
+  SortableContext,
+  type SortingStrategy,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { useTranslation } from "react-i18next";
 import { LoadMoreFooter, TagDot } from "@/modules/contacts";
 import type {
@@ -10,9 +16,13 @@ import type {
 import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import { FiPlus } from "@/shared/components/icons";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
-import { type DealActions, DealCardView } from "./DealCardView";
+import type { DealActions } from "./DealCardView";
+import { type DragData, SortableDealCard } from "./SortableDealCard";
 
 export const COLUMN_WIDTH = "280px";
+
+/** In a time order a column is not reordered by hand: nothing makes room. */
+const keepInPlace: SortingStrategy = () => null;
 
 interface StageColumnProps extends DealActions {
   pipelineId: string;
@@ -42,7 +52,15 @@ export const StageColumn = memo(function StageColumn({
 }: StageColumnProps) {
   const { t } = useTranslation("pipeline");
   const column = useDealColumn(pipelineId, stage.id, filter, sort);
-  const deals = column.data?.pages.flatMap((page) => page.deals) ?? [];
+  const deals = useMemo(
+    () => column.data?.pages.flatMap((page) => page.deals) ?? [],
+    [column.data],
+  );
+  const items = useMemo(() => deals.map((deal) => deal.id), [deals]);
+  const { setNodeRef, isOver } = useDroppable({
+    id: `stage:${stage.id}`,
+    data: { type: "stage", stageId: stage.id, items } satisfies DragData,
+  });
   const fixed =
     stage.kind === "ENTRY" ? t("deals.entry") : stage.kind === "EXIT" ? t("deals.exit") : null;
 
@@ -56,7 +74,7 @@ export const StageColumn = memo(function StageColumn({
       borderRadius="12px"
       bg="bg.subtle"
       borderWidth="1px"
-      borderColor="border.subtle"
+      borderColor={isOver ? "border.focus" : "border.subtle"}
       maxH="full"
       minH={0}
       data-cy="pipeline-stage"
@@ -89,21 +107,26 @@ export const StageColumn = memo(function StageColumn({
           </IconButton>
         ) : null}
       </Flex>
-      <Stack gap="2" overflowY="auto" minH={0} flex="1" px="0.5" pb="1">
-        {column.isPending ? (
-          <>
-            <Skeleton h="20" borderRadius="10px" />
-            <Skeleton h="20" borderRadius="10px" />
-          </>
-        ) : deals.length === 0 ? (
-          <Text fontSize="xs" color="text.muted" textAlign="center" py="6" px="2">
-            {isFiltered ? t("deals.emptyFiltered") : t("board.emptyStage")}
-          </Text>
-        ) : (
-          deals.map((deal) => (
-            <DealCardView key={deal.id} deal={deal} now={now} {...actions} />
-          ))
-        )}
+      <Stack ref={setNodeRef} gap="2" overflowY="auto" minH={0} flex="1" px="0.5" pb="1">
+        <SortableContext
+          items={items}
+          strategy={sort === "manual" ? verticalListSortingStrategy : keepInPlace}
+        >
+          {column.isPending ? (
+            <>
+              <Skeleton h="20" borderRadius="10px" />
+              <Skeleton h="20" borderRadius="10px" />
+            </>
+          ) : deals.length === 0 ? (
+            <Text fontSize="xs" color="text.muted" textAlign="center" py="6" px="2">
+              {isFiltered ? t("deals.emptyFiltered") : t("board.emptyStage")}
+            </Text>
+          ) : (
+            deals.map((deal) => (
+              <SortableDealCard key={deal.id} deal={deal} now={now} {...actions} />
+            ))
+          )}
+        </SortableContext>
         {column.hasNextPage ? (
           <LoadMoreFooter
             isLoading={column.isFetchingNextPage}

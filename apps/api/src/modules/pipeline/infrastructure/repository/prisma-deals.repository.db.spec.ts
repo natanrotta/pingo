@@ -523,6 +523,100 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(await deals.recentLostReasons(otherAccountId, 10)).toEqual([]);
   });
 
+  const order = async (stage: PipelineStage) =>
+    (await deals.listByStage(accountId, stage.id)).map((deal) => deal.id);
+  const move = (
+    id: string,
+    stage: PipelineStage,
+    beforeId?: string,
+    afterId?: string,
+  ) =>
+    deals.move(
+      accountId,
+      id,
+      { stageId: stage.id, beforeId, afterId },
+      new Date(),
+    );
+
+  it("moves between the neighbours as they are now, and an anchor gone is the top", async () => {
+    const [, target] = (await stages.save(accountId, pipelineId, [
+      { name: "Proposta", color: "blue" },
+    ]))! as [PipelineStage, PipelineStage];
+    const a = await newDeal(base);
+    const b = await newDeal(base);
+    const c = await newDeal(base);
+    expect(await order(base)).toEqual([c.id, b.id, a.id]);
+
+    await move(c.id, base, a.id);
+    expect(await order(base)).toEqual([b.id, a.id, c.id]);
+    await move(c.id, base, undefined, a.id);
+    expect(await order(base)).toEqual([b.id, c.id, a.id]);
+
+    const moved = (await move(a.id, target))!;
+    expect(moved.stageId).toBe(target.id);
+    expect(moved.stageEnteredAt.getTime()).toBeGreaterThan(
+      a.stageEnteredAt.getTime() - 1,
+    );
+    // `a` left Base: dropped after it, `b` goes to the top.
+    await move(b.id, base, a.id);
+    expect(await order(base)).toEqual([b.id, c.id]);
+    await expect(move(b.id, done)).rejects.toMatchObject({
+      code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH,
+    });
+  });
+
+  it("queues two moves to one point: both land, in order, with different keys", async () => {
+    const a = await newDeal(base);
+    const b = await newDeal(base);
+    const c = await newDeal(base);
+    const d = await newDeal(base);
+    // d, c, b, a: both b and a go right after d at once.
+    await Promise.all([move(b.id, base, d.id), move(a.id, base, d.id)]);
+    const ids = await order(base);
+    expect(ids[0]).toBe(d.id);
+    expect(new Set(ids.slice(1, 3))).toEqual(new Set([a.id, b.id]));
+    expect(ids[3]).toBe(c.id);
+    const keys = (await deals.listByStage(accountId, base.id)).map(
+      (deal) => deal.position,
+    );
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it("renumbers a stage whose keys grew too long, in the same order", async () => {
+    const a = await newDeal(base);
+    const b = await newDeal(base);
+    const c = await newDeal(base);
+    let longest = 0;
+    for (let i = 0; i < 400; i++) {
+      const [first, , third] = await order(base);
+      await move(third!, base, first!);
+      const keys = (await deals.listByStage(accountId, base.id)).map(
+        (deal) => deal.position,
+      );
+      longest = Math.max(longest, ...keys.map((key) => key.length));
+    }
+    expect(longest).toBeGreaterThan(30);
+    expect(longest).toBeLessThanOrEqual(64);
+    expect(new Set(await order(base))).toEqual(new Set([a.id, b.id, c.id]));
+  }, 60_000);
+
+  it("takes a closed deal out of Concluído open, and reorders one inside it closed", async () => {
+    const a = await newDeal(base);
+    const b = await newDeal(base);
+    await setStatus(a.id, "WON");
+    await setStatus(b.id, "LOST", "Preço");
+    expect(await order(done)).toEqual([b.id, a.id]);
+    const reordered = (await move(b.id, done, a.id))!;
+    expect(reordered).toMatchObject({ status: "LOST", lostReason: "Preço" });
+    expect(await order(done)).toEqual([a.id, b.id]);
+    const opened = (await move(a.id, base))!;
+    expect(opened).toMatchObject({
+      status: "OPEN",
+      closedAt: null,
+      reopenStageId: null,
+    });
+  });
+
   it("deletes a pipeline with its stages and deals", async () => {
     const deal = await newDeal(base);
     await prisma.pipeline.delete({ where: { id: pipelineId } });
