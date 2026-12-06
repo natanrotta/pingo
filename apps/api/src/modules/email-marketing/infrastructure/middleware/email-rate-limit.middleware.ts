@@ -47,6 +47,10 @@ export const emailTestSendRateLimit = perAccount("email-test", 5);
  *  or a way to hammer MillionSend. */
 export const emailConnectionRateLimit = perAccount("email-connection", 10);
 
+/** The tracking card reads the domain from MillionSend ("Verificar"): 30 a
+ *  minute per account. */
+export const emailTrackingReadRateLimit = perAccount("email-tracking", 30);
+
 /** Writing a campaign (create, edit), the audience preview and the split of
  *  a test each read up to 10 000 contacts: 20 a minute per account. */
 export const emailCampaignWriteRateLimit = perAccount(
@@ -71,4 +75,61 @@ export const emailUnsubscribeOneClickRateLimit = limiter(
   "email-unsubscribe-post",
   600,
   byIp,
+);
+
+/** MillionSend delivers at most 50 events a second to one endpoint. */
+export const EMAIL_WEBHOOK_MAX_PER_MINUTE = 3000;
+
+/** Per IP, across every connection id: MillionSend's few sending IPs carry
+ *  the events of every Pingo account at once, so the ceiling is two
+ *  endpoints' worth; a stranger spraying made-up connection ids is stopped
+ *  here before any lookup. */
+export const EMAIL_WEBHOOK_MAX_PER_IP_PER_MINUTE =
+  2 * EMAIL_WEBHOOK_MAX_PER_MINUTE;
+
+/** A bare 429 with `Retry-After`: MillionSend waits that long and delivers
+ *  again, without counting it as an attempt. Before the body is read. */
+function webhookLimiter(
+  prefix: string,
+  max: number,
+  keyGenerator: (req: Request) => string,
+): RequestHandler {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max,
+    store: createRateLimitStore(prefix),
+    passOnStoreError: true,
+    keyGenerator,
+    handler: (_req, res) => {
+      res.sendStatus(429);
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { ip: false, keyGeneratorIpFallback: false },
+  });
+}
+
+/** MillionSend's webhook, per IP: the first limiter of the route. */
+export function emailWebhookIpRateLimitOf(max: number): RequestHandler {
+  return webhookLimiter("email-webhook-ip", max, byIp);
+}
+
+/** MillionSend's webhook, per connection (the id in its URL) AND per IP: it
+ *  runs before the signature is checked, so a stranger who learns a
+ *  connection's URL only spends their own address's budget, never
+ *  MillionSend's. */
+export function emailWebhookRateLimitOf(max: number): RequestHandler {
+  return webhookLimiter(
+    "email-webhook",
+    max,
+    (req) => `${String(req.params["connectionId"] ?? "")}:${byIp(req)}`,
+  );
+}
+
+export const emailWebhookIpRateLimit = emailWebhookIpRateLimitOf(
+  EMAIL_WEBHOOK_MAX_PER_IP_PER_MINUTE,
+);
+
+export const emailWebhookRateLimit = emailWebhookRateLimitOf(
+  EMAIL_WEBHOOK_MAX_PER_MINUTE,
 );

@@ -2,6 +2,7 @@ import type {
   EmailAbLabel,
   EmailCampaignPauseReason,
   EmailCampaignStatus,
+  EmailRecipientEngagement,
   EmailRecipientStatus,
 } from "@pingo/shared-types";
 import type {
@@ -52,6 +53,8 @@ export interface EmailCampaignTransition {
 
 export interface RecipientPageQuery {
   status?: EmailRecipientStatus;
+  /** Only the recipients with this date set. */
+  engaged?: EmailRecipientEngagement;
   /** The id of the last recipient of the previous page. */
   after?: string;
   limit: number;

@@ -31,6 +31,20 @@ export interface EmailConnectionCheck {
   domainVerified?: boolean;
 }
 
+/** The webhook as MillionSend registered it (its secret is sealed by the
+ *  repository), or why a new one could not be (`EmailWebhookProblem`, and
+ *  `:<MillionSend's name>` for `provider_rejected`): then the webhook there
+ *  is, and its secret, stay. */
+export type EmailWebhookRegistration =
+  { id: string; secret: string; at: Date } | { problem: string };
+
+/** Who a delivery of the webhook is for, and the secret it is signed with
+ *  (`null` when none is registered, or it no longer opens). */
+export interface EmailWebhookReceiver {
+  accountId: string;
+  secret: string | null;
+}
+
 /** One connection per account. The key is sealed for its account and opened
  *  only by `findWithKey`. */
 export interface IEmailConnectionsRepository {
@@ -57,6 +71,10 @@ export interface IEmailConnectionsRepository {
   ): Promise<EmailConnection | null>;
   /** Erases the row, key included. */
   delete(accountId: string): Promise<boolean>;
+  recordWebhook(
+    accountId: string,
+    registration: EmailWebhookRegistration,
+  ): Promise<EmailConnection | null>;
 
   // System-triggered: the `email-sends` loop, for the account whose
   // campaigns it is sending. Never reachable from a request.
@@ -75,4 +93,9 @@ export interface IEmailConnectionsRepository {
   pauseQuotaInternal(accountId: string, until: Date): Promise<void>;
   /** MillionSend did not answer: the account's sends wait until `until`. */
   backOffInternal(accountId: string, until: Date): Promise<void>;
+  /** System-triggered: a delivery of the webhook, by the connection id of
+   *  its URL, before its signature is checked. */
+  findWebhookReceiverInternal(
+    connectionId: string,
+  ): Promise<EmailWebhookReceiver | null>;
 }

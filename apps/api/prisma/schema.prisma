@@ -160,18 +160,19 @@ model account {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  users              user[]
-  devices            device[]
-  api_tokens         api_token[]
-  official_accounts  whatsapp_official_account[]
-  phones             phone[]
-  contacts           contact[]
-  contact_merges     contact_merge[]
-  tags               tag[]
-  email_connection   millionsend_connector_auth?
-  email_templates    email_template[]
-  email_campaigns    email_campaign[]
-  email_suppressions email_suppression[]
+  users                user[]
+  devices              device[]
+  api_tokens           api_token[]
+  official_accounts    whatsapp_official_account[]
+  phones               phone[]
+  contacts             contact[]
+  contact_merges       contact_merge[]
+  tags                 tag[]
+  email_connection     millionsend_connector_auth?
+  email_templates      email_template[]
+  email_campaigns      email_campaign[]
+  email_suppressions   email_suppression[]
+  email_webhook_events email_webhook_event[]
 
   @@map("account")
 }
@@ -1136,38 +1137,68 @@ enum email_connection_status {
 /// The account's one MillionSend connection. Disconnecting deletes the row:
 /// it is a credential, erased for good.
 model millionsend_connector_auth {
-  id                 String                  @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id         String                  @unique
+  id                       String                  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id               String                  @unique
   /// Sealed with MESSAGE_ENCRYPTION_KEY, for this account only. Never returned.
-  api_key_encrypted  String
-  api_key_last4      String
-  from_name          String
-  from_email         String
-  reply_to           String?
+  api_key_encrypted        String
+  api_key_last4            String
+  from_name                String
+  from_email               String
+  reply_to                 String?
   /// The MillionSend domain of `from_email`, and its id there.
-  domain             String
-  provider_domain_id String
-  domain_verified_at DateTime?
-  daily_limit        Int                     @default(100)
-  status             email_connection_status @default(ACTIVE)
-  paused_reason      String?
+  domain                   String
+  provider_domain_id       String
+  domain_verified_at       DateTime?
+  daily_limit              Int                     @default(100)
+  status                   email_connection_status @default(ACTIVE)
+  paused_reason            String?
   /// MillionSend said the day's quota is over: the sends wait until then.
-  quota_resets_at    DateTime?
+  quota_resets_at          DateTime?
   /// MillionSend did not answer (5xx, a timeout): no send before then.
-  send_retry_at      DateTime?
+  send_retry_at            DateTime?
   /// When the `email-sends` loop last took the account: the one waiting
   /// longest goes first.
-  last_served_at     DateTime?
+  last_served_at           DateTime?
   /// The loop's lease on the account's sends: one process at a time, until
   /// `send_lease_until` (a dead process's lease simply runs out).
-  send_lease_id      String?
-  send_lease_until   DateTime?
-  created_at         DateTime                @default(now())
-  updated_at         DateTime                @default(now()) @updatedAt
+  send_lease_id            String?
+  send_lease_until         DateTime?
+  /// Pingo's webhook at MillionSend; its signing secret sealed with
+  /// MESSAGE_ENCRYPTION_KEY for this account only. Never returned.
+  webhook_id               String?
+  webhook_secret_encrypted String?
+  webhook_registered_at    DateTime?
+  /// Why it is not registered (`EmailWebhookProblem`, `:` MillionSend's name).
+  webhook_error            String?
+  last_event_at            DateTime?
+  /// The last `deliverability.*` event: kind, metric, rate, limit.
+  deliverability_alert     Json?
+  deliverability_alert_at  DateTime?
+  /// When a check last took the connection out of a pause: an older
+  /// `deliverability.paused` never pauses it again.
+  resumed_at               DateTime?
+  created_at               DateTime                @default(now())
+  updated_at               DateTime                @default(now()) @updatedAt
 
   account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
   @@map("millionsend_connector_auth")
+}
+
+/// A delivery of MillionSend's webhook already applied, by its `webhook-id`:
+/// a second delivery of it changes nothing. Pruned after 30 days.
+model email_webhook_event {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id  String
+  webhook_id  String
+  type        String
+  received_at DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, webhook_id])
+  @@index([received_at])
+  @@map("email_webhook_event")
 }
 
 /// An HTML e-mail with a button to the account's site (`cta_url`), sanitized
@@ -1228,12 +1259,12 @@ enum email_recipient_status {
 /// Who the account's campaigns never e-mail again, by address (lower case:
 /// the CHECK `email_suppression_email_lower_chk`, hand-written), whatever
 /// contact holds it: deleting and re-creating the contact keeps it. Written by
-/// an unsubscribe link (and, later, by bounces and complaints).
+/// an unsubscribe link and by MillionSend's bounces, complaints and suppressions.
 model email_suppression {
   id                  String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id          String
   email               String
-  /// `unsubscribed` (later also `bounced`, `complained`).
+  /// `unsubscribed`, `bounced` (permanent), `complained` or `suppressed`.
   reason              String
   /// The recipient whose link did it. No FK: the row outlives it.
   source_recipient_id String?
@@ -1282,31 +1313,39 @@ model email_campaign {
 /// (`ab_group_id`, `contact_id`) where `ab_group_id` is set is what keeps a
 /// contact in one variation of a test only.
 model email_campaign_recipient {
-  id                String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id        String
-  campaign_id       String
-  contact_id        String
-  ab_group_id       String?
-  email             String
-  status            email_recipient_status @default(QUEUED)
+  id                 String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  campaign_id        String
+  contact_id         String
+  ab_group_id        String?
+  email              String
+  status             email_recipient_status @default(QUEUED)
   /// Why it was skipped or failed: a name, never a message.
-  error             String?
-  attempts          Int                    @default(0)
-  provider_email_id String?
-  sent_at           DateTime?
-  delivered_at      DateTime?
-  opened_at         DateTime?
-  clicked_at        DateTime?
-  bounced_at        DateTime?
-  complained_at     DateTime?
-  unsubscribed_at   DateTime?
-  created_at        DateTime               @default(now())
-  updated_at        DateTime               @default(now()) @updatedAt
+  error              String?
+  attempts           Int                    @default(0)
+  provider_email_id  String?
+  sent_at            DateTime?
+  delivered_at       DateTime?
+  opened_at          DateTime?
+  clicked_at         DateTime?
+  bounced_at         DateTime?
+  complained_at      DateTime?
+  unsubscribed_at    DateTime?
+  /// `opened_at` came only from a click (stamped 1 ms before it): a click a
+  /// machine made takes both back.
+  opened_by_click    Boolean                @default(false)
+  /// The click a machine made (`email.prefetched`): its `email.clicked`, and
+  /// the open it implies, are never counted, whenever they arrive.
+  click_retracted_at DateTime?
+  created_at         DateTime               @default(now())
+  updated_at         DateTime               @default(now()) @updatedAt
 
   campaign email_campaign @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
   contact  contact        @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
 
   @@unique([campaign_id, contact_id])
+  /// MillionSend's events find the recipient by its id of the e-mail.
+  @@unique([account_id, provider_email_id])
   @@index([status, campaign_id])
   @@index([campaign_id, id])
   @@index([contact_id])

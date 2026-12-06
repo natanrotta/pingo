@@ -1,5 +1,7 @@
-/** Why an address is suppressed (Etapa 3 adds bounces and complaints). */
-export type EmailSuppressionReason = "unsubscribed";
+/** Why an address is suppressed: its unsubscribe link, or MillionSend's
+ *  webhook (a hard bounce, a spam complaint, its own suppression list). */
+export type EmailSuppressionReason =
+  "unsubscribed" | "bounced" | "complained" | "suppressed";
 
 /**
  * The account's suppression list: addresses (lower case) its campaigns never

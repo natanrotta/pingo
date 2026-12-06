@@ -89,6 +89,12 @@ describe("dailyTasks", () => {
     ).toEqual([daysAgo(30)]);
   });
 
+  it("forgets MillionSend's delivery ids after a month", () => {
+    expect(called(DI_TOKENS.EmailWebhookEventsRepository, "purge")).toEqual([
+      daysAgo(30),
+    ]);
+  });
+
   it("deletes no file: the media loop and the storage's own rule do", () => {
     expect(repositories.has(DI_TOKENS.MessageMediaRepository)).toBe(false);
     expect(repositories.has(DI_TOKENS.StorageProvider)).toBe(false);
@@ -118,6 +124,7 @@ describe("runDailyTasks", () => {
     DI_TOKENS.EmailVerificationPinRepository,
     DI_TOKENS.PasswordResetTokenRepository,
     DI_TOKENS.ConversationsRepository,
+    DI_TOKENS.EmailWebhookEventsRepository,
     ExpireOfficialTokensUseCase,
     ExpireInstagramTokensUseCase,
   ];

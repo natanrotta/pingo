@@ -9,10 +9,13 @@ import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { useNotify } from "@/shared/hooks/useNotify";
-import { formatCreatedDate } from "@/shared/utils/date";
+import { formatCreatedDate, formatDateTime } from "@/shared/utils/date";
 import type { EmailConnection } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import { EmailConnectionForm } from "@/modules/email-marketing/presentation/components/EmailConnectionForm";
 import { EmailSenderForm } from "@/modules/email-marketing/presentation/components/EmailSenderForm";
+import { EmailTrackingCard } from "@/modules/email-marketing/presentation/components/EmailTrackingCard";
+import { EmailWebhookCard } from "@/modules/email-marketing/presentation/components/EmailWebhookCard";
+import { formatRate } from "@/modules/email-marketing/presentation/utils/campaignMetrics";
 import {
   useDisconnectEmail,
   useEmailConnection,
@@ -52,6 +55,8 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
   const disconnect = useDisconnectEmail();
   const isInvalid = connection.status === "INVALID";
   const isPaused = connection.status === "PAUSED";
+  // A pause MillionSend lifted is not news once "Testar conexão" resumed.
+  const alert = connection.deliverabilityAlert;
 
   const handleTest = () =>
     test.mutate(undefined, {
@@ -94,7 +99,27 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
         {isPaused ? (
           <Notice tone="warning" title={t("connection.pausedTitle")}>
             {t("connection.pausedDescription", {
-              reason: connection.pausedReason ?? "—",
+              reason: connection.pausedReason
+                ? t(`connection.pausedReasons.${connection.pausedReason}`, {
+                    defaultValue: connection.pausedReason,
+                  })
+                : "—",
+            })}
+          </Notice>
+        ) : null}
+
+        {alert && (alert.kind === "warning" || isPaused) ? (
+          <Notice
+            tone={alert.kind === "paused" ? "error" : "warning"}
+            title={t(`connection.deliverability.${alert.kind}Title`)}
+          >
+            {t("connection.deliverability.description", {
+              metric: t(`connection.deliverability.metrics.${alert.metric}`, {
+                defaultValue: alert.metric,
+              }),
+              rate: formatRate(alert.rate),
+              limit: formatRate(alert.limit),
+              date: formatDateTime(alert.at),
             })}
           </Notice>
         ) : null}
@@ -154,6 +179,12 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
                 {t("connection.sender")}
               </Text>
               <EmailSenderForm key={connection.updatedAt} connection={connection} />
+            </Box>
+            <Box pt="4" borderTopWidth="1px" borderColor="border.subtle">
+              <EmailWebhookCard webhook={connection.webhook} />
+            </Box>
+            <Box pt="4" borderTopWidth="1px" borderColor="border.subtle">
+              <EmailTrackingCard />
             </Box>
           </>
         )}

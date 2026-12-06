@@ -2,7 +2,10 @@ import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
   DisconnectEmailConnectionUseCase,
+  EnableEmailTrackingUseCase,
   GetEmailConnectionUseCase,
+  GetEmailTrackingUseCase,
+  RegisterEmailWebhookUseCase,
   SaveEmailConnectionUseCase,
   TestEmailConnectionUseCase,
   UpdateEmailSenderUseCase,
@@ -43,5 +46,27 @@ export class EmailConnectionController {
       .resolve(DisconnectEmailConnectionUseCase)
       .execute(req.auth.accountId);
     return res.status(204).send();
+  }
+
+  /** "Registrar de novo": a new webhook, with a new secret. */
+  async registerWebhook(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(RegisterEmailWebhookUseCase)
+      .execute(req.auth.accountId);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async tracking(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(GetEmailTrackingUseCase)
+      .execute(req.auth.accountId);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async enableTracking(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(EnableEmailTrackingUseCase)
+      .execute(req.auth.accountId);
+    return res.status(200).json({ ok: true, data });
   }
 }

@@ -59,7 +59,67 @@
     "domainUnverifiedTitle": "Domain not verified",
     "domainUnverifiedDescription": "The sender's domain can no longer send campaigns. Verify it in MillionSend or change the sender.",
     "pausedTitle": "MillionSend paused the sends",
-    "pausedDescription": "Campaigns stay paused until the account can send again ({{reason}}). Test the connection after fixing it in MillionSend."
+    "pausedDescription": "Campaigns stay paused until the account can send again ({{reason}}). Test the connection after fixing it in MillionSend.",
+    "pausedReasons": {
+      "deliverability_paused": "bounce or spam rate over the limit"
+    },
+    "webhook": {
+      "title": "MillionSend events",
+      "description": "MillionSend reports deliveries, opens, clicks and problems to this address, signed with a secret of this connection only.",
+      "url": "Webhook URL",
+      "copy": "Copy webhook URL",
+      "noUrl": "No public address",
+      "registeredAt": "Registered on",
+      "notRegistered": "Not registered",
+      "lastEvent": "Last event",
+      "never": "No events yet",
+      "register": "Register again",
+      "registered": "Webhook registered with a new secret",
+      "events": "Events used",
+      "unusedEvents": "Events Pingo does not use",
+      "problems": {
+        "public_url_unusable": "The API has no public HTTPS address: MillionSend cannot deliver the events. Without them, deliveries, opens and clicks do not show.",
+        "key_unreadable": "The saved key cannot be read: connect again.",
+        "provider_unavailable": "MillionSend did not answer when registering the webhook. Try again.",
+        "provider_rejected": "MillionSend refused the webhook ({{reason}})."
+      }
+    },
+    "deliverability": {
+      "warningTitle": "Deliverability at risk",
+      "pausedTitle": "MillionSend paused the account's sending",
+      "description": "{{metric}} rate: {{rate}} (limit {{limit}}), since {{date}}.",
+      "metrics": {
+        "bounce_rate": "Bounce",
+        "complaint_rate": "Spam"
+      },
+      "open": "Open in MillionSend"
+    },
+    "tracking": {
+      "title": "Opens and clicks",
+      "description": "MillionSend only records opens and clicks with tracking on in the sender's domain.",
+      "active": "Active",
+      "pending": "Waiting for DNS",
+      "inactive": "Off",
+      "enable": "Turn on",
+      "enabled": "Tracking turned on: create the DNS record below",
+      "record": "Create this record in the DNS of {{domain}}:",
+      "name": "Name",
+      "type": "Type",
+      "value": "Value",
+      "copyName": "Copy record name",
+      "copyValue": "Copy record value",
+      "verify": "Verify",
+      "verified": "Record verified",
+      "notYet": "The record was not found yet. DNS may take a few hours.",
+      "recordStatus": {
+        "verified": "Verified",
+        "pending": "Pending",
+        "failed": "Failed",
+        "not_started": "Not started"
+      },
+      "loadError": "Could not read the domain from MillionSend.",
+      "recordStatusLabel": "Status"
+    }
   },
   "templates": {
     "new": "New template",
@@ -130,7 +190,10 @@
       "name": "Campaign",
       "audience": "Audience",
       "progress": "Progress",
-      "status": "Status"
+      "status": "Status",
+      "delivered": "% delivered",
+      "opened": "% opened",
+      "clicked": "% clicked"
     },
     "variationOf": "Variation {{label}} · {{test}}",
     "recipients_one": "{{count}} contact",
@@ -204,7 +267,34 @@
       "schedule": "Send scheduled"
     },
     "cancelTitle": "Cancel the campaign?",
-    "cancelDescription": "What was not sent yet will not be sent. This cannot be undone."
+    "cancelDescription": "What was not sent yet will not be sent. This cannot be undone.",
+    "metrics": {
+      "title": "Results",
+      "live": "Refreshing every 15 s",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "opened": "Opened",
+      "clicked": "Clicks",
+      "ofAudience": "of {{count}} in the audience",
+      "ofSent": "{{rate}} of sent",
+      "ofDelivered": "{{rate}} of delivered",
+      "ofOpened": "{{rate}} of those who opened",
+      "problemsTitle": "Problems",
+      "problemShare": "{{rate}} of sent",
+      "problems": {
+        "bounced": "Bounced",
+        "complained": "Marked as spam",
+        "failed": "Failed",
+        "suppressed": "Suppressed",
+        "unsubscribed": "Unsubscribed"
+      }
+    },
+    "ab": {
+      "title": "Test comparison",
+      "variation": "Variation",
+      "best": "Best click rate",
+      "minNote": "The best variation is highlighted once each one has at least {{count}} delivered."
+    }
   },
   "errors": {
     "nameRequired": "Name the campaign.",
@@ -284,8 +374,8 @@
     "when": "When to send",
     "now": "Now",
     "schedule": "Schedule",
-    "unsubscribed_one": "{{count}} unsubscribed",
-    "unsubscribed_other": "{{count}} unsubscribed"
+    "unsubscribed_one": "{{count}} suppressed",
+    "unsubscribed_other": "{{count}} suppressed"
   },
   "recipients": {
     "title": "Recipients",
@@ -313,8 +403,22 @@
       "unsubscribed": "Unsubscribed",
       "unavailable": "MillionSend did not answer",
       "all_recipients_suppressed": "On MillionSend's suppression list",
-      "canceled": "Campaign canceled"
-    }
+      "canceled": "Campaign canceled",
+      "bounce_permanent": "Address does not exist (permanent bounce)",
+      "bounce_transient": "Temporary bounce",
+      "bounce_undetermined": "Bounced by the recipient's server",
+      "provider_error": "MillionSend error",
+      "ineligible": "Not eligible to send",
+      "recipient_suppressed": "On MillionSend's suppression list"
+    },
+    "engaged": {
+      "opened": "Opened",
+      "clicked": "Clicked"
+    },
+    "engagement": "Engagement",
+    "openedOn": "Opened {{date}}",
+    "clickedOn": "Clicked {{date}}",
+    "deliveredOn": "Delivered {{date}}"
   },
   "split": {
     "open": "Split audience",

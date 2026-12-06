@@ -6,10 +6,15 @@ import {
   Prisma,
   type millionsend_connector_auth as ConnectionRow,
 } from "@generated/prisma/client";
-import { EmailConnection } from "@modules/email-marketing/domain/entity/email-connection.entity";
+import {
+  EmailConnection,
+  type EmailDeliverabilityAlert,
+} from "@modules/email-marketing/domain/entity/email-connection.entity";
 import type {
   EmailConnectionCheck,
   EmailSenderChanges,
+  EmailWebhookReceiver,
+  EmailWebhookRegistration,
   IEmailConnectionsRepository,
   SaveEmailConnectionData,
 } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
@@ -17,6 +22,26 @@ import type { IContentCipher } from "@shared/provider/content-cipher.interface";
 
 /** The seal of a key opens only for its own account. */
 const keyContext = (accountId: string): string => `millionsend:${accountId}`;
+/** And the webhook's secret, under a context of its own. */
+const webhookContext = (accountId: string): string =>
+  `millionsend-webhook:${accountId}`;
+
+const ALERT_KINDS = new Set(["warning", "paused"]);
+
+/** The stored alert, as the webhook wrote it; anything else is none. */
+const alertOf = (value: unknown): EmailDeliverabilityAlert | null => {
+  if (!value || typeof value !== "object") return null;
+  const alert = value as Record<string, unknown>;
+  if (!ALERT_KINDS.has(alert["kind"] as string)) return null;
+  const numberOrNull = (field: unknown): number | null =>
+    typeof field === "number" ? field : null;
+  return {
+    kind: alert["kind"] as EmailDeliverabilityAlert["kind"],
+    metric: typeof alert["metric"] === "string" ? alert["metric"] : "unknown",
+    rate: numberOrNull(alert["rate"]),
+    limit: numberOrNull(alert["limit"]),
+  };
+};
 
 const isNotFound = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -44,6 +69,12 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       status: row.status,
       pausedReason: row.paused_reason,
       quotaResetsAt: row.quota_resets_at,
+      webhookId: row.webhook_id,
+      webhookRegisteredAt: row.webhook_registered_at,
+      webhookError: row.webhook_error,
+      lastEventAt: row.last_event_at,
+      deliverabilityAlert: alertOf(row.deliverability_alert),
+      deliverabilityAlertAt: row.deliverability_alert_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -95,6 +126,11 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       paused_reason: null,
       quota_resets_at: null,
       send_retry_at: null,
+      // A new key may be another team: its alerts are not this one's.
+      deliverability_alert: Prisma.DbNull,
+      deliverability_alert_at: null,
+      // A late `deliverability.paused` from before this save pauses nothing.
+      resumed_at: new Date(),
     };
     try {
       const row = await prisma.millionsend_connector_auth.upsert({
@@ -145,6 +181,9 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
                 paused_reason: null,
                 quota_resets_at: null,
                 send_retry_at: null,
+                // MillionSend says it can send now: a `deliverability.paused`
+                // dated before this check is stale and pauses nothing.
+                resumed_at: new Date(),
               }
             : {}),
           daily_limit: check.dailyLimit,
@@ -198,6 +237,59 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
         where: { account_id: accountId },
         data: { send_retry_at: until },
       });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async recordWebhook(
+    accountId: string,
+    registration: EmailWebhookRegistration,
+  ): Promise<EmailConnection | null> {
+    const data =
+      "problem" in registration
+        ? // The webhook there may be, and its secret, stay: its events
+          // still arrive.
+          { webhook_error: registration.problem }
+        : {
+            webhook_id: registration.id,
+            webhook_secret_encrypted: this.cipher.seal(
+              webhookContext(accountId),
+              registration.secret,
+            ),
+            webhook_registered_at: registration.at,
+            webhook_error: null,
+          };
+    try {
+      const row = await prisma.millionsend_connector_auth.update({
+        where: { account_id: accountId },
+        data,
+      });
+      return this.toEntity(row);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findWebhookReceiverInternal(
+    connectionId: string,
+  ): Promise<EmailWebhookReceiver | null> {
+    try {
+      const row = await prisma.millionsend_connector_auth.findUnique({
+        where: { id: connectionId },
+        select: { account_id: true, webhook_secret_encrypted: true },
+      });
+      if (!row) return null;
+      return {
+        accountId: row.account_id,
+        secret: row.webhook_secret_encrypted
+          ? this.cipher.open(
+              webhookContext(row.account_id),
+              row.webhook_secret_encrypted,
+            )
+          : null,
+      };
     } catch (error) {
       throw mapPrismaError(error);
     }

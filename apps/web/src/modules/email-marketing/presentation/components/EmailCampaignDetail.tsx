@@ -9,6 +9,8 @@ import { ProgressBar } from "@/shared/components/ui/ProgressBar";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { EmailCampaignCommand } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
 import type { EmailCampaignDetail as Detail } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import { EmailAbComparison } from "@/modules/email-marketing/presentation/components/EmailAbComparison";
+import { EmailCampaignFunnel } from "@/modules/email-marketing/presentation/components/EmailCampaignFunnel";
 import { EmailCampaignStatus } from "@/modules/email-marketing/presentation/components/EmailCampaignStatus";
 import { EmailRecipientsTable } from "@/modules/email-marketing/presentation/components/EmailRecipientsTable";
 import { ScheduleDialog } from "@/modules/email-marketing/presentation/components/ScheduleDialog";
@@ -22,6 +24,7 @@ import {
   sentCount,
   sentShare,
 } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
+import { isCampaignLive } from "@/modules/email-marketing/presentation/utils/campaignMetrics";
 
 /** The actions of each status, the main one first. */
 const ACTIONS: Record<Detail["status"], (EmailCampaignCommand | "schedule")[]> = {
@@ -42,8 +45,8 @@ const ICONS = {
   cancel: FiX,
 } as const;
 
-/** A campaign: its progress, how long the rest takes, what it sends, its
- *  actions, and its recipients. */
+/** A campaign: its progress, how long the rest takes, its results (and its
+ *  test's), what it sends, its actions, and its recipients. */
 export function EmailCampaignDetail({ campaign }: { campaign: Detail }) {
   const { t } = useTranslation("emailMarketing");
   const { showSuccess } = useNotify();
@@ -146,6 +149,17 @@ export function EmailCampaignDetail({ campaign }: { campaign: Detail }) {
           ) : null}
         </Flex>
       </Panel>
+
+      {campaign.metrics.sent > 0 || campaign.status !== "DRAFT" ? (
+        <EmailCampaignFunnel
+          metrics={campaign.metrics}
+          isLive={isCampaignLive(campaign)}
+        />
+      ) : null}
+
+      {campaign.abComparison.length > 1 ? (
+        <EmailAbComparison rows={campaign.abComparison} currentId={campaign.id} />
+      ) : null}
 
       <Panel title={t("detail.content")}>
         <Flex direction="column" px="5" py="2">

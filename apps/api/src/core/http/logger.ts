@@ -26,6 +26,9 @@ const SENSITIVE_HEADERS = [
   "x-csrf-token",
   "x-file-name",
   "x-hub-signature-256",
+  // MillionSend's webhook (Standard Webhooks, and its svix- twin).
+  "webhook-signature",
+  "svix-signature",
 ];
 
 // Body fields carrying secrets (auth/OAuth), identity (e-mail), or free-form
@@ -85,6 +88,10 @@ const SENSITIVE_BODY_FIELDS = [
   "subject",
   "preheader",
   "ctaUrl",
+  // The secret Pingo gives MillionSend to sign its webhook.
+  "signingSecret",
+  "signing_secret",
+  "webhookSecret",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;

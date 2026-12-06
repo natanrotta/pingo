@@ -59,7 +59,67 @@
     "domainUnverifiedTitle": "Domínio não verificado",
     "domainUnverifiedDescription": "O domínio do remetente não pode mais enviar campanhas. Verifique-o na MillionSend ou troque o remetente.",
     "pausedTitle": "A MillionSend pausou os envios",
-    "pausedDescription": "As campanhas ficam pausadas até a conta voltar a enviar ({{reason}}). Teste a conexão depois de resolver na MillionSend."
+    "pausedDescription": "As campanhas ficam pausadas até a conta voltar a enviar ({{reason}}). Teste a conexão depois de resolver na MillionSend.",
+    "pausedReasons": {
+      "deliverability_paused": "taxa de rejeição ou de spam acima do limite"
+    },
+    "webhook": {
+      "title": "Eventos da MillionSend",
+      "description": "A MillionSend avisa entregas, aberturas, cliques e problemas neste endereço, assinado com um segredo só desta conexão.",
+      "url": "URL do webhook",
+      "copy": "Copiar URL do webhook",
+      "noUrl": "Sem endereço público",
+      "registeredAt": "Registrado em",
+      "notRegistered": "Não registrado",
+      "lastEvent": "Último evento",
+      "never": "Nenhum evento ainda",
+      "register": "Registrar de novo",
+      "registered": "Webhook registrado com um novo segredo",
+      "events": "Eventos usados",
+      "unusedEvents": "Eventos que o Pingo não usa",
+      "problems": {
+        "public_url_unusable": "A API não tem um endereço público HTTPS: a MillionSend não consegue entregar os eventos. Sem eles, entregas, aberturas e cliques não aparecem.",
+        "key_unreadable": "A chave salva não pode ser lida: conecte de novo.",
+        "provider_unavailable": "A MillionSend não respondeu ao registrar o webhook. Tente de novo.",
+        "provider_rejected": "A MillionSend recusou o webhook ({{reason}})."
+      }
+    },
+    "deliverability": {
+      "warningTitle": "Entregabilidade em risco",
+      "pausedTitle": "A MillionSend pausou os envios da conta",
+      "description": "Taxa de {{metric}}: {{rate}} (limite {{limit}}), desde {{date}}.",
+      "metrics": {
+        "bounce_rate": "rejeição",
+        "complaint_rate": "spam"
+      },
+      "open": "Abrir na MillionSend"
+    },
+    "tracking": {
+      "title": "Aberturas e cliques",
+      "description": "A MillionSend só registra aberturas e cliques com o rastreamento ativo no domínio do remetente.",
+      "active": "Ativo",
+      "pending": "Aguardando o DNS",
+      "inactive": "Desativado",
+      "enable": "Ativar",
+      "enabled": "Rastreamento ativado: crie o registro DNS abaixo",
+      "record": "Crie este registro no DNS de {{domain}}:",
+      "name": "Nome",
+      "type": "Tipo",
+      "value": "Valor",
+      "copyName": "Copiar nome do registro",
+      "copyValue": "Copiar valor do registro",
+      "verify": "Verificar",
+      "verified": "Registro verificado",
+      "notYet": "O registro ainda não foi encontrado. O DNS pode levar algumas horas.",
+      "recordStatus": {
+        "verified": "Verificado",
+        "pending": "Pendente",
+        "failed": "Falhou",
+        "not_started": "Não iniciado"
+      },
+      "loadError": "Não foi possível ler o domínio na MillionSend.",
+      "recordStatusLabel": "Status"
+    }
   },
   "templates": {
     "new": "Novo template",
@@ -130,7 +190,10 @@
       "name": "Campanha",
       "audience": "Público",
       "progress": "Progresso",
-      "status": "Status"
+      "status": "Status",
+      "delivered": "% entregues",
+      "opened": "% abertos",
+      "clicked": "% cliques"
     },
     "variationOf": "Variação {{label}} · {{test}}",
     "recipients_one": "{{count}} contato",
@@ -204,7 +267,34 @@
       "schedule": "Envio agendado"
     },
     "cancelTitle": "Cancelar a campanha?",
-    "cancelDescription": "O que ainda não foi enviado não será mais enviado. Não dá para desfazer."
+    "cancelDescription": "O que ainda não foi enviado não será mais enviado. Não dá para desfazer.",
+    "metrics": {
+      "title": "Resultados",
+      "live": "Atualizando a cada 15 s",
+      "sent": "Enviados",
+      "delivered": "Entregues",
+      "opened": "Abertos",
+      "clicked": "Cliques",
+      "ofAudience": "de {{count}} no público",
+      "ofSent": "{{rate}} dos enviados",
+      "ofDelivered": "{{rate}} dos entregues",
+      "ofOpened": "{{rate}} de quem abriu",
+      "problemsTitle": "Problemas",
+      "problemShare": "{{rate}} dos enviados",
+      "problems": {
+        "bounced": "Rejeitados",
+        "complained": "Marcados como spam",
+        "failed": "Falharam",
+        "suppressed": "Bloqueados",
+        "unsubscribed": "Descadastrados"
+      }
+    },
+    "ab": {
+      "title": "Comparação do teste",
+      "variation": "Variação",
+      "best": "Melhor taxa de cliques",
+      "minNote": "A melhor variação é destacada quando cada uma tiver ao menos {{count}} entregues."
+    }
   },
   "errors": {
     "nameRequired": "Dê um nome à campanha.",
@@ -284,8 +374,8 @@
     "when": "Quando enviar",
     "now": "Agora",
     "schedule": "Agendar",
-    "unsubscribed_one": "{{count}} descadastrado",
-    "unsubscribed_other": "{{count}} descadastrados"
+    "unsubscribed_one": "{{count}} bloqueado",
+    "unsubscribed_other": "{{count}} bloqueados"
   },
   "recipients": {
     "title": "Destinatários",
@@ -313,8 +403,22 @@
       "unsubscribed": "Descadastrado",
       "unavailable": "A MillionSend não respondeu",
       "all_recipients_suppressed": "Na lista de bloqueio da MillionSend",
-      "canceled": "Campanha cancelada"
-    }
+      "canceled": "Campanha cancelada",
+      "bounce_permanent": "Endereço inexistente (rejeição permanente)",
+      "bounce_transient": "Rejeição temporária",
+      "bounce_undetermined": "Rejeitado pelo servidor do destinatário",
+      "provider_error": "Erro na MillionSend",
+      "ineligible": "Não elegível para envio",
+      "recipient_suppressed": "Na lista de bloqueio da MillionSend"
+    },
+    "engaged": {
+      "opened": "Abriram",
+      "clicked": "Clicaram"
+    },
+    "engagement": "Engajamento",
+    "openedOn": "Abriu {{date}}",
+    "clickedOn": "Clicou {{date}}",
+    "deliveredOn": "Entregue {{date}}"
   },
   "split": {
     "open": "Dividir público",

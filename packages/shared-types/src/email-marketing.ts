@@ -41,6 +41,75 @@ export const EMAIL_URL_VARIABLES = ["cta_url", "descadastro"] as const;
 
 export type EmailTemplateVariable = (typeof EMAIL_TEMPLATE_VARIABLES)[number];
 
+/** The MillionSend events Pingo's webhook subscribes to. `email.prefetched`
+ *  is opt-in at MillionSend: it retracts a click a machine made. */
+export const EMAIL_WEBHOOK_EVENTS = [
+  "email.sent",
+  "email.delivered",
+  "email.bounced",
+  "email.complained",
+  "email.failed",
+  "email.suppressed",
+  "email.opened",
+  "email.clicked",
+  "email.prefetched",
+  "deliverability.warning",
+  "deliverability.paused",
+  "quota.reached",
+  "quota.paused",
+] as const;
+export type EmailWebhookEvent = (typeof EMAIL_WEBHOOK_EVENTS)[number];
+
+/** What MillionSend also tells and Pingo does not subscribe to (shown on the
+ *  connection screen). */
+export const EMAIL_WEBHOOK_UNUSED_EVENTS = [
+  "email.scheduled",
+  "email.delivery_delayed",
+  "email.received",
+  "quota.warning",
+  "contact.*",
+  "suppression.*",
+  "inbox.*",
+] as const;
+
+/** Why the webhook is not registered at MillionSend. */
+export const EMAIL_WEBHOOK_PROBLEMS = [
+  /** `API_PUBLIC_URL` is not a public https URL MillionSend can reach. */
+  "public_url_unusable",
+  /** The stored key does not open here. */
+  "key_unreadable",
+  /** MillionSend did not answer. */
+  "provider_unavailable",
+  /** MillionSend refused it (`problemReason`, its error name). */
+  "provider_rejected",
+] as const;
+export type EmailWebhookProblem = (typeof EMAIL_WEBHOOK_PROBLEMS)[number];
+
+/** Pingo's signed webhook at MillionSend, which feeds the metrics. */
+export interface EmailWebhookStatusDTO {
+  /** Where MillionSend posts the events (it carries the connection id, not
+   *  the secret); `null` when the API's public URL cannot be reached. */
+  url: string | null;
+  /** `null`: not registered (see `problem`). */
+  registeredAt: string | null;
+  /** The last signed event that arrived. */
+  lastEventAt: string | null;
+  problem: EmailWebhookProblem | null;
+  /** MillionSend's error name with `provider_rejected`. */
+  problemReason: string | null;
+}
+
+/** MillionSend said the team's bounce or complaint rate is at risk
+ *  (`warning`) or past the line where it refuses new sends (`paused`). */
+export interface EmailDeliverabilityAlertDTO {
+  kind: "warning" | "paused";
+  /** MillionSend's name of the rate (`bounce_rate`, `complaint_rate`). */
+  metric: string;
+  rate: number | null;
+  limit: number | null;
+  at: string;
+}
+
 /** `GET /email-marketing/connection` 200 (`null` when not connected). The key
  *  itself never comes back: only its last 4 characters. */
 export interface EmailConnectionDTO {
@@ -53,10 +122,39 @@ export interface EmailConnectionDTO {
   domainVerifiedAt: string | null;
   dailyLimit: number;
   status: EmailConnectionStatus;
-  /** MillionSend's error name when it paused the sends (`PAUSED`). */
+  /** MillionSend's error name when it paused the sends (`PAUSED`), or
+   *  `deliverability_paused` when its webhook said so. */
   pausedReason: string | null;
+  webhook: EmailWebhookStatusDTO;
+  /** The last deliverability event of the webhook. */
+  deliverabilityAlert: EmailDeliverabilityAlertDTO | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The label of the tracking host Pingo asks for: `links.<domain>`. */
+export const EMAIL_TRACKING_SUBDOMAIN = "links";
+
+/** A DNS record of the sender's domain, as MillionSend checks it
+ *  (`status`: `not_started`, `pending`, `verified` or `failed`). */
+export interface EmailDnsRecordDTO {
+  name: string;
+  type: string;
+  value: string;
+  status: string;
+}
+
+/** `GET` and `POST /email-marketing/connection/tracking` 200: open and click
+ *  tracking of the sender's domain. Opens and clicks are recorded only once
+ *  both are on and the tracking CNAME resolves (`active`). */
+export interface EmailTrackingDTO {
+  domain: string;
+  openTracking: boolean;
+  clickTracking: boolean;
+  subdomain: string | null;
+  /** The CNAME to add at the DNS provider; `null` until a subdomain is set. */
+  record: EmailDnsRecordDTO | null;
+  active: boolean;
 }
 
 /** `PUT /email-marketing/connection` body: connects, or replaces the key. */
@@ -511,10 +609,56 @@ export type EmailCampaignCountsDTO = Record<EmailRecipientStatus, number> & {
   total: number;
 };
 
+/** A share of two counts (0–1); `null` when the second is 0. */
+export type EmailRate = number | null;
+
+/** What the campaign's recipients did, from MillionSend's webhook. */
+export interface EmailCampaignMetricsDTO {
+  /** Recipients saved for it. */
+  audience: number;
+  sent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  /** Marked as spam. */
+  complained: number;
+  failed: number;
+  suppressed: number;
+  unsubscribed: number;
+  /** Not sent: no e-mail, unsubscribed, deleted, canceled. */
+  skipped: number;
+  rates: {
+    /** Delivered ÷ sent. */
+    delivered: EmailRate;
+    /** Opened ÷ delivered. */
+    opened: EmailRate;
+    /** Clicked ÷ delivered: the main one. */
+    clicked: EmailRate;
+    /** Clicked ÷ opened ("de quem abriu"). */
+    clickedOfOpened: EmailRate;
+  };
+  /** The last time a recipient changed (a send or an event). */
+  lastActivityAt: string | null;
+}
+
+/** The A/B comparison picks the best click rate only when every variation
+ *  has at least this many delivered: below it, it is noise. */
+export const EMAIL_AB_MIN_DELIVERED = 100;
+
 export interface EmailAbTestRefDTO {
   id: string;
   name: string;
   label: EmailAbLabel;
+}
+
+/** One variation of the campaign's test, for the comparison. */
+export interface EmailAbComparisonRowDTO {
+  campaignId: string;
+  name: string;
+  label: EmailAbLabel;
+  status: EmailCampaignStatus;
+  metrics: EmailCampaignMetricsDTO;
 }
 
 export interface EmailCampaignDTO {
@@ -538,6 +682,7 @@ export interface EmailCampaignDTO {
   createdAt: string;
   updatedAt: string;
   counts: EmailCampaignCountsDTO;
+  metrics: EmailCampaignMetricsDTO;
 }
 
 /** `GET /email-marketing/campaigns/:id` 200. */
@@ -547,6 +692,9 @@ export interface EmailCampaignDetailDTO extends EmailCampaignDTO {
   estimatedDays: number | null;
   /** Other campaigns of the account being sent now. */
   sharingWith: number;
+  /** Every variation of its test, this one included, by letter; empty when
+   *  it is not a variation. */
+  abComparison: EmailAbComparisonRowDTO[];
 }
 
 /** `GET /email-marketing/quota` 200. Pingo's own count of the UTC day. */
@@ -567,10 +715,19 @@ export interface EmailRecipientDTO {
   name: string | null;
   email: string;
   status: EmailRecipientStatus;
-  /** Why it was skipped (`EmailSkipReason`) or failed (MillionSend's name). */
+  /** Why it was skipped (`EmailSkipReason`), failed or was suppressed
+   *  (MillionSend's name), or bounced (`bounce_permanent`…). */
   error: string | null;
   sentAt: string | null;
+  deliveredAt: string | null;
+  openedAt: string | null;
+  clickedAt: string | null;
 }
+
+/** The recipients filter beside the statuses: who opened, who clicked. */
+export const EMAIL_RECIPIENT_ENGAGEMENTS = ["opened", "clicked"] as const;
+export type EmailRecipientEngagement =
+  (typeof EMAIL_RECIPIENT_ENGAGEMENTS)[number];
 
 /** `GET /email-marketing/campaigns/:id/recipients` 200. */
 export interface EmailRecipientPageDTO {

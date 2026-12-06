@@ -254,6 +254,9 @@ export const ErrorCodes = {
   /** 409: the account has its most open campaigns (draft, scheduled,
    *  sending or paused; `details.max`). */
   EMAIL_CAMPAIGN_LIMIT_REACHED: "EMAIL_CAMPAIGN_LIMIT_REACHED",
+  /** 409: the API's public URL (`API_PUBLIC_URL`) is not a public https URL,
+   *  so MillionSend cannot deliver the webhook there. */
+  EMAIL_WEBHOOK_URL_UNUSABLE: "EMAIL_WEBHOOK_URL_UNUSABLE",
 
   // Transport-level (HTTP status defaults). Used by AppError subclasses and by
   // middleware that responds outside of a thrown AppError (rate-limit, 404

@@ -34,6 +34,49 @@ describe("GetEmailCampaignUseCase", () => {
     expect((await sut.execute(ACCOUNT, draft.id)).estimatedDays).toBeNull();
   });
 
+  it("puts every variation of its test side by side, with its metrics", async () => {
+    const world = emailCampaignWorld();
+    const [x, y] = world.audience.add(2);
+    const a = await world.campaign({
+      abTest: { name: "T" },
+      contactIds: [x!.id],
+    });
+    const b = await world.campaign({
+      name: "B",
+      abTest: { id: a.abTest!.id },
+      contactIds: [y!.id],
+    });
+    const recipient = [...world.campaigns.recipients.values()].find(
+      (row) => row.campaignId === b.id,
+    )!;
+    recipient.sentAt = new Date("2026-01-02T12:00:00Z");
+    recipient.deliveredAt = new Date("2026-01-02T12:00:01Z");
+    recipient.clickedAt = new Date("2026-01-02T12:05:00Z");
+    const sut = new GetEmailCampaignUseCase(world.campaigns, world.connections);
+
+    const detail = await sut.execute(ACCOUNT, a.id);
+    expect(
+      detail.abComparison.map((row) => [row.label, row.campaignId]),
+    ).toEqual([
+      ["A", a.id],
+      ["B", b.id],
+    ]);
+    expect(detail.abComparison[1]!.metrics).toMatchObject({
+      sent: 1,
+      delivered: 1,
+      clicked: 1,
+      rates: { delivered: 1, clicked: 1 },
+    });
+    expect(detail.abComparison[0]!.metrics.rates.clicked).toBeNull();
+  });
+
+  it("has no comparison outside a test", async () => {
+    const world = emailCampaignWorld();
+    const draft = await world.campaign();
+    const sut = new GetEmailCampaignUseCase(world.campaigns, world.connections);
+    expect((await sut.execute(ACCOUNT, draft.id)).abComparison).toEqual([]);
+  });
+
   it("404 for another account's campaign", async () => {
     const world = emailCampaignWorld();
     const draft = await world.campaign();

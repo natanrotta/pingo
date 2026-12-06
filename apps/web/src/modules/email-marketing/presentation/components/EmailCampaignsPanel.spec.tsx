@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { makeEmailMetrics } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 import type { EmailCampaign } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 
@@ -46,6 +47,7 @@ const campaign = (overrides: Partial<EmailCampaign>): EmailCampaign => ({
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
   counts,
+  metrics: makeEmailMetrics(),
   ...overrides,
 });
 
@@ -54,6 +56,13 @@ const SENDING = campaign({
   name: "Black Friday",
   status: "SENDING",
   counts: { ...counts, SENT: 40, QUEUED: 60, total: 100 },
+  metrics: makeEmailMetrics({
+    sent: 40,
+    delivered: 38,
+    opened: 19,
+    clicked: 4,
+    rates: { delivered: 0.95, opened: 0.5, clicked: 4 / 38, clickedOfOpened: 4 / 19 },
+  }),
 });
 const SCHEDULED = campaign({
   id: "sc",
@@ -96,6 +105,17 @@ describe("EmailCampaignsPanel", () => {
       screen.getByText("Aguardando a cota · volta às 21:00"),
     ).toBeInTheDocument();
     expect(screen.getByText("Variação A · Teste de assunto")).toBeInTheDocument();
+  });
+
+  it("shows the delivered, opened and click rates of each one", async () => {
+    renderWithProviders(<EmailCampaignsPanel />);
+    await screen.findByText("Black Friday");
+    expect(screen.getByRole("columnheader", { name: "% entregues" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "% abertos" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "% cliques" })).toBeInTheDocument();
+    expect(screen.getByText("95%")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText("10,5%")).toBeInTheDocument();
   });
 
   it("filters by status", async () => {

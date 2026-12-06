@@ -38,6 +38,32 @@ export interface OutgoingEmail {
   unsubscribeUrl?: string;
 }
 
+/** A webhook to create: MillionSend signs its deliveries with `signingSecret`
+ *  (`whsec_` + base64). */
+export interface ProviderWebhookRequest {
+  endpoint: string;
+  events: readonly string[];
+  signingSecret: string;
+}
+
+/** A DNS record of a domain, as the provider checks it. */
+export interface ProviderDnsRecord {
+  name: string;
+  type: string;
+  value: string;
+  status: string;
+}
+
+/** Open and click tracking of a domain. */
+export interface ProviderDomainTracking {
+  name: string;
+  openTracking: boolean;
+  clickTracking: boolean;
+  subdomain: string | null;
+  /** The tracking CNAME, once a subdomain is set. */
+  trackingRecord: ProviderDnsRecord | null;
+}
+
 /**
  * The service that sends the account's e-mails, with the account's own key.
  * It throws `EMAIL_PROVIDER_KEY_INVALID` (422) when the key is refused,
@@ -51,4 +77,21 @@ export interface IEmailCampaignProvider {
   usage(apiKey: string): Promise<ProviderUsage>;
   /** The provider's id of the e-mail. */
   send(apiKey: string, email: OutgoingEmail): Promise<{ id: string }>;
+  /** The provider's id of the webhook. */
+  createWebhook(
+    apiKey: string,
+    webhook: ProviderWebhookRequest,
+  ): Promise<{ id: string }>;
+  /** One already gone is not an error. */
+  deleteWebhook(apiKey: string, id: string): Promise<void>;
+  domainTracking(
+    apiKey: string,
+    domainId: string,
+  ): Promise<ProviderDomainTracking>;
+  /** Turns open and click tracking on, through `subdomain`.<domain>. */
+  enableTracking(
+    apiKey: string,
+    domainId: string,
+    subdomain: string,
+  ): Promise<ProviderDomainTracking>;
 }

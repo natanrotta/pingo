@@ -131,7 +131,7 @@ describe("EmailCampaignWizard", () => {
     render(onCreated);
     await goToReview();
     expect(
-      await screen.findByText("1 sem e-mail · 2 descadastrados"),
+      await screen.findByText("1 sem e-mail · 2 bloqueados"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/utm_campaign=black-friday/),

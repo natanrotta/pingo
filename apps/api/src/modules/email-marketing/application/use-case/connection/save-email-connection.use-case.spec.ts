@@ -1,3 +1,6 @@
+import { mockLoggerProvider } from "@test/mocks/providers.mock";
+import { emailProviderRejected } from "@modules/email-marketing/application/service/email-errors";
+import { FakeEmailWebhookEndpoint } from "@modules/email-marketing/test/fake-email-webhook-endpoint";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { emailKeyInvalid } from "@modules/email-marketing/application/service/email-errors";
 import { makeProviderAccount } from "@modules/email-marketing/test/email-marketing.factory";
@@ -16,12 +19,21 @@ const input = {
 describe("SaveEmailConnectionUseCase", () => {
   let connections: InMemoryEmailConnectionsRepository;
   let provider: FakeEmailCampaignProvider;
+  let endpoint: FakeEmailWebhookEndpoint;
+  let logger: ReturnType<typeof mockLoggerProvider>;
   let sut: SaveEmailConnectionUseCase;
 
   beforeEach(() => {
     connections = new InMemoryEmailConnectionsRepository();
     provider = new FakeEmailCampaignProvider();
-    sut = new SaveEmailConnectionUseCase(connections, provider);
+    endpoint = new FakeEmailWebhookEndpoint();
+    logger = mockLoggerProvider();
+    sut = new SaveEmailConnectionUseCase(
+      connections,
+      provider,
+      endpoint,
+      logger,
+    );
   });
 
   it("checks the key, then saves it ACTIVE with the domain and the plan's limit", async () => {
@@ -81,5 +93,88 @@ describe("SaveEmailConnectionUseCase", () => {
       details: { sendingDomains: ["cuidda.digital"] },
     });
     expect(connections.rows.size).toBe(0);
+  });
+
+  it("registers Pingo's webhook with its own secret and the events it uses", async () => {
+    const saved = await sut.execute(input);
+
+    const [id, webhook] = [...provider.webhooks.entries()][0]!;
+    const row = connections.rows.get("a")!;
+    expect(webhook).toMatchObject({
+      apiKey: KEY,
+      endpoint: `https://api.pingo.test/api/webhooks/millionsend/${row.id}`,
+      events: expect.arrayContaining([
+        "email.delivered",
+        "email.clicked",
+        "email.prefetched",
+        "quota.reached",
+        "deliverability.paused",
+      ]),
+    });
+    expect(webhook!.signingSecret).toMatch(/^whsec_[A-Za-z0-9+/]{43}=$/);
+    expect(row).toMatchObject({
+      webhookId: id,
+      webhookSecret: webhook!.signingSecret,
+    });
+    expect(saved.webhook).toMatchObject({
+      url: webhook!.endpoint,
+      registeredAt: expect.any(String),
+      problem: null,
+    });
+    expect(JSON.stringify(saved)).not.toContain(webhook!.signingSecret);
+  });
+
+  it("replaces the previous webhook when the key is replaced", async () => {
+    await sut.execute(input);
+    const [first] = [...provider.webhooks.keys()];
+    // The old key was revoked: the new one deletes it.
+    provider.webhookFailures.set(KEY, emailKeyInvalid());
+    const next = { ...input, apiKey: "ms_new_key_0001" };
+    await sut.execute(next);
+
+    expect(provider.webhooks.has(first!)).toBe(false);
+    expect([...provider.webhooks.values()]).toEqual([
+      expect.objectContaining({ apiKey: "ms_new_key_0001" }),
+    ]);
+  });
+
+  it("keeps the previous webhook when the new key cannot register one", async () => {
+    await sut.execute(input);
+    const before = connections.rows.get("a")!;
+    const next = { ...input, apiKey: "ms_new_key_0002" };
+    provider.webhookFailures.set(next.apiKey, emailProviderRejected("x", 422));
+    const saved = await sut.execute(next);
+
+    expect(provider.webhooks.has(before.webhookId!)).toBe(true);
+    expect(connections.rows.get("a")).toMatchObject({
+      webhookId: before.webhookId,
+      webhookSecret: before.webhookSecret,
+      webhookError: "provider_rejected:x",
+    });
+    expect(saved.webhook.problem).toBe("provider_rejected");
+  });
+
+  it("still saves when the webhook cannot be registered, saying why", async () => {
+    provider.webhookFailures.set(
+      KEY,
+      emailProviderRejected("invalid_endpoint", 422),
+    );
+    const saved = await sut.execute(input);
+    expect(saved.status).toBe("ACTIVE");
+    expect(saved.webhook).toMatchObject({
+      registeredAt: null,
+      problem: "provider_rejected",
+      problemReason: "invalid_endpoint",
+    });
+
+    endpoint.usable = false;
+    provider.webhookFailures.clear();
+    const local = await sut.execute(input);
+    expect(local.webhook).toMatchObject({
+      url: null,
+      registeredAt: null,
+      problem: "public_url_unusable",
+    });
+    expect(provider.webhooks.size).toBe(0);
   });
 });

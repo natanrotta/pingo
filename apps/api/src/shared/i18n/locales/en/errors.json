@@ -86,6 +86,7 @@
   "EMAIL_AB_TEST_FULL": "This test already has its 4 variations (A to D)",
   "EMAIL_AB_SCHEDULE_MISMATCH": "Another variation of this test is scheduled for a different time. The variations of a test go out together",
   "EMAIL_CAMPAIGN_LIMIT_REACHED": "The account already has the most open campaigns (draft, scheduled, sending or paused). Finish or cancel one to create another",
+  "EMAIL_WEBHOOK_URL_UNUSABLE": "The API's public address is not an https URL MillionSend can reach: set API_PUBLIC_URL to register the webhook",
   "BAD_REQUEST": "Bad request",
   "UNAUTHORIZED": "Unauthorized",
   "FORBIDDEN": "Access denied",

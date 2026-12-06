@@ -77,6 +77,8 @@ export const queryKeys = {
     all: ["email-marketing"] as const,
     /** The account's MillionSend connection (`null` when none). */
     connection: () => [...queryKeys.emailMarketing.all, "connection"] as const,
+    /** The sending domain's tracking, read from MillionSend. */
+    tracking: () => [...queryKeys.emailMarketing.connection(), "tracking"] as const,
     templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
     template: (id: string) =>
       [...queryKeys.emailMarketing.templates(), id] as const,
@@ -87,8 +89,8 @@ export const queryKeys = {
       [...queryKeys.emailMarketing.campaigns(), "list", status] as const,
     campaign: (id: string) =>
       [...queryKeys.emailMarketing.campaigns(), "detail", id] as const,
-    recipients: (id: string, status: string | null) =>
-      [...queryKeys.emailMarketing.campaigns(), "recipients", id, status] as const,
+    recipients: (id: string, filter: string | null) =>
+      [...queryKeys.emailMarketing.campaigns(), "recipients", id, filter] as const,
     audience: (input: unknown) =>
       [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
     abTests: () => [...queryKeys.emailMarketing.all, "ab-tests"] as const,

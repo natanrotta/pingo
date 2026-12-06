@@ -1,3 +1,4 @@
+import { FakeEmailWebhookEndpoint } from "@modules/email-marketing/test/fake-email-webhook-endpoint";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { emailKeyInvalid } from "@modules/email-marketing/application/service/email-errors";
 import { makeProviderAccount } from "@modules/email-marketing/test/email-marketing.factory";
@@ -13,7 +14,11 @@ describe("UpdateEmailSenderUseCase", () => {
   beforeEach(() => {
     connections = new InMemoryEmailConnectionsRepository();
     provider = new FakeEmailCampaignProvider();
-    sut = new UpdateEmailSenderUseCase(connections, provider);
+    sut = new UpdateEmailSenderUseCase(
+      connections,
+      provider,
+      new FakeEmailWebhookEndpoint(),
+    );
     connections.seed({ accountId: "a" });
   });
 

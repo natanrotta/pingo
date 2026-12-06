@@ -11,6 +11,9 @@ export interface EmailRecipientProps {
   status: EmailRecipientStatus;
   error: string | null;
   sentAt: Date | null;
+  deliveredAt: Date | null;
+  openedAt: Date | null;
+  clickedAt: Date | null;
 }
 
 /** One contact of a campaign. */
@@ -36,6 +39,9 @@ export class EmailRecipient {
       status: this.props.status,
       error: this.props.error,
       sentAt: this.props.sentAt?.toISOString() ?? null,
+      deliveredAt: this.props.deliveredAt?.toISOString() ?? null,
+      openedAt: this.props.openedAt?.toISOString() ?? null,
+      clickedAt: this.props.clickedAt?.toISOString() ?? null,
     };
   }
 }
