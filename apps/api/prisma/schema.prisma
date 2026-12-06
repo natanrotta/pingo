@@ -168,6 +168,8 @@ model account {
   contacts           contact[]
   contact_merges     contact_merge[]
   tags               tag[]
+  email_connection   millionsend_connector_auth?
+  email_templates    email_template[]
 
   @@map("account")
 }
@@ -1114,4 +1116,59 @@ model contact_tag {
   @@unique([contact_id, tag_id])
   @@index([tag_id])
   @@map("contact_tag")
+}
+
+// ============================================================
+// EMAIL MARKETING (MillionSend)
+// ============================================================
+
+/// `INVALID`: MillionSend refused the key at the last check.
+enum email_connection_status {
+  ACTIVE
+  INVALID
+}
+
+/// The account's one MillionSend connection. Disconnecting deletes the row:
+/// it is a credential, erased for good.
+model millionsend_connector_auth {
+  id                 String                  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String                  @unique
+  /// Sealed with MESSAGE_ENCRYPTION_KEY, for this account only. Never returned.
+  api_key_encrypted  String
+  api_key_last4      String
+  from_name          String
+  from_email         String
+  reply_to           String?
+  /// The MillionSend domain of `from_email`, and its id there.
+  domain             String
+  provider_domain_id String
+  domain_verified_at DateTime?
+  daily_limit        Int                     @default(100)
+  status             email_connection_status @default(ACTIVE)
+  created_at         DateTime                @default(now())
+  updated_at         DateTime                @default(now()) @updatedAt
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@map("millionsend_connector_auth")
+}
+
+/// An HTML e-mail with a button to the account's site (`cta_url`), sanitized
+/// when saved. Soft-deleted.
+model email_template {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  name       String
+  subject    String
+  preheader  String?
+  cta_url    String
+  html       String
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+  deleted_at DateTime?
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, updated_at(sort: Desc)])
+  @@map("email_template")
 }

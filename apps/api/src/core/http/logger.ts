@@ -76,6 +76,15 @@ const SENSITIVE_BODY_FIELDS = [
   "query",
   "search",
   "allowedRecipients",
+  // E-mail marketing: the customer's MillionSend key, the sender's addresses,
+  // and a template (its HTML may be 512 KB of the customer's content).
+  "apiKey",
+  "fromEmail",
+  "replyTo",
+  "html",
+  "subject",
+  "preheader",
+  "ctaUrl",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;

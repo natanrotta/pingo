@@ -21,6 +21,7 @@
     "api": "API y MCP",
     "inbox": "Conversaciones",
     "contacts": "Contactos",
+    "emailMarketing": "E-mail",
     "templates": "Plantillas",
     "withUnread": "{{label}}, con mensajes no leídos"
   },

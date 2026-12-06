@@ -24,6 +24,10 @@ export const DI_TOKENS = {
   ContactsRepository: "ContactsRepository",
   TagsRepository: "TagsRepository",
 
+  // E-mail marketing
+  EmailConnectionsRepository: "EmailConnectionsRepository",
+  EmailTemplatesRepository: "EmailTemplatesRepository",
+
   // WhatsApp
   DevicesRepository: "DevicesRepository",
   HistorySyncsRepository: "HistorySyncsRepository",
@@ -79,6 +83,8 @@ export const DI_TOKENS = {
   SecretCipher: "SecretCipher",
   /** Seals the tokens of Meta, with a key that only the API has. */
   CredentialsCipher: "CredentialsCipher",
+  /** MillionSend: sends the account's e-mails with the account's own key. */
+  EmailCampaignProvider: "EmailCampaignProvider",
   /** Meta's Cloud API. */
   MetaCloudApi: "MetaCloudApi",
   /** Meta's APIs for Instagram. */
