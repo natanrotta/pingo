@@ -34,6 +34,14 @@ export class PipelineStage {
     return this.props.pipelineId;
   }
 
+  get name(): string {
+    return this.props.name;
+  }
+
+  get color(): TagColor {
+    return this.props.color;
+  }
+
   get kind(): PipelineStageKind {
     return this.props.kind;
   }

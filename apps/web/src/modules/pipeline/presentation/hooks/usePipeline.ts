@@ -5,6 +5,7 @@ import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  SavePipelineStagesInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -91,6 +92,20 @@ export function useUpdatePipeline() {
     mutationFn: ({ id, input }: { id: string; input: UpdatePipelineInput }) =>
       repositories.pipeline.updatePipeline(id, input),
     onSuccess: invalidate,
+  });
+}
+
+/** No `onError`: the editor keeps its changes and says why in a toast. The
+ *  board takes the stages saved at once; the selector counts them again. */
+export function useSavePipelineStages() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: SavePipelineStagesInput }) =>
+      repositories.pipeline.savePipelineStages(id, input),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.pipeline.detail(detail.pipeline.id), detail);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() });
+    },
   });
 }
 

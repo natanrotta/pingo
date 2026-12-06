@@ -4,6 +4,7 @@ import {
   CreatePipelineUseCase,
   DeletePipelineUseCase,
   GetPipelineUseCase,
+  SavePipelineStagesUseCase,
   UpdatePipelineUseCase,
 } from "@modules/pipeline/application/use-case/pipelines";
 
@@ -28,6 +29,14 @@ export class PipelinesController {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(UpdatePipelineUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async saveStages(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(SavePipelineStagesUseCase)
       .execute({ ...req.body, accountId: req.auth.accountId, id });
     return res.status(200).json({ ok: true, data });
   }

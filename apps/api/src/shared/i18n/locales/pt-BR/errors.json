@@ -74,6 +74,7 @@
   "PIPELINE_NOT_FOUND": "Origem não encontrada",
   "PIPELINE_NAME_TAKEN": "Já existe uma origem com este nome",
   "PIPELINE_STAGE_FIXED": "As etapas Base e Concluído não podem ser alteradas",
+  "PIPELINE_STAGE_NOT_FOUND": "Esta etapa não é desta origem",
   "DEAL_STATUS_STAGE_MISMATCH": "Negócios em aberto não ficam em Concluído, e ganhos ou perdidos só ficam lá",
   "EMAIL_PROVIDER_KEY_INVALID": "A MillionSend recusou esta chave de API",
   "EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED": "O domínio do e-mail do remetente não está verificado para enviar campanhas nesta conta da MillionSend",

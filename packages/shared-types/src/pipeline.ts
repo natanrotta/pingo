@@ -33,6 +33,11 @@ export type PipelineEmoji = (typeof PIPELINE_EMOJIS)[number];
 /** Base and Concluído included. */
 export const MAX_STAGES_PER_PIPELINE = 20;
 
+/** The stages between Base and Concluído. */
+export const MAX_CUSTOM_STAGES = MAX_STAGES_PER_PIPELINE - 2;
+
+export const MAX_STAGE_NAME_LENGTH = 30;
+
 export const MAX_DEAL_LOST_REASON_LENGTH = 120;
 
 /** A group's or a pipeline's name. */
@@ -67,11 +72,32 @@ export interface PipelineGroupWithPipelinesDTO extends PipelineGroupDTO {
 }
 
 /** `GET /pipeline/pipelines/:id`: an origin with its group and its stages,
- *  Base first and Concluído last. */
+ *  Base first and Concluído last, each with how many deals it holds. */
 export interface PipelineDetailDTO {
   pipeline: PipelineDTO;
   group: PipelineGroupDTO;
-  stages: PipelineStageDTO[];
+  stages: PipelineStageWithCountDTO[];
+}
+
+/** A stage on the board or in the editor: deleting one with deals sends
+ *  them to Base. */
+export interface PipelineStageWithCountDTO extends PipelineStageDTO {
+  dealCount: number;
+}
+
+/** One stage between Base and Concluído, as the editor saves it: with an id,
+ *  a stage that exists; without one, a new stage. */
+export interface SaveStageInputDTO {
+  id?: string;
+  name: string;
+  color: TagColor;
+}
+
+/** `PUT /pipeline/pipelines/:id/stages` body: every stage between Base and
+ *  Concluído, in order. A stage left out is deleted and its deals go to the
+ *  end of Base. Answers the `PipelineDetailDTO`. */
+export interface SavePipelineStagesRequestDTO {
+  stages: SaveStageInputDTO[];
 }
 
 /** `POST /pipeline/groups` body. */

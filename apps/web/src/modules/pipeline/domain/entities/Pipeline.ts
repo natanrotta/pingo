@@ -10,7 +10,10 @@ import type {
   PipelineGroupDTO,
   PipelineGroupWithPipelinesDTO,
   PipelineStageDTO,
+  PipelineStageWithCountDTO,
   PipelineSummaryDTO,
+  SavePipelineStagesRequestDTO,
+  SaveStageInputDTO,
   UpdatePipelineGroupRequestDTO,
   UpdatePipelineRequestDTO,
 } from "@pingo/shared-types";
@@ -24,6 +27,10 @@ export type Pipeline = PipelineDTO;
 export type PipelineSummary = PipelineSummaryDTO;
 export type PipelineDetail = PipelineDetailDTO;
 export type PipelineStage = PipelineStageDTO;
+/** A stage on the board or in the editor, with how many deals it holds. */
+export type PipelineStageWithCount = PipelineStageWithCountDTO;
+export type SaveStageInput = SaveStageInputDTO;
+export type SavePipelineStagesInput = SavePipelineStagesRequestDTO;
 export type CreatePipelineGroupInput = CreatePipelineGroupRequestDTO;
 export type UpdatePipelineGroupInput = UpdatePipelineGroupRequestDTO;
 export type CreatePipelineInput = CreatePipelineRequestDTO;

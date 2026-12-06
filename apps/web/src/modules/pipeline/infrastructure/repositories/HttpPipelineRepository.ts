@@ -7,6 +7,7 @@ import type {
   PipelineDetail,
   PipelineGroup,
   PipelineGroupWithPipelines,
+  SavePipelineStagesInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -53,6 +54,16 @@ export class HttpPipelineRepository implements PipelineRepository {
   updatePipeline(id: string, input: UpdatePipelineInput): Promise<Pipeline> {
     return httpClient.patch<UpdatePipelineInput, Pipeline>(
       `/pipeline/pipelines/${id}`,
+      input,
+    );
+  }
+
+  savePipelineStages(
+    id: string,
+    input: SavePipelineStagesInput,
+  ): Promise<PipelineDetail> {
+    return httpClient.put<SavePipelineStagesInput, PipelineDetail>(
+      `/pipeline/pipelines/${id}/stages`,
       input,
     );
   }
