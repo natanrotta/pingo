@@ -14,6 +14,7 @@ import type {
   DealPlace,
   DealTagRef,
   IDealsRepository,
+  UpdateDealData,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
 import {
@@ -168,6 +169,8 @@ export class InMemoryDealsRepository implements IDealsRepository {
       reopenStageId: close ? stage.id : null,
       lostReason: close ? lostReasonFor(close.status, close.lostReason) : null,
       closedAt: close ? now : null,
+      valueCents: data.valueCents ?? null,
+      description: data.description ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -212,30 +215,13 @@ export class InMemoryDealsRepository implements IDealsRepository {
         reopenStageId: null,
         lostReason: null,
         closedAt: null,
+        valueCents: null,
+        description: null,
         createdAt: now,
         updatedAt: now,
       });
     });
     return picked.length;
-  }
-
-  async contactsIn(
-    accountId: string,
-    pipelineId: string,
-    contactIds: string[],
-  ): Promise<string[]> {
-    const wanted = new Set(contactIds);
-    const found = new Set<string>();
-    for (const row of this.rows.values()) {
-      if (
-        row.accountId === accountId &&
-        row.pipelineId === pipelineId &&
-        wanted.has(row.contactId)
-      ) {
-        found.add(row.contactId);
-      }
-    }
-    return [...found];
   }
 
   async changeStatus(
@@ -306,6 +292,21 @@ export class InMemoryDealsRepository implements IDealsRepository {
     };
     this.rows.set(id, saved);
     return new Deal(saved);
+  }
+
+  async update(
+    accountId: string,
+    id: string,
+    data: UpdateDealData,
+  ): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return false;
+    this.rows.set(id, {
+      ...row,
+      ...(data.valueCents !== undefined && { valueCents: data.valueCents }),
+      ...(data.description !== undefined && { description: data.description }),
+    });
+    return true;
   }
 
   async setTags(
@@ -385,6 +386,8 @@ export class InMemoryDealsRepository implements IDealsRepository {
       stageEnteredAt: row.stageEnteredAt,
       lostReason: row.lostReason,
       closedAt: row.closedAt,
+      valueCents: row.valueCents,
+      description: row.description,
       createdAt: row.createdAt,
       contact: {
         id: row.contactId,

@@ -1426,6 +1426,10 @@ model deal {
   /// Only on LOST deals; `closed_at` only on WON and LOST ones (CHECKs).
   lost_reason      String?
   closed_at        DateTime?
+  /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
+  value_cents      BigInt?
+  /// Rich text as HTML, 20000 characters at most (CHECK); never blank.
+  description      String?
   created_at       DateTime    @default(now())
   updated_at       DateTime    @default(now()) @updatedAt
 

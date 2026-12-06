@@ -196,7 +196,6 @@
       "done": "Negocio agregado",
       "contactRequired": "Elige un contacto.",
       "contactPlaceholder": "Elige un contacto de la base",
-      "alreadyIn": "Ya está en {{origin}}",
       "origin": "Origen",
       "contactTags": "Del contacto",
       "tagsHint": "Las etiquetas del contacto vienen con él. Marca otras solo para este negocio.",
@@ -245,7 +244,6 @@
       "list": "Contactos",
       "selectAll": "Seleccionar todos ({{count}})",
       "limit": "Hasta {{max}} por importación, los más antiguos primero.",
-      "already": "Ya está en este origen",
       "selected_one": "1 contacto seleccionado",
       "selected_other": "{{count}} contactos seleccionados",
       "submit_one": "Agregar 1 contacto",
@@ -253,7 +251,6 @@
       "done_one": "1 negocio agregado",
       "done_other": "{{count}} negocios agregados",
       "none": "Ningún negocio agregado: los contactos ya no están en la base.",
-      "entryBadge": "entrada",
       "search": "Buscar nombre o e-mail",
       "selected_zero": "Selecciona los contactos",
       "submit_zero": "Agregar"
@@ -266,6 +263,11 @@
       "weeks": "{{count}} sem"
     },
     "entryLocked": "Etapa de entrada, fija",
-    "exitLocked": "Etapa de salida, fija"
+    "exitLocked": "Etapa de salida, fija",
+    "fields": {
+      "value": "Valor",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Contexto, próximos pasos, acuerdos…"
+    }
   }
 }

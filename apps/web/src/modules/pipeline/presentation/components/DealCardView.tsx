@@ -1,11 +1,9 @@
 import { memo } from "react";
 import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Avatar } from "@/components/ui/avatar";
-import { TagChip, tagColorToken, tagTint } from "@/modules/contacts";
+import { TagChip } from "@/modules/contacts";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
-  avatarColorOf,
   contactLineOf,
   daysInStage,
   STAGE_AGE_COLORS,
@@ -23,6 +21,8 @@ import {
 } from "@/shared/components/icons";
 import { ActionMenu, type ActionMenuItem } from "@/shared/components/ui/ActionMenu";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import { formatCents, formatCentsCompact } from "@/shared/utils/money";
+import { ContactAvatar } from "./ContactAvatar";
 
 export interface DealActions {
   onOpen: (deal: DealCard) => void;
@@ -54,7 +54,6 @@ export const DealCardView = memo(function DealCardView({
   const days = daysInStage(deal.stageEnteredAt, now);
   const age = stageAge(deal.stageEnteredAt, now);
   const ageColor = STAGE_AGE_COLORS[stageAgeTone(days)];
-  const avatarColor = avatarColorOf(deal.contact.name);
   const isOpen = deal.status === "OPEN";
   const items: ActionMenuItem[] = [
     { label: t("deals.menu.open"), icon: FiExternalLink, onClick: () => onOpen(deal) },
@@ -88,16 +87,7 @@ export const DealCardView = memo(function DealCardView({
       data-cy="pipeline-deal"
     >
       <Flex align="center" gap="2.5" minW={0}>
-        <Avatar
-          aria-hidden="true"
-          name={deal.contact.name}
-          boxSize="9"
-          flexShrink={0}
-          fontSize="xs"
-          fontWeight="600"
-          bg={tagTint(avatarColor)}
-          color={tagColorToken(avatarColor)}
-        />
+        <ContactAvatar name={deal.contact.name} />
         <Box flex="1" minW={0}>
           <chakra.button
             type="button"
@@ -167,7 +157,21 @@ export const DealCardView = memo(function DealCardView({
         borderColor="border.subtle"
       >
         {isOpen ? (
-          <span />
+          deal.valueCents !== null ? (
+            <Text
+              fontSize="sm"
+              fontWeight="semibold"
+              color="text.primary"
+              textStyle="numeric"
+              truncate
+              title={formatCents(deal.valueCents)}
+              data-cy="pipeline-deal-value"
+            >
+              {formatCentsCompact(deal.valueCents)}
+            </Text>
+          ) : (
+            <span />
+          )
         ) : (
           <Flex align="center" gap="2" minW={0}>
             <StatusBadge

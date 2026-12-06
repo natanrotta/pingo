@@ -8,6 +8,7 @@ import type {
 } from "@pingo/shared-types";
 import type {
   CreateDealInput,
+  UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
   DealCard,
@@ -133,17 +134,8 @@ export class HttpPipelineRepository implements PipelineRepository {
     );
   }
 
-  async pipelineContacts(
-    pipelineId: string,
-    contactIds: string[],
-    signal?: AbortSignal,
-  ): Promise<string[]> {
-    const data = await httpClient.post<{ contactIds: string[] }, { contactIds: string[] }>(
-      `/pipeline/pipelines/${pipelineId}/deals/contacts`,
-      { contactIds },
-      { signal },
-    );
-    return data.contactIds;
+  updateDeal(id: string, input: UpdateDealInput): Promise<DealCard> {
+    return httpClient.patch<UpdateDealInput, DealCard>(`/pipeline/deals/${id}`, input);
   }
 
   setDealTags(id: string, tagIds: string[]): Promise<DealCard> {

@@ -196,7 +196,6 @@
       "done": "Negócio adicionado",
       "contactRequired": "Escolha um contato.",
       "contactPlaceholder": "Escolha um contato da base",
-      "alreadyIn": "Já está em {{origin}}",
       "origin": "Origem",
       "contactTags": "Do contato",
       "tagsHint": "As tags do contato vêm junto. Marque outras só para este negócio.",
@@ -245,7 +244,6 @@
       "list": "Contatos",
       "selectAll": "Selecionar todos ({{count}})",
       "limit": "Até {{max}} por importação, os mais antigos primeiro.",
-      "already": "Já está nesta origem",
       "selected_zero": "Selecione os contatos",
       "selected_one": "1 contato selecionado",
       "selected_other": "{{count}} contatos selecionados",
@@ -255,7 +253,6 @@
       "done_one": "1 negócio adicionado",
       "done_other": "{{count}} negócios adicionados",
       "none": "Nenhum negócio adicionado: os contatos não estão mais na base.",
-      "entryBadge": "entrada",
       "search": "Buscar nome ou e-mail"
     },
     "columnError": "Não foi possível carregar esta etapa.",
@@ -266,6 +263,11 @@
       "weeks": "{{count}} sem"
     },
     "entryLocked": "Etapa de entrada, fixa",
-    "exitLocked": "Etapa de saída, fixa"
+    "exitLocked": "Etapa de saída, fixa",
+    "fields": {
+      "value": "Valor",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Contexto, próximos passos, combinados…"
+    }
   }
 }

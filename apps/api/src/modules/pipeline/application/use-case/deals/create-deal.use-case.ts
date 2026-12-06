@@ -18,7 +18,8 @@ export interface CreateDealInput extends CreateDealDTO {
   pipelineId: string;
 }
 
-/** A contact into an origin, at the top of the stage picked; won or lost, at
+/** A contact into an origin (one more deal when it has some there already),
+ *  with its value and description, at the top of the stage picked; won or lost, at
  *  the top of Concluído, reopening in that stage. A lost one keeps the label
  *  of the account's reason picked. */
 @injectable()
@@ -40,6 +41,8 @@ export class CreateDealUseCase {
     status,
     lostReasonId,
     tagIds,
+    valueCents,
+    description,
   }: CreateDealInput): Promise<DealCardDTO> {
     await assertAccountTags(this.tags, accountId, tagIds);
     const lostReason = await lostReasonLabel(
@@ -53,6 +56,8 @@ export class CreateDealUseCase {
       stageId,
       contactId,
       tagIds,
+      valueCents,
+      description,
       close: status === "OPEN" ? undefined : { status, lostReason },
     });
     if (!deal) throw pipelineNotFound();

@@ -16,6 +16,10 @@ export interface DealProps {
   reopenStageId: string | null;
   lostReason: string | null;
   closedAt: Date | null;
+  /** What it is worth, in cents; null when not told. */
+  valueCents: number | null;
+  /** Rich text as HTML; null when empty. */
+  description: string | null;
   tagIds: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -90,6 +94,14 @@ export class Deal {
 
   get closedAt(): Date | null {
     return this.props.closedAt;
+  }
+
+  get valueCents(): number | null {
+    return this.props.valueCents;
+  }
+
+  get description(): string | null {
+    return this.props.description;
   }
 
   get isOpen(): boolean {

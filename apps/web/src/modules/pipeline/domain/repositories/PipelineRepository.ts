@@ -5,6 +5,7 @@ import type {
 } from "@pingo/shared-types";
 import type {
   CreateDealInput,
+  UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
   DealCard,
@@ -52,10 +53,10 @@ export interface PipelineRepository {
   moveDeal(id: string, input: MoveDealInput): Promise<DealCard>;
   /** Contacts of the base into the origin, picked or by a filter. */
   importDeals(pipelineId: string, input: ImportDealsInput): Promise<ImportDealsResult>;
-  /** Which of the contacts already have a deal in the origin. */
-  pipelineContacts(pipelineId: string, contactIds: string[], signal?: AbortSignal): Promise<string[]>;
   /** The deal's own tags, all of them. */
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
+  /** The deal's own fields: its value, its description. */
+  updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;
   /** The account's latest lost reasons, newest first. */

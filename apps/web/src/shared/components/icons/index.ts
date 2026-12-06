@@ -58,6 +58,11 @@ import {
   Link,
   Lock,
   List,
+  ListOrdered,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
   LogOut,
   Mail,
   MapPin,
@@ -181,6 +186,11 @@ export const FiLock = lucide(Lock, "FiLock");
 export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");
 export const FiList = lucide(List, "FiList");
+export const FiListOrdered = lucide(ListOrdered, "FiListOrdered");
+export const FiBold = lucide(Bold, "FiBold");
+export const FiItalic = lucide(Italic, "FiItalic");
+export const FiUnderline = lucide(Underline, "FiUnderline");
+export const FiStrikethrough = lucide(Strikethrough, "FiStrikethrough");
 export const FiLogOut = lucide(LogOut, "FiLogOut");
 export const FiMail = lucide(Mail, "FiMail");
 export const FiMapPin = lucide(MapPin, "FiMapPin");

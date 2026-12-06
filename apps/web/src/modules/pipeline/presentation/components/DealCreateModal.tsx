@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { DEAL_STATUSES } from "@pingo/shared-types";
+import {
+  DEAL_STATUSES,
+  MAX_DEAL_DESCRIPTION_LENGTH,
+  MAX_DEAL_VALUE_CENTS,
+} from "@pingo/shared-types";
 import {
   type Contact,
   TagChip,
@@ -19,6 +23,8 @@ import type {
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { usePipelineDetail } from "@/modules/pipeline/presentation/hooks/usePipeline";
 import { useCreateDeal } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { MoneyField } from "@/shared/components/forms/MoneyField";
+import { RichTextField } from "@/shared/components/forms/RichTextField";
 import { FiCheck, FiPlus } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
@@ -71,6 +77,8 @@ export function DealCreateModal({
   const [status, setStatus] = useState<DealStatus>("OPEN");
   const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const [valueCents, setValueCents] = useState<number | null>(null);
+  const [description, setDescription] = useState<string | null>(null);
   const [showRequired, setShowRequired] = useState(false);
   const [openField, setOpenField] = useState<"origin" | "stage" | null>(null);
   const create = useCreateDeal(originId);
@@ -83,6 +91,7 @@ export function DealCreateModal({
       return;
     }
     if (!stage) return;
+    if ((description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH) return;
     create.mutate(
       {
         contactId: contact.id,
@@ -90,6 +99,8 @@ export function DealCreateModal({
         status,
         ...(status === "LOST" && lostReason ? { lostReasonId: lostReason.id } : {}),
         tagIds: tagIds.filter((id) => !contactTagIds.has(id)),
+        ...(valueCents !== null ? { valueCents } : {}),
+        ...(description !== null ? { description } : {}),
       },
       {
         onSuccess: () => {
@@ -122,8 +133,6 @@ export function DealCreateModal({
       <Stack gap="5">
         <Stack gap="1.5">
           <ContactPicker
-            pipelineId={originId}
-            originName={originName}
             value={contact}
             onChange={(next) => {
               setContact(next);
@@ -228,6 +237,13 @@ export function DealCreateModal({
             </Stack>
           </PickerField>
         </Grid>
+        <MoneyField
+          label={t("deals.fields.value")}
+          value={valueCents}
+          onChange={setValueCents}
+          max={MAX_DEAL_VALUE_CENTS}
+          data-cy="pipeline-deal-value"
+        />
         <Stack gap="1.5">
           <Text fontSize="sm" fontWeight="medium" color="text.secondary">
             {t("deals.create.status")}
@@ -272,6 +288,14 @@ export function DealCreateModal({
             {t("deals.create.tagsHint")}
           </Text>
         </Stack>
+        <RichTextField
+          label={t("deals.fields.description")}
+          placeholder={t("deals.fields.descriptionPlaceholder")}
+          value={description}
+          onChange={setDescription}
+          maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
+          data-cy="pipeline-deal-description"
+        />
       </Stack>
     </AppModal>
   );

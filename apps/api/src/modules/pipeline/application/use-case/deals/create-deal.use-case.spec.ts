@@ -41,6 +41,54 @@ describe("CreateDealUseCase", () => {
     });
   });
 
+  it("keeps the value and the description, none when not told", async () => {
+    const { sut, pipelineId, base, deals } = await setup();
+    const input = {
+      accountId: "a",
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "OPEN" as const,
+      tagIds: [],
+    };
+    const card = await sut.execute({
+      ...input,
+      valueCents: 150_000,
+      description: "<p><strong>Plano</strong> anual</p>",
+    });
+    expect(card).toMatchObject({
+      valueCents: 150_000,
+      description: "<p><strong>Plano</strong> anual</p>",
+    });
+    expect((await deals.findById("a", card.id))?.valueCents).toBe(150_000);
+    expect(await sut.execute(input)).toMatchObject({
+      valueCents: null,
+      description: null,
+    });
+  });
+
+  it("gives a contact one more deal in an origin where it has some already", async () => {
+    const { sut, pipelineId, base, deals } = await setup();
+    const input = {
+      accountId: "a",
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "OPEN" as const,
+      tagIds: [],
+    };
+    const first = await sut.execute(input);
+    const second = await sut.execute(input);
+
+    expect(second.id).not.toBe(first.id);
+    expect(
+      (await deals.listByStage("a", base.id)).map((deal) => deal.id),
+    ).toEqual([second.id, first.id]);
+    expect(
+      [...deals.rows.values()].filter((row) => row.contactId === "c1"),
+    ).toHaveLength(2);
+  });
+
   it("creates it lost in Concluído, with the label of the reason picked", async () => {
     const { sut, pipelineId, base, done, deals, price } = await setup();
     const card = await sut.execute({

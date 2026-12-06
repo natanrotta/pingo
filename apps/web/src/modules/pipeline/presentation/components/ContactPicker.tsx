@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Box, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { type Contact, LoadMoreFooter, useContactsList } from "@/modules/contacts";
-import { usePipelineContacts } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import {
   CONTACT_PAGE_SIZE,
   contactSearchFilter,
@@ -13,9 +12,6 @@ import { ContactLine } from "./ContactLine";
 import { PickerField, PickerOption } from "./PickerField";
 
 interface ContactPickerProps {
-  /** The origin the deal goes in: a contact already there is not offered. */
-  pipelineId: string;
-  originName: string;
   value: Contact | null;
   onChange: (contact: Contact) => void;
   isInvalid?: boolean;
@@ -23,7 +19,7 @@ interface ContactPickerProps {
 
 /** The contact of a new deal: a field that opens the base, searched on the
  *  server and read 20 at a time as the list scrolls. */
-export function ContactPicker({ pipelineId, originName, value, onChange, isInvalid }: ContactPickerProps) {
+export function ContactPicker({ value, onChange, isInvalid }: ContactPickerProps) {
   const { t } = useTranslation("pipeline");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -33,11 +29,6 @@ export function ContactPicker({ pipelineId, originName, value, onChange, isInval
     () => contacts.data?.pages.flatMap((page) => page.contacts) ?? [],
     [contacts.data],
   );
-  const pageIds = useMemo(
-    () => contacts.data?.pages.map((page) => page.contacts.map((row) => row.id)) ?? [],
-    [contacts.data],
-  );
-  const inOrigin = usePipelineContacts(pipelineId, pageIds);
 
   return (
     <PickerField
@@ -90,27 +81,20 @@ export function ContactPicker({ pipelineId, originName, value, onChange, isInval
             </Text>
           </Flex>
         ) : (
-          rows.map((row) => {
-            const isIn = inOrigin.has(row.id);
-            return (
-              <PickerOption
-                key={row.id}
-                isSelected={row.id === value?.id}
-                isDisabled={isIn}
-                onSelect={() => {
-                  onChange(row);
-                  setOpen(false);
-                  setSearch("");
-                }}
-              >
-                <ContactLine
-                  size="sm"
-                  contact={row}
-                  note={isIn ? t("deals.create.alreadyIn", { origin: originName }) : undefined}
-                />
-              </PickerOption>
-            );
-          })
+          // A contact may have any number of deals in the origin: all offered.
+          rows.map((row) => (
+            <PickerOption
+              key={row.id}
+              isSelected={row.id === value?.id}
+              onSelect={() => {
+                onChange(row);
+                setOpen(false);
+                setSearch("");
+              }}
+            >
+              <ContactLine size="sm" contact={row} />
+            </PickerOption>
+          ))
         )}
         {contacts.hasNextPage ? (
           <LoadMoreFooter

@@ -196,7 +196,6 @@
       "done": "Deal added",
       "contactRequired": "Pick a contact.",
       "contactPlaceholder": "Choose a contact from the base",
-      "alreadyIn": "Already in {{origin}}",
       "origin": "Origin",
       "contactTags": "From the contact",
       "tagsHint": "The contact's tags come along. Pick others for this deal only.",
@@ -245,7 +244,6 @@
       "list": "Contacts",
       "selectAll": "Select all ({{count}})",
       "limit": "Up to {{max}} per import, oldest first.",
-      "already": "Already in this origin",
       "selected_one": "1 contact selected",
       "selected_other": "{{count}} contacts selected",
       "submit_one": "Add 1 contact",
@@ -253,7 +251,6 @@
       "done_one": "1 deal added",
       "done_other": "{{count}} deals added",
       "none": "No deals added: the contacts are no longer in the base.",
-      "entryBadge": "entry",
       "search": "Search name or e-mail",
       "selected_zero": "Select the contacts",
       "submit_zero": "Add"
@@ -266,6 +263,11 @@
       "weeks": "{{count}}w"
     },
     "entryLocked": "Entry stage, fixed",
-    "exitLocked": "Exit stage, fixed"
+    "exitLocked": "Exit stage, fixed",
+    "fields": {
+      "value": "Value",
+      "description": "Description",
+      "descriptionPlaceholder": "Context, next steps, agreements…"
+    }
   }
 }

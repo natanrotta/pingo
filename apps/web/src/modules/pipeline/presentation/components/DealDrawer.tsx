@@ -21,11 +21,12 @@ import {
 import { FiTrash2, FiUser } from "@/shared/components/icons";
 import { SelectField } from "@/shared/components/forms/SelectField";
 import { AppDrawer } from "@/shared/components/ui/AppDrawer";
-import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { formatDateTime } from "@/shared/utils/date";
 import { formatPhoneDisplay } from "@/shared/utils/phone";
+import { ContactAvatar } from "./ContactAvatar";
+import { DealFields } from "./DealFields";
 
 interface DealDrawerProps {
   /** The deal shown; null keeps the drawer closed. */
@@ -116,7 +117,7 @@ export function DealDrawer({
     return (
       <Stack gap="5" data-cy="pipeline-deal-drawer">
         <Flex align="center" gap="3" minW={0}>
-          <ChatAvatar name={deal.contact.name} size="md" />
+          <ContactAvatar name={deal.contact.name} size="lg" />
           <Text fontSize="md" fontWeight="semibold" truncate>
             {deal.contact.name}
           </Text>
@@ -185,6 +186,7 @@ export function DealDrawer({
             </Text>
           )}
         </Stack>
+        <DealFields key={deal.id} deal={deal} pipelineId={pipelineId} />
         <TagPicker
           known={tags}
           value={dealTagIds}

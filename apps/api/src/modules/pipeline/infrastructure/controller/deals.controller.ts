@@ -3,7 +3,6 @@ import { container } from "tsyringe";
 import {
   CreateDealUseCase,
   DeleteDealUseCase,
-  FindPipelineContactsUseCase,
   GetDealUseCase,
   GetPipelineBoardUseCase,
   ImportDealsUseCase,
@@ -11,6 +10,7 @@ import {
   MoveDealUseCase,
   SetDealTagsUseCase,
   UpdateDealStatusUseCase,
+  UpdateDealUseCase,
 } from "@modules/pipeline/application/use-case/deals";
 
 /** The deals of a board: its counts, its columns, and each deal. */
@@ -47,19 +47,19 @@ export class DealsController {
     return res.status(200).json({ ok: true, data });
   }
 
-  async contacts(req: Request, res: Response): Promise<Response> {
-    const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(FindPipelineContactsUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
-    return res.status(200).json({ ok: true, data });
-  }
-
   async get(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(GetDealUseCase)
       .execute(req.auth.accountId, id);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async update(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(UpdateDealUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, id });
     return res.status(200).json({ ok: true, data });
   }
 

@@ -16,13 +16,12 @@ import {
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
   useImportDeals,
-  usePipelineContacts,
 } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import { FiCheck, FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
-import { Tag } from "@/shared/components/ui/Tag";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { ContactLine } from "./ContactLine";
@@ -76,11 +75,6 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
     [contacts.data],
   );
   const total = contacts.data?.pages[0]?.total ?? 0;
-  const pageIds = useMemo(
-    () => contacts.data?.pages.map((page) => page.contacts.map((row) => row.id)) ?? [],
-    [contacts.data],
-  );
-  const inOrigin = usePipelineContacts(detail.pipeline.id, pageIds);
   const importDeals = useImportDeals(detail.pipeline.id);
 
   const count = everyone ? Math.min(total, MAX_CONTACTS_PER_BATCH) : picked.size;
@@ -151,84 +145,26 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
         </Text>
       }
     >
-      <Stack gap="3" px="6" pt="1" pb="3" borderBottomWidth="1px" borderColor="border.subtle">
-        <Flex
-          align="center"
-          gap="3"
-          p="1.5"
-          ps="3.5"
-          borderRadius="xl"
-          bg="bg.subtle"
-          borderWidth="1px"
-          borderColor="border.subtle"
-          minW={0}
-        >
-          <Text
-            fontSize="sm"
-            fontWeight="semibold"
-            color="text.primary"
-            flexShrink={0}
-            id="pipeline-import-stage"
-          >
+      <Stack gap="4" px="6" pt="4" pb="4" borderBottomWidth="1px" borderColor="border.subtle">
+        <Stack gap="1.5" minW={0}>
+          <Text fontSize="sm" fontWeight="medium" color="text.secondary">
             {t("deals.import.stage")}
           </Text>
-          <Flex
-            gap="1.5"
-            overflowX="auto"
-            minW={0}
-            py="0.5"
-            role="group"
-            aria-labelledby="pipeline-import-stage"
-            css={{ scrollbarWidth: "none" }}
-          >
-            {openStages.map((stage) => {
-              const isOn = stage.id === stageId;
-              return (
-                <chakra.button
-                  key={stage.id}
-                  type="button"
-                  aria-pressed={isOn}
-                  display="flex"
-                  alignItems="center"
-                  gap="2"
-                  h="9"
-                  px="3"
-                  flexShrink={0}
-                  borderRadius="lg"
-                  borderWidth="1px"
-                  borderColor={isOn ? "text.primary" : "border.subtle"}
-                  bg={isOn ? "text.primary" : "bg.surface"}
-                  fontSize="sm"
-                  fontWeight="medium"
-                  color={isOn ? "bg.surface" : "text.primary"}
-                  whiteSpace="nowrap"
-                  boxShadow={isOn ? "0 0 0 2px {colors.bg.surface}, 0 0 0 3.5px {colors.text.primary}" : undefined}
-                  transition="background-color 0.15s, border-color 0.15s, color 0.15s"
-                  _hover={{ borderColor: isOn ? "text.primary" : "border.strong" }}
-                  _focusVisible={{ outline: "2px solid", outlineColor: "border.focus" }}
-                  onClick={() => setStageId(stage.id)}
-                >
-                  <TagDot color={stage.color} />
-                  {stage.name}
-                  {stage.kind === "ENTRY" ? (
-                    <Text
-                      as="span"
-                      px="1.5"
-                      borderRadius="md"
-                      bg={isOn ? "color-mix(in srgb, {colors.bg.surface} 22%, transparent)" : "bg.emphasized"}
-                      fontSize="2xs"
-                      fontWeight="medium"
-                      color={isOn ? "bg.surface" : "text.muted"}
-                    >
-                      {t("deals.import.entryBadge")}
-                    </Text>
-                  ) : null}
-                  {isOn ? <FiCheck aria-hidden size={14} /> : null}
-                </chakra.button>
-              );
-            })}
-          </Flex>
-        </Flex>
+          {/* The stages as the status of a new deal: one track, many by scroll. */}
+          <Box overflowX="auto" minW={0} css={{ scrollbarWidth: "none" }}>
+            <SegmentedControl<string>
+              value={stageId}
+              onChange={setStageId}
+              ariaLabel={t("deals.import.stage")}
+              isFitted={openStages.length <= 4}
+              options={openStages.map((stage) => ({
+                value: stage.id,
+                label: stage.name,
+                icon: <TagDot color={stage.color} />,
+              }))}
+            />
+          </Box>
+        </Stack>
         <Flex gap="2" align="center">
           <Box flex="1" minW={0}>
             <FilterBar
@@ -247,7 +183,7 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
           />
         </Flex>
       </Stack>
-      <Flex align="center" justify="space-between" gap="2" px="6" pt="3" pb="1.5">
+      <Flex align="center" justify="space-between" gap="2" px="6" pt="4" pb="2">
         <Checkbox
           size="sm"
           colorPalette="brand"
@@ -294,7 +230,6 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
             const checked = everyone || picked.has(row.id);
             // With "everyone", the filter picks: rows are not unchecked one by one.
             const isDisabled = everyone || (!checked && isFull);
-            const isIn = inOrigin.has(row.id);
             return (
               <Box as="li" key={row.id}>
                 <chakra.button
@@ -320,7 +255,6 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
                 >
                   <ContactLine contact={row} />
                   <Flex gap="1" flexShrink={0} align="center">
-                    {isIn ? <Tag>{t("deals.import.already")}</Tag> : null}
                     {row.tags.slice(0, ROW_TAGS).map((tag) => (
                       <TagChip key={tag.id} label={tag.label} color={tag.color} />
                     ))}

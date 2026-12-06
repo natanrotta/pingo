@@ -20,8 +20,8 @@ import {
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
-  PipelineContactsDTOSchema,
   SetDealTagsDTOSchema,
+  UpdateDealDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "@modules/pipeline/application/dto/deal.dto";
 import { CreateLostReasonDTOSchema } from "@modules/pipeline/application/dto/lost-reason.dto";
@@ -109,11 +109,6 @@ pipelineRoutes.post(
   validateRequest({ params: UuidParamSchema, body: ImportDealsDTOSchema }),
   asyncHandler(deals.import.bind(deals)),
 );
-pipelineRoutes.post(
-  "/pipelines/:id/deals/contacts",
-  validateRequest({ params: UuidParamSchema, body: PipelineContactsDTOSchema }),
-  asyncHandler(deals.contacts.bind(deals)),
-);
 pipelineRoutes.get(
   "/lost-reasons",
   validateRequest({ query: PickerPageQuerySchema }),
@@ -128,6 +123,11 @@ pipelineRoutes.get(
   "/deals/:id",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(deals.get.bind(deals)),
+);
+pipelineRoutes.patch(
+  "/deals/:id",
+  validateRequest({ params: UuidParamSchema, body: UpdateDealDTOSchema }),
+  asyncHandler(deals.update.bind(deals)),
 );
 pipelineRoutes.patch(
   "/deals/:id/status",

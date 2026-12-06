@@ -15,6 +15,7 @@ const repositories = vi.hoisted(() => ({
     getDeal: vi.fn(),
     updateDealStatus: vi.fn(),
     setDealTags: vi.fn(),
+    updateDeal: vi.fn(),
     moveDeal: vi.fn(),
     deleteDeal: vi.fn(),
     listLostReasons: vi.fn(),
@@ -49,6 +50,8 @@ const ana: DealCard = {
   stageEnteredAt: new Date(Date.now() - 8 * DAY).toISOString(),
   lostReason: null,
   closedAt: null,
+  valueCents: null,
+  description: null,
   contact: { id: "c1", name: "Ana Souza", email: "ana@exemplo.com", phone: null },
   contactTags: [{ id: VIP.id, label: VIP.label, color: VIP.color }],
   dealTags: [{ id: QUENTE.id, label: QUENTE.label, color: QUENTE.color }],
@@ -235,5 +238,18 @@ describe("DealsBoard", () => {
     expect(within(select).queryByRole("option", { name: "Concluído" })).not.toBeInTheDocument();
     await userEvent.selectOptions(select, "s1");
     await waitFor(() => expect(pipeline.moveDeal).toHaveBeenCalledWith("d1", { stageId: "s1" }));
+  });
+
+  it("saves the value of the deal as its field is left, only when it changed", async () => {
+    pipeline.updateDeal.mockResolvedValue({ ...ana, valueCents: 990 });
+    render();
+    await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
+    const value = await screen.findByRole("textbox", { name: "Valor" });
+    await userEvent.click(value);
+    await userEvent.tab();
+    expect(pipeline.updateDeal).not.toHaveBeenCalled();
+    await userEvent.type(value, "990");
+    await userEvent.tab();
+    await waitFor(() => expect(pipeline.updateDeal).toHaveBeenCalledWith("d1", { valueCents: 990 }));
   });
 });

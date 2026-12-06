@@ -9,6 +9,8 @@ export const dealCardDTO = (card: DealCard): DealCardDTO => ({
   stageEnteredAt: card.stageEnteredAt.toISOString(),
   lostReason: card.lostReason,
   closedAt: card.closedAt?.toISOString() ?? null,
+  valueCents: card.valueCents,
+  description: card.description,
   contact: card.contact,
   contactTags: card.contactTags,
   dealTags: card.dealTags,

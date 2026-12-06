@@ -10,8 +10,18 @@ export interface CreateDealData {
   contactId: string;
   /** Tags of the account; the caller checks they are. */
   tagIds: string[];
+  /** In cents; null or absent when not told. */
+  valueCents?: number | null;
+  /** Rich text as HTML, already normalized (blank is null). */
+  description?: string | null;
   /** Created won or lost. */
   close?: { status: Exclude<DealStatus, "OPEN">; lostReason: string | null };
+}
+
+/** The deal's own fields: absent leaves one as it is, null clears it. */
+export interface UpdateDealData {
+  valueCents?: number | null;
+  description?: string | null;
 }
 
 /** Where a dragged card was dropped, as the client saw the column. */
@@ -44,6 +54,8 @@ export interface DealCard {
   stageEnteredAt: Date;
   lostReason: string | null;
   closedAt: Date | null;
+  valueCents: number | null;
+  description: string | null;
   createdAt: Date;
   contact: {
     id: string;
@@ -106,8 +118,9 @@ export interface IDealsRepository {
    *  the deal commits, so deleting or merging it at the same time waits and
    *  takes the deal too. Null when the pipeline is not the account's. */
   create(accountId: string, data: CreateDealData): Promise<Deal | null>;
-  /** One open deal per contact, all at the top of the stage in the order
+  /** A new open deal per contact, all at the top of the stage in the order
    *  given, in one transaction; the contacts are locked like `create`. A
+   *  contact may already have deals in the pipeline: it gets one more. A
    *  contact that is not a live one of the account is skipped. The stage is
    *  checked like `create`. Null when the pipeline is not the account's, else
    *  how many deals were made. */
@@ -117,12 +130,6 @@ export interface IDealsRepository {
     stageId: string,
     contactIds: string[],
   ): Promise<number | null>;
-  /** Which of the contacts already have a deal in the pipeline. */
-  contactsIn(
-    accountId: string,
-    pipelineId: string,
-    contactIds: string[],
-  ): Promise<string[]>;
   /** Won or lost: to the top of Concluído. Open: back to the top of the
    *  stage it closed from, or Base. Won ↔ lost stays where it is. Null when
    *  the deal is gone. */
@@ -144,6 +151,8 @@ export interface IDealsRepository {
     place: DealPlace,
     now: Date,
   ): Promise<Deal | null>;
+  /** The deal's own fields given; false when it is gone. */
+  update(accountId: string, id: string, data: UpdateDealData): Promise<boolean>;
   /** The deal's own tags, all of them; false when it is gone. */
   setTags(accountId: string, id: string, tagIds: string[]): Promise<boolean>;
   delete(accountId: string, id: string): Promise<boolean>;

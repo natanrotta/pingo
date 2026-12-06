@@ -17,6 +17,7 @@ import type {
   DealFilter,
   DealPlace,
   IDealsRepository,
+  UpdateDealData,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
 import {
@@ -54,6 +55,17 @@ const cardInclude = {
 } as const;
 
 type CardRow = Prisma.dealGetPayload<{ include: typeof cardInclude }>;
+
+/** A BIGINT of cents: at most `MAX_DEAL_VALUE_CENTS` (CHECK), well inside a
+ *  safe integer. */
+const centsOf = (value: bigint | null): number | null =>
+  value === null ? null : Number(value);
+
+/** Absent stays as it is, null clears it. */
+const centsField = (
+  value: number | null | undefined,
+): bigint | null | undefined =>
+  value === undefined || value === null ? value : BigInt(value);
 
 const isPrismaCode = (error: unknown, code: string): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
@@ -242,6 +254,8 @@ export class PrismaDealsRepository implements IDealsRepository {
       reopenStageId: row.reopen_stage_id,
       lostReason: row.lost_reason,
       closedAt: row.closed_at,
+      valueCents: centsOf(row.value_cents),
+      description: row.description,
       tagIds: row.tags.map((tag) => tag.tag_id),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -257,6 +271,8 @@ export class PrismaDealsRepository implements IDealsRepository {
       stageEnteredAt: row.stage_entered_at,
       lostReason: row.lost_reason,
       closedAt: row.closed_at,
+      valueCents: centsOf(row.value_cents),
+      description: row.description,
       createdAt: row.created_at,
       contact: {
         id: row.contact.id,
@@ -464,6 +480,8 @@ export class PrismaDealsRepository implements IDealsRepository {
             stage_id: target.id,
             contact_id: data.contactId,
             position: await topOf(tx, accountId, target.id),
+            value_cents: centsField(data.valueCents) ?? null,
+            description: data.description ?? null,
             ...(close && {
               status: close.status,
               reopen_stage_id: stage.id,
@@ -530,27 +548,6 @@ export class PrismaDealsRepository implements IDealsRepository {
         });
         return count;
       });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async contactsIn(
-    accountId: string,
-    pipelineId: string,
-    contactIds: string[],
-  ): Promise<string[]> {
-    try {
-      const rows = await prisma.deal.findMany({
-        where: {
-          account_id: accountId,
-          pipeline_id: pipelineId,
-          contact_id: { in: contactIds },
-        },
-        distinct: ["contact_id"],
-        select: { contact_id: true },
-      });
-      return rows.map((row) => row.contact_id);
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -666,6 +663,25 @@ export class PrismaDealsRepository implements IDealsRepository {
         });
       });
       return row ? this.toEntity(row) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async update(
+    accountId: string,
+    id: string,
+    data: UpdateDealData,
+  ): Promise<boolean> {
+    try {
+      const { count } = await prisma.deal.updateMany({
+        where: { id, account_id: accountId },
+        data: {
+          value_cents: centsField(data.valueCents),
+          description: data.description,
+        },
+      });
+      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }

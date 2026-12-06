@@ -209,5 +209,15 @@
     "createNamed": "Criar “{{label}}”",
     "loading": "Carregando",
     "loadMore": "Carregar mais"
+  },
+  "richText": {
+    "toolbar": "Formatação",
+    "bold": "Negrito",
+    "italic": "Itálico",
+    "underline": "Sublinhado",
+    "strike": "Tachado",
+    "bulletList": "Lista",
+    "orderedList": "Lista numerada",
+    "tooLong": "Texto longo demais."
   }
 }

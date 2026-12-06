@@ -513,6 +513,73 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(await deals.setTags(otherAccountId, deal.id, [])).toBe(false);
   });
 
+  it("keeps a deal's value and description, changes and clears them, and the CHECKs hold", async () => {
+    const deal = (await deals.create(accountId, {
+      pipelineId,
+      stageId: base.id,
+      contactId,
+      tagIds: [],
+      valueCents: 9_999_999_999_999,
+      description: "<p><strong>Plano</strong></p>",
+    }))!;
+    expect(deal.valueCents).toBe(9_999_999_999_999);
+    expect(await deals.findCard(accountId, deal.id)).toMatchObject({
+      valueCents: 9_999_999_999_999,
+      description: "<p><strong>Plano</strong></p>",
+    });
+    // Many deals of one contact in one origin.
+    const again = await newDeal(base);
+    expect(again.contactId).toBe(contactId);
+    expect(again.valueCents).toBeNull();
+    expect(again.description).toBeNull();
+
+    expect(await deals.update(accountId, deal.id, { valueCents: 0 })).toBe(
+      true,
+    );
+    expect(await deals.findCard(accountId, deal.id)).toMatchObject({
+      valueCents: 0,
+      description: "<p><strong>Plano</strong></p>",
+    });
+    expect(
+      await deals.update(accountId, deal.id, {
+        valueCents: null,
+        description: null,
+      }),
+    ).toBe(true);
+    expect(await deals.findCard(accountId, deal.id)).toMatchObject({
+      valueCents: null,
+      description: null,
+    });
+    expect(await deals.update(otherAccountId, deal.id, { valueCents: 1 })).toBe(
+      false,
+    );
+
+    expect(
+      await sqlState(
+        prisma.deal.update({
+          where: { id: deal.id },
+          data: { value_cents: -1n },
+        }),
+      ),
+    ).toBe("23514");
+    expect(
+      await sqlState(
+        prisma.deal.update({
+          where: { id: deal.id },
+          data: { value_cents: 10_000_000_000_000n },
+        }),
+      ),
+    ).toBe("23514");
+    expect(
+      await sqlState(
+        prisma.deal.update({
+          where: { id: deal.id },
+          data: { description: "a".repeat(20_001) },
+        }),
+      ),
+    ).toBe("23514");
+  });
+
   const order = async (stage: PipelineStage) =>
     (await deals.listByStage(accountId, stage.id)).map((deal) => deal.id);
   const move = (
@@ -637,9 +704,15 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(all[500]).toBe(old.id);
     const first = await deals.findById(accountId, all[0]!);
     expect(first?.contactId).toBe(ids[0]);
+    // A contact with deals in the origin already gets one more.
     expect(
-      await deals.contactsIn(accountId, pipelineId, [ids[0]!, gone, contactId]),
-    ).toEqual(expect.arrayContaining([ids[0], contactId]));
+      await deals.importMany(accountId, pipelineId, base.id, [contactId]),
+    ).toBe(1);
+    expect(
+      await prisma.deal.count({
+        where: { pipeline_id: pipelineId, contact_id: contactId },
+      }),
+    ).toBe(2);
     await expect(
       deals.importMany(accountId, pipelineId, done.id, ids.slice(0, 1)),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH });

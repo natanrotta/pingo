@@ -3,7 +3,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
-  useQueries,
+
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import type {
   DealSort,
   ImportDealsInput,
   PipelineBoard,
+  UpdateDealInput,
   UpdateDealStatusInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
@@ -138,21 +139,6 @@ export function useImportDeals(pipelineId: string) {
     mutationFn: (input: ImportDealsInput) =>
       repositories.pipeline.importDeals(pipelineId, input),
     onSuccess: () => refresh(pipelineId),
-  });
-}
-
-/** Which of the contacts shown already have a deal in the origin: asked a
- *  page at a time, each page within the endpoint's cap. */
-export function usePipelineContacts(pipelineId: string, pages: readonly (readonly string[])[]) {
-  return useQueries({
-    queries: pages
-      .filter((ids) => ids.length > 0)
-      .map((ids) => ({
-        queryKey: queryKeys.pipeline.contactsIn(pipelineId, ids),
-        queryFn: ({ signal }: { signal: AbortSignal }) =>
-          repositories.pipeline.pipelineContacts(pipelineId, [...ids], signal),
-      })),
-    combine: (results) => new Set(results.flatMap((result) => result.data ?? [])),
   });
 }
 
@@ -328,6 +314,19 @@ export function useSetDealTags(pipelineId: string) {
     scope: { id: "pipeline-deal-tags" },
     mutationFn: ({ id, tagIds }: { id: string; tagIds: string[] }) =>
       repositories.pipeline.setDealTags(id, tagIds),
+    onSuccess: (deal) => refresh(pipelineId, deal),
+    onError: (error) => handleError(error),
+  });
+}
+
+/** The deal's value or description, saved as the drawer's field is left. */
+export function useUpdateDeal(pipelineId: string) {
+  const refresh = useRefreshDeals();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    scope: { id: "pipeline-deal-fields" },
+    mutationFn: ({ id, input }: { id: string; input: UpdateDealInput }) =>
+      repositories.pipeline.updateDeal(id, input),
     onSuccess: (deal) => refresh(pipelineId, deal),
     onError: (error) => handleError(error),
   });

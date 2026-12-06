@@ -24,6 +24,7 @@ import type {
   SavePipelineStagesRequestDTO,
   SaveStageInputDTO,
   MoveDealRequestDTO,
+  UpdateDealRequestDTO,
   UpdateDealStatusRequestDTO,
   UpdatePipelineGroupRequestDTO,
   UpdatePipelineRequestDTO,
@@ -63,6 +64,7 @@ export type ListDealsInput = ListDealsRequestDTO;
 export type PipelineBoard = PipelineBoardDTO;
 export type CreateDealInput = CreateDealRequestDTO;
 export type UpdateDealStatusInput = UpdateDealStatusRequestDTO;
+export type UpdateDealInput = UpdateDealRequestDTO;
 export type LostReason = LostReasonDTO;
 export type MoveDealInput = MoveDealRequestDTO;
 export type ImportDealsInput = ImportDealsRequestDTO;

@@ -6,7 +6,7 @@ import { makeContact } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
-  pipeline: { importDeals: vi.fn(), pipelineContacts: vi.fn() },
+  pipeline: { importDeals: vi.fn() },
   contacts: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -30,7 +30,6 @@ const bia = makeContact({ id: "c2", name: "Bia Lima", email: "bia@example.com" }
 beforeEach(() => {
   vi.resetAllMocks();
   contacts.list.mockResolvedValue({ contacts: [ana, bia], nextCursor: null, total: 2 });
-  pipeline.pipelineContacts.mockResolvedValue(["c2"]);
   pipeline.importDeals.mockResolvedValue({ created: 1 });
 });
 
@@ -45,12 +44,14 @@ describe("ImportContactsModal", () => {
   it("imports the contacts checked into the stage picked, never Concluído", async () => {
     const onClose = vi.fn();
     const dialog = await open(onClose);
-    expect(within(dialog).queryByRole("button", { name: /Concluído/ })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Base/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).queryByRole("radio", { name: /Concluído/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /Base/ })).toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Adicionar" })).toBeDisabled();
-    expect(await within(dialog).findByText("Já está nesta origem")).toBeInTheDocument();
+    // A contact may go in an origin it is already in: nothing marks it.
+    await within(dialog).findByRole("checkbox", { name: /Bia Lima/ });
+    expect(within(dialog).queryByText("Já está nesta origem")).not.toBeInTheDocument();
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Proposta" }));
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Proposta" }));
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /Ana Souza/ }));
     expect(within(dialog).getByText("1 contato selecionado")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Adicionar 1 contato" }));

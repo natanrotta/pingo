@@ -8,7 +8,6 @@ import { renderWithProviders } from "@/test/render";
 const repositories = vi.hoisted(() => ({
   pipeline: {
     createDeal: vi.fn(),
-    pipelineContacts: vi.fn(),
     listLostReasons: vi.fn(),
     createLostReason: vi.fn(),
   },
@@ -36,7 +35,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   contacts.list.mockResolvedValue({ contacts: [ana], nextCursor: null, total: 1 });
   pipeline.createDeal.mockResolvedValue({});
-  pipeline.pipelineContacts.mockResolvedValue([]);
   pipeline.listLostReasons.mockResolvedValue({ reasons: [{ id: "r1", label: "Preço" }], nextCursor: null });
   pipeline.createLostReason.mockResolvedValue({ id: "r2", label: "Sem retorno" });
 });
@@ -59,7 +57,7 @@ describe("DealCreateModal", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Contato" }));
     await userEvent.click(await within(dialog).findByRole("option", { name: /Ana Souza/ }));
     expect(contacts.list).toHaveBeenCalledWith(expect.objectContaining({ limit: 20 }), expect.anything());
-    expect(within(dialog).getByText("Ana Souza")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Contato" })).toHaveTextContent("Ana Souza");
     expect(within(dialog).queryByRole("option", { name: /Concluído/ })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("radio", { name: "Perdido" }));
@@ -91,6 +89,27 @@ describe("DealCreateModal", () => {
     await waitFor(() => expect(pipeline.createLostReason).toHaveBeenCalledWith("Sem retorno"));
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Motivo da perda" })).toHaveTextContent("Sem retorno"),
+    );
+  });
+
+  it("sends the value typed and the description written", async () => {
+    renderWithProviders(
+      <DealCreateModal isOpen onClose={vi.fn()} detail={detail} initialStageId="s1" tags={[]} />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Contato" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: /Ana Souza/ }));
+    const value = within(dialog).getByRole("textbox", { name: "Valor" });
+    await userEvent.type(value, "150000");
+    expect(value).toHaveValue("1.500,00");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Descrição" }), "Proposta enviada");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Criar negócio" }));
+
+    await waitFor(() =>
+      expect(pipeline.createDeal).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({ valueCents: 150000, description: "Proposta enviada" }),
+      ),
     );
   });
 });

@@ -1,11 +1,18 @@
+import type { z } from "zod";
+import {
+  MAX_DEAL_DESCRIPTION_LENGTH,
+  MAX_DEAL_VALUE_CENTS,
+  type CreateDealRequestDTO,
+  type UpdateDealRequestDTO,
+} from "@pingo/shared-types";
 import {
   CreateDealDTOSchema,
   DealFilterDTOSchema,
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
-  PipelineContactsDTOSchema,
   SetDealTagsDTOSchema,
+  UpdateDealDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "./deal.dto";
 
@@ -118,8 +125,86 @@ describe("deal DTOs", () => {
         filter: {},
       }).success,
     ).toBe(false);
+  });
+
+  it("matches the wire contract", () => {
+    expectTypeOf<
+      z.input<typeof CreateDealDTOSchema>
+    >().toEqualTypeOf<CreateDealRequestDTO>();
+    expectTypeOf<
+      z.input<typeof UpdateDealDTOSchema>
+    >().toEqualTypeOf<UpdateDealRequestDTO>();
+  });
+
+  it("creates with a value in whole cents and a description, both optional", () => {
+    const base = { contactId: id, stageId: other };
     expect(
-      PipelineContactsDTOSchema.parse({ contactIds: [id, id] }).contactIds,
-    ).toEqual([id]);
+      CreateDealDTOSchema.parse({
+        ...base,
+        valueCents: 12_345,
+        description: " <p>Oi</p> ",
+      }),
+    ).toMatchObject({ valueCents: 12_345, description: "<p>Oi</p>" });
+    expect(CreateDealDTOSchema.parse(base)).not.toHaveProperty("valueCents");
+    expect(
+      CreateDealDTOSchema.parse({
+        ...base,
+        valueCents: null,
+        description: null,
+      }),
+    ).toMatchObject({ valueCents: null, description: null });
+    for (const valueCents of [-1, 1.5, MAX_DEAL_VALUE_CENTS + 1, "10"]) {
+      expect(
+        CreateDealDTOSchema.safeParse({ ...base, valueCents }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("updates the value or the description, at least one, null clearing it", () => {
+    expect(UpdateDealDTOSchema.parse({ valueCents: 0 })).toEqual({
+      valueCents: 0,
+    });
+    expect(
+      UpdateDealDTOSchema.parse({ valueCents: MAX_DEAL_VALUE_CENTS })
+        .valueCents,
+    ).toBe(MAX_DEAL_VALUE_CENTS);
+    expect(UpdateDealDTOSchema.parse({ valueCents: null })).toEqual({
+      valueCents: null,
+    });
+    expect(
+      UpdateDealDTOSchema.parse({ description: "<p><em>Oi</em></p>" }),
+    ).toEqual({ description: "<p><em>Oi</em></p>" });
+    expect(UpdateDealDTOSchema.safeParse({}).success).toBe(false);
+    expect(UpdateDealDTOSchema.safeParse({ valueCents: -1 }).success).toBe(
+      false,
+    );
+    expect(
+      UpdateDealDTOSchema.safeParse({ valueCents: 1, status: "WON" }).success,
+    ).toBe(false);
+  });
+
+  it("makes a blank description none: empty, spaces or tags with no text", () => {
+    for (const description of [
+      "",
+      "   ",
+      "<p></p>",
+      "<p> <br></p>",
+      "<p>&nbsp;</p>",
+    ]) {
+      expect(UpdateDealDTOSchema.parse({ description })).toEqual({
+        description: null,
+      });
+    }
+  });
+
+  it("takes a description of 20000 characters at most, after trimming", () => {
+    const long = `<p>${"a".repeat(MAX_DEAL_DESCRIPTION_LENGTH - 7)}</p>`;
+    expect(long).toHaveLength(MAX_DEAL_DESCRIPTION_LENGTH);
+    expect(
+      UpdateDealDTOSchema.parse({ description: ` ${long} ` }).description,
+    ).toBe(long);
+    expect(
+      UpdateDealDTOSchema.safeParse({ description: `${long}a` }).success,
+    ).toBe(false);
   });
 });

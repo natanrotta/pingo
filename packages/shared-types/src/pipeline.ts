@@ -43,6 +43,12 @@ export const MAX_DEAL_LOST_REASON_LENGTH = 120;
 /** Deals in one page of a column. */
 export const DEAL_PAGE_SIZE = 30;
 
+/** A deal's value, in cents (R$ 99.999.999.999,99 at most). */
+export const MAX_DEAL_VALUE_CENTS = 9_999_999_999_999;
+
+/** A deal's description: rich text as HTML, this many characters at most. */
+export const MAX_DEAL_DESCRIPTION_LENGTH = 20_000;
+
 /** The most tags a deal has of its own. */
 export const MAX_DEAL_TAGS = 50;
 
@@ -205,6 +211,11 @@ export interface DealCardDTO {
   stageEnteredAt: string;
   lostReason: string | null;
   closedAt: string | null;
+  /** What the deal is worth, in cents; `null` when not told. */
+  valueCents: number | null;
+  /** Rich text as HTML (paragraphs, bold, italic, lists, links); `null` when
+   *  empty. */
+  description: string | null;
   contact: DealContactDTO;
   /** The contact's tags: read only here. */
   contactTags: TagDTO[];
@@ -229,6 +240,15 @@ export interface CreateDealRequestDTO {
   /** One of the account's lost reasons (`LostReasonDTO`), only when lost. */
   lostReasonId?: string;
   tagIds?: string[];
+  valueCents?: number | null;
+  description?: string | null;
+}
+
+/** `PATCH /pipeline/deals/:id` body: the deal's own fields, at least one;
+ *  `null` clears it. Answers the `DealCardDTO`. */
+export interface UpdateDealRequestDTO {
+  valueCents?: number | null;
+  description?: string | null;
 }
 
 /** `PATCH /pipeline/deals/:id/status` body. Answers the `DealCardDTO`. */
@@ -267,17 +287,6 @@ export interface ImportDealsResultDTO {
   created: number;
 }
 
-/** `POST /pipeline/pipelines/:id/deals/contacts` body: which of these
- *  contacts (up to `MAX_CONTACTS_PER_BATCH`) already have a deal in the
- *  origin, for the import to say so. */
-export interface PipelineContactsRequestDTO {
-  contactIds: string[];
-}
-
-/** `POST /pipeline/pipelines/:id/deals/contacts` 200. */
-export interface PipelineContactsDTO {
-  contactIds: string[];
-}
 
 /** `PUT /pipeline/deals/:id/tags` body: the deal's own tags, all of them.
  *  Answers the `DealCardDTO`. */
