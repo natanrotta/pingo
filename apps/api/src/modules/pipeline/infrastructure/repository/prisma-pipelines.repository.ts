@@ -11,9 +11,16 @@ import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-sta
 import type {
   CreatePipelineData,
   IPipelinesRepository,
+  PipelineSummary,
 } from "@modules/pipeline/domain/repository/pipelines-repository.interface";
-import { pipelineNameTaken } from "@modules/pipeline/domain/value-object/pipeline-errors";
+import {
+  pipelineGroupNotFound,
+  pipelineNameTaken,
+} from "@modules/pipeline/domain/value-object/pipeline-errors";
 import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
+
+const isPrismaCode = (error: unknown, code: string): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 
 @injectable()
 export class PrismaPipelinesRepository implements IPipelinesRepository {
@@ -35,6 +42,23 @@ export class PrismaPipelinesRepository implements IPipelinesRepository {
         where: { id, account_id: accountId },
       });
       return row ? this.toEntity(row) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async listSummaries(accountId: string): Promise<PipelineSummary[]> {
+    try {
+      const rows = await prisma.pipeline.findMany({
+        where: { account_id: accountId },
+        orderBy: [{ position: "asc" }, { created_at: "asc" }, { id: "asc" }],
+        include: { _count: { select: { deals: true, stages: true } } },
+      });
+      return rows.map(({ _count, ...row }) => ({
+        pipeline: this.toEntity(row),
+        dealCount: _count.deals,
+        stageCount: _count.stages,
+      }));
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -73,13 +97,63 @@ export class PrismaPipelinesRepository implements IPipelinesRepository {
         };
       });
     } catch (error) {
-      // `pipeline_name_key` is the only unique a new pipeline can break.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
-        throw pipelineNameTaken();
-      }
+      // `pipeline_name_key` is the only unique a new pipeline can break, and
+      // its group the only key it points to: a group deleted after the check.
+      if (isPrismaCode(error, "P2002")) throw pipelineNameTaken();
+      if (isPrismaCode(error, "P2003")) throw pipelineGroupNotFound();
+      throw mapPrismaError(error);
+    }
+  }
+
+  async update(
+    accountId: string,
+    id: string,
+    changes: Partial<CreatePipelineData>,
+  ): Promise<Pipeline | null> {
+    try {
+      return await inTransaction(async (tx) => {
+        const current = await tx.pipeline.findFirst({
+          where: { id, account_id: accountId },
+        });
+        if (!current) return null;
+        const moves =
+          changes.groupId !== undefined && changes.groupId !== current.group_id;
+        const last = moves
+          ? await tx.pipeline.aggregate({
+              where: { account_id: accountId, group_id: changes.groupId },
+              _max: { position: true },
+            })
+          : null;
+        const row = await tx.pipeline.update({
+          where: { id_account_id: { id, account_id: accountId } },
+          data: {
+            ...(changes.name !== undefined ? { name: changes.name } : {}),
+            ...(last
+              ? {
+                  group_id: changes.groupId,
+                  position: (last._max.position ?? -1) + 1,
+                }
+              : {}),
+          },
+        });
+        return this.toEntity(row);
+      });
+    } catch (error) {
+      if (isPrismaCode(error, "P2002")) throw pipelineNameTaken();
+      if (isPrismaCode(error, "P2003")) throw pipelineGroupNotFound();
+      // Deleted between the read and the write.
+      if (isPrismaCode(error, "P2025")) return null;
+      throw mapPrismaError(error);
+    }
+  }
+
+  async delete(accountId: string, id: string): Promise<boolean> {
+    try {
+      const { count } = await prisma.pipeline.deleteMany({
+        where: { id, account_id: accountId },
+      });
+      return count > 0;
+    } catch (error) {
       throw mapPrismaError(error);
     }
   }

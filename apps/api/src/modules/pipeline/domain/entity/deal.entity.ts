@@ -33,6 +33,12 @@ export type DealState = Pick<
   | "closedAt"
 >;
 
+/** The reason a deal keeps: only a lost one, trimmed, empty is none. */
+export const lostReasonFor = (
+  status: DealStatus,
+  reason: string | null | undefined,
+): string | null => (status === "LOST" ? reason?.trim() || null : null);
+
 /**
  * A contact inside a pipeline. An open deal is never in Concluído (the EXIT
  * stage) and a won or lost one is always there. Each transition returns a new
@@ -123,7 +129,9 @@ export class Deal {
   }
 
   /** Won or lost: into Concluído, remembering where it was. A closed deal
-   *  that only changes between won and lost keeps its place. */
+   *  that only changes between won and lost keeps its place; sent the status
+   *  it has, it keeps the date it closed (and, lost, its reason when none is
+   *  sent). */
   public close(
     status: Exclude<DealStatus, "OPEN">,
     exit: PipelineStage,
@@ -133,8 +141,14 @@ export class Deal {
   ): Deal {
     this.assertSamePipeline(exit);
     if (!exit.isExit) throw dealStatusStageMismatch();
-    const reason = status === "LOST" ? lostReason?.trim() || null : null;
+    const reason = lostReasonFor(status, lostReason);
     if (!this.isOpen) {
+      if (status === this.props.status) {
+        return this.with({
+          lostReason: reason ?? this.props.lostReason,
+          closedAt: this.props.closedAt ?? now,
+        });
+      }
       return this.with({ status, lostReason: reason, closedAt: now });
     }
     return this.with({
@@ -162,6 +176,40 @@ export class Deal {
   public reopen(stage: PipelineStage, position: string, now: Date): Deal {
     if (this.isOpen || stage.isExit) throw dealStatusStageMismatch();
     return this.moveTo(stage, position, now);
+  }
+
+  /** The stage a change of status takes the deal to: Concluído when it
+   *  closes, `reopenStage` when it opens; null when it stays where it is
+   *  (the same status, or won ↔ lost). `stages` are the pipeline's. */
+  public statusTarget(
+    status: DealStatus,
+    stages: PipelineStage[],
+  ): PipelineStage | null {
+    if (status === "OPEN") return this.isOpen ? null : this.reopenStage(stages);
+    if (!this.isOpen) return null;
+    return Deal.exitOf(stages);
+  }
+
+  /** The deal with another status, at `position` of `statusTarget` (unused
+   *  when it stays where it is). */
+  public withStatus(
+    status: DealStatus,
+    lostReason: string | null,
+    stages: PipelineStage[],
+    position: string,
+    now: Date,
+  ): Deal {
+    if (status !== "OPEN") {
+      return this.close(status, Deal.exitOf(stages), position, lostReason, now);
+    }
+    if (this.isOpen) return this;
+    return this.reopen(this.reopenStage(stages), position, now);
+  }
+
+  public static exitOf(stages: PipelineStage[]): PipelineStage {
+    const exit = stages.find((stage) => stage.isExit);
+    if (!exit) throw new InternalError("A pipeline without Concluído");
+    return exit;
   }
 
   public toJSON(): DealDTO {

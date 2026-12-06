@@ -97,11 +97,18 @@ const EmailMarketingPage = lazyWithRetry(() =>
   loadEmailMarketingPage().then((m) => ({ default: m.EmailMarketingPage })),
 );
 
+const loadPipelinePage = () =>
+  import("@/modules/pipeline/presentation/pages/PipelinePage");
+const PipelinePage = lazyWithRetry(() =>
+  loadPipelinePage().then((m) => ({ default: m.PipelinePage })),
+);
+
 // The screens behind the session, loaded once the shell is idle: the first
 // switch to each one then waits on no download.
 const PROTECTED_PAGES = [
   loadInboxPage,
   loadContactsPage,
+  loadPipelinePage,
   loadEmailMarketingPage,
   loadDevicesListPage,
   loadDeviceDetailPage,
@@ -235,6 +242,7 @@ export function AppRouter() {
 
         <Route path={ROUTE_PATHS.inbox} element={<InboxPage />} />
         <Route path={ROUTE_PATHS.contacts} element={<ContactsPage />} />
+        <Route path={ROUTE_PATHS.pipeline} element={<PipelinePage />} />
         <Route
           path={ROUTE_PATHS.emailMarketing}
           element={<EmailMarketingPage />}

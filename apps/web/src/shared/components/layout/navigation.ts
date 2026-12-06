@@ -2,6 +2,7 @@ import { matchPath } from "react-router-dom";
 import {
   FiCode,
   FiFileText,
+  FiKanban,
   FiMail,
   FiMessageCircle,
   FiSmartphone,
@@ -14,6 +15,7 @@ export interface NavigationItem {
   id:
     | "inbox"
     | "contacts"
+    | "pipeline"
     | "emailMarketing"
     | "devices"
     | "templates"
@@ -40,6 +42,12 @@ export const navigationItems: NavigationItem[] = [
     labelKey: "nav.contacts",
     to: ROUTE_PATHS.contacts,
     icon: FiUsers,
+  },
+  {
+    id: "pipeline",
+    labelKey: "nav.pipeline",
+    to: "/pipeline",
+    icon: FiKanban,
   },
   {
     id: "emailMarketing",

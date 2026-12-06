@@ -182,6 +182,10 @@ export const LIVE_EVENT_TYPES = [
    *  MillionSend event): `campaignId` says which; `deviceId` is null. One per
    *  campaign per database statement, however many recipients it touched. */
   "email_campaign.updated",
+  /** A deal of an origin was added, moved, closed, tagged or removed (its
+   *  contact deleted or merged included): `pipelineId` says which origin;
+   *  `deviceId` is null. One per origin per database statement. */
+  "deal.updated",
 ] as const;
 
 export type LiveEventType = (typeof LIVE_EVENT_TYPES)[number];
@@ -192,7 +196,8 @@ export type MessageDirection = "inbound" | "outbound";
 /** The `data` of an unnamed event of the live stream. */
 export interface LiveEventDTO {
   type: LiveEventType;
-  /** `null` only in `email_campaign.updated`, which belongs to the account. */
+  /** `null` only in `email_campaign.updated` and `deal.updated`, which
+   *  belong to the account. */
   deviceId: string | null;
   chatId: string | null;
   messageId: string | null;
@@ -203,6 +208,8 @@ export interface LiveEventDTO {
   historySync?: HistorySyncProgressDTO;
   /** Only in `email_campaign.updated`: the campaign that changed. */
   campaignId?: string;
+  /** Only in `deal.updated`: the origin whose deals changed. */
+  pipelineId?: string;
 }
 
 /** The numbers of an import, as `history_sync.progress` carries them. */

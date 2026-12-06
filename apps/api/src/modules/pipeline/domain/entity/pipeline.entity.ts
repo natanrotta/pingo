@@ -36,6 +36,10 @@ export class Pipeline {
     return this.props.name;
   }
 
+  get position(): number {
+    return this.props.position;
+  }
+
   public toJSON(): PipelineDTO {
     return {
       id: this.id,

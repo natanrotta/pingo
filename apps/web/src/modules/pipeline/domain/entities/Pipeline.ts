@@ -1,0 +1,67 @@
+/**
+ * The pipelines (origins) of the account, their groups and stages. The wire
+ * contract is declared once in `@pingo/shared-types`.
+ */
+import type {
+  CreateDealRequestDTO,
+  CreatePipelineGroupRequestDTO,
+  CreatePipelineRequestDTO,
+  DealCardDTO,
+  DealFilterDTO,
+  DealPageDTO,
+  ImportDealsRequestDTO,
+  ImportDealsResultDTO,
+  ListDealsRequestDTO,
+  PipelineBoardDTO,
+  PipelineDetailDTO,
+  PipelineDTO,
+  PipelineGroupDTO,
+  PipelineGroupWithPipelinesDTO,
+  PipelineStageDTO,
+  PipelineStageWithCountDTO,
+  PipelineSummaryDTO,
+  SavePipelineStagesRequestDTO,
+  SaveStageInputDTO,
+  MoveDealRequestDTO,
+  UpdateDealStatusRequestDTO,
+  UpdatePipelineGroupRequestDTO,
+  UpdatePipelineRequestDTO,
+} from "@pingo/shared-types";
+
+export type {
+  DealSort,
+  DealStatus,
+  PipelineEmoji,
+  PipelineStageKind,
+  TagColor,
+  TagDTO as DealTag,
+} from "@pingo/shared-types";
+
+export type PipelineGroup = PipelineGroupDTO;
+/** A group with its origins, as the selector shows it. */
+export type PipelineGroupWithPipelines = PipelineGroupWithPipelinesDTO;
+export type Pipeline = PipelineDTO;
+export type PipelineSummary = PipelineSummaryDTO;
+export type PipelineDetail = PipelineDetailDTO;
+export type PipelineStage = PipelineStageDTO;
+/** A stage on the board or in the editor, with how many deals it holds. */
+export type PipelineStageWithCount = PipelineStageWithCountDTO;
+export type SaveStageInput = SaveStageInputDTO;
+export type SavePipelineStagesInput = SavePipelineStagesRequestDTO;
+export type CreatePipelineGroupInput = CreatePipelineGroupRequestDTO;
+export type UpdatePipelineGroupInput = UpdatePipelineGroupRequestDTO;
+export type CreatePipelineInput = CreatePipelineRequestDTO;
+export type UpdatePipelineInput = UpdatePipelineRequestDTO;
+/** A deal on the board and in the drawer, with its contact and tags. */
+export type DealCard = DealCardDTO;
+/** The board's filter: the same for every column and for the counts. */
+export type DealFilter = DealFilterDTO;
+export type DealPage = DealPageDTO;
+export type ListDealsInput = ListDealsRequestDTO;
+/** How many deals match, per stage and per status. */
+export type PipelineBoard = PipelineBoardDTO;
+export type CreateDealInput = CreateDealRequestDTO;
+export type UpdateDealStatusInput = UpdateDealStatusRequestDTO;
+export type MoveDealInput = MoveDealRequestDTO;
+export type ImportDealsInput = ImportDealsRequestDTO;
+export type ImportDealsResult = ImportDealsResultDTO;

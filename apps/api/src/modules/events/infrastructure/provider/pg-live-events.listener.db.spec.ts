@@ -6,6 +6,8 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import { addWhatsAppChat } from "@test/chats";
 import { reactionContent } from "@core/database/save-message-reaction";
 import { PrismaConversationsRepository } from "@modules/conversations/infrastructure/repository/prisma-conversations.repository";
+import { PrismaPipelineGroupsRepository } from "@modules/pipeline/infrastructure/repository/prisma-pipeline-groups.repository";
+import { PrismaPipelinesRepository } from "@modules/pipeline/infrastructure/repository/prisma-pipelines.repository";
 import { PrismaHistorySyncsRepository } from "@modules/devices/infrastructure/repository/prisma-history-syncs.repository";
 import type { LiveStream } from "@modules/events/domain/provider/live-events-listener.interface";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
@@ -696,6 +698,75 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     } finally {
       await raw.end();
     }
+  });
+
+  it("tells the deals of an origin once per statement, whoever wrote them, the contact's delete included", async () => {
+    const tab = heard();
+    const outsider = heard();
+    replicas[0].subscribe(device.accountId, tab);
+    replicas[1].subscribe(other.accountId, outsider);
+    await listening(2);
+    const accountId = device.accountId;
+    const group = await new PrismaPipelineGroupsRepository().ensureDefault(
+      accountId,
+    );
+    const { pipeline, stages } = await new PrismaPipelinesRepository().create(
+      accountId,
+      { groupId: group.id, name: "Inbound" },
+    );
+    const stage = stages[0]!;
+    const people = await Promise.all(
+      Array.from({ length: 3 }, (_, i) =>
+        prisma.contact.create({
+          data: { account_id: accountId, source: "MANUAL", name: `P${i}` },
+        }),
+      ),
+    );
+    const ofPipeline = () =>
+      tab.events.filter(
+        (event) =>
+          event.type === "deal.updated" && event.pipelineId === pipeline.id,
+      ).length;
+    await settle(tab);
+    tab.events = [];
+
+    // Three deals in one statement, then a move of all of them: one each.
+    await prisma.deal.createMany({
+      data: people.map((person, i) => ({
+        account_id: accountId,
+        pipeline_id: pipeline.id,
+        stage_id: stage.id,
+        contact_id: person.id,
+        position: `a${i}`,
+      })),
+    });
+    await settle(tab);
+    expect(ofPipeline()).toBe(1);
+    await prisma.deal.updateMany({
+      where: { pipeline_id: pipeline.id },
+      data: { stage_entered_at: new Date() },
+    });
+    await settle(tab);
+    expect(ofPipeline()).toBe(2);
+
+    // The contact's delete (the `contact_deals` trigger) takes its deal.
+    await prisma.contact.update({
+      where: { id: people[0]!.id },
+      data: { deleted_at: new Date() },
+    });
+    await settle(tab);
+    expect(ofPipeline()).toBe(3);
+    expect(
+      await prisma.deal.count({ where: { pipeline_id: pipeline.id } }),
+    ).toBe(2);
+    expect(tab.events.at(-1)).toEqual({
+      type: "deal.updated",
+      deviceId: null,
+      chatId: null,
+      messageId: null,
+      pipelineId: pipeline.id,
+    });
+    expect(outsider.events).toEqual([]);
   });
 
   it("asks the streams to read again once it listens: what came before it never arrives", async () => {

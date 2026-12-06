@@ -43,3 +43,27 @@ export const dealContactNotFound = (): NotFoundError =>
     undefined,
     ErrorCodes.CONTACT_NOT_FOUND,
   );
+
+export const pipelineGroupNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Group not found",
+    undefined,
+    ErrorCodes.PIPELINE_GROUP_NOT_FOUND,
+  );
+
+export const pipelineStageNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Stage not found",
+    undefined,
+    ErrorCodes.PIPELINE_STAGE_NOT_FOUND,
+  );
+
+export const pipelineNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Origin not found",
+    undefined,
+    ErrorCodes.PIPELINE_NOT_FOUND,
+  );
+
+export const dealNotFound = (): NotFoundError =>
+  new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);

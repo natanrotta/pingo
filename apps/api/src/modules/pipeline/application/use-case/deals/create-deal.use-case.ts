@@ -1,0 +1,56 @@
+import { inject, injectable } from "tsyringe";
+import { DI_TOKENS } from "@core/container/tokens";
+import type { DealCardDTO } from "@pingo/shared-types";
+import { assertAccountTags } from "@modules/contacts/application/service/contact-input";
+import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
+import type { CreateDealDTO } from "@modules/pipeline/application/dto/deal.dto";
+import { dealCardDTO } from "@modules/pipeline/application/service/deal-card";
+import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
+import {
+  dealNotFound,
+  pipelineNotFound,
+} from "@modules/pipeline/domain/value-object/pipeline-errors";
+
+export interface CreateDealInput extends CreateDealDTO {
+  accountId: string;
+  pipelineId: string;
+}
+
+/** A contact into an origin, at the top of the stage picked; won or lost, at
+ *  the top of Concluído, reopening in that stage. */
+@injectable()
+export class CreateDealUseCase {
+  constructor(
+    @inject(DI_TOKENS.DealsRepository)
+    private readonly deals: IDealsRepository,
+    @inject(DI_TOKENS.TagsRepository)
+    private readonly tags: ITagsRepository,
+  ) {}
+
+  async execute({
+    accountId,
+    pipelineId,
+    contactId,
+    stageId,
+    status,
+    lostReason,
+    tagIds,
+  }: CreateDealInput): Promise<DealCardDTO> {
+    await assertAccountTags(this.tags, accountId, tagIds);
+    const deal = await this.deals.create(accountId, {
+      pipelineId,
+      stageId,
+      contactId,
+      tagIds,
+      close:
+        status === "OPEN"
+          ? undefined
+          : { status, lostReason: lostReason ?? null },
+    });
+    if (!deal) throw pipelineNotFound();
+    const card = await this.deals.findCard(accountId, deal.id);
+    // Removed right after it was made: gone for the caller too.
+    if (!card) throw dealNotFound();
+    return dealCardDTO(card);
+  }
+}

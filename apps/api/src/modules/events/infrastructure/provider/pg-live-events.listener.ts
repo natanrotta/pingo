@@ -15,7 +15,8 @@ import type { ILoggerProvider } from "@shared/provider/logger-provider.interface
 import { PgListenConnection } from "./pg-listen-connection";
 
 /** Written by the triggers of migration `20261203120400_live_events` (and
- *  `20270102100000_email_campaigns_v2` for the e-mail campaigns). */
+ *  `20270102100000_email_campaigns_v2` for the e-mail campaigns,
+ *  `20270105100000_pipeline_live` for the deals). */
 export const LIVE_EVENTS_CHANNEL = "live_events";
 
 const isLiveEventType = (value: unknown): value is LiveEventType =>
@@ -57,8 +58,9 @@ function parseHistorySync(value: unknown): HistorySyncProgressDTO | null {
 const DIRECTIONS = { in: "inbound", out: "outbound" } as const;
 
 /** The notice of a trigger (`{a, t, d, c?, m?, r?, s?}`, or `{a, t, e}` for
- *  `email_campaign.updated`, which belongs to the account and carries the
- *  campaign `e` instead of a device), or null when it is not one. `s` only
+ *  `email_campaign.updated` and `{a, t, p}` for `deal.updated`, which belong
+ *  to the account and carry the campaign `e` or the origin `p` instead of a
+ *  device), or null when it is not one. `s` only
  *  comes with `history_sync.progress`, which needs it; `r` with
  *  `message.created`, where an unknown one is left out. */
 export function parseLiveNotice(
@@ -71,8 +73,21 @@ export function parseLiveNotice(
     return null;
   }
   if (typeof notice !== "object" || notice === null) return null;
-  const { a, t, d, c, m, r, s, e } = notice as Record<string, unknown>;
+  const { a, t, d, c, m, r, s, e, p } = notice as Record<string, unknown>;
   if (!isId(a) || !isLiveEventType(t)) return null;
+  if (t === "deal.updated") {
+    if (!isId(p)) return null;
+    return {
+      accountId: a,
+      event: {
+        type: t,
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        pipelineId: p,
+      },
+    };
+  }
   if (t === "email_campaign.updated") {
     if (!isId(e)) return null;
     return {
