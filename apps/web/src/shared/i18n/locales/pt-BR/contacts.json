@@ -1,6 +1,6 @@
 {
   "title": "Contatos",
-  "description": "As pessoas da conta, com e-mail, telefone e tags.",
+  "description": "As pessoas da conta, com e-mail, telefone e etiquetas.",
   "searchPlaceholder": "Buscar nome, e-mail ou telefone",
   "searchLabel": "Buscar contatos",
   "newContact": "Novo contato",
@@ -19,7 +19,7 @@
     "name": "Nome",
     "email": "E-mail",
     "phone": "Telefone",
-    "tags": "Tags",
+    "tags": "Etiquetas",
     "createdAt": "Criado em",
     "noEmail": "Sem e-mail",
     "actions": "Ações de {{name}}",
@@ -30,15 +30,15 @@
     "delete": "Excluir"
   },
   "filter": {
-    "tags": "Tags",
-    "tagsActive_one": "{{count}} tag",
-    "tagsActive_other": "{{count}} tags",
+    "tags": "Etiquetas",
+    "tagsActive_one": "Etiquetas: {{count}} selecionada",
+    "tagsActive_other": "Etiquetas: {{count}} selecionadas",
     "match": "Contatos com",
     "matchOption": {
-      "any": "Qualquer uma das tags",
-      "all": "Todas as tags"
+      "any": "Qualquer uma",
+      "all": "Todas"
     },
-    "noTags": "Nenhuma tag ainda",
+    "noTags": "Nenhuma etiqueta ainda",
     "clear": "Limpar",
     "email": "E-mail",
     "emailOption": {
@@ -49,21 +49,22 @@
     "created": "Criado em",
     "range": "{{from}} – {{to}}",
     "since": "Desde {{day}}",
-    "until": "Até {{day}}"
+    "until": "Até {{day}}",
+    "tagsTitle": "Filtrar por etiquetas"
   },
   "bulk": {
     "label": "Ações nos contatos selecionados",
     "selected_one": "{{count}} selecionado",
     "selected_other": "{{count}} selecionados",
-    "addTag": "Aplicar tag",
-    "removeTag": "Remover tag",
+    "addTag": "Aplicar etiqueta",
+    "removeTag": "Remover etiqueta",
     "delete": "Excluir",
     "clear": "Limpar seleção",
     "done": {
-      "addTag_one": "Tag aplicada a {{count}} contato",
-      "addTag_other": "Tag aplicada a {{count}} contatos",
-      "removeTag_one": "Tag removida de {{count}} contato",
-      "removeTag_other": "Tag removida de {{count}} contatos",
+      "addTag_one": "Etiqueta aplicada a {{count}} contato",
+      "addTag_other": "Etiqueta aplicada a {{count}} contatos",
+      "removeTag_one": "Etiqueta removida de {{count}} contato",
+      "removeTag_other": "Etiqueta removida de {{count}} contatos",
       "delete_one": "{{count}} contato excluído",
       "delete_other": "{{count}} contatos excluídos"
     },
@@ -77,10 +78,8 @@
     "email": "E-mail",
     "phone": "Telefone",
     "country": "País do telefone",
-    "tags": "Tags",
-    "manageTags": "Gerenciar tags",
-    "addTag": "Adicionar",
-    "removeTag": "Remover a tag {{label}}",
+    "tags": "Etiquetas",
+    "removeTag": "Remover a etiqueta {{label}}",
     "source": "Origem",
     "createdAt": "Criado em",
     "updatedAt": "Atualizado em",
@@ -95,7 +94,12 @@
       "emailTaken": "Outro contato já tem este e-mail",
       "phoneTaken": "Outro contato já tem este telefone",
       "phoneInvalid": "Telefone inválido para o país escolhido"
-    }
+    },
+    "editTitle": "Editar contato",
+    "description": "Um nome e pelo menos um e-mail ou telefone.",
+    "namePlaceholder": "Ex.: Ana Souza",
+    "emailPlaceholder": "nome@empresa.com",
+    "save": "Salvar"
   },
   "source": {
     "CHANNEL": "Atendimento",
@@ -108,33 +112,31 @@
     "description": "Excluir é definitivo: as conversas com ele também são apagadas, e as novas mensagens dessa pessoa são descartadas. Só uma conversa que você iniciar cria um novo contato."
   },
   "tags": {
-    "open": "Tags",
-    "title": "Tags",
-    "color": "Cor da tag",
-    "label": "Nome da tag",
+    "open": "Etiquetas",
+    "title": "Etiquetas",
+    "color": "Cor da etiqueta",
+    "label": "Nome da etiqueta",
     "rename": "Renomear {{label}}",
     "delete": "Excluir {{label}}",
     "changeColor": "Mudar a cor de {{label}}",
     "count_one": "{{count}} contato",
     "count_other": "{{count}} contatos",
-    "deleteTitle": "Excluir a tag {{label}}?",
-    "deleteImpact_zero": "Nenhum contato tem esta tag.",
+    "deleteTitle": "Excluir a etiqueta {{label}}?",
+    "deleteImpact_zero": "Nenhum contato tem esta etiqueta.",
     "deleteImpact_one": "Sai de {{count}} contato.",
     "deleteImpact_other": "Sai de {{count}} contatos.",
-    "new": "Nova tag",
-    "newLabel": "Nome da nova tag",
-    "create": "Criar tag",
-    "searchPlaceholder": "Buscar tag",
-    "searchLabel": "Buscar tags",
+    "new": "Nova etiqueta",
+    "searchPlaceholder": "Buscar etiqueta",
+    "searchLabel": "Buscar etiquetas",
     "empty": {
-      "title": "Nenhuma tag ainda",
-      "description": "Crie tags para agrupar os contatos."
+      "title": "Nenhuma etiqueta ainda",
+      "description": "Crie etiquetas para agrupar os contatos."
     },
-    "noResults": "Nenhuma tag encontrada",
+    "noResults": "Nenhuma etiqueta encontrada",
     "noResultsDescription": "Tente outro nome.",
     "errors": {
-      "labelRequired": "Informe o nome da tag",
-      "labelTaken": "Já existe uma tag com este nome"
+      "labelRequired": "Informe o nome da etiqueta",
+      "labelTaken": "Já existe uma etiqueta com este nome"
     }
   },
   "colors": {
@@ -164,6 +166,34 @@
   "chat": {
     "open": "Ver contato",
     "openNamed": "Ver o contato {{name}}",
-    "tags": "Tags do contato"
+    "tags": "Etiquetas do contato"
+  },
+  "phone": {
+    "country": "País do telefone: {{country}}",
+    "countries": "Países",
+    "search": "Buscar país…",
+    "searchLabel": "Buscar país",
+    "noResults": "Nenhum país encontrado",
+    "numberPlaceholder": "Número"
+  },
+  "tagSelect": {
+    "placeholder": "Selecione etiquetas para o contato",
+    "search": "Buscar etiqueta…",
+    "searchLabel": "Buscar etiqueta",
+    "empty": "Nenhuma etiqueta ainda",
+    "noResults": "Nenhuma etiqueta encontrada",
+    "create": "Criar nova etiqueta",
+    "createNamed": "Criar “{{label}}”"
+  },
+  "tagCreate": {
+    "title": "Nova etiqueta",
+    "description": "Um nome curto e uma cor para reconhecer de relance.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Urgente",
+    "count": "{{count}} de {{max}} caracteres",
+    "color": "Cor",
+    "preview": "Prévia",
+    "previewEmpty": "Etiqueta",
+    "create": "Criar"
   }
 }

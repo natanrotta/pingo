@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tag } from "@/modules/contacts/domain/entities/Contact";
-import { filterTags, sameTagIds, visibleTags } from "./contactTags";
+import { filterTags, hasTagLabel, sameTagIds, visibleTags } from "./contactTags";
 
 const tag = (id: string, label: string): Tag => ({ id, label, color: "blue" });
 const TAGS = [tag("1", "Clientes"), tag("2", "Promoção"), tag("3", "VIP")];
@@ -25,5 +25,11 @@ describe("contactTags", () => {
     expect(sameTagIds(["1", "2"], ["2", "1"])).toBe(true);
     expect(sameTagIds(["1"], ["1", "2"])).toBe(false);
     expect(sameTagIds([], [])).toBe(true);
+  });
+
+  it("knows a label taken, case aside but not accents", () => {
+    expect(hasTagLabel(TAGS, " vip ")).toBe(true);
+    expect(hasTagLabel(TAGS, "Promocao")).toBe(false);
+    expect(hasTagLabel(TAGS, "Novos")).toBe(false);
   });
 });

@@ -195,6 +195,7 @@ export function DevicesListPage() {
     <>
       <PageHeader
         icon={FiSmartphone}
+        accent="blue"
         title={t("list.title")}
         description={t("list.description")}
         actions={

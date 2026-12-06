@@ -32,25 +32,25 @@ beforeEach(() => {
 describe("TagsDrawer", () => {
   it("lists the tags with their counts and finds one by name", async () => {
     render();
-    const list = await screen.findByRole("list", { name: "Tags" });
+    const list = await screen.findByRole("list", { name: "Etiquetas" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(list).getByText("10 contatos")).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText("Buscar tags"), "lea");
+    await userEvent.type(screen.getByLabelText("Buscar etiquetas"), "lea");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Leads")).toBeInTheDocument();
   });
 
-  it("creates a tag with the color picked", async () => {
+  it("creates a tag with the color picked, in the modal of a new tag", async () => {
     render();
-    await userEvent.click(await screen.findByRole("button", { name: "Nova tag" }));
-    await userEvent.type(screen.getByLabelText("Nome da nova tag"), "Clientes");
-    await userEvent.click(screen.getByRole("button", { name: "Verde" }));
-    expect(screen.getByRole("button", { name: "Verde" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Criar tag" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
+    const modal = await screen.findByRole("dialog", { name: "Nova etiqueta" });
+    await userEvent.type(within(modal).getByLabelText("Nome"), "Clientes");
+    await userEvent.click(within(modal).getByRole("button", { name: "Verde" }));
+    expect(
+      within(modal).getByRole("button", { name: "Verde" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(modal).getByRole("button", { name: "Criar" }));
 
     await waitFor(() =>
       expect(tags.create).toHaveBeenCalledWith({
@@ -65,12 +65,13 @@ describe("TagsDrawer", () => {
       new AppError("Taken", "TAG_LABEL_TAKEN", 409),
     );
     render();
-    await userEvent.click(await screen.findByRole("button", { name: "Nova tag" }));
-    await userEvent.type(screen.getByLabelText("Nome da nova tag"), "vip");
-    await userEvent.click(screen.getByRole("button", { name: "Criar tag" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
+    const modal = await screen.findByRole("dialog", { name: "Nova etiqueta" });
+    await userEvent.type(within(modal).getByLabelText("Nome"), "vip");
+    await userEvent.click(within(modal).getByRole("button", { name: "Criar" }));
 
     expect(
-      await screen.findByText("Já existe uma tag com este nome"),
+      await screen.findByText("Já existe uma etiqueta com este nome"),
     ).toBeInTheDocument();
   });
 
@@ -79,7 +80,7 @@ describe("TagsDrawer", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Renomear VIP" }),
     );
-    const field = screen.getByLabelText("Nome da tag");
+    const field = screen.getByLabelText("Nome da etiqueta");
     await userEvent.clear(field);
     await userEvent.type(field, "Clientes VIP{Enter}");
 
@@ -106,7 +107,7 @@ describe("TagsDrawer", () => {
       await screen.findByRole("button", { name: "Excluir VIP" }),
     );
     const question = screen.getByRole("group", {
-      name: "Excluir a tag VIP?",
+      name: "Excluir a etiqueta VIP?",
     });
     expect(within(question).getByText("Sai de 10 contatos.")).toBeInTheDocument();
     expect(tags.delete).not.toHaveBeenCalled();
@@ -125,7 +126,7 @@ describe("TagsDrawer", () => {
       await screen.findByRole("button", { name: "Excluir Leads" }),
     );
     expect(
-      screen.getByText("Nenhum contato tem esta tag."),
+      screen.getByText("Nenhum contato tem esta etiqueta."),
     ).toBeInTheDocument();
   });
 });

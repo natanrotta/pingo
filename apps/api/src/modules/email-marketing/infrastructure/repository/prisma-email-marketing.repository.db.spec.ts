@@ -92,8 +92,6 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
   it("soft-deletes templates, lists the live ones by last edit, and scopes by account", async () => {
     const template = {
       subject: "Oi",
-      preheader: null,
-      ctaUrl: "https://x.com",
       html: "<p>a</p>",
     };
     const first = await templates.create(accountId, { ...template, name: "A" });

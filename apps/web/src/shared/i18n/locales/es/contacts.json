@@ -31,12 +31,12 @@
   },
   "filter": {
     "tags": "Etiquetas",
-    "tagsActive_one": "{{count}} etiqueta",
-    "tagsActive_other": "{{count}} etiquetas",
+    "tagsActive_one": "Etiquetas: {{count}} seleccionada",
+    "tagsActive_other": "Etiquetas: {{count}} seleccionadas",
     "match": "Contactos con",
     "matchOption": {
-      "any": "Cualquiera de las etiquetas",
-      "all": "Todas las etiquetas"
+      "any": "Cualquiera",
+      "all": "Todas"
     },
     "noTags": "Todavía no hay etiquetas",
     "clear": "Limpiar",
@@ -49,7 +49,8 @@
     "created": "Creado el",
     "range": "{{from}} – {{to}}",
     "since": "Desde {{day}}",
-    "until": "Hasta {{day}}"
+    "until": "Hasta {{day}}",
+    "tagsTitle": "Filtrar por etiquetas"
   },
   "bulk": {
     "label": "Acciones en los contactos seleccionados",
@@ -78,8 +79,6 @@
     "phone": "Teléfono",
     "country": "País del teléfono",
     "tags": "Etiquetas",
-    "manageTags": "Gestionar etiquetas",
-    "addTag": "Agregar",
     "removeTag": "Quitar la etiqueta {{label}}",
     "source": "Origen",
     "createdAt": "Creado el",
@@ -95,7 +94,12 @@
       "emailTaken": "Otro contacto ya tiene este e-mail",
       "phoneTaken": "Otro contacto ya tiene este teléfono",
       "phoneInvalid": "Teléfono inválido para el país elegido"
-    }
+    },
+    "editTitle": "Editar contacto",
+    "description": "Un nombre y al menos un e-mail o un teléfono.",
+    "namePlaceholder": "Ej.: Ana Souza",
+    "emailPlaceholder": "nombre@empresa.com",
+    "save": "Guardar"
   },
   "source": {
     "CHANNEL": "Bandeja",
@@ -122,8 +126,6 @@
     "deleteImpact_one": "Sale de {{count}} contacto.",
     "deleteImpact_other": "Sale de {{count}} contactos.",
     "new": "Nueva etiqueta",
-    "newLabel": "Nombre de la nueva etiqueta",
-    "create": "Crear etiqueta",
     "searchPlaceholder": "Buscar etiqueta",
     "searchLabel": "Buscar etiquetas",
     "empty": {
@@ -165,5 +167,33 @@
     "open": "Ver contacto",
     "openNamed": "Ver el contacto {{name}}",
     "tags": "Etiquetas del contacto"
+  },
+  "phone": {
+    "country": "País del teléfono: {{country}}",
+    "countries": "Países",
+    "search": "Buscar país…",
+    "searchLabel": "Buscar país",
+    "noResults": "Ningún país encontrado",
+    "numberPlaceholder": "Número"
+  },
+  "tagSelect": {
+    "placeholder": "Selecciona etiquetas para el contacto",
+    "search": "Buscar etiqueta…",
+    "searchLabel": "Buscar etiqueta",
+    "empty": "Aún no hay etiquetas",
+    "noResults": "Ninguna etiqueta encontrada",
+    "create": "Crear nueva etiqueta",
+    "createNamed": "Crear “{{label}}”"
+  },
+  "tagCreate": {
+    "title": "Nueva etiqueta",
+    "description": "Un nombre corto y un color para reconocerla de un vistazo.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Urgente",
+    "count": "{{count}} de {{max}} caracteres",
+    "color": "Color",
+    "preview": "Vista previa",
+    "previewEmpty": "Etiqueta",
+    "create": "Crear"
   }
 }

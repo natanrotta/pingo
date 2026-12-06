@@ -11,31 +11,25 @@ import {
 const valid = {
   name: "Convite",
   subject: "Oi {{nome}}",
-  ctaUrl: "https://cuidda.digital/agenda?x=1",
   html: "<p>Oi</p>",
 };
 
 describe("CreateEmailTemplateDTOSchema", () => {
-  it("trims, and a blank preheader is none", () => {
+  it("trims the name and the subject", () => {
     expect(
-      CreateEmailTemplateDTOSchema.parse({ ...valid, name: " Convite " }),
+      CreateEmailTemplateDTOSchema.parse({
+        ...valid,
+        name: " Convite ",
+        subject: " Oi {{nome}} ",
+      }),
     ).toEqual(valid);
-    expect(
-      CreateEmailTemplateDTOSchema.parse({ ...valid, preheader: "  " })
-        .preheader,
-    ).toBeNull();
-    expect(
-      CreateEmailTemplateDTOSchema.parse({ ...valid, preheader: " Veja " })
-        .preheader,
-    ).toBe("Veja");
   });
 
-  it("takes an http link and HTML of exactly 512 KB", () => {
+  it("takes HTML of exactly 512 KB", () => {
     const html = "é".repeat(256 * 1024);
     expect(
       CreateEmailTemplateDTOSchema.safeParse({
         ...valid,
-        ctaUrl: "http://cuidda.digital",
         html,
       }).success,
     ).toBe(true);
@@ -46,10 +40,13 @@ describe("CreateEmailTemplateDTOSchema", () => {
     ["a long name", { ...valid, name: "x".repeat(121) }],
     ["a long subject", { ...valid, subject: "x".repeat(201) }],
     ["a subject in two lines", { ...valid, subject: "a\nb" }],
-    ["a long preheader", { ...valid, preheader: "x".repeat(201) }],
-    ["a javascript link", { ...valid, ctaUrl: "javascript:alert(1)" }],
-    ["an ftp link", { ...valid, ctaUrl: "ftp://x.com/a" }],
-    ["a long link", { ...valid, ctaUrl: `https://x.com/${"a".repeat(2000)}` }],
+    ["a subject with a control character", { ...valid, subject: "a\u0007b" }],
+    ["a subject with a bidi mark", { ...valid, subject: "a\u202eb" }],
+    [
+      "a button link (no longer a field)",
+      { ...valid, ctaUrl: "https://x.com" },
+    ],
+    ["a preheader (no longer a field)", { ...valid, preheader: "Veja" }],
     ["no HTML", { ...valid, html: "" }],
     ["HTML past 512 KB", { ...valid, html: "é".repeat(256 * 1024 + 1) }],
     ["another field", { ...valid, accountId: "x" }],
@@ -65,12 +62,12 @@ describe("CreateEmailTemplateDTOSchema", () => {
 });
 
 describe("UpdateEmailTemplateDTOSchema", () => {
-  it("takes any field, and clears the preheader with null", () => {
+  it("takes any field", () => {
     expect(UpdateEmailTemplateDTOSchema.parse({ name: "Novo" })).toEqual({
       name: "Novo",
     });
-    expect(UpdateEmailTemplateDTOSchema.parse({ preheader: null })).toEqual({
-      preheader: null,
+    expect(UpdateEmailTemplateDTOSchema.parse({ html: "<p>a</p>" })).toEqual({
+      html: "<p>a</p>",
     });
   });
 

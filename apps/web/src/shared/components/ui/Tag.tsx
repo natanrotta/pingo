@@ -44,6 +44,8 @@ export const Tag = memo(function Tag({
       {icon ? (
         <chakra.span
           display="inline-flex"
+          alignItems="center"
+          justifyContent="center"
           boxSize="3"
           flexShrink={0}
           aria-hidden

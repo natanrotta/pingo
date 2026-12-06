@@ -61,6 +61,7 @@ export function ApiPage() {
     <>
       <PageHeader
         icon={FiCode}
+        accent="orange"
         title={t("apiPage.title")}
         description={t("apiPage.description")}
         actions={

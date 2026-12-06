@@ -36,8 +36,6 @@ const campaign = (overrides: Partial<EmailCampaign>): EmailCampaign => ({
   templateName: "Convite",
   templateDeleted: false,
   subject: null,
-  preheader: null,
-  ctaUrl: null,
   abTest: null,
   status: "DRAFT",
   pausedReason: null,

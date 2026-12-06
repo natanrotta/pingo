@@ -311,7 +311,7 @@ const form = useFormState<{ name: string }>(
 // form.formData · form.setField("name", value) · form.errors.name · form.validate() · form.reset()
 ```
 
-**Form primitives (`shared/components/forms/`):** Always reuse `FormField`, `SelectField`, `TextAreaField`, `NumberField`, `CheckboxField`, `PasswordField` (with `PasswordStrengthIndicator`) — **do not** wrap raw Chakra `<Input>` in feature code. Each one composes the `Field` snippet (`components/ui/field`), so label/error/invalid wiring is identical everywhere. The sanctioned exception is an input the controlled fields cannot host, which composes `<Field>` + `<Input>` directly with an `F-H6 exception` comment: an RHF `register()` input (it needs the ref-spread: `SignInPage`, `RegisterPage`) and an input that anchors a popover (`RecipientNumberField`). A password inside RHF uses `Controller` + `PasswordField`.
+**Form primitives (`shared/components/forms/`):** Always reuse `FormField` (`required` for the red asterisk, `startElement` / `endElement` for a muted glyph or counter inside it), `SelectField`, `TextAreaField`, `NumberField`, `CheckboxField`, `PasswordField` (with `PasswordStrengthIndicator`) — **do not** wrap raw Chakra `<Input>` in feature code. Each one composes the `Field` snippet (`components/ui/field`), so label/error/invalid wiring is identical everywhere. The sanctioned exception is an input the controlled fields cannot host, which composes `<Field>` + `<Input>` directly with an `F-H6 exception` comment: an RHF `register()` input (it needs the ref-spread: `SignInPage`, `RegisterPage`) and an input that anchors a popover (`RecipientNumberField`). A password inside RHF uses `Controller` + `PasswordField`.
 
 ### Modals
 
@@ -486,7 +486,7 @@ The values live in `packages/theme/src/foundations/semantic-tokens.ts` — read 
 | Border | `border.subtle` · `border.default` · `border.strong` · `border.brand` · `border.focus` | `border.brand` (ink) marks what is selected; a live device uses `status.success.border` |
 | Status | `status.{success,warning,error,info,neutral}.{fg,bg,border}` · `status.{success,warning,error,info}.{solid,onInk}` · `status.error.solid-hover` | pills, notices; `solid` is a filled mark (and the danger button's fill, which keeps white text at AA); `onInk` is the tone on the ink chip, the same in both modes (the toast's icon) |
 | Conversation | `chat.{bg,in,in-border,out,out-border,text,meta,tick,wash,media,quote-me,quote-them,story-from,story-to,heart,overlay,on-overlay,on-tick}` · `chat.author.{1..4}` | only the message bubbles (`shared/components/chat`): the wall, the two bubbles, time and ticks, the read-tick blue, a tint over a bubble, the quote bars, the story ring, the heart, the veil over a picture, an author's name in a group |
-| Tag | `tag.{blue,sky,teal,green,purple,pink,red,gray}` | only the dot of a contact tag (the keys of `TAG_COLORS`); the chip itself stays gray |
+| Tag | `tag.{blue,sky,teal,green,purple,pink,red,gray}` | only a contact tag (the keys of `TAG_COLORS`): its dot, and the faint wash of `TagChip` where a tag is picked (`color-mix` over the token, `TAG_TINTS` in `contacts/presentation/utils/tagColors.ts`); the gray `Tag` chip of a list row stays gray |
 
 Dark mode is automatic via the `_dark` half of each token's value — **never** write color-mode conditionals (`useColorMode().colorMode === "dark" ? ... : ...`) in components. Only the mode switchers (`ColorModeToggle`, the user menu, the theme cards of Configurações) read the mode, plus `GoogleSignInButton`, because Google's widget takes its theme as a string prop.
 
@@ -626,7 +626,7 @@ Hover, focus and state changes are short transitions on background, border, text
 | `segmented.ts` | `segmentedTrack` and `segmentedItem(isActive)`: the look of every segmented control (`SegmentedControl`, `ColorModeToggle`, `LanguageSelector`) |
 | `ActionMenu` | Dropdown 3-dot menu. `triggerLabel` names it ("Ações de Vendas"); in a table row, `placement={rowMenuPlacement(index, count)}` (`shared/utils/menuPlacement.ts`) opens the last two rows of a run upward, by position and never by measurement |
 | `ConfirmDialog` | Confirmation before a destructive action (`role="alertdialog"`). `finalFocusEl` names where the focus goes back when the trigger is gone (a menu item): the button that opened the menu |
-| `AppModal` | Standard modal wrapper (header + body + cancel/primary footer). `titleIcon` puts a logo before the title; `hideFooter` drops the footer when the body itself is the way forward (a list of options) |
+| `AppModal` | Standard modal wrapper (header + body + cancel/primary footer). `titleIcon` puts a logo before the title; `description` the line under it; `hideFooter` drops the footer when the body itself is the way forward (a list of options); `primaryActionFormId` makes the primary the submit of the body's `<form>` (Enter submits); `primaryActionIcon` / `cancelActionIcon` put a glyph in the buttons; `allowOverflow` lets a non-portalled popover of the body hang past the card |
 | `SaveButton` | Save with isDirty/isSaving |
 | `CopyButton` | Copy-to-clipboard with a success toast |
 | `FilterBar` | The list filter row: search icon, query, clear affordance and an optional `trailing` control. `size="sm"` (32px) sits in a `PageHeader`; `searchLabel` names the input when the placeholder is only a hint |

@@ -290,7 +290,7 @@ describe("ChatConversation", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the contact's tags in the header, and opens its drawer", async () => {
+  it("shows the contact's tags in the header, and opens its modal", async () => {
     repositories.contacts.get.mockResolvedValue(
       makeContact({
         id: "ct1",
@@ -311,7 +311,7 @@ describe("ChatConversation", () => {
     await userEvent.click(
       within(header).getByRole("button", { name: "Ver o contato Ana Souza" }),
     );
-    expect(await screen.findByLabelText("Nome")).toHaveValue("Ana Souza");
+    expect(await screen.findByLabelText(/^Nome/)).toHaveValue("Ana Souza");
     expect(repositories.contacts.get).toHaveBeenCalledWith(
       "ct1",
       expect.anything(),

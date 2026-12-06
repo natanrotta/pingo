@@ -16,10 +16,14 @@ import {
   type PingoSize,
   type PingoState,
 } from "@pingo/theme/mascot";
-import { FiEdit2, FiGrid } from "@/shared/components/icons";
+import { FiEdit2, FiGrid, FiPlus, FiX } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { ToneTile, type Tone } from "@/shared/components/ui/ToneTile";
+import {
+  PageIconTile,
+  type PageAccent,
+} from "@/shared/components/ui/PageIconTile";
 import { SectionCard } from "@/shared/components/ui/SectionCard";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
@@ -228,6 +232,15 @@ function ButtonSection() {
   );
 }
 
+const PAGE_TILE_ACCENTS: PageAccent[] = [
+  "blue",
+  "purple",
+  "green",
+  "pink",
+  "orange",
+  "teal",
+  "gray",
+];
 const TILE_TONES: Tone[] = ["success", "info", "warning", "error", "neutral"];
 
 function BadgeSection() {
@@ -249,6 +262,11 @@ function BadgeSection() {
       <Flex gap={2} wrap="wrap" align="center" mt={4}>
         {TILE_TONES.map((tone) => (
           <ToneTile key={tone} icon={FiGrid} tone={tone} />
+        ))}
+      </Flex>
+      <Flex gap={2} wrap="wrap" align="center" mt={4}>
+        {PAGE_TILE_ACCENTS.map((accent) => (
+          <PageIconTile key={accent} icon={FiGrid} accent={accent} />
         ))}
       </Flex>
     </StyleguideSection>
@@ -497,7 +515,10 @@ function OverlaySection() {
         isOpen={modal.open}
         onClose={modal.onClose}
         title="Novo dispositivo"
+        description="Um nome para reconhecer o número."
         primaryActionLabel="Criar"
+        primaryActionIcon={<FiPlus aria-hidden />}
+        cancelActionIcon={<FiX aria-hidden />}
         onPrimaryAction={modal.onClose}
       >
         <Text>Conteúdo do modal.</Text>

@@ -7,10 +7,9 @@ import {
   Grid,
   SimpleGrid,
   Text,
-  Wrap,
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { EMAIL_TEMPLATE_LIMITS, EMAIL_TEMPLATE_VARIABLES } from "@pingo/shared-types";
+import { EMAIL_TEMPLATE_LIMITS } from "@pingo/shared-types";
 import { FormField } from "@/shared/components/forms/FormField";
 import { TextAreaField } from "@/shared/components/forms/TextAreaField";
 import {
@@ -24,16 +23,11 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { useNotify } from "@/shared/hooks/useNotify";
-import type { EmailRecipientSample } from "@pingo/shared-types";
-import type {
-  EmailTemplate,
-  EmailTemplateVariable,
-} from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import type { EmailTemplate } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import {
   EmailPreview,
   type PreviewDevice,
 } from "@/modules/email-marketing/presentation/components/EmailPreview";
-import { previewSubject } from "@/modules/email-marketing/presentation/utils/previewSubject";
 import {
   useCreateEmailTemplate,
   useDeleteEmailTemplate,
@@ -44,10 +38,6 @@ import {
   checkHtmlUpload,
   readHtmlFile,
 } from "@/modules/email-marketing/presentation/utils/htmlUpload";
-import {
-  insertAtCursor,
-  variableToken,
-} from "@/modules/email-marketing/presentation/utils/insertAtCursor";
 import {
   draftOf,
   EMPTY_TEMPLATE,
@@ -63,22 +53,19 @@ import {
 interface EmailTemplateEditorProps {
   /** Absent for a template not saved yet. */
   template?: EmailTemplate;
-  /** The signed-in user: the sample of the preview and who the test goes to. */
-  recipient: EmailRecipientSample;
   /** A new template was saved: the page moves to its address. */
   onCreated: (template: EmailTemplate) => void;
   onDeleted: () => void;
 }
 
 /**
- * The template editor: name, subject, preheader, the button's link and the
- * HTML (typed, pasted or uploaded), with the variables a click away and a
- * live preview beside it. "Enviar teste" saves first when there is something
- * to save, then sends the template to the user's own e-mail.
+ * The template editor: a name, a subject and the HTML (typed, pasted or
+ * uploaded), saved as they are, with a live preview beside it. "Enviar teste"
+ * saves first when there is something to save, then sends the template to
+ * the user's own e-mail.
  */
 export function EmailTemplateEditor({
   template,
-  recipient,
   onCreated,
   onDeleted,
 }: EmailTemplateEditorProps) {
@@ -98,7 +85,6 @@ export function EmailTemplateEditor({
   const [errors, setErrors] = useState<TemplateErrors>({});
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const htmlRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const isDirty = !template || !isSameDraft(draft, saved);
@@ -108,21 +94,6 @@ export function EmailTemplateEditor({
   const change = (field: TemplateField) => (value: string) => {
     setDraft((state) => ({ ...state, [field]: value }));
     setErrors((state) => ({ ...state, [field]: undefined }));
-  };
-
-  const insertVariable = (variable: EmailTemplateVariable) => {
-    const field = htmlRef.current;
-    const { value, cursor } = insertAtCursor(
-      draft.html,
-      variableToken(variable),
-      field?.selectionStart,
-      field?.selectionEnd,
-    );
-    change("html")(value);
-    requestAnimationFrame(() => {
-      field?.focus();
-      field?.setSelectionRange(cursor, cursor);
-    });
   };
 
   const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -197,12 +168,7 @@ export function EmailTemplateEditor({
   };
 
   const message = (field: TemplateField) =>
-    errors[field]
-      ? t(errors[field] as string, {
-          token: variableToken("cta_url"),
-          unsubscribe: variableToken("descadastro"),
-        })
-      : undefined;
+    errors[field] ? t(errors[field] as string) : undefined;
 
   return (
     <Grid templateColumns={{ base: "1fr", xl: "minmax(0, 1fr) minmax(0, 1fr)" }} gap="5">
@@ -218,55 +184,16 @@ export function EmailTemplateEditor({
               data-cy="email-template-name"
             />
             <FormField
-              label={t("editor.ctaUrl")}
-              type="url"
-              value={draft.ctaUrl}
-              onChange={change("ctaUrl")}
-              error={message("ctaUrl")}
-              helperText={t("editor.ctaUrlHelper", { token: variableToken("cta_url") })}
-              placeholder="https://"
-              maxLength={EMAIL_TEMPLATE_LIMITS.ctaUrl}
+              label={t("editor.subject")}
+              value={draft.subject}
+              onChange={change("subject")}
+              error={message("subject")}
+              maxLength={EMAIL_TEMPLATE_LIMITS.subject}
+              data-cy="email-template-subject"
             />
           </SimpleGrid>
-          <FormField
-            label={t("editor.subject")}
-            value={draft.subject}
-            onChange={change("subject")}
-            error={message("subject")}
-            maxLength={EMAIL_TEMPLATE_LIMITS.subject}
-          />
-          <FormField
-            label={t("editor.preheader")}
-            value={draft.preheader}
-            onChange={change("preheader")}
-            helperText={t("editor.preheaderHelper")}
-            maxLength={EMAIL_TEMPLATE_LIMITS.preheader}
-          />
           <Box>
-            <Flex align="center" justify="space-between" gap="2" mb="2" wrap="wrap">
-              <Text fontSize="sm" color="text.secondary">
-                {t("editor.variables")}
-              </Text>
-              <Wrap gap="1.5" role="group" aria-label={t("editor.variables")}>
-                {EMAIL_TEMPLATE_VARIABLES.map((variable) => (
-                  <Button
-                    key={variable}
-                    size="2xs"
-                    variant="outline"
-                    textStyle="mono"
-                    onClick={() => insertVariable(variable)}
-                    aria-label={t("editor.insertVariable", { variable })}
-                  >
-                    {variableToken(variable)}
-                  </Button>
-                ))}
-              </Wrap>
-            </Flex>
-            <Text fontSize="xs" color="text.muted" mb="2">
-              {t("editor.unsubscribeHelper", { token: variableToken("descadastro") })}
-            </Text>
             <TextAreaField
-              ref={htmlRef}
               label={t("editor.html")}
               value={draft.html}
               onChange={change("html")}
@@ -347,7 +274,7 @@ export function EmailTemplateEditor({
 
       <Panel
         title={t("editor.preview")}
-        description={t("editor.previewDescription", { name: recipient.name })}
+        description={t("editor.previewDescription")}
         actions={
           <SegmentedControl<PreviewDevice>
             ariaLabel={t("editor.previewDevice")}
@@ -365,11 +292,10 @@ export function EmailTemplateEditor({
             <chakra.span fontWeight="600" color="text.primary">
               {t("editor.subject")}:
             </chakra.span>{" "}
-            {draft.subject ? previewSubject(draft.subject, recipient) : "—"}
+            {draft.subject || "—"}
           </Text>
           <EmailPreview
-            draft={draft}
-            recipient={recipient}
+            html={draft.html}
             device={device}
             title={t("editor.preview")}
           />

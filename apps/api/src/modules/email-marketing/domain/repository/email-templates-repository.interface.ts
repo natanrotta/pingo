@@ -3,8 +3,6 @@ import type { EmailTemplate } from "../entity/email-template.entity";
 export interface EmailTemplateData {
   name: string;
   subject: string;
-  preheader: string | null;
-  ctaUrl: string;
   html: string;
 }
 

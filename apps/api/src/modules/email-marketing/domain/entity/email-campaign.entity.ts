@@ -15,8 +15,6 @@ import {
  *  started. */
 export interface EmailCampaignCopy {
   subject: string;
-  preheader: string | null;
-  ctaUrl: string;
   html: string;
 }
 
@@ -107,8 +105,6 @@ export class EmailCampaign {
       templateName: this.props.templateName,
       templateDeleted: this.props.templateDeleted,
       subject: copy?.subject ?? null,
-      preheader: copy?.preheader ?? null,
-      ctaUrl: copy?.ctaUrl ?? null,
       abTest: this.props.abTest,
       status: this.props.status,
       pausedReason: this.props.pausedReason,

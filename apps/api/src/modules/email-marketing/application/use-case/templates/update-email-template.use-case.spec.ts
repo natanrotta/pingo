@@ -5,7 +5,7 @@ import { UpdateEmailTemplateUseCase } from "./update-email-template.use-case";
 describe("UpdateEmailTemplateUseCase", () => {
   const templates = new InMemoryEmailTemplatesRepository();
   const sut = new UpdateEmailTemplateUseCase(templates);
-  const template = templates.seed({ accountId: "a", preheader: "Veja" });
+  const template = templates.seed({ accountId: "a" });
 
   it("changes what it is given, sanitizing new HTML", async () => {
     await expect(
@@ -13,14 +13,11 @@ describe("UpdateEmailTemplateUseCase", () => {
         accountId: "a",
         id: template.id,
         subject: "Novo",
-        preheader: null,
         html: '<img src="x.png" onerror="x()">',
       }),
     ).resolves.toMatchObject({
       subject: "Novo",
-      preheader: null,
       html: '<img src="x.png">',
-      ctaUrl: "https://cuidda.digital",
     });
   });
 

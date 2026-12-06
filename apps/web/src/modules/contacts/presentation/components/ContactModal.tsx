@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import {
-  Box,
   Button,
   chakra,
   Flex,
@@ -14,7 +13,8 @@ import type {
   Contact,
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
-import { ContactTagsField } from "@/modules/contacts/presentation/components/ContactTagsField";
+import { PhoneInput } from "@/modules/contacts/presentation/components/PhoneInput";
+import { TagSelect } from "@/modules/contacts/presentation/components/TagSelect";
 import {
   useCreateContact,
   useDeleteContact,
@@ -23,7 +23,6 @@ import {
 import {
   contactErrorOf,
   contactFormOf,
-  DEFAULT_COUNTRY,
   emptyContactForm,
   toCreateInput,
   toUpdateInput,
@@ -31,46 +30,41 @@ import {
   type ContactField,
   type ContactFormValues,
 } from "@/modules/contacts/presentation/utils/contactForm";
-import { countryOptions } from "@/modules/contacts/presentation/utils/countries";
+import type { TypedPhone } from "@/modules/contacts/presentation/utils/phoneInput";
 import { FormField } from "@/shared/components/forms/FormField";
-import { SelectField } from "@/shared/components/forms/SelectField";
-import { FiTrash2 } from "@/shared/components/icons";
-import { AppDrawer } from "@/shared/components/ui/AppDrawer";
+import { FiMail, FiPlus, FiTrash2, FiX } from "@/shared/components/icons";
+import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
-import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { useFormState } from "@/shared/hooks/useFormState";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { formatDateTime } from "@/shared/utils/date";
 
 const FORM_ID = "contact-form";
 
-interface ContactDrawerProps {
+interface ContactModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The contact to edit; `null` makes a new one. Mount one drawer per
+  /** The contact to edit; `null` makes a new one. Mount one modal per
    *  opening (`key`): the form starts from it. */
   contact: Contact | null;
   tags: TagWithCount[];
   /** The tags were read: a tag the form has and they do not was deleted. */
   areTagsLoaded: boolean;
-  onManageTags: () => void;
 }
 
 /**
  * A contact, new or saved: name, e-mail, phone with its country and tags. It
- * needs an e-mail or a phone. A saved one also shows where it came from and
+ * needs an e-mail or a phone. A saved one also says where it came from and
  * when, and can be deleted. A refusal of the API is said beside its field.
  */
-export function ContactDrawer({
+export function ContactModal({
   isOpen,
   onClose,
   contact,
   tags,
   areTagsLoaded,
-  onManageTags,
-}: ContactDrawerProps) {
-  const { t, i18n } = useTranslation("contacts");
-  const { t: tc } = useTranslation("common");
+}: ContactModalProps) {
+  const { t } = useTranslation("contacts");
   const { showSuccess, showError } = useNotify();
   const initial = useMemo(
     () => (contact ? contactFormOf(contact) : emptyContactForm()),
@@ -86,10 +80,6 @@ export function ContactDrawer({
   const deleteContact = useDeleteContact();
   const isSaving = createContact.isPending || updateContact.isPending;
 
-  const countries = useMemo(
-    () => countryOptions(i18n.language, DEFAULT_COUNTRY),
-    [i18n.language],
-  );
   // A tag deleted meanwhile (in the tags drawer) is not sent. Nothing is
   // dropped while the tags are not there to compare with.
   const values = useMemo(() => {
@@ -114,6 +104,17 @@ export function ContactDrawer({
     },
     [setField, clearError],
   );
+  const changePhone = useCallback(
+    ({ country, number }: TypedPhone) => {
+      setField("country", country);
+      change("phone", number);
+    },
+    [setField, change],
+  );
+  const changeTags = useCallback(
+    (tagIds: string[]) => setField("tagIds", tagIds),
+    [setField],
+  );
 
   const failed = useCallback(
     (error: unknown) => {
@@ -127,6 +128,8 @@ export function ContactDrawer({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // A form in a modal opened from this one (a new tag) is not this form.
+    if (event.target !== event.currentTarget) return;
     const found = validateContactForm(formData);
     for (const field of ["name", "email", "phone"] as const) {
       const key = found[field];
@@ -174,125 +177,114 @@ export function ContactDrawer({
 
   return (
     <>
-      <AppDrawer
+      <AppModal
         isOpen={isOpen}
         onClose={onClose}
-        title={contact ? contact.name : t("form.newTitle")}
-        size="md"
-        footer={
-          <Flex w="full" gap="2">
-            {contact ? (
-              <Button
-                size="sm"
-                variant={"dangerOutline" as "outline"}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <Icon boxSize={3.5} aria-hidden>
-                  <FiTrash2 />
-                </Icon>
-                {t("actions.delete")}
-              </Button>
-            ) : null}
-            <Box flex="1" />
-            <Button size="sm" variant="ghost" onClick={onClose}>
-              {tc("actions.cancel")}
-            </Button>
+        title={contact ? t("form.editTitle") : t("form.newTitle")}
+        description={t("form.description")}
+        size="lg"
+        allowOverflow
+        primaryActionLabel={contact ? t("form.save") : t("form.create")}
+        primaryActionIcon={contact ? undefined : <FiPlus aria-hidden />}
+        primaryActionFormId={FORM_ID}
+        isPrimaryLoading={isSaving}
+        isPrimaryDisabled={!hasChanges}
+        cancelActionIcon={<FiX aria-hidden />}
+        footerLeft={
+          contact ? (
             <Button
-              size="sm"
-              type="submit"
-              form={FORM_ID}
-              loading={isSaving}
-              disabled={!hasChanges}
-              data-cy="contact-save"
+              variant={"dangerOutline" as "outline"}
+              onClick={() => setConfirmingDelete(true)}
+              data-cy="contact-delete"
             >
-              {contact ? tc("actions.save") : t("form.create")}
+              <Icon boxSize={3.5} aria-hidden>
+                <FiTrash2 />
+              </Icon>
+              {t("actions.delete")}
             </Button>
-          </Flex>
+          ) : undefined
         }
       >
         <chakra.form
           id={FORM_ID}
           onSubmit={handleSubmit}
           noValidate
-          display="flex"
-          flexDirection="column"
-          gap="4"
           data-cy="contact-form"
         >
-          <Text
-            fontSize="sm"
-            color={formError ? "status.error.fg" : "text.muted"}
-            role={formError ? "alert" : undefined}
-          >
-            {t("form.errors.needsEmailOrPhone")}
-          </Text>
-          <FormField
-            label={t("form.name")}
-            value={formData.name}
-            onChange={(value) => change("name", value)}
-            error={errorText("name")}
-            autoComplete="off"
-            maxLength={120}
-          />
-          <FormField
-            label={t("form.email")}
-            type="email"
-            inputMode="email"
-            value={formData.email}
-            onChange={(value) => change("email", value)}
-            error={errorText("email")}
-            autoComplete="off"
-            maxLength={254}
-          />
-          <SimpleGrid columns={{ base: 1, sm: 2 }} gap="3">
-            <SelectField
-              label={t("form.country")}
-              options={countries}
-              value={formData.country}
-              onChange={(value) => {
-                setField("country", value);
-                clearError("phone");
-              }}
-            />
+          <Stack gap="4">
+            {formError ? (
+              <Text fontSize="sm" color="status.error.fg" role="alert">
+                {t(formError)}
+              </Text>
+            ) : null}
             <FormField
-              label={t("form.phone")}
-              type="tel"
-              inputMode="tel"
-              value={formData.phone}
-              onChange={(value) => change("phone", value)}
-              error={errorText("phone")}
+              label={t("form.name")}
+              placeholder={t("form.namePlaceholder")}
+              required
+              value={formData.name}
+              onChange={(value) => change("name", value)}
+              error={errorText("name")}
               autoComplete="off"
-              maxLength={40}
+              maxLength={120}
+              autoFocus={!contact}
             />
-          </SimpleGrid>
-          <ContactTagsField
-            tags={tags}
-            value={formData.tagIds}
-            onChange={(tagIds) => setField("tagIds", tagIds)}
-            onManage={onManageTags}
-          />
-          {contact ? (
-            <Stack gap="2" pt="2">
-              <InfoRow
-                label={t("form.source")}
-                value={t(`source.${contact.source}`, {
-                  defaultValue: contact.source,
-                })}
+            <SimpleGrid columns={{ base: 1, md: 2 }} gap="4">
+              <PhoneInput
+                label={t("form.phone")}
+                country={formData.country}
+                number={formData.phone}
+                onChange={changePhone}
+                error={errorText("phone")}
               />
-              <SimpleGrid columns={2} gap="2">
-                <InfoRow
+              <FormField
+                label={t("form.email")}
+                placeholder={t("form.emailPlaceholder")}
+                type="email"
+                inputMode="email"
+                value={formData.email}
+                onChange={(value) => change("email", value)}
+                error={errorText("email")}
+                autoComplete="off"
+                maxLength={254}
+                startElement={<FiMail aria-hidden />}
+              />
+            </SimpleGrid>
+            <TagSelect
+              tags={tags}
+              value={formData.tagIds}
+              onChange={changeTags}
+            />
+            {contact ? (
+              <Flex
+                data-cy="contact-details"
+                columnGap="4"
+                rowGap="1"
+                wrap="wrap"
+                pt="3"
+                borderTopWidth="1px"
+                borderColor="border.subtle"
+                fontSize="xs"
+                color="text.muted"
+              >
+                <Detail
+                  label={t("form.source")}
+                  value={t(`source.${contact.source}`, {
+                    defaultValue: contact.source,
+                  })}
+                />
+                <Detail
                   label={t("form.createdAt")}
                   value={formatDateTime(contact.createdAt)}
                 />
-                <InfoRow
+                <Detail
                   label={t("form.updatedAt")}
                   value={formatDateTime(contact.updatedAt)}
                 />
-              </SimpleGrid>
-            </Stack>
-          ) : null}
+              </Flex>
+            ) : null}
+          </Stack>
         </chakra.form>
-      </AppDrawer>
+      </AppModal>
       <ConfirmDialog
         isOpen={isConfirmingDelete}
         onClose={() => setConfirmingDelete(false)}
@@ -303,5 +295,17 @@ export function ContactDrawer({
         confirmLabel={t("actions.delete")}
       />
     </>
+  );
+}
+
+/** One read-only fact of a saved contact, on the line under the form. */
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <Text as="span">
+      {label}:{" "}
+      <chakra.span color="text.secondary" fontWeight="500">
+        {value}
+      </chakra.span>
+    </Text>
   );
 }

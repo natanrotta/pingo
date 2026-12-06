@@ -127,22 +127,12 @@ describe("e-mail marketing bodies", () => {
     const line = logRejected({
       name: "Promo",
       subject: "Oi Ana",
-      preheader: "segredo",
-      ctaUrl: "https://x.com/?t=tok",
       html: "<p>conteúdo do cliente</p>",
     });
-    for (const text of ["Oi Ana", "segredo", "tok", "conteúdo do cliente"]) {
+    for (const text of ["Oi Ana", "conteúdo do cliente"]) {
       expect(line).not.toContain(text);
     }
-    for (const field of [
-      "apiKey",
-      "fromEmail",
-      "replyTo",
-      "html",
-      "subject",
-      "preheader",
-      "ctaUrl",
-    ]) {
+    for (const field of ["apiKey", "fromEmail", "replyTo", "html", "subject"]) {
       expect(redactPaths).toContain(`req.body.${field}`);
       expect(redactPaths).toContain(`request.body.${field}`);
     }

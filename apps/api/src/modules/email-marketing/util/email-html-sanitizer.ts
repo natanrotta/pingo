@@ -4,11 +4,9 @@ import {
   serialize,
   type DefaultTreeAdapterMap,
 } from "parse5";
-import {
-  EMAIL_URL_ATTRIBUTES,
-  EMAIL_URL_VARIABLES,
-  type EmailTemplateHtmlRefusal,
-  type EmailTemplateHtmlRefusedDetails,
+import type {
+  EmailTemplateHtmlRefusal,
+  EmailTemplateHtmlRefusedDetails,
 } from "@pingo/shared-types";
 import { ValidationError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -119,19 +117,6 @@ function precheck(html: string): void {
   }
 }
 
-/** A variable, as the renderer reads it. */
-const VARIABLE = /\{\{\s*[a-z_]+\s*\}\}/i;
-
-/** The variables a link may start with (`EMAIL_URL_VARIABLES`). */
-const STARTS_WITH_URL_VARIABLE = new RegExp(
-  `^\\s*\\{\\{\\s*(${EMAIL_URL_VARIABLES.join("|")})\\s*\\}\\}`,
-  "i",
-);
-
-const URL_VARIABLE_ATTRIBUTES: ReadonlySet<string> = new Set(
-  EMAIL_URL_ATTRIBUTES,
-);
-
 export const emailHtmlRefused = (
   reason: EmailTemplateHtmlRefusal,
 ): ValidationError =>
@@ -204,7 +189,7 @@ const BLANKS = /[\u0000- \u007f-\u009f]/g;
 function isSafeUrl(value: string, attribute: string): boolean {
   const compact = value.replace(BLANKS, "").toLowerCase();
   const scheme = /^([a-z][a-z0-9+.-]*):/.exec(compact)?.[1];
-  // No scheme: a relative link, an anchor, or `{{cta_url}}`/`{{descadastro}}`.
+  // No scheme: a relative link or an anchor.
   if (!scheme) return true;
   if (scheme === "data") {
     return IMAGE_ATTRIBUTES.has(attribute) && compact.startsWith("data:image/");
@@ -252,7 +237,7 @@ function isSafeAttribute(name: string, value: string): boolean {
   return true;
 }
 
-function keepsElement(element: Element, source: string): boolean {
+function keepsElement(element: Element): boolean {
   const tag = element.tagName.toLowerCase();
   if (DROPPED_ELEMENTS.has(tag)) return false;
   // `<meta http-equiv="refresh">` sends the reader somewhere else.
@@ -266,70 +251,28 @@ function keepsElement(element: Element, source: string): boolean {
       return false;
     }
   }
-  if (tag === "style") {
-    const css = textOf(element);
-    if (isDangerousCss(css)) return false;
-    if (VARIABLE.test(css)) throw emailHtmlRefused("variable_in_style");
-  }
+  if (tag === "style" && isDangerousCss(textOf(element))) return false;
   element.attrs = element.attrs.filter((attr) =>
     isSafeAttribute(attr.name.toLowerCase(), attr.value),
   );
-  for (const attr of element.attrs) checkVariables(element, attr, source);
   return true;
 }
 
-/**
- * A variable is filled with the contact's data, which nobody checked: it may
- * sit only where that data stays text. In a link or a source only
- * `{{cta_url}}` or `{{descadastro}}` may lead (the renderer gives each an
- * http(s) URL); never in CSS;
- * never in an attribute without quotes, where a blank would start another one.
- */
-function checkVariables(
-  element: Element,
-  attr: Element["attrs"][number],
-  source: string,
-): void {
-  if (!VARIABLE.test(attr.value)) return;
-  const name = attr.name.toLowerCase();
-  if (name === "style") throw emailHtmlRefused("variable_in_style");
-  if (
-    (URL_VARIABLE_ATTRIBUTES.has(name) || name.endsWith(":href")) &&
-    !STARTS_WITH_URL_VARIABLE.test(attr.value)
-  ) {
-    throw emailHtmlRefused("variable_in_url");
-  }
-  const location = element.sourceCodeLocation?.attrs?.[attr.name];
-  if (location) {
-    const written = source.slice(location.startOffset, location.endOffset);
-    const value = written.slice(written.indexOf("=") + 1).trimStart();
-    if (value[0] !== '"' && value[0] !== "'") {
-      throw emailHtmlRefused("variable_unquoted");
-    }
-  }
-}
-
-function keeps(node: ChildNode, source: string): boolean {
+function keeps(node: ChildNode): boolean {
   if (node.nodeName === "#comment") {
     const data = (node as CommentNode).data;
     // A plain comment shows nowhere: it goes. A conditional one stays when
     // it hides nothing that runs.
-    if (!CONDITIONAL_COMMENT.test(data) || isDangerousComment(data)) {
-      return false;
-    }
-    // Outlook reads what is inside as markup, which nothing here parses: the
-    // variable rules cannot be checked there, so it holds none.
-    if (VARIABLE.test(data)) throw emailHtmlRefused("variable_in_comment");
-    return true;
+    return CONDITIONAL_COMMENT.test(data) && !isDangerousComment(data);
   }
-  if ("tagName" in node) return keepsElement(node, source);
+  if ("tagName" in node) return keepsElement(node);
   return true;
 }
 
-function clean(parent: ParentNode, source: string): void {
-  parent.childNodes = parent.childNodes.filter((node) => keeps(node, source));
+function clean(parent: ParentNode): void {
+  parent.childNodes = parent.childNodes.filter(keeps);
   for (const child of parent.childNodes) {
-    if ("childNodes" in child) clean(child, source);
+    if ("childNodes" in child) clean(child);
   }
 }
 
@@ -356,17 +299,16 @@ const IS_DOCUMENT = /<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i;
  * and conditional comments stay: e-mail clients need them. The HTML is parsed
  * the way a browser does (parse5), so what is checked is what would run. A
  * whole document stays a document; a piece stays a piece. Plain comments go;
- * conditional ones stay. Throws `EMAIL_TEMPLATE_HTML_REFUSED` (422) for HTML
- * nested deeper than `MAX_EMAIL_HTML_DEPTH`, or a variable where the
- * contact's data would not stay text (see `checkVariables`).
+ * conditional ones stay. Text such as `{{nome}}` is plain text: nothing fills
+ * it. Throws `EMAIL_TEMPLATE_HTML_REFUSED` (422) for HTML nested deeper than
+ * `MAX_EMAIL_HTML_DEPTH` or with more than `MAX_EMAIL_HTML_ELEMENTS` elements.
  */
 export function sanitizeEmailHtml(html: string): string {
   precheck(html);
-  const options = { sourceCodeLocationInfo: true } as const;
   const root: ParentNode = IS_DOCUMENT.test(html)
-    ? parse(html, options)
-    : parseFragment(html, options);
+    ? parse(html)
+    : parseFragment(html);
   checkDepth(root);
-  clean(root, html);
+  clean(root);
   return serialize(root);
 }

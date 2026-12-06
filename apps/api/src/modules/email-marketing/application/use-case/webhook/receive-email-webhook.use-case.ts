@@ -18,17 +18,20 @@ export interface ReceiveEmailWebhookInput {
   body: Buffer;
 }
 
-/** `refused`: 401, nothing said. `retry`: a 5xx, MillionSend delivers it
- *  again. `done`: 204. */
-export type EmailWebhookAnswer = "refused" | "retry" | "done";
+/** `refused`: 401, nothing said. `done`: 204. A signed delivery is always
+ *  answered 2xx: a 5xx would fail MillionSend's "Enviar evento de teste" and
+ *  count toward disabling the endpoint. */
+export type EmailWebhookAnswer = "refused" | "done";
 
 /** An event about an e-mail no recipient has yet: the send loop saves
- *  MillionSend's id right after its answer, so a fresh event is answered 503
- *  and its `webhook-id` is not recorded. MillionSend delivers it again 5 s
- *  later and then 5 min later, so 7 min covers both retries with room for
- *  clock skew. Older than that, it is a test send or another app's e-mail:
- *  recorded as seen and left (logged at debug). */
-export const UNKNOWN_EMAIL_GRACE_MS = 7 * 60_000;
+ *  MillionSend's id milliseconds after its answer, so the event is tried again
+ *  in the request for up to this long before it is recorded as ignored (a test
+ *  event, a test send or another app's e-mail; logged at debug). */
+export const UNKNOWN_EMAIL_WAIT_MS = 3_000;
+const UNKNOWN_EMAIL_POLL_MS = 250;
+
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * A delivery of MillionSend's webhook, applied in the request (a few guarded
@@ -49,6 +52,7 @@ export class ReceiveEmailWebhookUseCase {
   async execute(
     { connectionId, headers, body }: ReceiveEmailWebhookInput,
     now = new Date(),
+    wait: (ms: number) => Promise<void> = pause,
   ): Promise<EmailWebhookAnswer> {
     const receiver =
       await this.connections.findWebhookReceiverInternal(connectionId);
@@ -75,16 +79,28 @@ export class ReceiveEmailWebhookUseCase {
       return "done";
     }
 
-    const outcome = await this.events.applyInternal({
+    const delivery = {
       accountId: receiver.accountId,
       webhookId: headers.id as string,
       type: event.type,
       receivedAt: now,
       change: webhookChangeOf(event),
-      recordUnknown:
-        event.type === "other" ||
-        now.getTime() - event.createdAt.getTime() >= UNKNOWN_EMAIL_GRACE_MS,
+    };
+    let outcome = await this.events.applyInternal({
+      ...delivery,
+      recordUnknown: event.type === "other",
     });
+    for (
+      let waited = 0;
+      outcome === "unknown_email" && waited < UNKNOWN_EMAIL_WAIT_MS;
+      waited += UNKNOWN_EMAIL_POLL_MS
+    ) {
+      await wait(UNKNOWN_EMAIL_POLL_MS);
+      outcome = await this.events.applyInternal({
+        ...delivery,
+        recordUnknown: waited + UNKNOWN_EMAIL_POLL_MS >= UNKNOWN_EMAIL_WAIT_MS,
+      });
+    }
     if (outcome === "ignored") {
       this.logger.debug(
         {
@@ -95,6 +111,6 @@ export class ReceiveEmailWebhookUseCase {
         "MillionSend webhook",
       );
     }
-    return outcome === "unknown_email" ? "retry" : "done";
+    return "done";
   }
 }

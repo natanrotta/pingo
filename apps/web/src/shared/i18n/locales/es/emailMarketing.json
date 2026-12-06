@@ -137,17 +137,11 @@
     "notFound": "Esta plantilla no existe o fue eliminada.",
     "name": "Nombre",
     "subject": "Asunto",
-    "preheader": "Preencabezado",
-    "preheaderHelper": "Aparece junto al asunto en la bandeja de entrada.",
-    "ctaUrl": "Enlace del botón",
-    "ctaUrlHelper": "Se convierte en {{token}} en el HTML, con la UTM de Pingo.",
-    "variables": "Variables",
-    "insertVariable": "Insertar {{variable}}",
     "html": "HTML",
     "htmlHelper": "Los scripts, formularios e iframes se eliminan al guardar.",
     "upload": "Subir archivo .html",
     "preview": "Vista previa",
-    "previewDescription": "Cómo {{name}} vería este e-mail.",
+    "previewDescription": "Cómo se enviará el correo, con el pie de baja que lleva toda campaña.",
     "previewDevice": "Tamaño de la vista previa",
     "desktop": "Computadora",
     "mobile": "Móvil",
@@ -161,22 +155,16 @@
     "deleted": "Plantilla eliminada",
     "errors": {
       "required": "Completa este campo.",
-      "ctaUrl": "Indica un enlace que empiece con http:// o https://.",
       "htmlTooBig": "El HTML supera los 512 KB.",
       "htmlType": "Sube un archivo .html.",
       "htmlRead": "No se pudo leer el archivo.",
       "refused": {
         "too_deep": "El HTML anida demasiados elementos.",
         "too_many_elements": "El HTML tiene demasiados elementos.",
-        "variable_in_url": "En enlaces e imágenes solo se puede usar {{token}} o {{unsubscribe}}, al inicio de la dirección.",
-        "variable_unquoted": "Usa comillas en el atributo que tiene una variable.",
-        "variable_in_style": "No se pueden usar variables en CSS.",
-        "variable_in_comment": "No se pueden usar variables en comentarios condicionales (<!--[if mso]>).",
         "other": "El HTML no se puede guardar."
       }
     },
-    "sanitized": "Se quitaron partes del HTML que ejecutan código. La vista previa muestra lo que se enviará.",
-    "unsubscribeHelper": "Todo e-mail de campaña lleva un enlace para darse de baja. Usa {{token}} en un enlace para elegir dónde va; sin él, el enlace va en un pie al final del e-mail."
+    "sanitized": "Se quitaron partes del HTML que ejecutan código. La vista previa muestra lo que se enviará."
   },
   "quota": {
     "today": "Cuota de hoy {{sent}}/{{limit}}",
@@ -368,7 +356,6 @@
     "estimate": "Previsión",
     "days_one": "~{{count}} día",
     "days_other": "~{{count}} días",
-    "button": "Enlace del botón (con UTM)",
     "splitTitle": "Dividir entre las variaciones",
     "splitDescription": "Para dividir un público en partes iguales entre las variaciones, guárdalas como borrador y usa \"Dividir público\" en la página de una de ellas.",
     "when": "Cuándo enviar",

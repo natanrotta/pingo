@@ -69,8 +69,6 @@ const isAbConflict = (error: unknown): boolean => {
 
 const copyColumns = (copy: EmailCampaignCopy | null) => ({
   subject: copy?.subject ?? null,
-  preheader: copy?.preheader ?? null,
-  cta_url: copy?.ctaUrl ?? null,
   html: copy?.html ?? null,
 });
 
@@ -89,11 +87,9 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
       templateName: row.template.name,
       templateDeleted: row.template.deleted_at !== null,
       copy:
-        row.subject !== null && row.cta_url !== null && row.html !== null
+        row.subject !== null && row.html !== null
           ? {
               subject: row.subject,
-              preheader: row.preheader,
-              ctaUrl: row.cta_url,
               html: row.html,
             }
           : null,

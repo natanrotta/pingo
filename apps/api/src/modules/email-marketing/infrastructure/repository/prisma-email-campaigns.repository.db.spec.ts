@@ -17,10 +17,8 @@ import { PrismaEmailSuppressionsRepository } from "./prisma-email-suppressions.r
 import { PrismaEmailTemplatesRepository } from "./prisma-email-templates.repository";
 
 const copy = {
-  subject: "Oi {{primeiro_nome}}",
-  preheader: null,
-  ctaUrl: "https://cuidda.digital",
-  html: '<p>Oi {{nome}}</p><a href="{{cta_url}}">Ir</a>',
+  subject: "Oi, tudo bem?",
+  html: '<p>Oi</p><a href="https://cuidda.digital">Ir</a>',
 };
 
 describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
@@ -156,7 +154,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
           name: "x",
           template_id: templateId,
           status: "SCHEDULED",
-          ...{ subject: "s", cta_url: "https://x.com", html: "h" },
+          ...{ subject: "s", html: "h" },
         },
       }),
     ).rejects.toThrow();
@@ -458,7 +456,6 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
               .id,
             status: "SENDING",
             subject: "s",
-            cta_url: "https://x.com",
             html: "h",
             started_at: new Date(),
           },
@@ -513,7 +510,6 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
           template_id: template,
           status: "SENDING",
           subject: "s",
-          cta_url: "https://x.com",
           html: "h",
           started_at: new Date(),
         },

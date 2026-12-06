@@ -26,18 +26,15 @@ const TEMPLATE: EmailTemplate = {
   id: "t-1",
   name: "Convite",
   subject: "{{primeiro_nome}}, sua vaga",
-  preheader: null,
-  ctaUrl: "https://cuidda.digital/agenda",
   html: "<p>Oi</p>",
   campaignCount: 0,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
 
-const ANA = { name: "Ana Souza", email: "ana@x.com" };
 
 const render = (onCreated = vi.fn()) =>
-  renderWithProviders(<EmailCampaignWizard recipient={ANA} onCreated={onCreated} />);
+  renderWithProviders(<EmailCampaignWizard onCreated={onCreated} />);
 
 const next = () => userEvent.click(screen.getByRole("button", { name: /Continuar/ }));
 
@@ -106,13 +103,17 @@ describe("EmailCampaignWizard", () => {
     expect(screen.getByText("Escolha um template.")).toBeInTheDocument();
   });
 
-  it("previews the template's subject for the user", async () => {
+  it("previews the template's subject as it is, and its HTML with the unsubscribe footer", async () => {
     render();
     await userEvent.type(screen.getByLabelText("Nome da campanha"), "BF");
     await next();
     expect(
-      await screen.findByText("Ana, sua vaga", { selector: "p" }),
+      await screen.findByText("{{primeiro_nome}}, sua vaga", { selector: "p" }),
     ).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("radio", { name: /Convite/ }));
+    const preview = screen.getByTitle("Pré-visualização");
+    expect(preview).toHaveAttribute("sandbox", "");
+    expect(preview.getAttribute("srcdoc")).toContain("Descadastre-se");
   });
 
   it("disables a contact without an e-mail, and counts from step 3", async () => {
@@ -126,16 +127,14 @@ describe("EmailCampaignWizard", () => {
     expect(await screen.findByText("2 destinatários")).toBeInTheDocument();
   });
 
-  it("reviews who is left out and the button's UTM, then creates and starts", async () => {
+  it("reviews who is left out, then creates and starts", async () => {
     const onCreated = vi.fn();
     render(onCreated);
     await goToReview();
     expect(
       await screen.findByText("1 sem e-mail · 2 bloqueados"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/utm_campaign=black-friday/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/utm_/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Criar e iniciar" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(emailCampaigns.create).toHaveBeenCalledWith({

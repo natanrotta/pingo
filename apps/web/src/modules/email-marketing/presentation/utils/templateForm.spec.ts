@@ -11,10 +11,8 @@ import {
 
 const DRAFT: TemplateDraft = {
   name: "Boas-vindas",
-  subject: "Oi {{primeiro_nome}}",
-  preheader: "  ",
-  ctaUrl: " https://cuidda.digital ",
-  html: "<p>Oi</p>",
+  subject: " Oi {{primeiro_nome}} ",
+  html: " <p>Oi</p> ",
 };
 
 describe("validateTemplate", () => {
@@ -22,13 +20,10 @@ describe("validateTemplate", () => {
     expect(validateTemplate(DRAFT)).toEqual({});
   });
 
-  it("asks for every field but the preheader, and an http(s) link", () => {
-    expect(
-      validateTemplate({ ...DRAFT, name: " ", subject: "", ctaUrl: "javascript:x", html: "" }),
-    ).toEqual({
+  it("asks for every field", () => {
+    expect(validateTemplate({ name: " ", subject: "", html: " " })).toEqual({
       name: "editor.errors.required",
       subject: "editor.errors.required",
-      ctaUrl: "editor.errors.ctaUrl",
       html: "editor.errors.required",
     });
   });
@@ -41,13 +36,11 @@ describe("validateTemplate", () => {
 });
 
 describe("templateInput", () => {
-  it("trims, and a blank preheader is none", () => {
+  it("trims the name and the subject, and keeps the HTML as it is", () => {
     expect(templateInput(DRAFT)).toEqual({
       name: "Boas-vindas",
       subject: "Oi {{primeiro_nome}}",
-      preheader: null,
-      ctaUrl: "https://cuidda.digital",
-      html: "<p>Oi</p>",
+      html: " <p>Oi</p> ",
     });
   });
 });
@@ -65,13 +58,15 @@ describe("templateFailure", () => {
 
   it("names the reason the API gave", () => {
     expect(templateFailure(refused("too_deep"))).toBe("editor.errors.refused.too_deep");
-    expect(templateFailure(refused("variable_in_style"))).toBe(
-      "editor.errors.refused.variable_in_style",
+    expect(templateFailure(refused("too_many_elements"))).toBe(
+      "editor.errors.refused.too_many_elements",
     );
   });
 
   it("has a general message for a reason it does not know, and leaves the rest to a toast", () => {
     expect(templateFailure(refused("newer"))).toBe("editor.errors.refused.other");
+    // A reason an older API gave, which no longer exists.
+    expect(templateFailure(refused("variable_in_url"))).toBe("editor.errors.refused.other");
     expect(
       templateFailure(new AppError("x", ErrorCodes.VALIDATION_ERROR, 422)),
     ).toBeNull();

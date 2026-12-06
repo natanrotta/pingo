@@ -1201,15 +1201,13 @@ model email_webhook_event {
   @@map("email_webhook_event")
 }
 
-/// An HTML e-mail with a button to the account's site (`cta_url`), sanitized
-/// when saved. Soft-deleted.
+/// An HTML e-mail (name, subject and HTML, sent as it is), sanitized when
+/// saved. Soft-deleted.
 model email_template {
   id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
   name       String
   subject    String
-  preheader  String?
-  cta_url    String
   html       String
   created_at DateTime  @default(now())
   updated_at DateTime  @default(now()) @updatedAt
@@ -1246,16 +1244,16 @@ enum email_recipient_status {
   SKIPPED
 }
 
-/// A template sent to contacts. `subject`, `preheader`, `cta_url` and `html`
-/// are copied from the template when it is scheduled or started, so editing
-/// or deleting the template never changes it. The variations of an A/B/C/D
+/// A template sent to contacts. `subject` and `html` are copied from the
+/// template when it is scheduled or started, so editing or deleting the
+/// template never changes it. The variations of an A/B/C/D
 /// test share `ab_group_id` (and `ab_group_name`, renamed together). Not
 /// modeled by Prisma (hand-written in `email_campaigns`):
 /// `email_campaign_ab_label_key`, unique (`ab_group_id`, `ab_label`) where
 /// `ab_group_id` is set; `email_campaign_scheduled_idx` on `scheduled_at`
 /// where SCHEDULED; the CHECKs `email_campaign_scheduled_chk` (SCHEDULED has
-/// `scheduled_at`), `email_campaign_copy_chk` (out of DRAFT, but CANCELED, it has its copy)
-/// and `email_campaign_ab_chk` (group, name and label together, A–D).
+/// `scheduled_at`), `email_campaign_copy_chk` (out of DRAFT, but CANCELED,
+/// it has its copy: `subject` and `html`) and `email_campaign_ab_chk` (group, name and label together, A–D).
 /// Who the account's campaigns never e-mail again, by address (lower case:
 /// the CHECK `email_suppression_email_lower_chk`, hand-written), whatever
 /// contact holds it: deleting and re-creating the contact keeps it. Written by
@@ -1282,8 +1280,6 @@ model email_campaign {
   name          String
   template_id   String
   subject       String?
-  preheader     String?
-  cta_url       String?
   html          String?
   ab_group_id   String?
   ab_group_name String?

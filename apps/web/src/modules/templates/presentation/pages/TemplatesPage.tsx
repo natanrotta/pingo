@@ -379,6 +379,7 @@ export function TemplatesPage() {
     <>
       <PageHeader
         icon={FiFileText}
+        accent="purple"
         title={t("title")}
         description={t("description")}
         actions={

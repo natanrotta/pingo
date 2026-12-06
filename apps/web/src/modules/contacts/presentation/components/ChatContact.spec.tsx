@@ -41,7 +41,7 @@ describe("ChatContact", () => {
     expect(contacts.get).toHaveBeenCalledWith("c1", expect.anything());
   });
 
-  it("opens the contact's drawer, and saving changes the contact", async () => {
+  it("opens the contact's modal, and saving changes the contact", async () => {
     contacts.get.mockResolvedValue(makeContact({ name: "Ana Souza" }));
     contacts.update.mockResolvedValue(makeContact({ name: "Ana Paula" }));
     renderWithProviders(<ChatContact contactId="c1" />);
@@ -49,7 +49,7 @@ describe("ChatContact", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Ver o contato Ana Souza" }),
     );
-    const name = await screen.findByLabelText("Nome");
+    const name = await screen.findByLabelText(/^Nome/);
     expect(name).toHaveValue("Ana Souza");
     await userEvent.clear(name);
     await userEvent.type(name, "Ana Paula");

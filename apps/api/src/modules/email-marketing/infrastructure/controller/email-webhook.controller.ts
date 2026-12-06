@@ -26,8 +26,6 @@ export class EmailWebhookController {
       body: Buffer.isBuffer(body) ? body : Buffer.alloc(0),
     });
     if (answer === "refused") return refuseWebhook(res, EMAIL_WEBHOOK_HINT);
-    // MillionSend delivers it again a little later.
-    if (answer === "retry") return res.sendStatus(503);
     return res.sendStatus(204);
   }
 }

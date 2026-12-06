@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import {
-  renderEmailTemplate,
+  withUnsubscribeFooter,
   type EmailTestSendDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -24,13 +24,10 @@ export interface SendTestEmailInput {
   templateId: string;
 }
 
-/** The `utm_campaign` of a test's button. */
-const TEST_CAMPAIGN = "teste";
-
 /**
- * "Enviar teste para mim": the template, rendered for the signed-in user (as
- * the sample contact), goes to that user's own e-mail and nowhere else, so
- * the feature cannot send arbitrary mail. 409 without a connection.
+ * "Enviar teste para mim": the template, as a campaign sends it, goes to the
+ * signed-in user's own e-mail and nowhere else, so the feature cannot send
+ * arbitrary mail. 409 without a connection.
  */
 @injectable()
 export class SendTestEmailTemplateUseCase {
@@ -66,22 +63,17 @@ export class SendTestEmailTemplateUseCase {
       this.connections,
       accountId,
     );
-    const rendered = renderEmailTemplate(
-      template,
-      { name: user.name, email: user.email },
-      TEST_CAMPAIGN,
-      // As the person sees it, with a link that leads nowhere: a test has no
-      // recipient to unsubscribe.
-      { unsubscribeUrl: "#" },
-    );
+    // As the person sees it, with a footer whose link leads nowhere: a test
+    // has no recipient to unsubscribe.
+    const html = withUnsubscribeFooter(template.html, "#");
     const { id } = await markInvalidOnRefusal(this.connections, accountId, () =>
       this.provider.send(apiKey, {
         fromName: connection.fromName,
         fromEmail: connection.fromEmail,
         to: user.email,
         replyTo: connection.replyTo,
-        subject: `[Teste] ${rendered.subject}`,
-        html: rendered.html,
+        subject: `[Teste] ${template.subject}`,
+        html,
         tags: { pingo_kind: "test", pingo_template: template.id },
         idempotencyKey: randomUUID(),
       }),

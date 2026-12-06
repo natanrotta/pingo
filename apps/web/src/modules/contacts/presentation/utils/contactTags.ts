@@ -1,5 +1,8 @@
 import type { Tag } from "@/modules/contacts/domain/entities/Contact";
 
+/** The longest label the API takes for a tag (`MAX_TAG_LABEL`). */
+export const MAX_TAG_LABEL = 40;
+
 /** How many tags a row of the list shows before "+N". */
 export const TAGS_PER_ROW = 2;
 
@@ -29,6 +32,13 @@ export function filterTags<T extends Tag>(
 ): T[] {
   const query = fold(search);
   return query ? tags.filter(({ label }) => fold(label).includes(query)) : [...tags];
+}
+
+/** Whether a tag already has this label, case aside: the API refuses a
+ *  second one (`TAG_LABEL_TAKEN`). */
+export function hasTagLabel(tags: readonly Tag[], label: string): boolean {
+  const query = label.trim().toLowerCase();
+  return tags.some((tag) => tag.label.toLowerCase() === query);
 }
 
 /** The same set of tag ids, whatever the order. */

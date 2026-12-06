@@ -15,9 +15,7 @@ import { PrismaEmailWebhookEventsRepository } from "./prisma-email-webhook-event
 
 const copy = {
   subject: "Oi",
-  preheader: null,
-  ctaUrl: "https://cuidda.digital",
-  html: '<p>Oi</p><a href="{{cta_url}}">Ir</a>',
+  html: '<p>Oi</p><a href="https://cuidda.digital">Ir</a>',
 };
 
 const T0 = new Date("2026-12-01T12:00:00Z");

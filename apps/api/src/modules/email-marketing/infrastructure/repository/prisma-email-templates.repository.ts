@@ -20,8 +20,6 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
       accountId: row.account_id,
       name: row.name,
       subject: row.subject,
-      preheader: row.preheader,
-      ctaUrl: row.cta_url,
       html: row.html,
       campaignCount: campaignCount ?? row._count?.campaigns ?? 0,
       createdAt: row.created_at,
@@ -64,8 +62,6 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
           account_id: accountId,
           name: data.name,
           subject: data.subject,
-          preheader: data.preheader,
-          cta_url: data.ctaUrl,
           html: data.html,
         },
       });
@@ -86,8 +82,6 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
         data: {
           name: changes.name,
           subject: changes.subject,
-          preheader: changes.preheader,
-          cta_url: changes.ctaUrl,
           html: changes.html,
         },
       });

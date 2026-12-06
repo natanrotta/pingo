@@ -5,8 +5,6 @@ export interface EmailTemplateProps {
   accountId: string;
   name: string;
   subject: string;
-  preheader: string | null;
-  ctaUrl: string;
   html: string;
   /** Campaigns made with it. */
   campaignCount: number;
@@ -14,7 +12,7 @@ export interface EmailTemplateProps {
   updatedAt: Date;
 }
 
-/** An HTML e-mail of the account, with a button to its site. */
+/** An HTML e-mail of the account: a name, a subject and the HTML. */
 export class EmailTemplate {
   constructor(private readonly props: EmailTemplateProps) {}
 
@@ -30,14 +28,6 @@ export class EmailTemplate {
     return this.props.subject;
   }
 
-  get preheader(): string | null {
-    return this.props.preheader;
-  }
-
-  get ctaUrl(): string {
-    return this.props.ctaUrl;
-  }
-
   get html(): string {
     return this.props.html;
   }
@@ -47,8 +37,6 @@ export class EmailTemplate {
       id: this.props.id,
       name: this.props.name,
       subject: this.props.subject,
-      preheader: this.props.preheader,
-      ctaUrl: this.props.ctaUrl,
       html: this.props.html,
       campaignCount: this.props.campaignCount,
       createdAt: this.props.createdAt.toISOString(),

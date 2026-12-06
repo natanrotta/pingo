@@ -65,6 +65,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         icon={FiSettings}
+        accent="gray"
         title={t("page.title")}
         description={t("page.description", { name: user.name })}
       />

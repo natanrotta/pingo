@@ -31,12 +31,12 @@
   },
   "filter": {
     "tags": "Tags",
-    "tagsActive_one": "{{count}} tag",
-    "tagsActive_other": "{{count}} tags",
+    "tagsActive_one": "Tags: {{count}} selected",
+    "tagsActive_other": "Tags: {{count}} selected",
     "match": "Contacts with",
     "matchOption": {
-      "any": "Any of the tags",
-      "all": "All of the tags"
+      "any": "Any of them",
+      "all": "All of them"
     },
     "noTags": "No tags yet",
     "clear": "Clear",
@@ -49,7 +49,8 @@
     "created": "Created",
     "range": "{{from}} – {{to}}",
     "since": "Since {{day}}",
-    "until": "Until {{day}}"
+    "until": "Until {{day}}",
+    "tagsTitle": "Filter by tags"
   },
   "bulk": {
     "label": "Actions on the selected contacts",
@@ -78,8 +79,6 @@
     "phone": "Phone",
     "country": "Phone country",
     "tags": "Tags",
-    "manageTags": "Manage tags",
-    "addTag": "Add",
     "removeTag": "Remove the tag {{label}}",
     "source": "Source",
     "createdAt": "Created",
@@ -95,7 +94,12 @@
       "emailTaken": "Another contact already has this e-mail",
       "phoneTaken": "Another contact already has this phone",
       "phoneInvalid": "Invalid phone for the chosen country"
-    }
+    },
+    "editTitle": "Edit contact",
+    "description": "A name and at least an e-mail or a phone.",
+    "namePlaceholder": "E.g.: Ana Souza",
+    "emailPlaceholder": "name@company.com",
+    "save": "Save"
   },
   "source": {
     "CHANNEL": "Inbox",
@@ -122,8 +126,6 @@
     "deleteImpact_one": "It leaves {{count}} contact.",
     "deleteImpact_other": "It leaves {{count}} contacts.",
     "new": "New tag",
-    "newLabel": "Name of the new tag",
-    "create": "Create tag",
     "searchPlaceholder": "Search tag",
     "searchLabel": "Search tags",
     "empty": {
@@ -165,5 +167,33 @@
     "open": "View contact",
     "openNamed": "View the contact {{name}}",
     "tags": "Contact tags"
+  },
+  "phone": {
+    "country": "Phone country: {{country}}",
+    "countries": "Countries",
+    "search": "Search country…",
+    "searchLabel": "Search country",
+    "noResults": "No country found",
+    "numberPlaceholder": "Number"
+  },
+  "tagSelect": {
+    "placeholder": "Select tags for the contact",
+    "search": "Search tag…",
+    "searchLabel": "Search tag",
+    "empty": "No tags yet",
+    "noResults": "No tag found",
+    "create": "Create new tag",
+    "createNamed": "Create “{{label}}”"
+  },
+  "tagCreate": {
+    "title": "New tag",
+    "description": "A short name and a color to recognize it at a glance.",
+    "name": "Name",
+    "namePlaceholder": "E.g.: Urgent",
+    "count": "{{count}} of {{max}} characters",
+    "color": "Color",
+    "preview": "Preview",
+    "previewEmpty": "Tag",
+    "create": "Create"
   }
 }

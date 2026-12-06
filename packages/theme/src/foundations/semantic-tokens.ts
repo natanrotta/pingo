@@ -282,7 +282,8 @@ export const semanticTokens = defineSemanticTokens({
       },
     },
     // The dot of a contact tag: the eight keys of `TAG_COLORS`
-    // (`@pingo/shared-types`). Only the dot is colored; the chip stays gray.
+    // (`@pingo/shared-types`). The dot is colored; where a tag is picked its
+    // chip takes a faint wash of it (`TAG_TINTS`, web), elsewhere it is gray.
     tag: {
       blue: { value: { _light: "#0d6ecd", _dark: "#52a9ff" } },
       sky: { value: { _light: "#0a7ea4", _dark: "#4cc5ec" } },

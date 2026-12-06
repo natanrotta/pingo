@@ -8,8 +8,7 @@ describe("EmailCampaign", () => {
       id: "campaign-1",
       name: "Black Friday",
       templateName: "Convite",
-      subject: "Oi {{primeiro_nome}}",
-      ctaUrl: "https://cuidda.digital/agenda",
+      subject: "Oi, tudo bem?",
       status: "SENDING",
       startedAt: "2026-01-02T12:00:00.000Z",
       scheduledAt: null,
@@ -22,8 +21,6 @@ describe("EmailCampaign", () => {
     const json = makeEmailCampaign({ copy: null, status: "DRAFT" }).toJSON();
     expect(json).toMatchObject({
       subject: null,
-      preheader: null,
-      ctaUrl: null,
     });
   });
 

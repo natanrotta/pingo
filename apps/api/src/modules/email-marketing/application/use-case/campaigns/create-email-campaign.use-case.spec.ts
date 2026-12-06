@@ -56,7 +56,6 @@ describe("CreateEmailCampaignUseCase", () => {
       status: "SENDING",
       startedAt: NOW.toISOString(),
       subject: world.template.subject,
-      ctaUrl: world.template.ctaUrl,
     });
   });
 

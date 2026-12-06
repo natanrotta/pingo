@@ -60,7 +60,7 @@ describe("RunEmailSendsUseCase", () => {
     vi.useRealTimers();
   });
 
-  it("sends each e-mail rendered for its contact, keyed by the recipient", async () => {
+  it("sends the template as it is, with its own unsubscribe footer, keyed by the recipient", async () => {
     const { at, campaign, audience, provider, recipientsOf, statusOf } =
       setup();
     audience.add(1, { name: "Ana Souza", email: "ana@x.com" });
@@ -73,13 +73,14 @@ describe("RunEmailSendsUseCase", () => {
     expect(apiKey).toBe("ms_stored_key_9f3a");
     expect(email).toMatchObject({
       to: "ana@x.com",
-      subject: "Oi Ana",
+      subject: "Oi, tudo bem?",
       fromEmail: "contato@cuidda.digital",
       idempotencyKey: recipient!.id,
       tags: { pingo_campaign: sending.id, pingo_recipient: recipient!.id },
     });
-    expect(email.html).toContain("Ana Souza");
-    expect(email.html).toContain("utm_campaign=black-friday");
+    expect(email.html).toMatch(
+      /^<p>Oi<\/p><a href="https:\/\/cuidda\.digital">Ir<\/a><div /,
+    );
     // Its own unsubscribe link: in the footer and in the RFC 8058 headers.
     const link = `https://api.x/api/email/unsubscribe/${recipient!.id}.sig`;
     expect(email.unsubscribeUrl).toBe(link);
@@ -93,7 +94,7 @@ describe("RunEmailSendsUseCase", () => {
     expect(statusOf(sending.id)).toBe("COMPLETED");
   });
 
-  it("escapes a contact's name in the html (untrusted data)", async () => {
+  it("never puts a contact's data in the e-mail (no variables)", async () => {
     const { at, campaign, audience, provider } = setup();
     audience.add(1, { name: "<script>x</script>" });
     await campaign({ action: "start" });
@@ -469,8 +470,6 @@ describe("RunEmailSendsUseCase", () => {
         status: "SENDING",
         copy: {
           subject: "s",
-          preheader: null,
-          ctaUrl: "https://x.com",
           html: "<p>x</p>",
         },
         scheduledAt: null,
@@ -495,8 +494,6 @@ describe("RunEmailSendsUseCase", () => {
       status: "SENDING",
       copy: {
         subject: "s",
-        preheader: null,
-        ctaUrl: "https://x.com",
         html: "<p>x</p>",
       },
       scheduledAt: null,

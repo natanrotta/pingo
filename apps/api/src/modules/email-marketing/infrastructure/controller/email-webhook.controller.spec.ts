@@ -76,10 +76,10 @@ describe("EmailWebhookController", () => {
     expect(warn).toHaveBeenCalledWith({}, EMAIL_WEBHOOK_HINT);
   });
 
-  it("asks MillionSend to deliver again with a 503", async () => {
-    execute.mockResolvedValue("retry");
+  it("answers a signed delivery with 204", async () => {
+    execute.mockResolvedValue("done");
     const { req, res, response } = setup({}, body);
     await controller.receive(req, response);
-    expect(res.sendStatus).toHaveBeenCalledWith(503);
+    expect(res.sendStatus).toHaveBeenCalledWith(204);
   });
 });

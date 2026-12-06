@@ -6,7 +6,6 @@ import { FiMail } from "@/shared/components/icons";
 import { DetailPageGuard } from "@/shared/components/ui/DetailPageGuard";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
-import { useAuth } from "@/modules/auth";
 import { EmailTemplateEditor } from "@/modules/email-marketing/presentation/components/EmailTemplateEditor";
 import { useEmailTemplate } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
 
@@ -17,16 +16,12 @@ const TEMPLATES_TAB = `${ROUTE_PATHS.emailMarketing}?tab=templates`;
 /** A template's editor; `/email-marketing/templates/new` for a new one. */
 export function EmailTemplateEditorPage() {
   const { t } = useTranslation("emailMarketing");
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { id = NEW } = useParams<{ id: string }>();
   const isNew = id === NEW;
   const { data: template, isPending, error } = useEmailTemplate(
     isNew ? undefined : id,
   );
-
-  // The shell renders a page only with a session.
-  if (!user) return null;
 
   const header = (
     <PageHeader
@@ -38,7 +33,6 @@ export function EmailTemplateEditorPage() {
   const editor = (
     <EmailTemplateEditor
       template={template}
-      recipient={{ name: user.name, email: user.email }}
       onCreated={(created) =>
         navigate(generatePath(ROUTE_PATHS.emailTemplateEditor, { id: created.id }), {
           replace: true,

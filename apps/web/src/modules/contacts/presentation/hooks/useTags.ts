@@ -9,6 +9,7 @@ import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
   CreateTagInput,
+  TagWithCount,
   UpdateTagInput,
 } from "@/modules/contacts/domain/entities/Contact";
 
@@ -21,14 +22,22 @@ export function useTags(enabled = true) {
   });
 }
 
-/** No `onError`: the tags drawer says a taken label in place
- *  (`tagErrorKey`), anything else in a toast. */
+/** No `onError`: the modal of a new tag says a taken label in place
+ *  (`tagErrorKey`), anything else in a toast. The tag joins the list at once,
+ *  so a form that picks it (the contact's) knows it before the list is read
+ *  again. */
 export function useCreateTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateTagInput) => repositories.tags.create(input),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.tags.list() }),
+    onSuccess: (tag) => {
+      queryClient.setQueryData<TagWithCount[]>(queryKeys.tags.list(), (tags) =>
+        tags && !tags.some(({ id }) => id === tag.id)
+          ? [...tags, { ...tag, contactCount: 0 }]
+          : tags,
+      );
+      return queryClient.invalidateQueries({ queryKey: queryKeys.tags.list() });
+    },
   });
 }
 

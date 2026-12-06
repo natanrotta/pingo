@@ -38,13 +38,12 @@ describe("SendTestEmailTemplateUseCase", () => {
     );
   });
 
-  it("sends the template rendered for the signed-in user, to that user only", async () => {
+  it("sends the template as it is to the signed-in user, and to that user only", async () => {
     connections.seed({ accountId: "a", replyTo: "r@cuidda.digital" });
     const template = templates.seed({
       accountId: "a",
       subject: "Oi {{primeiro_nome}}",
-      ctaUrl: "https://cuidda.digital/a",
-      html: '<p>{{nome}}</p><a href="{{cta_url}}">Ir</a>',
+      html: '<p>{{nome}}</p><a href="https://cuidda.digital/a">Ir</a>',
     });
 
     await expect(
@@ -59,12 +58,12 @@ describe("SendTestEmailTemplateUseCase", () => {
       fromEmail: "contato@cuidda.digital",
       to: "ana@x.com",
       replyTo: "r@cuidda.digital",
-      subject: "[Teste] Oi Ana",
+      subject: "[Teste] Oi {{primeiro_nome}}",
       tags: { pingo_kind: "test", pingo_template: template.id },
     });
     // The footer's link leads nowhere, and no unsubscribe header is sent.
     expect(email.html).toMatch(
-      /^<p>Ana Souza<\/p><a href="https:\/\/cuidda\.digital\/a\?utm_source=pingo&amp;utm_medium=email&amp;utm_campaign=teste">Ir<\/a><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/,
+      /^<p>\{\{nome\}\}<\/p><a href="https:\/\/cuidda\.digital\/a">Ir<\/a><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/,
     );
     expect(email.unsubscribeUrl).toBeUndefined();
     expect(email.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);

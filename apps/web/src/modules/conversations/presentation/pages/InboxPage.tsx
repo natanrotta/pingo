@@ -3,10 +3,16 @@ import { Box, Flex, Heading, Icon, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { INBOX_TABS } from "@pingo/shared-types";
-import { FiCalendar, FiInbox, FiPlus } from "@/shared/components/icons";
+import {
+  FiCalendar,
+  FiInbox,
+  FiMessageCircle,
+  FiPlus,
+} from "@/shared/components/icons";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { PageTabs } from "@/shared/components/ui/PageTabs";
 import { Tag } from "@/shared/components/ui/Tag";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
@@ -231,6 +237,9 @@ export function InboxPage() {
           borderColor="border.subtle"
         >
           <Flex align="center" wrap="wrap" rowGap={3} px={4} pt="18px" pb="1.5">
+            <Box me="2">
+              <PageIconTile icon={FiMessageCircle} accent="teal" />
+            </Box>
             <Heading
               as="h1"
               id={TITLE_ID}

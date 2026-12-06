@@ -82,7 +82,7 @@ describe("MillionSend webhook route (public, signed)", () => {
         })
       ).status,
     ).toBe(401);
-    useCase.execute.mockResolvedValueOnce("retry");
+    useCase.execute.mockResolvedValueOnce("done");
     expect(
       (
         await fetch(`${base}/conn-1`, {
@@ -91,6 +91,6 @@ describe("MillionSend webhook route (public, signed)", () => {
           body: "{}",
         })
       ).status,
-    ).toBe(503);
+    ).toBe(204);
   });
 });

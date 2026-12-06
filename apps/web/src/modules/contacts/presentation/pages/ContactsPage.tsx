@@ -6,7 +6,7 @@ import type {
   ContactEmailFilter,
 } from "@/modules/contacts/domain/entities/Contact";
 import { BulkActionsBar } from "@/modules/contacts/presentation/components/BulkActionsBar";
-import { ContactDrawer } from "@/modules/contacts/presentation/components/ContactDrawer";
+import { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
 import { ContactsTable } from "@/modules/contacts/presentation/components/ContactsTable";
 import { CreatedFilterMenu } from "@/modules/contacts/presentation/components/CreatedFilterMenu";
 import { TagsDrawer } from "@/modules/contacts/presentation/components/TagsDrawer";
@@ -31,7 +31,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Panel } from "@/shared/components/ui/Panel";
 import { useNotify } from "@/shared/hooks/useNotify";
 
-/** What the drawer of a contact shows: a new one, or a saved one as its row
+/** What the modal of a contact shows: a new one, or a saved one as its row
  *  is now. Every opening has its own number, so the form starts again from
  *  that data (an edit that was cancelled is gone). */
 type Opened = { opening: number; contact: Contact | null };
@@ -46,7 +46,7 @@ type PendingDelete =
  * typed in any way, and filtered by tags (any or all), by e-mail and by the
  * day they were created (in the URL). More rows load as the list scrolls.
  * Rows are selected to tag, untag or delete many at once; a row opens the
- * contact in a drawer, and "Tags" opens the drawer of the tags.
+ * contact in a modal, and "Tags" opens the drawer of the tags.
  */
 export function ContactsPage() {
   const { t } = useTranslation("contacts");
@@ -93,9 +93,9 @@ export function ContactsPage() {
     [contacts],
   );
 
-  const contactDrawer = useDisclosure();
+  const contactModal = useDisclosure();
   const tagsDrawer = useDisclosure();
-  // Kept after the drawer closes: it is still on screen while it leaves.
+  // Kept after the modal closes: it is still on screen while it leaves.
   const [opened, setOpened] = useState<Opened>({
     opening: 0,
     contact: null,
@@ -106,17 +106,17 @@ export function ContactsPage() {
   const deleteContact = useDeleteContact();
   const bulk = useBulkContacts();
 
-  const { onOpen: openContactDrawer } = contactDrawer;
+  const { onOpen: openContactModal } = contactModal;
   const openNew = useCallback(() => {
     setOpened((current) => ({ opening: current.opening + 1, contact: null }));
-    openContactDrawer();
-  }, [openContactDrawer]);
+    openContactModal();
+  }, [openContactModal]);
   const openContact = useCallback(
     (contact: Contact) => {
       setOpened((current) => ({ opening: current.opening + 1, contact }));
-      openContactDrawer();
+      openContactModal();
     },
-    [openContactDrawer],
+    [openContactModal],
   );
   const askDelete = useCallback(
     (contact: Contact) => setPendingDelete({ kind: "one", contact }),
@@ -254,6 +254,7 @@ export function ContactsPage() {
     <>
       <PageHeader
         icon={FiUsers}
+        accent="green"
         title={t("title")}
         description={t("description")}
         actions={
@@ -348,14 +349,13 @@ export function ContactsPage() {
         {renderBody()}
       </Panel>
 
-      <ContactDrawer
+      <ContactModal
         key={opened.opening}
-        isOpen={contactDrawer.open}
-        onClose={contactDrawer.onClose}
+        isOpen={contactModal.open}
+        onClose={contactModal.onClose}
         contact={opened.contact}
         tags={tags}
         areTagsLoaded={tagsQuery.isSuccess}
-        onManageTags={tagsDrawer.onOpen}
       />
       <TagsDrawer
         isOpen={tagsDrawer.open}

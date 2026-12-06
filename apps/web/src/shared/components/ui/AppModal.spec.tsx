@@ -132,6 +132,45 @@ describe("AppModal", () => {
     expect(onCancelAction).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("describes the dialog with the line under its title", async () => {
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Nova etiqueta"
+        description="Um nome curto e uma cor."
+      >
+        <p>corpo</p>
+      </AppModal>,
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Nova etiqueta" }),
+    ).toHaveAccessibleDescription("Um nome curto e uma cor.");
+  });
+
+  it("submits the form of its body from the primary button", async () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) =>
+      event.preventDefault(),
+    );
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Título"
+        primaryActionLabel="Criar"
+        primaryActionFormId="the-form"
+        primaryActionIcon={<span data-testid="plus" />}
+      >
+        <form id="the-form" onSubmit={onSubmit} />
+      </AppModal>,
+    );
+
+    const create = await screen.findByRole("button", { name: "Criar" });
+    expect(create).toContainElement(screen.getByTestId("plus"));
+    await userEvent.click(create);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
 });
 
 /**

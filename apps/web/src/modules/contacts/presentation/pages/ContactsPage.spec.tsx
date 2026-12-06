@@ -135,20 +135,19 @@ describe("ContactsPage", () => {
     await table();
     await userEvent.click(byCy("contacts-tags-filter"));
     await userEvent.click(
-      await screen.findByRole("menuitemcheckbox", { name: /Leads/ }),
+      await screen.findByRole("checkbox", { name: "Leads" }),
     );
-    await userEvent.click(
-      await screen.findByRole("menuitemcheckbox", { name: /VIP/ }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitemradio", { name: "Todas as tags" }),
-    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: "VIP" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Todas" }));
 
     await waitFor(() =>
       expect(lastQuery()).toEqual({ tagIds: ["t1", "t2"], tagMatch: "all" }),
     );
     expect(location()).toBe("/contacts?tag=t2&tag=t1&match=all");
-    expect(byCy("contacts-tags-filter")).toHaveTextContent("2 tags");
+    expect(byCy("contacts-tags-filter")).toHaveAccessibleName(
+      "Etiquetas: 2 selecionadas",
+    );
+    expect(byCy("contacts-tags-filter")).toHaveTextContent("2");
   });
 
   it("filters by e-mail through the URL", async () => {
@@ -219,7 +218,7 @@ describe("ContactsPage", () => {
     });
     expect(bar).toHaveTextContent("20 selecionados");
     await userEvent.click(
-      within(bar).getByRole("button", { name: /Aplicar tag/ }),
+      within(bar).getByRole("button", { name: /Aplicar etiqueta/ }),
     );
     await userEvent.click(await screen.findByRole("menuitem", { name: "VIP" }));
 
@@ -234,7 +233,7 @@ describe("ContactsPage", () => {
       expect(toaster.create).toHaveBeenCalledWith(
         expect.objectContaining({
           type: "success",
-          title: "Tag aplicada a 20 contatos",
+          title: "Etiqueta aplicada a 20 contatos",
         }),
       ),
     );
@@ -268,28 +267,42 @@ describe("ContactsPage", () => {
     );
   });
 
-  it("opens an imported contact with its origin", async () => {
+  it("opens a contact from its row in the modal, with its origin", async () => {
     render();
     await table();
     await userEvent.click(rowOf("Bruno Lima"));
 
-    const drawer = await screen.findByRole("dialog");
-    expect(within(drawer).getByText("Origem")).toBeInTheDocument();
-    expect(within(drawer).getByText("MCP")).toBeInTheDocument();
+    const modal = await screen.findByRole("dialog", { name: "Editar contato" });
+    expect(within(modal).getByLabelText(/^Nome/)).toHaveValue("Bruno Lima");
+    expect(
+      modal.querySelector('[data-cy="contact-details"]'),
+    ).toHaveTextContent("Origem: MCP");
+  });
+
+  it("opens an empty modal from Novo contato", async () => {
+    render();
+    await table();
+    await userEvent.click(byCy("contacts-new"));
+
+    const modal = await screen.findByRole("dialog", { name: "Novo contato" });
+    expect(within(modal).getByLabelText(/^Nome/)).toHaveValue("");
+    expect(
+      within(modal).getByRole("button", { name: "Criar contato" }),
+    ).toBeInTheDocument();
   });
 
   it("forgets an edit that was cancelled when the contact opens again", async () => {
     render();
     await table();
     await userEvent.click(rowOf("Bruno Lima"));
-    const name = await screen.findByLabelText("Nome");
+    const name = await screen.findByLabelText(/^Nome/);
     await userEvent.clear(name);
     await userEvent.type(name, "Outro nome");
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await userEvent.click(rowOf("Bruno Lima"));
-    expect(await screen.findByLabelText("Nome")).toHaveValue("Bruno Lima");
+    expect(await screen.findByLabelText(/^Nome/)).toHaveValue("Bruno Lima");
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
@@ -297,7 +310,7 @@ describe("ContactsPage", () => {
     render();
     await table();
     await userEvent.click(rowOf("Bruno Lima"));
-    await screen.findByLabelText("Nome");
+    await screen.findByLabelText(/^Nome/);
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -312,7 +325,7 @@ describe("ContactsPage", () => {
       name: "Ações nos contatos selecionados",
     });
     await userEvent.click(
-      within(bar).getByRole("button", { name: /Aplicar tag/ }),
+      within(bar).getByRole("button", { name: /Aplicar etiqueta/ }),
     );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Leads" }),
@@ -323,7 +336,7 @@ describe("ContactsPage", () => {
 
     await userEvent.click(rowOf("Bruno Lima"));
     expect(
-      await screen.findByRole("button", { name: "Remover a tag Leads" }),
+      await screen.findByRole("button", { name: "Remover a etiqueta Leads" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
@@ -345,7 +358,7 @@ describe("ContactsPage", () => {
     contacts.bulk.mockResolvedValue({ affected: 1 });
     contacts.list.mockResolvedValue(page([ANA]));
     await userEvent.click(
-      within(bar).getByRole("button", { name: /Remover tag/ }),
+      within(bar).getByRole("button", { name: /Remover etiqueta/ }),
     );
     await userEvent.click(await screen.findByRole("menuitem", { name: "VIP" }));
 
@@ -355,7 +368,7 @@ describe("ContactsPage", () => {
     ).toHaveTextContent("1 selecionado");
   });
 
-  it("drops a contact deleted in its drawer from the selection", async () => {
+  it("drops a contact deleted in its modal from the selection", async () => {
     render();
     await table();
     await userEvent.click(
@@ -367,12 +380,12 @@ describe("ContactsPage", () => {
     contacts.delete.mockResolvedValue(undefined);
     contacts.list.mockResolvedValue(page([ANA]));
     await userEvent.click(rowOf("Bruno Lima"));
-    const drawer = await screen.findByRole("dialog");
+    const modal = await screen.findByRole("dialog");
     await userEvent.click(
-      within(drawer).getByRole("button", { name: "Excluir" }),
+      within(modal).getByRole("button", { name: "Excluir" }),
     );
     // jsdom: with the page under it, the nested question is left aria-hidden
-    // by the layers of the drawer; it is still the one on top.
+    // by the layers of the modal; it is still the one on top.
     const question = await screen.findByRole("alertdialog", { hidden: true });
     await userEvent.click(
       within(question).getByRole("button", { name: "Excluir", hidden: true }),

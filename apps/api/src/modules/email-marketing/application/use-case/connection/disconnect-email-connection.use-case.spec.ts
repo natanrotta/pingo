@@ -7,8 +7,6 @@ import { DisconnectEmailConnectionUseCase } from "./disconnect-email-connection.
 
 const copy = {
   subject: "Oi",
-  preheader: null,
-  ctaUrl: "https://x.com",
   html: "<p>Oi</p>",
 };
 

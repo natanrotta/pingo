@@ -1,5 +1,5 @@
-import { memo } from "react";
-import { Input, type InputProps } from "@chakra-ui/react";
+import { memo, type ReactNode } from "react";
+import { Input, InputGroup, type InputProps } from "@chakra-ui/react";
 import { Field } from "@/components/ui/field";
 
 interface FormFieldProps extends Omit<InputProps, "onChange"> {
@@ -9,6 +9,12 @@ interface FormFieldProps extends Omit<InputProps, "onChange"> {
   helperText?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Marks the label with the red asterisk (and the input `aria-required`). */
+  required?: boolean;
+  /** A muted glyph inside the field, before the text (an envelope). */
+  startElement?: ReactNode;
+  /** Muted text inside the field, after the text (a "0/40" counter). */
+  endElement?: ReactNode;
 }
 
 export const FormField = memo(function FormField({
@@ -17,20 +23,43 @@ export const FormField = memo(function FormField({
   helperText,
   value,
   onChange,
+  required,
+  startElement,
+  endElement,
   ...props
 }: FormFieldProps) {
+  const input = (
+    <Input
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      {...props}
+    />
+  );
   return (
     <Field
       invalid={Boolean(error)}
       label={label}
       errorText={error}
       helperText={error ? undefined : helperText}
+      required={required}
     >
-      <Input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        {...props}
-      />
+      {startElement || endElement ? (
+        <InputGroup
+          startElement={startElement}
+          startElementProps={{ color: "text.muted", pointerEvents: "none" }}
+          endElement={endElement}
+          endElementProps={{
+            color: "text.muted",
+            fontSize: "xs",
+            textStyle: "numeric",
+            pointerEvents: "none",
+          }}
+        >
+          {input}
+        </InputGroup>
+      ) : (
+        input
+      )}
     </Field>
   );
 });

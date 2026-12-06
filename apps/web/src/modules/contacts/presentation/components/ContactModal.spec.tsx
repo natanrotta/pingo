@@ -14,11 +14,11 @@ const repositories = vi.hoisted(() => ({
     delete: vi.fn(),
     bulk: vi.fn(),
   },
-  tags: { list: vi.fn() },
+  tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
-const { ContactDrawer } = await import("./ContactDrawer");
+const { ContactModal } = await import("./ContactModal");
 const { contacts } = repositories;
 
 const VIP = makeTag({ id: "t1", label: "VIP" });
@@ -29,21 +29,21 @@ const render = (
   { tags = [VIP, LEADS], areTagsLoaded = true } = {},
 ) => {
   const onClose = vi.fn();
-  const onManageTags = vi.fn();
   renderWithProviders(
-    <ContactDrawer
+    <ContactModal
       isOpen
       onClose={onClose}
       contact={contact}
       tags={tags}
       areTagsLoaded={areTagsLoaded}
-      onManageTags={onManageTags}
     />,
   );
-  return { onClose, onManageTags };
+  return { onClose };
 };
 
-const field = (name: string) => screen.findByLabelText(name);
+const field = (name: string | RegExp) => screen.findByLabelText(name);
+const createButton = () =>
+  screen.getByRole("button", { name: "Criar contato" });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -52,12 +52,21 @@ beforeEach(() => {
   contacts.delete.mockResolvedValue(undefined);
 });
 
-describe("ContactDrawer", () => {
+describe("ContactModal", () => {
+  it("opens as Novo contato with the name required", async () => {
+    render();
+    const dialog = await screen.findByRole("dialog", { name: "Novo contato" });
+    expect(dialog).toHaveAccessibleDescription(
+      "Um nome e pelo menos um e-mail ou telefone.",
+    );
+    expect(await field(/^Nome/)).toBeRequired();
+    expect(within(dialog).queryByRole("button", { name: "Excluir" })).toBeNull();
+  });
+
   it("needs a name and an e-mail or a phone", async () => {
     render();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Criar contato" }),
-    );
+    await screen.findByRole("dialog");
+    await userEvent.click(createButton());
 
     expect(await screen.findByText("Informe o nome")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -66,16 +75,17 @@ describe("ContactDrawer", () => {
     expect(contacts.create).not.toHaveBeenCalled();
   });
 
-  it("creates a contact with its phone, country and tags", async () => {
+  it("creates a contact with its masked phone, country and tags", async () => {
     const { onClose } = render();
-    await userEvent.type(await field("Nome"), "Ana Souza");
-    await userEvent.type(await field("Telefone"), "(48) 99102-3381");
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "VIP" }));
+    await userEvent.type(await field(/^Nome/), "Ana Souza");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    expect(await field("Telefone")).toHaveValue("(48) 99102-3381");
+    await userEvent.click(screen.getByRole("button", { name: "Etiquetas" }));
+    await userEvent.click(await screen.findByRole("option", { name: "VIP" }));
     expect(
-      screen.getByRole("button", { name: "Remover a tag VIP" }),
+      screen.getByRole("button", { name: "Remover a etiqueta VIP" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    await userEvent.click(createButton());
 
     await waitFor(() =>
       expect(contacts.create).toHaveBeenCalledWith({
@@ -87,17 +97,55 @@ describe("ContactDrawer", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it("creates a new tag without submitting the contact form", async () => {
+    const NEW = makeTag({ id: "t9", label: "Novos", color: "pink" });
+    repositories.tags.create.mockResolvedValue(NEW);
+    render();
+    await userEvent.type(await field(/^Nome/), "Ana Souza");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    await userEvent.click(screen.getByRole("button", { name: "Etiquetas" }));
+    await userEvent.type(
+      await screen.findByPlaceholderText("Buscar etiqueta…"),
+      "Novos",
+    );
+    await userEvent.click(await screen.findByText(/Criar “Novos”/));
+    const tagModal = await screen.findByRole("dialog", {
+      name: "Nova etiqueta",
+    });
+    await userEvent.click(
+      within(tagModal).getByRole("button", { name: "Criar" }),
+    );
+
+    await waitFor(() => expect(repositories.tags.create).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Nova etiqueta" }),
+      ).toBeNull(),
+    );
+    expect(screen.getByRole("dialog", { name: "Novo contato" })).toBeVisible();
+    expect(contacts.create).not.toHaveBeenCalled();
+  });
+
   it("reads the phone in the country chosen", async () => {
     render();
-    await userEvent.type(await field("Nome"), "John");
-    await userEvent.selectOptions(await field("País do telefone"), "US");
+    await userEvent.type(await field(/^Nome/), "John");
+    await userEvent.click(
+      screen.getByRole("button", { name: "País do telefone: Brasil" }),
+    );
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Buscar país" }),
+      "Estados Unidos",
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /Estados Unidos/ }),
+    );
     await userEvent.type(await field("Telefone"), "212 555 0123");
-    await userEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    await userEvent.click(createButton());
 
     await waitFor(() =>
       expect(contacts.create).toHaveBeenCalledWith({
         name: "John",
-        phone: { number: "212 555 0123", country: "US" },
+        phone: { number: "2125550123", country: "US" },
       }),
     );
   });
@@ -109,32 +157,32 @@ describe("ContactDrawer", () => {
   ])("says %s beside its field", async (code, text) => {
     contacts.create.mockRejectedValue(new AppError("Refused", code, 409));
     const { onClose } = render();
-    await userEvent.type(await field("Nome"), "Ana");
+    await userEvent.type(await field(/^Nome/), "Ana");
     await userEvent.type(await field("E-mail"), "ana@exemplo.com");
     await userEvent.type(await field("Telefone"), "48991023381");
-    await userEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    await userEvent.click(createButton());
 
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("shows a saved contact with its origin and saves only what changed", async () => {
-    const contact = makeContact({
-      source: "MCP",
-      tags: [VIP],
-    });
+  it("edits a saved contact, with its origin, saving only what changed", async () => {
+    const contact = makeContact({ source: "MCP", tags: [VIP] });
     const { onClose } = render(contact);
-    expect(await screen.findByText("Origem")).toBeInTheDocument();
-    expect(screen.getByText("MCP")).toBeInTheDocument();
-    expect(screen.getByText("Criado em")).toBeInTheDocument();
-    expect(screen.getByText("Atualizado em")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Editar contato",
+    });
+    const details = dialog.querySelector('[data-cy="contact-details"]');
+    expect(details).toHaveTextContent("Origem: MCP");
+    expect(details).toHaveTextContent("Criado em");
+    expect(details).toHaveTextContent("Atualizado em");
     expect(await field("Telefone")).toHaveValue("(48) 99102-3381");
     // Nothing changed yet.
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
 
     await userEvent.clear(await field("E-mail"));
     await userEvent.click(
-      screen.getByRole("button", { name: "Remover a tag VIP" }),
+      screen.getByRole("button", { name: "Remover a etiqueta VIP" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
@@ -149,8 +197,8 @@ describe("ContactDrawer", () => {
 
   it("drops a deleted tag even when no tag is left", async () => {
     render(makeContact({ tags: [VIP] }), { tags: [] });
-    await userEvent.clear(await field("Nome"));
-    await userEvent.type(await field("Nome"), "Bia");
+    await userEvent.clear(await field(/^Nome/));
+    await userEvent.type(await field(/^Nome/), "Bia");
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     await waitFor(() =>
@@ -170,25 +218,18 @@ describe("ContactDrawer", () => {
 
   it("deletes a saved contact after the question", async () => {
     const { onClose } = render(makeContact());
-    const drawer = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await userEvent.click(
-      within(drawer).getByRole("button", { name: "Excluir" }),
+      within(dialog).getByRole("button", { name: "Excluir" }),
     );
-    const question = await screen.findByRole("alertdialog");
+    const question = await screen.findByRole("alertdialog", { hidden: true });
     expect(question).toHaveTextContent("Excluir Ana Souza?");
+    expect(question).toHaveTextContent("Excluir é definitivo");
     await userEvent.click(
-      within(question).getByRole("button", { name: "Excluir" }),
+      within(question).getByRole("button", { name: "Excluir", hidden: true }),
     );
 
     await waitFor(() => expect(contacts.delete).toHaveBeenCalledWith("c1"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-  });
-
-  it("opens the tags drawer from Gerenciar tags", async () => {
-    const { onManageTags } = render();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Gerenciar tags" }),
-    );
-    expect(onManageTags).toHaveBeenCalled();
   });
 });

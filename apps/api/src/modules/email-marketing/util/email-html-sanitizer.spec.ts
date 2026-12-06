@@ -139,44 +139,15 @@ describe("sanitizeEmailHtml", () => {
     ).not.toThrow();
   });
 
-  it.each([
-    ['<a href="java{{nome}}">a</a>', "variable_in_url"],
-    ['<a href="{{nome}}">a</a>', "variable_in_url"],
-    ['<a href="https://x.com/?n={{ email }}">a</a>', "variable_in_url"],
-    ['<img src="{{primeiro_nome}}.png">', "variable_in_url"],
-    ['<td background="{{nome}}">a</td>', "variable_in_url"],
-    ["<p title={{nome}}>a</p>", "variable_unquoted"],
-    ['<p style="color:{{nome}}">a</p>', "variable_in_style"],
-    ["<style>p{content:'{{nome}}'}</style><p>a</p>", "variable_in_style"],
-  ])(
-    "refuses a variable where the contact's data would not stay text: %s",
-    (html, reason) => {
-      expect(refusal(html)).toMatchObject({
-        statusCode: 422,
-        code: ErrorCodes.EMAIL_TEMPLATE_HTML_REFUSED,
-        details: { reason },
-      });
-    },
-  );
-
-  it("takes {{descadastro}} leading a link, and refuses it inside one", () => {
-    const html = '<a href="{{descadastro}}">sair</a>';
-    expect(sanitizeEmailHtml(html)).toBe(html);
-    expect(
-      refusal('<a href="https://x.com/{{descadastro}}">a</a>'),
-    ).toMatchObject({ details: { reason: "variable_in_url" } });
-  });
-
-  it("takes a variable in text, in a quoted attribute, and {{cta_url}} leading a link", () => {
+  it("keeps text like {{nome}} as literal text: nothing fills it", () => {
     const html =
       '<p title="Oi {{nome}}">Oi {{primeiro_nome}}</p>' +
-      '<a href="{{cta_url}}">a</a><a href="{{ cta_url }}#x">b</a>';
-    expect(sanitizeEmailHtml(html)).toBe(
-      html.replace("{{ cta_url }}", "{{ cta_url }}"),
-    );
+      '<a href="{{cta_url}}">a</a><p style="color:red">{{descadastro}}</p>' +
+      "<!--[if mso]><p>{{nome}}</p><![endif]-->";
+    expect(sanitizeEmailHtml(html)).toBe(html);
   });
 
-  it("keeps e-mail HTML as it is: tables, styles, fonts, conditional comments and variables", () => {
+  it("keeps e-mail HTML as it is: tables, styles, fonts, and conditional comments", () => {
     const html =
       '<!DOCTYPE html><html><head><meta charset="utf-8">' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter">' +
@@ -185,8 +156,8 @@ describe("sanitizeEmailHtml", () => {
       '<table role="presentation" width="100%" cellpadding="0" bgcolor="#ffffff" align="center">' +
       '<tbody><tr><td valign="top" style="padding:24px;font-family:Arial">' +
       '<img src="cid:logo" alt="Logo" width="120">' +
-      "<p>Oi {{primeiro_nome}}</p>" +
-      '<a class="btn" href="{{cta_url}}" target="_blank">Agendar</a> ' +
+      "<p>Oi!</p>" +
+      '<a class="btn" href="https://cuidda.digital/agendar" target="_blank">Agendar</a> ' +
       '<a href="mailto:oi@cuidda.digital">e-mail</a> <a href="tel:+5548">tel</a>' +
       "</td></tr></tbody></table><!--[if mso]></td></tr></table><![endif]-->" +
       "</body></html>";
@@ -215,18 +186,6 @@ describe("sanitizeEmailHtml", () => {
       // A refusal is fine; a slow answer is not.
     }
     expect(performance.now() - started).toBeLessThan(200);
-  });
-
-  it.each([
-    '<!--[if mso]><a href="{{nome}}">a</a><![endif]--><p>a</p>',
-    "<!--[if mso]><p title={{nome}}>a</p><![endif]--><p>a</p>",
-    "<!--[if mso]>{{nome}}<![endif]--><p>a</p>",
-  ])("refuses a variable inside a conditional comment: %s", (html) => {
-    expect(refusal(html)).toMatchObject({
-      statusCode: 422,
-      code: ErrorCodes.EMAIL_TEMPLATE_HTML_REFUSED,
-      details: { reason: "variable_in_comment" },
-    });
   });
 
   it.each([

@@ -86,8 +86,6 @@ const SENSITIVE_BODY_FIELDS = [
   "replyTo",
   "html",
   "subject",
-  "preheader",
-  "ctaUrl",
   // The secret Pingo gives MillionSend to sign its webhook.
   "signingSecret",
   "signing_secret",

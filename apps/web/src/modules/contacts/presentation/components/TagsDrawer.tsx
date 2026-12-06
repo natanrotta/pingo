@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Box, Button, Icon, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { TagWithCount } from "@/modules/contacts/domain/entities/Contact";
-import { NewTagForm } from "@/modules/contacts/presentation/components/NewTagForm";
+import { TagCreateModal } from "@/modules/contacts/presentation/components/TagCreateModal";
 import { TagRow } from "@/modules/contacts/presentation/components/TagRow";
 import { filterTags } from "@/modules/contacts/presentation/utils/contactTags";
 import { FiPlus, FiTag } from "@/shared/components/icons";
@@ -18,24 +18,26 @@ interface TagsDrawerProps {
   isLoading: boolean;
 }
 
-/** The tags of the account: found by name, made with a color, renamed,
- *  recolored and deleted in place. */
+/** The tags of the account: found by name, made with a color (in the modal
+ *  of a new tag), renamed, recolored and deleted in place. */
 export function TagsDrawer({ isOpen, onClose, tags, isLoading }: TagsDrawerProps) {
   const { t } = useTranslation("contacts");
   const [search, setSearch] = useState("");
-  const [isCreating, setCreating] = useState(false);
+  // One modal per opening: its form starts empty each time.
+  const [creating, setCreating] = useState(0);
+  const startCreate = () => setCreating((current) => current + 1);
   const shown = useMemo(() => filterTags(tags, search), [tags, search]);
 
   const renderList = () => {
     if (isLoading) return <SectionCardSkeleton lines={4} />;
-    if (tags.length === 0 && !isCreating) {
+    if (tags.length === 0) {
       return (
         <EmptyState
           icon={FiTag}
           title={t("tags.empty.title")}
           description={t("tags.empty.description")}
           actionLabel={t("tags.new")}
-          onAction={() => setCreating(true)}
+          onAction={startCreate}
           size="sm"
         />
       );
@@ -68,19 +70,18 @@ export function TagsDrawer({ isOpen, onClose, tags, isLoading }: TagsDrawerProps
   };
 
   return (
+    <>
     <AppDrawer
       isOpen={isOpen}
       onClose={onClose}
       title={t("tags.title")}
       footer={
-        isCreating ? undefined : (
-          <Button size="sm" w="full" onClick={() => setCreating(true)}>
-            <Icon boxSize={3.5} aria-hidden>
-              <FiPlus />
-            </Icon>
-            {t("tags.new")}
-          </Button>
-        )
+        <Button size="sm" w="full" onClick={startCreate}>
+          <Icon boxSize={3.5} aria-hidden>
+            <FiPlus />
+          </Icon>
+          {t("tags.new")}
+        </Button>
       }
     >
       <Stack gap="3">
@@ -91,9 +92,16 @@ export function TagsDrawer({ isOpen, onClose, tags, isLoading }: TagsDrawerProps
           searchPlaceholder={t("tags.searchPlaceholder")}
           searchLabel={t("tags.searchLabel")}
         />
-        {isCreating ? <NewTagForm onDone={() => setCreating(false)} /> : null}
         {renderList()}
       </Stack>
     </AppDrawer>
+    {creating > 0 ? (
+      <TagCreateModal
+        key={creating}
+        isOpen
+        onClose={() => setCreating(0)}
+      />
+    ) : null}
+    </>
   );
 }

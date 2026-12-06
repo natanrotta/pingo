@@ -141,22 +141,18 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
           id: true,
           name: true,
           subject: true,
-          preheader: true,
-          cta_url: true,
           html: true,
         },
       });
       return rows.flatMap((row) =>
         // The CHECK `email_campaign_copy_chk` keeps them set past DRAFT.
-        row.subject !== null && row.cta_url !== null && row.html !== null
+        row.subject !== null && row.html !== null
           ? [
               {
                 id: row.id,
                 name: row.name,
                 copy: {
                   subject: row.subject,
-                  preheader: row.preheader,
-                  ctaUrl: row.cta_url,
                   html: row.html,
                 },
               },

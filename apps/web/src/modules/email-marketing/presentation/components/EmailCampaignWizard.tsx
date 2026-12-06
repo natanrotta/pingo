@@ -3,11 +3,8 @@ import { Box, Button, chakra, Flex, SimpleGrid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   EMAIL_AB_LABELS,
-  emailCampaignSlug,
   ErrorCodes,
-  withEmailUtm,
   type EmailAbConflictDetails,
-  type EmailRecipientSample,
 } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import { FiCheck, FiChevronLeft, FiChevronRight } from "@/shared/components/icons";
@@ -38,22 +35,19 @@ import {
   type WizardState,
   type WizardStep,
 } from "@/modules/email-marketing/presentation/utils/campaignWizard";
-import { previewSubject } from "@/modules/email-marketing/presentation/utils/previewSubject";
 import { defaultSchedule } from "@/modules/email-marketing/presentation/utils/scheduleInput";
 
 interface EmailCampaignWizardProps {
-  /** The signed-in user: the sample of the template's preview. */
-  recipient: EmailRecipientSample;
   onCreated: (campaign: EmailCampaign) => void;
 }
 
 /**
  * The new campaign, in 4 steps: name and type (a single campaign or a
  * variation of a test), the template with its preview, the contacts, and the
- * review (who gets it, who is left out and why, the button's link with its
- * UTM, how many days it takes, and when it goes: now or scheduled).
+ * review (who gets it, who is left out and why, how many days it takes, and
+ * when it goes: now or scheduled).
  */
-export function EmailCampaignWizard({ recipient, onCreated }: EmailCampaignWizardProps) {
+export function EmailCampaignWizard({ onCreated }: EmailCampaignWizardProps) {
   const { t } = useTranslation("emailMarketing");
   const { showSuccess, showError } = useNotify();
   const [state, setState] = useState<WizardState>(() => emptyWizard(defaultSchedule()));
@@ -248,7 +242,7 @@ export function EmailCampaignWizard({ recipient, onCreated }: EmailCampaignWizar
                       {item.name}
                     </Text>
                     <Text fontSize="xs" color="text.muted" truncate>
-                      {previewSubject(item.subject, recipient)}
+                      {item.subject}
                     </Text>
                   </chakra.button>
                 ))}
@@ -261,11 +255,10 @@ export function EmailCampaignWizard({ recipient, onCreated }: EmailCampaignWizar
               {template ? (
                 <Box minW="0" overflow="hidden">
                   <Text fontSize="sm" color="text.secondary" mb="2" truncate>
-                    {t("editor.subject")}: {previewSubject(template.subject, recipient)}
+                    {t("editor.subject")}: {template.subject}
                   </Text>
                   <EmailPreview
-                    draft={{ ...template, preheader: template.preheader ?? "" }}
-                    recipient={recipient}
+                    html={template.html}
                     title={t("editor.preview")}
                     height="420px"
                   />
@@ -321,13 +314,6 @@ export function EmailCampaignWizard({ recipient, onCreated }: EmailCampaignWizar
                     : "—"}
                 </ReviewRow>
               </SimpleGrid>
-              {template ? (
-                <ReviewRow label={t("review.button")}>
-                  <Text as="span" textStyle="mono" fontSize="xs" wordBreak="break-all">
-                    {withEmailUtm(template.ctaUrl, emailCampaignSlug(state.name))}
-                  </Text>
-                </ReviewRow>
-              ) : null}
               {state.kind !== "single" ? (
                 <Notice tone="info" title={t("review.splitTitle")}>
                   {t("review.splitDescription")}

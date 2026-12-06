@@ -56,6 +56,7 @@ export function EmailMarketingPage() {
     <>
       <PageHeader
         icon={FiMail}
+        accent="pink"
         title={t("page.title")}
         description={t("page.description")}
       />

@@ -18,28 +18,9 @@ export const DEFAULT_EMAIL_DAILY_LIMIT = 100;
 export const EMAIL_TEMPLATE_LIMITS = {
   name: 120,
   subject: 200,
-  preheader: 200,
-  ctaUrl: 2000,
   /** Of the HTML, in UTF-8 bytes. */
   htmlBytes: 512 * 1024,
 } as const;
-
-/** What a template may say as `{{name}}`. */
-export const EMAIL_TEMPLATE_VARIABLES = [
-  "nome",
-  "primeiro_nome",
-  "email",
-  "cta_url",
-  /** The person's unsubscribe link. A template without it gets a footer
-   *  with the link. */
-  "descadastro",
-] as const;
-
-/** The variables a link (`href`, `src`…) may start with: the renderer gives
- *  each an http(s) URL. */
-export const EMAIL_URL_VARIABLES = ["cta_url", "descadastro"] as const;
-
-export type EmailTemplateVariable = (typeof EMAIL_TEMPLATE_VARIABLES)[number];
 
 /** The MillionSend events Pingo's webhook subscribes to. `email.prefetched`
  *  is opt-in at MillionSend: it retracts a click a machine made. */
@@ -196,12 +177,12 @@ export interface EmailDomainNotVerifiedDetails {
   sendingDomains: string[];
 }
 
+/** A name, a subject and the HTML, sent as they are (no variables): every
+ *  campaign e-mail gets the unsubscribe footer appended when it is sent. */
 export interface EmailTemplateDTO {
   id: string;
   name: string;
   subject: string;
-  preheader: string | null;
-  ctaUrl: string;
   /** Sanitized when saved. */
   html: string;
   /** Campaigns made with it (a started one keeps its own copy). */
@@ -214,8 +195,6 @@ export interface EmailTemplateDTO {
 export interface CreateEmailTemplateRequestDTO {
   name: string;
   subject: string;
-  preheader?: string | null;
-  ctaUrl: string;
   html: string;
 }
 
@@ -236,15 +215,6 @@ export const EMAIL_TEMPLATE_HTML_REFUSALS = [
   "too_deep",
   /** More elements than any e-mail needs. */
   "too_many_elements",
-  /** A variable in a link or a source that does not start with `{{cta_url}}`. */
-  "variable_in_url",
-  /** A variable in an attribute without quotes. */
-  "variable_unquoted",
-  /** A variable in CSS (a `<style>` or a `style` attribute). */
-  "variable_in_style",
-  /** A variable in a conditional comment (`<!--[if mso]>`), which Outlook
-   *  reads as markup that nothing here parses. */
-  "variable_in_comment",
 ] as const;
 export type EmailTemplateHtmlRefusal =
   (typeof EMAIL_TEMPLATE_HTML_REFUSALS)[number];
@@ -252,44 +222,6 @@ export type EmailTemplateHtmlRefusal =
 export interface EmailTemplateHtmlRefusedDetails {
   reason: EmailTemplateHtmlRefusal;
 }
-
-/** Attributes whose value a mail client or a browser follows as a URL. */
-export const EMAIL_URL_ATTRIBUTES = [
-  "href",
-  "src",
-  "srcset",
-  "action",
-  "formaction",
-  "background",
-  "poster",
-  "cite",
-  "longdesc",
-  "lowsrc",
-  "dynsrc",
-  "data",
-  "ping",
-  "xlink:href",
-] as const;
-
-/** Who an e-mail is rendered for. */
-export interface EmailRecipientSample {
-  name: string;
-  email: string;
-}
-
-export interface RenderableEmailTemplate {
-  subject: string;
-  preheader: string | null;
-  ctaUrl: string;
-  html: string;
-}
-
-export interface RenderedEmail {
-  subject: string;
-  html: string;
-}
-
-const VARIABLE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -302,186 +234,23 @@ const HTML_ESCAPES: Record<string, string> = {
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 
-/** The button's link with Pingo's UTM: the rest of its query stays. */
-export function withEmailUtm(url: string, campaign: string): string {
-  try {
-    const parsed = new URL(url);
-    parsed.searchParams.set("utm_source", "pingo");
-    parsed.searchParams.set("utm_medium", "email");
-    parsed.searchParams.set("utm_campaign", campaign);
-    return parsed.toString();
-  } catch {
-    return url;
-  }
-}
-
-const KNOWN_VARIABLES: ReadonlySet<string> = new Set(EMAIL_TEMPLATE_VARIABLES);
-
-/** The value of a variable the renderer knows; `undefined` for any other
- *  name, `constructor` and `__proto__` included (never a lookup on the
- *  object's prototype). */
-const valueOf = (
-  values: Record<EmailTemplateVariable, string>,
-  name: string,
-): string | undefined =>
-  KNOWN_VARIABLES.has(name) &&
-  Object.prototype.hasOwnProperty.call(values, name)
-    ? values[name as EmailTemplateVariable]
-    : undefined;
-
-const fill = (
-  text: string,
-  values: Record<EmailTemplateVariable, string>,
-  escape: (value: string) => string,
-): string =>
-  text.replace(VARIABLE, (match, name: string) => {
-    const value = valueOf(values, name);
-    return value === undefined ? match : escape(value);
-  });
-
-/** A quoted attribute, or a variable anywhere else. */
-const ATTRIBUTE_OR_VARIABLE =
-  /(\s)([a-zA-Z_:][-a-zA-Z0-9_:.]*)(\s*=\s*)("[^"]*"|'[^']*')|\{\{\s*([a-z_]+)\s*\}\}/g;
-
-const URL_ATTRIBUTE_SET: ReadonlySet<string> = new Set(EMAIL_URL_ATTRIBUTES);
-
-const ENTITY = /&(#x[0-9a-f]+|#[0-9]+|amp|lt|gt|quot|apos|#39);?/gi;
-const NAMED: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-};
-
-const decodeEntities = (value: string): string =>
-  value.replace(ENTITY, (_match, entity: string) => {
-    const lower = entity.toLowerCase();
-    if (lower.startsWith("#x")) {
-      return String.fromCodePoint(Number.parseInt(lower.slice(2), 16) || 0xfffd);
-    }
-    if (lower.startsWith("#")) {
-      return String.fromCodePoint(Number.parseInt(lower.slice(1), 10) || 0xfffd);
-    }
-    return NAMED[lower] ?? "";
-  });
-
-/** A link a filled variable may give: http(s), mailto, tel, or an anchor. */
-export function isSafeRenderedUrl(value: string): boolean {
-  // eslint-disable-next-line no-control-regex -- browsers ignore them in a scheme
-  const compact = decodeEntities(value).replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
-  if (compact.startsWith("#")) return true;
-  return /^(https?|mailto|tel):/i.test(compact);
-}
-
-/**
- * The HTML with its variables filled, HTML-escaped. A URL attribute whose
- * value had a variable is checked once filled: anything but http(s), mailto,
- * tel or an anchor becomes `#` (the API also refuses such a template when it
- * is saved; this is the second lock).
- */
-function fillHtml(
-  html: string,
-  values: Record<EmailTemplateVariable, string>,
-): string {
-  return html.replace(
-    ATTRIBUTE_OR_VARIABLE,
-    (
-      match,
-      space: string | undefined,
-      name: string | undefined,
-      equals: string | undefined,
-      quoted: string | undefined,
-      variable: string | undefined,
-    ) => {
-      if (variable !== undefined) {
-        const value = valueOf(values, variable);
-        return value === undefined ? match : escapeHtml(value);
-      }
-      const quote = (quoted as string)[0] as string;
-      const raw = (quoted as string).slice(1, -1);
-      const filled = fill(raw, values, escapeHtml);
-      if (filled === raw) return match;
-      const safe =
-        !URL_ATTRIBUTE_SET.has((name as string).toLowerCase()) ||
-        isSafeRenderedUrl(filled);
-      return `${space}${name}${equals}${quote}${safe ? filled : "#"}${quote}`;
-    },
-  );
-}
-
-/** Invisible in the body; the inbox shows it beside the subject. */
-const preheaderBlock = (text: string): string =>
-  `<div style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all;opacity:0;color:transparent;font-size:1px;line-height:1px">${text}</div>`;
-
-/** Control characters and the marks that reorder text (bidi): a contact's
- *  name may carry them, and the subject is a header. */
-// eslint-disable-next-line no-control-regex -- removing them is the point
-const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
-/** A contact's value as text of one line: no control or bidi characters, no
- *  run of blanks. */
-export function cleanContactValue(value: string): string {
-  return value.replace(INVISIBLE, " ").replace(/\s+/g, " ").trim();
-}
-
-/** Where a template has no `{{descadastro}}`: the link, at the end. */
+/** The opt-out every campaign e-mail carries (Gmail/Yahoo bulk-sender rules,
+ *  LGPD), beside the `List-Unsubscribe` headers. */
 const unsubscribeFooter = (url: string): string =>
   `<div style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid #e5e7eb;text-align:center;font-family:Arial,sans-serif;font-size:12px;line-height:18px;color:#6b7280">Não quer mais receber estes e-mails? <a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">Descadastre-se</a></div>`;
 
-const HAS_UNSUBSCRIBE = /\{\{\s*descadastro\s*\}\}/;
-
-export interface RenderEmailOptions {
-  /** The person's unsubscribe link (`#` in a preview or a test send). With
-   *  it, a template without `{{descadastro}}` gets a footer with the link. */
-  unsubscribeUrl?: string;
-}
-
 /**
- * The e-mail one person gets: the variables of the subject, the preheader and
- * the HTML filled in (HTML-escaped in the HTML; an unknown `{{x}}` stays as
- * it is), and the preheader as the first, hidden, element of the body.
- * `campaign` is the `utm_campaign` of `{{cta_url}}`. The contact's name and
- * e-mail are read as one line of text (`cleanContactValue`).
+ * The template's HTML, as it is, with the unsubscribe footer at the end of
+ * the body (before `</body>`, or after everything in a piece of HTML).
+ * `unsubscribeUrl` is the person's link (`#` in a preview or a test send).
  */
-export function renderEmailTemplate(
-  template: RenderableEmailTemplate,
-  recipient: EmailRecipientSample,
-  campaign: string,
-  options: RenderEmailOptions = {},
-): RenderedEmail {
-  const name = cleanContactValue(recipient.name);
-  const unsubscribeUrl = options.unsubscribeUrl ?? "#";
-  const values: Record<EmailTemplateVariable, string> = {
-    nome: name,
-    primeiro_nome: name.split(" ")[0] ?? "",
-    email: cleanContactValue(recipient.email),
-    cta_url: withEmailUtm(template.ctaUrl, campaign),
-    descadastro: unsubscribeUrl,
-  };
-  const plain = (value: string) => value;
-  let html = fillHtml(template.html, values);
-  if (options.unsubscribeUrl !== undefined && !HAS_UNSUBSCRIBE.test(template.html)) {
-    const footer = unsubscribeFooter(unsubscribeUrl);
-    const end = html.search(/<\/body\s*>/i);
-    html = end >= 0 ? html.slice(0, end) + footer + html.slice(end) : html + footer;
-  }
-  const preheader = template.preheader
-    ? fill(template.preheader, values, plain).trim()
-    : "";
-  if (preheader) {
-    const block = preheaderBlock(escapeHtml(preheader));
-    const body = /<body\b[^>]*>/i.exec(html);
-    html = body
-      ? html.slice(0, body.index + body[0].length) +
-        block +
-        html.slice(body.index + body[0].length)
-      : block + html;
-  }
-  return {
-    subject: cleanContactValue(fill(template.subject, values, plain)),
-    html,
-  };
+export function withUnsubscribeFooter(
+  html: string,
+  unsubscribeUrl: string,
+): string {
+  const footer = unsubscribeFooter(unsubscribeUrl);
+  const end = html.search(/<\/body\s*>/i);
+  return end >= 0 ? html.slice(0, end) + footer + html.slice(end) : html + footer;
 }
 
 // ------------------------------------------------------------------
@@ -671,8 +440,6 @@ export interface EmailCampaignDTO {
   /** Copied from the template when the campaign is scheduled or started;
    *  `null` while it is a draft. */
   subject: string | null;
-  preheader: string | null;
-  ctaUrl: string | null;
   abTest: EmailAbTestRefDTO | null;
   status: EmailCampaignStatus;
   pausedReason: EmailCampaignPauseReason | null;
@@ -832,20 +599,6 @@ export interface EmailCampaignLimitDetails {
 
 export interface EmailAudienceTooLargeDetails {
   max: number;
-}
-
-/** The `utm_campaign` of a campaign's button: its name in lower case, no
- *  accents, words joined by `-` (`Convite Clínicas` → `convite-clinicas`). */
-export function emailCampaignSlug(name: string): string {
-  const slug = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64)
-    .replace(/-+$/g, "");
-  return slug || "campanha";
 }
 
 /**

@@ -19,13 +19,11 @@ export class CreateEmailTemplateUseCase {
 
   async execute({
     accountId,
-    preheader,
     html,
     ...fields
   }: CreateEmailTemplateInput): Promise<EmailTemplateDTO> {
     const template = await this.templates.create(accountId, {
       ...fields,
-      preheader: preheader ?? null,
       html: sanitizeEmailHtml(html),
     });
     return template.toJSON();

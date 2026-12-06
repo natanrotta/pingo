@@ -26,21 +26,16 @@ const TEMPLATE: EmailTemplate = {
   id: "t-1",
   name: "Boas-vindas",
   subject: "Oi {{primeiro_nome}}",
-  preheader: null,
-  ctaUrl: "https://cuidda.digital",
   html: "<p>Oi </p>",
   campaignCount: 0,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
 
-const ANA = { name: "Ana Souza", email: "ana@x.com" };
-
 const render = (template?: EmailTemplate, onCreated = vi.fn()) =>
   renderWithProviders(
     <EmailTemplateEditor
       template={template}
-      recipient={ANA}
       onCreated={onCreated}
       onDeleted={vi.fn()}
     />,
@@ -64,31 +59,30 @@ beforeEach(() => {
     ...input,
     id: "t-new",
   }));
-  emailTemplates.sendTest.mockResolvedValue({ to: ANA.email });
+  emailTemplates.sendTest.mockResolvedValue({ to: "ana@x.com" });
 });
 
 describe("EmailTemplateEditor", () => {
-  it("shows the subject filled for the sample contact", () => {
+  it("has only a name, a subject and the HTML: no button link, preheader or variables", () => {
     render(TEMPLATE);
-    expect(screen.getByText("Oi Ana")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toBeInTheDocument();
+    expect(screen.getByLabelText("Assunto")).toBeInTheDocument();
+    expect(htmlField()).toBeInTheDocument();
+    expect(screen.queryByLabelText("Link do botão")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Pré-cabeçalho")).not.toBeInTheDocument();
+    expect(screen.queryByText("Variáveis")).not.toBeInTheDocument();
   });
 
-  it("inserts a variable where the cursor is", async () => {
+  it("shows the subject as it is", () => {
     render(TEMPLATE);
-    const field = htmlField();
-    field.focus();
-    field.setSelectionRange(6, 6);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Inserir primeiro_nome" }),
-    );
-    expect(field.value).toBe("<p>Oi {{primeiro_nome}}</p>");
+    expect(screen.getByText("Oi {{primeiro_nome}}")).toBeInTheDocument();
   });
 
-  it("shows the preview with the variables filled for the signed-in user", () => {
+  it("shows the preview with the HTML as it is and the unsubscribe footer", () => {
     render({ ...TEMPLATE, html: "<p>Oi {{primeiro_nome}}</p>" });
-    // With the unsubscribe footer the person gets (its link leads nowhere).
+    // The footer every campaign e-mail gets (its link leads nowhere here).
     const srcdoc = screen.getByTitle("Pré-visualização").getAttribute("srcdoc");
-    expect(srcdoc).toMatch(/^<p>Oi Ana<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
+    expect(srcdoc).toMatch(/^<p>Oi \{\{primeiro_nome\}\}<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
     expect(screen.getByTitle("Pré-visualização")).toHaveAttribute("sandbox", "");
   });
 
@@ -123,8 +117,6 @@ describe("EmailTemplateEditor", () => {
       expect(emailTemplates.update).toHaveBeenCalledWith("t-1", {
         name: "Boas-vindas 2",
         subject: "Oi {{primeiro_nome}}",
-        preheader: null,
-        ctaUrl: "https://cuidda.digital",
         html: "<p>Oi </p>",
       }),
     );
@@ -142,7 +134,6 @@ describe("EmailTemplateEditor", () => {
     render(undefined, onCreated);
     await userEvent.type(screen.getByLabelText("Nome"), "Promo");
     await userEvent.type(screen.getByLabelText("Assunto"), "Oferta");
-    await userEvent.type(screen.getByLabelText("Link do botão"), "https://x.com");
     fireEvent.change(htmlField(), { target: { value: "<p>Oi</p>" } });
     await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
 
@@ -150,8 +141,6 @@ describe("EmailTemplateEditor", () => {
     expect(emailTemplates.create).toHaveBeenCalledWith({
       name: "Promo",
       subject: "Oferta",
-      preheader: null,
-      ctaUrl: "https://x.com",
       html: "<p>Oi</p>",
     });
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "t-new" }));
@@ -160,9 +149,7 @@ describe("EmailTemplateEditor", () => {
   it("does not save or send a draft that is not valid", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
-    expect(
-      await screen.findByText("Informe um link que comece com http:// ou https://."),
-    ).toBeInTheDocument();
+    expect(await screen.findAllByText("Preencha este campo.")).toHaveLength(3);
     expect(emailTemplates.create).not.toHaveBeenCalled();
     expect(emailTemplates.sendTest).not.toHaveBeenCalled();
   });
@@ -188,16 +175,14 @@ describe("EmailTemplateEditor", () => {
   it("says on the HTML why the API refused it", async () => {
     emailTemplates.update.mockRejectedValue(
       new AppError("x", ErrorCodes.EMAIL_TEMPLATE_HTML_REFUSED, 422, {
-        reason: "variable_in_url",
+        reason: "too_deep",
       }),
     );
     render(TEMPLATE);
-    fireEvent.change(htmlField(), { target: { value: '<a href="{{nome}}">a</a>' } });
+    fireEvent.change(htmlField(), { target: { value: "<div><p>a</p></div>" } });
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(
-      await screen.findByText(
-        "Em links e imagens, só {{cta_url}} ou {{descadastro}} podem ser usados, e no começo do endereço.",
-      ),
+      await screen.findByText("O HTML tem elementos aninhados demais."),
     ).toBeInTheDocument();
   });
 });

@@ -137,17 +137,11 @@
     "notFound": "This template does not exist or was deleted.",
     "name": "Name",
     "subject": "Subject",
-    "preheader": "Preheader",
-    "preheaderHelper": "Shown next to the subject in the inbox.",
-    "ctaUrl": "Button link",
-    "ctaUrlHelper": "Becomes {{token}} in the HTML, with Pingo's UTM.",
-    "variables": "Variables",
-    "insertVariable": "Insert {{variable}}",
     "html": "HTML",
     "htmlHelper": "Scripts, forms and iframes are removed when saved.",
     "upload": "Upload .html file",
     "preview": "Preview",
-    "previewDescription": "How {{name}} would see this e-mail.",
+    "previewDescription": "How the e-mail will be sent, with the unsubscribe footer every campaign carries.",
     "previewDevice": "Preview size",
     "desktop": "Desktop",
     "mobile": "Mobile",
@@ -161,22 +155,16 @@
     "deleted": "Template deleted",
     "errors": {
       "required": "Fill in this field.",
-      "ctaUrl": "Enter a link starting with http:// or https://.",
       "htmlTooBig": "The HTML is over 512 KB.",
       "htmlType": "Upload an .html file.",
       "htmlRead": "Could not read the file.",
       "refused": {
         "too_deep": "The HTML nests too many elements.",
         "too_many_elements": "The HTML has too many elements.",
-        "variable_in_url": "In links and images only {{token}} or {{unsubscribe}} may be used, at the start of the address.",
-        "variable_unquoted": "Quote the attribute that has a variable.",
-        "variable_in_style": "Variables cannot be used in CSS.",
-        "variable_in_comment": "Variables cannot be used in conditional comments (<!--[if mso]>).",
         "other": "The HTML cannot be saved."
       }
     },
-    "sanitized": "Parts of the HTML that run code were removed. The preview shows what will be sent.",
-    "unsubscribeHelper": "Every campaign e-mail carries an unsubscribe link. Use {{token}} in a link to choose where it goes; without it, the link goes in a footer at the end of the e-mail."
+    "sanitized": "Parts of the HTML that run code were removed. The preview shows what will be sent."
   },
   "quota": {
     "today": "Today's quota {{sent}}/{{limit}}",
@@ -368,7 +356,6 @@
     "estimate": "Estimate",
     "days_one": "~{{count}} day",
     "days_other": "~{{count}} days",
-    "button": "Button link (with UTM)",
     "splitTitle": "Split among variations",
     "splitDescription": "To split an audience evenly among the variations, save them as drafts and use \"Split audience\" on one of their pages.",
     "when": "When to send",

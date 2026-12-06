@@ -9,7 +9,8 @@ interface TagColorPickerProps {
   onChange: (color: TagColor) => void;
 }
 
-/** The eight colors of a tag, one button each; the chosen one is pressed. */
+/** The eight colors of a tag, one round swatch each; the chosen one is
+ *  pressed and ringed. */
 export const TagColorPicker = memo(function TagColorPicker({
   value,
   onChange,
@@ -19,7 +20,7 @@ export const TagColorPicker = memo(function TagColorPicker({
     <Flex
       role="group"
       aria-label={t("tags.color")}
-      gap="1"
+      gap="1.5"
       wrap="wrap"
       data-cy="tag-color-picker"
     >
@@ -34,19 +35,19 @@ export const TagColorPicker = memo(function TagColorPicker({
             onClick={() => onChange(color)}
             display="grid"
             placeItems="center"
-            boxSize="7"
-            borderRadius="md"
-            borderWidth="1px"
+            boxSize="8"
+            borderRadius="full"
+            borderWidth="2px"
             borderColor={isChosen ? "border.brand" : "transparent"}
-            bg={isChosen ? "bg.muted" : undefined}
-            transition="background-color 150ms ease, border-color 150ms ease"
+            transition="border-color 150ms ease, background-color 150ms ease"
             _hover={{ bg: "bg.hover" }}
             _focusVisible={{
               outline: "2px solid",
-              outlineColor: "border.brand",
+              outlineColor: "border.focus",
+              outlineOffset: "1px",
             }}
           >
-            <TagDot color={color} size="md" />
+            <TagDot color={color} size="lg" />
           </chakra.button>
         );
       })}

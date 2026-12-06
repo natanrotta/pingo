@@ -1,8 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { inject, injectable } from "tsyringe";
 import {
-  emailCampaignSlug,
-  renderEmailTemplate,
+  withUnsubscribeFooter,
   type EmailCampaignPauseReason,
   type EmailSkipReason,
 } from "@pingo/shared-types";
@@ -222,7 +221,7 @@ export class RunEmailSendsUseCase {
         connection,
         campaign,
         recipient,
-        { name: contact.name, email: contact.email },
+        contact.email,
       );
       if (outcome === "sent") {
         result.sent++;
@@ -240,25 +239,19 @@ export class RunEmailSendsUseCase {
     connection: { fromName: string; fromEmail: string; replyTo: string | null },
     campaign: SendingCampaign,
     recipient: SendCandidate,
-    contact: { name: string; email: string },
+    email: string,
   ): Promise<"sent" | SendFailure> {
     const unsubscribeUrl = this.links.urlFor(recipient.id);
-    // The contact's name is the person's own data: only the renderer, which
-    // escapes it, puts it in the e-mail.
-    const rendered = renderEmailTemplate(
-      campaign.copy,
-      contact,
-      emailCampaignSlug(campaign.name),
-      { unsubscribeUrl },
-    );
+    // The template's copy, as it is, with the person's unsubscribe footer.
+    const html = withUnsubscribeFooter(campaign.copy.html, unsubscribeUrl);
     try {
       const { id } = await this.provider.send(apiKey, {
         fromName: connection.fromName,
         fromEmail: connection.fromEmail,
-        to: contact.email,
+        to: email,
         replyTo: connection.replyTo,
-        subject: rendered.subject,
-        html: rendered.html,
+        subject: campaign.copy.subject,
+        html,
         tags: { pingo_campaign: campaign.id, pingo_recipient: recipient.id },
         idempotencyKey: recipient.id,
         unsubscribeUrl,
@@ -266,7 +259,7 @@ export class RunEmailSendsUseCase {
       await this.sends.settleInternal(accountId, recipient.id, {
         status: "SENT",
         providerEmailId: id,
-        email: contact.email,
+        email,
         at: new Date(),
       });
       return "sent";

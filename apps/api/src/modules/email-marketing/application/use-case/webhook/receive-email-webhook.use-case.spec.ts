@@ -27,6 +27,7 @@ describe("ReceiveEmailWebhookUseCase", () => {
   });
 
   beforeEach(() => {
+    vi.clearAllMocks();
     connections = new InMemoryEmailConnectionsRepository();
     connectionId = connections.seed({
       accountId: "a",
@@ -130,23 +131,14 @@ describe("ReceiveEmailWebhookUseCase", () => {
     ).resolves.toBe("done");
   });
 
-  it("asks for an unknown e-mail's event again for 7 minutes (both MillionSend retries), then records it as ignored", async () => {
+  it("waits a moment for an unknown e-mail, then records it as ignored and still answers 204", async () => {
     events.knownEmails.clear();
-    // 5 min 10 s old: the second MillionSend retry is still inside the window.
-    const fresh = delivered("2026-12-06T11:54:50.000Z");
+    const wait = vi.fn(async () => {});
+    const body = delivered();
     await expect(
-      sut.execute({ connectionId, headers: headers(fresh), body: fresh }, NOW),
-    ).resolves.toBe("retry");
-    expect(events.applied).toHaveLength(0);
-    expect(debug).not.toHaveBeenCalled();
-
-    const old = delivered("2026-12-06T11:52:59.000Z");
-    await expect(
-      sut.execute(
-        { connectionId, headers: headers(old, "msg_2"), body: old },
-        NOW,
-      ),
+      sut.execute({ connectionId, headers: headers(body), body }, NOW, wait),
     ).resolves.toBe("done");
+    expect(wait).toHaveBeenCalledTimes(12);
     expect(events.applied).toHaveLength(1);
     expect(debug).toHaveBeenCalledWith(
       {
@@ -156,6 +148,20 @@ describe("ReceiveEmailWebhookUseCase", () => {
       },
       "MillionSend webhook",
     );
+  });
+
+  it("applies the event once the send loop saves the e-mail's id", async () => {
+    events.knownEmails.clear();
+    const wait = vi.fn(async () => {
+      events.knownEmails.add("em_1");
+    });
+    const body = delivered();
+    await expect(
+      sut.execute({ connectionId, headers: headers(body), body }, NOW, wait),
+    ).resolves.toBe("done");
+    expect(wait).toHaveBeenCalledOnce();
+    expect(events.applied).toHaveLength(1);
+    expect(debug).not.toHaveBeenCalled();
   });
 
   it("accepts and leaves a signed body it cannot read, and records an event it does not use", async () => {

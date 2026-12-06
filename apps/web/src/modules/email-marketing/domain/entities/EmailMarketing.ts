@@ -34,7 +34,6 @@ import type {
 export type {
   EmailConnectionStatus,
   EmailDomainNotVerifiedDetails,
-  EmailTemplateVariable,
 } from "@pingo/shared-types";
 
 export type EmailConnection = EmailConnectionDTO;
