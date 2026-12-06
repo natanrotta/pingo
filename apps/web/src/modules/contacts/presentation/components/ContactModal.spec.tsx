@@ -174,6 +174,7 @@ describe("ContactModal", () => {
     });
     const details = dialog.querySelector('[data-cy="contact-details"]');
     expect(details).toHaveTextContent("Origem: MCP");
+    expect(details).not.toHaveTextContent("Instagram");
     expect(details).toHaveTextContent("Criado em");
     expect(details).toHaveTextContent("Atualizado em");
     expect(await field("Telefone")).toHaveValue("(48) 99102-3381");
@@ -193,6 +194,16 @@ describe("ContactModal", () => {
       }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("shows the person's Instagram @, read only", async () => {
+    render(makeContact({ instagramUsername: "ana.souza" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Editar contato",
+    });
+    expect(
+      dialog.querySelector('[data-cy="contact-details"]'),
+    ).toHaveTextContent("Instagram: @ana.souza");
   });
 
   it("drops a deleted tag even when no tag is left", async () => {

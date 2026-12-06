@@ -228,6 +228,7 @@ function PillsAndTags() {
       <Flex gap={2} wrap="wrap" align="center">
         <StatusBadge status="success" label="Conectado" isLive />
         <StatusBadge status="info" label="Pareando" isPending />
+        <StatusBadge status="scheduled" label="Agendada" />
         <StatusBadge status="warning" label="Atenção (violeta)" />
         <StatusBadge status="error" label="Falhou" />
         <StatusBadge status="neutral" label="Sem ponto" hideDot />

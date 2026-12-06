@@ -207,6 +207,7 @@ export class InMemoryContactsRepository implements IContactsRepository {
       nameSource: data.nameSource,
       email: data.email,
       phone: data.phone,
+      instagramUsername: null,
       tagIds: [...data.tagIds],
       source: data.source,
       deletedAt: null,

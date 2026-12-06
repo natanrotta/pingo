@@ -78,6 +78,9 @@ export interface ContactDTO {
   name: string;
   email: string | null;
   phone: ContactPhoneDTO | null;
+  /** The person's Instagram username, without the `@`, when a conversation
+   *  on Instagram made it known. Read only. */
+  instagramUsername: string | null;
   tags: TagDTO[];
   source: ContactSource;
   createdAt: string;

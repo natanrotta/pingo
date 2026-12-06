@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EmailCampaign } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import {
+  CAMPAIGN_TONES,
   campaignSubtitle,
   filterCampaigns,
   NO_CAMPAIGN_LIST_FILTER,
@@ -90,5 +91,18 @@ describe("filterCampaigns", () => {
   it("narrows by the day it went out, leaving out what never did", () => {
     expect(ids({ sentFrom: "2026-12-02T00:00:00.000Z" })).toEqual(["a", "b"]);
     expect(ids({ sentTo: "2026-12-01T23:59:59.999Z" })).toEqual([]);
+  });
+});
+
+describe("CAMPAIGN_TONES", () => {
+  it("gives every status but the two quiet ones a color of its own", () => {
+    const { DRAFT, CANCELED, ...colored } = CAMPAIGN_TONES;
+    expect(DRAFT).toBe("neutral");
+    expect(CANCELED).toBe("error");
+    // A scheduled campaign never reads as one already sending.
+    expect(colored.SCHEDULED).toBe("scheduled");
+    expect(new Set(Object.values(colored)).size).toBe(
+      Object.keys(colored).length,
+    );
   });
 });

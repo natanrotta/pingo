@@ -40,7 +40,10 @@ const PROMO = makeTag({
   contactCount: 1,
 });
 
-const ANA = makeContact({ tags: [VIP, LEADS, PROMO] });
+const ANA = makeContact({
+  tags: [VIP, LEADS, PROMO],
+  instagramUsername: "ana.souza",
+});
 const BRUNO = makeContact({
   id: "c2",
   name: "Bruno Lima",
@@ -114,6 +117,11 @@ describe("ContactsPage", () => {
     expect(within(ana).getByText("+1")).toBeInTheDocument();
     expect(within(ana).getByText("Também: Promoção")).toBeInTheDocument();
     expect(rowOf("Bruno Lima")).toHaveTextContent("Sem e-mail");
+    // Instagram's @, under the name, only for whom it is known.
+    expect(within(ana).getByText("@ana.souza")).toBeInTheDocument();
+    expect(
+      rowOf("Bruno Lima").querySelector('[data-cy="contact-instagram"]'),
+    ).toBeNull();
   });
 
   it("searches by a phone typed in any way, never in the URL", async () => {

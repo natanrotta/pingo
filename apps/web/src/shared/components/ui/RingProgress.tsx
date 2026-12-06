@@ -7,6 +7,7 @@ const STROKES: Record<StatusTone, string> = {
   warning: "status.warning.solid",
   error: "status.error.solid",
   info: "status.info.solid",
+  scheduled: "status.scheduled.solid",
   neutral: "status.neutral.fg",
 };
 

@@ -28,6 +28,13 @@ import { containsPattern } from "@shared/util/search-terms";
 const include = {
   phone: true,
   tags: { include: { tag: true } },
+  // The latest username Instagram gave for the person, if any.
+  identities: {
+    where: { channel: "INSTAGRAM", identifier_type: "IG_USERNAME" },
+    select: { external_id: true },
+    orderBy: { updated_at: "desc" },
+    take: 1,
+  },
 } satisfies Prisma.contactInclude;
 
 type ContactRow = Prisma.contactGetPayload<{ include: typeof include }>;
@@ -80,6 +87,7 @@ export class PrismaContactsRepository implements IContactsRepository {
       nameSource: row.name_source,
       email: row.email,
       phone: row.phone ? phoneFromE164(row.phone.e164) : null,
+      instagramUsername: row.identities[0]?.external_id ?? null,
       tags: row.tags
         .map(({ tag }) => ({ id: tag.id, label: tag.label, color: tag.color }))
         .sort((a, b) => a.label.localeCompare(b.label)),
