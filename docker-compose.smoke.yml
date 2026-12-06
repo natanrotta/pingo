@@ -68,6 +68,8 @@ services:
       # NODE_ENV=production exercises the production boot path. Every value below
       # is DISPOSABLE (exists only so the boot passes) — never a real secret.
       NODE_ENV: production
+      # Outside local/test the API refuses to boot without a public https URL.
+      API_PUBLIC_URL: https://api.smoke.example
       DATABASE_URL: postgresql://postgres:smoke@postgres-smoke:5432/pingo_smoke?schema=public
       REDIS_HOST: redis-smoke
       REDIS_PORT: "6379"
@@ -77,7 +79,7 @@ services:
       CONNECTOR_TOKEN: &connector-token smoke-only-connector-token-not-a-real-secret
       # `openssl rand -base64 32`, for this stack only.
       MESSAGE_ENCRYPTION_KEY: c21va2Utb25seS1rZXktbm90LWEtcmVhbC1zZWNyZXQ=
-      # So the official WhatsApp and its health loop boot too.
+      # So the official WhatsApp boots too.
       WHATSAPP_OFFICIAL_ENABLED: "true"
       META_APP_ID: "1"
       META_APP_SECRET: smoke-only-app-secret
