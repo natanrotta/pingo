@@ -48,6 +48,19 @@ export interface ContactChanges {
 
 export type ContactBulkTagAction = "addTag" | "removeTag";
 
+/** Contacts picked one by one, or every contact a filter of the list
+ *  matches. */
+export type ContactAudienceSelection =
+  | { contactIds: string[] }
+  | { search?: string; tagIds?: string[]; tagMatch: TagMatch };
+
+/** Who a contact is to a message sent to it. */
+export interface ContactAudienceMember {
+  id: string;
+  name: string;
+  email: string | null;
+}
+
 /**
  * The e-mail is one live contact's per account (409 `CONTACT_EMAIL_TAKEN`), and
  * so is the phone (409 `CONTACT_PHONE_TAKEN`). A phone that only a deleted
@@ -82,4 +95,11 @@ export interface IContactsRepository {
     tagId: string,
   ): Promise<number>;
   bulkDelete(accountId: string, ids: string[]): Promise<number>;
+  /** The account's live contacts of a selection, the oldest first, at most
+   *  `limit`: the audience of an e-mail campaign (`email-marketing`). */
+  findAudience(
+    accountId: string,
+    selection: ContactAudienceSelection,
+    limit: number,
+  ): Promise<ContactAudienceMember[]>;
 }

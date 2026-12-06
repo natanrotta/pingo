@@ -29,6 +29,7 @@ const CONNECTION: EmailConnection = {
   domainVerifiedAt: "2026-12-01T10:00:00.000Z",
   dailyLimit: 100,
   status: "ACTIVE",
+  pausedReason: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
@@ -126,6 +127,18 @@ describe("EmailConnectionPanel", () => {
     expect(screen.getByLabelText("E-mail do remetente")).toHaveValue(
       "contato@cuidda.digital",
     );
+  });
+
+  it("says MillionSend paused the account's sends, and why", async () => {
+    emailConnection.get.mockResolvedValue({
+      ...CONNECTION,
+      status: "PAUSED",
+      pausedReason: "account_paused",
+    });
+    render();
+    expect(await screen.findByText("A MillionSend pausou os envios")).toBeInTheDocument();
+    expect(screen.getByText(/account_paused/)).toBeInTheDocument();
+    expect(screen.getByText("Pausada")).toBeInTheDocument();
   });
 
   it("saves only the sender that changed", async () => {

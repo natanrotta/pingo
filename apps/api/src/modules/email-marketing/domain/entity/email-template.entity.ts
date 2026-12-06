@@ -8,6 +8,8 @@ export interface EmailTemplateProps {
   preheader: string | null;
   ctaUrl: string;
   html: string;
+  /** Campaigns made with it. */
+  campaignCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,6 +20,10 @@ export class EmailTemplate {
 
   get id(): string {
     return this.props.id;
+  }
+
+  get name(): string {
+    return this.props.name;
   }
 
   get subject(): string {
@@ -44,6 +50,7 @@ export class EmailTemplate {
       preheader: this.props.preheader,
       ctaUrl: this.props.ctaUrl,
       html: this.props.html,
+      campaignCount: this.props.campaignCount,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };

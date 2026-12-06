@@ -1,6 +1,10 @@
 import { DI_TOKENS } from "@core/container/tokens";
 import { runMediaStore } from "@modules/conversations/infrastructure/job/media.job";
 import { runDeviceProfiles } from "@modules/devices/infrastructure/job/device-profile.job";
+import {
+  runEmailSchedulePromote,
+  runEmailSends,
+} from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { runOfficialHealthChecks } from "@modules/whatsapp-official/infrastructure/job/official.job";
 import { startBackgroundJobs } from "./background-jobs";
 import { runInterruptedSends } from "./interrupted-sends";
@@ -32,6 +36,12 @@ vi.mock("@modules/devices/infrastructure/job/device-profile.job", () => ({
   DEVICE_PROFILE_INTERVAL_MS: 5_000,
   runDeviceProfiles: vi.fn(),
 }));
+vi.mock("@modules/email-marketing/infrastructure/job/email-sends.job", () => ({
+  EMAIL_SENDS_INTERVAL_MS: 60_000,
+  EMAIL_SCHEDULE_PROMOTE_INTERVAL_MS: 30_000,
+  runEmailSends: vi.fn(),
+  runEmailSchedulePromote: vi.fn(),
+}));
 vi.mock("@modules/replies/infrastructure/job/replies.job", () => ({
   runReplies: vi.fn(),
 }));
@@ -60,6 +70,8 @@ describe("startBackgroundJobs", () => {
       "replies",
       "media-store",
       "device-profiles",
+      "email-sends",
+      "email-schedule-promote",
       "official-health",
     ]);
   });
@@ -68,6 +80,8 @@ describe("startBackgroundJobs", () => {
     ["interrupted-sends", 60_000, runInterruptedSends],
     ["media-store", 5_000, runMediaStore],
     ["device-profiles", 5_000, runDeviceProfiles],
+    ["email-sends", 60_000, runEmailSends],
+    ["email-schedule-promote", 30_000, runEmailSchedulePromote],
     ["official-health", 5_000, runOfficialHealthChecks],
   ] as const)("runs %s every %d ms", (name, interval, task) => {
     startBackgroundJobs();
@@ -87,8 +101,8 @@ describe("startBackgroundJobs", () => {
 
   it("stops the sync now imports, then every job it started", async () => {
     await startBackgroundJobs()();
-    // Five repeating jobs, the webhook loop and the daily tasks.
-    expect(stop).toHaveBeenCalledTimes(8);
+    // Eight repeating jobs, the webhook loop and the daily tasks.
+    expect(stop).toHaveBeenCalledTimes(10);
     expect(tracker.stopAll).toHaveBeenCalledExactlyOnceWith(
       "HISTORY_SYNC_UNAVAILABLE",
       expect.any(Date),

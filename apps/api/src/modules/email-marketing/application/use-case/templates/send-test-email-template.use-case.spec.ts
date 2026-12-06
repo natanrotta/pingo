@@ -60,9 +60,13 @@ describe("SendTestEmailTemplateUseCase", () => {
       to: "ana@x.com",
       replyTo: "r@cuidda.digital",
       subject: "[Teste] Oi Ana",
-      html: '<p>Ana Souza</p><a href="https://cuidda.digital/a?utm_source=pingo&amp;utm_medium=email&amp;utm_campaign=teste">Ir</a>',
       tags: { pingo_kind: "test", pingo_template: template.id },
     });
+    // The footer's link leads nowhere, and no unsubscribe header is sent.
+    expect(email.html).toMatch(
+      /^<p>Ana Souza<\/p><a href="https:\/\/cuidda\.digital\/a\?utm_source=pingo&amp;utm_medium=email&amp;utm_campaign=teste">Ir<\/a><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/,
+    );
+    expect(email.unsubscribeUrl).toBeUndefined();
     expect(email.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     const logged = JSON.stringify(logger.info.mock.calls);
     expect(logged).not.toContain("ms_stored_key");

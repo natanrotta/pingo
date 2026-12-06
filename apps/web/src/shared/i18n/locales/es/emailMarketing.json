@@ -4,6 +4,7 @@
     "description": "Plantillas de e-mail y la conexión con MillionSend, que envía por ti.",
     "tabs": {
       "label": "Secciones de e-mail",
+      "campaigns": "Campañas",
       "templates": "Plantillas",
       "connection": "Conexión"
     }
@@ -31,7 +32,8 @@
     "senderSaved": "Remitente guardado",
     "status": {
       "ACTIVE": "Activa",
-      "INVALID": "Clave inválida"
+      "INVALID": "Clave inválida",
+      "PAUSED": "Pausada"
     },
     "invalidTitle": "MillionSend rechazó la clave",
     "invalidDescription": "Cambia la clave para volver a enviar e-mails.",
@@ -55,7 +57,9 @@
     },
     "domainNotVerifiedValue": "{{domain}} · no verificado",
     "domainUnverifiedTitle": "Dominio no verificado",
-    "domainUnverifiedDescription": "El dominio del remitente ya no puede enviar campañas. Verifícalo en MillionSend o cambia el remitente."
+    "domainUnverifiedDescription": "El dominio del remitente ya no puede enviar campañas. Verifícalo en MillionSend o cambia el remitente.",
+    "pausedTitle": "MillionSend pausó los envíos",
+    "pausedDescription": "Las campañas quedan pausadas hasta que la cuenta vuelva a enviar ({{reason}}). Prueba la conexión después de resolverlo en MillionSend."
   },
   "templates": {
     "new": "Nueva plantilla",
@@ -63,7 +67,9 @@
     "emptyTitle": "Aún no hay plantillas",
     "emptyDescription": "Crea una plantilla pegando el HTML de tu e-mail o subiendo un archivo .html.",
     "loadError": "No se pudieron cargar las plantillas",
-    "loadErrorDescription": "Inténtalo de nuevo en un momento."
+    "loadErrorDescription": "Inténtalo de nuevo en un momento.",
+    "inCampaigns_one": "en {{count}} campaña",
+    "inCampaigns_other": "en {{count}} campañas"
   },
   "editor": {
     "title": "Plantilla",
@@ -102,13 +108,219 @@
       "refused": {
         "too_deep": "El HTML anida demasiados elementos.",
         "too_many_elements": "El HTML tiene demasiados elementos.",
-        "variable_in_url": "En enlaces e imágenes solo se puede usar {{token}}, al inicio de la dirección.",
+        "variable_in_url": "En enlaces e imágenes solo se puede usar {{token}} o {{unsubscribe}}, al inicio de la dirección.",
         "variable_unquoted": "Usa comillas en el atributo que tiene una variable.",
         "variable_in_style": "No se pueden usar variables en CSS.",
         "variable_in_comment": "No se pueden usar variables en comentarios condicionales (<!--[if mso]>).",
         "other": "El HTML no se puede guardar."
       }
     },
-    "sanitized": "Se quitaron partes del HTML que ejecutan código. La vista previa muestra lo que se enviará."
+    "sanitized": "Se quitaron partes del HTML que ejecutan código. La vista previa muestra lo que se enviará.",
+    "unsubscribeHelper": "Todo e-mail de campaña lleva un enlace para darse de baja. Usa {{token}} en un enlace para elegir dónde va; sin él, el enlace va en un pie al final del e-mail."
+  },
+  "quota": {
+    "today": "Cuota de hoy {{sent}}/{{limit}}",
+    "resets": "vuelve a las {{time}}",
+    "label": "Cuota de hoy usada"
+  },
+  "campaigns": {
+    "title": "Campañas",
+    "new": "Nueva campaña",
+    "table": {
+      "name": "Campaña",
+      "audience": "Público",
+      "progress": "Progreso",
+      "status": "Estado"
+    },
+    "variationOf": "Variación {{label}} · {{test}}",
+    "recipients_one": "{{count}} contacto",
+    "recipients_other": "{{count}} contactos",
+    "sentOf": "{{sent}} de {{total}} enviados",
+    "noTest": "Sin prueba",
+    "allStatuses": "Todos los estados",
+    "status": {
+      "DRAFT": "Borrador",
+      "SCHEDULED": "Programada",
+      "SENDING": "Enviando",
+      "PAUSED": "Pausada",
+      "COMPLETED": "Completada",
+      "CANCELED": "Cancelada"
+    },
+    "statusFilter": "Filtrar por estado",
+    "layout": "Agrupación",
+    "layoutList": "Lista",
+    "layoutByTest": "Por prueba",
+    "loadError": "No se pudieron cargar las campañas",
+    "emptyTitle": "Aún no hay campañas",
+    "emptyDescription": "Elige una plantilla y los contactos: Pingo envía dentro de la cuota diaria de MillionSend.",
+    "noneWithStatus": "Ninguna campaña con este estado.",
+    "startsAt": "empieza el {{day}} a las {{time}}",
+    "waitingQuota": "Esperando la cuota · vuelve a las {{time}}",
+    "pausedReason": {
+      "user": "Pausada por ti",
+      "disconnected": "MillionSend fue desconectada",
+      "connection_invalid": "MillionSend rechazó la clave",
+      "connection_paused": "MillionSend pausó los envíos",
+      "key_unreadable": "La clave guardada no se puede leer: conecta de nuevo",
+      "unsubscribe_link_unusable": "El enlace para darse de baja no está configurado: contacta al soporte"
+    }
+  },
+  "schedule": {
+    "date": "Fecha",
+    "time": "Hora",
+    "helper": "Hora de Brasilia. De 5 minutos a 90 días desde ahora."
+  },
+  "detail": {
+    "title": "Campaña",
+    "notFound": "Esta campaña no existe.",
+    "progress": "Progreso",
+    "schedule": "Programar envío",
+    "reschedule": "Cambiar fecha",
+    "scheduleConfirm": "Programar",
+    "endsIn_one": "termina en ~{{count}} día",
+    "endsIn_other": "termina en ~{{count}} días",
+    "sharing_one": "Compartiendo la cuota diaria con {{count}} otra campaña.",
+    "sharing_other": "Compartiendo la cuota diaria con {{count}} otras campañas.",
+    "content": "Contenido",
+    "templateDeleted": "{{name}} (eliminada: la campaña guarda su copia)",
+    "subjectOnStart": "Copiado de la plantilla al iniciar o programar",
+    "abTest": "Prueba",
+    "actions": {
+      "start": "Iniciar envío",
+      "sendNow": "Enviar ahora",
+      "schedule": "Programar",
+      "unschedule": "Cancelar programación",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "cancel": "Cancelar",
+      "discard": "Descartar"
+    },
+    "done": {
+      "start": "Envío iniciado",
+      "unschedule": "Programación cancelada: volvió a borrador",
+      "pause": "Campaña pausada",
+      "resume": "Campaña reanudada",
+      "cancel": "Campaña cancelada",
+      "schedule": "Envío programado"
+    },
+    "cancelTitle": "¿Cancelar la campaña?",
+    "cancelDescription": "Lo que aún no se envió ya no se enviará. No se puede deshacer."
+  },
+  "errors": {
+    "nameRequired": "Ponle un nombre a la campaña.",
+    "abTestRequired": "Elige la prueba.",
+    "abTestNameRequired": "Ponle un nombre a la prueba.",
+    "templateRequired": "Elige una plantilla.",
+    "contactsRequired": "Marca al menos un contacto.",
+    "tooManyContacts": "Marca como máximo 1000 contactos, o usa un filtro.",
+    "schedule_invalid": "Indica la fecha y la hora.",
+    "schedule_too_soon": "Programa al menos 5 minutos desde ahora.",
+    "schedule_too_far": "Programa como máximo 90 días desde hoy."
+  },
+  "audience": {
+    "mode": "Cómo elegir los contactos",
+    "modeFilter": "Todos los del filtro",
+    "modeContacts": "Elegir contactos",
+    "filterHelper": "Reciben todos los contactos que coinciden con la búsqueda y las etiquetas, con e-mail.",
+    "contactsHelper": "{{count}} de hasta {{max}} contactos marcados.",
+    "search": "Buscar nombre o e-mail",
+    "none": "Ningún contacto con este filtro.",
+    "noEmail": "Sin e-mail",
+    "inVariation": "Ya en la variación {{label}}"
+  },
+  "wizard": {
+    "title": "Nueva campaña",
+    "steps": "Pasos",
+    "step": {
+      "name": "Nombre y tipo",
+      "template": "Plantilla",
+      "contacts": "Contactos",
+      "review": "Revisar"
+    },
+    "recipients_one": "{{count}} destinatario",
+    "recipients_other": "{{count}} destinatarios",
+    "name": "Nombre de la campaña",
+    "kind": "Tipo",
+    "kindSingle": "Campaña única",
+    "kindExisting": "Variación de una prueba",
+    "kindNew": "Nueva prueba A/B",
+    "abTest": "Prueba",
+    "abTestPick": "Elige una prueba",
+    "abTestOption_one": "{{name}} ({{count}} variación)",
+    "abTestOption_other": "{{name}} ({{count}} variaciones)",
+    "abTestName": "Nombre de la prueba",
+    "abTestNameHelper": "Esta campaña será la variación A. Hasta 4 variaciones (A a D).",
+    "template": "Plantilla",
+    "noTemplates": "Crea primero una plantilla en la pestaña Plantillas.",
+    "conflictTitle": "Contactos en otra variación",
+    "conflict_one": "{{count}} contacto ya está en otra variación de la prueba. Quítalo del público.",
+    "conflict_other": "{{count}} contactos ya están en otra variación de la prueba. Quítalos del público.",
+    "back": "Volver",
+    "next": "Continuar",
+    "saveDraft": "Guardar borrador",
+    "start": "Crear e iniciar",
+    "schedule": "Programar envío",
+    "created": {
+      "draft": "Borrador guardado",
+      "start": "Campaña creada: el envío empieza en el próximo minuto",
+      "schedule": "Campaña programada"
+    }
+  },
+  "review": {
+    "audience": "Público",
+    "leftOut": "Quién queda fuera",
+    "withoutEmail_one": "{{count}} sin e-mail",
+    "withoutEmail_other": "{{count}} sin e-mail",
+    "inOtherVariation_one": "{{count}} en otra variación",
+    "inOtherVariation_other": "{{count}} en otra variación",
+    "nobodyLeftOut": "Nadie",
+    "template": "Plantilla",
+    "estimate": "Previsión",
+    "days_one": "~{{count}} día",
+    "days_other": "~{{count}} días",
+    "button": "Enlace del botón (con UTM)",
+    "splitTitle": "Dividir entre las variaciones",
+    "splitDescription": "Para dividir un público en partes iguales entre las variaciones, guárdalas como borrador y usa \"Dividir público\" en la página de una de ellas.",
+    "when": "Cuándo enviar",
+    "now": "Ahora",
+    "schedule": "Programar",
+    "unsubscribed_one": "{{count}} dado de baja",
+    "unsubscribed_other": "{{count}} dados de baja"
+  },
+  "recipients": {
+    "title": "Destinatarios",
+    "contact": "Contacto",
+    "status": "Estado",
+    "sentAt": "Enviado el",
+    "statusFilter": "Filtrar destinatarios por estado",
+    "all": "Todos",
+    "none": "Ningún destinatario con este estado.",
+    "deleted": "Contacto eliminado",
+    "statuses": {
+      "QUEUED": "En cola",
+      "SENDING": "Enviando",
+      "SENT": "Enviado",
+      "DELIVERED": "Entregado",
+      "BOUNCED": "Rebotado",
+      "COMPLAINED": "Spam",
+      "FAILED": "Falló",
+      "SUPPRESSED": "Bloqueado",
+      "SKIPPED": "Omitido"
+    },
+    "errors": {
+      "contact_deleted": "Contacto eliminado",
+      "no_email": "Contacto sin e-mail",
+      "unsubscribed": "Se dio de baja",
+      "unavailable": "MillionSend no respondió",
+      "all_recipients_suppressed": "En la lista de bloqueo de MillionSend",
+      "canceled": "Campaña cancelada"
+    }
+  },
+  "split": {
+    "open": "Dividir público",
+    "title": "Dividir público entre las variaciones",
+    "confirm": "Dividir",
+    "description": "El público se sortea y se divide en partes iguales entre las variaciones en borrador de la prueba. Su público actual se reemplaza.",
+    "done": "Público dividido · {{parts}}"
   }
 }

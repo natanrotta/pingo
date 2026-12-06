@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
 import { ErrorCodes } from "@shared/error";
@@ -9,12 +9,20 @@ import { i18n } from "@shared/i18n";
  *  one spends nothing. Fail-open, like every other limiter: MillionSend's own
  *  limits still hold. */
 function perAccount(prefix: string, max: number): RequestHandler {
+  return limiter(prefix, max, (req) => req.auth.accountId);
+}
+
+function limiter(
+  prefix: string,
+  max: number,
+  keyGenerator: (req: Request) => string,
+): RequestHandler {
   return rateLimit({
     windowMs: 60 * 1000,
     max,
     store: createRateLimitStore(prefix),
     passOnStoreError: true,
-    keyGenerator: (req) => req.auth.accountId,
+    keyGenerator,
     handler: (req, res) => {
       const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {
         lng: req.locale || "pt-BR",
@@ -38,3 +46,29 @@ export const emailTestSendRateLimit = perAccount("email-test", 5);
  *  a minute per account keeps the dashboard from being a key-guessing oracle
  *  or a way to hammer MillionSend. */
 export const emailConnectionRateLimit = perAccount("email-connection", 10);
+
+/** Writing a campaign (create, edit), the audience preview and the split of
+ *  a test each read up to 10 000 contacts: 20 a minute per account. */
+export const emailCampaignWriteRateLimit = perAccount(
+  "email-campaign-write",
+  20,
+);
+
+const byIp = (req: Request): string => req.ip ?? "unknown";
+
+/** The unsubscribe page (GET), per IP (no session): 30 a minute is far more
+ *  than a person opening it. */
+export const emailUnsubscribePageRateLimit = limiter(
+  "email-unsubscribe-page",
+  30,
+  byIp,
+);
+
+/** The unsubscribe itself (POST): a mail provider's one-click comes from a
+ *  few shared IPs (Gmail, Yahoo) for every recipient at once, so the ceiling
+ *  is high; the HMAC token is the protection (a guess never verifies). */
+export const emailUnsubscribeOneClickRateLimit = limiter(
+  "email-unsubscribe-post",
+  600,
+  byIp,
+);

@@ -126,6 +126,51 @@ describe("renderEmailTemplate, names that are not variables", () => {
   );
 });
 
+describe("renderEmailTemplate: unsubscribe and contact values", () => {
+  const template = {
+    subject: "Oi {{primeiro_nome}}",
+    preheader: null,
+    ctaUrl: "https://x.com/",
+    html: "<html><body><p>Oi</p></body></html>",
+  };
+  const ana = { name: "Ana", email: "ana@x.com" };
+
+  it("adds a footer with the link before </body> when the template has no {{descadastro}}", () => {
+    const { html } = renderEmailTemplate(template, ana, "t", {
+      unsubscribeUrl: "https://api.x/api/email/unsubscribe/r.sig",
+    });
+    expect(html).toMatch(
+      /<p>Oi<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="https:\/\/api\.x\/api\/email\/unsubscribe\/r\.sig"[^>]*>Descadastre-se<\/a><\/div><\/body>/,
+    );
+  });
+
+  it("fills {{descadastro}} where the template put it, with no footer", () => {
+    const { html } = renderEmailTemplate(
+      { ...template, html: '<p><a href="{{descadastro}}">sair</a></p>' },
+      ana,
+      "t",
+      { unsubscribeUrl: "https://api.x/u/1" },
+    );
+    expect(html).toBe('<p><a href="https://api.x/u/1">sair</a></p>');
+  });
+
+  it("adds no footer without a link (the editor's preview)", () => {
+    expect(renderEmailTemplate(template, ana, "t").html).toBe(template.html);
+  });
+
+  it("strips control and bidi characters of the contact and collapses blanks in the subject", () => {
+    const { subject } = renderEmailTemplate(
+      { ...template, subject: "{{nome}} · {{email}}" },
+      { name: " Ana\r\nBcc: x@y.com\u202e  Silva\u0000 ", email: "a@x.com\n" },
+      "t",
+    );
+    expect(subject).toBe("Ana Bcc: x@y.com Silva · a@x.com");
+    for (const char of ["\r", "\n", "\u202e", "\u0000"]) {
+      expect(subject).not.toContain(char);
+    }
+  });
+});
+
 describe("withEmailUtm", () => {
   it("adds Pingo's UTM and keeps the rest of the query", () => {
     expect(withEmailUtm("https://x.com/a?b=1#c", "promo-1")).toBe(

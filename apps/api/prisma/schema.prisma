@@ -170,6 +170,8 @@ model account {
   tags               tag[]
   email_connection   millionsend_connector_auth?
   email_templates    email_template[]
+  email_campaigns    email_campaign[]
+  email_suppressions email_suppression[]
 
   @@map("account")
 }
@@ -479,10 +481,10 @@ model chat {
   /// group's JID. Official and Instagram chats have none (`chat_identity_chk`,
   /// not modeled). Who the person is (phone, BSUID, IGSID, username, name,
   /// photo) is their contact's (contacts, Etapa 4c).
-  jid      String?
+  jid        String?
   /// A group's name; a person's is the contact's (`chat_group_only_chk`).
-  name     String?
-  is_group Boolean @default(false)
+  name       String?
+  is_group   Boolean @default(false)
   /// The person of a private chat; a group has none (`chat_contact_chk`, not
   /// modeled), and every person chat has one by the commit of the transaction
   /// that writes it (the deferred trigger `chat_person_contact`): its writer
@@ -551,12 +553,12 @@ model chat {
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
   @@unique([id, device_id])
+  @@unique([id, device_id, account_id])
+  @@unique([device_id, jid])
   /// One live chat per contact and device: the partial unique index
   /// `chat_contact_live_key` (not modeled). A deleted chat stays with its
   /// contact, and a conversation the user starts again is a new chat.
   @@index([contact_id])
-  @@unique([id, device_id, account_id])
-  @@unique([device_id, jid])
   @@index([device_id, last_message_at])
   /// The inbox of the account. Also, not modeled: `chat_unread_idx`,
   /// `chat_waiting_idx` and `chat_groups_idx` (partial, for the tabs, without
@@ -791,22 +793,22 @@ model alert {
 /// A WhatsApp Business Account (WABA). Its numbers share the token and the
 /// templates.
 model whatsapp_official_account {
-  id               String    @id @default(uuid())
-  account_id       String
-  waba_id          String    @unique
+  id                   String    @id @default(uuid())
+  account_id           String
+  waba_id              String    @unique
   /// Sealed with OFFICIAL_CREDENTIALS_KEY, for this row only. Never returned.
-  token_encrypted  String
+  token_encrypted      String
   /// Null when it does not expire.
-  token_expires_at DateTime?
-  token_checked_at DateTime
+  token_expires_at     DateTime?
+  token_checked_at     DateTime
   /// How the last import of the templates ended: when, how many it saved, and
   /// a `MetaErrorReason` when it failed. Null before the first one. An import
   /// runs in the request that asks for it, or right after a webhook of Meta.
-  templates_synced_at DateTime?
-  templates_saved     Int       @default(0)
+  templates_synced_at  DateTime?
+  templates_saved      Int       @default(0)
   templates_sync_error String?
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
 
   account   account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
   devices   device_whatsapp_official[]
@@ -1021,11 +1023,12 @@ model contact {
   created_at        DateTime            @default(now())
   updated_at        DateTime            @default(now()) @updatedAt
 
-  account    account              @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  phone      phone?               @relation(fields: [phone_id], references: [id], onDelete: SetNull)
-  tags       contact_tag[]
-  identities messaging_identity[]
-  chats      chat[]
+  account          account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  phone            phone?                     @relation(fields: [phone_id], references: [id], onDelete: SetNull)
+  tags             contact_tag[]
+  identities       messaging_identity[]
+  chats            chat[]
+  email_recipients email_campaign_recipient[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
@@ -1122,10 +1125,12 @@ model contact_tag {
 // EMAIL MARKETING (MillionSend)
 // ============================================================
 
-/// `INVALID`: MillionSend refused the key at the last check.
+/// `INVALID`: MillionSend refused the key at the last check. `PAUSED`: it
+/// refused to send for the account (`paused_reason`, its error name).
 enum email_connection_status {
   ACTIVE
   INVALID
+  PAUSED
 }
 
 /// The account's one MillionSend connection. Disconnecting deletes the row:
@@ -1145,6 +1150,18 @@ model millionsend_connector_auth {
   domain_verified_at DateTime?
   daily_limit        Int                     @default(100)
   status             email_connection_status @default(ACTIVE)
+  paused_reason      String?
+  /// MillionSend said the day's quota is over: the sends wait until then.
+  quota_resets_at    DateTime?
+  /// MillionSend did not answer (5xx, a timeout): no send before then.
+  send_retry_at      DateTime?
+  /// When the `email-sends` loop last took the account: the one waiting
+  /// longest goes first.
+  last_served_at     DateTime?
+  /// The loop's lease on the account's sends: one process at a time, until
+  /// `send_lease_until` (a dead process's lease simply runs out).
+  send_lease_id      String?
+  send_lease_until   DateTime?
   created_at         DateTime                @default(now())
   updated_at         DateTime                @default(now()) @updatedAt
 
@@ -1167,8 +1184,132 @@ model email_template {
   updated_at DateTime  @default(now()) @updatedAt
   deleted_at DateTime?
 
-  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account   account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  campaigns email_campaign[]
 
+  @@unique([id, account_id])
   @@index([account_id, updated_at(sort: Desc)])
   @@map("email_template")
+}
+
+enum email_campaign_status {
+  DRAFT
+  SCHEDULED
+  SENDING
+  PAUSED
+  COMPLETED
+  CANCELED
+}
+
+/// `SENDING`: claimed by the `email-sends` loop, the send in flight; one a
+/// dead process left is sent again with the same idempotency key (its id).
+enum email_recipient_status {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  FAILED
+  SUPPRESSED
+  SKIPPED
+}
+
+/// A template sent to contacts. `subject`, `preheader`, `cta_url` and `html`
+/// are copied from the template when it is scheduled or started, so editing
+/// or deleting the template never changes it. The variations of an A/B/C/D
+/// test share `ab_group_id` (and `ab_group_name`, renamed together). Not
+/// modeled by Prisma (hand-written in `email_campaigns`):
+/// `email_campaign_ab_label_key`, unique (`ab_group_id`, `ab_label`) where
+/// `ab_group_id` is set; `email_campaign_scheduled_idx` on `scheduled_at`
+/// where SCHEDULED; the CHECKs `email_campaign_scheduled_chk` (SCHEDULED has
+/// `scheduled_at`), `email_campaign_copy_chk` (out of DRAFT, but CANCELED, it has its copy)
+/// and `email_campaign_ab_chk` (group, name and label together, A–D).
+/// Who the account's campaigns never e-mail again, by address (lower case:
+/// the CHECK `email_suppression_email_lower_chk`, hand-written), whatever
+/// contact holds it: deleting and re-creating the contact keeps it. Written by
+/// an unsubscribe link (and, later, by bounces and complaints).
+model email_suppression {
+  id                  String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id          String
+  email               String
+  /// `unsubscribed` (later also `bounced`, `complained`).
+  reason              String
+  /// The recipient whose link did it. No FK: the row outlives it.
+  source_recipient_id String?
+  created_at          DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, email])
+  @@map("email_suppression")
+}
+
+model email_campaign {
+  id            String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id    String
+  name          String
+  template_id   String
+  subject       String?
+  preheader     String?
+  cta_url       String?
+  html          String?
+  ab_group_id   String?
+  ab_group_name String?
+  ab_label      String?
+  status        email_campaign_status @default(DRAFT)
+  paused_reason String?
+  scheduled_at  DateTime?
+  started_at    DateTime?
+  completed_at  DateTime?
+  created_at    DateTime              @default(now())
+  updated_at    DateTime              @default(now()) @updatedAt
+
+  account    account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  template   email_template             @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: NoAction)
+  recipients email_campaign_recipient[]
+
+  @@unique([id, account_id])
+  @@index([account_id, created_at(sort: Desc)])
+  @@index([template_id])
+  @@index([ab_group_id])
+  @@map("email_campaign")
+}
+
+/// One contact of a campaign, saved with the campaign (never at send time).
+/// `ab_group_id` is the campaign's, copied: not modeled by Prisma (in
+/// `email_campaigns`), the unique `email_campaign_recipient_ab_key`
+/// (`ab_group_id`, `contact_id`) where `ab_group_id` is set is what keeps a
+/// contact in one variation of a test only.
+model email_campaign_recipient {
+  id                String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id        String
+  campaign_id       String
+  contact_id        String
+  ab_group_id       String?
+  email             String
+  status            email_recipient_status @default(QUEUED)
+  /// Why it was skipped or failed: a name, never a message.
+  error             String?
+  attempts          Int                    @default(0)
+  provider_email_id String?
+  sent_at           DateTime?
+  delivered_at      DateTime?
+  opened_at         DateTime?
+  clicked_at        DateTime?
+  bounced_at        DateTime?
+  complained_at     DateTime?
+  unsubscribed_at   DateTime?
+  created_at        DateTime               @default(now())
+  updated_at        DateTime               @default(now()) @updatedAt
+
+  campaign email_campaign @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact  contact        @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@unique([campaign_id, contact_id])
+  @@index([status, campaign_id])
+  @@index([campaign_id, id])
+  @@index([contact_id])
+  @@index([account_id, sent_at])
+  @@map("email_campaign_recipient")
 }

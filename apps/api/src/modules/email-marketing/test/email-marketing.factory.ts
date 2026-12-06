@@ -1,4 +1,9 @@
 import {
+  EmailCampaign,
+  emptyCampaignCounts,
+  type EmailCampaignProps,
+} from "@modules/email-marketing/domain/entity/email-campaign.entity";
+import {
   EmailConnection,
   type EmailConnectionProps,
 } from "@modules/email-marketing/domain/entity/email-connection.entity";
@@ -23,6 +28,8 @@ export const makeEmailConnection = (
     domainVerifiedAt: new Date("2026-01-01T12:00:00Z"),
     dailyLimit: 100,
     status: "ACTIVE",
+    pausedReason: null,
+    quotaResetsAt: null,
     createdAt: new Date("2026-01-01T12:00:00Z"),
     updatedAt: new Date("2026-01-02T12:00:00Z"),
     ...overrides,
@@ -39,6 +46,7 @@ export const makeEmailTemplate = (
     preheader: null,
     ctaUrl: "https://cuidda.digital/agenda",
     html: '<p>Oi {{nome}}</p><a href="{{cta_url}}">Agendar</a>',
+    campaignCount: 0,
     createdAt: new Date("2026-01-01T12:00:00Z"),
     updatedAt: new Date("2026-01-02T12:00:00Z"),
     ...overrides,
@@ -57,3 +65,31 @@ export const makeProviderAccount = (
   ],
   ...overrides,
 });
+
+export const makeEmailCampaign = (
+  overrides: Partial<EmailCampaignProps> = {},
+): EmailCampaign =>
+  new EmailCampaign({
+    id: "campaign-1",
+    accountId: "account-1",
+    name: "Black Friday",
+    templateId: "template-1",
+    templateName: "Convite",
+    templateDeleted: false,
+    copy: {
+      subject: "Oi {{primeiro_nome}}",
+      preheader: null,
+      ctaUrl: "https://cuidda.digital/agenda",
+      html: "<p>Oi</p>",
+    },
+    abTest: null,
+    status: "SENDING",
+    pausedReason: null,
+    scheduledAt: null,
+    startedAt: new Date("2026-01-02T12:00:00Z"),
+    completedAt: null,
+    createdAt: new Date("2026-01-01T12:00:00Z"),
+    updatedAt: new Date("2026-01-02T12:00:00Z"),
+    counts: emptyCampaignCounts(),
+    ...overrides,
+  });

@@ -17,6 +17,8 @@ import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
 import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/instagram-webhook.routes";
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
+import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/provider/hmac-unsubscribe-links.provider";
+import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
 import { expressRequestHandler } from "../service/error-reporter";
 import { i18n } from "@shared/i18n";
 import { ErrorCodes } from "@shared/error";
@@ -125,6 +127,11 @@ app.use(
   ["/api/official", /^\/api\/devices\/[^/]+\/messages$/],
   express.json({ limit: "64kb" }),
 );
+// A campaign's audience may list up to 1000 contact ids (EMAIL_CAMPAIGN_LIMITS).
+app.use(
+  ["/api/email-marketing/campaigns", "/api/email-marketing/ab-tests"],
+  express.json({ limit: "64kb" }),
+);
 // An e-mail template carries up to 512 KB of HTML: its router parses it with
 // a 1 MB limit, after the session is checked. Every other body is 10 KB.
 const defaultJson = express.json({ limit: "10kb" });
@@ -141,6 +148,12 @@ app.use(httpLogger);
 // body parsers above.
 app.use("/api/v1", publicApiRoutes);
 app.use("/api/mcp", mcpRoutes);
+
+// The unsubscribe link of a campaign e-mail: opened by the person who got it,
+// or POSTed by their mail client (RFC 8058 one-click), never with a session.
+// The token in the path is the server's signature: CSRF-exempt by
+// construction, its own per-IP limit.
+app.use(EMAIL_UNSUBSCRIBE_PATH, emailUnsubscribeRoutes);
 
 app.use(csrfProtection);
 

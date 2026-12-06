@@ -22,6 +22,7 @@ export interface EmailSenderChanges {
 
 /** What a check of the key found. */
 export interface EmailConnectionCheck {
+  /** ACTIVE also ends a pause, a day without quota and a back-off. */
   status?: EmailConnectionStatus;
   /** Only when the key was taken. */
   dailyLimit?: number;
@@ -56,4 +57,22 @@ export interface IEmailConnectionsRepository {
   ): Promise<EmailConnection | null>;
   /** Erases the row, key included. */
   delete(accountId: string): Promise<boolean>;
+
+  // System-triggered: the `email-sends` loop, for the account whose
+  // campaigns it is sending. Never reachable from a request.
+  findWithKeyInternal(
+    accountId: string,
+  ): Promise<{ connection: EmailConnection; apiKey: string | null } | null>;
+  /** MillionSend refused the key (INVALID) or the account's sends (PAUSED,
+   *  with its error name). */
+  markRefusedInternal(
+    accountId: string,
+    status: "INVALID" | "PAUSED",
+    reason: string | null,
+  ): Promise<void>;
+  /** MillionSend said the day's quota is over: nothing is sent before
+   *  `until`. */
+  pauseQuotaInternal(accountId: string, until: Date): Promise<void>;
+  /** MillionSend did not answer: the account's sends wait until `until`. */
+  backOffInternal(accountId: string, until: Date): Promise<void>;
 }

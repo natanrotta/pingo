@@ -13,6 +13,9 @@ export const ROUTE_PATHS = {
   emailMarketing: "/email-marketing",
   /** `:id` is `new` for a template not saved yet. */
   emailTemplateEditor: "/email-marketing/templates/:id",
+  emailCampaignNew: "/email-marketing/campaigns/new",
+  /** `:id` is `new` for the wizard. */
+  emailCampaign: "/email-marketing/campaigns/:id",
   api: "/api",
   settings: "/settings",
 

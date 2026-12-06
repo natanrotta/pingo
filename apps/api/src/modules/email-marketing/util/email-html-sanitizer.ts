@@ -6,6 +6,7 @@ import {
 } from "parse5";
 import {
   EMAIL_URL_ATTRIBUTES,
+  EMAIL_URL_VARIABLES,
   type EmailTemplateHtmlRefusal,
   type EmailTemplateHtmlRefusedDetails,
 } from "@pingo/shared-types";
@@ -121,8 +122,11 @@ function precheck(html: string): void {
 /** A variable, as the renderer reads it. */
 const VARIABLE = /\{\{\s*[a-z_]+\s*\}\}/i;
 
-/** The one variable a link may start with. */
-const STARTS_WITH_CTA = /^\s*\{\{\s*cta_url\s*\}\}/i;
+/** The variables a link may start with (`EMAIL_URL_VARIABLES`). */
+const STARTS_WITH_URL_VARIABLE = new RegExp(
+  `^\\s*\\{\\{\\s*(${EMAIL_URL_VARIABLES.join("|")})\\s*\\}\\}`,
+  "i",
+);
 
 const URL_VARIABLE_ATTRIBUTES: ReadonlySet<string> = new Set(
   EMAIL_URL_ATTRIBUTES,
@@ -200,7 +204,7 @@ const BLANKS = /[\u0000- \u007f-\u009f]/g;
 function isSafeUrl(value: string, attribute: string): boolean {
   const compact = value.replace(BLANKS, "").toLowerCase();
   const scheme = /^([a-z][a-z0-9+.-]*):/.exec(compact)?.[1];
-  // No scheme: a relative link, an anchor, or `{{cta_url}}`.
+  // No scheme: a relative link, an anchor, or `{{cta_url}}`/`{{descadastro}}`.
   if (!scheme) return true;
   if (scheme === "data") {
     return IMAGE_ATTRIBUTES.has(attribute) && compact.startsWith("data:image/");
@@ -277,7 +281,8 @@ function keepsElement(element: Element, source: string): boolean {
 /**
  * A variable is filled with the contact's data, which nobody checked: it may
  * sit only where that data stays text. In a link or a source only
- * `{{cta_url}}` may lead (the renderer gives it an http(s) URL); never in CSS;
+ * `{{cta_url}}` or `{{descadastro}}` may lead (the renderer gives each an
+ * http(s) URL); never in CSS;
  * never in an attribute without quotes, where a blank would start another one.
  */
 function checkVariables(
@@ -290,7 +295,7 @@ function checkVariables(
   if (name === "style") throw emailHtmlRefused("variable_in_style");
   if (
     (URL_VARIABLE_ATTRIBUTES.has(name) || name.endsWith(":href")) &&
-    !STARTS_WITH_CTA.test(attr.value)
+    !STARTS_WITH_URL_VARIABLE.test(attr.value)
   ) {
     throw emailHtmlRefused("variable_in_url");
   }

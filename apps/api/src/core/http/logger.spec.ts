@@ -159,6 +159,12 @@ describe("pathOnly", () => {
   it("handles undefined", () => {
     expect(pathOnly(undefined)).toBeUndefined();
   });
+
+  it("never logs the token of an unsubscribe link", () => {
+    expect(pathOnly("/api/email/unsubscribe/v1.r-1.c2lnbmF0dXJl")).toBe(
+      "/api/email/unsubscribe/[REDACTED]",
+    );
+  });
 });
 
 describe("loggableBody", () => {

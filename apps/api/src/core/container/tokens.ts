@@ -27,6 +27,9 @@ export const DI_TOKENS = {
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",
   EmailTemplatesRepository: "EmailTemplatesRepository",
+  EmailCampaignsRepository: "EmailCampaignsRepository",
+  EmailSendsRepository: "EmailSendsRepository",
+  EmailSuppressionsRepository: "EmailSuppressionsRepository",
 
   // WhatsApp
   DevicesRepository: "DevicesRepository",
@@ -85,6 +88,8 @@ export const DI_TOKENS = {
   CredentialsCipher: "CredentialsCipher",
   /** MillionSend: sends the account's e-mails with the account's own key. */
   EmailCampaignProvider: "EmailCampaignProvider",
+  EmailAudience: "EmailAudience",
+  EmailUnsubscribeLinks: "EmailUnsubscribeLinks",
   /** Meta's Cloud API. */
   MetaCloudApi: "MetaCloudApi",
   /** Meta's APIs for Instagram. */

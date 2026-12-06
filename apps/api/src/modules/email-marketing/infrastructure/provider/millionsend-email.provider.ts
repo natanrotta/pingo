@@ -11,6 +11,7 @@ import type {
   IEmailCampaignProvider,
   OutgoingEmail,
   ProviderAccount,
+  ProviderUsage,
 } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 
@@ -84,14 +85,10 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
 
   async checkAccount(apiKey: string): Promise<ProviderAccount> {
     const [usage, domains] = await Promise.all([
-      this.call(usageSchema, apiKey, { path: "usage" }),
+      this.usage(apiKey),
       this.listDomains(apiKey),
     ]);
-    const resetsAt = usage.today?.resets_at
-      ? new Date(usage.today.resets_at)
-      : null;
-    const dailyLimit = usage.limits?.emails_per_day ?? null;
-    if (dailyLimit === null) {
+    if (usage.dailyLimit === null) {
       // A monthly or self-hosted plan: Pingo keeps its own default cap.
       this.logger.info(
         { path: "usage", outcome: "no_daily_cap" },
@@ -99,9 +96,7 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
       );
     }
     return {
-      dailyLimit,
-      sentToday: usage.today?.emails_sent ?? 0,
-      resetsAt: resetsAt && !Number.isNaN(resetsAt.getTime()) ? resetsAt : null,
+      ...usage,
       domains: domains.map((domain) => ({
         id: domain.id,
         name: domain.name,
@@ -113,6 +108,18 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
           domain.shared !== true &&
           (domain.sending_mode ?? "open") === "open",
       })),
+    };
+  }
+
+  async usage(apiKey: string): Promise<ProviderUsage> {
+    const usage = await this.call(usageSchema, apiKey, { path: "usage" });
+    const resetsAt = usage.today?.resets_at
+      ? new Date(usage.today.resets_at)
+      : null;
+    return {
+      dailyLimit: usage.limits?.emails_per_day ?? null,
+      sentToday: usage.today?.emails_sent ?? 0,
+      resetsAt: resetsAt && !Number.isNaN(resetsAt.getTime()) ? resetsAt : null,
     };
   }
 
@@ -154,6 +161,14 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
           name,
           value,
         })),
+        ...(email.unsubscribeUrl
+          ? {
+              headers: {
+                "List-Unsubscribe": `<${email.unsubscribeUrl}>`,
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+              },
+            }
+          : {}),
       },
     });
     return { id };
@@ -204,7 +219,7 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
         "MillionSend refused",
       );
       if (response.status >= 500) throw emailProviderUnavailable();
-      throw emailProviderRejected(reason);
+      throw emailProviderRejected(reason, response.status);
     }
     const parsed = schema.safeParse(body);
     if (!parsed.success) {

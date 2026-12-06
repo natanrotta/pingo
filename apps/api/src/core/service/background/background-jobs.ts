@@ -7,6 +7,12 @@ import {
   MEDIA_STORE_INTERVAL_MS,
   runMediaStore,
 } from "@modules/conversations/infrastructure/job/media.job";
+import {
+  EMAIL_SCHEDULE_PROMOTE_INTERVAL_MS,
+  EMAIL_SENDS_INTERVAL_MS,
+  runEmailSchedulePromote,
+  runEmailSends,
+} from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import type { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import {
   DEVICE_PROFILE_INTERVAL_MS,
@@ -59,6 +65,20 @@ export function startBackgroundJobs(): () => Promise<void> {
       "device-profiles",
       DEVICE_PROFILE_INTERVAL_MS,
       runDeviceProfiles,
+      logger,
+    ),
+    // The campaigns' e-mails, inside each account's daily quota.
+    startRepeating(
+      "email-sends",
+      EMAIL_SENDS_INTERVAL_MS,
+      runEmailSends,
+      logger,
+    ),
+    // Apart from the sends, so a busy round never delays a schedule.
+    startRepeating(
+      "email-schedule-promote",
+      EMAIL_SCHEDULE_PROMOTE_INTERVAL_MS,
+      runEmailSchedulePromote,
       logger,
     ),
     startWebhookLoop(logger),
