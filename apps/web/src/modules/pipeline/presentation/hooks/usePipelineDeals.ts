@@ -3,6 +3,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import type {
   DealFilter,
   DealPage,
   DealSort,
+  ImportDealsInput,
   PipelineBoard,
   UpdateDealStatusInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -101,6 +103,31 @@ export function useCreateDeal(pipelineId: string) {
     mutationFn: (input: CreateDealInput) =>
       repositories.pipeline.createDeal(pipelineId, input),
     onSuccess: (deal) => refresh(pipelineId, deal),
+  });
+}
+
+/** No `onError`: the modal shows it. */
+export function useImportDeals(pipelineId: string) {
+  const refresh = useRefreshDeals();
+  return useMutation({
+    mutationFn: (input: ImportDealsInput) =>
+      repositories.pipeline.importDeals(pipelineId, input),
+    onSuccess: () => refresh(pipelineId),
+  });
+}
+
+/** Which of the contacts shown already have a deal in the origin: asked a
+ *  page at a time, each page within the endpoint's cap. */
+export function usePipelineContacts(pipelineId: string, pages: readonly (readonly string[])[]) {
+  return useQueries({
+    queries: pages
+      .filter((ids) => ids.length > 0)
+      .map((ids) => ({
+        queryKey: queryKeys.pipeline.contactsIn(pipelineId, ids),
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          repositories.pipeline.pipelineContacts(pipelineId, [...ids], signal),
+      })),
+    combine: (results) => new Set(results.flatMap((result) => result.data ?? [])),
   });
 }
 

@@ -9,6 +9,8 @@ import type {
   DealCardDTO,
   DealFilterDTO,
   DealPageDTO,
+  ImportDealsRequestDTO,
+  ImportDealsResultDTO,
   ListDealsRequestDTO,
   PipelineBoardDTO,
   PipelineDetailDTO,
@@ -61,3 +63,5 @@ export type PipelineBoard = PipelineBoardDTO;
 export type CreateDealInput = CreateDealRequestDTO;
 export type UpdateDealStatusInput = UpdateDealStatusRequestDTO;
 export type MoveDealInput = MoveDealRequestDTO;
+export type ImportDealsInput = ImportDealsRequestDTO;
+export type ImportDealsResult = ImportDealsResultDTO;

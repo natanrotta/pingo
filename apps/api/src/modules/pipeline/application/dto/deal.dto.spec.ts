@@ -1,8 +1,10 @@
 import {
   CreateDealDTOSchema,
   DealFilterDTOSchema,
+  ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
+  PipelineContactsDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "./deal.dto";
@@ -87,5 +89,33 @@ describe("deal DTOs", () => {
     expect(MoveDealDTOSchema.safeParse({ stageId: "nope" }).success).toBe(
       false,
     );
+  });
+
+  it("imports picked contacts (each once, up to 500) or a filter of the base", () => {
+    expect(
+      ImportDealsDTOSchema.parse({ stageId: id, contactIds: [other, other] }),
+    ).toEqual({ stageId: id, contactIds: [other] });
+    expect(
+      ImportDealsDTOSchema.parse({ stageId: id, filter: { search: " ana " } }),
+    ).toEqual({ stageId: id, filter: { search: "ana", tagMatch: "any" } });
+    expect(
+      ImportDealsDTOSchema.safeParse({ stageId: id, contactIds: [] }).success,
+    ).toBe(false);
+    expect(
+      ImportDealsDTOSchema.safeParse({
+        stageId: id,
+        contactIds: Array.from({ length: 501 }, () => other),
+      }).success,
+    ).toBe(false);
+    expect(
+      ImportDealsDTOSchema.safeParse({
+        stageId: id,
+        contactIds: [other],
+        filter: {},
+      }).success,
+    ).toBe(false);
+    expect(
+      PipelineContactsDTOSchema.parse({ contactIds: [id, id] }).contactIds,
+    ).toEqual([id]);
   });
 });

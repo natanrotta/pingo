@@ -100,6 +100,9 @@ export const queryKeys = {
      *  board refreshes it too. */
     deal: (pipelineId: string, id: string) =>
       [...queryKeys.pipeline.deals(pipelineId), "deal", id] as const,
+    /** Which of these contacts already have a deal in the origin. */
+    contactsIn: (pipelineId: string, contactIds: readonly string[]) =>
+      [...queryKeys.pipeline.deals(pipelineId), "contacts", contactIds] as const,
     lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
   },
   emailMarketing: {

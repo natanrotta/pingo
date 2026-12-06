@@ -12,6 +12,8 @@ import type {
   PipelineGroup,
   PipelineGroupWithPipelines,
   SavePipelineStagesInput,
+  ImportDealsInput,
+  ImportDealsResult,
   MoveDealInput,
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
@@ -41,9 +43,13 @@ export interface PipelineRepository {
   createDeal(pipelineId: string, input: CreateDealInput): Promise<DealCard>;
   getDeal(id: string, signal?: AbortSignal): Promise<DealCard>;
   updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard>;
-  /** The deal's own tags, all of them. */
   /** Dropped in a stage between the cards seen there; the server places it. */
   moveDeal(id: string, input: MoveDealInput): Promise<DealCard>;
+  /** Contacts of the base into the origin, picked or by a filter. */
+  importDeals(pipelineId: string, input: ImportDealsInput): Promise<ImportDealsResult>;
+  /** Which of the contacts already have a deal in the origin. */
+  pipelineContacts(pipelineId: string, contactIds: string[], signal?: AbortSignal): Promise<string[]>;
+  /** The deal's own tags, all of them. */
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;

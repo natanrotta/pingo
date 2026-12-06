@@ -1,7 +1,9 @@
 export { CreateDealUseCase } from "./create-deal.use-case";
 export { DeleteDealUseCase } from "./delete-deal.use-case";
+export { FindPipelineContactsUseCase } from "./find-pipeline-contacts.use-case";
 export { GetDealUseCase } from "./get-deal.use-case";
 export { GetPipelineBoardUseCase } from "./get-pipeline-board.use-case";
+export { ImportDealsUseCase } from "./import-deals.use-case";
 export { ListDealsUseCase } from "./list-deals.use-case";
 export { MoveDealUseCase } from "./move-deal.use-case";
 export { ListLostReasonsUseCase } from "./list-lost-reasons.use-case";

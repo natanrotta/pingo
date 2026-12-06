@@ -3,7 +3,7 @@
 // that put a contact in one of them.
 // ------------------------------------------------------------------
 
-import type { TagColor, TagDTO } from "./contacts.js";
+import type { TagColor, TagDTO, TagMatch } from "./contacts.js";
 
 /** ENTRY is Base (fixed, first), EXIT is Concluído (fixed, last). */
 export const PIPELINE_STAGE_KINDS = ["ENTRY", "CUSTOM", "EXIT"] as const;
@@ -245,6 +245,36 @@ export interface MoveDealRequestDTO {
   stageId: string;
   beforeId?: string;
   afterId?: string;
+}
+
+/** `POST /pipeline/pipelines/:id/deals/import` body: contacts of the base
+ *  into the origin, each a new open deal at the top of `stageId` (never
+ *  Concluído). Picked one by one (up to `MAX_CONTACTS_PER_BATCH`), or every
+ *  contact the filter matches (the oldest `MAX_CONTACTS_PER_BATCH`). A contact
+ *  already in the origin gets one more deal. */
+export type ImportDealsRequestDTO =
+  | { stageId: string; contactIds: string[] }
+  | {
+      stageId: string;
+      filter: { search?: string; tagIds?: string[]; tagMatch?: TagMatch };
+    };
+
+/** `POST /pipeline/pipelines/:id/deals/import` 200. */
+export interface ImportDealsResultDTO {
+  /** Deals made: one per live contact of the account the selection reached. */
+  created: number;
+}
+
+/** `POST /pipeline/pipelines/:id/deals/contacts` body: which of these
+ *  contacts (up to `MAX_CONTACTS_PER_BATCH`) already have a deal in the
+ *  origin, for the import to say so. */
+export interface PipelineContactsRequestDTO {
+  contactIds: string[];
+}
+
+/** `POST /pipeline/pipelines/:id/deals/contacts` 200. */
+export interface PipelineContactsDTO {
+  contactIds: string[];
 }
 
 /** `PUT /pipeline/deals/:id/tags` body: the deal's own tags, all of them.
