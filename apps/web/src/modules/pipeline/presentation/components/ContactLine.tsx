@@ -9,11 +9,13 @@ interface ContactLineProps {
   contact: Contact;
   /** In place of the e-mail or phone (it is already in the origin). */
   note?: ReactNode;
+  /** `sm`: a row of a list; `md`: the chosen one in its field. */
+  size?: "sm" | "md";
 }
 
 /** A contact as the board shows it: a tinted avatar, its name and, under it,
  *  its e-mail or phone. */
-export const ContactLine = memo(function ContactLine({ contact, note }: ContactLineProps) {
+export const ContactLine = memo(function ContactLine({ contact, note, size = "md" }: ContactLineProps) {
   const color = avatarColorOf(contact.name);
   const detail = note ?? contactDetailOf(contact);
   return (
@@ -21,7 +23,7 @@ export const ContactLine = memo(function ContactLine({ contact, note }: ContactL
       <Avatar
         aria-hidden="true"
         name={contact.name}
-        boxSize="9"
+        boxSize={size === "sm" ? "8" : "9"}
         flexShrink={0}
         fontSize="xs"
         fontWeight="600"

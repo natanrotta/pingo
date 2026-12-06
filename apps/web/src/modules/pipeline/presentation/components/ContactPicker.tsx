@@ -73,16 +73,18 @@ export function ContactPicker({ pipelineId, originName, value, onChange, isInval
         aria-label={t("deals.create.contact")}
         gap="0.5"
         p="1.5"
-        h="296px"
+        // About five contacts in view, the rest by scroll; never a blank band.
+        minH="24"
+        maxH="276px"
         overflowY="auto"
         data-cy="pipeline-deal-contact-options"
       >
         {contacts.isPending ? (
-          <Flex justify="center" align="center" flex="1">
+          <Flex justify="center" align="center" flex="1" minH="20">
             <Spinner size="sm" color="text.muted" />
           </Flex>
         ) : rows.length === 0 ? (
-          <Flex justify="center" align="center" flex="1">
+          <Flex justify="center" align="center" flex="1" minH="20">
             <Text fontSize="sm" color="text.muted">
               {t("deals.create.noContacts")}
             </Text>
@@ -102,6 +104,7 @@ export function ContactPicker({ pipelineId, originName, value, onChange, isInval
                 }}
               >
                 <ContactLine
+                  size="sm"
                   contact={row}
                   note={isIn ? t("deals.create.alreadyIn", { origin: originName }) : undefined}
                 />

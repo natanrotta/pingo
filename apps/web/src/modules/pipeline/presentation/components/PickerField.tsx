@@ -62,7 +62,7 @@ export function PickerField({
             bg="bg.surface"
             transition="border-color 0.15s, box-shadow 0.15s"
             _hover={{ borderColor: "border.strong" }}
-            _expanded={{ borderColor: "border.focus", boxShadow: "0 0 0 3px {colors.bg.emphasized}" }}
+            _expanded={{ borderColor: "border.strong", boxShadow: "0 0 0 3px {colors.border.subtle}" }}
             _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "1px" }}
             data-cy={dataCy}
           >
@@ -109,12 +109,13 @@ export function PickerOption({ isSelected = false, isDisabled = false, onSelect,
       gap="3"
       w="full"
       px="3"
-      py="2"
+      py="1.5"
       borderRadius="lg"
       textAlign="start"
       bg={isSelected ? "bg.emphasized" : undefined}
       _hover={isDisabled ? undefined : { bg: isSelected ? "bg.emphasized" : "bg.muted" }}
-      _disabled={{ cursor: "default", opacity: 0.6 }}
+      // A contact already in the origin reads as any other, its note says why.
+      _disabled={{ cursor: "not-allowed" }}
       _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "-2px" }}
       onClick={onSelect}
     >

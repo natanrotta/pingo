@@ -115,7 +115,7 @@ export function DealCreateModal({
       title={t("deals.create.title")}
       description={t("deals.create.description")}
       size="lg"
-      height="min(700px, 88dvh)"
+      height="min(640px, 88dvh)"
       primaryActionLabel={t("deals.create.submit")}
       primaryActionIcon={<FiPlus aria-hidden />}
       onPrimaryAction={submit}
