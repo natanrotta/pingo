@@ -70,6 +70,9 @@ export class SendTestEmailTemplateUseCase {
       template,
       { name: user.name, email: user.email },
       TEST_CAMPAIGN,
+      // As the person sees it, with a link that leads nowhere: a test has no
+      // recipient to unsubscribe.
+      { unsubscribeUrl: "#" },
     );
     const { id } = await markInvalidOnRefusal(this.connections, accountId, () =>
       this.provider.send(apiKey, {

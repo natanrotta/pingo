@@ -233,6 +233,27 @@ export const ErrorCodes = {
   /** 503: the saved MillionSend key could not be read here (the API's own
    *  cipher), not a key MillionSend refused. */
   EMAIL_CONNECTION_KEY_UNREADABLE: "EMAIL_CONNECTION_KEY_UNREADABLE",
+  EMAIL_CAMPAIGN_NOT_FOUND: "EMAIL_CAMPAIGN_NOT_FOUND",
+  /** 409: the campaign's status does not allow it (`details.status`). */
+  EMAIL_CAMPAIGN_INVALID_STATE: "EMAIL_CAMPAIGN_INVALID_STATE",
+  /** 422: less than 5 minutes or more than 90 days ahead (`details.reason`). */
+  EMAIL_CAMPAIGN_SCHEDULE_INVALID: "EMAIL_CAMPAIGN_SCHEDULE_INVALID",
+  /** 422: no contact of the audience has an e-mail. */
+  EMAIL_CAMPAIGN_AUDIENCE_EMPTY: "EMAIL_CAMPAIGN_AUDIENCE_EMPTY",
+  /** 422: more contacts than a campaign takes (`details.max`). */
+  EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE: "EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE",
+  /** 409: contacts already in another variation of the test
+   *  (`details.conflicting`, how many). */
+  EMAIL_AB_CONTACT_CONFLICT: "EMAIL_AB_CONTACT_CONFLICT",
+  EMAIL_AB_TEST_NOT_FOUND: "EMAIL_AB_TEST_NOT_FOUND",
+  /** 422: the test already has its 4 variations (A–D). */
+  EMAIL_AB_TEST_FULL: "EMAIL_AB_TEST_FULL",
+  /** 409: another variation of the test is scheduled for another time
+   *  (`details.scheduledAt`). */
+  EMAIL_AB_SCHEDULE_MISMATCH: "EMAIL_AB_SCHEDULE_MISMATCH",
+  /** 409: the account has its most open campaigns (draft, scheduled,
+   *  sending or paused; `details.max`). */
+  EMAIL_CAMPAIGN_LIMIT_REACHED: "EMAIL_CAMPAIGN_LIMIT_REACHED",
 
   // Transport-level (HTTP status defaults). Used by AppError subclasses and by
   // middleware that responds outside of a thrown AppError (rate-limit, 404

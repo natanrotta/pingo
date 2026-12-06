@@ -8,6 +8,7 @@ import type { MessagingRepository } from "@/modules/messaging/domain/repositorie
 import type { InstagramRepository } from "@/modules/instagram/domain/repositories/InstagramRepository";
 import type { ContactRepository } from "@/modules/contacts/domain/repositories/ContactRepository";
 import type { TagRepository } from "@/modules/contacts/domain/repositories/TagRepository";
+import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
 import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
 import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
 
@@ -21,6 +22,7 @@ import { HttpMessagingRepository } from "@/modules/messaging/infrastructure/repo
 import { HttpInstagramRepository } from "@/modules/instagram/infrastructure/repositories/HttpInstagramRepository";
 import { HttpContactRepository } from "@/modules/contacts/infrastructure/repositories/HttpContactRepository";
 import { HttpTagRepository } from "@/modules/contacts/infrastructure/repositories/HttpTagRepository";
+import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailCampaignRepository";
 import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
 import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
 
@@ -37,4 +39,5 @@ export const repositories = {
   tags: new HttpTagRepository() as TagRepository,
   emailConnection: new HttpEmailConnectionRepository() as EmailConnectionRepository,
   emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
+  emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
 } as const;

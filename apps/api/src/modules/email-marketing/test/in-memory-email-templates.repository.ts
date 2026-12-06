@@ -12,8 +12,15 @@ interface Row extends EmailTemplateProps {
   deletedAt: Date | null;
 }
 
+/** A template as a campaign reads it: deleted ones too. */
+export interface TemplateLookup {
+  findAnyInternal(id: string): { name: string; deleted: boolean } | null;
+}
+
 /** In-memory templates for specs; a deleted one is never read. */
-export class InMemoryEmailTemplatesRepository implements IEmailTemplatesRepository {
+export class InMemoryEmailTemplatesRepository
+  implements IEmailTemplatesRepository, TemplateLookup
+{
   readonly rows = new Map<string, Row>();
   private clock = Date.parse("2026-01-01T12:00:00Z");
 
@@ -32,6 +39,7 @@ export class InMemoryEmailTemplatesRepository implements IEmailTemplatesReposito
       preheader: null,
       ctaUrl: "https://cuidda.digital",
       html: '<p>Oi {{nome}}</p><a href="{{cta_url}}">Ir</a>',
+      campaignCount: 0,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -39,6 +47,11 @@ export class InMemoryEmailTemplatesRepository implements IEmailTemplatesReposito
     };
     this.rows.set(row.id, row);
     return new EmailTemplate(row);
+  }
+
+  findAnyInternal(id: string): { name: string; deleted: boolean } | null {
+    const row = this.rows.get(id);
+    return row ? { name: row.name, deleted: row.deletedAt !== null } : null;
   }
 
   private live(accountId: string, id: string): Row | null {

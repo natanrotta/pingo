@@ -122,7 +122,7 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 ### 2.3 Names
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
-`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection and the e-mail templates). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
+`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
 name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/inbox` is `conversations`, `/api` is `account`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
@@ -165,6 +165,9 @@ quick login of the sign-in page. Three rules keep it out of production:
   reads `repositories.official`; the Sandbox sends a template through `repositories.official`).
 - **The modules of the devices go one way**: `official` ← `devices` ← `instagram` ← `templates` ← `messaging` ←
   `conversations` (each one may use any of the ones before it), and `account` → `devices`.
+- **`email-marketing` → `contacts`**: the campaign wizard picks its audience with the contacts
+  list's own hooks (`useContactsList`, `useTags` from the `contacts` barrel); `contacts` never
+  imports `email-marketing`.
 
 ### 3.1 Named exceptions
 

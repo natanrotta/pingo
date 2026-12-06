@@ -273,7 +273,7 @@ describe("MillionSendEmailProvider", () => {
     expect(error).toMatchObject({
       statusCode: 422,
       code: ErrorCodes.EMAIL_PROVIDER_REJECTED,
-      details: { reason: "daily_quota_exceeded" },
+      details: { reason: "daily_quota_exceeded", status: 429 },
     });
     expect(JSON.stringify(error)).not.toContain("ana@x.com");
 
@@ -281,7 +281,33 @@ describe("MillionSendEmailProvider", () => {
       "/emails": () => json(403, { name: "Not A Name!", message: "x" }),
     });
     await expect(sut.send(KEY, email)).rejects.toMatchObject({
-      details: { reason: "http_403" },
+      details: { reason: "http_403", status: 403 },
+    });
+  });
+
+  it("reads the usage of the day alone, for the sending loop", async () => {
+    route({ "/usage": () => json(200, USAGE) });
+    await expect(sut.usage(KEY)).resolves.toEqual({
+      dailyLimit: USAGE.limits.emails_per_day,
+      sentToday: USAGE.today.emails_sent,
+      resetsAt: new Date(USAGE.today.resets_at),
+    });
+    route({ "/usage": () => json(401, {}) });
+    await expect(sut.usage(KEY)).rejects.toMatchObject({
+      code: ErrorCodes.EMAIL_PROVIDER_KEY_INVALID,
+    });
+  });
+
+  it("sends the one-click unsubscribe headers of RFC 8058 with the link", async () => {
+    route({ "/emails": () => json(200, { id: "em_3" }) });
+    await sut.send(KEY, {
+      ...email,
+      unsubscribeUrl: "https://api.x/api/email/unsubscribe/r.sig",
+    });
+    const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(JSON.parse(init.body as string).headers).toEqual({
+      "List-Unsubscribe": "<https://api.x/api/email/unsubscribe/r.sig>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     });
   });
 

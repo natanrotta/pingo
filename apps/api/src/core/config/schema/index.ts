@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { coreSchema } from "./core.schema";
+import { coreSchema, refineCore } from "./core.schema";
 import { databaseSchema } from "./database.schema";
 import { redisSchema } from "./redis.schema";
 import { authSchema } from "./auth.schema";
@@ -38,6 +38,7 @@ export const envObjectSchema = z.object({
 });
 
 export const envSchema = envObjectSchema
+  .superRefine(refineCore)
   .superRefine(refineWhatsApp)
   .superRefine(refineOfficial)
   .superRefine(refineMail)

@@ -69,8 +69,11 @@ export const EmailTemplateCard = memo(function EmailTemplateCard({
           <Text fontSize="sm" color="text.secondary" truncate>
             {template.subject}
           </Text>
-          <Text fontSize="xs" color="text.muted">
+          <Text fontSize="xs" color="text.muted" truncate>
             {t("templates.editedAt", { date: formatCreatedDate(template.updatedAt) })}
+            {template.campaignCount > 0
+              ? ` · ${t("templates.inCampaigns", { count: template.campaignCount })}`
+              : ""}
           </Text>
         </Flex>
       </Link>

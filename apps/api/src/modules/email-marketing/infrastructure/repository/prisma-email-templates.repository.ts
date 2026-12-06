@@ -1,16 +1,20 @@
 import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
-import type { email_template as TemplateRow } from "@generated/prisma/client";
+import type { email_template } from "@generated/prisma/client";
 import { EmailTemplate } from "@modules/email-marketing/domain/entity/email-template.entity";
 import type {
   EmailTemplateData,
   IEmailTemplatesRepository,
 } from "@modules/email-marketing/domain/repository/email-templates-repository.interface";
 
+type TemplateRow = email_template & { _count?: { campaigns: number } };
+
+const withCampaignCount = { _count: { select: { campaigns: true } } } as const;
+
 @injectable()
 export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository {
-  private toEntity(row: TemplateRow): EmailTemplate {
+  private toEntity(row: TemplateRow, campaignCount?: number): EmailTemplate {
     return new EmailTemplate({
       id: row.id,
       accountId: row.account_id,
@@ -19,6 +23,7 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
       preheader: row.preheader,
       ctaUrl: row.cta_url,
       html: row.html,
+      campaignCount: campaignCount ?? row._count?.campaigns ?? 0,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -29,6 +34,7 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
       const rows = await prisma.email_template.findMany({
         where: { account_id: accountId, deleted_at: null },
         orderBy: [{ updated_at: "desc" }, { id: "desc" }],
+        include: withCampaignCount,
       });
       return rows.map((row) => this.toEntity(row));
     } catch (error) {
@@ -40,6 +46,7 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
     try {
       const row = await prisma.email_template.findFirst({
         where: { id, account_id: accountId, deleted_at: null },
+        include: withCampaignCount,
       });
       return row ? this.toEntity(row) : null;
     } catch (error) {
@@ -84,7 +91,12 @@ export class PrismaEmailTemplatesRepository implements IEmailTemplatesRepository
           html: changes.html,
         },
       });
-      return rows[0] ? this.toEntity(rows[0]) : null;
+      const row = rows[0];
+      if (!row) return null;
+      const campaignCount = await prisma.email_campaign.count({
+        where: { template_id: row.id, account_id: accountId },
+      });
+      return this.toEntity(row, campaignCount);
     } catch (error) {
       throw mapPrismaError(error);
     }

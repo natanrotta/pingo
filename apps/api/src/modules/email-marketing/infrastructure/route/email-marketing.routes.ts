@@ -10,13 +10,27 @@ import {
   UpdateEmailSenderDTOSchema,
 } from "@modules/email-marketing/application/dto/email-connection.dto";
 import {
+  CreateEmailCampaignDTOSchema,
+  EmailAbTakenDTOSchema,
+  ListEmailCampaignsQuerySchema,
+  ListEmailRecipientsQuerySchema,
+  PreviewEmailAudienceDTOSchema,
+  RenameEmailAbTestDTOSchema,
+  ScheduleEmailCampaignDTOSchema,
+  SplitEmailAbTestDTOSchema,
+  UpdateEmailCampaignDTOSchema,
+} from "@modules/email-marketing/application/dto/email-campaign.dto";
+import {
   CreateEmailTemplateDTOSchema,
   UpdateEmailTemplateDTOSchema,
 } from "@modules/email-marketing/application/dto/email-template.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
+import { EmailAbTestsController } from "../controller/email-ab-tests.controller";
+import { EmailCampaignsController } from "../controller/email-campaigns.controller";
 import { EmailConnectionController } from "../controller/email-connection.controller";
 import { EmailTemplatesController } from "../controller/email-templates.controller";
 import {
+  emailCampaignWriteRateLimit,
   emailConnectionRateLimit,
   emailTestSendRateLimit,
 } from "../middleware/email-rate-limit.middleware";
@@ -29,6 +43,8 @@ const templateBody = express.json({ limit: "1mb" });
 const emailMarketingRoutes = Router();
 const connection = container.resolve(EmailConnectionController);
 const templates = container.resolve(EmailTemplatesController);
+const campaigns = container.resolve(EmailCampaignsController);
+const abTests = container.resolve(EmailAbTestsController);
 
 emailMarketingRoutes.use(authMiddleware());
 
@@ -93,6 +109,93 @@ emailMarketingRoutes.post(
   validateRequest({ params: UuidParamSchema }),
   emailTestSendRateLimit,
   asyncHandler(templates.sendTest.bind(templates)),
+);
+
+emailMarketingRoutes.get(
+  "/quota",
+  asyncHandler(campaigns.quota.bind(campaigns)),
+);
+emailMarketingRoutes.get(
+  "/campaigns",
+  validateRequest({ query: ListEmailCampaignsQuerySchema }),
+  asyncHandler(campaigns.list.bind(campaigns)),
+);
+emailMarketingRoutes.post(
+  "/campaigns",
+  validateRequest({ body: CreateEmailCampaignDTOSchema }),
+  emailCampaignWriteRateLimit,
+  asyncHandler(campaigns.create.bind(campaigns)),
+);
+// Before `/campaigns/:id`: "audience" is not an id.
+emailMarketingRoutes.post(
+  "/campaigns/audience",
+  validateRequest({ body: PreviewEmailAudienceDTOSchema }),
+  emailCampaignWriteRateLimit,
+  asyncHandler(campaigns.preview.bind(campaigns)),
+);
+emailMarketingRoutes.get(
+  "/campaigns/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(campaigns.get.bind(campaigns)),
+);
+emailMarketingRoutes.patch(
+  "/campaigns/:id",
+  validateRequest({
+    params: UuidParamSchema,
+    body: UpdateEmailCampaignDTOSchema,
+  }),
+  emailCampaignWriteRateLimit,
+  asyncHandler(campaigns.update.bind(campaigns)),
+);
+emailMarketingRoutes.get(
+  "/campaigns/:id/recipients",
+  validateRequest({
+    params: UuidParamSchema,
+    query: ListEmailRecipientsQuerySchema,
+  }),
+  asyncHandler(campaigns.recipients.bind(campaigns)),
+);
+emailMarketingRoutes.post(
+  "/campaigns/:id/schedule",
+  validateRequest({
+    params: UuidParamSchema,
+    body: ScheduleEmailCampaignDTOSchema,
+  }),
+  asyncHandler(campaigns.schedule.bind(campaigns)),
+);
+for (const action of [
+  "start",
+  "unschedule",
+  "pause",
+  "resume",
+  "cancel",
+] as const) {
+  emailMarketingRoutes.post(
+    `/campaigns/:id/${action}`,
+    validateRequest({ params: UuidParamSchema }),
+    asyncHandler(campaigns[action].bind(campaigns)),
+  );
+}
+
+emailMarketingRoutes.get("/ab-tests", asyncHandler(abTests.list.bind(abTests)));
+emailMarketingRoutes.patch(
+  "/ab-tests/:id",
+  validateRequest({
+    params: UuidParamSchema,
+    body: RenameEmailAbTestDTOSchema,
+  }),
+  asyncHandler(abTests.rename.bind(abTests)),
+);
+emailMarketingRoutes.post(
+  "/ab-tests/:id/split",
+  validateRequest({ params: UuidParamSchema, body: SplitEmailAbTestDTOSchema }),
+  emailCampaignWriteRateLimit,
+  asyncHandler(abTests.split.bind(abTests)),
+);
+emailMarketingRoutes.post(
+  "/ab-tests/:id/taken",
+  validateRequest({ params: UuidParamSchema, body: EmailAbTakenDTOSchema }),
+  asyncHandler(abTests.taken.bind(abTests)),
 );
 
 export { emailMarketingRoutes };

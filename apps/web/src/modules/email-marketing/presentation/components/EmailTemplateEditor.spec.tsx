@@ -29,6 +29,7 @@ const TEMPLATE: EmailTemplate = {
   preheader: null,
   ctaUrl: "https://cuidda.digital",
   html: "<p>Oi </p>",
+  campaignCount: 0,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
@@ -67,6 +68,11 @@ beforeEach(() => {
 });
 
 describe("EmailTemplateEditor", () => {
+  it("shows the subject filled for the sample contact", () => {
+    render(TEMPLATE);
+    expect(screen.getByText("Oi Ana")).toBeInTheDocument();
+  });
+
   it("inserts a variable where the cursor is", async () => {
     render(TEMPLATE);
     const field = htmlField();
@@ -80,10 +86,9 @@ describe("EmailTemplateEditor", () => {
 
   it("shows the preview with the variables filled for the signed-in user", () => {
     render({ ...TEMPLATE, html: "<p>Oi {{primeiro_nome}}</p>" });
-    expect(screen.getByTitle("Pré-visualização")).toHaveAttribute(
-      "srcdoc",
-      "<p>Oi Ana</p>",
-    );
+    // With the unsubscribe footer the person gets (its link leads nowhere).
+    const srcdoc = screen.getByTitle("Pré-visualização").getAttribute("srcdoc");
+    expect(srcdoc).toMatch(/^<p>Oi Ana<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
     expect(screen.getByTitle("Pré-visualização")).toHaveAttribute("sandbox", "");
   });
 
@@ -175,7 +180,9 @@ describe("EmailTemplateEditor", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(htmlField().value).toBe("<p>Oi</p>"));
-    expect(screen.getByTitle("Pré-visualização")).toHaveAttribute("srcdoc", "<p>Oi</p>");
+    expect(screen.getByTitle("Pré-visualização").getAttribute("srcdoc")).toMatch(
+      /^<p>Oi<\/p><div /,
+    );
   });
 
   it("says on the HTML why the API refused it", async () => {
@@ -189,7 +196,7 @@ describe("EmailTemplateEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(
       await screen.findByText(
-        "Em links e imagens, só {{cta_url}} pode ser usado, e no começo do endereço.",
+        "Em links e imagens, só {{cta_url}} ou {{descadastro}} podem ser usados, e no começo do endereço.",
       ),
     ).toBeInTheDocument();
   });

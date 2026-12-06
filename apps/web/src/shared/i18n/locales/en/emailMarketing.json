@@ -4,6 +4,7 @@
     "description": "E-mail templates and the MillionSend connection that sends them for you.",
     "tabs": {
       "label": "E-mail sections",
+      "campaigns": "Campaigns",
       "templates": "Templates",
       "connection": "Connection"
     }
@@ -31,7 +32,8 @@
     "senderSaved": "Sender saved",
     "status": {
       "ACTIVE": "Active",
-      "INVALID": "Invalid key"
+      "INVALID": "Invalid key",
+      "PAUSED": "Paused"
     },
     "invalidTitle": "MillionSend refused the key",
     "invalidDescription": "Replace the key to send e-mails again.",
@@ -55,7 +57,9 @@
     },
     "domainNotVerifiedValue": "{{domain}} · not verified",
     "domainUnverifiedTitle": "Domain not verified",
-    "domainUnverifiedDescription": "The sender's domain can no longer send campaigns. Verify it in MillionSend or change the sender."
+    "domainUnverifiedDescription": "The sender's domain can no longer send campaigns. Verify it in MillionSend or change the sender.",
+    "pausedTitle": "MillionSend paused the sends",
+    "pausedDescription": "Campaigns stay paused until the account can send again ({{reason}}). Test the connection after fixing it in MillionSend."
   },
   "templates": {
     "new": "New template",
@@ -63,7 +67,9 @@
     "emptyTitle": "No templates yet",
     "emptyDescription": "Create a template by pasting your e-mail's HTML or uploading an .html file.",
     "loadError": "Could not load the templates",
-    "loadErrorDescription": "Try again in a moment."
+    "loadErrorDescription": "Try again in a moment.",
+    "inCampaigns_one": "in {{count}} campaign",
+    "inCampaigns_other": "in {{count}} campaigns"
   },
   "editor": {
     "title": "Template",
@@ -102,13 +108,219 @@
       "refused": {
         "too_deep": "The HTML nests too many elements.",
         "too_many_elements": "The HTML has too many elements.",
-        "variable_in_url": "In links and images only {{token}} may be used, at the start of the address.",
+        "variable_in_url": "In links and images only {{token}} or {{unsubscribe}} may be used, at the start of the address.",
         "variable_unquoted": "Quote the attribute that has a variable.",
         "variable_in_style": "Variables cannot be used in CSS.",
         "variable_in_comment": "Variables cannot be used in conditional comments (<!--[if mso]>).",
         "other": "The HTML cannot be saved."
       }
     },
-    "sanitized": "Parts of the HTML that run code were removed. The preview shows what will be sent."
+    "sanitized": "Parts of the HTML that run code were removed. The preview shows what will be sent.",
+    "unsubscribeHelper": "Every campaign e-mail carries an unsubscribe link. Use {{token}} in a link to choose where it goes; without it, the link goes in a footer at the end of the e-mail."
+  },
+  "quota": {
+    "today": "Today's quota {{sent}}/{{limit}}",
+    "resets": "resets at {{time}}",
+    "label": "Today's quota used"
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "new": "New campaign",
+    "table": {
+      "name": "Campaign",
+      "audience": "Audience",
+      "progress": "Progress",
+      "status": "Status"
+    },
+    "variationOf": "Variation {{label}} · {{test}}",
+    "recipients_one": "{{count}} contact",
+    "recipients_other": "{{count}} contacts",
+    "sentOf": "{{sent}} of {{total}} sent",
+    "noTest": "No test",
+    "allStatuses": "All statuses",
+    "status": {
+      "DRAFT": "Draft",
+      "SCHEDULED": "Scheduled",
+      "SENDING": "Sending",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "CANCELED": "Canceled"
+    },
+    "statusFilter": "Filter by status",
+    "layout": "Grouping",
+    "layoutList": "List",
+    "layoutByTest": "By test",
+    "loadError": "Could not load the campaigns",
+    "emptyTitle": "No campaigns yet",
+    "emptyDescription": "Pick a template and the contacts: Pingo sends within MillionSend's daily quota.",
+    "noneWithStatus": "No campaign with this status.",
+    "startsAt": "starts on {{day}} at {{time}}",
+    "waitingQuota": "Waiting for the quota · back at {{time}}",
+    "pausedReason": {
+      "user": "Paused by you",
+      "disconnected": "MillionSend was disconnected",
+      "connection_invalid": "MillionSend refused the key",
+      "connection_paused": "MillionSend paused the sends",
+      "key_unreadable": "The saved key cannot be read: connect again",
+      "unsubscribe_link_unusable": "The unsubscribe link is not configured: contact support"
+    }
+  },
+  "schedule": {
+    "date": "Date",
+    "time": "Time",
+    "helper": "Brasília time. From 5 minutes to 90 days from now."
+  },
+  "detail": {
+    "title": "Campaign",
+    "notFound": "This campaign does not exist.",
+    "progress": "Progress",
+    "schedule": "Schedule send",
+    "reschedule": "Change date",
+    "scheduleConfirm": "Schedule",
+    "endsIn_one": "ends in ~{{count}} day",
+    "endsIn_other": "ends in ~{{count}} days",
+    "sharing_one": "Sharing the daily quota with {{count}} other campaign.",
+    "sharing_other": "Sharing the daily quota with {{count}} other campaigns.",
+    "content": "Content",
+    "templateDeleted": "{{name}} (deleted: the campaign keeps its own copy)",
+    "subjectOnStart": "Copied from the template when started or scheduled",
+    "abTest": "Test",
+    "actions": {
+      "start": "Start sending",
+      "sendNow": "Send now",
+      "schedule": "Schedule",
+      "unschedule": "Cancel schedule",
+      "pause": "Pause",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "discard": "Discard"
+    },
+    "done": {
+      "start": "Sending started",
+      "unschedule": "Schedule canceled: back to draft",
+      "pause": "Campaign paused",
+      "resume": "Campaign resumed",
+      "cancel": "Campaign canceled",
+      "schedule": "Send scheduled"
+    },
+    "cancelTitle": "Cancel the campaign?",
+    "cancelDescription": "What was not sent yet will not be sent. This cannot be undone."
+  },
+  "errors": {
+    "nameRequired": "Name the campaign.",
+    "abTestRequired": "Pick the test.",
+    "abTestNameRequired": "Name the test.",
+    "templateRequired": "Pick a template.",
+    "contactsRequired": "Tick at least one contact.",
+    "tooManyContacts": "Tick at most 1000 contacts, or use a filter.",
+    "schedule_invalid": "Enter the date and time.",
+    "schedule_too_soon": "Schedule at least 5 minutes from now.",
+    "schedule_too_far": "Schedule at most 90 days from today."
+  },
+  "audience": {
+    "mode": "How to pick the contacts",
+    "modeFilter": "Everyone in the filter",
+    "modeContacts": "Pick contacts",
+    "filterHelper": "Every contact matching the search and tags, with an e-mail, gets it.",
+    "contactsHelper": "{{count}} of up to {{max}} contacts ticked.",
+    "search": "Search name or e-mail",
+    "none": "No contact with this filter.",
+    "noEmail": "No e-mail",
+    "inVariation": "Already in variation {{label}}"
+  },
+  "wizard": {
+    "title": "New campaign",
+    "steps": "Steps",
+    "step": {
+      "name": "Name and type",
+      "template": "Template",
+      "contacts": "Contacts",
+      "review": "Review"
+    },
+    "recipients_one": "{{count}} recipient",
+    "recipients_other": "{{count}} recipients",
+    "name": "Campaign name",
+    "kind": "Type",
+    "kindSingle": "Single campaign",
+    "kindExisting": "Variation of a test",
+    "kindNew": "New A/B test",
+    "abTest": "Test",
+    "abTestPick": "Pick a test",
+    "abTestOption_one": "{{name}} ({{count}} variation)",
+    "abTestOption_other": "{{name}} ({{count}} variations)",
+    "abTestName": "Test name",
+    "abTestNameHelper": "This campaign will be variation A. Up to 4 variations (A to D).",
+    "template": "Template",
+    "noTemplates": "Create a template in the Templates tab first.",
+    "conflictTitle": "Contacts in another variation",
+    "conflict_one": "{{count}} contact is already in another variation of the test. Remove it from the audience.",
+    "conflict_other": "{{count}} contacts are already in another variation of the test. Remove them from the audience.",
+    "back": "Back",
+    "next": "Continue",
+    "saveDraft": "Save draft",
+    "start": "Create and start",
+    "schedule": "Schedule send",
+    "created": {
+      "draft": "Draft saved",
+      "start": "Campaign created: sending starts within a minute",
+      "schedule": "Campaign scheduled"
+    }
+  },
+  "review": {
+    "audience": "Audience",
+    "leftOut": "Who is left out",
+    "withoutEmail_one": "{{count}} without e-mail",
+    "withoutEmail_other": "{{count}} without e-mail",
+    "inOtherVariation_one": "{{count}} in another variation",
+    "inOtherVariation_other": "{{count}} in another variation",
+    "nobodyLeftOut": "Nobody",
+    "template": "Template",
+    "estimate": "Estimate",
+    "days_one": "~{{count}} day",
+    "days_other": "~{{count}} days",
+    "button": "Button link (with UTM)",
+    "splitTitle": "Split among variations",
+    "splitDescription": "To split an audience evenly among the variations, save them as drafts and use \"Split audience\" on one of their pages.",
+    "when": "When to send",
+    "now": "Now",
+    "schedule": "Schedule",
+    "unsubscribed_one": "{{count}} unsubscribed",
+    "unsubscribed_other": "{{count}} unsubscribed"
+  },
+  "recipients": {
+    "title": "Recipients",
+    "contact": "Contact",
+    "status": "Status",
+    "sentAt": "Sent at",
+    "statusFilter": "Filter recipients by status",
+    "all": "All",
+    "none": "No recipient with this status.",
+    "deleted": "Deleted contact",
+    "statuses": {
+      "QUEUED": "Queued",
+      "SENDING": "Sending",
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "BOUNCED": "Bounced",
+      "COMPLAINED": "Spam",
+      "FAILED": "Failed",
+      "SUPPRESSED": "Suppressed",
+      "SKIPPED": "Skipped"
+    },
+    "errors": {
+      "contact_deleted": "Contact deleted",
+      "no_email": "Contact without e-mail",
+      "unsubscribed": "Unsubscribed",
+      "unavailable": "MillionSend did not answer",
+      "all_recipients_suppressed": "On MillionSend's suppression list",
+      "canceled": "Campaign canceled"
+    }
+  },
+  "split": {
+    "open": "Split audience",
+    "title": "Split audience among variations",
+    "confirm": "Split",
+    "description": "The audience is drawn at random and split evenly among the test's draft variations. Their current audience is replaced.",
+    "done": "Audience split · {{parts}}"
   }
 }

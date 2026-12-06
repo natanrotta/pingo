@@ -37,6 +37,9 @@ export const EmailPreview = memo(function EmailPreview({
         { ...draft, preheader: draft.preheader.trim() || null },
         recipient,
         "preview",
+        // The footer the person gets when the template has no
+        // {{descadastro}}; its link leads nowhere here.
+        { unsubscribeUrl: "#" },
       ).html,
     [draft, recipient],
   );

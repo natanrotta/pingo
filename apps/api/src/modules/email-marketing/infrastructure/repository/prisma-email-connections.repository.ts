@@ -42,6 +42,8 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       domainVerifiedAt: row.domain_verified_at,
       dailyLimit: row.daily_limit,
       status: row.status,
+      pausedReason: row.paused_reason,
+      quotaResetsAt: row.quota_resets_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -90,6 +92,9 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       domain_verified_at: new Date(),
       daily_limit: data.dailyLimit,
       status: "ACTIVE" as const,
+      paused_reason: null,
+      quota_resets_at: null,
+      send_retry_at: null,
     };
     try {
       const row = await prisma.millionsend_connector_auth.upsert({
@@ -135,6 +140,13 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
         where: { account_id: accountId },
         data: {
           status: check.status,
+          ...(check.status === "ACTIVE"
+            ? {
+                paused_reason: null,
+                quota_resets_at: null,
+                send_retry_at: null,
+              }
+            : {}),
           daily_limit: check.dailyLimit,
           ...(check.domainVerified === undefined
             ? {}
@@ -144,6 +156,49 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       return this.toEntity(row);
     } catch (error) {
       if (isNotFound(error)) return null;
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findWithKeyInternal(
+    accountId: string,
+  ): Promise<{ connection: EmailConnection; apiKey: string | null } | null> {
+    return this.findWithKey(accountId);
+  }
+
+  async markRefusedInternal(
+    accountId: string,
+    status: "INVALID" | "PAUSED",
+    reason: string | null,
+  ): Promise<void> {
+    try {
+      await prisma.millionsend_connector_auth.updateMany({
+        where: { account_id: accountId },
+        data: { status, paused_reason: status === "PAUSED" ? reason : null },
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async pauseQuotaInternal(accountId: string, until: Date): Promise<void> {
+    try {
+      await prisma.millionsend_connector_auth.updateMany({
+        where: { account_id: accountId },
+        data: { quota_resets_at: until },
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async backOffInternal(accountId: string, until: Date): Promise<void> {
+    try {
+      await prisma.millionsend_connector_auth.updateMany({
+        where: { account_id: accountId },
+        data: { send_retry_at: until },
+      });
+    } catch (error) {
       throw mapPrismaError(error);
     }
   }

@@ -8,6 +8,8 @@ import {
   type ContactProps,
 } from "@modules/contacts/domain/entity/contact.entity";
 import type {
+  ContactAudienceMember,
+  ContactAudienceSelection,
   ContactBulkTagAction,
   ContactChanges,
   ContactFilter,
@@ -78,10 +80,31 @@ export class InMemoryContactsRepository implements IContactsRepository {
     }
   }
 
-  async list(accountId: string, filter: ContactFilter): Promise<ContactPage> {
+  async findAudience(
+    accountId: string,
+    selection: ContactAudienceSelection,
+    limit: number,
+  ): Promise<ContactAudienceMember[]> {
+    const rows =
+      "contactIds" in selection
+        ? this.live(accountId).filter((row) =>
+            selection.contactIds.includes(row.id),
+          )
+        : this.matching(accountId, { ...selection, email: "any", limit });
+    return rows
+      .sort(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id),
+      )
+      .slice(0, limit)
+      .map(({ id, name, email }) => ({ id, name, email }));
+  }
+
+  private matching(accountId: string, filter: ContactFilter): Row[] {
     const term = filter.search?.toLowerCase();
     const digits = term?.replace(/\D/g, "");
-    const matching = this.live(accountId)
+    return this.live(accountId)
       .filter(
         (row) =>
           !term ||
@@ -109,6 +132,10 @@ export class InMemoryContactsRepository implements IContactsRepository {
           b.createdAt.getTime() - a.createdAt.getTime() ||
           b.id.localeCompare(a.id),
       );
+  }
+
+  async list(accountId: string, filter: ContactFilter): Promise<ContactPage> {
+    const matching = this.matching(accountId, filter);
     const { after } = filter;
     const rest = after
       ? matching.filter(

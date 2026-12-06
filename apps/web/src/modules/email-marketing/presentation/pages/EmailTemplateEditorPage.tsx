@@ -11,6 +11,8 @@ import { EmailTemplateEditor } from "@/modules/email-marketing/presentation/comp
 import { useEmailTemplate } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
 
 const NEW = "new";
+/** Back to the Templates tab (the page opens on Campanhas). */
+const TEMPLATES_TAB = `${ROUTE_PATHS.emailMarketing}?tab=templates`;
 
 /** A template's editor; `/email-marketing/templates/new` for a new one. */
 export function EmailTemplateEditorPage() {
@@ -30,7 +32,7 @@ export function EmailTemplateEditorPage() {
     <PageHeader
       icon={FiMail}
       title={isNew ? t("editor.newTitle") : (template?.name ?? t("editor.title"))}
-      parent={{ label: t("page.title"), to: ROUTE_PATHS.emailMarketing }}
+      parent={{ label: t("page.title"), to: TEMPLATES_TAB }}
     />
   );
   const editor = (
@@ -42,7 +44,7 @@ export function EmailTemplateEditorPage() {
           replace: true,
         })
       }
-      onDeleted={() => navigate(ROUTE_PATHS.emailMarketing, { replace: true })}
+      onDeleted={() => navigate(TEMPLATES_TAB, { replace: true })}
     />
   );
 

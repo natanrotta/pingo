@@ -80,6 +80,20 @@ export const queryKeys = {
     templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
     template: (id: string) =>
       [...queryKeys.emailMarketing.templates(), id] as const,
+    /** The day's quota of the campaigns. */
+    quota: () => [...queryKeys.emailMarketing.all, "quota"] as const,
+    campaigns: () => [...queryKeys.emailMarketing.all, "campaigns"] as const,
+    campaignList: (status: string | null) =>
+      [...queryKeys.emailMarketing.campaigns(), "list", status] as const,
+    campaign: (id: string) =>
+      [...queryKeys.emailMarketing.campaigns(), "detail", id] as const,
+    recipients: (id: string, status: string | null) =>
+      [...queryKeys.emailMarketing.campaigns(), "recipients", id, status] as const,
+    audience: (input: unknown) =>
+      [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
+    abTests: () => [...queryKeys.emailMarketing.all, "ab-tests"] as const,
+    abTaken: (id: string, contactIds: readonly string[], campaignId: string | null) =>
+      [...queryKeys.emailMarketing.abTests(), "taken", id, contactIds, campaignId] as const,
   },
   account: {
     all: ["account"] as const,

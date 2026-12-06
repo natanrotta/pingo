@@ -39,8 +39,6 @@ export const officialSchema = z.object({
     .default("v27.0"),
   // Only tests point it somewhere else.
   META_GRAPH_BASE_URL: z.string().url().default("https://graph.facebook.com"),
-  // Where Meta reaches this API, for the URL to paste in its console.
-  API_PUBLIC_URL: z.string().url().default("http://localhost:4444"),
 });
 
 const REQUIRED = [

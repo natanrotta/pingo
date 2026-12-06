@@ -9,6 +9,8 @@ import {
 } from "@modules/contacts/application/service/contact-errors";
 import { Contact } from "@modules/contacts/domain/entity/contact.entity";
 import type {
+  ContactAudienceMember,
+  ContactAudienceSelection,
   ContactBulkTagAction,
   ContactChanges,
   ContactFilter,
@@ -160,6 +162,34 @@ export class PrismaContactsRepository implements IContactsRepository {
             : null,
         total,
       };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findAudience(
+    accountId: string,
+    selection: ContactAudienceSelection,
+    limit: number,
+  ): Promise<ContactAudienceMember[]> {
+    const where =
+      "contactIds" in selection
+        ? Prisma.sql`c.account_id = ${accountId} AND c.deleted_at IS NULL
+            AND c.id = ANY(${selection.contactIds}::text[])`
+        : this.filterSql(accountId, {
+            ...selection,
+            email: "any",
+            limit,
+          });
+    try {
+      return await bounded(
+        (tx) =>
+          tx.$queryRaw<ContactAudienceMember[]>`
+          SELECT c.id, c.name, c.email FROM contact c
+          WHERE ${where}
+          ORDER BY c.created_at, c.id
+          LIMIT ${limit}`,
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

@@ -9,10 +9,14 @@ import type {
   SaveEmailConnectionData,
 } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
 
-interface Row extends EmailConnectionProps {
+export interface ConnectionRow extends EmailConnectionProps {
   /** Stands for the sealed key: `null` is one that no longer opens. */
   apiKey: string | null;
+  sendRetryAt: Date | null;
+  lastServedAt: Date | null;
 }
+
+type Row = ConnectionRow;
 
 /** In-memory connections for specs, one per account. */
 export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepository {
@@ -33,6 +37,10 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       domainVerifiedAt: now,
       dailyLimit: 100,
       status: "ACTIVE",
+      pausedReason: null,
+      quotaResetsAt: null,
+      sendRetryAt: null,
+      lastServedAt: null,
       createdAt: now,
       updatedAt: now,
       ...overrides,
@@ -65,6 +73,9 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       apiKeyLast4: data.apiKey.slice(-4),
       domainVerifiedAt: new Date(),
       status: "ACTIVE",
+      pausedReason: null,
+      quotaResetsAt: null,
+      sendRetryAt: null,
       updatedAt: new Date(),
     });
   }
@@ -92,7 +103,14 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
   ): Promise<EmailConnection | null> {
     const row = this.rows.get(accountId);
     if (!row) return null;
-    if (check.status !== undefined) row.status = check.status;
+    if (check.status !== undefined) {
+      row.status = check.status;
+      if (check.status === "ACTIVE") {
+        row.pausedReason = null;
+        row.quotaResetsAt = null;
+        row.sendRetryAt = null;
+      }
+    }
     if (check.dailyLimit !== undefined) row.dailyLimit = check.dailyLimit;
     if (check.domainVerified !== undefined) {
       row.domainVerifiedAt = check.domainVerified ? new Date() : null;
@@ -102,5 +120,30 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
 
   async delete(accountId: string): Promise<boolean> {
     return this.rows.delete(accountId);
+  }
+
+  async findWithKeyInternal(accountId: string) {
+    return this.findWithKey(accountId);
+  }
+
+  async markRefusedInternal(
+    accountId: string,
+    status: "INVALID" | "PAUSED",
+    reason: string | null,
+  ): Promise<void> {
+    const row = this.rows.get(accountId);
+    if (!row) return;
+    row.status = status;
+    row.pausedReason = status === "PAUSED" ? reason : null;
+  }
+
+  async pauseQuotaInternal(accountId: string, until: Date): Promise<void> {
+    const row = this.rows.get(accountId);
+    if (row) row.quotaResetsAt = until;
+  }
+
+  async backOffInternal(accountId: string, until: Date): Promise<void> {
+    const row = this.rows.get(accountId);
+    if (row) row.sendRetryAt = until;
   }
 }

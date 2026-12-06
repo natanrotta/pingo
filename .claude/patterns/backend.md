@@ -373,6 +373,7 @@ A spec that needs the real database is named `*.db.spec.ts` (`API_TEST_DATABASE_
 | Copying a message's file to S3, deleting it | **Yes** — a state on the row, done by the `media-store` loop | Slow; survives a restart |
 | A webhook of a provider (Meta) | **No** — applied in the request, before the 200 | Meta repeats what is not answered; a failure that may pass answers 5xx |
 | Sending an e-mail | **No** — in the request, or by the loop that found the problem (`alerts`) | Fast enough; the operator alert repeats by itself |
+| A campaign's e-mails to its contacts | **Yes** — recipient rows, sent by the `email-sends` loop inside the daily quota, one account per process (a lease on the connection row); schedules started by `email-schedule-promote` | Thousands of sends over days; quota and retries are rows |
 | Bulk delete (>10) | Batches in the request, or a state the loop finishes | Avoid one long transaction |
 | LLM call / embedding generation | **Yes** — a row with a state and a loop that claims it | Expensive, slow, must retry |
 | Simple CRUD (create/get/update/list) | **No** | Fast; user expects immediate feedback |
@@ -421,7 +422,8 @@ Before creating anything new, check this table.
 | `DeviceEventsListener` | port in `modules/events/domain/provider` | `PgDeviceEventsListener` | `LISTEN`: a device has new events, whoever wrote them |
 | `MetaCloudApi` | port in `modules/whatsapp-official/domain/provider` | `GraphMetaCloudApi` | Meta's Cloud API. Call it through `OfficialMetaService.call`, which saves what an error says about the device |
 | `CredentialsCipher` | `IContentCipher` | `core/provider/cipher` | Seals Meta's tokens, with a key that only the API has |
-| `EmailCampaignProvider` | `IEmailCampaignProvider` | `modules/email-marketing/infrastructure/provider` (MillionSend, plain `fetch`) | Checks the customer's key, quota and sending domains; sends a campaign e-mail with tags and an idempotency key |
+| `EmailCampaignProvider` | `IEmailCampaignProvider` | `modules/email-marketing/infrastructure/provider` (MillionSend, plain `fetch`) | Checks the customer's key, quota (`usage`) and sending domains; sends a campaign e-mail with tags and an idempotency key |
+| `EmailAudience` | `IEmailAudience` | `modules/email-marketing/infrastructure/provider` (`ContactsEmailAudience`, over `IContactsRepository.findAudience`) | A campaign's contacts, by ids or the contacts list's filters, without reading the `contact` table |
 | `LoggerProvider` | `ILoggerProvider` | `core/provider/logger` (Pino) | Structured logging; every line is also a Bugsnag breadcrumb |
 | `MailProvider` | `IMailProvider` | `core/provider/mail` (Resend, or the console without `RESEND_API_KEY`) | Transactional e-mail |
 | `SecretCipher` | `IContentCipher` | `core/provider/cipher` (AES-256-GCM) | Seals the receivers' webhook secrets, each bound to its device and hook, and fingerprints the sends (`request_hash`). Message content is **not** encrypted |

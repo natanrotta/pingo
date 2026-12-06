@@ -51,6 +51,7 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
   const test = useTestEmailConnection();
   const disconnect = useDisconnectEmail();
   const isInvalid = connection.status === "INVALID";
+  const isPaused = connection.status === "PAUSED";
 
   const handleTest = () =>
     test.mutate(undefined, {
@@ -70,8 +71,8 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
       icon={<FiMail />}
       actions={
         <StatusBadge
-          status={isInvalid ? "error" : "success"}
-          label={isInvalid ? t("connection.status.INVALID") : t("connection.status.ACTIVE")}
+          status={isInvalid ? "error" : isPaused ? "warning" : "success"}
+          label={t(`connection.status.${connection.status}`)}
         />
       }
     >
@@ -87,6 +88,14 @@ function ConnectedPanel({ connection }: { connection: EmailConnection }) {
             }
           >
             {t("connection.invalidDescription")}
+          </Notice>
+        ) : null}
+
+        {isPaused ? (
+          <Notice tone="warning" title={t("connection.pausedTitle")}>
+            {t("connection.pausedDescription", {
+              reason: connection.pausedReason ?? "—",
+            })}
           </Notice>
         ) : null}
 

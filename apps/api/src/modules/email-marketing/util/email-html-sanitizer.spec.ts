@@ -159,6 +159,14 @@ describe("sanitizeEmailHtml", () => {
     },
   );
 
+  it("takes {{descadastro}} leading a link, and refuses it inside one", () => {
+    const html = '<a href="{{descadastro}}">sair</a>';
+    expect(sanitizeEmailHtml(html)).toBe(html);
+    expect(
+      refusal('<a href="https://x.com/{{descadastro}}">a</a>'),
+    ).toMatchObject({ details: { reason: "variable_in_url" } });
+  });
+
   it("takes a variable in text, in a quoted attribute, and {{cta_url}} leading a link", () => {
     const html =
       '<p title="Oi {{nome}}">Oi {{primeiro_nome}}</p>' +

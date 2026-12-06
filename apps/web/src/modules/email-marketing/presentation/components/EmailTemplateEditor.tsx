@@ -33,6 +33,7 @@ import {
   EmailPreview,
   type PreviewDevice,
 } from "@/modules/email-marketing/presentation/components/EmailPreview";
+import { previewSubject } from "@/modules/email-marketing/presentation/utils/previewSubject";
 import {
   useCreateEmailTemplate,
   useDeleteEmailTemplate,
@@ -197,7 +198,10 @@ export function EmailTemplateEditor({
 
   const message = (field: TemplateField) =>
     errors[field]
-      ? t(errors[field] as string, { token: variableToken("cta_url") })
+      ? t(errors[field] as string, {
+          token: variableToken("cta_url"),
+          unsubscribe: variableToken("descadastro"),
+        })
       : undefined;
 
   return (
@@ -258,6 +262,9 @@ export function EmailTemplateEditor({
                 ))}
               </Wrap>
             </Flex>
+            <Text fontSize="xs" color="text.muted" mb="2">
+              {t("editor.unsubscribeHelper", { token: variableToken("descadastro") })}
+            </Text>
             <TextAreaField
               ref={htmlRef}
               label={t("editor.html")}
@@ -358,7 +365,7 @@ export function EmailTemplateEditor({
             <chakra.span fontWeight="600" color="text.primary">
               {t("editor.subject")}:
             </chakra.span>{" "}
-            {draft.subject || "—"}
+            {draft.subject ? previewSubject(draft.subject, recipient) : "—"}
           </Text>
           <EmailPreview
             draft={draft}
