@@ -213,6 +213,16 @@ export const semanticTokens = defineSemanticTokens({
           value: { _light: "#c9dff7", _dark: "rgba(82, 169, 255, 0.28)" },
         },
       },
+      // Teal: a campaign set for later. Blue is live work, so a scheduled one
+      // in blue read as already sending.
+      scheduled: {
+        fg: { value: { _light: "#0b6f7c", _dark: "#3cc4d3" } },
+        solid: { value: { _light: "#0b6f7c", _dark: "#2aa6b4" } },
+        bg: { value: { _light: "#e6f4f6", _dark: "rgba(60, 196, 211, 0.10)" } },
+        border: {
+          value: { _light: "#c3e3e8", _dark: "rgba(60, 196, 211, 0.28)" },
+        },
+      },
       neutral: {
         fg: {
           value: {

@@ -1,4 +1,5 @@
 import type { StatusTone } from "@/shared/components/ui/StatusBadge";
+import type { Tone } from "@/shared/components/ui/ToneTile";
 import type {
   AccountTemplate,
   MessageTemplate,
@@ -52,14 +53,14 @@ export const statusToneOf = (status: string): StatusTone => {
   return group ? STATUS_TONES[group] : "neutral";
 };
 
-const CATEGORY_TONES: Record<string, StatusTone> = {
+const CATEGORY_TONES: Record<string, Tone> = {
   UTILITY: "info",
   MARKETING: "warning",
   AUTHENTICATION: "success",
 };
 
 /** The tint of a category: its dot, its tile and its group. */
-export const categoryToneOf = (category: string): StatusTone =>
+export const categoryToneOf = (category: string): Tone =>
   CATEGORY_TONES[category] ?? "neutral";
 
 export interface AccountTemplateFilters {

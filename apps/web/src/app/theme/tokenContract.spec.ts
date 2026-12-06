@@ -311,7 +311,7 @@ const TEXT_PAIRS: [text: string, surfaces: string[]][] = [
   ...["success", "error", "info", "warning"].map(
     (status): [string, string[]] => [`status.${status}.onInk`, ["bg.ink"]],
   ),
-  ...["success", "error", "info", "warning", "neutral"].map(
+  ...["success", "error", "info", "warning", "scheduled", "neutral"].map(
     (status): [string, string[]] => [
       `status.${status}.fg`,
       ["bg.surface", `status.${status}.bg`],
@@ -394,7 +394,7 @@ const ICON_PAIRS: [mark: string, surfaces: string[]][] = [
   ["chat.tick", ["chat.bg", "chat.out"]],
   ["chat.heart", ["chat.bg", "chat.in"]],
   // The dot of a device and the bars of a password's strength.
-  ...["success", "info", "warning", "error"].map(
+  ...["success", "info", "warning", "error", "scheduled"].map(
     (status): [string, string[]] => [`status.${status}.solid`, ["bg.surface"]],
   ),
   // The dot of a contact tag, on a row and inside the gray chip.

@@ -30,7 +30,7 @@ export const sentShare = (campaign: Pick<EmailCampaign, "counts">): number =>
 
 export const CAMPAIGN_TONES: Record<EmailCampaignStatus, StatusTone> = {
   DRAFT: "neutral",
-  SCHEDULED: "info",
+  SCHEDULED: "scheduled",
   SENDING: "info",
   PAUSED: "warning",
   COMPLETED: "success",
