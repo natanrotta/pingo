@@ -22,11 +22,13 @@ enum user_status {
 
 // ── WhatsApp Gateway (pingo) enums ──────────────────────────────────────────
 
-/// Which WhatsApp a device uses: `WHATSAPP` is the unofficial one (a session of
-/// the connector), `WHATSAPP_OFFICIAL` is Meta's Cloud API. It never changes.
+/// What a device is: `WHATSAPP` is the unofficial WhatsApp (a session of the
+/// connector), `WHATSAPP_OFFICIAL` is Meta's Cloud API, and `INSTAGRAM` is a
+/// professional account of Instagram. It never changes.
 enum device_type {
   WHATSAPP
   WHATSAPP_OFFICIAL
+  INSTAGRAM
 }
 
 /// Lifecycle of a WhatsApp session, written by the connector. Only CONNECTED
@@ -45,12 +47,13 @@ enum device_status {
   NEEDS_OPERATOR
 }
 
-/// Lifecycle of an outbox message:
-/// HELD → PENDING → SENDING → SERVER_ACK → DELIVERY_ACK → READ.
-/// UNCERTAIN: the send was interrupted and may have left, so it is never sent
-/// again without a person; a later receipt settles it. FAILED is final.
+/// Lifecycle of a message we send:
+/// PENDING → SENDING → SERVER_ACK → DELIVERY_ACK → READ.
+/// SENDING and UNCERTAIN are of the QR code only: the connector claimed it,
+/// and the send was interrupted and may have left, so it is never sent again
+/// (a later receipt settles it). A send to Meta goes from PENDING to
+/// SERVER_ACK or FAILED in its request. FAILED is final.
 enum message_status {
-  HELD
   PENDING
   SENDING
   UNCERTAIN
@@ -67,7 +70,7 @@ enum message_direction {
 }
 
 /// `system` is a notice of the provider. `unsupported` is something Pingo cannot
-/// represent.
+/// represent. `comment`, `mention` and `share` are of Instagram only.
 enum message_content_type {
   text
   image
@@ -82,6 +85,39 @@ enum message_content_type {
   interactive
   system
   unsupported
+  comment
+  mention
+  share
+  /// A "delete for everyone" that Pingo sends (QR code): like a sent
+  /// `reaction`, a row that only carries its send, never shown as a message.
+  revoke
+}
+
+/// Where the file of a message is (`message.media_status`). PENDING: the API
+/// still copies it to the storage. STORED: `message.media_key` has it.
+/// UNAVAILABLE: the channel no longer has it, or the message was deleted.
+/// FAILED: the copy failed, and is not tried again. NOT_STORED: too large, or a story
+/// mention of Instagram, which Meta asks not to keep; it is read live.
+enum media_status {
+  PENDING
+  STORED
+  FAILED
+  UNAVAILABLE
+  NOT_STORED
+}
+
+/// Who a deleted message was deleted for: by its author for everybody, or only
+/// in Pingo (`ME`), which also removes its content and its file.
+enum message_deleted_scope {
+  EVERYONE
+  ME
+}
+
+/// Who an API token may send to: anyone, or only who already wrote to the
+/// device (`known`).
+enum api_token_recipient_rule {
+  anyone
+  known
 }
 
 /// Where an outbound message came from. `phone` was typed on another device.
@@ -99,46 +135,6 @@ enum official_device_status {
   ACTIVE
   CREDENTIALS_INVALID
   BLOCKED
-}
-
-enum official_webhook_event_status {
-  PENDING
-  DONE
-  FAILED
-}
-
-enum template_sync_status {
-  RUNNING
-  DONE
-  FAILED
-}
-
-/// `REDRIVE_REQUESTED` waits for a worker to queue it again, and `REDRIVEN` for
-/// the result. The last two are final.
-enum dead_letter_status {
-  OPEN
-  REDRIVE_REQUESTED
-  REDRIVEN
-  RESOLVED
-  DISCARDED
-}
-
-/// The content kind of an outbox message.
-enum outbox_message_type {
-  text
-  image
-  audio
-  video
-  document
-  reaction
-}
-
-/// Which surface accepted a send. Only `dashboard` is a person, so only the
-/// others can be held for approval.
-enum outbox_source {
-  dashboard
-  api
-  mcp
 }
 
 /// Delivery of one event to one customer URL. DEAD = out of attempts or
@@ -164,10 +160,19 @@ model account {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  users             user[]
-  devices           device[]
-  api_tokens        api_token[]
-  official_accounts whatsapp_official_account[]
+  users                user[]
+  devices              device[]
+  api_tokens           api_token[]
+  official_accounts    whatsapp_official_account[]
+  phones               phone[]
+  contacts             contact[]
+  contact_merges       contact_merge[]
+  tags                 tag[]
+  email_connection     millionsend_connector_auth?
+  email_templates      email_template[]
+  email_campaigns      email_campaign[]
+  email_suppressions   email_suppression[]
+  email_webhook_events email_webhook_event[]
 
   @@map("account")
 }
@@ -181,26 +186,27 @@ model account {
 /// is shown exactly once at generation. `token_prefix` is the display-safe
 /// fragment (`pgo_…` + last chars), never the secret.
 ///
-/// `scopes` is a subset of `read` / `send`. An empty `device_ids` or
+/// `scopes` is a subset of `read` / `send` / `contacts`. An empty `device_ids` or
 /// `allowed_recipients` means "no restriction"; an allowed recipient is a phone
 /// (digits) or a chat JID. The CHECK `api_token_scopes_chk` (not modeled by
 /// Prisma) guards `scopes`. Do not drop it.
 model api_token {
-  id                 String    @id @default(uuid())
+  id                 String                   @id @default(uuid())
   account_id         String
-  name               String    @default("API")
+  name               String                   @default("API")
   scopes             String[]
-  device_ids         String[]  @default([])
-  allowed_recipients String[]  @default([])
+  device_ids         String[]                 @default([])
+  allowed_recipients String[]                 @default([])
+  recipient_rule     api_token_recipient_rule @default(anyone)
   /// An MCP send may carry a file from a URL. Off by default: whoever tricks the
   /// agent could leak data in the URL that is fetched.
-  allow_media_urls   Boolean   @default(false)
-  token_hash         String    @unique
+  allow_media_urls   Boolean                  @default(false)
+  token_hash         String                   @unique
   token_prefix       String
   created_by_user_id String
   last_used_at       DateTime?
   revoked_at         DateTime?
-  created_at         DateTime  @default(now())
+  created_at         DateTime                 @default(now())
 
   account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
@@ -313,23 +319,32 @@ model device {
   /// How many messages of each chat the agent gets, new and old together.
   waiting_messages_per_chat Int    @default(15)
 
+  /// The device's own profile, as its provider shows it (the `device-profile`
+  /// job, when a user asks). `name` above is the label the user chose and is never replaced.
+  /// The photo, copied to the storage. Null: none, or not fetched yet.
+  avatar_key           String?
+  /// When the user uploaded the photo in `avatar_key` (`POST /devices/:id/avatar`).
+  /// Set: a refresh never replaces it. Null: the photo is the provider's.
+  avatar_uploaded_at   DateTime?
+  profile_name         String?
+  profile_about        String?
+  /// A refresh was asked for and has not ended yet.
+  profile_requested_at DateTime?
+  /// When the last refresh ended, with or without a profile.
+  profile_checked_at   DateTime?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  account            account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account            account                   @relation(fields: [account_id], references: [id], onDelete: Cascade)
   whatsapp           device_whatsapp?
   official           device_whatsapp_official?
+  instagram          device_instagram?
   webhooks           device_webhook[]
-  connection_logs    device_connection_log[]
-  outbox_messages    outbox_message[]
-  official_outbox    whatsapp_official_outbox[]
-  official_media     whatsapp_official_media[]
   chats              chat[]
   event_stream       device_event_stream?
   events             device_event[]
   webhook_deliveries webhook_delivery[]
-  alerts             alert[]
-  reply_notices      reply_notice[]
 
   // Device names are unique per account, not globally (multi-tenancy).
   @@unique([account_id, name])
@@ -339,9 +354,9 @@ model device {
   @@map("device")
 }
 
-/// The session of an unofficial device. The connector owns every column but
-/// `require_approval`, and reads no other kind of device: every query of its
-/// starts here, so an official one does not exist for it.
+/// The session of an unofficial device. The connector owns every column, and
+/// reads no other kind of device: every query of its starts here, so an
+/// official one does not exist for it.
 model device_whatsapp {
   device_id             String        @id
   /// Always WHATSAPP (`device_whatsapp_type_chk`, not modeled by Prisma).
@@ -364,12 +379,20 @@ model device_whatsapp {
   phone_last_seen_at    DateTime?
   /// While in the future, messages to people who never wrote are not sent.
   outreach_paused_until DateTime?
-  /// Sends from the API or MCP wait for a person.
-  require_approval      Boolean       @default(false)
+  /// Chosen when the device is created: the pairing asks the phone for the
+  /// last 90 days, and the connector stores those messages (not only the chats).
+  sync_history          Boolean       @default(false)
+  /// The import asked for at pairing: the percent the phone last reported, and
+  /// when. Null before the first report. While `sync_history` is still on, it
+  /// is running; 100 (or a cancel, or "sync now") turns `sync_history` off.
+  history_progress      Int?
+  history_progress_at   DateTime?
+  /// When the session last reached WhatsApp, newest first, at most 32. The
+  /// reconnect-storm breaker reads them back after a restart.
+  recent_connections    DateTime[]    @default([])
   updated_at            DateTime      @default(now()) @updatedAt
 
-  outbox_messages outbox_message[]
-  device          device           @relation(fields: [device_id, type], references: [id, type], onDelete: Cascade)
+  device device @relation(fields: [device_id, type], references: [id, type], onDelete: Cascade)
 
   @@unique([device_id, type])
   @@index([status])
@@ -393,23 +416,6 @@ model device_webhook {
 
   @@id([device_id, hook])
   @@map("device_webhook")
-}
-
-/// Every status change of a session, with its cause. Append-only, written by
-/// the connector, kept for 90 days.
-model device_connection_log {
-  id         String        @id @default(uuid())
-  device_id  String
-  status     device_status
-  reason     String?
-  code       Int?
-  created_at DateTime      @default(now())
-
-  device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
-
-  @@index([device_id, created_at])
-  @@index([created_at])
-  @@map("device_connection_log")
 }
 
 // ============================================================
@@ -453,28 +459,41 @@ model device_event {
 // CONVERSATIONS (short-lived message store)
 // ============================================================
 
-/// A conversation, which is also all that Pingo knows about a person: there is
-/// no contact. It survives the message purge.
+/// A conversation of a device. It survives the message purge. Who a person
+/// chat is with is its contact (`contact_id`) and the contact's
+/// `messaging_identity` rows: the chat has no phone, BSUID, IGSID or username.
 ///
-/// An unofficial one is identified by `jid` (the LID of a person when known,
-/// `@g.us` for a group). An official one, by `bsuid`, by `phone` or by both,
-/// because Meta can send either alone. All of them are opaque: never read a
-/// phone out of a LID or a BSUID. Not modeled by Prisma: the CHECK
-/// `chat_identity_chk`, and the unique index `chat_official_phone_key`, on
-/// (device_id, phone) of the official ones.
+/// An unofficial one is found by `jid` (the LID of a person when known, else
+/// the phone JID; `@g.us` for a group). An official or Instagram one has no
+/// JID: it is found through its contact (`person_chat`). Not modeled by
+/// Prisma: the CHECKs `chat_identity_chk` and `chat_group_only_chk`, and the
+/// deferred constraint trigger `chat_person_contact`.
 model chat {
   id         String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
   device_id  String
   type       device_type @default(WHATSAPP)
 
-  /// The person's phone (digits), when WhatsApp revealed it.
-  phone    String?
-  jid      String?
-  bsuid    String?
-  username String?
-  name     String?
-  is_group Boolean @default(false)
+  /// WhatsApp's address of the chat: a person's LID JID (else phone JID), or a
+  /// group's JID. Official and Instagram chats have none (`chat_identity_chk`,
+  /// not modeled). Who the person is (phone, BSUID, IGSID, username, name,
+  /// photo) is their contact's (contacts, Etapa 4c).
+  jid        String?
+  /// A group's name; a person's is the contact's (`chat_group_only_chk`).
+  name       String?
+  is_group   Boolean @default(false)
+  /// The person of a private chat; a group has none (`chat_contact_chk`, not
+  /// modeled), and every person chat has one by the commit of the transaction
+  /// that writes it (the deferred trigger `chat_person_contact`): its writer
+  /// finds or creates it with `person_chat` (official, Instagram) or links it
+  /// by its JID with `link_whatsapp_chat` (SQL).
+  contact_id String?
+
+  /// The photo of a group, in the storage, and when the channel was last
+  /// asked for it (a person's is the contact's). The `media-store` job writes them, and
+  /// deletes the file of a key it replaces or drops.
+  avatar_key        String?
+  avatar_checked_at DateTime?
 
   /// Only the trigger `message_sync_chat` writes these two. `last_message` is a
   /// copy of the newest stored message (`StoredLastMessage`, in the
@@ -488,42 +507,99 @@ model chat {
   last_message_at DateTime?
   /// How the first-contact limit knows that a person has already written.
   last_inbound_at DateTime?
-  /// End of the 24 h window of an official chat, counted from Meta's time of the
+  /// End of the 24 h window of an official or Instagram chat, counted from Meta's time of the
   /// last message of the person. It is open while this is in the future. Always
   /// null in an unofficial one.
   close_window_at DateTime?
 
+  /// Since when the person waits for an answer (null: nobody waits), when we
+  /// last answered, and whether the chat has a comment or a mention (the
+  /// "Mídias" tab). Whoever stores a message writes them, in its transaction:
+  /// the connector (`trackChat`) and the API (`core/database/chat-activity.ts`),
+  /// with the same statement.
+  waiting_since     DateTime?
+  answered_at       DateTime?
+  has_post_messages Boolean   @default(false)
+
+  /// What was already done about the messages of the chat that wait for an
+  /// answer (the `replies` module), each compared with `message.created_at`:
+  /// the webhook counted the ones stored up to `announced_at`, an agent is
+  /// answering the chat until `reserved_until`, and the ones stored up to
+  /// `dismissed_at` need no answer.
+  announced_at   DateTime?
+  reserved_until DateTime?
+  dismissed_at   DateTime?
+
+  /// Deleted by a person in the dashboard ("Apagar conversa", or with its
+  /// contact): for good. The chat leaves every list, search and count, keeps
+  /// its messages and its contact, and nothing brings it back: what the person
+  /// sends to it is dropped (`inbound_dropped`, SQL). A WhatsApp one keeps its
+  /// JID, so that drop finds it, until a user starts a conversation with the
+  /// person (`release_deleted_chats`): that is a new chat.
+  deleted_at DateTime?
+
   created_at DateTime @default(now())
   updated_at DateTime @default(now()) @updatedAt
 
-  device   device                     @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+  device   device    @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+  // A contact is only soft-deleted (a merge too): checked at the end of the
+  // statement, so deleting an account still works.
+  contact  contact?  @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
   messages message[]
-  outbox   whatsapp_official_outbox[]
 
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
   @@unique([id, device_id])
   @@unique([id, device_id, account_id])
   @@unique([device_id, jid])
-  @@unique([device_id, bsuid])
-  @@index([device_id, phone])
+  /// One live chat per contact and device: the partial unique index
+  /// `chat_contact_live_key` (not modeled). A deleted chat stays with its
+  /// contact, and a conversation the user starts again is a new chat.
+  @@index([contact_id])
   @@index([device_id, last_message_at])
+  /// The inbox of the account. Also, not modeled: `chat_unread_idx`,
+  /// `chat_waiting_idx` and `chat_groups_idx` (partial, for the tabs, without
+  /// the deleted chats) and `chat_group_search_idx` (trigrams of a group's name).
+  @@index([account_id, last_message_at(sort: Desc), id(sort: Desc)])
   @@index([device_id, last_inbound_at])
   @@map("chat")
 }
 
-/// A message of either direction, purged after MESSAGE_RETENTION_DAYS. What was
-/// written is in `content`: the JSON of `StoredContent`, in clear.
+/// A message of either direction, kept for good. What was written is in
+/// `content`: the JSON of `StoredContent`, in clear.
 ///
 /// `content` and `raw` are text, not `jsonb`: that refuses `\u0000`, which a
 /// stranger can send, and the connector would skip the whole message.
 ///
-/// An unofficial message exists once WhatsApp has it. An official one that Pingo
-/// sends exists from the moment it is accepted, so the chat also shows the ones
-/// that failed. Its id is the id of its row in the queue.
+/// It is also the send queue of every channel: a message that Pingo sends
+/// exists from the moment it is accepted (PENDING), so the chat also shows the
+/// ones that wait and the ones that failed, and the id a send answers with is
+/// the id of this row. The connector claims the rows of the QR code devices
+/// (`send_after`, `expires_at`, `attempts`); a send to Meta is settled by the
+/// request that made it. The unique (device_id, idempotency_key) is the guard
+/// against a double send by the caller; `request_hash` tells a replay from a
+/// reused key. A received message has neither (NULLs are distinct).
 ///
-/// Not modeled by Prisma: `message_outbound_chk`, `message_error_chk` and
-/// `message_template_chk`.
+/// A `reaction` row is one reaction event, of either direction, and never a
+/// message of the chat: `content` is `{"reaction":{"emoji":…}}` (empty: it was
+/// removed) and `target_wa_message_id` names its message. What a message shows
+/// is the newest row of each person (ours, the member of a group by
+/// `sender_jid`, or the person of the chat); one that Pingo sends counts once
+/// the channel took it. A `revoke` row only carries the send of a delete for
+/// everyone. Neither is listed, counted or the preview of its chat
+/// (`core/database/reaction-carrier`).
+///
+/// A `comment` or a `mention` of Instagram (`wa_message_id` is `comment:<id>`
+/// or `mention:<id>`) is the interaction itself: `content.instagram.post` has
+/// what it is about, `sender_jid` the id Meta gave its author, and an answer
+/// is an outbound row whose `reply_to_message_id` is this one (a `comment` in
+/// public, a `text` in private).
+///
+/// Not modeled by Prisma: `message_outbound_chk`, `message_error_chk`,
+/// `message_template_chk` and the partial indexes `message_open_idx` (the sends
+/// that still wait, by chat), `message_media_pending_idx` and
+/// `message_media_gone_idx` (the media job and the daily `deletedFiles`), `message_media_key_idx`,
+/// `message_reaction_idx` and `message_post_idx`.
 model message {
   id         String @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
@@ -535,16 +611,24 @@ model message {
   content         String
   /// What the connector needs to quote, to answer a retry and to fetch media: the
   /// protobuf of WhatsApp, as JSON or, when JSON would lose something, as `pb:`
-  /// and its bytes in base64. In an official one, the item of Meta's webhook, or
-  /// the request that its queue sends (`OfficialOutgoing`).
+  /// and its bytes in base64 (null in one of ours until WhatsApp took it). In
+  /// an official one, the item of Meta's webhook.
   raw             String?
+  /// What a send of ours asks for, as JSON: `{type, …OutgoingContent}` (QR
+  /// code, read by the connector), `OfficialOutgoing` or `InstagramOutgoing`.
+  /// Kept after the send, for "send again"; the daily cleanup of `raw`
+  /// removes it too, a month later.
+  outgoing        String?
   has_media       Boolean              @default(false)
   media_mime_type String?
   media_size      Int?
 
-  /// The provider's id; null until Meta accepts an official one.
+  /// The provider's id; null in one of ours until Meta accepts it, or until the
+  /// connector claims it (BEFORE the send: a receipt can then settle a send
+  /// whose outcome was lost).
   wa_message_id   String?
-  /// Unofficial only: the address as it arrived.
+  /// Unofficial: the address as it arrived. In a comment or a mention of
+  /// Instagram, the id Meta gave its author (opaque).
   sender_jid      String?
   sender_name     String?
   /// Null in a received one.
@@ -552,23 +636,58 @@ model message {
   /// The user who sent it from the dashboard.
   sent_by_user_id String?
 
-  /// What it answers or reacts to, when that is stored. No foreign key: the
+  /// What it answers, when that is stored. No foreign key: the
   /// other message can be purged first.
   reply_to_message_id String?
   is_forwarded        Boolean @default(false)
   /// No foreign key: a template can be removed at Meta.
   template_id         String?
 
+  /// Only in a send of ours (see above).
+  idempotency_key  String?
+  request_hash     String?
+  /// QR code only: how many times the connector claimed it, when it may be
+  /// claimed, and when it is too late (not sent by then → FAILED: a stale
+  /// answer is worse than none).
+  attempts         Int       @default(0)
+  send_after       DateTime?
+  expires_at       DateTime?
+  /// QR code only: the recipient had never written to this number when this
+  /// was accepted.
+  is_first_contact Boolean   @default(false)
+
+  /// The file of a message with media (`has_media`). Whoever inserts the row
+  /// says PENDING (NOT_STORED for a story mention), and the device's
+  /// `media-store` job copies the file from the channel to the storage once (a
+  /// failure is FAILED): `media_next_at` is the end of the lease of the job
+  /// that claimed it, `media_attempts` how many times it was claimed. A send of
+  /// an upload is STORED from the start, with its own copy. `media_key` is set
+  /// while the file is in the storage: the daily task `deletedFiles` deletes the
+  /// file of a deleted message and clears it.
+  media_status   media_status?
+  media_key      String?
+  media_attempts Int           @default(0)
+  media_next_at  DateTime?
+
+  /// Only in a `reaction` row: the provider's id of the message it reacts to
+  /// (`reply_to_message_id` has ours, when that message is stored).
+  target_wa_message_id String?
+
   /// How far a message we sent got, and only forward. Null for a received one,
   /// and when nobody knows.
-  status       message_status?
+  status        message_status?
   /// When it happened at the provider, which is the order of the conversation.
-  occurred_at  DateTime
-  delivered_at DateTime?
+  occurred_at   DateTime
+  delivered_at  DateTime?
   /// Outbound: the person read it. Inbound: we marked it as read.
-  read_at      DateTime?
-  played_at    DateTime?
-  failed_at    DateTime?
+  read_at       DateTime?
+  played_at     DateTime?
+  failed_at     DateTime?
+  /// A deleted one keeps its place, without its content.
+  edited_at     DateTime?
+  deleted_at    DateTime?
+  /// Set with `deleted_at`, and only with it (`message_deleted_scope_chk`).
+  deleted_scope message_deleted_scope?
 
   /// Meta's code, our reason for it (`META_ERROR_REASONS`) and Meta's text, cut.
   error_code    Int?
@@ -582,92 +701,23 @@ model message {
   created_at DateTime @default(now())
   updated_at DateTime @default(now()) @updatedAt
 
-  chat            chat                      @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
-  official_outbox whatsapp_official_outbox?
+  chat chat @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
 
   // The dedupe key: the provider redelivers whatever was not acknowledged.
   @@unique([chat_id, wa_message_id])
+  @@unique([device_id, idempotency_key])
   @@index([chat_id, occurred_at, id])
   @@index([device_id, occurred_at, id])
   @@index([device_id, wa_message_id])
-  @@index([created_at])
+  // Not modeled: `message_search_idx` (the words, by account),
+  // `message_raw_created_at_idx` (partial, for the payload cleanup) and
+  // `message_template_sends_idx` (partial, the sends of each template).
   @@map("message")
 }
 
 // ============================================================
 // REPLIES (the chats that wait for an answer)
 // ============================================================
-
-/// What was already done about a message that waits for an answer. Whether it
-/// still waits is not stored: it comes from `message` and `outbox_message`.
-/// No foreign key to `message` or `chat`: it would lock rows that the connector
-/// needs, and a save that fails makes it reconnect.
-model reply_notice {
-  message_id     String    @id
-  device_id      String
-  /// The webhook counted it, so it never causes another one.
-  announced_at   DateTime?
-  /// An agent is answering its chat until then.
-  reserved_until DateTime?
-  /// It needs no answer.
-  dismissed_at   DateTime?
-  created_at     DateTime  @default(now())
-
-  device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
-
-  @@index([device_id])
-  @@index([created_at])
-  @@map("reply_notice")
-}
-
-// ============================================================
-// OUTBOX (the send queue)
-// ============================================================
-
-/// The send queue of the unofficial devices: the API writes it, the connector
-/// claims it. The unique
-/// (device_id, idempotency_key) is the guard against a double send by the
-/// caller; `request_hash` tells a replay from a reused key.
-///
-/// `wa_message_id` is set when the row is claimed, BEFORE the send: a receipt
-/// can then settle a send whose outcome was lost.
-model outbox_message {
-  id               String              @id @default(uuid())
-  device_id        String
-  idempotency_key  String
-  request_hash     String
-  source           outbox_source       @default(dashboard)
-  /// The user who sent it from the dashboard.
-  sent_by_user_id  String?
-  to_jid           String
-  type             outbox_message_type
-  /// The JSON of `OutgoingContent`.
-  content          String
-  /// The recipient had never written to this number when this was accepted.
-  is_first_contact Boolean             @default(false)
-  status           message_status      @default(PENDING)
-  failure_reason   String?
-  attempts         Int                 @default(0)
-  send_after       DateTime            @default(now())
-  wa_message_id    String?             @unique
-  /// Not sent by then → FAILED. A stale answer is worse than none.
-  expires_at       DateTime
-  created_at       DateTime            @default(now())
-  updated_at       DateTime            @updatedAt
-
-  device   device          @relation(fields: [device_id], references: [id], onDelete: Cascade)
-  // Only an unofficial device has one.
-  whatsapp device_whatsapp @relation(fields: [device_id], references: [device_id], onDelete: Cascade, map: "outbox_message_whatsapp_fkey")
-
-  // `outbox_message_open_idx` (partial, not modeled by Prisma) finds the ones
-  // that still wait for a person.
-  @@unique([device_id, idempotency_key])
-  @@index([device_id, status, send_after])
-  @@index([device_id, to_jid, created_at])
-  @@index([expires_at])
-  @@index([created_at])
-  @@map("outbox_message")
-}
 
 // ============================================================
 // WEBHOOK DELIVERY
@@ -704,58 +754,32 @@ model webhook_delivery {
 }
 
 // ============================================================
-// ALERTS (the problems e-mailed to the operator)
-// ============================================================
-
-/// An open problem. The row goes away when it ends, after the operator is told
-/// about the end, if they were told about the problem.
-model alert {
-  /// What can have only one problem at a time, such as `connection:<device id>`.
-  key         String    @id
-  /// Null for a problem of the whole service.
-  device_id   String?
-  kind        String
-  opened_at   DateTime  @default(now())
-  /// Not told before this, because most drops pass by themselves.
-  notify_at   DateTime
-  /// The last kind the operator was told about; null before the first e-mail.
-  told_kind   String?
-  /// It ended, and the operator is still to be told.
-  resolved_at DateTime?
-  /// When the operator was last told that it is still open.
-  told_at     DateTime?
-  /// When the e-mail may be tried (again). A claim moves it ahead, so a crash in
-  /// the middle of a send only delays the e-mail.
-  attempt_at  DateTime  @default(now())
-
-  device device? @relation(fields: [device_id], references: [id], onDelete: Cascade)
-
-  @@index([device_id])
-  @@map("alert")
-}
-
-// ============================================================
 // WHATSAPP OFFICIAL (Meta Cloud API)
 // ============================================================
 
 /// A WhatsApp Business Account (WABA). Its numbers share the token and the
 /// templates.
 model whatsapp_official_account {
-  id               String    @id @default(uuid())
-  account_id       String
-  waba_id          String    @unique
+  id                   String    @id @default(uuid())
+  account_id           String
+  waba_id              String    @unique
   /// Sealed with OFFICIAL_CREDENTIALS_KEY, for this row only. Never returned.
-  token_encrypted  String
+  token_encrypted      String
   /// Null when it does not expire.
-  token_expires_at DateTime?
-  token_checked_at DateTime
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
+  token_expires_at     DateTime?
+  token_checked_at     DateTime
+  /// How the last import of the templates ended: when, how many it saved, and
+  /// a `MetaErrorReason` when it failed. Null before the first one. An import
+  /// runs in the request that asks for it, or right after a webhook of Meta.
+  templates_synced_at  DateTime?
+  templates_saved      Int       @default(0)
+  templates_sync_error String?
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
 
   account   account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
   devices   device_whatsapp_official[]
   templates message_template[]
-  syncs     message_template_sync[]
 
   @@unique([id, account_id])
   @@index([account_id])
@@ -787,81 +811,9 @@ model device_whatsapp_official {
   // Checked at the end of the statement, so deleting an account still works.
   official_account whatsapp_official_account @relation(fields: [official_account_id, account_id], references: [id, account_id], onDelete: NoAction)
 
-  outbox whatsapp_official_outbox[]
-
   @@unique([device_id, type, account_id])
   @@index([official_account_id])
-  @@index([health_checked_at])
   @@map("device_whatsapp_official")
-}
-
-/// What Meta POSTed, saved before the 200. The body can have up to 1000 updates
-/// of many numbers. `body_sha256` drops an identical redelivery; the messages
-/// and statuses inside have their own keys.
-model whatsapp_official_webhook_event {
-  id           String                        @id @default(uuid())
-  body_sha256  String                        @unique
-  /// The body exactly as it came.
-  payload      String
-  status       official_webhook_event_status @default(PENDING)
-  /// When a worker was last told about it.
-  announced_at DateTime                      @default(now())
-  received_at  DateTime                      @default(now())
-  processed_at DateTime?
-
-  @@index([status, announced_at])
-  @@index([received_at])
-  @@map("whatsapp_official_webhook_event")
-}
-
-/// The send queue of the official devices. The id is the message's, which has
-/// the content and, in `raw`, what goes to Meta. Meta has no idempotency key, so
-/// a row that was claimed and has no result is UNCERTAIN, and never sent again by
-/// itself.
-model whatsapp_official_outbox {
-  /// The id of its message, and it goes away with it.
-  id              String         @id
-  device_id       String
-  chat_id         String
-  idempotency_key String
-  request_hash    String
-  status          message_status @default(PENDING)
-  attempts        Int            @default(0)
-  send_after      DateTime       @default(now())
-  /// A worker owns it until then.
-  lease_until     DateTime?
-  /// Not sent by then → FAILED. Without a template, never after the window.
-  expires_at      DateTime
-  created_at      DateTime       @default(now())
-  updated_at      DateTime       @updatedAt
-
-  device   device                   @relation(fields: [device_id], references: [id], onDelete: Cascade)
-  // Only an official device has one.
-  official device_whatsapp_official @relation(fields: [device_id], references: [device_id], onDelete: Cascade, map: "whatsapp_official_outbox_official_fkey")
-  chat     chat                     @relation(fields: [chat_id, device_id], references: [id, device_id], onDelete: Cascade)
-  message  message                  @relation(fields: [id], references: [id], onDelete: Cascade)
-
-  @@unique([device_id, idempotency_key])
-  // `whatsapp_official_outbox_open_idx` (partial, not modeled by Prisma) finds the
-  // ones that still wait.
-  @@index([chat_id])
-  @@index([status, send_after])
-  @@index([created_at])
-  @@map("whatsapp_official_outbox")
-}
-
-/// The files that a device uploaded. Meta keeps them for 30 days, and its ids are
-/// not ours: this is what keeps a device from using the file of another one.
-model whatsapp_official_media {
-  device_id  String
-  media_id   String
-  created_at DateTime @default(now())
-
-  device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
-
-  @@id([device_id, media_id])
-  @@index([created_at])
-  @@map("whatsapp_official_media")
 }
 
 /// A template of a WABA, as Meta has it.
@@ -879,9 +831,12 @@ model message_template {
   /// `POSITIONAL` or `NAMED`.
   parameter_format    String
   components          Json
-  /// When a webhook last changed it: a page fetched before then is older.
+  /// When a webhook last changed it: an import that started before then is
+  /// older, and does not undo it.
   changed_at          DateTime?
-  last_sync_id        String?
+  /// When the newest import that saw it started: an import that started
+  /// before then read Meta earlier, and does not remove it.
+  imported_at         DateTime?
   /// It is not at Meta any more.
   removed_at          DateTime?
   created_at          DateTime  @default(now())
@@ -894,60 +849,458 @@ model message_template {
   @@map("message_template")
 }
 
-/// One import of the templates of a WABA. Only one runs at a time
-/// (`message_template_sync_running_key`, a partial unique index that Prisma does
-/// not model). Nothing is marked as removed before every page is saved.
-model message_template_sync {
-  id                  String               @id @default(uuid())
-  official_account_id String
-  status              template_sync_status @default(RUNNING)
-  /// The page to fetch next, and where it starts (null for the first one). Both
-  /// move in the transaction that saves a page, so no page counts twice.
-  next_page           Int                  @default(0)
-  next_cursor         String?
-  saved_templates     Int                  @default(0)
-  /// Something changed while it was running, so another one starts after it.
-  run_again           Boolean              @default(false)
-  error_reason        String?
-  announced_at        DateTime             @default(now())
-  started_at          DateTime             @default(now())
-  finished_at         DateTime?
+// ============================================================
+// INSTAGRAM
+// ============================================================
 
-  official_account whatsapp_official_account @relation(fields: [official_account_id], references: [id], onDelete: Cascade)
+/// The professional account of an Instagram device.
+model device_instagram {
+  device_id         String                 @id
+  /// Always INSTAGRAM (`device_instagram_type_chk`, not modeled by Prisma).
+  type              device_type            @default(INSTAGRAM)
+  account_id        String
+  /// What Meta calls the account, also in the webhooks (`entry.id`).
+  instagram_id      String                 @unique
+  username          String
+  /// Sealed with OFFICIAL_CREDENTIALS_KEY, for this device only. Never returned.
+  token_encrypted   String
+  /// Null when it does not expire, or when Meta does not say.
+  token_expires_at  DateTime?
+  /// When it was saved or last refreshed.
+  token_changed_at  DateTime
+  status            official_device_status @default(PENDING_WEBHOOK)
+  status_reason     String?
+  status_changed_at DateTime               @default(now())
+  first_webhook_at  DateTime?
+  health_checked_at DateTime?
+  updated_at        DateTime               @updatedAt
 
-  @@index([official_account_id, started_at])
-  @@index([status, announced_at])
-  @@map("message_template_sync")
+  device device @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+
+  @@unique([device_id, type, account_id])
+  @@map("device_instagram")
 }
 
 // ============================================================
-// QUEUES (what could not be processed)
+// CONTACTS
 // ============================================================
 
-/// A job that ran out of attempts. Together with the rows that the jobs point
-/// to, it is why nothing is lost: every job ends done or here. `data` has ids
-/// only, and `error_message` never has content. The CHECK
-/// `queue_dead_letter_note_chk` (not modeled by Prisma) asks for the reason of a
-/// discard.
-model queue_dead_letter {
-  id              String             @id @default(uuid())
-  queue           String
-  job_id          String
-  data            Json
-  /// The error's class or code, to redrive everything that failed the same way.
-  error_kind      String
-  error_message   String
-  attempts        Int
-  status          dead_letter_status @default(OPEN)
-  redrive_count   Int                @default(0)
-  first_failed_at DateTime
-  /// Also what tells a new failure from one that is already here.
-  last_failed_at  DateTime
-  redriven_at     DateTime?
-  resolved_at     DateTime?
-  resolution_note String?
+enum phone_owner {
+  USER
+  CONTACT
+}
 
-  @@unique([queue, job_id])
-  @@index([status, queue, last_failed_at])
-  @@map("queue_dead_letter")
+/// Who named the contact: the channel fills the name only while nobody edited it.
+enum contact_name_source {
+  CHANNEL
+  USER
+}
+
+/// Where the contact came from.
+enum contact_source {
+  CHANNEL
+  MANUAL
+  MCP
+  API
+}
+
+enum contact_merge_kind {
+  MERGE
+  HANDOVER
+}
+
+enum messaging_channel {
+  WHATSAPP_WEB
+  WHATSAPP_CLOUD
+  INSTAGRAM
+}
+
+enum messaging_identifier_type {
+  LID
+  PHONE
+  BSUID
+  IGSID
+  IG_USERNAME
+}
+
+/// The keys of the tag palette: the web picks the shade for each theme.
+enum tag_color {
+  blue
+  sky
+  teal
+  green
+  purple
+  pink
+  red
+  gray
+}
+
+/// A phone in E.164. A user's phone and a contact's never clash: one person can
+/// be both.
+model phone {
+  id              String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  country_code    String
+  national_number String
+  e164            String
+  owner_type      phone_owner @default(CONTACT)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @default(now()) @updatedAt
+
+  account account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  contact contact?
+
+  @@unique([account_id, owner_type, e164])
+  /// A phone is found by any piece of its digits.
+  @@index([e164(ops: raw("gin_trgm_ops"))], map: "phone_search_idx", type: Gin)
+  @@map("phone")
+}
+
+/// A person of the account, the same in every channel and device. Not modeled
+/// by Prisma: the partial unique index `contact_email_key` (one live contact per
+/// e-mail and account), the trigram index `contact_search_idx`, and
+/// `contact_avatar_due_idx` (live contacts by `avatar_checked_at`, for the
+/// `media-store` job's photos). A contact
+/// that only wrote on Instagram has neither e-mail nor phone, so the database
+/// does not ask for one; the dashboard and the import do.
+model contact {
+  id                String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id        String
+  name              String
+  name_source       contact_name_source @default(USER)
+  /// Lower case: the CHECK `contact_email_lower_chk` (hand-written).
+  email             String?
+  /// Only a phone of the same account with `owner_type = CONTACT`: the
+  /// repository asks for it so (a composite FK would need `ON DELETE SET NULL
+  /// (phone_id)`, which Prisma cannot express).
+  phone_id          String?             @unique
+  avatar_key        String?
+  avatar_checked_at DateTime?
+  source            contact_source
+  /// Set with `deleted_at` when a channel showed it is the same person as
+  /// another contact (`merge_contacts`, SQL). No FK guards it.
+  merged_into_id    String?
+  /// For good: nothing brings a deleted contact back. It keeps its identities
+  /// (what the person sends is dropped: `inbound_dropped`) until a live
+  /// contact holds the person again (a start, an import, a contact created
+  /// with the phone), which takes them (a HANDOVER).
+  deleted_at        DateTime?
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @default(now()) @updatedAt
+
+  account          account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  phone            phone?                     @relation(fields: [phone_id], references: [id], onDelete: SetNull)
+  tags             contact_tag[]
+  identities       messaging_identity[]
+  chats            chat[]
+  email_recipients email_campaign_recipient[]
+
+  @@unique([id, account_id])
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
+  @@map("contact")
+}
+
+/// How a channel reaches a contact. A deleted contact keeps its identities
+/// until a live contact holds the person again and takes them. `external_id` is opaque: never read a phone
+/// out of a LID or a BSUID. `scope` is empty for an identifier that is the same
+/// everywhere (LID, phone, username) and names what the identifier only means
+/// something for otherwise (the official account of a BSUID, the device of an
+/// IGSID).
+model messaging_identity {
+  id              String                    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  contact_id      String
+  channel         messaging_channel
+  identifier_type messaging_identifier_type
+  scope           String                    @default("")
+  external_id     String
+  /// The name the channel gave.
+  display_name    String?
+  created_at      DateTime                  @default(now())
+  updated_at      DateTime                  @default(now()) @updatedAt
+
+  contact contact @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@unique([account_id, channel, identifier_type, scope, external_id])
+  @@index([contact_id])
+  @@map("messaging_identity")
+}
+
+/// One merge of two contacts that a channel showed to be one person
+/// (`merge_contacts`, SQL), or the identities a deleted contact gave up to the
+/// live contact that holds the person again (HANDOVER, `resolve_chat_contact`), kept for the audit: ids and the channel only.
+/// `merged_chat_ids` are the chats of a device that had one of each and
+/// joined the other; `chat_ids` the ones that moved as they were.
+model contact_merge {
+  id              String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  from_contact_id String
+  into_contact_id String
+  kind            contact_merge_kind @default(MERGE)
+  identity_ids    String[]
+  chat_ids        String[]
+  merged_chat_ids String[]
+  /// The chat being linked when it happened, and its channel.
+  trigger_chat_id String?
+  channel         messaging_channel?
+  /// The two had different e-mails and one was dropped (never which).
+  email_dropped   Boolean            @default(false)
+  created_at      DateTime           @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, created_at])
+  @@index([into_contact_id])
+  @@map("contact_merge")
+}
+
+/// Not modeled by Prisma: `tag_label_key`, one label per account whatever its case.
+model tag {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  label      String
+  color      tag_color
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  account  account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  contacts contact_tag[]
+
+  @@unique([id, account_id])
+  @@index([account_id])
+  @@map("tag")
+}
+
+model contact_tag {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  contact_id String
+  tag_id     String
+  created_at DateTime @default(now())
+
+  contact contact @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  tag     tag     @relation(fields: [tag_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@unique([contact_id, tag_id])
+  @@index([tag_id])
+  @@map("contact_tag")
+}
+
+// ============================================================
+// EMAIL MARKETING (MillionSend)
+// ============================================================
+
+/// `INVALID`: MillionSend refused the key at the last check. `PAUSED`: it
+/// refused to send for the account (`paused_reason`, its error name).
+enum email_connection_status {
+  ACTIVE
+  INVALID
+  PAUSED
+}
+
+/// The account's one MillionSend connection. Disconnecting deletes the row:
+/// it is a credential, erased for good.
+model millionsend_connector_auth {
+  id                       String                  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id               String                  @unique
+  /// Sealed with MESSAGE_ENCRYPTION_KEY, for this account only. Never returned.
+  api_key_encrypted        String
+  api_key_last4            String
+  from_name                String
+  from_email               String
+  reply_to                 String?
+  /// The MillionSend domain of `from_email`, and its id there.
+  domain                   String
+  provider_domain_id       String
+  domain_verified_at       DateTime?
+  /// The sends a day Pingo makes: the user's choice, 1 to `plan_daily_limit`
+  /// (the plan's on connect; lowered with the plan, never raised).
+  daily_limit              Int                     @default(100)
+  /// The daily quota of the MillionSend plan, read on connect, on a key
+  /// replaced and at each "Testar conexão".
+  plan_daily_limit         Int
+  status                   email_connection_status @default(ACTIVE)
+  paused_reason            String?
+  /// MillionSend said the day's quota is over: the sends wait until then.
+  quota_resets_at          DateTime?
+  /// MillionSend did not answer (5xx, a timeout): no send before then.
+  send_retry_at            DateTime?
+  /// The `email-send` job's lease on the account's sends: one process at a time, until
+  /// `send_lease_until` (a dead process's lease simply runs out).
+  send_lease_id            String?
+  send_lease_until         DateTime?
+  /// Pingo's webhook at MillionSend; its signing secret sealed with
+  /// MESSAGE_ENCRYPTION_KEY for this account only. Never returned.
+  webhook_id               String?
+  webhook_secret_encrypted String?
+  webhook_registered_at    DateTime?
+  /// Why it is not registered (`EmailWebhookProblem`, `:` MillionSend's name).
+  webhook_error            String?
+  last_event_at            DateTime?
+  /// The last `deliverability.*` event: kind, metric, rate, limit.
+  deliverability_alert     Json?
+  deliverability_alert_at  DateTime?
+  /// When a check last took the connection out of a pause: an older
+  /// `deliverability.paused` never pauses it again.
+  resumed_at               DateTime?
+  created_at               DateTime                @default(now())
+  updated_at               DateTime                @default(now()) @updatedAt
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@map("millionsend_connector_auth")
+}
+
+/// A delivery of MillionSend's webhook already applied, by its `webhook-id`:
+/// a second delivery of it changes nothing. Pruned after 30 days.
+model email_webhook_event {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id  String
+  webhook_id  String
+  type        String
+  received_at DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, webhook_id])
+  @@index([received_at])
+  @@map("email_webhook_event")
+}
+
+/// An HTML e-mail (name, subject and HTML, sent as it is), sanitized when
+/// saved. Soft-deleted.
+model email_template {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  name       String
+  subject    String
+  html       String
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+  deleted_at DateTime?
+
+  account   account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  campaigns email_campaign[]
+
+  @@unique([id, account_id])
+  @@index([account_id, updated_at(sort: Desc)])
+  @@map("email_template")
+}
+
+enum email_campaign_status {
+  DRAFT
+  SCHEDULED
+  SENDING
+  PAUSED
+  COMPLETED
+  CANCELED
+}
+
+/// `SENDING`: claimed by the `email-send` job, the send in flight; one a
+/// dead process left is sent again with the same idempotency key (its id).
+enum email_recipient_status {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  FAILED
+  SUPPRESSED
+  SKIPPED
+}
+
+/// Who the account's campaigns never e-mail again, by address (lower case:
+/// the CHECK `email_suppression_email_lower_chk`, hand-written), whatever
+/// contact holds it: deleting and re-creating the contact keeps it. Written by
+/// an unsubscribe link and by MillionSend's bounces, complaints and suppressions.
+model email_suppression {
+  id                  String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id          String
+  email               String
+  /// `unsubscribed`, `bounced` (permanent), `complained` or `suppressed`.
+  reason              String
+  /// The recipient whose link did it. No FK: the row outlives it.
+  source_recipient_id String?
+  created_at          DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, email])
+  @@map("email_suppression")
+}
+
+/// A template sent to contacts. `subject` and `html` are copied from the
+/// template when it is scheduled or started, so editing or deleting the
+/// template never changes it. Not modeled by Prisma (hand-written in
+/// `email_campaigns`): `email_campaign_scheduled_idx` on `scheduled_at` where
+/// SCHEDULED; the CHECKs `email_campaign_scheduled_chk` (SCHEDULED has
+/// `scheduled_at`) and `email_campaign_copy_chk` (out of DRAFT, but CANCELED,
+/// it has its copy: `subject` and `html`). A statement that writes it, or its
+/// recipients, tells the live stream once per campaign
+/// (`email_campaign.updated`, migration `email_campaigns_v2`).
+model email_campaign {
+  id            String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id    String
+  name          String
+  template_id   String
+  subject       String?
+  html          String?
+  status        email_campaign_status @default(DRAFT)
+  paused_reason String?
+  scheduled_at  DateTime?
+  started_at    DateTime?
+  completed_at  DateTime?
+  created_at    DateTime              @default(now())
+  updated_at    DateTime              @default(now()) @updatedAt
+
+  account    account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  template   email_template             @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: NoAction)
+  recipients email_campaign_recipient[]
+
+  @@unique([id, account_id])
+  @@index([account_id, created_at(sort: Desc)])
+  @@index([template_id])
+  @@map("email_campaign")
+}
+
+/// One contact of a campaign, saved with the campaign (never at send time).
+model email_campaign_recipient {
+  id                 String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  campaign_id        String
+  contact_id         String
+  email              String
+  status             email_recipient_status @default(QUEUED)
+  /// Why it was skipped or failed: a name, never a message.
+  error              String?
+  attempts           Int                    @default(0)
+  provider_email_id  String?
+  sent_at            DateTime?
+  delivered_at       DateTime?
+  opened_at          DateTime?
+  clicked_at         DateTime?
+  bounced_at         DateTime?
+  complained_at      DateTime?
+  unsubscribed_at    DateTime?
+  /// `opened_at` came only from a click (stamped 1 ms before it): a click a
+  /// machine made takes both back.
+  opened_by_click    Boolean                @default(false)
+  /// The click a machine made (`email.prefetched`): its `email.clicked`, and
+  /// the open it implies, are never counted, whenever they arrive.
+  click_retracted_at DateTime?
+  created_at         DateTime               @default(now())
+  updated_at         DateTime               @default(now()) @updatedAt
+
+  campaign email_campaign @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact  contact        @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@unique([campaign_id, contact_id])
+  /// MillionSend's events find the recipient by its id of the e-mail.
+  @@unique([account_id, provider_email_id])
+  @@index([status, campaign_id])
+  @@index([campaign_id, id])
+  @@index([contact_id])
+  @@index([account_id, sent_at])
+  @@map("email_campaign_recipient")
 }

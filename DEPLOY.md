@@ -23,13 +23,14 @@ Nothing builds or ships the API on push — cutting and shipping a version is al
 
 Nothing here needs GitHub Actions. The variants that use it are `yarn make-tag:actions`, `yarn deploy:actions` and `yarn rollback:actions` (they need the runner, `infra/RUNBOOK.md`). They do not send the compose file: run `make sync-compose` before them.
 
-> ⚠️ **The version that removes the encryption of the messages needs a planned stop.** Never ship it with a normal
-> `yarn deploy` alone: follow "Remove the encryption of the messages" in `infra/RUNBOOK.md`.
+> ⚠️ **The first deploy of the rebuild starts on empty databases.** Never ship it with a plain `yarn deploy`: follow
+> "D) The rebuild: start on empty databases" in `infra/RUNBOOK.md` (wipe, `prisma migrate deploy`, then the API and
+> the connector, in this order). Its release notes are in "Release notes that change how to deploy".
 
 ## How it works
 
 1. **`yarn make-tag`** — needs a clean checkout equal to `origin/main` (`DEPLOY_REF` overrides the branch). It asks for the version (**minor** `v1.4 → v1.5`, **major** `→ v2.0`, or an exact `vX.Y`), and then, on your machine: type-check · API and connector tests · migrations (only additions since the last tag, and no drift from `schema.prisma`) · `linux/amd64` build of both images · **boot-smoke** (the previous version's schema, then the new API and connector on top of it) · push to GHCR as `:vX.Y` + `:latest` · git tag. A failure before the push leaves **no image and no tag**.
-2. **`yarn deploy`** — shows the live version, lists the 3 most recent tags (or type another), asks whether to replace the connector (when the server has none, it goes along), asks for confirmation, and then, over SSH: checks the env files, the database and the Redis · sends the compose file **of that tag** · pulls the images · `prisma migrate deploy` in a temporary container · API · worker · connector, if it is being replaced (each one has to become **healthy**) · records the live images in `infra/app/.env` · checks `/api/health` on the server (version and connector) and then from outside. It stops at the first step that fails, says whether production was touched, and shows the end of its output and where the full log is. It never reverts by itself. If only the last step fails, the version **is** live: the problem is DNS, Cloudflare, the certificate or Caddy.
+2. **`yarn deploy`** — shows the live version, lists the 3 most recent tags (or type another), asks whether to replace the connector (when the server has none, it goes along), asks for confirmation, and then, over SSH: checks the env files, the database and the Redis · sends the compose file **of that tag** · pulls the images · `prisma migrate deploy` in a temporary container · API (an old worker container is removed) · connector, if it is being replaced (each one has to become **healthy**) · records the live images in `infra/app/.env` · checks `/api/health` on the server (version and connector) and then from outside. It stops at the first step that fails, says whether production was touched, and shows the end of its output and where the full log is. It never reverts by itself. If only the last step fails, the version **is** live: the problem is DNS, Cloudflare, the certificate or Caddy.
 3. **`yarn rollback`** — the same command: pick an older version (the list marks it as a rollback). Its image is already in GHCR, so there is no rebuild. Migrations are **not** reverted: keep them additive, so that the previous version still runs on the current schema.
 4. **`yarn monitor-status`** — queries the configured targets in parallel and prints a panel (below). Read-only.
 
@@ -91,7 +92,7 @@ The Makefile is the rare layer underneath — it reads the same `infra/deploy.en
 
 ```bash
 make host-setup               # prepare the server from scratch (safe to repeat)
-make apply-env                # .env.prod changed? recreate the API and the worker with the live image
+make apply-env                # .env.prod changed? recreate the API with the live image
 make deploy-direct TAG=vX.Y   # fallback without the guided command (uses the compose file on the server)
 make deploy-direct-connector TAG=vX.Y   # after it: replaces ONLY the connector (drops the connections for seconds)
 make runner-setup             # register the self-hosted deploy runner on the server (optional, once)
@@ -106,8 +107,36 @@ make ssh-app                  # SSH into the server
 - **`.env.prod`:** lives on the server (`/opt/pingo/app/infra/.env.prod`), outside the image. `make host-setup` creates it from `infra/.env.prod.example`, with its secrets, and never changes an existing one. Edit it there, then run `make apply-env`: a `docker compose restart` does not read it again. `APP_VERSION`/`GIT_COMMIT` stay commented (an `env_file` value would mask the stamped version). With Actions, the runner must be able to **read** the file — the pre-flight aborts with "PRODUCTION UNTOUCHED" otherwise.
 - **`.env.connector`:** next to it (template `infra/.env.connector.example`), also outside the image and created by `make host-setup`. `DATABASE_URL` and `CONNECTOR_TOKEN` must match `.env.prod`. After a change: `make deploy-direct-connector TAG=<its version>`.
 - **Never run `docker compose up -d` without a service name** on the server: it can recreate the connector too, which drops the connections.
-- **The version that introduces the connector:** it erases the old Baileys sessions and the messages still in the queue, so **every number must be paired again**. It also removes tables the previous version needs, so `yarn rollback` across it does not work: take a backup first (`make backup-now`), and go back by restoring it. The API tokens that already exist become **send-only** (files from URLs included): create new ones for agents, with only the access each one needs. Create `.env.connector`, add the new variables to `.env.prod`, and answer "replace" for the connector.
+- **The rebuild:** its first deploy wipes the databases and every number is paired again (the warning above). `yarn rollback` across it does not work: go back by restoring the backup taken before.
+- **Background work, S3 and the live stream:** what runs in which process (once per cluster or per replica), the bucket's lifecycle rule and what the proxy must do for `GET /api/events/live` are in `infra/README.md`.
 - **Web:** automatic on push to `main` (Cloudflare Workers, `infra/RUNBOOK.md` › A). Its `VITE_*` variables are configured there, not in `infra/`.
+
+## Meta app configuration
+
+The official WhatsApp and Instagram connect **only** through "Log in with Facebook" (Facebook Login for Business): the login answers with a code, and the API exchanges it for the business's system-user token, which does not expire. The browser never holds a token. There is no other way to connect either channel.
+
+- **One Meta app** for the whole Pingo (`META_APP_ID`, `META_APP_SECRET`): its secret signs every webhook.
+- **Use cases** to add to the app:
+  - "Connect with customers through WhatsApp"
+  - "Manage messaging & content on Instagram"
+  - "Manage Pages" (for `pages_manage_metadata`)
+  - "Messenger from Meta" (for `pages_messaging`)
+- **Two Facebook Login for Business configurations**, both of the type **System-user access token** with expiration **Never**. WhatsApp uses the login variation "WhatsApp Embedded Signup"; Instagram uses "General" with the assets **Instagram accounts** and **Pages**:
+
+  | Channel   | Permissions                                                                                                                                                                                | Its id goes in                    |
+  | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+  | WhatsApp  | `whatsapp_business_management`, `whatsapp_business_messaging`                                                                                                                              | `META_WHATSAPP_SIGNUP_CONFIG_ID`  |
+  | Instagram | `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`, `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, `pages_messaging`, `business_management` | `META_INSTAGRAM_SIGNUP_CONFIG_ID` |
+
+  A business has **one** system user per app, and it keeps the permissions of the **last** configuration it logged in with. Give **both** configurations the permissions of **both** rows, or connecting one channel takes the other's away.
+
+  **WhatsApp without the Embedded Signup.** Meta only opens the Embedded Signup (the template "WhatsApp Embedded Signup Configuration…") to a verified Tech Provider; until then its window answers "can't onboard customers right now", and a "General" configuration of system-user token reaches no WhatsApp account. Use instead a "General" configuration of the type **User access token**, expiration **60 days**, with `whatsapp_business_management` and `whatsapp_business_messaging`, and set `META_WHATSAPP_SIGNUP_GRANT=token`: the login answers with the person's token, which reaches the accounts that person manages. Meta extends its access to data only on a new login (about 90 days), so nothing renews it by itself: the device warns 14 days before the end, with a **Reconectar** button that opens the login again, and the daily task marks it disconnected (`CREDENTIALS_INVALID`) once the date passes. Back to `code` (the default) once the Embedded Signup is available.
+
+- **Webhooks:** callback URLs `https://<api>/api/webhooks/whatsapp-official` and `https://<api>/api/webhooks/instagram`, both with `META_WEBHOOK_VERIFY_TOKEN` as the verify token.
+- **An unpublished app** only receives events from people with a role on the app.
+- **An Instagram account must be linked to a Facebook Page that the person administers**, and that Page must be ticked in Meta's window: a login that reaches no Page of the account is refused, because Meta would never call about it.
+
+The step-by-step and the day to day are in `infra/RUNBOOK.md` › E and E2.
 
 ## Database backup
 

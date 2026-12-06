@@ -1,8 +1,15 @@
 import type {
+  ContactDTO,
+  TagWithCountDTO,
   ChatMessageDTO,
   ChatPreviewDTO,
   DeviceWebhooks,
+  InstagramDeviceDTO,
+  InstagramInteractionDTO,
+  AccountTemplateDTO,
+  EmailCampaignMetricsDTO,
   MessageTemplateDTO,
+  HistorySyncDTO,
   OfficialDeviceDTO,
   WhatsAppDeviceDTO,
 } from "@pingo/shared-types";
@@ -17,8 +24,17 @@ const NO_WEBHOOKS: DeviceWebhooks = {
   onReceive: null,
   onMessageStatus: null,
   onSend: null,
-  onAlert: null,
   onWaiting: null,
+  onComment: null,
+  onMention: null,
+};
+
+/** A device whose own profile was never read. */
+const NO_DEVICE_PROFILE = {
+  name: null,
+  about: null,
+  refreshing: false,
+  checkedAt: null,
 };
 
 export const makeWhatsAppDevice = (
@@ -35,12 +51,14 @@ export const makeWhatsAppDevice = (
   resumeAt: null,
   phoneLastSeenAt: null,
   outreachPausedUntil: null,
-  requireApproval: false,
   hasReceiveSecret: false,
   hasWaitingSecret: false,
   waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
   webhooks: NO_WEBHOOKS,
   lastConnectedAt: null,
+  syncHistory: false,
+  avatarUrl: null,
+  profile: NO_DEVICE_PROFILE,
   createdAt: DATE,
   updatedAt: DATE,
   ...overrides,
@@ -67,6 +85,8 @@ export const makeOfficialDevice = (
   hasWaitingSecret: false,
   waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
   webhooks: NO_WEBHOOKS,
+  avatarUrl: null,
+  profile: NO_DEVICE_PROFILE,
   createdAt: DATE,
   updatedAt: DATE,
   ...overrides,
@@ -81,12 +101,18 @@ export const makeChat = (
   jid: "ana@lid",
   phone: "5511999990000",
   name: "Ana",
+  username: null,
+  // No contact: a header that has one reads it.
+  contactId: null,
   isGroup: false,
   lastMessageAt: null,
   lastInboundAt: null,
   unreadCount: 0,
   windowClosesAt: null,
+  avatarUrl: null,
   lastMessage: null,
+  waitingSince: null,
+  hasPostMessages: false,
   ...overrides,
 });
 
@@ -109,6 +135,57 @@ export const makeMessage = (
   playedAt: null,
   failedAt: null,
   error: null,
+  editedAt: null,
+  deletedAt: null,
+  deletedScope: null,
+  reactions: [],
+  media: null,
+  ...overrides,
+});
+
+export const makeInstagramDevice = (
+  overrides: Partial<InstagramDeviceDTO> = {},
+): InstagramDeviceDTO => ({
+  type: "INSTAGRAM",
+  id: "i1",
+  name: "Loja no Instagram",
+  identifier: "@loja.da.ana",
+  instagramId: "17841400000000001",
+  username: "loja.da.ana",
+  status: "ACTIVE",
+  statusReason: null,
+  statusChangedAt: DATE,
+  tokenExpiresAt: null,
+  firstWebhookAt: DATE,
+  hasReceiveSecret: false,
+  hasWaitingSecret: false,
+  waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
+  webhooks: NO_WEBHOOKS,
+  avatarUrl: null,
+  profile: NO_DEVICE_PROFILE,
+  createdAt: DATE,
+  updatedAt: DATE,
+  ...overrides,
+});
+
+export const makeInteraction = (
+  overrides: Partial<InstagramInteractionDTO> = {},
+): InstagramInteractionDTO => ({
+  id: "ix1",
+  deviceId: "i1",
+  kind: "COMMENT",
+  commentId: "c-100",
+  mediaId: "m-100",
+  parentId: null,
+  username: "ana",
+  text: "Quanto custa?",
+  permalink: "https://www.instagram.com/p/abc/",
+  occurredAt: "2026-01-01T12:00:00Z",
+  canReplyInPublic: true,
+  canReplyInPrivate: true,
+  replies: [],
+  messageId: "msg-c1",
+  chatId: "chat-1",
   ...overrides,
 });
 
@@ -130,5 +207,84 @@ export const makeTemplate = (
   buttons: [],
   variables: [{ key: "body.1", component: "body", label: "1", example: "Ana" }],
   updatedAt: DATE,
+  ...overrides,
+});
+
+export const makeAccountTemplate = (
+  overrides: Partial<AccountTemplateDTO> = {},
+): AccountTemplateDTO => ({
+  ...makeTemplate(),
+  metaTemplateId: "9001",
+  wabaId: "100",
+  deviceIds: ["o1"],
+  recentSends: 0,
+  ...overrides,
+});
+
+export const makeHistorySync = (
+  overrides: Partial<HistorySyncDTO> = {},
+): HistorySyncDTO => ({
+  id: "s1",
+  deviceId: "d1",
+  deviceName: "Vendas",
+  trigger: "MANUAL",
+  status: "RUNNING",
+  total: 10,
+  done: 4,
+  errorCode: null,
+  createdAt: DATE,
+  startedAt: DATE,
+  finishedAt: null,
+  ...overrides,
+});
+
+/** A key of the tag palette, not a color of the interface. */
+const TAG_COLOR: TagWithCountDTO["color"] = "pink";
+
+export const makeTag = (
+  overrides: Partial<TagWithCountDTO> = {},
+): TagWithCountDTO => ({
+  id: "t1",
+  label: "VIP",
+  color: TAG_COLOR,
+  contactCount: 10,
+  ...overrides,
+});
+
+export const makeContact = (
+  overrides: Partial<ContactDTO> = {},
+): ContactDTO => ({
+  id: "c1",
+  name: "Ana Souza",
+  email: "ana@exemplo.com",
+  phone: {
+    e164: "+5548991023381",
+    country: "BR",
+    nationalNumber: "48991023381",
+  },
+  tags: [],
+  source: "MANUAL",
+  createdAt: DATE,
+  updatedAt: DATE,
+  ...overrides,
+});
+
+/** A campaign's metrics: nothing sent yet, unless said. */
+export const makeEmailMetrics = (
+  overrides: Partial<EmailCampaignMetricsDTO> = {},
+): EmailCampaignMetricsDTO => ({
+  audience: 0,
+  sent: 0,
+  delivered: 0,
+  opened: 0,
+  clicked: 0,
+  bounced: 0,
+  complained: 0,
+  failed: 0,
+  suppressed: 0,
+  unsubscribed: 0,
+  skipped: 0,
+  rates: { delivered: null, opened: null, clicked: null, clickedOfOpened: null },
+  lastActivityAt: null,
   ...overrides,
 });

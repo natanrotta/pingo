@@ -3,11 +3,13 @@ import {
   metaErrorReason,
   type StoredContent,
   type StoredMessageType,
+  type StoredReferral,
 } from "@pingo/shared-types";
 import type { TemplateChange } from "../repository/message-templates-repository.interface";
 import type {
   IdentityChange,
   InboundMessage,
+  InboundReaction,
   OfficialIdentity,
   StatusUpdate,
   StoredMetaError,
@@ -39,6 +41,7 @@ const MAX_DETAILS = 500;
 /** One thing that happened. Each one can be processed, and repeated, alone. */
 export type WebhookItem =
   | { kind: "message"; phoneNumberId: string; message: InboundMessage }
+  | { kind: "reaction"; phoneNumberId: string; reaction: InboundReaction }
   | { kind: "status"; phoneNumberId: string; update: StatusUpdate }
   | { kind: "identity"; phoneNumberId: string; change: IdentityChange }
   | {
@@ -100,6 +103,10 @@ const mediaSchema = z.object({
   mime_type: text,
   caption: text,
   filename: text,
+  /** An audio recorded in WhatsApp. */
+  voice: z.boolean().nullish(),
+  /** A sticker that moves. */
+  animated: z.boolean().nullish(),
 });
 
 const messageSchema = z.object({
@@ -133,14 +140,32 @@ const messageSchema = z.object({
     })
     .nullish(),
   contacts: z
-    .array(z.object({ name: z.object({ formatted_name: text }).nullish() }))
+    .array(
+      z.object({
+        name: z.object({ formatted_name: text }).nullish(),
+        phones: z.array(z.object({ phone: text, wa_id: text })).nullish(),
+      }),
+    )
     .nullish(),
-  button: z.object({ text: text }).nullish(),
+  /** The ad or post that the person clicked to write (click-to-WhatsApp). */
+  referral: z
+    .object({
+      source_type: text,
+      source_id: text,
+      source_url: text,
+      headline: text,
+      body: text,
+      media_type: text,
+      ctwa_clid: text,
+    })
+    .nullish(),
+  /** The quick-reply button of a template. */
+  button: z.object({ text: text, payload: text }).nullish(),
   interactive: z
     .object({
-      button_reply: z.object({ title: text }).nullish(),
-      list_reply: z.object({ title: text }).nullish(),
-      nfm_reply: z.object({ body: text }).nullish(),
+      button_reply: z.object({ id: text, title: text }).nullish(),
+      list_reply: z.object({ id: text, title: text }).nullish(),
+      nfm_reply: z.object({ name: text, body: text }).nullish(),
     })
     .nullish(),
   system: z
@@ -342,7 +367,23 @@ function readMessage(
 
   const from = readIdentity(contacts, message.from_user_id, message.from);
   if (!from) return [{ kind: "invalid", field: "messages" }];
+  if (message.type === "reaction" && message.reaction) {
+    return [
+      {
+        kind: "reaction",
+        phoneNumberId,
+        reaction: {
+          from,
+          waMessageId: message.id,
+          targetWaMessageId: message.reaction.message_id,
+          emoji: message.reaction.emoji ?? "",
+          occurredAt: message.timestamp,
+        },
+      },
+    ];
+  }
   const { type, content, mimeType } = readContent(message);
+  const referral = readReferral(message.referral);
   return [
     {
       kind: "message",
@@ -351,11 +392,10 @@ function readMessage(
         from,
         waMessageId: message.id,
         type,
-        content,
+        content: referral ? { ...content, referral } : content,
         raw: value,
         media: mimeType === undefined ? null : { mimeType },
-        replyToWaMessageId:
-          message.reaction?.message_id ?? message.context?.id ?? null,
+        replyToWaMessageId: message.context?.id ?? null,
         isForwarded:
           message.context?.forwarded === true ||
           message.context?.frequently_forwarded === true,
@@ -365,6 +405,22 @@ function readMessage(
       },
     },
   ];
+}
+
+/** Only what Meta said; its links to the ad's picture expire, so they are
+ *  left in the raw item. */
+function readReferral(referral: Message["referral"]): StoredReferral | null {
+  if (!referral) return null;
+  const read: StoredReferral = {
+    ...(referral.source_type && { sourceType: referral.source_type }),
+    ...(referral.source_id && { sourceId: referral.source_id }),
+    ...(referral.source_url && { sourceUrl: referral.source_url }),
+    ...(referral.headline && { headline: referral.headline }),
+    ...(referral.body && { body: referral.body }),
+    ...(referral.media_type && { mediaType: referral.media_type }),
+    ...(referral.ctwa_clid && { ctwaClid: referral.ctwa_clid }),
+  };
+  return Object.keys(read).length === 0 ? null : read;
 }
 
 function readContent(message: Message): {
@@ -400,62 +456,81 @@ function readContent(message: Message): {
           media: {
             ...(media.mime_type && { mimeType: media.mime_type }),
             ...(media.filename && { fileName: media.filename }),
+            ...(message.type === "audio" && media.voice && { voice: true }),
+            ...(message.type === "sticker" &&
+              media.animated && { animated: true }),
           },
           ...quoted,
         },
         mimeType: media.mime_type ?? null,
       };
     }
-    case "reaction":
-      if (!message.reaction) break;
-      return {
-        type: "reaction",
-        content: {
-          reaction: {
-            emoji: message.reaction.emoji ?? "",
-            targetWaMessageId: message.reaction.message_id,
-          },
-        },
-      };
     case "location": {
       const { location } = message;
       if (!location) break;
-      const name = location.name || location.address;
       return {
         type: "location",
         content: {
           location: {
             latitude: location.latitude,
             longitude: location.longitude,
-            ...(name && { name }),
+            ...(location.name && { name: location.name }),
+            ...(location.address && { address: location.address }),
           },
           ...quoted,
         },
       };
     }
-    case "contacts": {
-      const name = message.contacts
-        ?.map((contact) => contact.name?.formatted_name)
-        .filter(Boolean)
-        .join(", ");
+    case "contacts":
       return {
         type: "contact",
-        content: { contact: { ...(name && { name }) }, ...quoted },
+        content: {
+          contacts: (message.contacts ?? []).map((card) => {
+            const phones = (card.phones ?? []).flatMap(({ wa_id, phone }) =>
+              wa_id || phone ? [(wa_id || phone)!] : [],
+            );
+            return {
+              ...(card.name?.formatted_name && {
+                name: card.name.formatted_name,
+              }),
+              ...(phones.length > 0 && { phones }),
+            };
+          }),
+          ...quoted,
+        },
       };
-    }
-    case "button":
-      return {
-        type: "interactive",
-        content: { ...withText(message.button?.text), ...quoted },
-      };
-    case "interactive": {
-      const { button_reply, list_reply, nfm_reply } = message.interactive ?? {};
+    case "button": {
+      const { button } = message;
       return {
         type: "interactive",
         content: {
-          ...withText(
-            button_reply?.title ?? list_reply?.title ?? nfm_reply?.body,
-          ),
+          ...withText(button?.text),
+          reply: {
+            kind: "button",
+            ...(button?.payload && { id: button.payload }),
+            ...(button?.text && { title: button.text }),
+          },
+          ...quoted,
+        },
+      };
+    }
+    case "interactive": {
+      const { button_reply, list_reply, nfm_reply } = message.interactive ?? {};
+      const choice = button_reply ?? list_reply;
+      // An answer of a kind that Meta made after this was written.
+      if (!choice && !nfm_reply)
+        return { type: "interactive", content: quoted };
+      const kind = button_reply ? "button" : list_reply ? "list" : "flow";
+      const title = choice?.title ?? nfm_reply?.body ?? nfm_reply?.name;
+      return {
+        type: "interactive",
+        content: {
+          ...withText(title),
+          reply: {
+            kind,
+            ...(choice?.id && { id: choice.id }),
+            ...(title && { title }),
+          },
           ...quoted,
         },
       };
@@ -464,7 +539,10 @@ function readContent(message: Message): {
       return { type: "system", content: withText(message.system?.body) };
   }
   // Somebody did send something: say so, instead of hiding it.
-  return { type: "unsupported", content: quoted };
+  return {
+    type: "unsupported",
+    content: { unsupported: { kind: message.type }, ...quoted },
+  };
 }
 
 function readStatus(

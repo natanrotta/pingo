@@ -1,54 +1,71 @@
+import { matchPath } from "react-router-dom";
 import {
-  FiCheckSquare,
   FiCode,
   FiFileText,
-  FiInbox,
-  FiSend,
-  FiSliders,
+  FiMail,
+  FiMessageCircle,
   FiSmartphone,
+  FiUsers,
 } from "@/shared/components/icons";
 import type { IconType } from "@/shared/components/icons";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 
 export interface NavigationItem {
+  id:
+    | "inbox"
+    | "contacts"
+    | "emailMarketing"
+    | "devices"
+    | "templates"
+    | "api";
   labelKey: string;
   to: string;
   icon: IconType;
+  /** Wears the dot when a chat of the account has a message not read. */
+  showsUnread?: boolean;
 }
 
-/** A group of nav items: `main` at the top of the rail, `footer` at the bottom.
- *  The bottom nav renders them all flat. Both mark an item active with
- *  `NavLink`'s default prefix match (`/devices` stays active on `/devices/:id`)
- *  — pass `end` if an item ever becomes a prefix of another. */
-export interface NavigationSection {
-  id: "main" | "footer";
-  items: NavigationItem[];
-}
-
-export const navigationSections: NavigationSection[] = [
+/** The rail and the bottom navigation, in this order. Settings is in the
+ *  account menu; the Sandbox is a tab of each device. */
+export const navigationItems: NavigationItem[] = [
   {
-    id: "main",
-    items: [
-      { labelKey: "nav.devices", to: ROUTE_PATHS.devices, icon: FiSmartphone },
-      { labelKey: "nav.inbox", to: ROUTE_PATHS.inbox, icon: FiInbox },
-      {
-        labelKey: "nav.templates",
-        to: ROUTE_PATHS.templates,
-        icon: FiFileText,
-      },
-      {
-        labelKey: "nav.approvals",
-        to: ROUTE_PATHS.approvals,
-        icon: FiCheckSquare,
-      },
-      { labelKey: "nav.sandbox", to: ROUTE_PATHS.sandbox, icon: FiSend },
-      { labelKey: "nav.api", to: ROUTE_PATHS.api, icon: FiCode },
-    ],
+    id: "inbox",
+    labelKey: "nav.inbox",
+    to: ROUTE_PATHS.inbox,
+    icon: FiMessageCircle,
+    showsUnread: true,
   },
   {
-    id: "footer",
-    items: [
-      { labelKey: "nav.profile", to: ROUTE_PATHS.profile, icon: FiSliders },
-    ],
+    id: "contacts",
+    labelKey: "nav.contacts",
+    to: ROUTE_PATHS.contacts,
+    icon: FiUsers,
   },
+  {
+    id: "emailMarketing",
+    labelKey: "nav.emailMarketing",
+    to: ROUTE_PATHS.emailMarketing,
+    icon: FiMail,
+  },
+  {
+    id: "devices",
+    labelKey: "nav.devices",
+    to: ROUTE_PATHS.devices,
+    icon: FiSmartphone,
+  },
+  {
+    id: "templates",
+    labelKey: "nav.templates",
+    to: ROUTE_PATHS.templates,
+    icon: FiFileText,
+  },
+  { id: "api", labelKey: "nav.api", to: ROUTE_PATHS.api, icon: FiCode },
 ];
+
+/** The item of the page on screen, or -1. A prefix match: `/devices` stays
+ *  active on `/devices/:id`. */
+export function activeNavigationIndex(pathname: string): number {
+  return navigationItems.findIndex(
+    ({ to }) => matchPath({ path: to, end: false }, pathname) !== null,
+  );
+}

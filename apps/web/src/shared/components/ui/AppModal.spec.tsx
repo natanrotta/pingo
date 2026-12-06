@@ -30,6 +30,59 @@ describe("AppModal", () => {
     expect(screen.getByText("corpo")).toBeInTheDocument();
   });
 
+  it("can show a glyph before the title and drop the footer", async () => {
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Novo dispositivo"
+        titleIcon={<span data-testid="glyph" />}
+        hideFooter
+      >
+        <p>corpo</p>
+      </AppModal>,
+    );
+    expect(await screen.findByTestId("glyph")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /cancelar/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
+  });
+
+  it("shows a state after the title and the subject's actions in the header", async () => {
+    const onPause = vi.fn();
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Campanha"
+        titleAfter={<span>Enviando</span>}
+        headerActions={<button onClick={onPause}>Pausar</button>}
+        hideFooter
+      >
+        <p>corpo</p>
+      </AppModal>,
+    );
+    expect(await screen.findByText("Enviando")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
+
+  it("when not dismissible, ignores Esc and closes only from its buttons", async () => {
+    const onClose = vi.fn();
+    renderWithProviders(
+      <AppModal isOpen onClose={onClose} title="Segredo" isDismissible={false}>
+        <p>corpo</p>
+      </AppModal>,
+    );
+    await screen.findByText("corpo");
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("routes the footer cancel button to onClose", async () => {
     const onClose = vi.fn();
     renderWithProviders(
@@ -98,6 +151,45 @@ describe("AppModal", () => {
     expect(onCancelAction).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("describes the dialog with the line under its title", async () => {
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Nova etiqueta"
+        description="Um nome curto e uma cor."
+      >
+        <p>corpo</p>
+      </AppModal>,
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Nova etiqueta" }),
+    ).toHaveAccessibleDescription("Um nome curto e uma cor.");
+  });
+
+  it("submits the form of its body from the primary button", async () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) =>
+      event.preventDefault(),
+    );
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Título"
+        primaryActionLabel="Criar"
+        primaryActionFormId="the-form"
+        primaryActionIcon={<span data-testid="plus" />}
+      >
+        <form id="the-form" onSubmit={onSubmit} />
+      </AppModal>,
+    );
+
+    const create = await screen.findByRole("button", { name: "Criar" });
+    expect(create).toContainElement(screen.getByTestId("plus"));
+    await userEvent.click(create);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
 });
 
 /**
@@ -153,6 +245,21 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps each size between a least and a most height, the body scrolling past it", async () => {
+    renderWithProviders(
+      <AppModal isOpen onClose={vi.fn()} title="Nova campanha" size="xl">
+        <p>corpo</p>
+      </AppModal>,
+    );
+    const content = await screen.findByRole("dialog");
+    const css = injectedCssFor(content).replace(/\s+/g, "");
+    expect(css).toContain("min-height:min(560px,min(760px,calc(100dvh-4rem)))");
+    expect(css).toContain("max-height:min(760px,calc(100dvh-4rem))");
+    expect(injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement)).toContain(
+      "overflow-y:auto",
+    );
+  });
+
   // The button recipe's `solid` variant ignores `colorPalette`, so the
   // destructive CTA once rendered brand green. jsdom resolves no computed
   // colors, so these read the rules emotion injected for the button's class.
@@ -169,7 +276,7 @@ describe("ConfirmDialog", () => {
     const css = injectedCssFor(
       await screen.findByRole("button", { name: "Excluir" }),
     );
-    expect(css).toContain("background:var(--chakra-colors-red-600)");
+    expect(css).toContain("background:var(--chakra-colors-status-error-solid)");
     expect(css).not.toContain("background:var(--chakra-colors-bg-brand-solid)");
   });
 

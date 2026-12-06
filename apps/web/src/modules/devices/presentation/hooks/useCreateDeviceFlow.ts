@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppError } from "@/core/errors/AppError";
 import { useFormState } from "@/shared/hooks/useFormState";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type {
@@ -8,15 +7,6 @@ import type {
   DeviceType,
 } from "@/modules/devices/domain/entities/Device";
 import { useCreateDevice } from "@/modules/devices/presentation/hooks/useDevices";
-import { useRegisterOfficialDevice } from "@/modules/devices/presentation/hooks/useOfficialDevices";
-import {
-  EMPTY_OFFICIAL_FORM,
-  fieldOfError,
-  isOutcomeUnknown,
-  officialDeviceValidators,
-  toRegisterInput,
-  type OfficialDeviceForm,
-} from "@/modules/devices/presentation/utils/officialDeviceForm";
 
 const EMPTY_NAME = { name: "" };
 const nameValidators = {
@@ -24,9 +14,9 @@ const nameValidators = {
 };
 
 /**
- * The steps of a new device: its type, its data and the one-time secret. Meta's
- * token is only in the form, and it is wiped when the device is created, when
- * the person goes back and when the modal closes.
+ * The steps of a new device: its type, then a QR number's name or the login of
+ * Meta's channels, then the one-time secret. A login's token never reaches this
+ * hook: it lives in the login's own ref (`useMetaSignup`).
  */
 export function useCreateDeviceFlow() {
   const { t } = useTranslation("devices");
@@ -36,32 +26,23 @@ export function useCreateDeviceFlow() {
     reset: resetCreate,
     ...creation
   } = useCreateDevice();
-  const {
-    mutateAsync: register,
-    reset: resetRegister,
-    ...registration
-  } = useRegisterOfficialDevice();
 
   const [type, setType] = useState<DeviceType | null>(null);
   const [created, setCreated] = useState<CreatedDevice | null>(null);
-  /** A registration had no answer. Nothing that comes later in this modal, such
-   *  as the number being in use, says that it was not created. */
+  /** A login's registration had no answer. Nothing that comes later in this
+   *  modal, such as the number being in use, says that it was not created. */
   const [mayExist, setMayExist] = useState(false);
   const nameForm = useFormState<{ name: string }>(EMPTY_NAME, nameValidators);
-  const officialForm = useFormState<OfficialDeviceForm>(
-    EMPTY_OFFICIAL_FORM,
-    officialDeviceValidators,
-  );
+  /** A new WhatsApp Web number also imports its last 90 days. Off by default. */
+  const [syncHistory, setSyncHistory] = useState(false);
   const { reset: resetName } = nameForm;
-  const { reset: resetOfficial } = officialForm;
 
-  /** The mutations also hold what was sent and the new secret. */
+  /** The mutation also holds the new secret. */
   const wipe = useCallback(() => {
     resetName(EMPTY_NAME);
-    resetOfficial(EMPTY_OFFICIAL_FORM);
+    setSyncHistory(false);
     resetCreate();
-    resetRegister();
-  }, [resetName, resetOfficial, resetCreate, resetRegister]);
+  }, [resetName, resetCreate]);
 
   const goBack = useCallback(() => {
     setType(null);
@@ -74,24 +55,21 @@ export function useCreateDeviceFlow() {
     goBack();
   }, [goBack]);
 
+  const succeed = (device: CreatedDevice) => {
+    setCreated(device);
+    wipe();
+    showSuccess(t("create.success"));
+  };
+
+  /** A QR number; Meta's channels are created by their login. */
   const submit = async () => {
-    const isOfficial = type === "WHATSAPP_OFFICIAL";
-    if (!(isOfficial ? officialForm : nameForm).validate()) return;
+    if (!nameForm.validate()) return;
     try {
-      const device = isOfficial
-        ? await register(toRegisterInput(officialForm.formData))
-        : await create({ name: nameForm.formData.name.trim() });
-      setCreated(device);
-      wipe();
-      showSuccess(t("create.success"));
-    } catch (error) {
-      if (!isOfficial) return;
-      if (isOutcomeUnknown(error)) setMayExist(true);
-      // Already toasted by the mutation. Also goes next to its field.
-      const field = fieldOfError(error);
-      if (field && error instanceof AppError) {
-        officialForm.setError(field, error.message);
-      }
+      succeed(
+        await create({ name: nameForm.formData.name.trim(), syncHistory }),
+      );
+    } catch {
+      // Already toasted by the mutation.
     }
   };
 
@@ -101,9 +79,14 @@ export function useCreateDeviceFlow() {
     created,
     mayExist,
     nameForm,
-    officialForm,
-    isSubmitting: creation.isPending || registration.isPending,
+    syncHistory,
+    setSyncHistory,
+    isSubmitting: creation.isPending,
     submit,
+    /** A device created by a login of Meta. */
+    succeed,
+    /** A registration of the login had no answer. */
+    markMayExist: () => setMayExist(true),
     goBack,
     close,
   };

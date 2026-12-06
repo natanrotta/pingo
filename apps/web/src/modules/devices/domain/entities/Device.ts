@@ -4,26 +4,40 @@
  * aliases only give it the module's names.
  */
 import type {
-  ConnectionLogEntryDTO,
   DeviceConnectionResponseDTO,
   DeviceGroupDTO,
   DeviceQrResponseDTO,
   DeviceResponseDTO,
+  HistorySyncDTO,
+  HistorySyncProgressDTO,
+  InstagramDeviceDTO,
+  InstagramSetupDTO,
+  InstagramSignupRequestDTO,
+  MetaLoginDTO,
+  MetaLoginProofDTO,
+  OfficialSignupRequestDTO,
+  SignupInstagramAccountDTO,
+  SignupInstagramAccountsDTO,
+  SignupNumberDTO,
+  SignupNumbersDTO,
   OfficialDeviceDTO,
   OfficialSetupDTO,
   PairingCodeResponseDTO,
   RegisterDeviceRequestDTO,
   RegisterDeviceResponseDTO,
-  RegisterOfficialDeviceRequestDTO,
-  UpdateDeviceSettingsRequestDTO,
+  RenameDeviceRequestDTO,
+  TestWebhookRequestDTO,
+  TestWebhookResponseDTO,
   UpdateDeviceWebhooksRequestDTO,
   WebhookDeliveryDTO,
   WhatsAppDeviceDTO,
 } from "@pingo/shared-types";
 
 export type {
+  HistorySyncStatus,
   DeviceStatus,
   DeviceType,
+  DeviceWebhookHook,
   DeviceWebhooks,
   OfficialDeviceStatus,
 } from "@pingo/shared-types";
@@ -34,20 +48,46 @@ export type Device = DeviceResponseDTO;
 export type WhatsAppDevice = WhatsAppDeviceDTO;
 /** A number of Meta's Cloud API. */
 export type OfficialDevice = OfficialDeviceDTO;
+/** A professional account of Instagram. */
+export type InstagramDevice = InstagramDeviceDTO;
+/** A device of Meta's APIs: it has no session to pair. */
+export type MetaDevice = OfficialDevice | InstagramDevice;
 /** Enough to know which route acts on it. */
 export type DeviceRef = Pick<Device, "id" | "type">;
 /** What to paste in Meta's console. */
 export type OfficialSetup = OfficialSetupDTO;
-export type RegisterOfficialDeviceInput = RegisterOfficialDeviceRequestDTO;
+/** What to paste in Meta's console for Instagram. */
+export type InstagramSetup = InstagramSetupDTO;
+/** What the Facebook SDK needs to open Meta's login with a configuration. */
+export type MetaLogin = MetaLoginDTO;
+/** What a login with Facebook gave: a code, or a person's short token. */
+export type MetaLoginProof = MetaLoginProofDTO;
+/** A number that a login with Facebook reaches. */
+export type SignupNumber = SignupNumberDTO;
+/** The numbers, and the id of the login that the API keeps for the pick. */
+export type SignupNumbers = SignupNumbersDTO;
+export type OfficialSignupInput = OfficialSignupRequestDTO;
+/** A professional account that a login with Facebook reaches. */
+export type SignupInstagramAccount = SignupInstagramAccountDTO;
+/** The accounts, and the id of the login that the API keeps for the pick. */
+export type SignupInstagramAccounts = SignupInstagramAccountsDTO;
+export type InstagramSignupInput = InstagramSignupRequestDTO;
 export type CreateDeviceInput = RegisterDeviceRequestDTO;
 /** Returned once at registration — carries the one-time webhookSecret. */
 export type CreatedDevice = RegisterDeviceResponseDTO;
+export type RenameDeviceInput = RenameDeviceRequestDTO;
 export type UpdateDeviceWebhooksInput = UpdateDeviceWebhooksRequestDTO;
-export type UpdateDeviceSettingsInput = UpdateDeviceSettingsRequestDTO;
-export type ConnectionLogEntry = ConnectionLogEntryDTO;
 /** A webhook that ran out of attempts. */
 export type WebhookDelivery = WebhookDeliveryDTO;
+export type TestWebhookInput = TestWebhookRequestDTO;
+/** What the receiver answered to a sample of one hook. */
+export type WebhookTestResult = TestWebhookResponseDTO;
 export type PairingCode = PairingCodeResponseDTO;
 export type DeviceQr = DeviceQrResponseDTO;
 export type DeviceGroup = DeviceGroupDTO;
 export type DeviceConnectionResult = DeviceConnectionResponseDTO;
+
+/** An import of the WhatsApp Web history. */
+export type HistorySync = HistorySyncDTO;
+/** What the live stream says of an import as it moves. */
+export type HistorySyncProgress = HistorySyncProgressDTO;

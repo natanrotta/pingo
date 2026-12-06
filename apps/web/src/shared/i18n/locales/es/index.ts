@@ -5,10 +5,12 @@ import auth from "./auth.json";
 import settings from "./settings.json";
 import devices from "./devices.json";
 import conversations from "./conversations.json";
-import approvals from "./approvals.json";
 import sandbox from "./sandbox.json";
 import official from "./official.json";
 import templates from "./templates.json";
+import instagram from "./instagram.json";
+import contacts from "./contacts.json";
+import emailMarketing from "./emailMarketing.json";
 
 export default {
   common: common,
@@ -16,8 +18,10 @@ export default {
   settings: settings,
   devices: devices,
   conversations: conversations,
-  approvals: approvals,
   sandbox: sandbox,
   official: official,
   templates: templates,
+  instagram: instagram,
+  contacts: contacts,
+  emailMarketing: emailMarketing,
 } as const;

@@ -5,8 +5,7 @@ import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devic
 import { InMemoryDeviceEventsRepository } from "@modules/events/test/in-memory-device-events.repository";
 import type { FanOut } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import { mockWebhookDeliveriesRepository } from "@modules/webhooks/test/mock-webhook-deliveries.repository";
-import { WEBHOOK_DELIVERY_QUEUE } from "@modules/webhooks/domain/value-object/webhook-queues";
-import { mockAppConfig, mockQueueProvider } from "@test/mocks";
+import { mockAppConfig } from "@test/mocks";
 
 const url = "https://customer.example/hook";
 const ALL_HOOKS: DeviceWebhooks = {
@@ -15,8 +14,9 @@ const ALL_HOOKS: DeviceWebhooks = {
   onReceive: url,
   onMessageStatus: url,
   onSend: url,
-  onAlert: url,
   onWaiting: url,
+  onComment: null,
+  onMention: null,
 };
 
 describe("RelayEventsUseCase", () => {
@@ -24,9 +24,12 @@ describe("RelayEventsUseCase", () => {
   let events: InMemoryDeviceEventsRepository;
   let conversations: InMemoryConversationsRepository;
   let deliveries: ReturnType<typeof mockWebhookDeliveriesRepository>;
+  let queue: {
+    relay: ReturnType<typeof vi.fn>;
+    deliver: ReturnType<typeof vi.fn>;
+  };
   let sut: RelayEventsUseCase;
   let deviceId: string;
-  const queues = mockQueueProvider();
 
   const relay = async (relayedSeq = 0): Promise<FanOut> => {
     const { lastSeq } = await events.getRange(deviceId);
@@ -49,17 +52,19 @@ describe("RelayEventsUseCase", () => {
     vi.clearAllMocks();
     devices = new InMemoryDevicesRepository();
     events = new InMemoryDeviceEventsRepository();
-    conversations = new InMemoryConversationsRepository();
+    conversations = new InMemoryConversationsRepository("a");
     deliveries = mockWebhookDeliveriesRepository();
+    queue = { relay: vi.fn(), deliver: vi.fn() };
     sut = new RelayEventsUseCase(
       deliveries,
       events,
       devices,
       conversations,
-      queues,
       mockAppConfig({ DISCONNECT_DEBOUNCE_MS: 5000 }),
+      queue,
     );
     deviceId = devices.seed({
+      accountId: "a",
       webhookSecret: "secret",
       webhooks: ALL_HOOKS,
     }).id;
@@ -183,12 +188,12 @@ describe("RelayEventsUseCase", () => {
       chatJid: "x@lid",
       messageType: "text",
     });
-    const find = vi.spyOn(conversations, "findMessages");
+    const find = vi.spyOn(conversations, "findMessagesForRelay");
     expect((await relay()).deliveries).toEqual([]);
-    expect(find).toHaveBeenCalledWith(deviceId, []);
+    expect(find).toHaveBeenCalledWith("a", deviceId, []);
   });
 
-  it("converts sends, statuses and alerts", async () => {
+  it("converts sends and statuses", async () => {
     events.append(deviceId, "message.sent", {
       messageId: "stored",
       chatId: "chat-x@lid",
@@ -209,21 +214,103 @@ describe("RelayEventsUseCase", () => {
       status: "FAILED",
       reason: "expired",
     });
-    events.append(deviceId, "device.alert", { kind: "phone_inactive" });
 
     const { deliveries: created } = await relay();
     expect(created.map(({ hook }) => hook)).toEqual([
       "onSend",
       "onSend",
       "onMessageStatus",
-      "onAlert",
     ]);
     expect(created.map(({ event }) => event.data)).toMatchObject([
       { messageId: "o1", storedMessageId: "stored", origin: "pingo" },
       { messageId: null, storedMessageId: "typed", origin: "phone" },
       { messageId: "o1", status: "FAILED", reason: "expired" },
-      { kind: "phone_inactive", reason: null, until: null },
     ]);
+    expect(created[2]!.event.data).not.toHaveProperty("messageType");
+  });
+
+  it("tells that a status is of a reaction we sent, which is no message", async () => {
+    events.append(deviceId, "message.status", {
+      outboxId: "r1",
+      status: "FAILED",
+      reason: "expired",
+      messageType: "reaction",
+    });
+
+    const { deliveries: created } = await relay();
+    expect(created.map(({ event }) => event.data)).toEqual([
+      {
+        messageId: "r1",
+        status: "FAILED",
+        reason: "expired",
+        messageType: "reaction",
+      },
+    ]);
+  });
+
+  it("has no webhook for alerts, and moves past them", async () => {
+    events.append(deviceId, "device.alert", { kind: "phone_inactive" });
+    events.append(deviceId, "official.status", {
+      status: "CREDENTIALS_INVALID",
+      reason: "auth_invalid",
+    });
+    expect(await relay()).toMatchObject({ toSeq: 2, deliveries: [] });
+  });
+
+  it("sends a reaction where the messages of its side go, never as a message", async () => {
+    conversations.addChat({ deviceId, jid: "x@lid", phone: "5511" });
+    const reaction = {
+      chatId: "chat-x@lid",
+      chatJid: "x@lid",
+      messageId: "stored",
+      targetWaMessageId: "WA1",
+      emoji: "👍",
+      fromMe: false,
+      sender: "x@lid",
+      senderName: "Ana",
+    };
+    events.append(deviceId, "message.reaction", reaction);
+    events.append(deviceId, "message.reaction", {
+      ...reaction,
+      emoji: "",
+      fromMe: true,
+      sender: null,
+      senderName: null,
+      outboxId: "o1",
+    });
+
+    const { deliveries: created } = await relay();
+    expect(created.map(({ hook, event }) => [hook, event.type])).toEqual([
+      ["onReceive", "message.reaction"],
+      ["onSend", "message.reaction"],
+    ]);
+    expect(created.map(({ event }) => event.data)).toEqual([
+      { ...reaction, phone: "5511", outboxId: null },
+      {
+        ...reaction,
+        phone: "5511",
+        emoji: "",
+        fromMe: true,
+        sender: null,
+        senderName: null,
+        outboxId: "o1",
+      },
+    ]);
+  });
+
+  it("drops a reaction whose side has no URL", async () => {
+    devices.patch(deviceId, { webhooks: { ...ALL_HOOKS, onSend: null } });
+    events.append(deviceId, "message.reaction", {
+      chatId: "chat-x@lid",
+      chatJid: "x@lid",
+      messageId: null,
+      targetWaMessageId: "WA1",
+      emoji: "👍",
+      fromMe: true,
+      sender: null,
+      senderName: null,
+    });
+    expect(await relay()).toMatchObject({ toSeq: 1, deliveries: [] });
   });
 
   it("moves past everything when no webhook is set, or there is no secret", async () => {
@@ -249,16 +336,25 @@ describe("RelayEventsUseCase", () => {
     expect(await relay()).toMatchObject({ fromSeq: 0, toSeq: 2 });
   });
 
-  it("announces each URL once, when its first delivery can leave", async () => {
+  it("holds a drop back, so a reconnection can cancel it; the rest leaves now", async () => {
     vi.useFakeTimers({ now: 0 });
     try {
       session("CONNECTING", "connection_lost");
-      events.append(deviceId, "device.alert", { kind: "phone_inactive" });
-      events.append(deviceId, "device.alert", { kind: "reconnect_storm" });
-      await relay();
-      expect(queues.announce.mock.calls).toEqual([
-        [WEBHOOK_DELIVERY_QUEUE, { deviceId, hook: "onDisconnect" }, 5000],
-        [WEBHOOK_DELIVERY_QUEUE, { deviceId, hook: "onAlert" }, 0],
+      events.append(deviceId, "message.status", {
+        outboxId: "o1",
+        status: "SERVER_ACK",
+      });
+      events.append(deviceId, "message.status", {
+        outboxId: "o1",
+        status: "DELIVERY_ACK",
+      });
+      const { deliveries: created } = await relay();
+      expect(
+        created.map(({ hook, notBefore }) => [hook, notBefore.getTime()]),
+      ).toEqual([
+        ["onDisconnect", 5000],
+        ["onMessageStatus", 0],
+        ["onMessageStatus", 0],
       ]);
     } finally {
       vi.useRealTimers();
@@ -276,7 +372,7 @@ describe("RelayEventsUseCase", () => {
         messageType: "text",
       });
     }
-    const findMessages = vi.spyOn(conversations, "findMessages");
+    const findMessages = vi.spyOn(conversations, "findMessagesForRelay");
     const findChats = vi.spyOn(conversations, "findChatsById");
     expect((await relay()).deliveries).toHaveLength(5);
     expect(findMessages).toHaveBeenCalledTimes(1);
@@ -285,6 +381,7 @@ describe("RelayEventsUseCase", () => {
 
   it("an official device has its own events, and no jid", async () => {
     const official = devices.seedOfficial({
+      accountId: "a",
       webhookSecret: "secret",
       webhooks: ALL_HOOKS,
     });
@@ -295,10 +392,6 @@ describe("RelayEventsUseCase", () => {
       details: null,
       action: "choose_template",
     } as const;
-    events.append(deviceId, "official.status", {
-      status: "CREDENTIALS_INVALID",
-      reason: "auth_invalid",
-    });
     events.append(deviceId, "message.received", {
       messageId: "m",
       chatId: "c",
@@ -314,10 +407,103 @@ describe("RelayEventsUseCase", () => {
 
     const { deliveries: created } = await relay();
     expect(created.map(({ hook, event }) => [hook, event.data])).toMatchObject([
-      ["onAlert", { status: "CREDENTIALS_INVALID", reason: "auth_invalid" }],
       ["onReceive", { chatId: "c", chatJid: null }],
       ["onMessageStatus", { messageId: "o", error }],
     ]);
+  });
+
+  it("an Instagram device sends comments and mentions to their own URLs, with ids only", async () => {
+    deviceId = devices.seedInstagram({
+      accountId: "a",
+      webhookSecret: "secret",
+      webhooks: {
+        ...ALL_HOOKS,
+        onComment: "https://customer.example/comments",
+        onMention: "https://customer.example/mentions",
+      },
+    }).id;
+    events.append(deviceId, "message.updated", {
+      messageId: "m",
+      chatId: "c",
+      chatJid: null,
+      messageType: "text",
+      change: "deleted",
+    });
+    events.append(deviceId, "interaction.received", {
+      interactionId: "i-1",
+      kind: "LIVE_COMMENT",
+      mediaId: "p1",
+      chatId: "c-1",
+      messageId: "m-1",
+    });
+    events.append(deviceId, "interaction.received", {
+      interactionId: "i-2",
+      kind: "MENTION",
+      mediaId: "p2",
+      chatId: null,
+      messageId: null,
+    });
+
+    const { deliveries: created } = await relay();
+    expect(
+      created.map(({ hook, event }) => [hook, event.type, event.data]),
+    ).toEqual([
+      [
+        "onReceive",
+        "message.updated",
+        { messageId: "m", chatId: "c", change: "deleted" },
+      ],
+      [
+        "onComment",
+        "comment.received",
+        {
+          interactionId: "i-1",
+          kind: "LIVE_COMMENT",
+          mediaId: "p1",
+          chatId: "c-1",
+          messageId: "m-1",
+        },
+      ],
+      [
+        "onMention",
+        "mention.received",
+        { interactionId: "i-2", mediaId: "p2", chatId: null, messageId: null },
+      ],
+    ]);
+  });
+
+  it("sends a comment to its own URL", async () => {
+    deviceId = devices.seedInstagram({
+      accountId: "a",
+      webhookSecret: "secret",
+      webhooks: { ...ALL_HOOKS, onComment: "https://customer.example/c" },
+    }).id;
+    events.append(deviceId, "interaction.received", {
+      interactionId: "i-1",
+      kind: "COMMENT",
+      mediaId: "p1",
+      chatId: "c-1",
+      messageId: "m-1",
+    });
+
+    const { deliveries: created } = await relay();
+    expect(created.map(({ hook }) => hook)).toEqual(["onComment"]);
+  });
+
+  it("without their URLs, comments and mentions go nowhere", async () => {
+    deviceId = devices.seedInstagram({
+      accountId: "a",
+      webhookSecret: "secret",
+      webhooks: ALL_HOOKS,
+    }).id;
+    events.append(deviceId, "interaction.received", {
+      interactionId: "i-1",
+      kind: "COMMENT",
+      mediaId: null,
+      chatId: null,
+      messageId: null,
+    });
+    expect(await relay()).toMatchObject({ toSeq: 1, deliveries: [] });
   });
 
   it("gives its turn away when the device has too much", async () => {
@@ -330,5 +516,33 @@ describe("RelayEventsUseCase", () => {
     deliveries.findStream.mockResolvedValue({ relayedSeq: 0, lastSeq: 1 });
     expect(await sut.execute("deleted")).toBe(false);
     expect(deliveries.fanOut).not.toHaveBeenCalled();
+  });
+
+  it("asks each URL with new deliveries once, for its first one's time", async () => {
+    session("CONNECTED");
+    session("CONNECTED");
+    events.append(deviceId, "chats.waiting", {
+      reason: "chat_limit",
+      chats: 1,
+      waitingSince: "2025-01-01T00:00:00.000Z",
+    });
+    const { deliveries: created } = await relay();
+    expect(created).toHaveLength(3);
+    expect(queue.deliver).toHaveBeenCalledTimes(2);
+    expect(queue.deliver).toHaveBeenCalledWith(
+      { deviceId, hook: "onConnect" },
+      created[0]!.notBefore,
+    );
+    expect(queue.deliver).toHaveBeenCalledWith(
+      { deviceId, hook: "onWaiting" },
+      created[2]!.notBefore,
+    );
+  });
+
+  it("asks for no delivery when another process moved the stream first", async () => {
+    deliveries.fanOut.mockResolvedValueOnce(false);
+    session("CONNECTED");
+    await relay();
+    expect(queue.deliver).not.toHaveBeenCalled();
   });
 });

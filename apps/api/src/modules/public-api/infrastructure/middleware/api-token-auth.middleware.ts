@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { container } from "tsyringe";
-import type { ApiTokenScope } from "@pingo/shared-types";
+import {
+  API_TOKEN_RECIPIENT_RULES,
+  type ApiTokenScope,
+} from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
   apiTokenCacheKey,
@@ -44,7 +47,9 @@ export function apiTokenAuthMiddleware() {
     const key = apiTokenCacheKey(tokenHash);
     // Every cache error counts as a miss.
     const cached = await cache.get<ApiAccess>(key).catch(() => null);
-    if (cached) return cached;
+    // An entry written before a limit existed is read again, never taken
+    // as "no limit".
+    if (cached && isComplete(cached)) return cached;
 
     const token = await repository.findActiveByHash(tokenHash);
     if (!token) throw invalidToken();
@@ -97,6 +102,12 @@ export function apiTokenAuthMiddleware() {
     }
   };
 }
+
+/** Every limit that a cached access must carry to be trusted. */
+const isComplete = (access: ApiAccess): boolean =>
+  (API_TOKEN_RECIPIENT_RULES as readonly unknown[]).includes(
+    access.recipientRule,
+  );
 
 const invalidToken = (): UnauthorizedError =>
   new UnauthorizedError(

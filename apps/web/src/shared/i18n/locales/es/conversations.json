@@ -1,10 +1,39 @@
 {
   "title": "Conversaciones",
-  "description": "Los mensajes de tus números. De forma predeterminada, se guardan 7 días.",
-  "searchPlaceholder": "Buscar conversación...",
+  "searchPlaceholder": "Buscar",
+  "searchLabel": "Buscar conversación",
+  "searchTooShort": "Escribe al menos {{count}} letras para buscar personas",
+  "list": "Conversaciones",
+  "tabs": {
+    "label": "Mostrar",
+    "all": "Todas",
+    "unread": "No leídas",
+    "waiting": "En espera",
+    "groups": "Grupos"
+  },
+  "filters": {
+    "open": "Filtros",
+    "openActive": "Filtros (hay un filtro activo)",
+    "channel": "Canal",
+    "allChannels": "Todos los canales",
+    "device": "Dispositivo",
+    "clear": "Borrar filtros",
+    "period": "Período"
+  },
+  "period": {
+    "anyDate": "Cualquier fecha",
+    "today": "Hoy",
+    "7d": "Últimos 7 días",
+    "30d": "Últimos 30 días",
+    "custom": "Personalizado",
+    "from": "Desde",
+    "to": "Hasta",
+    "range": "{{from}} – {{to}}",
+    "since": "Desde {{from}}",
+    "until": "Hasta {{to}}",
+    "fields": "Fechas del período"
+  },
   "device": "Dispositivo",
-  "filterDevice": "Filtrar por dispositivo",
-  "allDevices": "Todos",
   "group": "Grupo",
   "you": "Tú",
   "day": {
@@ -13,7 +42,6 @@
   },
   "noMessages": "Sin mensajes",
   "thread": "Mensajes con {{name}}",
-  "loadOlder": "Cargar mensajes anteriores",
   "unreadable": "No se pudo leer este mensaje.",
   "noDevice": {
     "title": "Aún no hay dispositivos",
@@ -23,10 +51,6 @@
   "empty": {
     "title": "Aún no hay conversaciones",
     "description": "Las conversaciones aparecen aquí cuando llegan mensajes nuevos."
-  },
-  "noResults": {
-    "title": "Sin resultados",
-    "description": "Ninguna conversación coincide con la búsqueda."
   },
   "nothingOpen": {
     "title": "Elige una conversación",
@@ -39,37 +63,6 @@
   "error": {
     "title": "No se pudo cargar",
     "description": "Lo intentaremos de nuevo en un momento."
-  },
-  "markRead": {
-    "action": "Marcar como leída",
-    "done_one": "{{count}} mensaje marcado como leído.",
-    "done_other": "{{count}} mensajes marcados como leídos."
-  },
-  "media": {
-    "open": "Abrir",
-    "download": "Descargar archivo"
-  },
-  "reaction": {
-    "added": "Reaccionó con {{emoji}}",
-    "removed": "Quitó la reacción"
-  },
-  "reply": {
-    "label": "Responder",
-    "placeholder": "Escribe un mensaje...",
-    "send": "Enviar mensaje",
-    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes.",
-    "blocked": "Este número no puede enviar ahora. Consulta el motivo y qué hacer en la página del dispositivo.",
-    "notSent": "No se envió.",
-    "retry": "Intentar de nuevo",
-    "attach": "Adjuntar archivo",
-    "caption": "Leyenda (opcional)",
-    "noCaption": "Un audio se envía sin leyenda.",
-    "captionTooLong": "La leyenda puede tener hasta {{max}} caracteres.",
-    "locked": "Ahora solo se puede enviar una plantilla.",
-    "discard": "Descartar",
-    "sendTemplate": "Enviar plantilla",
-    "unknown": "Sin respuesta del servidor: aún no sabemos si se envió. Verificar no lo envía dos veces.",
-    "check": "Verificar"
   },
   "type": {
     "text": "Texto",
@@ -84,25 +77,157 @@
     "unsupported": "Este tipo de mensaje aún no es compatible. Ábrelo en el teléfono.",
     "template": "Plantilla",
     "interactive": "Respuesta de botón o lista",
-    "system": "Aviso de WhatsApp"
+    "system": "Aviso de WhatsApp",
+    "comment": "Comentario",
+    "mention": "Mención",
+    "share": "Publicación compartida"
   },
   "unknownContact": "Contacto sin identificar",
   "unread_one": "{{count}} mensaje sin leer",
   "unread_other": "{{count}} mensajes sin leer",
-  "template": "Plantilla: {{name}}",
   "unsupportedOfficial": "Este tipo de mensaje aún no es compatible.",
-  "window": {
-    "open": "Ventana abierta: {{time}}",
-    "hours": "quedan {{hours}}h {{minutes}}min",
-    "minutes": "quedan {{minutes}} min",
-    "lessThanMinute": "queda menos de 1 min",
-    "closedTitle": "Solo se puede enviar una plantilla",
-    "closed": "La ventana de 24 h se cerró. Se abre de nuevo cuando la persona escriba.",
-    "never": "Esta persona aún no escribió a este número. La ventana de 24 h se abre cuando escriba."
-  },
   "gone": {
     "title": "Esta conversación ya no existe",
     "description": "Puede haberse unido a otra conversación de la misma persona, o haberse borrado. Búscala en la lista.",
     "action": "Volver a la lista"
+  },
+  "noMatch": {
+    "title": "Ninguna conversación con estos filtros.",
+    "description": "Cambia la pestaña, la búsqueda o los filtros para ver otras conversaciones."
+  },
+  "waiting": {
+    "label": "Esperando respuesta desde hace {{time}}",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días"
+  },
+  "kind": {
+    "comment": "Comentario en la publicación",
+    "mention": "Mención en una historia",
+    "posts": "Comentarios y menciones"
+  },
+  "channelOf": "{{channel}} · {{device}}",
+  "window": {
+    "caption": "Ventana de 24 h",
+    "endsIn": "La ventana termina en",
+    "closedCaption": "Ventana cerrada",
+    "closed": "Cerrada",
+    "hint": "Ventana de 24 h para responder con texto libre"
+  },
+  "timeline": {
+    "loadingOlder": "Cargando mensajes anteriores",
+    "olderError": "No se pudieron cargar los mensajes anteriores.",
+    "newMessages_one": "{{count}} mensaje nuevo",
+    "newMessages_other": "{{count}} mensajes nuevos",
+    "toEnd": "Ir al mensaje más reciente"
+  },
+  "send": {
+    "unknown": "sin respuesta del servidor. Intentar de nuevo no lo envía dos veces",
+    "notDelivered": "el canal no lo entregó",
+    "refused": "el servidor lo rechazó. Inténtalo de nuevo o descártalo",
+    "rateLimited": "demasiados envíos ahora. Inténtalo de nuevo en un momento",
+    "windowClosed": {
+      "template": "la ventana de 24 h se cerró. Elige una plantilla para retomar",
+      "direct": "la ventana de 24 h se cerró. Responde en el comentario o espera a que la persona escriba"
+    },
+    "discard": "Descartar"
+  },
+  "quoteInstagram": {
+    "youToThem": "Respondiste a {{name}}",
+    "youToYou": "Te respondiste a ti",
+    "themToYou": "{{name}} te respondió",
+    "themToThem": "{{name}} se respondió",
+    "you": "Respondiste",
+    "them": "{{name}} respondió"
+  },
+  "seen": "Visto · hace {{time}}",
+  "composer": {
+    "label": "Mensaje",
+    "placeholder": {
+      "default": "Escribe un mensaje",
+      "group": "Mensaje para el grupo",
+      "direct": "Enviar mensaje por Direct"
+    },
+    "attach": "Adjuntar",
+    "emoji": "Emoji",
+    "templates": "Plantillas",
+    "hint": "Enter envía · Shift+Enter salta de línea",
+    "send": "Enviar",
+    "uploading": "Subiendo el archivo",
+    "removeFile": "Quitar archivo",
+    "sendTemplate": "Enviar plantilla",
+    "blocked": "Este número no puede enviar ahora. Consulta el motivo y qué hacer en la página del dispositivo.",
+    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes."
+  },
+  "closed": {
+    "template": "La ventana de 24 h se cerró. Envía una plantilla para retomar.",
+    "never": "Esta persona aún no escribió a este número. Envía una plantilla para empezar.",
+    "chooseTemplate": "Elegir plantilla",
+    "instagram": "La ventana de 24 h se cerró. Se abre de nuevo cuando la persona escriba por Direct.",
+    "publicOnly": "Esta conversación solo tiene comentarios y menciones. Responde desde el menú de cada uno; cuando la persona escriba en el Direct, la conversación acepta mensajes."
+  },
+  "details": {
+    "title": "Detalles",
+    "channel": "Canal",
+    "channelGroup": "{{channel}} · grupo",
+    "device": "Dispositivo",
+    "window": "Ventana de 24 h",
+    "windowLeft": "Quedan {{hours}}h {{minutes}}m",
+    "notApplicable": "No aplica",
+    "waiting": "Esperando",
+    "waitingFor": "Hace {{time}}",
+    "notWaiting": "No",
+    "openDevice": "Abrir dispositivo",
+    "sandbox": "Probar un envío en el sandbox",
+    "copy": "Copiar contacto",
+    "copied": "Contacto copiado"
+  },
+  "actions": {
+    "copied": "Texto copiado",
+    "copyFailed": "No se pudo copiar el texto.",
+    "deleted": "Mensaje eliminado",
+    "delete": {
+      "title": "¿Eliminar este mensaje?",
+      "everyone": "Desaparece para ti y para {{name}}.",
+      "me": "Desaparece solo para tu equipo en Pingo, con el archivo. La persona lo sigue viendo.",
+      "confirm": "Eliminar"
+    },
+    "errors": {
+      "reactFailed": "No se pudo reaccionar.",
+      "deleteFailed": "No se pudo eliminar el mensaje.",
+      "reactionNotDelivered": "La reacción no llegó a la persona.",
+      "notDeleted": "WhatsApp no eliminó el mensaje para todos.",
+      "noAnswer": "El servidor no respondió. Inténtalo de nuevo: la acción no se repite.",
+      "recipientNotKnown": "Solo puedes actuar en conversaciones de quien ya escribió a este dispositivo.",
+      "notDeletable": "Solo se puede eliminar para todos un mensaje tuyo de las últimas 60 horas.",
+      "notReactable": "Este mensaje no acepta reacciones.",
+      "windowClosed": "La ventana de 24 h se cerró.",
+      "notSupported": "Este canal no hace eso.",
+      "notFound": "El mensaje ya no existe.",
+      "notResendable": "Este mensaje no se puede enviar de nuevo.",
+      "resendFailed": "No se pudo enviar de nuevo."
+    }
+  },
+  "newChat": {
+    "open": "Nueva conversación",
+    "title": "Nueva conversación",
+    "device": "Dispositivo",
+    "phone": "Número",
+    "phonePlaceholder": "+54 9 11 2345 6789",
+    "finalPhone": "La conversación será con {{phone}}.",
+    "submit": "Abrir conversación",
+    "invalidPhone": "Escribe el número con el código de área, o con + y el código del país.",
+    "noDevice": "Conecta un dispositivo de WhatsApp (código QR u oficial) para iniciar una conversación.",
+    "officialHint": "En WhatsApp oficial, fuera de la ventana de 24 h el primer mensaje debe ser una plantilla."
+  },
+  "deleteChat": {
+    "action": "Eliminar conversación",
+    "title": "¿Eliminar esta conversación?",
+    "description": "Eliminar es definitivo y solo en Pingo; la persona no recibe aviso. Sus mensajes nuevos se descartan, y solo una conversación que inicies la trae de vuelta, como una conversación nueva.",
+    "confirm": "Eliminar conversación",
+    "done": "Conversación eliminada"
   }
 }

@@ -3,7 +3,9 @@ import type { DeviceGroupDTO } from "@pingo/shared-types";
 import type {
   ConnectorHealth,
   DownloadedMedia,
+  HistoryRequest,
   IWhatsAppGateway,
+  OwnProfile,
   ResolvedRecipient,
 } from "@modules/devices/domain/provider/whatsapp-gateway.interface";
 import { ConflictError } from "@shared/error";
@@ -49,11 +51,27 @@ export class DisabledWhatsAppGateway implements IWhatsAppGateway {
     throw this.disabled();
   }
 
-  async markRead(): Promise<number> {
+  async sendReadReceipts(): Promise<void> {
     throw this.disabled();
   }
 
   async downloadMedia(): Promise<DownloadedMedia> {
+    throw this.disabled();
+  }
+
+  async fetchAvatar(): Promise<DownloadedMedia | null> {
+    throw this.disabled();
+  }
+
+  async fetchOwnProfile(): Promise<OwnProfile> {
+    throw this.disabled();
+  }
+
+  async fetchOwnAvatar(): Promise<DownloadedMedia | null> {
+    throw this.disabled();
+  }
+
+  async requestHistory(): Promise<HistoryRequest> {
     throw this.disabled();
   }
 

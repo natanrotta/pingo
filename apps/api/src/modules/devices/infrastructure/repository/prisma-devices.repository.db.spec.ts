@@ -41,8 +41,10 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
       accountId: device.accountId,
       name: "Loja",
       webhookSecret: "signing",
+      syncHistory: true,
     });
     expect(created.status).toBe("DISCONNECTED");
+    expect(created.toJSON().syncHistory).toBe(true);
     expect(created.webhookSecret).toBe("signing");
     expect(created.waitingSince).toBeNull();
     expect(created.waiting).toEqual({
@@ -60,6 +62,7 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
         accountId: device.accountId,
         name: "Loja",
         webhookSecret: "other",
+        syncHistory: false,
       }),
     ).rejects.toMatchObject({ code: "DEVICE_NAME_TAKEN" });
     expect(
@@ -135,11 +138,6 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
       await expect(
         sut.findOfficial(device.accountId, device.deviceId),
       ).rejects.toMatchObject(mismatch);
-      await expect(
-        sut.updateSettings(official.accountId, official.deviceId, {
-          requireApproval: true,
-        }),
-      ).rejects.toMatchObject(mismatch);
 
       expect(
         await sut.findById(device.accountId, device.deviceId),
@@ -159,6 +157,20 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
       ).rejects.toMatchObject({ code: "DEVICE_NOT_FOUND" });
     });
 
+    it("finds the ref of either type, only in its account", async () => {
+      expect(await sut.findRef(device.accountId, device.deviceId)).toEqual({
+        id: device.deviceId,
+        accountId: device.accountId,
+        type: "WHATSAPP",
+      });
+      expect(await sut.findRef(official.accountId, official.deviceId)).toEqual({
+        id: official.deviceId,
+        accountId: official.accountId,
+        type: "WHATSAPP_OFFICIAL",
+      });
+      expect(await sut.findRef(device.accountId, official.deviceId)).toBeNull();
+    });
+
     it("the database refuses the details of the other type", async () => {
       await expect(
         prisma.device_whatsapp.create({
@@ -170,18 +182,6 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
           data: { device_id: official.deviceId, type: "WHATSAPP_OFFICIAL" },
         }),
       ).rejects.toThrow();
-    });
-
-    it("the alerts are about both", async () => {
-      await prisma.device.update({
-        where: { id: device.deviceId },
-        data: { identifier: "5511999990001" },
-      });
-      const types = new Map(
-        (await sut.listForAlertsInternal()).map(({ id, type }) => [id, type]),
-      );
-      expect(types.get(device.deviceId)).toBe("WHATSAPP");
-      expect(types.get(official.deviceId)).toBe("WHATSAPP_OFFICIAL");
     });
 
     it("an official one keeps its waiting settings, and is checked only while active", async () => {
@@ -251,8 +251,9 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
       onReceive: URL,
       onMessageStatus: null,
       onSend: null,
-      onAlert: null,
       onWaiting: null,
+      onComment: null,
+      onMention: null,
     });
     expect(await hook("onConnect")).toBeNull();
   });
@@ -297,23 +298,6 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
     expect(found!.waitingSince).toBeNull();
   });
 
-  it("changes the settings of its own device only", async () => {
-    const settings = { requireApproval: true };
-    await expect(
-      sut.updateSettings("other", device.deviceId, settings),
-    ).rejects.toMatchObject({ code: "DEVICE_NOT_FOUND" });
-    expect(
-      (await sut.findById(device.accountId, device.deviceId))!.requireApproval,
-    ).toBe(false);
-
-    const saved = await sut.updateSettings(
-      device.accountId,
-      device.deviceId,
-      settings,
-    );
-    expect(saved.requireApproval).toBe(true);
-  });
-
   it.each(Object.keys(WAITING_LIMITS) as (keyof WaitingSettings)[])(
     "the database and the API accept the same values for %s",
     async (field) => {
@@ -353,6 +337,38 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
     await patch({ status: "CONNECTED" });
     await update({ onWaiting: null });
     expect(await isListed()).toBe(false);
+  });
+
+  it("renames a device of either type, only in its account", async () => {
+    const renamed = await sut.rename(device.accountId, device.deviceId, "Loja");
+    expect(renamed).toBeInstanceOf(Device);
+    expect(renamed.name).toBe("Loja");
+
+    const renamedOfficial = await sut.rename(
+      official.accountId,
+      official.deviceId,
+      "Oficial",
+    );
+    expect(renamedOfficial).toBeInstanceOf(OfficialDevice);
+    expect(renamedOfficial.name).toBe("Oficial");
+
+    await expect(
+      sut.rename(official.accountId, device.deviceId, "Outro"),
+    ).rejects.toMatchObject({ code: "DEVICE_NOT_FOUND" });
+    expect((await sut.findByIdInternal(device.deviceId))?.name).toBe("Loja");
+  });
+
+  it("refuses to rename to the name of another device of the account", async () => {
+    await sut.create({
+      accountId: device.accountId,
+      name: "Loja",
+      webhookSecret: "signing",
+      syncHistory: false,
+    });
+
+    await expect(
+      sut.rename(device.accountId, device.deviceId, "Loja"),
+    ).rejects.toMatchObject({ code: "DEVICE_NAME_TAKEN" });
   });
 
   it("deletes a device of either type with its details", async () => {

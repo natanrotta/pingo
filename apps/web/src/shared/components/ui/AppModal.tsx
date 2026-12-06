@@ -1,8 +1,9 @@
-import { Button, Flex } from "@chakra-ui/react";
+import { Button, Flex, Stack } from "@chakra-ui/react";
 import {
   DialogBody,
   DialogCloseTrigger,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogRoot,
@@ -11,22 +12,77 @@ import {
 import type { PropsWithChildren, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+type ModalSize = "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
+
+/** The least height of each size: a modal keeps its size from one step or
+ *  state to the next (loading, empty, a short list), instead of jumping. */
+const MIN_HEIGHT: Record<ModalSize, string> = {
+  xs: "0",
+  sm: "240px",
+  md: "360px",
+  lg: "480px",
+  xl: "560px",
+  cover: "560px",
+  full: "100dvh",
+};
+
+/** The most height of every modal: past it the body scrolls, and the header
+ *  and the footer stay in view. */
+const MAX_HEIGHT = "min(760px, calc(100dvh - 4rem))";
+
 interface AppModalProps extends PropsWithChildren {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  /** The supporting line under the title. */
+  description?: string;
+  /** A small logo or glyph before the title (the channel of a new device). */
+  titleIcon?: ReactNode;
+  /** A word right after the title, on its line: the state of what it shows. */
+  titleAfter?: ReactNode;
+  /** Buttons at the end of the header, before the ×: what the modal's
+   *  subject can do (pause, cancel). */
+  headerActions?: ReactNode;
+  /** The body has no padding of its own: it lays out its own columns or
+   *  bands edge to edge. */
+  isBodyFlush?: boolean;
+  /** The body is a column its content fills to the bottom: a panel that pins
+   *  its own footer (a list over its pages). */
+  isBodyFill?: boolean;
+  /** No footer band: the body itself holds the way forward (a list of
+   *  choices that each moves to the next step). */
+  hideFooter?: boolean;
   /** v3 dialog sizes. The v2 union also listed "2xl"/"3xl", which v3 has no
    *  recipe for — no call site passed either, so they are dropped rather than
    *  kept as props that silently render at the default size. */
-  size?: "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
+  size?: ModalSize;
+  /** A width between the sizes, for a workspace that wants more room than
+   *  "xl" and less than "cover" (an editor beside its preview). */
+  maxW?: string;
+  /** A fixed height: the body fills it and lays out its own scrolling. */
+  height?: string;
   borderRadius?: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   isPrimaryLoading?: boolean;
   isPrimaryDisabled?: boolean;
+  /** A glyph before the primary label (a "+" for a create action). */
+  primaryActionIcon?: ReactNode;
+  /** The primary button submits this form (`<form id>` in the body), so
+   *  Enter in a field submits too; `onPrimaryAction` is then optional. */
+  primaryActionFormId?: string;
+  /** A glyph before the cancel label (an "×"). */
+  cancelActionIcon?: ReactNode;
+  /** The card does not clip what hangs past it: a popover of the body (a
+   *  select's list) can overflow its bottom edge. */
+  allowOverflow?: boolean;
   /** Nothing closes it (X, overlay, Esc, cancel), because what is running must
    *  end here, such as a request that answers with a one-time secret. */
   isLocked?: boolean;
+  /** `false`: a click outside and Esc do nothing; only the X and the footer
+   *  buttons close it. For a step whose content cannot be shown again (a
+   *  one-time secret), so a stray click never loses it. */
+  isDismissible?: boolean;
   primaryColorScheme?: string;
   footerLeft?: ReactNode;
   /**
@@ -48,13 +104,27 @@ export function AppModal({
   isOpen,
   onClose,
   title,
+  description,
+  titleIcon,
+  titleAfter,
+  headerActions,
+  isBodyFlush = false,
+  isBodyFill = false,
+  hideFooter = false,
   size,
-  borderRadius = "lg",
+  maxW,
+  height,
+  borderRadius,
   primaryActionLabel,
   onPrimaryAction,
   isPrimaryLoading,
   isPrimaryDisabled,
+  primaryActionIcon,
+  primaryActionFormId,
+  cancelActionIcon,
+  allowOverflow = false,
   isLocked = false,
+  isDismissible = true,
   primaryColorScheme = "brand",
   footerLeft,
   onCancelAction,
@@ -64,6 +134,32 @@ export function AppModal({
   children,
 }: AppModalProps) {
   const { t } = useTranslation("common");
+  const titleLine = titleAfter ? (
+    <Flex align="center" gap="2.5" minW={0} wrap="wrap">
+      <DialogTitle>{title}</DialogTitle>
+      {titleAfter}
+    </Flex>
+  ) : (
+    <DialogTitle>{title}</DialogTitle>
+  );
+  const heading = description ? (
+    <Stack gap="0.5" minW={0} pe="8">
+      {titleLine}
+      <DialogDescription>{description}</DialogDescription>
+    </Stack>
+  ) : (
+    titleLine
+  );
+  const withIcon = titleIcon ? (
+    <Flex align="center" gap="2.5" minW={0}>
+      <Flex flexShrink={0} aria-hidden>
+        {titleIcon}
+      </Flex>
+      {heading}
+    </Flex>
+  ) : (
+    heading
+  );
 
   return (
     // `onOpenChange` fires for every dismissal route (X, overlay, Esc); routing
@@ -73,6 +169,8 @@ export function AppModal({
       onOpenChange={({ open }) => {
         if (!open && !isLocked) onClose();
       }}
+      closeOnInteractOutside={isDismissible}
+      closeOnEscape={isDismissible}
       size={size}
       scrollBehavior={scrollBehavior}
       placement="center"
@@ -80,44 +178,82 @@ export function AppModal({
       <DialogContent
         data-cy="app-modal"
         borderRadius={borderRadius}
+        maxW={maxW}
+        h={height}
+        minH={
+          height ? undefined : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
+        }
+        maxH={height ? undefined : size === "full" ? undefined : MAX_HEIGHT}
         mx={{ base: 3, md: 0 }}
+        overflow={allowOverflow ? "visible" : undefined}
       >
-        <DialogHeader>
-          <DialogTitle fontSize={{ base: "md", md: "lg" }}>{title}</DialogTitle>
+        <DialogHeader py={description ? "3" : undefined}>
+          {headerActions ? (
+            <Flex
+              align="center"
+              justify="space-between"
+              gap="3"
+              pe="10"
+              w="full"
+              wrap="wrap"
+            >
+              {withIcon}
+              <Flex align="center" gap="2" flexShrink={0}>
+                {headerActions}
+              </Flex>
+            </Flex>
+          ) : (
+            withIcon
+          )}
         </DialogHeader>
         <DialogCloseTrigger
           aria-label={t("actions.close")}
           disabled={isLocked}
         />
-        <DialogBody>{children}</DialogBody>
-        <DialogFooter
-          flexDirection={{ base: "column-reverse", sm: "row" }}
-          gap={2}
+        <DialogBody
+          p={isBodyFlush ? "0" : undefined}
+          flex="1"
+          minH="0"
+          display={isBodyFill ? "flex" : undefined}
+          flexDirection={isBodyFill ? "column" : undefined}
+          overflowY={allowOverflow ? undefined : "auto"}
         >
-          {footerLeft && <Flex mr="auto">{footerLeft}</Flex>}
-          <Button
-            data-cy="app-modal-cancel"
-            variant="ghost"
-            onClick={onCancelAction ?? onClose}
-            loading={isCancelLoading}
-            disabled={isLocked}
-            w={{ base: "full", sm: "auto" }}
+          {children}
+        </DialogBody>
+        {hideFooter ? null : (
+          <DialogFooter
+            flexDirection={{ base: "column-reverse", sm: "row" }}
+            gap={2}
           >
-            {cancelActionLabel ?? t("actions.cancel")}
-          </Button>
-          {primaryActionLabel && onPrimaryAction ? (
+            {footerLeft && <Flex mr="auto">{footerLeft}</Flex>}
             <Button
-              data-cy="app-modal-primary"
-              colorPalette={primaryColorScheme}
-              onClick={onPrimaryAction}
-              loading={isPrimaryLoading}
-              disabled={isPrimaryDisabled}
+              data-cy="app-modal-cancel"
+              variant="ghost"
+              onClick={onCancelAction ?? onClose}
+              loading={isCancelLoading}
+              disabled={isLocked}
               w={{ base: "full", sm: "auto" }}
             >
-              {primaryActionLabel}
+              {cancelActionIcon}
+              {cancelActionLabel ?? t("actions.cancel")}
             </Button>
-          ) : null}
-        </DialogFooter>
+            {primaryActionLabel && (onPrimaryAction || primaryActionFormId) ? (
+              <Button
+                data-cy="app-modal-primary"
+                colorPalette={primaryColorScheme}
+                type={primaryActionFormId ? "submit" : "button"}
+                form={primaryActionFormId}
+                onClick={onPrimaryAction}
+                loading={isPrimaryLoading}
+                disabled={isPrimaryDisabled}
+                w={{ base: "full", sm: "auto" }}
+              >
+                {primaryActionIcon}
+                {primaryActionLabel}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        )}
       </DialogContent>
     </DialogRoot>
   );

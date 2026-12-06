@@ -1,6 +1,7 @@
 import pino from "pino";
 import pinoHttp from "pino-http";
 import crypto from "node:crypto";
+import { DEVICE_WEBHOOK_HOOKS } from "@pingo/shared-types";
 import { pathOnly as safePath } from "./path-only";
 import { env } from "../config";
 
@@ -25,6 +26,9 @@ const SENSITIVE_HEADERS = [
   "x-csrf-token",
   "x-file-name",
   "x-hub-signature-256",
+  // MillionSend's webhook (Standard Webhooks, and its svix- twin).
+  "webhook-signature",
+  "svix-signature",
 ];
 
 // Body fields carrying secrets (auth/OAuth), identity (e-mail), or free-form
@@ -37,19 +41,16 @@ const SENSITIVE_BODY_FIELDS = [
   "token",
   "onReceiveSecret",
   "onWaitingSecret",
-  // The customer's URLs: they identify them and can carry a token.
-  "onConnect",
-  "onDisconnect",
-  "onReceive",
-  "onMessageStatus",
-  "onSend",
-  "onAlert",
-  "onWaiting",
+  // The customer's URLs, every hook of a device: they identify them and can
+  // carry a token.
+  ...DEVICE_WEBHOOK_HOOKS,
   "refreshToken",
   "credential",
   "access_token",
   "accessToken",
   "otp",
+  // What a login with Meta answers: it becomes a token.
+  "code",
   "message",
   "text",
   "notes",
@@ -76,7 +77,19 @@ const SENSITIVE_BODY_FIELDS = [
   "headerMedia",
   "media",
   "query",
+  "search",
   "allowedRecipients",
+  // E-mail marketing: the customer's MillionSend key, the sender's addresses,
+  // and a template (its HTML may be 512 KB of the customer's content).
+  "apiKey",
+  "fromEmail",
+  "replyTo",
+  "html",
+  "subject",
+  // The secret Pingo gives MillionSend to sign its webhook.
+  "signingSecret",
+  "signing_secret",
+  "webhookSecret",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;
@@ -115,6 +128,14 @@ export function pathOnly(url: string | undefined): string | undefined {
   return url === undefined ? undefined : safePath(url);
 }
 
+/**
+ * A raw body (the signed Meta webhooks) is bytes that no redact path reads: it
+ * carries phones and message text, so only its size is logged.
+ */
+export function loggableBody(body: unknown): unknown {
+  return Buffer.isBuffer(body) ? { bytes: body.length } : body;
+}
+
 export const httpLogger = pinoHttp({
   logger,
   genReqId: (req) =>
@@ -138,7 +159,7 @@ export const httpLogger = pinoHttp({
           params: expressReq["params"],
           // headers/body are redacted via the `request.*` paths above.
           headers: req.headers,
-          body: expressReq["body"],
+          body: loggableBody(expressReq["body"]),
           remoteAddress: req.socket?.remoteAddress,
         },
       };

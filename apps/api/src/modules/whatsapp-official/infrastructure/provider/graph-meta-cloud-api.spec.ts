@@ -197,6 +197,69 @@ describe("GraphMetaCloudApi", () => {
       });
     });
 
+    it("a list and a reaction, with the bodies Meta documents", async () => {
+      const list: OfficialOutgoing = {
+        type: "interactive",
+        interactive: {
+          type: "list",
+          header: { type: "text", text: "Agenda" },
+          body: { text: "Qual serviço?" },
+          footer: { text: "Pingo" },
+          action: {
+            button: "Ver serviços",
+            sections: [
+              {
+                title: "Cabelo",
+                rows: [{ id: "cut", title: "Corte", description: "40 min" }],
+              },
+            ],
+          },
+        },
+      };
+      const reaction: OfficialOutgoing = {
+        type: "reaction",
+        reaction: { message_id: "wamid.in", emoji: "👍" },
+      };
+      for (const message of [list, reaction]) {
+        meta.answer(200, { messages: [{ id: "wamid.new" }] });
+        await sut.send(TOKEN, "200", { phone: "5511988887777" }, message, "m");
+      }
+      expect(
+        meta.received.map(({ body }) => JSON.parse(body.toString()) as object),
+      ).toEqual([
+        {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: "5511988887777",
+          biz_opaque_callback_data: "m",
+          type: "interactive",
+          interactive: {
+            type: "list",
+            header: { type: "text", text: "Agenda" },
+            body: { text: "Qual serviço?" },
+            footer: { text: "Pingo" },
+            action: {
+              button: "Ver serviços",
+              sections: [
+                {
+                  title: "Cabelo",
+                  rows: [{ id: "cut", title: "Corte", description: "40 min" }],
+                },
+              ],
+            },
+          },
+        },
+        {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: "5511988887777",
+          biz_opaque_callback_data: "m",
+          type: "reaction",
+          reaction: { message_id: "wamid.in", emoji: "👍" },
+        },
+      ]);
+    });
+
     it("to a BSUID, in another field", async () => {
       meta.answer(200, { messages: [{ id: "wamid.new" }] });
       await expect(
@@ -403,6 +466,36 @@ describe("GraphMetaCloudApi", () => {
     });
 
     it.each([
+      [
+        "the end of its access to data, when the token itself never ends",
+        { expires_at: 0, data_access_expires_at: 1_800_000_000 },
+        1_800_000_000,
+      ],
+      [
+        "the end of its access to data, when that comes first",
+        { expires_at: 1_900_000_000, data_access_expires_at: 1_800_000_000 },
+        1_800_000_000,
+      ],
+      [
+        "its own end, when it comes before the one of the data",
+        { expires_at: 1_700_000_000, data_access_expires_at: 1_800_000_000 },
+        1_700_000_000,
+      ],
+    ])("the token expires at %s", async (_name, ends, seconds) => {
+      meta.answer(200, { data: { is_valid: true, ...ends } });
+      expect((await sut.inspectToken(TOKEN)).expiresAt).toEqual(
+        new Date(seconds * 1000),
+      );
+    });
+
+    it("a token with neither end never expires", async () => {
+      meta.answer(200, {
+        data: { is_valid: true, expires_at: 0, data_access_expires_at: 0 },
+      });
+      expect((await sut.inspectToken(TOKEN)).expiresAt).toBeNull();
+    });
+
+    it.each([
       ["of a token that does not work", { error: { code: 190 } }],
       ["that says little", { expires_at: 0 }],
     ])("reads an answer %s", async (_name, data) => {
@@ -414,6 +507,58 @@ describe("GraphMetaCloudApi", () => {
         scopes: [],
         targets: {},
       });
+    });
+  });
+
+  describe("the login's token", () => {
+    it("exchanges the login's code for the system user's token, as the app", async () => {
+      meta.answer(200, { access_token: "system-token", token_type: "bearer" });
+      await expect(sut.exchangeLogin("the-code")).resolves.toBe("system-token");
+
+      const { path, query } = meta.received[0]!;
+      expect(path).toBe("/v27.0/oauth/access_token");
+      expect(query.get("code")).toBe("the-code");
+      expect(query.get("client_id")).toBe("1234567890");
+      expect(query.get("grant_type")).toBeNull();
+      expect(query.get("fb_exchange_token")).toBeNull();
+    });
+
+    it("extends a token that expires with Meta's exchange", async () => {
+      meta.answer(200, { access_token: "later-token" });
+      await expect(sut.extendToken(TOKEN)).resolves.toBe("later-token");
+
+      const { query } = meta.received[0]!;
+      expect(query.get("grant_type")).toBe("fb_exchange_token");
+      expect(query.get("fb_exchange_token")).toBe(TOKEN);
+      expect(query.get("code")).toBeNull();
+    });
+
+    it("says when Meta refuses the code", async () => {
+      meta.answer(400, { error: { code: 100 } });
+      await expect(sut.exchangeLogin("used-code")).rejects.toBeInstanceOf(
+        MetaApiError,
+      );
+    });
+  });
+
+  describe("listGrantedAccounts", () => {
+    it("reads the accounts given to the system user, once each", async () => {
+      meta.answer(200, { data: [{ id: "100" }, { id: 100 }, { id: "101" }] });
+
+      await expect(sut.listGrantedAccounts(TOKEN)).resolves.toEqual([
+        "100",
+        "101",
+      ]);
+      expect(meta.received.map(({ path }) => path)).toEqual([
+        "/v27.0/me/assigned_whatsapp_business_accounts",
+      ]);
+    });
+
+    it("fails when Meta refuses", async () => {
+      meta.answer(400, { error: { code: 190 } });
+      await expect(sut.listGrantedAccounts(TOKEN)).rejects.toBeInstanceOf(
+        MetaApiError,
+      );
     });
   });
 
@@ -621,6 +766,54 @@ describe("GraphMetaCloudApi", () => {
         await failure(upload(Readable.from([Buffer.from("x")]), 1)),
       ).toMatchObject({ reason: "media_upload_failed" });
       expect(timeout).toHaveBeenCalledExactlyOnceWith(180_000);
+    });
+  });
+
+  describe("the number's own profile", () => {
+    it("reads the about and the picture of its WhatsApp profile", async () => {
+      meta.answer(200, {
+        data: [
+          {
+            about: "Doces",
+            profile_picture_url: "https://pps.whatsapp.net/v/p.jpg",
+            messaging_product: "whatsapp",
+          },
+        ],
+      });
+      await expect(sut.getBusinessProfile(TOKEN, "200")).resolves.toEqual({
+        about: "Doces",
+        pictureUrl: "https://pps.whatsapp.net/v/p.jpg",
+      });
+      expect(meta.received[0]!.path).toBe(
+        "/v27.0/200/whatsapp_business_profile",
+      );
+      expect(meta.received[0]!.query.get("fields")).toBe(
+        "about,profile_picture_url",
+      );
+
+      meta.answer(200, { data: [] });
+      await expect(sut.getBusinessProfile(TOKEN, "200")).resolves.toEqual({
+        about: null,
+        pictureUrl: null,
+      });
+    });
+
+    it("downloads the picture only from Meta, without the token", async () => {
+      const url = "https://pps.whatsapp.net/v/p.jpg";
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(
+          new Response("jpeg", { headers: { "content-type": "image/jpeg" } }),
+        );
+      const { body, mimeType } = await sut.downloadPicture(url);
+      expect(mimeType).toBe("image/jpeg");
+      expect((await buffer(body)).toString()).toBe("jpeg");
+      expect(fetch.mock.calls[0]![1]).not.toHaveProperty("headers");
+      fetch.mockRestore();
+
+      expect(
+        await failure(sut.downloadPicture("https://evil.test/p.jpg")),
+      ).toBeInstanceOf(MetaUnreachableError);
     });
   });
 

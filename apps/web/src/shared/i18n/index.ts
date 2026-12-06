@@ -8,10 +8,12 @@ import authPtBR from "./locales/pt-BR/auth.json";
 import settingsPtBR from "./locales/pt-BR/settings.json";
 import devicesPtBR from "./locales/pt-BR/devices.json";
 import conversationsPtBR from "./locales/pt-BR/conversations.json";
-import approvalsPtBR from "./locales/pt-BR/approvals.json";
 import sandboxPtBR from "./locales/pt-BR/sandbox.json";
 import officialPtBR from "./locales/pt-BR/official.json";
 import templatesPtBR from "./locales/pt-BR/templates.json";
+import instagramPtBR from "./locales/pt-BR/instagram.json";
+import contactsPtBR from "./locales/pt-BR/contacts.json";
+import emailMarketingPtBR from "./locales/pt-BR/emailMarketing.json";
 
 const NAMESPACES = [
   "common",
@@ -19,10 +21,12 @@ const NAMESPACES = [
   "settings",
   "devices",
   "conversations",
-  "approvals",
   "sandbox",
   "official",
   "templates",
+  "instagram",
+  "contacts",
+  "emailMarketing",
 ] as const;
 
 i18n
@@ -39,10 +43,12 @@ i18n
         settings: settingsPtBR,
         devices: devicesPtBR,
         conversations: conversationsPtBR,
-        approvals: approvalsPtBR,
         sandbox: sandboxPtBR,
         official: officialPtBR,
         templates: templatesPtBR,
+        instagram: instagramPtBR,
+        contacts: contactsPtBR,
+        emailMarketing: emailMarketingPtBR,
       },
     },
     fallbackLng: "pt-BR",

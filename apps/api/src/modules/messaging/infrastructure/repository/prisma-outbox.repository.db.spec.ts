@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat, withPerson } from "@test/chats";
 import type { EnqueueData } from "@modules/messaging/domain/repository/outbox-repository.interface";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import { PrismaOutboxRepository } from "./prisma-outbox.repository";
@@ -18,7 +19,7 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     toJid: "ana@lid",
     type: "text",
     content: { text: "oi" },
-    status: "PENDING",
+    stored: { type: "text", content: { text: "oi" } },
     expiresAt: inAnHour,
     firstContact: null,
     ...overrides,
@@ -30,42 +31,142 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
         firstContact: { limit: 2, since: new Date(Date.now() - 86_400_000) },
       }),
     );
-  const events = () =>
-    prisma.device_event.findMany({
-      where: { device_id: device.deviceId },
-      orderBy: { seq: "asc" },
-    });
 
   beforeEach(async () => {
     device = await seedDevice();
   });
   afterEach(() => device.remove());
 
-  it("keeps the content in clear, and reads null from what is not JSON", async () => {
-    const key = randomUUID();
-    await sut.enqueue(
-      data({ idempotencyKey: key, content: { text: "a\u0000b" } }),
-    );
-    const where = {
-      device_id_idempotency_key: {
-        device_id: device.deviceId,
-        idempotency_key: key,
-      },
-    };
-    const readText = async () => {
-      const message = await sut.findByIdempotencyKey(device.deviceId, key);
-      return message!.toReview({ jid: "ana@lid", name: null, phone: null })
-        .text;
-    };
-    const row = await prisma.outbox_message.findUniqueOrThrow({ where });
-    expect(row.content).toBe('{"text":"a\\u0000b"}');
-    expect(await readText()).toBe("a\u0000b");
+  const created = async (overrides: Partial<EnqueueData> = {}) => {
+    const result = await sut.enqueue(data(overrides));
+    if (result.kind !== "created") throw new Error("not enqueued");
+    return result.message;
+  };
+  const rowOf = (id: string) =>
+    prisma.message.findUniqueOrThrow({ where: { id } });
+  const chatOf = (jid: string) =>
+    prisma.chat.findFirst({ where: { device_id: device.deviceId, jid } });
 
-    await prisma.outbox_message.update({
-      where,
-      data: { content: "v1.not-converted" },
+  it("saves the send as a PENDING message of its chat, with what it carries", async () => {
+    const key = randomUUID();
+    const before = Date.now();
+    const message = await created({
+      idempotencyKey: key,
+      content: { text: "a\u0000b" },
+      stored: { type: "text", content: { text: "a\u0000b" } },
     });
-    expect(await readText()).toBeNull();
+    const row = await rowOf(message.id);
+    const chat = await chatOf("ana@lid");
+    expect(row).toMatchObject({
+      account_id: device.accountId,
+      device_id: device.deviceId,
+      chat_id: chat?.id,
+      type: "OUTBOUND",
+      status: "PENDING",
+      content_type: "text",
+      content: '{"text":"a\\u0000b"}',
+      outgoing: '{"type":"text","text":"a\\u0000b"}',
+      raw: null,
+      wa_message_id: null,
+      idempotency_key: key,
+      request_hash: "hash",
+      attempts: 0,
+      is_first_contact: false,
+      has_media: false,
+      media_status: null,
+      media_key: null,
+      expires_at: inAnHour,
+    });
+    expect(row.send_after!.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(message).toMatchObject({
+      chatId: chat?.id,
+      toJid: "ana@lid",
+      type: "text",
+      status: "PENDING",
+    });
+  });
+
+  it("still reads a row whose content is not JSON, or is gone", async () => {
+    const key = randomUUID();
+    const { id } = await created({ idempotencyKey: key });
+    await prisma.message.update({
+      where: { id },
+      data: { outgoing: "v1.not-converted" },
+    });
+    const found = await sut.findByIdempotencyKey(device.deviceId, key);
+    expect(found?.id).toBe(id);
+    expect(found?.content).toBeNull();
+    await prisma.message.update({ where: { id }, data: { outgoing: null } });
+    expect(
+      (await sut.findByIdempotencyKey(device.deviceId, key))?.content,
+    ).toBeNull();
+  });
+
+  it("marks a first contact, and the quote and the upload of a send", async () => {
+    const quoted = await created();
+    const file = {
+      key: `media/${device.accountId}/${device.deviceId}/${randomUUID()}`,
+      mimeType: "image/jpeg",
+      sizeBytes: 3,
+    };
+    const { id } = await created({
+      type: "image",
+      content: { media: "https://files.test/a.jpg" } as never,
+      stored: { type: "image", content: { media: {} } },
+      replyToMessageId: quoted.id,
+      media: file,
+      firstContact: { limit: 5, since: new Date(Date.now() - 86_400_000) },
+    });
+    // The copy of the upload is the message's file from the start: nothing
+    // is left for the media job.
+    expect(await rowOf(id)).toMatchObject({
+      is_first_contact: true,
+      reply_to_message_id: quoted.id,
+      has_media: true,
+      content_type: "image",
+      media_status: "STORED",
+      media_key: file.key,
+      media_mime_type: "image/jpeg",
+      media_size: 3,
+    });
+    expect(await rowOf(quoted.id)).toMatchObject({
+      has_media: false,
+      media_status: null,
+      media_key: null,
+    });
+  });
+
+  it("a file sent from a URL has no file yet: the connector says it when it leaves", async () => {
+    const { id } = await created({
+      type: "image",
+      content: { media: "https://files.test/a.jpg" } as never,
+      stored: { type: "image", content: { media: {} } },
+    });
+    expect(await rowOf(id)).toMatchObject({
+      has_media: false,
+      media_status: null,
+      media_key: null,
+    });
+    expect(
+      (await sut.findQueued(device.accountId, device.deviceId, id))?.media,
+    ).toBeNull();
+  });
+
+  it("finds the file of a send, for the one that sends it again", async () => {
+    const file = {
+      key: `media/${device.accountId}/${device.deviceId}/${randomUUID()}`,
+      mimeType: "application/pdf",
+      sizeBytes: 9,
+    };
+    const { id } = await created({
+      type: "document",
+      content: { media: "https://files.test/a.pdf" } as never,
+      stored: { type: "document", content: { media: {} } },
+      media: file,
+    });
+    expect(
+      (await sut.findQueued(device.accountId, device.deviceId, id))?.media,
+    ).toEqual(file);
   });
 
   it("simultaneous first contacts never pass the limit", async () => {
@@ -82,18 +183,28 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
   it("counts people of the last day, and not what never left", async () => {
     await contact("old@lid");
     await contact("failed@lid");
-    await prisma.outbox_message.updateMany({
-      where: { to_jid: "old@lid", device_id: device.deviceId },
+    await prisma.message.updateMany({
+      where: { chat: { jid: "old@lid" }, device_id: device.deviceId },
       data: { created_at: new Date(Date.now() - 2 * 86_400_000) },
     });
-    await prisma.outbox_message.updateMany({
-      where: { to_jid: "failed@lid", device_id: device.deviceId },
+    await prisma.message.updateMany({
+      where: { chat: { jid: "failed@lid" }, device_id: device.deviceId },
       data: { status: "FAILED" },
     });
     expect((await contact("1@lid")).kind).toBe("created");
     expect((await contact("1@lid")).kind).toBe("created"); // the same person
     expect((await contact("2@lid")).kind).toBe("created");
     expect((await contact("3@lid")).kind).toBe("first-contact-limit");
+  });
+
+  it("counts a first contact that failed after WhatsApp saw it", async () => {
+    await contact("a@lid");
+    await contact("b@lid");
+    await prisma.message.updateMany({
+      where: { chat: { jid: "a@lid" }, device_id: device.deviceId },
+      data: { status: "FAILED", wa_message_id: "3EB0A" },
+    });
+    expect((await contact("c@lid")).kind).toBe("first-contact-limit");
   });
 
   it("the same key, at the same time, creates one message", async () => {
@@ -105,13 +216,16 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     expect(
       new Set(results.map((r) => ("message" in r ? r.message.id : ""))).size,
     ).toBe(1);
+    expect(
+      await prisma.message.count({ where: { device_id: device.deviceId } }),
+    ).toBe(1);
   });
 
   it("saves which user sent it from the dashboard", async () => {
     const sent = async (overrides: Partial<EnqueueData>) => {
-      const result = await sut.enqueue(data(overrides));
-      return prisma.outbox_message.findUniqueOrThrow({
-        where: { id: "message" in result ? result.message.id : "" },
+      const { id } = await created(overrides);
+      return prisma.message.findUniqueOrThrow({
+        where: { id },
         select: { source: true, sent_by_user_id: true },
       });
     };
@@ -121,93 +235,392 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     expect(await sent({})).toEqual({ source: "mcp", sent_by_user_id: null });
   });
 
-  it("of two simultaneous decisions one wins, and only it makes an event", async () => {
-    const held = await sut.enqueue(data({ status: "HELD" }));
-    const id = "message" in held ? held.message.id : "";
-    const decide = (status: "PENDING" | "FAILED") =>
-      sut.transition(device.accountId, id, ["HELD"], {
-        status,
-        failureReason: status === "FAILED" ? "rejected" : null,
+  describe("finding a send", () => {
+    it("by its id, only in its account", async () => {
+      const { id } = await created();
+      expect((await sut.findById(device.accountId, id))?.id).toBe(id);
+      expect(await sut.findById(randomUUID(), id)).toBeNull();
+    });
+
+    it("never a message that nobody queued, or that came", async () => {
+      const { chatId } = await created();
+      const row = (type: "OUTBOUND" | "INBOUND") =>
+        prisma.message.create({
+          data: {
+            account_id: device.accountId,
+            device_id: device.deviceId,
+            chat_id: chatId,
+            type,
+            content_type: "text",
+            content: "{}",
+            wa_message_id: randomUUID(),
+            ...(type === "OUTBOUND" && {
+              source: "phone" as const,
+              status: "SERVER_ACK" as const,
+            }),
+            occurred_at: new Date(),
+          },
+        });
+      for (const type of ["OUTBOUND", "INBOUND"] as const) {
+        const { id } = await row(type);
+        expect(await sut.findById(device.accountId, id)).toBeNull();
+        expect(
+          await sut.findQueued(device.accountId, device.deviceId, id),
+        ).toBeNull();
+      }
+    });
+
+    it("with what it carried, to send it again", async () => {
+      const quoted = await created();
+      const { id } = await created({
+        content: { text: "oi", quotedMessageId: quoted.id } as never,
+        stored: { type: "text", content: { text: "oi" } },
+        replyToMessageId: quoted.id,
+      });
+      const found = await sut.findQueued(device.accountId, device.deviceId, id);
+      expect(found).toMatchObject({
+        stored: { type: "text", content: { text: "oi" } },
+        replyToMessageId: quoted.id,
+        media: null,
+      });
+      expect(found?.message).toMatchObject({
+        id,
+        toJid: "ana@lid",
+        type: "text",
+        content: { text: "oi", quotedMessageId: quoted.id },
+      });
+      expect(
+        await sut.findQueued(randomUUID(), device.deviceId, id),
+      ).toBeNull();
+      expect(
+        await sut.findQueued(device.accountId, randomUUID(), id),
+      ).toBeNull();
+    });
+  });
+
+  describe("the chat of a send (AC-5.4: the Sandbox's send is in the inbox)", () => {
+    it("is created when the send is queued, before the connector sends it", async () => {
+      await sut.enqueue(
+        data({
+          toJid: "5511988887777@s.whatsapp.net",
+          phone: "5511988887777",
+          source: "dashboard",
+        }),
+      );
+
+      const [chat] = await withPerson([
+        (await chatOf("5511988887777@s.whatsapp.net"))!,
+      ]);
+      expect(chat).toMatchObject({
+        account_id: device.accountId,
+        phone: "5511988887777",
+        is_group: false,
+        deleted_at: null,
+      });
+      expect(chat?.last_message_at).not.toBeNull();
+      // Its person is a contact, found by the phone.
+      const identity = await prisma.messaging_identity.findFirst({
+        where: { contact_id: chat!.contact_id! },
+      });
+      expect(identity).toMatchObject({
+        identifier_type: "PHONE",
+        external_id: "5511988887777",
+      });
+    });
+
+    // Deleting is final (the user's decision, Etapa 4b).
+    it("starts a new chat for the JID of a deleted one, which stays as it was", async () => {
+      const old = new Date("2026-01-01T00:00:00.000Z");
+      const chat = await addWhatsAppChat(device, "ana@lid", {
+        phone: "5511900000000",
+        last_message_at: old,
+        deleted_at: old,
       });
 
-    const won = await Promise.all([decide("FAILED"), decide("PENDING")]);
+      const message = await created();
 
-    expect(won.filter(Boolean)).toHaveLength(1);
-    const [event, ...others] = await events();
-    expect(others).toEqual([]);
-    expect(event).toMatchObject({
-      seq: 1,
-      type: "message.status",
-      payload: won[0]
-        ? { outboxId: id, status: "FAILED", reason: "rejected" }
-        : { outboxId: id, status: "PENDING" },
+      expect(message.chatId).not.toBe(chat.id);
+      const after = await prisma.chat.findUniqueOrThrow({
+        where: { id: chat.id },
+      });
+      expect(after).toMatchObject({
+        deleted_at: old,
+        last_message_at: old,
+        jid: null,
+      });
+      expect(await chatOf("ana@lid")).toMatchObject({
+        id: message.chatId,
+        deleted_at: null,
+      });
+    });
+
+    it("creates the chat of a group too: its message is a row from the send on", async () => {
+      const { chatId } = await created({ toJid: "1-2@g.us" });
+      expect(await chatOf("1-2@g.us")).toMatchObject({
+        id: chatId,
+        is_group: true,
+        contact_id: null,
+      });
+    });
+
+    it("shows the send as the last message of its chat", async () => {
+      const { chatId } = await created({
+        content: { text: "oi" },
+        stored: { type: "text", content: { text: "oi" } },
+      });
+      const chat = await prisma.chat.findUniqueOrThrow({
+        where: { id: chatId },
+      });
+      expect(chat.last_message).toMatchObject({ id: expect.any(String) });
+    });
+
+    it("refuses a device that is not a QR code one", async () => {
+      await expect(
+        sut.enqueue(data({ deviceId: randomUUID() })),
+      ).rejects.toMatchObject({ code: "CHAT_NOT_FOUND" });
     });
   });
 
-  it("concurrent decisions leave no gap in the event log", async () => {
-    const ids = await Promise.all(
-      Array.from({ length: 10 }, async (_, i) => {
-        const held = await sut.enqueue(
-          data({ status: "HELD", toJid: `${i}@lid` }),
+  describe("a reaction and a delete for everyone", () => {
+    const carrier = (type: "reaction" | "revoke", toJid: string) =>
+      data({
+        toJid,
+        type,
+        content:
+          type === "reaction"
+            ? { emoji: "👍", targetMessageId: "m" }
+            : ({ targetMessageId: "m" } as never),
+        stored: { type, content: {} },
+      });
+
+    it.each(["reaction", "revoke"] as const)(
+      "a %s needs its chat, and creates none",
+      async (type) => {
+        await expect(
+          sut.enqueue(carrier(type, "bia@lid")),
+        ).rejects.toMatchObject({ code: "CHAT_NOT_FOUND" });
+        expect(await chatOf("bia@lid")).toBeNull();
+      },
+    );
+
+    it.each([
+      ["👍", "👍"],
+      ["", ""],
+    ])(
+      "a reaction %j is a row that names its target, and says what it will show",
+      async (emoji, shown) => {
+        const target = await created();
+        await prisma.message.update({
+          where: { id: target.id },
+          data: { wa_message_id: "WA-1", status: "SERVER_ACK" },
+        });
+        const result = await sut.enqueue(
+          data({
+            type: "reaction",
+            content: { emoji, targetMessageId: target.id },
+            stored: { type: "reaction", content: {} },
+          }),
         );
-        return "message" in held ? held.message.id : "";
-      }),
-    );
-    await Promise.all(
-      ids.map((id) =>
-        sut.transition(device.accountId, id, ["HELD"], {
+        if (result.kind !== "created") throw new Error("not enqueued");
+        expect(await rowOf(result.message.id)).toMatchObject({
+          content_type: "reaction",
+          content: JSON.stringify({ reaction: { emoji: shown } }),
+          target_wa_message_id: "WA-1",
+          reply_to_message_id: target.id,
           status: "PENDING",
-          failureReason: null,
+          has_media: false,
+          media_status: null,
+        });
+      },
+    );
+
+    it("a reaction to a message of another device names no target", async () => {
+      const other = await seedDevice();
+      try {
+        const chat = await addWhatsAppChat(other, "ana@lid");
+        const theirs = await prisma.message.create({
+          data: {
+            account_id: other.accountId,
+            device_id: other.deviceId,
+            chat_id: chat.id,
+            type: "INBOUND",
+            content_type: "text",
+            content: "{}",
+            wa_message_id: "THEIRS",
+            occurred_at: new Date(),
+          },
+        });
+        await created();
+        const result = await sut.enqueue(
+          data({
+            type: "reaction",
+            content: { emoji: "👍", targetMessageId: theirs.id },
+            stored: { type: "reaction", content: {} },
+          }),
+        );
+        if (result.kind !== "created") throw new Error("not enqueued");
+        expect(await rowOf(result.message.id)).toMatchObject({
+          target_wa_message_id: null,
+          reply_to_message_id: null,
+        });
+      } finally {
+        await other.remove();
+      }
+    });
+
+    it.each(["reaction", "revoke"] as const)(
+      "a %s neither moves its chat nor is its preview",
+      async (type) => {
+        const old = new Date("2026-01-01T00:00:00.000Z");
+        const { chatId } = await created();
+        await prisma.chat.update({
+          where: { id: chatId },
+          data: { last_message_at: old },
+        });
+        const before = await prisma.chat.findUniqueOrThrow({
+          where: { id: chatId },
+        });
+
+        const result = await sut.enqueue(carrier(type, "ana@lid"));
+        if (result.kind !== "created") throw new Error("not enqueued");
+
+        expect(await rowOf(result.message.id)).toMatchObject({
+          chat_id: chatId,
+          content_type: type,
+          status: "PENDING",
+        });
+        expect(result.message.type).toBe(type);
+        const after = await prisma.chat.findUniqueOrThrow({
+          where: { id: chatId },
+        });
+        expect(after.last_message_at).toEqual(old);
+        expect(after.last_message).toEqual(before.last_message);
+        expect(before.last_message).not.toBeNull();
+      },
+    );
+
+    it.each(["reaction", "revoke"] as const)(
+      "a %s in a deleted chat finds no chat",
+      async (type) => {
+        const { chatId } = await created();
+        await prisma.chat.update({
+          where: { id: chatId },
+          data: { deleted_at: new Date() },
+        });
+        await expect(
+          sut.enqueue(carrier(type, "ana@lid")),
+        ).rejects.toMatchObject({ code: "CHAT_NOT_FOUND" });
+      },
+    );
+  });
+
+  describe("openChat (Nova conversa)", () => {
+    const NOW = new Date("2026-12-03T12:00:00.000Z");
+
+    it("creates the chat with no place in the inbox, and finds it again", async () => {
+      const id = await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "5511988887777@s.whatsapp.net",
+        phone: "5511988887777",
+      });
+      expect(id).not.toBeNull();
+      const chat = await prisma.chat.findUniqueOrThrow({ where: { id: id! } });
+      // Nothing was said: the inbox lists it at its first message.
+      expect(chat).toMatchObject({ last_message_at: null, deleted_at: null });
+
+      expect(
+        await sut.openChat({
+          deviceId: device.deviceId,
+          jid: "5511988887777@s.whatsapp.net",
+          phone: null,
         }),
-      ),
-    );
-    expect((await events()).map(({ seq }) => seq)).toEqual(
-      ids.map((_, i) => i + 1),
-    );
-  });
+      ).toBe(id);
+      expect(
+        (await prisma.chat.findUniqueOrThrow({ where: { id: id! } }))
+          .last_message_at,
+      ).toBeNull();
+    });
 
-  it("never decides for another account", async () => {
-    const held = await sut.enqueue(data({ status: "HELD" }));
-    const id = "message" in held ? held.message.id : "";
-    expect(
-      await sut.transition("another", id, ["HELD"], {
-        status: "PENDING",
-        failureReason: null,
-      }),
-    ).toBe(false);
-    expect(await events()).toEqual([]);
-  });
+    it("never moves a chat that has its place", async () => {
+      const chat = await addWhatsAppChat(device, "bia@lid", {
+        last_message_at: NOW,
+      });
+      await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "bia@lid",
+        phone: null,
+      });
+      expect(
+        (await prisma.chat.findUniqueOrThrow({ where: { id: chat.id } }))
+          .last_message_at,
+      ).toEqual(NOW);
+    });
 
-  it("many failures do not hide what waits for a decision", async () => {
-    await sut.enqueue(data({ status: "HELD" }));
-    for (let i = 0; i < 3; i++) await sut.enqueue(data());
-    await prisma.outbox_message.updateMany({
-      where: { device_id: device.deviceId, status: "PENDING" },
-      data: { status: "FAILED" },
-    });
-    const list = await sut.listForReview(device.accountId, 2);
-    expect(list.map(({ status }) => status)).toEqual([
-      "HELD",
-      "FAILED",
-      "FAILED",
-    ]);
-  });
+    it("starts a new chat, of a new contact, for a deleted person", async () => {
+      const id = await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "ana@lid",
+        phone: "5511988887777",
+      });
+      const chat = await prisma.chat.findUniqueOrThrow({ where: { id: id! } });
+      await prisma.chat.update({
+        where: { id: chat.id },
+        data: { deleted_at: NOW },
+      });
+      await prisma.contact.update({
+        where: { id: chat.contact_id! },
+        data: { deleted_at: NOW },
+      });
 
-  it("purges what is old and settled, never what is still in the queue", async () => {
-    await sut.enqueue(data());
-    const sent = await sut.enqueue(data({ toJid: "b@lid" }));
-    await prisma.outbox_message.update({
-      where: { id: "message" in sent ? sent.message.id : "" },
-      data: { status: "READ" },
+      const again = await sut.openChat({
+        deviceId: device.deviceId,
+        jid: "ana@lid",
+        phone: "5511988887777",
+      });
+
+      expect(again).not.toBe(chat.id);
+      const started = await prisma.chat.findUniqueOrThrow({
+        where: { id: again! },
+      });
+      expect(started.contact_id).not.toBe(chat.contact_id);
+      expect(
+        await prisma.chat.findUniqueOrThrow({ where: { id: chat.id } }),
+      ).toMatchObject({ deleted_at: NOW, contact_id: chat.contact_id });
+      expect(
+        await prisma.contact_merge.count({
+          where: {
+            kind: "HANDOVER",
+            from_contact_id: chat.contact_id!,
+            into_contact_id: started.contact_id!,
+          },
+        }),
+      ).toBe(1);
     });
-    await prisma.outbox_message.updateMany({
-      where: { device_id: device.deviceId },
-      data: { created_at: new Date("2020-01-01") },
+
+    it("is null for a device that is not a QR code one", async () => {
+      expect(
+        await sut.openChat({
+          deviceId: randomUUID(),
+          jid: "ana@lid",
+          phone: null,
+        }),
+      ).toBeNull();
     });
-    await sut.purge(new Date("2021-01-01"));
-    const left = await prisma.outbox_message.findMany({
-      where: { device_id: device.deviceId },
+
+    it("is null, and writes nothing, for a JID of no conversation", async () => {
+      for (const jid of ["status@broadcast", "120363@newsletter", "1@bot"]) {
+        expect(
+          await sut.openChat({ deviceId: device.deviceId, jid, phone: null }),
+        ).toBeNull();
+      }
+      expect(
+        await prisma.chat.count({
+          where: {
+            device_id: device.deviceId,
+            jid: { in: ["status@broadcast", "120363@newsletter", "1@bot"] },
+          },
+        }),
+      ).toBe(0);
     });
-    expect(left.map(({ status }) => status)).toEqual(["PENDING"]);
   });
 });

@@ -8,19 +8,21 @@
 | | Connector (Go, whatsmeow) | API (Node) |
 |---|---|---|
 | Owns | the sockets, the session keys, the sending and its pace | who may do what: REST, MCP, dashboard, webhooks |
-| Writes | device status and history, events, chats, messages, send results | accounts, tokens, device settings, new sends and reviews, webhook deliveries |
+| Writes | device status and history, events, chats (with who waits in them), messages, send results | accounts, tokens, device settings, new sends (a PENDING `message`), webhook deliveries; the row of a chat it sends to or starts (`openWhatsAppChat`), and its soft delete |
 | Deploy | rare, and only when asked | any time: it touches no socket |
 
-**Postgres is the contract.** The API asks for a send by inserting an `outbox_message`; the
-connector tells what happened by inserting rows. The internal HTTP API exists only for what needs
+**Postgres is the contract.** The API asks for a send by inserting a `message` that is `PENDING`,
+with what to send in `outgoing` (JSON: the `type` and the `OutgoingContent` fields, read by
+`outbox.Outgoing`); the connector claims it, sends it and writes on that same row what happened. The internal HTTP API exists only for what needs
 the live connection and an answer now (pair, pause, unlink, resolve a number, groups, read
 receipts, media). Something that must survive a restart goes in the database, not in a call.
 
 **Only unofficial devices exist for the connector.** The session is in `device_whatsapp`, which only
 a device of type `WHATSAPP` has, so every query about a device goes through it (`device` itself has
 only the `identifier`, the account and the name). An official device is the same as a missing one.
-Its sends are in a table of the API that the connector never uses. So the sweeps of `outbox_message`
-need no filter. The one exception is `convert-content`, which starts no session: it also converts
+Its sends are rows of the same `message` table, settled by the API in the request that made them:
+the claim joins `device_whatsapp`, and every sweep of the queue (`EndSend`, `RecoverInterrupted`,
+`ExpireStale`) is limited to the devices that are in it. The one exception is `convert-content`, which starts no session: it also converts
 what official devices had stored encrypted.
 
 - The tables belong to Prisma. The connector never creates or alters one: change `schema.prisma`,
@@ -29,10 +31,8 @@ what official devices had stored encrypted.
 - The API is deployed first (it applies the migrations), and the running connector must keep
   working on the new schema. So a change is additive; what the old connector uses is removed in a
   later version.
-- Once, for the official WhatsApp, the schema started again from an empty database. The connector and the API of that
-  version only work with each other ("Reset the database", in `infra/RUNBOOK.md`). The rule above applies again since then.
-- Removing the encryption of the messages was one more exception: one planned stop, with all the parts updated
-  together ("Remove the encryption of the messages", in `infra/RUNBOOK.md`). The additive rule applies again since then.
+- The rebuild was the exception: it starts from empty databases, and its connector and API only work with each other
+  ("D) The rebuild: start on empty databases", in `infra/RUNBOOK.md`). The additive rule applies again since then.
 - The internal API is additive too: an API can run next to an older connector.
 
 ## 2. Rules for the session (the reason this service exists)
@@ -54,7 +54,8 @@ what official devices had stored encrypted.
 5. **Pausing keeps the keys.** Only an unlink, or WhatsApp itself, erases them. A shutdown never
    logs out.
 6. **A backoff resets only after a stable period**, never just because it connected. The storm
-   breaker also survives a restart (it counts the connections in `device_connection_log`), so a
+   breaker also survives a restart (it reads the last 32 connections kept in
+   `device_whatsapp.recent_connections`), so a
    process that keeps restarting does not become a loop of logins. A manual connect clears it.
 7. **No connection without the database.** If something received cannot be saved, the session
    reconnects, so that WhatsApp sends it again, but only after the database answers.
@@ -71,23 +72,37 @@ what official devices had stored encrypted.
    (`db.IsPermanent`): it is logged and skipped, or it would reconnect forever.
 2. **The event `seq` has no gaps and follows the commit order.** `db.AppendEvent` is the LAST
    statement of a transaction: it locks the device's stream until the commit. The connector appends
-   what happens on WhatsApp. The API appends only the decisions about a message (approve, reject,
-   resend), through `core/database/append-device-event.ts`, which follows the same rules: change
+   what happens on WhatsApp. The API appends only its own events (the chats that wait, from
+   `replies`), through `core/database/append-device-event.ts`, which follows the same rules: change
    both together. Right after the event, it calls `pg_notify('device_events', <device id>)`:
    Postgres delivers it on the commit, so the API wakes up only for an event it can read. It only
    saves time: the table says what happened.
-3. **Sent: the id before the socket.** The row gets its `wa_message_id` when it is claimed, so a
-   late receipt can still settle it. `message.status` mirrors how far each message of ours got,
+3. **Sent: the queued row is the message, and it gets its id before the socket.** A send exists
+   in its chat since the API accepted it (`PENDING`, with a preview as `content` and no `raw`), so
+   one that waits or fails is seen too: `FAILED` keeps why in `error_reason`. It is claimed in the
+   order of its chat (`ClaimNext`: `SENDING`, with its `wa_message_id`, so a late receipt can still
+   settle it). When WhatsApp takes it, `fillOwn` writes on that row what was really sent (`content`,
+   `raw`, the sender, the time, the chat WhatsApp answered for). The answer of the send
+   (`CompleteSend`, by the row's id) and its echo (`SaveMessage`, by the WhatsApp id) both call it,
+   in either order: the first one fills the row, tells the chat (`trackChat`) and appends the one
+   `message.sent`; the second finds `raw` filled and changes nothing. An echo with no row to fill is
+   inserted only when the device has no message of ours with that id (typed on the phone:
+   `source = 'phone'`); no unique index says so, so the writers look first. A row that was deleted
+   for everyone, or that only carries a reaction or a revoke, is never filled.
+   `message.status` mirrors how far each message of ours got,
    the ones typed on the phone included, and it only moves forward. A receipt that arrives before a message typed on the phone is saved
    has nothing to update, so that message can stay at "sent". `delivered_at` and `read_at` are when
-   the person got it and read it, and are set once; READ also fills `delivered_at`. (If the receipt
+   the person got it and read it, and are set once; READ also fills `delivered_at`. Only a send of
+   Pingo's (`source` is not `phone`) gets the event `message.status`, whose `outboxId` is the id
+   of the message. (If the receipt
    came before the message was saved, they are when the receipt was applied.) A "played" receipt
    counts as READ. In a received message, `read_at` is when we marked it as read.
 4. **When in doubt, do not send again.** An error after the message may have left is `UNCERTAIN`:
-   only a receipt or a person moves it. Classify a new error in `internal/outbox/classify.go`, with
+   only a receipt moves it (or its echo, which fills it). Its reason is in its event only: the row
+   keeps an error just when it is `FAILED`. A row left `SENDING` by a process that died is
+   `UNCERTAIN` at the next boot (`RecoverInterrupted`), never sent again. Classify a new error in `internal/outbox/classify.go`, with
    a test. The fallback is always ambiguous.
-5. **An `UNCERTAIN` or `FAILED` message does not hold its chat**: the next ones go out. A message
-   that a person resends later may arrive after them.
+5. **An `UNCERTAIN` or `FAILED` message does not hold its chat**: the next ones go out.
 6. **The pace belongs here** (gap, per-minute ceiling, one send at a time per number). A delay set
    when a message is queued would release a burst after a reconnection.
 7. **Content is stored in clear, as JSON text.** `content` and `raw` are never `jsonb`: it refuses
@@ -99,21 +114,129 @@ what official devices had stored encrypted.
    counted in `chat.unread_count`**, for the list of chats. Only the trigger `message_sync_chat` (in
    the API's migrations) writes both, in the transaction that saves, updates, moves or deletes the
    message: never write them from Go or from the API. A new way to change `content_type`,
-   `occurred_at` or another column it reads goes in the trigger too.
-9. **A chat is its `id`.** `message.chat_id` and the events point to it; the JID is only how
+   `occurred_at` or another column it reads goes in the trigger too. That is the only trigger that
+   follows a message. Who waits (`chat.waiting_since`, `chat.answered_at`) and bringing back a
+   deleted chat are written by whoever inserts the message, right after it and only when the row is
+   new, or when a send of ours is filled (`fillOwn`): `db.trackChat` here (`SaveMessage`,
+   `CompleteSend`, `SaveHistory`), and
+   `core/database/chat-activity.ts` in the API, with the same statement: change both together.
+9. **A reaction is not a message of the chat, and it is a row of `message`.** `content_type` is
+   `reaction`, `content` is `{"reaction":{"emoji"}}` (empty for a removal), `wa_message_id` is the
+   reaction's own id (`e.Info.ID`), and `target_wa_message_id` is WhatsApp's id of the message it
+   reacts to, so it may come before that message (`reply_to_message_id` is set when it is stored).
+   Nothing is replaced or deleted: a redelivery is the same `(chat_id, wa_message_id)` and stores
+   nothing, and what a message shows is the newest row of each person (`occurred_at`, then
+   `created_at`, then `id`), so an older reaction that arrives late changes nothing and, on the same
+   second (WhatsApp counts in seconds), the last to arrive is the one shown. Who reacted is the
+   direction of the row for ours and, in a private chat, for theirs; in a group it is
+   `sender_jid`, the member's canonical JID (`wa.CanonicalChat`: the LID when known; a member first
+   seen by phone with no known LID counts as a second person once it is known). One that Pingo
+   sends counts only once WhatsApp took it (status not PENDING, SENDING, FAILED or UNCERTAIN):
+   `db.CompleteReaction` settles its row. It is saved like a received message (with its chat,
+   acknowledged after the commit), moves the chat up as a message did, but never becomes its
+   preview nor counts as unread: every read of `message` leaves these rows out. Only a change of
+   the emoji people see adds the event `message.reaction` (`tellReactionChange`: not a redelivery,
+   nor the removal of a reaction nobody saw). A chat that changes its JID or merges takes its
+   reactions along, as rows of `message`. `db.SaveReaction` / `shownReaction` and the API's
+   `saveMessageReaction` / `shownReaction` follow the same rules: change both together.
+10. **A chat is its `id`.** `message.chat_id` and the events point to it; the JID is only how
    WhatsApp finds it, unique per device. `account_id` comes from `device`, when the chat is saved. A
    device that is gone gives no row there (`db.ErrNotFound`), which is ignored and is not the same
    as a message that is already stored. A message is unique by `(chat_id, wa_message_id)`, and
    `reply_to_message_id` is looked up with that key when it is saved: null if that one is not stored.
-10. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
+   `message.created_at` is the clock when the row is inserted (`clock_timestamp()`, in `insertMessage`),
+   with the chat locked, never the start of the transaction: the API's `replies` compares it with when
+   a chat was announced or dismissed (`core/database/stored-at.ts` there: change both together).
+   The API also creates a chat (a group too: a queued send needs its `chat_id`), by the same key,
+   when it queues a send to it or a person starts it ("Nova conversa", `core/database/open-whatsapp-chat.ts`): the inbox shows it before the
+   connector sends; `upsertChat` completes the row. Deleting a chat or a contact is final
+   (`chat.deleted_at`, `contact.deleted_at`): the row stays with its messages and keys, and what
+   comes from WhatsApp for it (a message, one typed on the phone, a reaction, an edit or delete, the
+   history, the seed) is dropped before anything is written (`inboundDropped` → the SQL
+   `inbound_dropped`, logged at debug by ids). It blocks only while no live contact holds the
+   person: once one does (a user imported or created them again with the phone), the message is
+   kept, the deleted chats give their keys up, and the link hands the deleted contact's identities
+   to the live one (a HANDOVER). A conversation a user starts in the API reopens the person the same
+   way (`release_deleted_chats`: by the keys, the phone a LID chat knows, or the contact that holds
+   them). A delete that commits after the check is caught at the insert: the trigger
+   `message_live_chat` refuses a message for a deleted chat (SQLSTATE PD001), and the writer takes
+   that as a drop (`refusedDrop`). A send of Pingo's queued before the deletion is
+   still completed (`CompleteSend`). No merge touches a deleted chat (`mergePhoneChat`). A person chat gets its
+   contact in the transaction that writes its row (`linkChatContact` → the SQL
+   `link_whatsapp_chat(chat, phone, name)`, which reads the LID from a `@lid` JID and the phone from
+   the one WhatsApp gave or the phone JID: `contacts` in `backend-modules.md` §9); the deferred
+   trigger `chat_person_contact` refuses a commit that leaves a person chat without one. When that
+   shows another chat of the device to be the same person, the two become one and the one with the
+   LID stays (`kept_chat`): the writer goes on with the chat `linkChatContact` returns, and the
+   event names its JID. Every writer of a person chat takes the person's identity keys first
+   (`lockPerson` → the SQL `lock_whatsapp_person`, in `inboundDropped` and `upsertChat`), before it
+   locks any chat or contact row: the API's official writer shares the phone's key, and the same
+   order on both sides is what keeps them from deadlocking. A JID of no conversation (status,
+   broadcast list, newsletter, bot: `isConversation`, after the session's `wa.IsConversation`) is
+   dropped before any write, logged at debug by ids. `SeedChats` writes and links each person chat
+   in a transaction of its own (`seedChat`); one that fails is skipped and logged, the rest go on. The chat has no phone, BSUID, IGSID or username columns, and a person chat has no
+   name or photo (the CHECK `chat_group_only_chk`): `upsertChatRow` writes the name of a group
+   only. Who a person is (name, phone, photo) is the contact's (the guard
+   `internal/db/chat_identity_reads_test.go`); WhatsApp's photo notice re-checks the contact's
+   photo, or the group's (`RecheckAvatar`).
+11. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
     chat changes its JID and **keeps its id**. If the LID already has a chat, the messages move to
     it with their ids (one that both have is kept once), and only then the other chat is deleted:
     deleting it first would delete its messages. Both chats are locked before that, in the order of
-    their ids. Unsent rows of the queue follow.
-11. **Bad timing must not become a reconnection.** A failed save makes the session reconnect. The
+    their ids. The sends that wait are messages of the chat, so they follow it, and the claim reads
+    the JID of the chat they are in. The chat that stays takes the last answer of the two
+    and waits since the first message after it (`mergeChats` runs the SQL `merge_person_chats`, which
+    the contacts' merges also run: one statement for both), and keeps
+    what the API's `replies` had announced, reserved or dismissed in either. The photo is the
+    contact's, so nothing of it moves.
+12. **Bad timing must not become a reconnection.** A failed save makes the session reconnect. The
     trigger locks the chat after the message (when marking as read too), and the saves do the
     opposite. So `db.inTx` retries a deadlock, and also a chat whose new JID was taken meanwhile
-    (what runs inside it must be safe to repeat), and the API's purge never waits for a lock.
+    (what runs inside it must be safe to repeat). Whoever locks several chats takes them in the
+    order of their ids (`mergePhoneChat`, the API's `replies`). `SeedChats` writes the groups in one
+    transaction: it first locks the ones that exist in that order, and writes the new ones in the
+    order of their JIDs; each person chat goes in a transaction of its own, holding no other chat.
+
+13. **Only the author changes a message.** An edit or a delete for everyone (`wa.ChangeOf`) is
+    saved like a received message, with the event `message.updated` (its `messageType` is what
+    the message was). `session.changeTarget` decides what it may touch: our phone changes ours,
+    and in a group, as admin, deletes anybody's; anyone else changes only what they wrote, and
+    in a group only a message whose `sender_jid` is theirs (by LID or phone). Only a text or a
+    caption is edited. A delete keeps the row, without its content or its file. An edit replaces
+    the text in Go (never with `jsonb_set`: rule 7), and an older edit that arrives late changes
+    nothing. Accepted limits: a change of a message that is not stored (yet) is acknowledged and
+    lost; a delete by another group admin is not applied (it cannot be told from a forgery); an
+    edit does not rewrite `raw`.
+14. **What Pingo does not show still arrives.** Anything `wa.Extract` does not know is a message
+    of type `unsupported`, with the name of what it was (`poll`, `live_location`, `event`, …).
+15. **The photos are paced too.** `POST /v1/sessions/{id}/avatar` waits its turn, one every 3 s
+    per number, and fetches the file only from WhatsApp's own servers. When WhatsApp says a photo
+    changed (`events.Picture`), the chat's `avatar_checked_at` is cleared, and the device's next
+    `media-store` job in the API takes it first. The device's own profile (`GET /v1/sessions/{id}/me`:
+    number, push or business name, about) and photo (`GET /v1/sessions/{id}/me/avatar`, the same
+    pace) are read only when a user asks, by the API's `device-profile` job.
+16. **What the outbox sends:** a text, a file (image, video, audio, document; a sticker only as
+    WebP, a GIF only as MP4, by the bytes), a location, 1–10 contacts (the vCards are written
+    here), a reaction, and a delete for everyone. Only a text shows "typing…". A delete for
+    everyone is only of our own messages, not deleted yet, in the chat the row is addressed to.
+    It goes through the outbox, paced like any send, and is recorded as when our phone deletes
+    one (rule 13), with `message.updated`, in the transaction that completes the send. When it is
+    uncertain nothing is deleted here, as with an uncertain reaction. A reaction and a delete are
+    queued as a row of `message` too (`content_type` `reaction` or `revoke`), which only carries
+    the send: completing it moves that row to `SERVER_ACK`, with no `message.sent`, and nothing
+    lists it as a message.
+
+17. **The history is stored only when asked for.** A device created with `sync_history` pairs
+    asking the phone for the full history of the last 90 days (`session.fullSyncPayload`, this
+    client's copy of the props only), and a "sync now" asks for the older messages of a chat
+    (`POST /v1/sessions/{id}/history`, an ON_DEMAND answer). Then `onHistory` stores the messages
+    with the parsing of live ones (`rowOf`), through `db.SaveHistory`: a received one is already
+    read, no event is appended (no webhook), and the dashboard hears once per chat
+    (`pingo.history_import`). Otherwise the history only seeds the chats. The pairing import
+    keeps the phone's percent in `device_whatsapp.history_progress` and tells it live
+    (`history_sync.progress`, whose id is the device's); 100 closes it (`sync_history` off), as do
+    a cancel and a "sync now" from the API, and a closed one never reopens. The API drives a
+    "sync now" in memory.
 
 ## 4. Security
 

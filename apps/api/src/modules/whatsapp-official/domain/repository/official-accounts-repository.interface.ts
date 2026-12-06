@@ -25,6 +25,14 @@ export interface OfficialCredentials {
   token: string | null;
 }
 
+/** The token of a WABA that is close to its end. */
+/** A WABA of the account, and its devices. */
+export interface OfficialAccountSummary {
+  officialAccountId: string;
+  wabaId: string;
+  deviceIds: string[];
+}
+
 /** A device, found by what Meta calls it. */
 export interface OfficialTarget {
   accountId: string;
@@ -60,6 +68,8 @@ export interface IOfficialAccountsRepository {
   /** Deletes the device and, with its last one, the WABA. Returns whether the
    *  WABA is gone. */
   delete(accountId: string, deviceId: string): Promise<boolean>;
+  /** Every WABA of the account. */
+  listAccounts(accountId: string): Promise<OfficialAccountSummary[]>;
 
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   findCredentialsInternal(
@@ -82,6 +92,9 @@ export interface IOfficialAccountsRepository {
   ): Promise<void>;
   /** It works again: as it was before the problem. */
   recoverInternal(deviceId: string): Promise<void>;
+  /** The devices whose WABA's token ended by `now` and that are not yet
+   *  marked without access. One that never expires is never here. */
+  listExpiredTokenDevicesInternal(now: Date, limit: number): Promise<string[]>;
   /** The devices that use the same token. */
   listSiblingsInternal(deviceId: string): Promise<string[]>;
   /** Meta called about this number: the webhook works. */
@@ -91,14 +104,4 @@ export interface IOfficialAccountsRepository {
     health: MetaHealth,
     now: Date,
   ): Promise<void>;
-  /** The devices that were not checked since `before`. They then count as
-   *  checked. */
-  claimHealthChecksInternal(
-    before: Date,
-    now: Date,
-    limit: number,
-  ): Promise<string[]>;
-  /** Something changed at Meta: check the devices of this WABA now. */
-  requestHealthChecksInternal(wabaId: string): Promise<void>;
-  existsInternal(deviceId: string): Promise<boolean>;
 }

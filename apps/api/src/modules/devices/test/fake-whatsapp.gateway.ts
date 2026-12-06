@@ -2,9 +2,14 @@ import type { DeviceGroupDTO } from "@pingo/shared-types";
 import type {
   ConnectorHealth,
   DownloadedMedia,
+  HistoryRequest,
   IWhatsAppGateway,
+  OwnProfile,
+  ReadReceiptOf,
   ResolvedRecipient,
 } from "@modules/devices/domain/provider/whatsapp-gateway.interface";
+import { ConflictError } from "@shared/error";
+import { ErrorCodes } from "@shared/error/error-codes";
 
 /** A connector stand-in. Set `failure` to make every call throw it. */
 export class FakeWhatsAppGateway implements IWhatsAppGateway {
@@ -20,7 +25,8 @@ export class FakeWhatsAppGateway implements IWhatsAppGateway {
     mimeType: "image/png",
     fileName: null,
   };
-  unread = 0;
+  /** By JID. A JID that is not here has no photo. */
+  readonly avatars = new Map<string, DownloadedMedia>();
   /** `method:deviceId[:argument]`, in order. */
   readonly calls: string[] = [];
   /** Runs during a call, to play what the connector writes to the database. */
@@ -69,9 +75,43 @@ export class FakeWhatsAppGateway implements IWhatsAppGateway {
     return this.recipients.get(phone) ?? null;
   }
 
-  async markRead(deviceId: string, chatJid: string): Promise<number> {
-    this.record(`markRead:${deviceId}:${chatJid}`);
-    return this.unread;
+  async sendReadReceipts(
+    deviceId: string,
+    chatJid: string,
+    messages: ReadReceiptOf[],
+  ): Promise<void> {
+    this.record(
+      `sendReadReceipts:${deviceId}:${chatJid}:${messages.map((m) => m.waMessageId).join(",")}`,
+    );
+  }
+
+  async fetchAvatar(
+    deviceId: string,
+    jid: string,
+  ): Promise<DownloadedMedia | null> {
+    this.record(`fetchAvatar:${deviceId}:${jid}`);
+    return this.avatars.get(jid) ?? null;
+  }
+
+  /** What `fetchOwnProfile` answers; `null`: the session is offline. */
+  ownProfile: OwnProfile | null = null;
+  ownAvatar: DownloadedMedia | null = null;
+
+  async fetchOwnProfile(deviceId: string): Promise<OwnProfile> {
+    this.record(`fetchOwnProfile:${deviceId}`);
+    if (!this.ownProfile) {
+      throw new ConflictError(
+        "The device is offline",
+        undefined,
+        ErrorCodes.DEVICE_OFFLINE,
+      );
+    }
+    return this.ownProfile;
+  }
+
+  async fetchOwnAvatar(deviceId: string): Promise<DownloadedMedia | null> {
+    this.record(`fetchOwnAvatar:${deviceId}`);
+    return this.ownAvatar;
   }
 
   async downloadMedia(
@@ -80,6 +120,21 @@ export class FakeWhatsAppGateway implements IWhatsAppGateway {
   ): Promise<DownloadedMedia> {
     this.record(`downloadMedia:${deviceId}:${messageId}`);
     return this.media;
+  }
+
+  /** What each `requestHistory` of a chat answers, in turn; past the list it
+   *  repeats the last one, or answers `requested: false`. */
+  readonly history = new Map<string, HistoryRequest[]>();
+
+  async requestHistory(
+    deviceId: string,
+    chatJid: string,
+    count: number,
+  ): Promise<HistoryRequest> {
+    this.record(`requestHistory:${deviceId}:${chatJid}:${count}`);
+    const answers = this.history.get(chatJid) ?? [];
+    const answer = answers.length > 1 ? answers.shift() : answers[0];
+    return answer ?? { requested: false, oldestAt: null };
   }
 
   private record(call: string): void {

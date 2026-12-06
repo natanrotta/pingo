@@ -7,6 +7,7 @@ import { DI_TOKENS } from "@core/container/tokens";
 import { env } from "@core/config";
 import type {
   IMetaCloudApi,
+  MetaBusinessProfile,
   MetaDownload,
   MetaHealth,
   MetaPhoneNumber,
@@ -54,6 +55,7 @@ const id = z.union([z.string(), z.number()]).transform(String);
 const errorSchema = z.object({
   error: z.object({
     code: z.number().nullish(),
+    error_subcode: z.number().nullish(),
     message: z.string().nullish(),
     error_data: z.object({ details: z.string().nullish() }).nullish(),
   }),
@@ -64,12 +66,16 @@ const tokenSchema = z.object({
     is_valid: z.boolean().default(false),
     app_id: id.nullish(),
     expires_at: z.number().nullish(),
+    data_access_expires_at: z.number().nullish(),
     scopes: z.array(z.string()).default([]),
     granular_scopes: z
       .array(z.object({ scope: z.string(), target_ids: z.array(id).nullish() }))
       .default([]),
   }),
 });
+
+const idsSchema = z.object({ data: z.array(z.object({ id })) });
+const exchangeSchema = z.object({ access_token: z.string().min(1) });
 
 const phoneSchema = z.object({
   id,
@@ -168,10 +174,15 @@ export class GraphMetaCloudApi implements IMetaCloudApi {
       path: "debug_token",
       query: { input_token: token },
     });
+    // Meta says 0 for what never ends. A user's token that never ends still
+    // loses its access to data, which only a new login extends.
+    const ends = [data.expires_at, data.data_access_expires_at].filter(
+      (seconds): seconds is number => Boolean(seconds),
+    );
     return {
       isValid: data.is_valid,
       appId: data.app_id ?? null,
-      expiresAt: data.expires_at ? new Date(data.expires_at * 1000) : null,
+      expiresAt: ends.length > 0 ? new Date(Math.min(...ends) * 1000) : null,
       scopes: data.scopes,
       targets: Object.fromEntries(
         data.granular_scopes.flatMap(({ scope, target_ids }) =>
@@ -179,6 +190,42 @@ export class GraphMetaCloudApi implements IMetaCloudApi {
         ),
       ),
     };
+  }
+
+  async exchangeLogin(code: string): Promise<string> {
+    // The secret goes in the URL, as Meta wants it, which nothing here logs.
+    const appToken = `${env.META_APP_ID}|${env.META_APP_SECRET}`;
+    const { access_token } = await this.call(exchangeSchema, appToken, {
+      path: "oauth/access_token",
+      query: {
+        client_id: env.META_APP_ID ?? "",
+        client_secret: env.META_APP_SECRET ?? "",
+        code,
+      },
+    });
+    return access_token;
+  }
+
+  async extendToken(token: string): Promise<string> {
+    const appToken = `${env.META_APP_ID}|${env.META_APP_SECRET}`;
+    const { access_token } = await this.call(exchangeSchema, appToken, {
+      path: "oauth/access_token",
+      query: {
+        client_id: env.META_APP_ID ?? "",
+        client_secret: env.META_APP_SECRET ?? "",
+        grant_type: "fb_exchange_token",
+        fb_exchange_token: token,
+      },
+    });
+    return access_token;
+  }
+
+  async listGrantedAccounts(token: string): Promise<string[]> {
+    const { data } = await this.call(idsSchema, token, {
+      path: "me/assigned_whatsapp_business_accounts",
+      query: { fields: "id", limit: String(PAGE_SIZE) },
+    });
+    return [...new Set(data.map((account) => account.id))];
   }
 
   async listPhoneNumbers(
@@ -333,6 +380,52 @@ export class GraphMetaCloudApi implements IMetaCloudApi {
     return uploaded.id;
   }
 
+  async getBusinessProfile(
+    token: string,
+    phoneNumberId: string,
+  ): Promise<MetaBusinessProfile> {
+    const { data } = await this.call(
+      z.object({
+        data: z
+          .array(
+            z.object({
+              about: z.string().nullish(),
+              profile_picture_url: z.string().nullish(),
+            }),
+          )
+          .default([]),
+      }),
+      token,
+      {
+        path: `${phoneNumberId}/whatsapp_business_profile`,
+        query: { fields: "about,profile_picture_url" },
+      },
+    );
+    const [profile] = data;
+    return {
+      about: profile?.about || null,
+      pictureUrl: profile?.profile_picture_url || null,
+    };
+  }
+
+  async downloadPicture(url: string): Promise<MetaDownload> {
+    this.assertMediaUrl(url);
+    const response = await this.fetch(url, {}, MEDIA_TIMEOUT_MS);
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      if (response.status >= 500 || response.status === 429) {
+        throw new MetaUnreachableError(true);
+      }
+      // Expired: the URL lasts only a while.
+      throw new MetaApiError(null, `HTTP ${response.status}`);
+    }
+    return {
+      body: Readable.fromWeb(response.body as ReadableStream),
+      mimeType:
+        response.headers.get("content-type") ?? "application/octet-stream",
+    };
+  }
+
   async downloadMedia(
     token: string,
     phoneNumberId: string,
@@ -464,6 +557,7 @@ export class GraphMetaCloudApi implements IMetaCloudApi {
       const error = new MetaApiError(
         code,
         error_data?.details ?? message ?? null,
+        parsed.data.error.error_subcode ?? null,
       );
       // A failure of theirs that the catalog does not know is not a refusal.
       if (response.status >= 500 && error.reason === "unknown_error") {

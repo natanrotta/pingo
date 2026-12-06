@@ -18,15 +18,20 @@ export function readUpload(req: Request): {
   };
 }
 
+/** Control and format characters (NUL, a right-to-left override that shows
+ *  `fdp.exe` as `exe.pdf`) and path separators. */
+const UNSAFE_IN_NAME = /[\p{C}/\\]/gu;
+
 function readFileName(header: string | undefined): string {
+  let name: string;
   try {
-    // By character: half of an emoji cannot be encoded again.
-    return (
-      [...decodeURIComponent(header ?? "")].slice(0, 240).join("") || "file"
-    );
+    name = decodeURIComponent(header ?? "");
   } catch {
     throw new BadRequestError("The X-File-Name header must be URL-encoded");
   }
+  // By character: half of an emoji cannot be encoded again.
+  const clean = [...name.replace(UNSAFE_IN_NAME, "")].slice(0, 240).join("");
+  return clean.trim() || "file";
 }
 
 /**
@@ -36,12 +41,17 @@ function readFileName(header: string | undefined): string {
 export async function streamDownload(
   res: Response,
   { body, fileName }: { body: Readable; fileName: string | null },
+  /** A picture shown inside a page may stay this long in the browser. */
+  { maxAgeSeconds = 0 }: { maxAgeSeconds?: number } = {},
 ): Promise<void> {
   res.status(200).set({
     "Content-Type": "application/octet-stream",
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName ?? "media")}`,
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "private, no-store",
+    "Cache-Control":
+      maxAgeSeconds > 0
+        ? `private, max-age=${maxAgeSeconds}`
+        : "private, no-store",
   });
   try {
     await pipeline(body, res);

@@ -1,119 +1,100 @@
-import { randomUUID } from "node:crypto";
+import { personChat } from "@core/database/chat-contact";
 import type { Prisma } from "@generated/prisma/client";
 import type { OfficialTarget } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
 import type { OfficialIdentity } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
+import { NotFoundError } from "@shared/error";
+import { ErrorCodes } from "@shared/error/error-codes";
 
 type Tx = Prisma.TransactionClient;
-
-interface ChatRow {
-  id: string;
-  bsuid: string | null;
-  phone: string | null;
-  last_inbound_at: Date | null;
-}
 
 interface Hints {
   /** When the person was like this. */
   seenAt?: Date;
-  /** The id the person had before: that chat is theirs too. */
+  /** The id the person had before: that contact is theirs too. */
   previousBsuid?: string;
-  /** A chat that is known to be this person's, whatever it says. It must have no
-   *  BSUID, or the one of the identity. */
+  /** A chat that is known to be this person's (a send of ours): it is looked
+   *  at after the BSUID's chat. */
   knownChatId?: string;
+  /** What the person sends (`personChat`). */
+  inbound?: boolean;
 }
 
 /*
  * Every transaction that changes an official chat, its messages or its place in
- * the queue locks, in this order: the identities, the chats (by id), the rows of
- * the queue, the messages, and the event stream. Any other order can deadlock
+ * the queue locks, in this order: the identities (`person_chat`), the chats
+ * (by id), the messages, and the event stream. Any other order can deadlock
  * with these.
  */
 
 /**
- * The chat of a person, locked. It creates the chat, or completes it, or merges
- * two that turned out to be of one person: one known only by phone (we wrote
- * first), and one by BSUID (they wrote, without showing their phone).
+ * The live chat of a person, locked, with its contact (`personChat`): found
+ * through the contact of the BSUID (else of the previous one, else the chat a
+ * send knew, else of the phone), created when there is none. Two contacts the
+ * identifiers show to be one merge, and so do their chats (the one found
+ * stays): one known only by phone (we wrote first), and one by BSUID (they
+ * wrote, without showing their phone). A phone that shows up with another
+ * BSUID belongs to somebody else now: it moves to them
+ * (`resolve_chat_contact`).
  *
- * A phone that shows up with another BSUID belongs to somebody else now, so the
- * old chat keeps its messages and loses the phone.
+ * A late message brings back neither the name nor a phone that may belong to
+ * somebody else by now, nor joins the contact of a previous BSUID: it only
+ * tells a phone when the person had none.
+ * Only live chats: what a person sends to a deleted one is dropped before
+ * (`isInboundDropped`, and `inbound` catches a delete since).
  */
 export async function resolveChat(
   tx: Tx,
-  { accountId, deviceId }: OfficialTarget,
-  { bsuid, phone, username = null, name = null }: OfficialIdentity,
-  { seenAt, previousBsuid, knownChatId }: Hints = {},
+  { deviceId }: OfficialTarget,
+  identity: OfficialIdentity,
+  { seenAt, previousBsuid, knownChatId, inbound = false }: Hints = {},
 ): Promise<string> {
-  // Two messages of a new person at once must not create two chats.
-  await lockIdentities(tx, deviceId, [bsuid, previousBsuid, phone]);
-  const rows = await tx.$queryRaw<ChatRow[]>`
-    SELECT id, bsuid, phone, last_inbound_at FROM chat
-    WHERE device_id = ${deviceId}
-      AND type = 'WHATSAPP_OFFICIAL'
-      AND (bsuid IN (${bsuid}, ${previousBsuid ?? null})
-        OR phone = ${phone}
-        OR id = ${knownChatId ?? null})
-    ORDER BY id
-    FOR UPDATE`;
-
-  // A late message does not bring back an old name, or a phone that may belong
-  // to somebody else by now.
-  const current = rows.find((row) => bsuid !== null && row.bsuid === bsuid);
+  const { bsuid } = identity;
   const isLate =
-    seenAt && current?.last_inbound_at && current.last_inbound_at > seenAt;
-  if (isLate && current.phone !== null) return current.id;
-
-  const isSamePerson = (row: ChatRow): boolean =>
-    bsuid === null ||
-    row.bsuid === null ||
-    row.bsuid === bsuid ||
-    row.bsuid === previousBsuid;
-  const same = rows.filter(isSamePerson);
-  const owner =
-    same.find((row) => bsuid !== null && row.bsuid === bsuid) ??
-    // Found by the old id or by the phone: it knows more than a chat that only
-    // has the phone somebody typed.
-    same.find((row) => row.bsuid !== null) ??
-    same.find((row) => row.id === knownChatId) ??
-    same[0];
-
-  for (const row of rows) {
-    if (row === owner) continue;
-    if (owner && isSamePerson(row)) {
-      await mergeChat(tx, row.id, owner.id);
-    } else if (row.phone === phone) {
-      // It is identified by its BSUID, or it would be the same person.
-      await tx.chat.update({ where: { id: row.id }, data: { phone: null } });
-    }
-  }
-  if (owner) {
-    const isRenamed =
-      previousBsuid !== undefined && owner.bsuid === previousBsuid;
-    await tx.chat.update({
-      where: { id: owner.id },
-      data: {
-        ...(bsuid === null ? {} : { bsuid }),
-        // After a change of number, the old one is not theirs any more.
-        ...(phone !== null ? { phone } : isRenamed ? { phone: null } : {}),
-        ...(username === null ? {} : { username }),
-        ...(name === null ? {} : { name }),
-      },
-    });
-    return owner.id;
-  }
-  const { id } = await tx.chat.create({
-    data: {
-      id: randomUUID(),
-      account_id: accountId,
-      device_id: deviceId,
-      type: "WHATSAPP_OFFICIAL",
-      bsuid,
-      phone,
-      username,
-      name,
-    },
-    select: { id: true },
+    seenAt !== undefined &&
+    bsuid !== null &&
+    (await isLateFor(tx, deviceId, bsuid, seenAt));
+  const found = await personChat(tx, deviceId, {
+    bsuid,
+    ...(isLate
+      ? {}
+      : {
+          phone: identity.phone,
+          name: identity.name ?? null,
+          previousBsuid: previousBsuid ?? null,
+        }),
+    knownChatId: knownChatId ?? null,
+    inbound,
   });
-  return id;
+  if (!found) {
+    throw new NotFoundError(
+      "Chat not found",
+      undefined,
+      ErrorCodes.CHAT_NOT_FOUND,
+    );
+  }
+  return found.chatId;
+}
+
+/** Whether the person's chat heard from them after `seenAt`, and already
+ *  knows a phone of theirs. */
+async function isLateFor(
+  tx: Tx,
+  deviceId: string,
+  bsuid: string,
+  seenAt: Date,
+): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ late: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM device_whatsapp_official o
+      JOIN messaging_identity b ON b.scope = o.official_account_id
+        AND b.channel = 'WHATSAPP_CLOUD' AND b.identifier_type = 'BSUID'
+        AND b.external_id = ${bsuid}
+      JOIN chat c ON c.contact_id = b.contact_id AND c.device_id = o.device_id
+        AND c.deleted_at IS NULL AND c.last_inbound_at > ${seenAt}
+      JOIN messaging_identity p ON p.contact_id = b.contact_id
+        AND p.channel = 'WHATSAPP_CLOUD' AND p.identifier_type = 'PHONE'
+      WHERE o.device_id = ${deviceId}) AS late`;
+  return row?.late ?? false;
 }
 
 /** Locks the chat of a message and returns it. Null when the message is gone. */
@@ -140,6 +121,7 @@ export async function lockChatOf(
   return null;
 }
 
+/** Locks a live chat to send to; false when it is gone or deleted. */
 export async function lockChat(
   tx: Tx,
   deviceId: string,
@@ -148,7 +130,7 @@ export async function lockChat(
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM chat
     WHERE id = ${chatId} AND device_id = ${deviceId}
-      AND type = 'WHATSAPP_OFFICIAL'
+      AND type = 'WHATSAPP_OFFICIAL' AND deleted_at IS NULL
     FOR UPDATE`;
   return rows.length > 0;
 }
@@ -167,47 +149,4 @@ export async function closeWindow(
     WHERE id = ${chatId}
       AND close_window_at > ${askedAt}
       AND close_window_at - interval '24 hours' <= ${askedAt}`;
-}
-
-async function lockIdentities(
-  tx: Tx,
-  deviceId: string,
-  identities: (string | null | undefined)[],
-): Promise<void> {
-  const keys = identities
-    .flatMap((identity) =>
-      identity ? [`official-chat:${deviceId}:${identity}`] : [],
-    )
-    .sort();
-  for (const key of new Set(keys)) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-  }
-}
-
-/** Both are locked. */
-async function mergeChat(tx: Tx, from: string, into: string): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE whatsapp_official_outbox SET chat_id = ${into} WHERE chat_id = ${from}`;
-  // One that is in both stays in the old chat, and goes away with it.
-  await tx.$executeRaw`
-    UPDATE message m SET chat_id = ${into}
-    WHERE m.chat_id = ${from}
-      AND NOT EXISTS (
-        SELECT 1 FROM message o
-        WHERE o.chat_id = ${into} AND o.wa_message_id = m.wa_message_id)`;
-  // GREATEST ignores the nulls.
-  await tx.$executeRaw`
-    UPDATE chat c SET
-      name = COALESCE(c.name, old.name),
-      username = COALESCE(c.username, old.username),
-      last_message_at = GREATEST(c.last_message_at, old.last_message_at),
-      last_inbound_at = GREATEST(c.last_inbound_at, old.last_inbound_at),
-      close_window_at = GREATEST(c.close_window_at, old.close_window_at)
-    FROM chat old
-    WHERE c.id = ${into} AND old.id = ${from}`;
-  const [old] = await tx.$queryRaw<{ phone: string | null }[]>`
-    DELETE FROM chat WHERE id = ${from} RETURNING phone`;
-  // Only now is it free: two chats cannot have it at once.
-  await tx.$executeRaw`
-    UPDATE chat SET phone = COALESCE(phone, ${old?.phone ?? null}) WHERE id = ${into}`;
 }

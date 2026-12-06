@@ -1,6 +1,4 @@
-import { MESSAGE_STATUSES } from "@pingo/shared-types";
 import { makeOutboxMessage } from "@modules/messaging/test/outbox-message.factory";
-import { REJECTED_REASON } from "./outbox-message.entity";
 
 describe("OutboxMessage", () => {
   it("toJSON never carries the recipient or the content", () => {
@@ -20,31 +18,16 @@ describe("OutboxMessage", () => {
     });
   });
 
-  it("can be sent again only when it failed or is uncertain", () => {
-    const resendable = MESSAGE_STATUSES.filter(
-      (status) => makeOutboxMessage({ status }).canResend,
-    );
-    expect(resendable).toEqual(["UNCERTAIN", "FAILED"]);
-  });
-
-  it("what a person rejected cannot be sent again", () => {
-    expect(
-      makeOutboxMessage({ status: "FAILED", failureReason: REJECTED_REASON })
-        .canResend,
-    ).toBe(false);
-  });
-
-  it("toReview shows the text, the caption or the reaction", () => {
-    const recipient = { jid: "9@lid", phone: null, name: "Ana" };
-    const text = (content: object | null): string | null =>
-      makeOutboxMessage({ content }).toReview(recipient).text;
-
-    expect(text({ text: "oi" })).toBe("oi");
-    expect(text({ emoji: "👍" })).toBe("👍");
-    expect(text({ media: "https://e.com/a.png" })).toBeNull();
-    expect(text(null)).toBeNull();
-    expect(
-      makeOutboxMessage({ isFirstContact: true }).toReview(recipient),
-    ).toMatchObject({ recipient, isFirstContact: true, source: "mcp" });
+  it("says where it is and what it carries, for who sends it again", () => {
+    const message = makeOutboxMessage({
+      chatId: "chat-1",
+      type: "image",
+      content: { media: "https://e.com/a.png" },
+    });
+    expect(message.chatId).toBe("chat-1");
+    expect(message.type).toBe("image");
+    expect(message.content).toEqual({ media: "https://e.com/a.png" });
+    // Gone, or unreadable.
+    expect(makeOutboxMessage({ content: null }).content).toBeNull();
   });
 });

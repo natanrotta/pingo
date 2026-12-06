@@ -1,0 +1,36 @@
+{
+  "unknownUser": "Pessoa sem @",
+  "replies": "Respostas",
+  "repliesCount_one": "{{count}} resposta",
+  "repliesCount_other": "{{count}} respostas",
+  "replyKind": {
+    "PUBLIC": "Resposta pública",
+    "PRIVATE": "Resposta privada"
+  },
+  "replyPhase": {
+    "sending": "enviando",
+    "sent": "enviada",
+    "uncertain": "sem confirmação",
+    "failed": "não enviada"
+  },
+  "action": {
+    "replyPublic": "Responder em público",
+    "replyPrivate": "Responder no privado"
+  },
+  "counter": {
+    "bytes": "{{used}}/{{max}} bytes",
+    "characters": "{{used}}/{{max}} caracteres"
+  },
+  "tooLong": {
+    "bytes": "Use até {{max}} bytes. Emojis e acentos ocupam mais de um.",
+    "characters": "Use até {{max}} caracteres."
+  },
+  "replied": {
+    "PUBLIC": "Resposta publicada.",
+    "PRIVATE": "Resposta enviada no privado."
+  },
+  "replyHint": {
+    "PUBLIC": "Aparece como resposta embaixo do comentário, para todos.",
+    "PRIVATE": "Vai no Direct, só a pessoa vê. O Instagram permite uma resposta no privado por comentário."
+  }
+}

@@ -1,5 +1,5 @@
 import { inject, injectable } from "tsyringe";
-import type { DeviceStatus, DeviceWebhooks } from "@pingo/shared-types";
+import type { DeviceStatus, DeviceWebhookHook } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { Chat } from "@modules/conversations/domain/entity/chat.entity";
@@ -19,29 +19,27 @@ import type {
   IWebhookDeliveriesRepository,
   NewDelivery,
 } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
-import {
-  type DeliveryWork,
-  WEBHOOK_DELIVERY_QUEUE,
-} from "@modules/webhooks/domain/value-object/webhook-queues";
+import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
 import type { AppConfig } from "@shared/provider/app-config.interface";
-import type { IQueueProvider } from "@shared/provider/queue-provider.interface";
 
 const MAX_EVENTS = 100;
 /** Then the device goes to the end of the line. */
 const MAX_BATCHES = 10;
 const PREVIEW_LENGTH = 160;
 
-const HOOKS: Record<WebhookType, keyof DeviceWebhooks> = {
+const HOOKS: Record<WebhookType, DeviceWebhookHook> = {
   "device.connected": "onConnect",
   "device.disconnected": "onDisconnect",
   "device.logged_out": "onDisconnect",
   "device.stopped": "onDisconnect",
-  "device.alert": "onAlert",
   "message.received": "onReceive",
   "message.sent": "onSend",
+  "message.reaction": "onReceive",
   "message.status": "onMessageStatus",
   "chats.waiting": "onWaiting",
-  "device.official_status": "onAlert",
+  "message.updated": "onReceive",
+  "comment.received": "onComment",
+  "mention.received": "onMention",
 };
 
 type Content = {
@@ -57,7 +55,8 @@ interface Context {
 /**
  * Turns new events of a device into webhook deliveries, whatever its type. The
  * deliveries and the position in the log are saved together, so a crash neither
- * loses nor repeats an event, and two jobs of one device cannot both win.
+ * loses nor repeats an event, and two processes relaying one device cannot both
+ * win. The relay job asks for the jobs of the URLs that have new deliveries.
  */
 @injectable()
 export class RelayEventsUseCase {
@@ -70,10 +69,10 @@ export class RelayEventsUseCase {
     private readonly devicesRepository: IDevicesRepository,
     @inject(DI_TOKENS.ConversationsRepository)
     private readonly conversations: IConversationsRepository,
-    @inject(DI_TOKENS.QueueProvider)
-    private readonly queues: IQueueProvider,
     @inject(DI_TOKENS.AppConfig)
     private readonly config: AppConfig,
+    @inject(DI_TOKENS.WebhookQueue)
+    private readonly queue: IWebhookQueue,
   ) {}
 
   /** Whether there may be more. */
@@ -110,7 +109,7 @@ export class RelayEventsUseCase {
       if (content.type === "device.connected") {
         cancelDisconnectsBefore = event.seq;
       }
-      const hook = HOOKS[content.type];
+      const hook = hookOf(content);
       // No URL: webhooks are optional.
       if (!device.webhooks[hook] || !device.webhookSecret) continue;
       created.push({
@@ -125,32 +124,29 @@ export class RelayEventsUseCase {
         notBefore: this.notBefore(content.type),
       });
     }
-    await this.deliveries.fanOut({
+    const moved = await this.deliveries.fanOut({
       deviceId,
       fromSeq: relayedSeq,
       toSeq,
       deliveries: created,
       cancelDisconnectsBefore,
     });
-    await this.announce(deviceId, created);
+    // Each URL with new deliveries is asked for at its first one's time.
+    if (moved) await this.askDeliveries(deviceId, created);
     return toSeq < stream.lastSeq || events.length === MAX_EVENTS;
   }
 
-  /** Once per URL, when its first delivery can leave. */
-  private async announce(
+  private async askDeliveries(
     deviceId: string,
     created: NewDelivery[],
   ): Promise<void> {
-    const first = new Map<DeliveryWork["hook"], Date>();
+    const first = new Map<DeviceWebhookHook, Date>();
     for (const { hook, notBefore } of created) {
-      if (!first.has(hook)) first.set(hook, notBefore);
+      const at = first.get(hook);
+      if (!at || notBefore < at) first.set(hook, notBefore);
     }
-    for (const [hook, notBefore] of first) {
-      await this.queues.announce(
-        WEBHOOK_DELIVERY_QUEUE,
-        { deviceId, hook },
-        Math.max(notBefore.getTime() - Date.now(), 0),
-      );
+    for (const [hook, runAt] of first) {
+      await this.queue.deliver({ deviceId, hook }, runAt);
     }
   }
 
@@ -168,11 +164,18 @@ export class RelayEventsUseCase {
         chatIds.add(event.payload.chatId);
       } else if (event.type === "message.sent" && device.webhooks.onSend) {
         chatIds.add(event.payload.chatId);
+      } else if (event.type === "message.reaction") {
+        const hook = event.payload.fromMe ? "onSend" : "onReceive";
+        if (device.webhooks[hook]) chatIds.add(event.payload.chatId);
       }
     }
     const [chats, messages] = await Promise.all([
-      this.conversations.findChatsById(device.id, [...chatIds]),
-      this.conversations.findMessages(device.id, [...messageIds]),
+      this.conversations.findChatsById(device.accountId, device.id, [
+        ...chatIds,
+      ]),
+      this.conversations.findMessagesForRelay(device.accountId, device.id, [
+        ...messageIds,
+      ]),
     ]);
     return {
       chats: new Map(chats.map((chat) => [chat.id, chat])),
@@ -196,21 +199,43 @@ export class RelayEventsUseCase {
       case "session.status":
         return sessionContent(event.payload);
 
-      case "device.alert": {
-        const { kind, reason = null, until = null } = event.payload;
-        return { type: "device.alert", data: { kind, reason, until } };
-      }
+      // No webhook: they stay in the event log, read with `get_updates`.
+      case "device.alert":
+      case "official.status":
+        return null;
 
       case "chats.waiting":
         return { type: "chats.waiting", data: event.payload };
 
-      case "official.status": {
-        const { status, reason = null } = event.payload;
-        return { type: "device.official_status", data: { status, reason } };
+      case "message.updated": {
+        const { messageId, chatId, change } = event.payload;
+        return { type: "message.updated", data: { messageId, chatId, change } };
+      }
+
+      case "interaction.received": {
+        const { interactionId, kind, mediaId } = event.payload;
+        // Events saved before the comments entered the chats have no chat.
+        const chatId = event.payload.chatId ?? null;
+        const messageId = event.payload.messageId ?? null;
+        return kind === "MENTION"
+          ? {
+              type: "mention.received",
+              data: { interactionId, mediaId, chatId, messageId },
+            }
+          : {
+              type: "comment.received",
+              data: { interactionId, kind, mediaId, chatId, messageId },
+            };
       }
 
       case "message.status": {
-        const { outboxId, status, reason = null, error } = event.payload;
+        const {
+          outboxId,
+          status,
+          reason = null,
+          error,
+          messageType,
+        } = event.payload;
         return {
           type: "message.status",
           data: {
@@ -218,6 +243,7 @@ export class RelayEventsUseCase {
             status,
             reason,
             ...(error && { error }),
+            ...(messageType && { messageType }),
           },
         };
       }
@@ -235,6 +261,18 @@ export class RelayEventsUseCase {
             phone: chats.get(chatId)?.phone ?? null,
             messageType,
             origin,
+          },
+        };
+      }
+
+      case "message.reaction": {
+        const { outboxId = null, ...reaction } = event.payload;
+        return {
+          type: "message.reaction",
+          data: {
+            ...reaction,
+            phone: chats.get(reaction.chatId)?.phone ?? null,
+            outboxId,
           },
         };
       }
@@ -263,6 +301,12 @@ export class RelayEventsUseCase {
     return null;
   }
 }
+
+/** A reaction goes where the messages of its side go. */
+const hookOf = (content: Content): DeviceWebhookHook =>
+  content.type === "message.reaction" && content.data.fromMe
+    ? "onSend"
+    : HOOKS[content.type];
 
 const sessionContent = (payload: {
   status: DeviceStatus;

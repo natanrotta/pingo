@@ -8,6 +8,7 @@ import { Prisma } from "@generated/prisma/client";
 import type { MetaHealth } from "@modules/whatsapp-official/domain/provider/meta-cloud-api.interface";
 import type {
   IOfficialAccountsRepository,
+  OfficialAccountSummary,
   OfficialCredentials,
   OfficialTarget,
   RegisterOfficialDeviceData,
@@ -183,6 +184,31 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
     }
   }
 
+  async listAccounts(accountId: string): Promise<OfficialAccountSummary[]> {
+    try {
+      const rows = await prisma.whatsapp_official_account.findMany({
+        where: { account_id: accountId },
+        select: {
+          id: true,
+          waba_id: true,
+          devices: {
+            where: { account_id: accountId },
+            select: { device_id: true },
+            orderBy: { device: { created_at: "asc" } },
+          },
+        },
+        orderBy: { created_at: "asc" },
+      });
+      return rows.map((row) => ({
+        officialAccountId: row.id,
+        wabaId: row.waba_id,
+        deviceIds: row.devices.map(({ device_id }) => device_id),
+      }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async findByPhoneNumberInternal(
     phoneNumberId: string,
   ): Promise<OfficialTarget | null> {
@@ -268,6 +294,26 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
     }
   }
 
+  async listExpiredTokenDevicesInternal(
+    now: Date,
+    limit: number,
+  ): Promise<string[]> {
+    try {
+      const rows = await prisma.device_whatsapp_official.findMany({
+        where: {
+          status: { not: "CREDENTIALS_INVALID" },
+          official_account: { token_expires_at: { lte: now } },
+        },
+        select: { device_id: true },
+        orderBy: { device_id: "asc" },
+        take: limit,
+      });
+      return rows.map(({ device_id }) => device_id);
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listSiblingsInternal(deviceId: string): Promise<string[]> {
     try {
       const rows = await prisma.device_whatsapp_official.findMany({
@@ -319,49 +365,6 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
           health_checked_at: now,
         },
       });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async claimHealthChecksInternal(
-    before: Date,
-    now: Date,
-    limit: number,
-  ): Promise<string[]> {
-    try {
-      const rows = await prisma.$queryRaw<{ device_id: string }[]>`
-        UPDATE device_whatsapp_official SET health_checked_at = ${now}
-        WHERE device_id IN (
-          SELECT device_id FROM device_whatsapp_official
-          WHERE health_checked_at IS NULL OR health_checked_at < ${before}
-          ORDER BY health_checked_at NULLS FIRST
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)
-        RETURNING device_id`;
-      return rows.map((row) => row.device_id);
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async requestHealthChecksInternal(wabaId: string): Promise<void> {
-    try {
-      await prisma.device_whatsapp_official.updateMany({
-        where: { official_account: { waba_id: wabaId } },
-        data: { health_checked_at: null },
-      });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async existsInternal(deviceId: string): Promise<boolean> {
-    try {
-      const count = await prisma.device_whatsapp_official.count({
-        where: { device_id: deviceId },
-      });
-      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }

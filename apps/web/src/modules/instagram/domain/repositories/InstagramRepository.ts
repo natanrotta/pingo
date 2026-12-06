@@ -1,0 +1,23 @@
+import type {
+  InstagramInteraction,
+  ReplyInteractionInput,
+} from "@/modules/instagram/domain/entities/Instagram";
+
+export interface InstagramRepository {
+  /** The ones of the device among `ids`; the others are left out. */
+  getInteractions(
+    deviceId: string,
+    ids: string[],
+    signal?: AbortSignal,
+  ): Promise<InstagramInteraction[]>;
+  /** The picture of a post that a comment or a mention is about. */
+  previewPost(deviceId: string, mediaId: string): Promise<Blob>;
+  /** The picture of what a message shares (a post, a story). */
+  previewMessage(deviceId: string, messageId: string): Promise<Blob>;
+  /** A repeated key returns the first answer instead of posting another. */
+  reply(
+    interaction: Pick<InstagramInteraction, "id" | "deviceId">,
+    input: ReplyInteractionInput,
+    idempotencyKey: string,
+  ): Promise<InstagramInteraction>;
+}

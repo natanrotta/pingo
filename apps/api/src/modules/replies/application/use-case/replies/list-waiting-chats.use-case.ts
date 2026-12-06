@@ -68,6 +68,7 @@ export class ListWaitingChatsUseCase {
     const messages = new Map(
       (
         await this.conversations.findMessages(
+          accountId,
           device.id,
           chats.flatMap((chat) => chat.messageIds),
         )
@@ -86,7 +87,7 @@ function toDTO(
   waiting: WaitingChat,
   stored: Map<string, ChatMessage>,
 ): WaitingChatDTO {
-  const { id, jid, phone, name, isGroup, windowClosesAt } =
+  const { id, jid, phone, name, username, isGroup, windowClosesAt } =
     waiting.chat.toJSON();
   const messages = waiting.messageIds.flatMap((id) => {
     const message = stored.get(id);
@@ -101,6 +102,7 @@ function toDTO(
     jid,
     phone,
     name,
+    username,
     isGroup,
     windowClosesAt,
     waitingSince: waiting.waitingSince.toISOString(),

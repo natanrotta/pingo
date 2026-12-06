@@ -2,9 +2,14 @@ import { safeS3Delete } from "./safe-s3-delete";
 
 describe("safeS3Delete", () => {
   const mockStorage = {
+    isConfigured: vi.fn(),
     checkHealth: vi.fn(),
     upload: vi.fn(),
+    uploadStream: vi.fn(),
+    copy: vi.fn(),
     delete: vi.fn(),
+    stat: vi.fn(),
+    deletePrefix: vi.fn(),
     getSignedUrl: vi.fn(),
     getBuffer: vi.fn(),
     getPresignedPutUrl: vi.fn(),

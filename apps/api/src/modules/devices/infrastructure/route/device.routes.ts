@@ -6,10 +6,11 @@ import {
   asyncHandler,
   authMiddleware,
 } from "@core/http/middlewares";
+import { uploadImage } from "@core/http/middlewares/upload.middleware";
 import {
   RegisterDeviceDTOSchema,
+  RenameDeviceDTOSchema,
   RequestPairingCodeDTOSchema,
-  UpdateDeviceSettingsDTOSchema,
   UpdateDeviceWebhooksDTOSchema,
 } from "@modules/devices/application/dto/device.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
@@ -37,6 +38,12 @@ deviceRoutes.get(
   asyncHandler(deviceController.getById.bind(deviceController)),
 );
 
+deviceRoutes.patch(
+  "/:id",
+  validateRequest({ params: UuidParamSchema, body: RenameDeviceDTOSchema }),
+  asyncHandler(deviceController.rename.bind(deviceController)),
+);
+
 deviceRoutes.get(
   "/:id/qr",
   validateRequest({ params: UuidParamSchema }),
@@ -49,12 +56,6 @@ deviceRoutes.get(
   asyncHandler(deviceController.listGroups.bind(deviceController)),
 );
 
-deviceRoutes.get(
-  "/:id/connection-log",
-  validateRequest({ params: UuidParamSchema }),
-  asyncHandler(deviceController.listConnectionLog.bind(deviceController)),
-);
-
 deviceRoutes.post(
   "/:id/pairing-code",
   validateRequest({
@@ -62,15 +63,6 @@ deviceRoutes.post(
     body: RequestPairingCodeDTOSchema,
   }),
   asyncHandler(deviceController.requestPairingCode.bind(deviceController)),
-);
-
-deviceRoutes.patch(
-  "/:id/settings",
-  validateRequest({
-    params: UuidParamSchema,
-    body: UpdateDeviceSettingsDTOSchema,
-  }),
-  asyncHandler(deviceController.updateSettings.bind(deviceController)),
 );
 
 deviceRoutes.patch(
@@ -86,6 +78,28 @@ deviceRoutes.post(
   "/:id/connect",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(deviceController.connect.bind(deviceController)),
+);
+
+deviceRoutes.post(
+  "/:id/profile-refresh",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deviceController.refreshProfile.bind(deviceController)),
+);
+
+// The device's own photo (`avatarUrl`), for an <img>.
+deviceRoutes.get(
+  "/:id/avatar",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deviceController.avatar.bind(deviceController)),
+);
+
+// The user's own photo for the device (multipart, field `file`). The global
+// `userRateLimit` already caps it: this router mounts after it.
+deviceRoutes.post(
+  "/:id/avatar",
+  validateRequest({ params: UuidParamSchema }),
+  uploadImage,
+  asyncHandler(deviceController.uploadAvatar.bind(deviceController)),
 );
 
 deviceRoutes.post(

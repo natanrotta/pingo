@@ -5,6 +5,12 @@ import type { ConversationRepository } from "@/modules/conversations/domain/repo
 import type { OfficialRepository } from "@/modules/official/domain/repositories/OfficialRepository";
 import type { TemplateRepository } from "@/modules/templates/domain/repositories/TemplateRepository";
 import type { MessagingRepository } from "@/modules/messaging/domain/repositories/MessagingRepository";
+import type { InstagramRepository } from "@/modules/instagram/domain/repositories/InstagramRepository";
+import type { ContactRepository } from "@/modules/contacts/domain/repositories/ContactRepository";
+import type { TagRepository } from "@/modules/contacts/domain/repositories/TagRepository";
+import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
+import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
+import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
 
 import { HttpAuthRepository } from "@/modules/auth/infrastructure/repositories/HttpAuthRepository";
 import { HttpDeviceRepository } from "@/modules/devices/infrastructure/repositories/HttpDeviceRepository";
@@ -13,6 +19,12 @@ import { HttpConversationRepository } from "@/modules/conversations/infrastructu
 import { HttpOfficialRepository } from "@/modules/official/infrastructure/repositories/HttpOfficialRepository";
 import { HttpTemplateRepository } from "@/modules/templates/infrastructure/repositories/HttpTemplateRepository";
 import { HttpMessagingRepository } from "@/modules/messaging/infrastructure/repositories/HttpMessagingRepository";
+import { HttpInstagramRepository } from "@/modules/instagram/infrastructure/repositories/HttpInstagramRepository";
+import { HttpContactRepository } from "@/modules/contacts/infrastructure/repositories/HttpContactRepository";
+import { HttpTagRepository } from "@/modules/contacts/infrastructure/repositories/HttpTagRepository";
+import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailCampaignRepository";
+import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
+import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
 
 export const repositories = {
   auth: new HttpAuthRepository() as AuthRepository,
@@ -22,4 +34,10 @@ export const repositories = {
   official: new HttpOfficialRepository() as OfficialRepository,
   templates: new HttpTemplateRepository() as TemplateRepository,
   messaging: new HttpMessagingRepository() as MessagingRepository,
+  instagram: new HttpInstagramRepository() as InstagramRepository,
+  contacts: new HttpContactRepository() as ContactRepository,
+  tags: new HttpTagRepository() as TagRepository,
+  emailConnection: new HttpEmailConnectionRepository() as EmailConnectionRepository,
+  emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
+  emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
 } as const;

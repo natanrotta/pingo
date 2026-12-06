@@ -3,6 +3,13 @@
 // shared with the sends of the unofficial devices.
 // ------------------------------------------------------------------
 
+import type {
+  SendButtons,
+  SendLinkButton,
+  SendList,
+  SharedContact,
+  SharedLocation,
+} from "./channels.js";
 import type { MessageErrorDTO } from "./meta-errors.js";
 import type { MessageStatus } from "./messaging.js";
 
@@ -18,21 +25,27 @@ export const OFFICIAL_DEVICE_STATUSES = [
 
 export type OfficialDeviceStatus = (typeof OFFICIAL_DEVICE_STATUSES)[number];
 
-/** `POST /official/devices` body. Everything but the name comes from Meta's
- *  console. */
-export interface RegisterOfficialDeviceRequestDTO {
-  name: string;
-  token: string;
-  /** The id of the WhatsApp Business Account (WABA), and not the one of the
-   *  business portfolio. */
-  businessId: string;
-  phoneId: string;
-}
+/** What Meta's window answers with, which depends on the configuration of the
+ *  login: a system user's answers with a `code`, a person's with a `token`. */
+export type MetaLoginGrant = "code" | "token";
 
-/** `PATCH /official/devices/:id/credentials` body. The devices of one WABA share
- *  the token. */
-export interface UpdateOfficialCredentialsRequestDTO {
-  token: string;
+/** What a login with Facebook gave: the code of a configuration of system-user
+ *  token, or the short token of one of user token (which the API extends). */
+export type MetaLoginProofDTO = { code: string } | { accessToken: string };
+
+/** `PATCH /official/devices/:id/credentials` body: what a new login with
+ *  Facebook gave. The devices of one WABA share the token. */
+export type UpdateOfficialCredentialsRequestDTO = MetaLoginProofDTO;
+
+/** What the Facebook SDK needs to open the login of Meta's app ("Facebook
+ *  Login for Business") with one of its configurations. */
+export interface MetaLoginDTO {
+  appId: string;
+  configId: string;
+  /** `v27.0`. */
+  graphVersion: string;
+  /** What to ask Meta's window for. */
+  grant: MetaLoginGrant;
 }
 
 /** `GET /official/setup`: what to paste in Meta's console. */
@@ -43,7 +56,34 @@ export interface OfficialSetupDTO {
   verifyToken: string;
   /** The webhook fields to subscribe to. */
   fields: string[];
+  /** Null when the login with Facebook is not configured. */
+  login: MetaLoginDTO | null;
 }
+
+/** `POST /official/signup/numbers` body: what the login gave. */
+export type ListSignupNumbersRequestDTO = MetaLoginProofDTO;
+
+/** `POST /official/signup/numbers`: the numbers, and the login kept by the API
+ *  for a few minutes under `signupId`, to connect the one picked. */
+export interface SignupNumbersDTO {
+  signupId: string;
+  numbers: SignupNumberDTO[];
+}
+
+/** A number that the person's login reaches. */
+export interface SignupNumberDTO {
+  /** The WABA. */
+  businessId: string;
+  phoneId: string;
+  displayPhoneNumber: string;
+  verifiedName: string | null;
+}
+
+/** `POST /official/signup` body: the number, with the login's code (the
+ *  embedded signup said which number) or the `signupId` of the listing. */
+export type OfficialSignupRequestDTO =
+  | { name: string; code: string; businessId: string; phoneId: string }
+  | { name: string; signupId: string; businessId: string; phoneId: string };
 
 // Limits of Meta.
 export const OFFICIAL_TEXT_MAX = 4096;
@@ -87,6 +127,13 @@ export const OFFICIAL_MEDIA = {
 
 export type OfficialMediaType = keyof typeof OFFICIAL_MEDIA;
 
+/** A video an official device sends (Meta: H.264 and AAC). A GIF is sent as
+ *  one. */
+export const OFFICIAL_VIDEO = {
+  maxBytes: 16 * MB,
+  mimeTypes: ["video/mp4", "video/3gpp"],
+} as const satisfies { maxBytes: number; mimeTypes: readonly string[] };
+
 /** `POST /official/devices/:id/media` 201. Meta keeps the file for 30 days. */
 export interface OfficialMediaUploadDTO {
   mediaId: string;
@@ -101,10 +148,37 @@ export interface OfficialMediaUploadDTO {
 export type OfficialMediaSource =
   { mediaId: string; url?: never } | { url: string; mediaId?: never };
 
+/** A card of a send. Without `phones`, it has none. */
+export interface OfficialContactCard extends Omit<SharedContact, "phones"> {
+  phones?: string[];
+}
+
+export interface OfficialButtons extends SendButtons {
+  type: "buttons";
+}
+
+export interface OfficialList extends SendList {
+  type: "list";
+}
+
+export interface OfficialLinkButton extends SendLinkButton {
+  type: "cta_url";
+}
+
 export type OfficialMessageContent =
   | { type: "text"; text: string }
   | { type: "image"; media: OfficialMediaSource; caption?: string }
   | { type: "audio"; media: OfficialMediaSource }
+  | { type: "video"; media: OfficialMediaSource; caption?: string }
+  /** A WebP of up to 500 KB (100 KB when it does not move). */
+  | { type: "sticker"; media: OfficialMediaSource }
+  | { type: "location"; location: SharedLocation }
+  | { type: "contacts"; contacts: OfficialContactCard[] }
+  | OfficialButtons
+  | OfficialList
+  | OfficialLinkButton
+  /** To a message the person sent in the last 30 days; `""` takes it back. */
+  | { type: "reaction"; messageId: string; emoji: string }
   | {
       type: "document";
       media: OfficialMediaSource;
@@ -127,7 +201,8 @@ export type OfficialRecipient =
   { chatId: string; phone?: never } | { phone: string; chatId?: never };
 
 /** `POST /official/devices/:id/messages` body, with an `Idempotency-Key`
- *  header. Outside of the 24 h window, only a template can be sent. */
+ *  header (the inbox's template send; `/api/v1` reaches the same use case).
+ *  Outside of the 24 h window, only a template can be sent. */
 export interface SendOfficialMessageRequestDTO {
   to: OfficialRecipient;
   message: OfficialMessageContent;
@@ -143,7 +218,7 @@ export interface SendOfficialMessageResponseDTO {
   status: MessageStatus;
 }
 
-/** `GET /official/messages/:id` and its `/api/v1` equal. */
+/** Where a send of the official channel is (`GET …/messages/:messageId`). */
 export interface OfficialMessageStatusDTO {
   messageId: string;
   chatId: string;
@@ -189,8 +264,10 @@ export interface MessageTemplateDTO {
   updatedAt: string;
 }
 
-/** Mirrors the Prisma `template_sync_status` enum. */
-export const TEMPLATE_SYNC_STATUSES = ["RUNNING", "DONE", "FAILED"] as const;
+/** How the last import of the templates of a WABA ended. An import runs in
+ *  the request that asks for it (or in the background, after a webhook of
+ *  Meta), so a running one is never read back. */
+export const TEMPLATE_SYNC_STATUSES = ["DONE", "FAILED"] as const;
 
 export type TemplateSyncStatus = (typeof TEMPLATE_SYNC_STATUSES)[number];
 
@@ -209,4 +286,41 @@ export interface MessageTemplatesDTO {
   templates: MessageTemplateDTO[];
   /** The newest import; `null` when there was none. */
   sync: TemplateSyncDTO | null;
+}
+
+/** At most this many in `AccountTemplatesDTO.templates`. */
+export const ACCOUNT_TEMPLATES_LIMIT = 2000;
+
+/** How many days back `AccountTemplateDTO.recentSends` counts. */
+export const TEMPLATE_SENDS_DAYS = 30;
+
+/** A template in the list of the whole account. */
+export interface AccountTemplateDTO extends MessageTemplateDTO {
+  /** Meta's id and the WABA's, for the link to Meta's manager. */
+  metaTemplateId: string;
+  wabaId: string;
+  /** The official devices that send it: those of its WABA. */
+  deviceIds: string[];
+  /** Sends in the last `TEMPLATE_SENDS_DAYS` days, failed ones left out: of
+   *  the device of the filter, or of every device. */
+  recentSends: number;
+}
+
+/** `GET /official/templates?deviceId=`: the templates of every official device of the
+ *  account, or of the WABA of one. */
+export interface AccountTemplatesDTO {
+  /** By name, the first `ACCOUNT_TEMPLATES_LIMIT`. */
+  templates: AccountTemplateDTO[];
+  /** There are more than `templates`: a device filter shows the rest. */
+  truncated: boolean;
+  /** The newest import of each WABA in view, as one: failed when any failed,
+   *  and otherwise as old as the oldest. `null` when a WABA in view was never
+   *  imported. */
+  sync: TemplateSyncDTO | null;
+}
+
+/** `POST /official/templates/sync`: the WABA of one device, or every one.
+ *  200 with the finished import as one, as in `AccountTemplatesDTO.sync`. */
+export interface SyncAccountTemplatesRequestDTO {
+  deviceId?: string;
 }

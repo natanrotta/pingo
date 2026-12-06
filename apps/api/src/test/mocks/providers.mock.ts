@@ -2,13 +2,14 @@ import { IHashProvider } from "@shared/provider/hash-provider.interface";
 import { IJwtProvider } from "@shared/provider/jwt-provider.interface";
 import { ICacheProvider } from "@shared/provider/cache-provider.interface";
 import { IStorageProvider } from "@shared/provider/storage-provider.interface";
-import { IQueueProvider } from "@shared/provider/queue-provider.interface";
 import { ILoggerProvider } from "@shared/provider/logger-provider.interface";
+import type { IErrorReporter } from "@shared/provider/error-reporter.interface";
 import { IMailProvider } from "@shared/provider/mail-provider.interface";
 import { IDatabaseStatusProvider } from "@shared/provider/database-status-provider.interface";
 import { INodeExporterMetricsProvider } from "@shared/provider/node-exporter-metrics-provider.interface";
 import { IContentCipher } from "@shared/provider/content-cipher.interface";
 import { AppConfig } from "@shared/provider/app-config.interface";
+import type { IJobQueue } from "@shared/provider/job-queue.interface";
 
 type MockOf<T> = {
   [K in keyof T]: T[K] extends (...args: any[]) => any
@@ -52,30 +53,20 @@ export function mockCacheProvider(): MockOf<ICacheProvider> & {
 
 export function mockStorageProvider(): MockOf<IStorageProvider> {
   return {
+    isConfigured: vi.fn().mockReturnValue(true),
     checkHealth: vi
       .fn()
       .mockResolvedValue({ configured: true, reachable: true }),
     upload: vi.fn(),
+    uploadStream: vi.fn(),
+    copy: vi.fn(),
     delete: vi.fn(),
+    stat: vi.fn(),
+    deletePrefix: vi.fn(),
     getSignedUrl: vi.fn(),
     getBuffer: vi.fn(),
     getPresignedPutUrl: vi.fn(),
     getDownloadStream: vi.fn(),
-  };
-}
-
-export function mockQueueProvider(): MockOf<IQueueProvider> {
-  return {
-    register: vi.fn(),
-    registrations: vi.fn().mockReturnValue([]),
-    startWorkers: vi.fn(),
-    add: vi.fn(),
-    addMissing: vi.fn(),
-    announce: vi.fn(),
-    listFailed: vi.fn().mockResolvedValue([]),
-    forgetFailed: vi.fn(),
-    getStatuses: vi.fn().mockResolvedValue([]),
-    shutdown: vi.fn(),
   };
 }
 
@@ -100,6 +91,15 @@ export function mockLoggerProvider(): MockOf<ILoggerProvider> {
     error: vi.fn(),
     debug: vi.fn(),
   };
+}
+
+export function mockErrorReporter(): MockOf<IErrorReporter> {
+  return { report: vi.fn() };
+}
+
+/** Records what is enqueued; nothing runs. */
+export function mockJobQueue(): MockOf<IJobQueue> {
+  return { enqueue: vi.fn().mockResolvedValue(undefined) };
 }
 
 export function mockMailProvider(): MockOf<IMailProvider> {
@@ -130,12 +130,9 @@ export function mockAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     FRONTEND_URL: "http://localhost:3000",
     PASSWORD_RESET_TOKEN_TTL_MINUTES: 60,
     EMAIL_VERIFICATION_PIN_TTL_MINUTES: 15,
-    ALERT_DISCONNECTED_MINUTES: 5,
     WHATSAPP_ENABLED: false,
     CONNECTOR_URL: "http://connector.test",
     CONNECTOR_TOKEN: "connector-token",
-    MESSAGE_RETENTION_DAYS: 7,
-    PROCESS_ROLE: "all",
     OUTBOX_TTL_HOURS: 24,
     FIRST_CONTACTS_PER_DAY: 5,
     DISCONNECT_DEBOUNCE_MS: 30000,
@@ -143,6 +140,9 @@ export function mockAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     WEBHOOK_MAX_ATTEMPTS: 4,
     WEBHOOK_RETRY_BASE_DELAY_MS: 1000,
     WHATSAPP_OFFICIAL_ENABLED: false,
+    INSTAGRAM_ENABLED: true,
+    META_GRAPH_API_VERSION: "v27.0",
+    META_WHATSAPP_SIGNUP_GRANT: "code",
     API_PUBLIC_URL: "https://api.test",
     CACHE_ENTITY_TTL_SECONDS: 60,
     CACHE_API_TOKEN_TTL_SECONDS: 60,

@@ -1,7 +1,7 @@
-import { PHONE_SILENT_DAYS } from "@pingo/shared-types";
+import { PHONE_SILENT_DAYS, TOKEN_EXPIRING_DAYS } from "@pingo/shared-types";
 import type {
   Device,
-  OfficialDevice,
+  MetaDevice,
   WhatsAppDevice,
 } from "@/modules/devices/domain/entities/Device";
 
@@ -18,11 +18,15 @@ export interface DeviceAlert {
     | "NEEDS_OPERATOR"
     | "CREDENTIALS_INVALID"
     | "BLOCKED"
+    | "instagramCredentials"
+    | "instagramBlocked"
+    | "tokenExpiring"
     | "passkey"
     | "outreachPaused"
     | "phoneSilent";
   tone: "error" | "warning";
-  /** When it ends (or, for the phone, when it was last seen). */
+  /** When it ends (or, for the phone, when it was last seen; for a token, when
+   *  it expires). */
   at: string | null;
   /** The reason that Meta gave, when there is one. */
   reason?: string | null;
@@ -43,17 +47,37 @@ export function mustWaitToConnect(
 
 /** What needs the owner's attention on a device, the most serious first. */
 export const deviceAlerts = (device: Device, now: number): DeviceAlert[] =>
-  device.type === "WHATSAPP_OFFICIAL"
-    ? officialAlerts(device)
-    : whatsAppAlerts(device, now);
+  device.type === "WHATSAPP"
+    ? whatsAppAlerts(device, now)
+    : metaAlerts(device, now);
 
-function officialAlerts({
-  status,
-  statusReason,
-}: OfficialDevice): DeviceAlert[] {
-  return status === "CREDENTIALS_INVALID" || status === "BLOCKED"
-    ? [{ key: status, tone: "error", at: null, reason: statusReason }]
-    : [];
+/** An account of Instagram is not a number: the same states, its own texts. */
+const INSTAGRAM_KEYS = {
+  CREDENTIALS_INVALID: "instagramCredentials",
+  BLOCKED: "instagramBlocked",
+} as const;
+
+/** The token still works and is close to its end: only a new login renews it.
+ *  One that Meta already refuses is told by itself. */
+export const isTokenExpiring = (
+  { status, tokenExpiresAt }: Pick<MetaDevice, "status" | "tokenExpiresAt">,
+  now: number,
+): boolean =>
+  status !== "CREDENTIALS_INVALID" &&
+  tokenExpiresAt !== null &&
+  Date.parse(tokenExpiresAt) - now <= TOKEN_EXPIRING_DAYS * DAY_MS;
+
+function metaAlerts(device: MetaDevice, now: number): DeviceAlert[] {
+  const { type, status, statusReason, tokenExpiresAt } = device;
+  const alerts: DeviceAlert[] = [];
+  if (status === "CREDENTIALS_INVALID" || status === "BLOCKED") {
+    const key = type === "INSTAGRAM" ? INSTAGRAM_KEYS[status] : status;
+    alerts.push({ key, tone: "error", at: null, reason: statusReason });
+  }
+  if (isTokenExpiring(device, now)) {
+    alerts.push({ key: "tokenExpiring", tone: "warning", at: tokenExpiresAt });
+  }
+  return alerts;
 }
 
 function whatsAppAlerts(device: WhatsAppDevice, now: number): DeviceAlert[] {

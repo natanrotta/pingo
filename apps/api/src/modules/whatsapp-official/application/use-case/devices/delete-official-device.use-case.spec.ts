@@ -9,19 +9,47 @@ import {
 } from "@modules/whatsapp-official/test/official.sut";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { AppConfig } from "@shared/provider/app-config.interface";
+import { mockStorageProvider } from "@test/mocks";
+import { InMemoryCacheProvider } from "@test/mocks/in-memory-cache.provider";
 import { DeleteOfficialDeviceUseCase } from "./delete-official-device.use-case";
 
 function setup(config: Partial<AppConfig> = {}) {
   const context = makeOfficialContext(config);
   const { accounts, meta, official, logger } = context;
-  const sut = new DeleteOfficialDeviceUseCase(accounts, meta, official, logger);
+  const cache = new InMemoryCacheProvider();
+  const storage = mockStorageProvider();
+  storage.deletePrefix.mockResolvedValue(0);
+  const sut = new DeleteOfficialDeviceUseCase(
+    accounts,
+    meta,
+    official,
+    logger,
+    cache,
+    storage,
+  );
   return {
     ...context,
+    cache,
+    storage,
     execute: () => sut.execute("account-1", "user-1", "device-1"),
   };
 }
 
 describe("DeleteOfficialDeviceUseCase", () => {
+  it("evicts the cached ref of the device once it is deleted", async () => {
+    const { execute, cache } = setup();
+    await cache.set(
+      "device-ref:device-1",
+      JSON.stringify({
+        id: "device-1",
+        accountId: "account-1",
+        type: "WHATSAPP_OFFICIAL",
+      }),
+    );
+    await execute();
+    expect(cache.has("device-ref:device-1")).toBe(false);
+  });
+
   it("keeps the subscription while the WABA has another device", async () => {
     const { execute, accounts, meta, logger } = setup();
     await execute();
@@ -111,10 +139,29 @@ describe("DeleteOfficialDeviceUseCase", () => {
     expect(accounts.delete).not.toHaveBeenCalled();
   });
 
-  it("stays subscribed when it could not be deleted", async () => {
-    const { execute, accounts, meta } = setup();
+  it("stays subscribed, with its files, when it could not be deleted", async () => {
+    const { execute, accounts, meta, storage } = setup();
     accounts.delete.mockRejectedValue(new Error("no database"));
     await expect(execute()).rejects.toThrow("no database");
     expect(meta.calls).toEqual([]);
+    expect(storage.deletePrefix).not.toHaveBeenCalled();
+  });
+
+  it("deletes its files from the storage, after its rows", async () => {
+    const { execute, accounts, storage } = setup();
+    await execute();
+    expect(storage.deletePrefix.mock.calls).toEqual([
+      ["media/account-1/device-1/"],
+      ["avatars/account-1/device-1/"],
+    ]);
+    expect(storage.deletePrefix.mock.invocationCallOrder[0]).toBeGreaterThan(
+      accounts.delete.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("is deleted even when its files cannot be", async () => {
+    const { execute, storage } = setup();
+    storage.deletePrefix.mockRejectedValue(new Error("s3 down"));
+    await expect(execute()).resolves.toBeUndefined();
   });
 });

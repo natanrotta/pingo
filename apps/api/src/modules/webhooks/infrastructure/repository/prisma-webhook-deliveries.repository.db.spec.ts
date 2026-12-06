@@ -236,100 +236,54 @@ describe.skipIf(noTestDatabase)(
       expect(left.map((row) => row.event_seq)).toEqual([1, 4]);
     });
 
-    it("lists the URLs whose oldest one is late, the longest wait first", async () => {
-      const overdue = async () =>
+    it("lists each URL with work at its oldest delivery's time, for the catch-up", async () => {
+      const mine = async () =>
         // Other tests may leave work for other devices.
-        (await sut.listOverdue(minutes(-1), 1000))
-          .filter(({ deviceId }) => deviceId === device.deviceId)
-          .map(({ hook }) => hook);
+        (await sut.pendingTargets(100_000))
+          .filter(({ target }) => target.deviceId === device.deviceId)
+          .map(({ target, dueAt }) => [target.hook, dueAt.getTime()]);
 
-      await fanOut(0, 6, [
-        delivery(1, "onMessageStatus", "message.status", minutes(-5)),
+      const [later, late, now] = [minutes(5), minutes(-7), minutes(0)];
+      await fanOut(0, 4, [
+        delivery(1, "onMessageStatus", "message.status", later),
         delivery(2, "onMessageStatus", "message.status", minutes(-9)),
-        delivery(3, "onReceive", "message.received", minutes(-7)),
-        delivery(4, "onSend", "message.sent", minutes(0)),
-        // Late, but behind one that still waits for its retry.
-        delivery(5, "onAlert", "device.alert", minutes(5)),
-        delivery(6, "onAlert", "device.alert", minutes(-9)),
+        delivery(3, "onReceive", "message.received", late),
+        delivery(4, "onSend", "message.sent", now),
       ]);
-      expect(await overdue()).toEqual(["onReceive", "onMessageStatus"]);
-      expect(await sut.listOverdue(minutes(-1), 1)).toHaveLength(1);
+      // A URL waits for its oldest one, even when a later one is due.
+      expect((await mine()).sort()).toEqual(
+        [
+          ["onMessageStatus", later.getTime()],
+          ["onReceive", late.getTime()],
+          ["onSend", now.getTime()],
+        ].sort(),
+      );
+
+      // Scoped to the device: only its URLs (what a failed relay re-asks).
+      const scoped = await sut.pendingTargets(100_000, device.deviceId);
+      expect(scoped.map(({ target }) => target.hook).sort()).toEqual(
+        ["onMessageStatus", "onReceive", "onSend"].sort(),
+      );
+      expect(
+        scoped.every(({ target }) => target.deviceId === device.deviceId),
+      ).toBe(true);
+      expect(await sut.pendingTargets(100_000, "no-such-device")).toEqual([]);
 
       const claimed = await claim("onReceive");
-      expect(await overdue()).toEqual(["onMessageStatus"]);
       await sut.markDelivered(claimed!.id, 200);
-      expect(await overdue()).toEqual(["onMessageStatus"]);
+      expect((await mine()).map(([hook]) => hook)).not.toContain("onReceive");
     });
 
-    describe("the streams that nobody moved", () => {
-      const now = () => new Date();
-      const claimStreams = async (
-        before: Date,
-        at: Date = now(),
-        limit = 1000,
-      ) =>
-        (await sut.claimPendingStreams(before, at, limit)).filter(
-          (deviceId) => deviceId === device.deviceId,
-        );
-      const setRelayed = (relayed_at: Date, relayed_seq = 0) =>
-        prisma.device_event_stream.update({
-          where: { device_id: device.deviceId },
-          data: { relayed_at, relayed_seq },
-        });
-
-      it("are claimed once per turn", async () => {
-        await setRelayed(minutes(-5));
-        expect(await claimStreams(minutes(-6))).toEqual([]);
-
-        const claims = await Promise.all(
-          Array.from({ length: 4 }, () => claimStreams(minutes(-1))),
-        );
-        expect(claims.flat()).toEqual([device.deviceId]);
-        expect(await claimStreams(minutes(-1))).toEqual([]);
-        // It did not move, so it comes back on the next turn.
-        expect(await claimStreams(minutes(1))).toEqual([device.deviceId]);
+    it("lists the streams with events not relayed yet", async () => {
+      const pending = async () =>
+        (await sut.pendingStreams(100_000)).includes(device.deviceId);
+      await prisma.device_event_stream.update({
+        where: { device_id: device.deviceId },
+        data: { last_seq: 2, relayed_seq: 0 },
       });
-
-      it("the one that waits the longest goes first", async () => {
-        const other = await seedDevice();
-        try {
-          await prisma.device_event_stream.create({
-            data: {
-              device_id: other.deviceId,
-              last_seq: 1,
-              relayed_at: new Date("2000-01-02"),
-            },
-          });
-          await setRelayed(new Date("2000-01-01"));
-          const before = new Date("2000-01-03");
-          const take = () => sut.claimPendingStreams(before, now(), 1);
-          expect(await take()).toEqual([device.deviceId]);
-          expect(await take()).toEqual([other.deviceId]);
-          expect(await take()).toEqual([]);
-        } finally {
-          await other.remove();
-        }
-      });
-
-      it("a fan-out counts as a move, and one that is up to date never waits", async () => {
-        await setRelayed(minutes(-5));
-        await fanOut(0, 1);
-        expect(await claimStreams(minutes(-1))).toEqual([]);
-
-        await setRelayed(minutes(-5), 10);
-        expect(await claimStreams(minutes(1))).toEqual([]);
-      });
-
-      it("never waits for who is writing an event", async () => {
-        await setRelayed(minutes(-5));
-        await prisma.$transaction(async (tx) => {
-          await tx.$queryRaw`
-            SELECT 1 FROM device_event_stream
-            WHERE device_id = ${device.deviceId} FOR UPDATE`;
-          expect(await claimStreams(minutes(-1))).toEqual([]);
-        });
-        expect(await claimStreams(minutes(-1))).toEqual([device.deviceId]);
-      });
+      expect(await pending()).toBe(true);
+      await fanOut(0, 2);
+      expect(await pending()).toBe(false);
     });
 
     it("purges what is old", async () => {

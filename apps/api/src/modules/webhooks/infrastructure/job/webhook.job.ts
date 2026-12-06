@@ -1,104 +1,181 @@
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import { runOrAskAgain, type JobWorkers } from "@core/provider/queue";
 import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
-import type { IDeadLettersRepository } from "@modules/queues/domain/repository/dead-letters-repository.interface";
 import {
   DeliverWebhooksUseCase,
   RelayEventsUseCase,
 } from "@modules/webhooks/application/use-case/webhooks";
+import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import type { DeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
 import {
-  DEVICE_EVENTS_QUEUE,
-  type DeliveryWork,
-  type DeviceEventsWork,
-  WEBHOOK_DELIVERY_QUEUE,
-} from "@modules/webhooks/domain/value-object/webhook-queues";
-import type {
-  IQueueProvider,
-  WorkSource,
-} from "@shared/provider/queue-provider.interface";
+  WEBHOOK_DELIVER_QUEUE,
+  WEBHOOK_RELAY_QUEUE,
+  type WebhookRelayJob,
+} from "@modules/webhooks/infrastructure/provider/job-webhook-queue.provider";
+import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 
-/** How long something waits before the sweep announces it again. */
-const OVERDUE_MS = 15_000;
+/** URLs delivered at once by each process. Each one sends its deliveries in
+ *  order, one at a time, so a slow URL holds only itself. */
+export const DELIVERY_CONCURRENCY = 32;
+/** Devices relayed at once by each process. */
+export const RELAY_CONCURRENCY = 4;
+/** What a catch-up asks for at most, per kind. */
+export const CATCH_UP_LIMIT = 10_000;
+
+const errorName = (error: unknown): string =>
+  error instanceof Error ? error.name : "unknown";
 
 /**
- * What a customer's URL is owed, for both types of device. Skipping an event
- * would break the order, so this work never becomes failed: the sweep keeps
- * trying it, and its dead letter closes by itself when it finally works.
+ * The webhooks of the customers, driven by the events. A new event of a
+ * device (Postgres tells, whoever wrote it) asks for the device's relay; the
+ * relay turns the events into deliveries and asks for each URL's; a URL's job
+ * sends its due deliveries in order and asks for itself again at its next
+ * retry. Nothing wakes on a clock: when the process starts listening (at
+ * boot, after a lost connection), it asks once for every stream and URL with
+ * work, since an event told while nobody listened was not heard. Everything
+ * is rows (the stream's position, `webhook_delivery`) and jobs in Postgres,
+ * so a restart loses nothing; the fan-out moves a stream only from the
+ * position it read (exactly once), and a delivery is claimed by an update
+ * only one process wins, with a lease (`claimNext`). The retries, the backoff,
+ * the dead ones and the signature are `DeliverWebhooksUseCase`'s.
  */
-export function registerWebhookQueues(queues: IQueueProvider): void {
-  const deliveries = container.resolve<IWebhookDeliveriesRepository>(
-    DI_TOKENS.WebhookDeliveriesRepository,
-  );
-  const deadLetters = container.resolve<IDeadLettersRepository>(
-    DI_TOKENS.DeadLettersRepository,
-  );
+export class WebhookJobs {
+  /** Devices whose relay is being asked for, and whether an event came
+   *  meanwhile. */
+  private readonly asking = new Map<string, boolean>();
 
-  const events: WorkSource<DeviceEventsWork> = {
-    claimPending: async (now, limit) => {
-      const before = new Date(now.getTime() - OVERDUE_MS);
-      const ids = await deliveries.claimPendingStreams(before, now, limit);
-      return ids.map((deviceId) => ({ data: { deviceId }, since: null }));
-    },
-    fail: (failure) => deadLetters.record(failure),
-    reopen: async () => true,
-    stateOf: async ({ deviceId }) => {
-      const stream = await deliveries.findStream(deviceId);
-      if (!stream) return "gone";
-      return stream.relayedSeq < stream.lastSeq ? "pending" : "done";
-    },
-  };
-  queues.register(
-    DEVICE_EVENTS_QUEUE,
-    async ({ data }) => {
-      const hasMore = await container
-        .resolve(RelayEventsUseCase)
-        .execute(data.deviceId);
-      if (hasMore) await queues.announce(DEVICE_EVENTS_QUEUE, data);
-    },
-    events,
-  );
+  constructor(
+    private readonly queue: IWebhookQueue,
+    private readonly deliveries: IWebhookDeliveriesRepository,
+    private readonly relay: Pick<RelayEventsUseCase, "execute">,
+    private readonly deliver: Pick<DeliverWebhooksUseCase, "execute">,
+    private readonly logger: Pick<ILoggerProvider, "error">,
+  ) {}
 
-  const urls: WorkSource<DeliveryWork> = {
-    claimPending: async (now, limit) => {
-      const overdue = await deliveries.listOverdue(
-        new Date(now.getTime() - OVERDUE_MS),
-        limit,
-      );
-      return overdue.map((data) => ({ data, since: null }));
-    },
-    fail: (failure) => deadLetters.record(failure),
-    reopen: async () => true,
-    stateOf: async (data) => {
-      const next = await deliveries.nextAttemptAt(data);
-      // One that waits for its next attempt is doing fine.
-      return next && next.getTime() < Date.now() - OVERDUE_MS
-        ? "pending"
-        : "done";
-    },
-  };
-  queues.register(
-    WEBHOOK_DELIVERY_QUEUE,
-    async ({ data }) => {
-      const next = await container
-        .resolve(DeliverWebhooksUseCase)
-        .execute(data);
-      if (!next) return;
-      await queues.announce(
-        WEBHOOK_DELIVERY_QUEUE,
-        data,
-        Math.max(next.getTime() - Date.now(), 0),
-      );
-    },
-    urls,
-  );
+  /** A device has new events: its relay is asked for. */
+  onEvent(deviceId: string): void {
+    if (this.asking.has(deviceId)) {
+      this.asking.set(deviceId, true);
+      return;
+    }
+    this.asking.set(deviceId, false);
+    void this.queue
+      .relay(deviceId)
+      .catch((error: unknown) =>
+        this.logger.error(
+          { job: "webhooks", deviceId, error: errorName(error) },
+          "the relay of a device was not asked for",
+        ),
+      )
+      .finally(() => {
+        const again = this.asking.get(deviceId);
+        this.asking.delete(deviceId);
+        if (again) this.onEvent(deviceId);
+      });
+  }
+
+  /** The `webhook-relay` job. More than a turn's worth goes on in the next.
+   *  A relay that fails may have saved deliveries it did not ask for: the
+   *  device's URLs with pending ones are asked for, and the relay again. */
+  runRelay({ deviceId }: WebhookRelayJob): Promise<void> {
+    return runOrAskAgain(
+      async () => {
+        if (await this.relay.execute(deviceId)) {
+          await this.queue.relay(deviceId);
+        }
+      },
+      async (runAt) => {
+        await this.askTargets(deviceId);
+        await this.queue.relay(deviceId, runAt);
+      },
+      (error) => this.failed("the relay of a device failed", error, deviceId),
+    );
+  }
+
+  /** The `webhook-deliver` job: again at the URL's next attempt. */
+  runDeliver(target: DeliveryWork): Promise<void> {
+    return runOrAskAgain(
+      async () => {
+        const next = await this.deliver.execute(target);
+        if (next) await this.queue.deliver(target, next);
+      },
+      (runAt) => this.queue.deliver(target, runAt),
+      (error) =>
+        this.failed("the deliveries of a URL failed", error, target.deviceId),
+    );
+  }
+
+  /** Asks once for every stream and URL with work. */
+  async catchUp(): Promise<void> {
+    for (const deviceId of await this.deliveries.pendingStreams(
+      CATCH_UP_LIMIT,
+    )) {
+      await this.queue.relay(deviceId);
+    }
+    await this.askTargets();
+  }
+
+  private async askTargets(deviceId?: string): Promise<void> {
+    for (const { target, dueAt } of await this.deliveries.pendingTargets(
+      CATCH_UP_LIMIT,
+      deviceId,
+    )) {
+      await this.queue.deliver(target, dueAt);
+    }
+  }
+
+  private failed(message: string, error: unknown, deviceId: string): void {
+    this.logger.error(
+      { job: "webhooks", deviceId, error: errorName(error) },
+      message,
+    );
+  }
 }
 
-/** Turns each new event, from the connector or from the API, into a job. */
-export function listenToDeviceEvents(queues: IQueueProvider): void {
-  container
+/**
+ * Runs the webhook jobs in this process, asked for by every new event (from
+ * the connector or the API), and returns how to stop listening (the queue
+ * waits for the jobs running).
+ */
+export async function startWebhookJobs(
+  workers: JobWorkers,
+  logger: Pick<ILoggerProvider, "error">,
+): Promise<() => void> {
+  const jobs = new WebhookJobs(
+    container.resolve<IWebhookQueue>(DI_TOKENS.WebhookQueue),
+    container.resolve<IWebhookDeliveriesRepository>(
+      DI_TOKENS.WebhookDeliveriesRepository,
+    ),
+    container.resolve(RelayEventsUseCase),
+    container.resolve(DeliverWebhooksUseCase),
+    logger,
+  );
+  await workers.work<WebhookRelayJob>(
+    WEBHOOK_RELAY_QUEUE,
+    { concurrency: RELAY_CONCURRENCY },
+    (job) => jobs.runRelay(job),
+  );
+  await workers.work<DeliveryWork>(
+    WEBHOOK_DELIVER_QUEUE,
+    { concurrency: DELIVERY_CONCURRENCY },
+    (job) => jobs.runDeliver(job),
+  );
+  const catchUp = () =>
+    void jobs
+      .catchUp()
+      .catch((error: unknown) =>
+        logger.error(
+          { job: "webhooks", error: errorName(error) },
+          "the webhooks were not caught up",
+        ),
+      );
+  // The listener may already listen (another reader started it): its
+  // `listening` then does not come, so the catch-up runs here too.
+  const unsubscribe = container
     .resolve<IDeviceEventsListener>(DI_TOKENS.DeviceEventsListener)
-    .subscribe((deviceId) => {
-      void queues.announce(DEVICE_EVENTS_QUEUE, { deviceId });
-    });
+    .subscribe((deviceId) => jobs.onEvent(deviceId), catchUp);
+  catchUp();
+  return unsubscribe;
 }

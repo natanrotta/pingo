@@ -1,23 +1,23 @@
 import type {
-  MessageRecipientDTO,
   MessageSource,
   MessageStatusResponseDTO,
-  ReviewMessageDTO,
 } from "@pingo/shared-types";
 import { type MessageStatus } from "../value-object/message-status";
 import { type MessageType } from "../value-object/message-type";
 import type { OutgoingContent } from "../value-object/outgoing-content";
 
-/** Why a person refused a held message. */
-export const REJECTED_REASON = "rejected";
-
+/** A send of the QR code: a row of `message` that the API queued (PENDING)
+ *  and the connector claims, sends and settles. */
 export interface OutboxMessageProps {
   id: string;
   deviceId: string;
+  /** The chat it is in, from the moment it was accepted. */
+  chatId: string;
   idempotencyKey: string;
   /** Tells an idempotent replay from a key reused for something else. */
   requestHash: string;
   source: MessageSource;
+  /** The JID of its chat: who the connector sends it to. */
   toJid: string;
   type: MessageType;
   /** null when it cannot be read. */
@@ -45,8 +45,21 @@ export class OutboxMessage {
     return this.props.deviceId;
   }
 
+  get chatId(): string {
+    return this.props.chatId;
+  }
+
+  get type(): MessageType {
+    return this.props.type;
+  }
+
   get requestHash(): string {
     return this.props.requestHash;
+  }
+
+  /** What it carries; null when what was stored cannot be read, or is gone. */
+  get content(): OutgoingContent | null {
+    return this.props.content;
   }
 
   get toJid(): string {
@@ -57,15 +70,6 @@ export class OutboxMessage {
     return this.props.status;
   }
 
-  /** It can be queued again. An UNCERTAIN one may reach the person twice, so
-   *  this is always a person's decision. What a person rejected stays so. */
-  get canResend(): boolean {
-    return (
-      this.status === "UNCERTAIN" ||
-      (this.status === "FAILED" && this.props.failureReason !== REJECTED_REASON)
-    );
-  }
-
   /** The status projection: never the recipient or the content. */
   public toJSON(): MessageStatusResponseDTO {
     return {
@@ -74,24 +78,6 @@ export class OutboxMessage {
       failureReason: this.props.failureReason,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
-    };
-  }
-
-  /** What a person needs to decide about the message. */
-  public toReview(recipient: MessageRecipientDTO): ReviewMessageDTO {
-    const { content } = this.props;
-    return {
-      id: this.id,
-      deviceId: this.deviceId,
-      recipient,
-      type: this.props.type,
-      source: this.props.source,
-      status: this.status,
-      failureReason: this.props.failureReason,
-      isFirstContact: this.props.isFirstContact,
-      text: content?.text ?? content?.emoji ?? null,
-      createdAt: this.props.createdAt.toISOString(),
-      expiresAt: this.props.expiresAt.toISOString(),
     };
   }
 }

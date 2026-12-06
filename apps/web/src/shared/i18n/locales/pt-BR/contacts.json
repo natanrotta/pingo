@@ -1,0 +1,209 @@
+{
+  "title": "Contatos",
+  "description": "As pessoas da conta, com e-mail, telefone e etiquetas.",
+  "searchPlaceholder": "Buscar nome, e-mail ou telefone",
+  "searchLabel": "Buscar contatos",
+  "newContact": "Novo contato",
+  "list": {
+    "all": "Todos os contatos",
+    "filtered": "Contatos filtrados",
+    "count_one": "{{count}} contato",
+    "count_other": "{{count}} contatos",
+    "loadMore": "Carregar mais",
+    "loadingMore": "Carregando mais contatos"
+  },
+  "table": {
+    "label": "Contatos",
+    "selectAll": "Selecionar todos os contatos da lista",
+    "select": "Selecionar {{name}}",
+    "name": "Nome",
+    "email": "E-mail",
+    "phone": "Telefone",
+    "tags": "Etiquetas",
+    "createdAt": "Criado em",
+    "noEmail": "Sem e-mail",
+    "actions": "Ações de {{name}}",
+    "moreTags": "Também: {{labels}}"
+  },
+  "actions": {
+    "edit": "Editar",
+    "delete": "Excluir"
+  },
+  "filter": {
+    "tags": "Etiquetas",
+    "tagsActive_one": "Etiquetas: {{count}} selecionada",
+    "tagsActive_other": "Etiquetas: {{count}} selecionadas",
+    "match": "Contatos com",
+    "matchOption": {
+      "any": "Qualquer uma",
+      "all": "Todas"
+    },
+    "noTags": "Nenhuma etiqueta ainda",
+    "clear": "Limpar",
+    "email": "E-mail",
+    "emailOption": {
+      "any": "Com ou sem e-mail",
+      "with": "Com e-mail",
+      "without": "Sem e-mail"
+    },
+    "created": "Criado em",
+    "tagsTitle": "Filtrar por etiquetas"
+  },
+  "bulk": {
+    "label": "Ações nos contatos selecionados",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "addTag": "Aplicar etiqueta",
+    "removeTag": "Remover etiqueta",
+    "delete": "Excluir",
+    "clear": "Limpar seleção",
+    "done": {
+      "addTag_one": "Etiqueta aplicada a {{count}} contato",
+      "addTag_other": "Etiqueta aplicada a {{count}} contatos",
+      "removeTag_one": "Etiqueta removida de {{count}} contato",
+      "removeTag_other": "Etiqueta removida de {{count}} contatos",
+      "delete_one": "{{count}} contato excluído",
+      "delete_other": "{{count}} contatos excluídos"
+    },
+    "deleteTitle_one": "Excluir {{count}} contato?",
+    "deleteTitle_other": "Excluir {{count}} contatos?",
+    "deleteDescription": "Excluir é definitivo: as conversas com eles também são apagadas, e as novas mensagens dessas pessoas são descartadas. Só uma conversa que você iniciar cria um novo contato."
+  },
+  "form": {
+    "newTitle": "Novo contato",
+    "name": "Nome",
+    "email": "E-mail",
+    "phone": "Telefone",
+    "country": "País do telefone",
+    "tags": "Etiquetas",
+    "removeTag": "Remover a etiqueta {{label}}",
+    "source": "Origem",
+    "createdAt": "Criado em",
+    "updatedAt": "Atualizado em",
+    "create": "Criar contato",
+    "created": "Contato criado",
+    "saved": "Contato salvo",
+    "deleted": "Contato excluído",
+    "errors": {
+      "nameRequired": "Informe o nome",
+      "emailInvalid": "E-mail inválido",
+      "needsEmailOrPhone": "Precisa de pelo menos e-mail ou telefone",
+      "emailTaken": "Outro contato já tem este e-mail",
+      "phoneTaken": "Outro contato já tem este telefone",
+      "phoneInvalid": "Telefone inválido para o país escolhido"
+    },
+    "editTitle": "Editar contato",
+    "description": "Um nome e pelo menos um e-mail ou telefone.",
+    "namePlaceholder": "Ex.: Ana Souza",
+    "emailPlaceholder": "nome@empresa.com",
+    "save": "Salvar"
+  },
+  "source": {
+    "CHANNEL": "Atendimento",
+    "MANUAL": "Cadastro manual",
+    "MCP": "MCP",
+    "API": "API"
+  },
+  "delete": {
+    "title": "Excluir {{name}}?",
+    "description": "Excluir é definitivo: as conversas com ele também são apagadas, e as novas mensagens dessa pessoa são descartadas. Só uma conversa que você iniciar cria um novo contato."
+  },
+  "tags": {
+    "open": "Etiquetas",
+    "title": "Etiquetas",
+    "color": "Cor da etiqueta",
+    "label": "Nome da etiqueta",
+    "rename": "Renomear {{label}}",
+    "delete": "Excluir {{label}}",
+    "changeColor": "Mudar a cor de {{label}}",
+    "count_one": "{{count}} contato",
+    "count_other": "{{count}} contatos",
+    "deleteTitle": "Excluir a etiqueta {{label}}?",
+    "deleteImpact_zero": "Nenhum contato tem esta etiqueta.",
+    "deleteImpact_one": "Sai de {{count}} contato.",
+    "deleteImpact_other": "Sai de {{count}} contatos.",
+    "new": "Nova etiqueta",
+    "searchPlaceholder": "Buscar etiqueta",
+    "searchLabel": "Buscar etiquetas",
+    "empty": {
+      "title": "Nenhuma etiqueta ainda",
+      "description": "Crie etiquetas para agrupar os contatos."
+    },
+    "noResults": "Nenhuma etiqueta encontrada",
+    "noResultsDescription": "Tente outro nome.",
+    "errors": {
+      "labelRequired": "Informe o nome da etiqueta",
+      "labelTaken": "Já existe uma etiqueta com este nome"
+    }
+  },
+  "colors": {
+    "blue": "Azul",
+    "sky": "Celeste",
+    "teal": "Verde-água",
+    "green": "Verde",
+    "purple": "Roxo",
+    "pink": "Rosa",
+    "red": "Vermelho",
+    "gray": "Cinza"
+  },
+  "empty": {
+    "title": "Nenhum contato ainda",
+    "description": "Crie um contato aqui ou importe uma lista pelo MCP."
+  },
+  "noResults": {
+    "title": "Nenhum contato encontrado",
+    "description": "Nenhum contato corresponde à busca ou aos filtros.",
+    "clear": "Limpar filtros"
+  },
+  "error": {
+    "title": "Não foi possível carregar os contatos",
+    "description": "Verifique a conexão e tente de novo.",
+    "retry": "Tentar novamente"
+  },
+  "chat": {
+    "open": "Ver contato",
+    "openNamed": "Ver o contato {{name}}",
+    "tags": "Etiquetas do contato"
+  },
+  "phone": {
+    "country": "País do telefone: {{country}}",
+    "countries": "Países",
+    "search": "Buscar país…",
+    "searchLabel": "Buscar país",
+    "noResults": "Nenhum país encontrado",
+    "numberPlaceholder": "Número"
+  },
+  "tagSelect": {
+    "placeholder": "Selecione etiquetas para o contato",
+    "search": "Buscar etiqueta…",
+    "searchLabel": "Buscar etiqueta",
+    "empty": "Nenhuma etiqueta ainda",
+    "noResults": "Nenhuma etiqueta encontrada",
+    "create": "Criar nova etiqueta",
+    "createNamed": "Criar “{{label}}”"
+  },
+  "tagCreate": {
+    "title": "Nova etiqueta",
+    "description": "Um nome curto e uma cor para reconhecer de relance.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Urgente",
+    "count": "{{count}} de {{max}} caracteres",
+    "color": "Cor",
+    "preview": "Prévia",
+    "previewEmpty": "Etiqueta",
+    "create": "Criar"
+  },
+  "campaignFilter": {
+    "label": "Campanhas",
+    "active_one": "Campanhas: {{count}} selecionada",
+    "active_other": "Campanhas: {{count}} selecionadas",
+    "title": "Filtrar por campanhas de e-mail",
+    "side": "Participação",
+    "participated": "Participou",
+    "notParticipated": "Não participou",
+    "search": "Buscar campanha",
+    "none": "Nenhuma campanha enviada ainda",
+    "noResults": "Nenhuma campanha com este nome",
+    "max": "No máximo {{count}} campanhas de cada lado."
+  }
+}

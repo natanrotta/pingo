@@ -9,52 +9,152 @@ export const queryKeys = {
         ? ([...queryKeys.devices.all, "qr", id] as const)
         : ([...queryKeys.devices.all, "qr", id, attempt] as const),
     groups: (id: string) => [...queryKeys.devices.all, "groups", id] as const,
-    connectionLog: (id: string) =>
-      [...queryKeys.devices.all, "connection-log", id] as const,
     webhookDeliveries: (id: string) =>
       [...queryKeys.devices.all, "webhook-deliveries", id] as const,
     officialSetup: () => [...queryKeys.devices.all, "official-setup"] as const,
+    instagramSetup: () =>
+      [...queryKeys.devices.all, "instagram-setup"] as const,
+    /** The imports of the history that are queued or running, of the account. */
+    activeHistorySyncs: () =>
+      [...queryKeys.devices.all, "history-syncs", "active"] as const,
   },
-  official: {
-    all: ["official"] as const,
-    messageStatus: (id: string) =>
-      [...queryKeys.official.all, "message-status", id] as const,
+  instagram: {
+    all: ["instagram"] as const,
+    /** Every read of comments and mentions, whatever the ids. */
+    allInteractions: () =>
+      [...queryKeys.instagram.all, "interactions"] as const,
+    /** The comments and mentions of the messages on screen. */
+    interactions: (deviceId: string, ids: readonly string[]) =>
+      [...queryKeys.instagram.allInteractions(), deviceId, ...ids] as const,
+    /** The picture of a post, or of what a message shares. */
+    preview: (deviceId: string, kind: "post" | "message", id: string) =>
+      [...queryKeys.instagram.all, "preview", deviceId, kind, id] as const,
   },
   templates: {
     all: ["templates"] as const,
     /** The templates of a device and its newest import. */
     list: (deviceId: string) =>
       [...queryKeys.templates.all, "list", deviceId] as const,
+    /** The templates of every official device, or of the WABA of one, with
+     *  their sends and the newest import. */
+    account: (deviceId: string | null) =>
+      [...queryKeys.templates.all, "account", deviceId ?? "all"] as const,
+  },
+  contacts: {
+    all: ["contacts"] as const,
+    /** Every list, whatever its filter. */
+    lists: () => [...queryKeys.contacts.all, "list"] as const,
+    /** Every single contact read on its own (a chat's header). */
+    details: () => [...queryKeys.contacts.all, "detail"] as const,
+    /** One contact, as a chat's header shows it. */
+    detail: (id: string) => [...queryKeys.contacts.details(), id] as const,
+    /** One list, a page at a time. The tags are sorted by the caller, so the
+     *  same choice is the same list. */
+    list: (filter: {
+      search: string;
+      tagIds: readonly string[];
+      tagMatch: string;
+      email: string;
+      createdFrom: string | null;
+      createdTo: string | null;
+      campaigns: {
+        participated: readonly string[];
+        notParticipated: readonly string[];
+      };
+    }) =>
+      [
+        ...queryKeys.contacts.lists(),
+        filter.search,
+        filter.tagIds.join(","),
+        filter.tagMatch,
+        filter.email,
+        filter.createdFrom ?? "",
+        filter.createdTo ?? "",
+        filter.campaigns.participated.join(","),
+        filter.campaigns.notParticipated.join(","),
+      ] as const,
+    /** The e-mail campaigns a contact can be filtered by (`contacts` owns
+     *  this read of the campaigns: their id, name and status only). */
+    campaignOptions: () => [...queryKeys.contacts.all, "campaign-options"] as const,
+  },
+  tags: {
+    all: ["tags"] as const,
+    /** Every tag of the account, with its count of contacts. */
+    list: () => [...queryKeys.tags.all, "list"] as const,
+  },
+  emailMarketing: {
+    all: ["email-marketing"] as const,
+    /** The account's MillionSend connection (`null` when none). */
+    connection: () => [...queryKeys.emailMarketing.all, "connection"] as const,
+    /** The sending domain's tracking, read from MillionSend. */
+    tracking: () => [...queryKeys.emailMarketing.connection(), "tracking"] as const,
+    templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
+    template: (id: string) =>
+      [...queryKeys.emailMarketing.templates(), id] as const,
+    /** The day's quota of the campaigns. */
+    quota: () => [...queryKeys.emailMarketing.all, "quota"] as const,
+    campaigns: () => [...queryKeys.emailMarketing.all, "campaigns"] as const,
+    campaignList: (status: string | null) =>
+      [...queryKeys.emailMarketing.campaigns(), "list", status] as const,
+    campaign: (id: string) =>
+      [...queryKeys.emailMarketing.campaigns(), "detail", id] as const,
+    /** Every page of a campaign's recipients, whatever the filter. */
+    campaignRecipients: (id: string) =>
+      [...queryKeys.emailMarketing.campaigns(), "recipients", id] as const,
+    recipients: (id: string, filter: string | null, search = "") =>
+      [...queryKeys.emailMarketing.campaignRecipients(id), filter, search] as const,
+    audience: (input: unknown) =>
+      [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
   },
   account: {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,
+    apiHealth: () => [...queryKeys.account.all, "api-health"] as const,
   },
   messaging: {
     all: ["messaging"] as const,
-    messageStatus: (id: string) =>
-      [...queryKeys.messaging.all, "message-status", id] as const,
-    queueSummary: () => [...queryKeys.messaging.all, "queue-summary"] as const,
-    review: () => [...queryKeys.messaging.all, "review"] as const,
+    /** A send of any channel, polled until it settles. */
+    sentMessage: (deviceId: string, messageId: string) =>
+      [...queryKeys.messaging.all, "sent", deviceId, messageId] as const,
+    /** The conversations an Instagram Sandbox can write to. */
+    recipients: (deviceId: string) =>
+      [...queryKeys.messaging.all, "recipients", deviceId] as const,
   },
   conversations: {
     all: ["conversations"] as const,
     /** Every list, whatever its filter. */
     allChats: () => [...queryKeys.conversations.all, "chats"] as const,
-    /** `deviceId` is empty for the list of every device. */
-    chats: (deviceId: string, search: string) =>
-      [...queryKeys.conversations.allChats(), deviceId, search] as const,
-    /** The newest messages of a conversation, which are polled. */
+    /** One list of the inbox, a page at a time. The devices are sorted by the
+     *  caller, so the same choice is the same list. */
+    inbox: (filter: {
+      tab: string;
+      channel: string | null;
+      deviceIds: readonly string[];
+      search: string;
+      /** The period, as instants; absent or null is open. */
+      from?: string | null;
+      to?: string | null;
+    }) =>
+      [
+        ...queryKeys.conversations.allChats(),
+        "inbox",
+        filter.tab,
+        filter.channel ?? "all",
+        filter.deviceIds.join(","),
+        filter.search,
+        filter.from ?? "",
+        filter.to ?? "",
+      ] as const,
+    /** Every chat read by its id. */
+    chatsById: () => [...queryKeys.conversations.allChats(), "by-id"] as const,
+    /** A chat read by its id: the one a link opens, when no list has it. */
+    chat: (chatId: string) =>
+      [...queryKeys.conversations.chatsById(), chatId] as const,
+    /** The unread chats of the account: the dot on the menu. */
+    summary: () => [...queryKeys.conversations.all, "summary"] as const,
+    /** The messages of a conversation, a page at a time from the newest.
+     *  Never polled: the live stream patches it. */
     messages: (chatId: string) =>
       [...queryKeys.conversations.all, "messages", chatId] as const,
-    /** What is older than the position `before`. Never polled, so it is not
-     *  under `messages`. */
-    olderMessages: (chatId: string, before: string | null) =>
-      [
-        ...queryKeys.conversations.all,
-        "older-messages",
-        chatId,
-        before,
-      ] as const,
   },
 } as const;

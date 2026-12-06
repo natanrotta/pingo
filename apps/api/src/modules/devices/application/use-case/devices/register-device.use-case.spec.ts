@@ -37,9 +37,21 @@ describe("RegisterDeviceUseCase", () => {
       onReceive: null,
       onMessageStatus: null,
       onSend: null,
-      onAlert: null,
       onWaiting: null,
+      onComment: null,
+      onMention: null,
     });
+  });
+
+  it("keeps the history sync off unless asked", async () => {
+    const off = await sut.execute(ACCOUNT_A, { name: "off" });
+    const on = await sut.execute(ACCOUNT_A, { name: "on", syncHistory: true });
+    expect(
+      (await devices.findById(ACCOUNT_A, off.id))?.toJSON().syncHistory,
+    ).toBe(false);
+    expect(
+      (await devices.findById(ACCOUNT_A, on.id))?.toJSON().syncHistory,
+    ).toBe(true);
   });
 
   it("rejects a duplicate name within the same account", async () => {

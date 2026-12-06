@@ -35,6 +35,15 @@ export class FakeMetaCloudApi implements IMetaCloudApi {
       targets: {},
     });
 
+  exchangeLogin: IMetaCloudApi["exchangeLogin"] = (...args) =>
+    this.reply("exchangeLogin", args, "long-lived-token-0123456789");
+
+  extendToken: IMetaCloudApi["extendToken"] = (...args) =>
+    this.reply("extendToken", args, "long-lived-token-0123456789");
+
+  listGrantedAccounts: IMetaCloudApi["listGrantedAccounts"] = (...args) =>
+    this.reply("listGrantedAccounts", args, []);
+
   listPhoneNumbers: IMetaCloudApi["listPhoneNumbers"] = (...args) =>
     this.reply("listPhoneNumbers", args, [
       {
@@ -77,6 +86,18 @@ export class FakeMetaCloudApi implements IMetaCloudApi {
   downloadMedia: IMetaCloudApi["downloadMedia"] = (...args) =>
     this.reply("downloadMedia", args, {
       body: Readable.from([Buffer.from("file")]),
+      mimeType: "image/jpeg",
+    });
+
+  getBusinessProfile: IMetaCloudApi["getBusinessProfile"] = (...args) =>
+    this.reply("getBusinessProfile", args, {
+      about: "Doces",
+      pictureUrl: "https://pps.whatsapp.net/v/photo.jpg",
+    });
+
+  downloadPicture: IMetaCloudApi["downloadPicture"] = (...args) =>
+    this.reply("downloadPicture", args, {
+      body: Readable.from([Buffer.from("photo")]),
       mimeType: "image/jpeg",
     });
 

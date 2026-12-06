@@ -1,11 +1,12 @@
 import { vi } from "vitest";
 import pino from "pino";
+import { DEVICE_WEBHOOK_HOOKS } from "@pingo/shared-types";
 
 vi.mock("../config", () => ({
   env: { LOG_LEVEL: "info", NODE_ENV: "test" },
 }));
 
-import { redactPaths, pathOnly } from "./logger";
+import { loggableBody, redactPaths, pathOnly } from "./logger";
 
 describe("logger redact paths", () => {
   it("mirrors every sensitive path under both req.* and request.*", () => {
@@ -34,15 +35,29 @@ describe("logger redact paths", () => {
       "request.body.text",
       "request.body.image",
       "request.body.query",
+      "request.body.search",
       "request.body.params",
       "request.body.onReceiveSecret",
       "request.body.onWaitingSecret",
       "request.body.onWaiting",
       "request.body.onReceive",
-      "request.body.onAlert",
+      "request.body.onComment",
+      "req.body.onComment",
+      "request.body.onMention",
+      "req.body.onMention",
+      // MillionSend's webhook: its signature and the secret that signs it.
+      'req.headers["webhook-signature"]',
+      'request.headers["svix-signature"]',
+      "request.body.signing_secret",
+      "request.body.signingSecret",
     ]) {
       expect(redactPaths).toContain(path);
     }
+  });
+
+  it.each(DEVICE_WEBHOOK_HOOKS)("redacts the URL of %s", (hook) => {
+    expect(redactPaths).toContain(`req.body.${hook}`);
+    expect(redactPaths).toContain(`request.body.${hook}`);
   });
 
   it("functionally redacts credentials + PHI in a customProps-shaped record", () => {
@@ -80,6 +95,50 @@ describe("logger redact paths", () => {
   });
 });
 
+describe("e-mail marketing bodies", () => {
+  const logRejected = (body: Record<string, unknown>) => {
+    let line = "";
+    const sink = pino(
+      { redact: { paths: redactPaths, censor: "[REDACTED]" } },
+      { write: (s: string) => (line = s) },
+    );
+    sink.warn({ request: { method: "PUT", url: "/x", headers: {}, body } });
+    return line;
+  };
+
+  it("never logs the MillionSend key or the sender of a refused connection", () => {
+    const line = logRejected({
+      apiKey: "ms_live_supersecret",
+      fromName: "Cuidda",
+      fromEmail: "oi@cuidda.digital",
+      replyTo: "ana@cuidda.digital",
+    });
+    const body = JSON.parse(line).request.body;
+    expect(body).toMatchObject({
+      apiKey: "[REDACTED]",
+      fromEmail: "[REDACTED]",
+      replyTo: "[REDACTED]",
+    });
+    expect(line).not.toContain("ms_live_supersecret");
+    expect(line).not.toContain("cuidda.digital");
+  });
+
+  it("never logs the content of a refused template", () => {
+    const line = logRejected({
+      name: "Promo",
+      subject: "Oi Ana",
+      html: "<p>conteúdo do cliente</p>",
+    });
+    for (const text of ["Oi Ana", "conteúdo do cliente"]) {
+      expect(line).not.toContain(text);
+    }
+    for (const field of ["apiKey", "fromEmail", "replyTo", "html", "subject"]) {
+      expect(redactPaths).toContain(`req.body.${field}`);
+      expect(redactPaths).toContain(`request.body.${field}`);
+    }
+  });
+});
+
 describe("pathOnly", () => {
   it("strips the query string (PHI/token) from a URL", () => {
     expect(pathOnly("/patients?search=Jo%C3%A3o+Silva")).toBe("/patients");
@@ -94,5 +153,26 @@ describe("pathOnly", () => {
 
   it("handles undefined", () => {
     expect(pathOnly(undefined)).toBeUndefined();
+  });
+
+  it("never logs the token of an unsubscribe link", () => {
+    expect(pathOnly("/api/email/unsubscribe/v1.r-1.c2lnbmF0dXJl")).toBe(
+      "/api/email/unsubscribe/[REDACTED]",
+    );
+  });
+});
+
+describe("loggableBody", () => {
+  it("logs only the size of a raw body, never its bytes", () => {
+    const raw = Buffer.from('{"from":"5511999990000","text":"segredo"}');
+    const logged = loggableBody(raw);
+    expect(logged).toEqual({ bytes: raw.length });
+    expect(JSON.stringify(logged)).not.toContain("segredo");
+  });
+
+  it("leaves a parsed body to the redact paths", () => {
+    const body = { name: "Loja" };
+    expect(loggableBody(body)).toBe(body);
+    expect(loggableBody(undefined)).toBeUndefined();
   });
 });

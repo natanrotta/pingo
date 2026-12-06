@@ -1,7 +1,7 @@
 import type { IMessageTemplatesRepository } from "@modules/whatsapp-official/domain/repository/message-templates-repository.interface";
 import type { IOfficialAccountsRepository } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
 import type { IOfficialInboxRepository } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
-import type { IOfficialOutboxRepository } from "@modules/whatsapp-official/domain/repository/official-outbox-repository.interface";
+import type { IOfficialSendsRepository } from "@modules/whatsapp-official/domain/repository/official-sends-repository.interface";
 import { makeCredentials } from "./official.factory";
 
 // What these keep depends on SQL, so specs only script their answers. By
@@ -17,9 +17,21 @@ export const mockOfficialAccountsRepository = () => ({
   updateToken: vi
     .fn<IOfficialAccountsRepository["updateToken"]>()
     .mockResolvedValue(undefined),
+  listExpiredTokenDevicesInternal: vi
+    .fn<IOfficialAccountsRepository["listExpiredTokenDevicesInternal"]>()
+    .mockResolvedValue([]),
   delete: vi
     .fn<IOfficialAccountsRepository["delete"]>()
     .mockResolvedValue(false),
+  listAccounts: vi
+    .fn<IOfficialAccountsRepository["listAccounts"]>()
+    .mockResolvedValue([
+      {
+        officialAccountId: "official-account-1",
+        wabaId: "100",
+        deviceIds: ["device-1"],
+      },
+    ]),
   findCredentialsInternal: vi
     .fn<IOfficialAccountsRepository["findCredentialsInternal"]>()
     .mockResolvedValue(makeCredentials()),
@@ -47,31 +59,14 @@ export const mockOfficialAccountsRepository = () => ({
   saveHealthInternal: vi
     .fn<IOfficialAccountsRepository["saveHealthInternal"]>()
     .mockResolvedValue(undefined),
-  claimHealthChecksInternal:
-    vi.fn<IOfficialAccountsRepository["claimHealthChecksInternal"]>(),
-  requestHealthChecksInternal: vi
-    .fn<IOfficialAccountsRepository["requestHealthChecksInternal"]>()
-    .mockResolvedValue(undefined),
-  existsInternal: vi.fn<IOfficialAccountsRepository["existsInternal"]>(),
 });
 
 export const mockOfficialInboxRepository = () => ({
-  saveEvent: vi
-    .fn<IOfficialInboxRepository["saveEvent"]>()
-    .mockResolvedValue("event-1"),
-  findPendingEvent: vi
-    .fn<IOfficialInboxRepository["findPendingEvent"]>()
-    .mockResolvedValue(null),
-  completeEvent: vi
-    .fn<IOfficialInboxRepository["completeEvent"]>()
-    .mockResolvedValue(undefined),
-  claimPendingEvents: vi.fn<IOfficialInboxRepository["claimPendingEvents"]>(),
-  failEvent: vi.fn<IOfficialInboxRepository["failEvent"]>(),
-  reopenEvent: vi.fn<IOfficialInboxRepository["reopenEvent"]>(),
-  eventState: vi.fn<IOfficialInboxRepository["eventState"]>(),
-  purgeEvents: vi.fn<IOfficialInboxRepository["purgeEvents"]>(),
   saveInbound: vi
     .fn<IOfficialInboxRepository["saveInbound"]>()
+    .mockResolvedValue(undefined),
+  saveReaction: vi
+    .fn<IOfficialInboxRepository["saveReaction"]>()
     .mockResolvedValue(undefined),
   applyStatus: vi
     .fn<IOfficialInboxRepository["applyStatus"]>()
@@ -86,40 +81,22 @@ export const mockOfficialInboxRepository = () => ({
   findRaw: vi.fn<IOfficialInboxRepository["findRaw"]>().mockResolvedValue(null),
 });
 
-export const mockOfficialOutboxRepository = () => ({
+export const mockOfficialSendsRepository = () => ({
   findById: vi
-    .fn<IOfficialOutboxRepository["findById"]>()
+    .fn<IOfficialSendsRepository["findById"]>()
+    .mockResolvedValue(null),
+  findSent: vi
+    .fn<IOfficialSendsRepository["findSent"]>()
     .mockResolvedValue(null),
   findByIdempotencyKey: vi
-    .fn<IOfficialOutboxRepository["findByIdempotencyKey"]>()
+    .fn<IOfficialSendsRepository["findByIdempotencyKey"]>()
     .mockResolvedValue(null),
-  enqueue: vi.fn<IOfficialOutboxRepository["enqueue"]>(),
-  claimNext: vi
-    .fn<IOfficialOutboxRepository["claimNext"]>()
-    .mockResolvedValue(null),
-  nextAttemptAt: vi
-    .fn<IOfficialOutboxRepository["nextAttemptAt"]>()
-    .mockResolvedValue(null),
+  begin: vi.fn<IOfficialSendsRepository["begin"]>(),
   complete: vi
-    .fn<IOfficialOutboxRepository["complete"]>()
+    .fn<IOfficialSendsRepository["complete"]>()
     .mockResolvedValue(undefined),
-  reschedule: vi
-    .fn<IOfficialOutboxRepository["reschedule"]>()
-    .mockResolvedValue(undefined),
-  fail: vi.fn<IOfficialOutboxRepository["fail"]>().mockResolvedValue(undefined),
-  markUncertain: vi
-    .fn<IOfficialOutboxRepository["markUncertain"]>()
-    .mockResolvedValue(undefined),
-  settleStale: vi.fn<IOfficialOutboxRepository["settleStale"]>(),
-  listOverdue: vi.fn<IOfficialOutboxRepository["listOverdue"]>(),
-  purge: vi.fn<IOfficialOutboxRepository["purge"]>(),
-  saveMedia: vi
-    .fn<IOfficialOutboxRepository["saveMedia"]>()
-    .mockResolvedValue(undefined),
-  hasMedia: vi
-    .fn<IOfficialOutboxRepository["hasMedia"]>()
-    .mockResolvedValue(true),
-  purgeMedia: vi.fn<IOfficialOutboxRepository["purgeMedia"]>(),
+  fail: vi.fn<IOfficialSendsRepository["fail"]>().mockResolvedValue(undefined),
+  openChat: vi.fn<IOfficialSendsRepository["openChat"]>(),
 });
 
 export const mockMessageTemplatesRepository = () => ({
@@ -128,24 +105,18 @@ export const mockMessageTemplatesRepository = () => ({
   lastSync: vi
     .fn<IMessageTemplatesRepository["lastSync"]>()
     .mockResolvedValue(null),
-  startSync: vi.fn<IMessageTemplatesRepository["startSync"]>(),
-  requestAnotherSync:
-    vi.fn<IMessageTemplatesRepository["requestAnotherSync"]>(),
-  findPageToFetch: vi
-    .fn<IMessageTemplatesRepository["findPageToFetch"]>()
-    .mockResolvedValue(null),
-  savePage: vi
-    .fn<IMessageTemplatesRepository["savePage"]>()
-    .mockResolvedValue(true),
-  listPendingPages: vi.fn<IMessageTemplatesRepository["listPendingPages"]>(),
-  failSync: vi.fn<IMessageTemplatesRepository["failSync"]>(),
-  endSync: vi
-    .fn<IMessageTemplatesRepository["endSync"]>()
-    .mockResolvedValue(undefined),
-  reopenSync: vi.fn<IMessageTemplatesRepository["reopenSync"]>(),
-  syncState: vi.fn<IMessageTemplatesRepository["syncState"]>(),
+  lastSyncs: vi
+    .fn<IMessageTemplatesRepository["lastSyncs"]>()
+    .mockResolvedValue(new Map()),
+  listByAccount: vi
+    .fn<IMessageTemplatesRepository["listByAccount"]>()
+    .mockResolvedValue([]),
+  countSends: vi
+    .fn<IMessageTemplatesRepository["countSends"]>()
+    .mockResolvedValue(new Map()),
+  saveImport: vi.fn<IMessageTemplatesRepository["saveImport"]>(),
+  failImport: vi.fn<IMessageTemplatesRepository["failImport"]>(),
   applyChange: vi
     .fn<IMessageTemplatesRepository["applyChange"]>()
     .mockResolvedValue(undefined),
-  purgeSyncs: vi.fn<IMessageTemplatesRepository["purgeSyncs"]>(),
 });

@@ -1,66 +1,88 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
-import type { StatusUpdate } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
+import { storedAt } from "@core/database/stored-at";
+import { PrismaRepliesRepository } from "@modules/replies/infrastructure/repository/prisma-replies.repository";
+import type {
+  InboundReaction,
+  StatusUpdate,
+} from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
 import {
   identity,
   inbound,
   seedOfficial,
 } from "@modules/whatsapp-official/test/official.seed";
+import { PrismaContactsRepository } from "@modules/contacts/infrastructure/repository/prisma-contacts.repository";
+import { parsePhone } from "@modules/contacts/domain/value-object/phone";
+import { withPerson } from "@test/chats";
 import { noTestDatabase } from "@test/database";
 import { PrismaOfficialInboxRepository } from "./prisma-official-inbox.repository";
-import { PrismaOfficialOutboxRepository } from "./prisma-official-outbox.repository";
+import type { OfficialOutgoing } from "@modules/whatsapp-official/domain/value-object/official-outgoing";
+import { PrismaOfficialSendsRepository } from "./prisma-official-sends.repository";
 
 const at = (time: string): Date => new Date(`2026-01-01T${time}:00.000Z`);
-const DAY_MS = 24 * 60 * 60 * 1000;
+const TEXT: OfficialOutgoing = {
+  type: "text",
+  text: { body: "oi", preview_url: true },
+};
 
 describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
   const sut = new PrismaOfficialInboxRepository();
-  const outbox = new PrismaOfficialOutboxRepository();
+  const sends = new PrismaOfficialSendsRepository();
   let device: Awaited<ReturnType<typeof seedOfficial>>;
 
-  const chats = () =>
-    prisma.chat.findMany({
-      where: { device_id: device.deviceId },
-      orderBy: { created_at: "asc" },
-      include: { messages: { orderBy: { occurred_at: "asc" } } },
-    });
+  /** With who the person is, as the API reads it (`findChatPerson`). */
+  const chats = async () =>
+    withPerson(
+      await prisma.chat.findMany({
+        where: { device_id: device.deviceId },
+        orderBy: { created_at: "asc" },
+        include: { messages: { orderBy: { occurred_at: "asc" } } },
+      }),
+    );
   const events = async (type: string) =>
     prisma.device_event.findMany({
       where: { device_id: device.deviceId, type },
       orderBy: { seq: "asc" },
     });
 
-  /** A message of ours that is in the queue. */
+  /** A message of ours that Meta was not asked about yet. */
   const queued = async (
     to: { chatId: string } | { phone: string },
     now = at("12:00"),
+    outgoing: OfficialOutgoing = TEXT,
   ) => {
-    const { message } = await outbox.enqueue({
+    const { message } = await sends.begin({
       ...device,
       to,
       idempotencyKey: randomUUID(),
       requestHash: "h",
       source: "dashboard",
       sentByUserId: null,
-      outgoing: { type: "text", text: { body: "oi", preview_url: true } },
-      content: { text: "oi" },
+      outgoing,
+      content: outgoing.type === "text" ? { text: "oi" } : {},
       hasMedia: false,
+      media: null,
       templateId: null,
       replyToMessageId: null,
-      expiresAt: new Date(now.getTime() + DAY_MS),
       now,
     });
     return message;
   };
+  /** What the request that saved it holds while Meta is asked. */
+  const sendOf = (id: string, outgoing: OfficialOutgoing = TEXT) => ({
+    id,
+    accountId: device.accountId,
+    deviceId: device.deviceId,
+    outgoing,
+  });
   const sent = async (phone = "5511999990000") => {
     const message = await queued({ phone });
-    const claimed = await outbox.claimNext(
-      message.chatId,
-      at("12:01"),
-      at("12:02"),
-    );
     const waMessageId = `wamid.${randomUUID()}`;
-    await outbox.complete(claimed!, { waMessageId, phone: null, bsuid: null });
+    await sends.complete(sendOf(message.id), {
+      waMessageId,
+      phone: null,
+      bsuid: null,
+    });
     return { id: message.id, chatId: message.chatId, waMessageId };
   };
   const status = (
@@ -191,6 +213,230 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
     });
   });
 
+  describe("reactions", () => {
+    let next = 0;
+    /** Each one is a message of Meta's, with its own id: a redelivery repeats
+     *  it. */
+    const reaction = (
+      emoji: string,
+      time: string,
+      overrides: Partial<InboundReaction> = {},
+    ): InboundReaction => ({
+      from: { ...identity("BR.1", "5511"), name: "Ana" },
+      waMessageId: `wamid.reaction-${(next += 1)}`,
+      targetWaMessageId: "wamid.target",
+      emoji,
+      occurredAt: at(time),
+      ...overrides,
+    });
+    /** The rows, in the order that decides which one a message shows. */
+    const reactions = () =>
+      prisma.message.findMany({
+        where: { device_id: device.deviceId, content_type: "reaction" },
+        orderBy: [{ occurred_at: "asc" }, { created_at: "asc" }, { id: "asc" }],
+      });
+    const emojiOf = (row: { content: string }): string =>
+      (JSON.parse(row.content) as { reaction: { emoji: string } }).reaction
+        .emoji;
+    /** What each message shows: the newest row of the person. */
+    const shown = async (): Promise<string[]> => {
+      const newest = new Map<string, string>();
+      for (const row of await reactions()) {
+        newest.set(row.target_wa_message_id ?? "", emojiOf(row));
+      }
+      return [...newest].map(([target, emoji]) => `${target}=${emoji}`).sort();
+    };
+    const told = async (): Promise<string[]> =>
+      (await events("message.reaction")).map(({ payload }) => {
+        const { targetWaMessageId, emoji } = payload as {
+          targetWaMessageId: string;
+          emoji: string;
+        };
+        return `${targetWaMessageId}=${emoji}`;
+      });
+    const messagesOf = <T extends { content_type: string }>(chat: {
+      messages: T[];
+    }): T[] => chat.messages.filter((row) => row.content_type !== "reaction");
+
+    it("are no message of the chat: the preview stays, the window opens, the event says it", async () => {
+      await sut.saveInbound(
+        device,
+        inbound(identity("BR.1", "5511"), { waMessageId: "wamid.target" }),
+      );
+      await sut.saveReaction(
+        device,
+        reaction("👍", "13:00", { waMessageId: "wamid.reaction" }),
+      );
+      const [chat] = await chats();
+      const [message] = messagesOf(chat!);
+      expect(messagesOf(chat!)).toHaveLength(1);
+      expect(chat).toMatchObject({
+        unread_count: 1,
+        last_message: { id: message!.id },
+        last_message_at: at("13:00"),
+        last_inbound_at: at("13:00"),
+        close_window_at: new Date("2026-01-02T13:00:00.000Z"),
+      });
+      // A row of `message` that names its target, by Meta's id and by ours.
+      expect(await reactions()).toMatchObject([
+        {
+          account_id: device.accountId,
+          chat_id: chat!.id,
+          type: "INBOUND",
+          status: null,
+          content: JSON.stringify({ reaction: { emoji: "👍" } }),
+          wa_message_id: "wamid.reaction",
+          target_wa_message_id: "wamid.target",
+          reply_to_message_id: message!.id,
+          sender_jid: "BR.1",
+          sender_name: "Ana",
+          has_media: false,
+          media_status: null,
+          occurred_at: at("13:00"),
+        },
+      ]);
+      expect(await events("message.reaction")).toMatchObject([
+        {
+          payload: {
+            chatId: chat!.id,
+            chatJid: null,
+            messageId: message!.id,
+            targetWaMessageId: "wamid.target",
+            emoji: "👍",
+            fromMe: false,
+            sender: "BR.1",
+            senderName: "Ana",
+          },
+        },
+      ]);
+      expect(await events("message.received")).toHaveLength(1);
+    });
+
+    it("the newest wins in any order, a removal is a row with no emoji, a redelivery stores nothing", async () => {
+      const heart = reaction("❤️", "13:00");
+      await sut.saveReaction(device, heart);
+      await sut.saveReaction(device, reaction("👍", "12:30"));
+      await sut.saveReaction(device, heart);
+      // Every one that arrived is kept; the redelivery is not one more.
+      expect((await reactions()).map(emojiOf)).toEqual(["👍", "❤️"]);
+      expect(await shown()).toEqual(["wamid.target=❤️"]);
+      // Its target is not stored: it is kept anyway, with no id of ours.
+      expect(await events("message.reaction")).toMatchObject([
+        { payload: { emoji: "❤️", messageId: null } },
+      ]);
+      expect((await reactions())[0]!.reply_to_message_id).toBeNull();
+
+      // An older removal that arrives late removes nothing.
+      await sut.saveReaction(device, reaction("", "12:45"));
+      expect(await shown()).toEqual(["wamid.target=❤️"]);
+      const removal = reaction("", "14:00");
+      await sut.saveReaction(device, removal);
+      await sut.saveReaction(device, removal);
+      // The add it removed, redelivered late, does not bring it back.
+      await sut.saveReaction(device, heart);
+      expect(await shown()).toEqual(["wamid.target="]);
+      expect(await reactions()).toHaveLength(4);
+      expect(await told()).toEqual(["wamid.target=❤️", "wamid.target="]);
+      expect(messagesOf((await chats())[0]!)).toEqual([]);
+    });
+
+    it("in the same second, the last to arrive is the one shown, and the event says only what changed", async () => {
+      const on = (target: string) => ({ targetWaMessageId: target });
+      await sut.saveReaction(device, reaction("👍", "13:00", on("A")));
+      await sut.saveReaction(device, reaction("", "13:00", on("A")));
+      await sut.saveReaction(device, reaction("👍", "13:00", on("B")));
+      await sut.saveReaction(device, reaction("❤️", "13:00", on("B")));
+      await sut.saveReaction(device, reaction("❤️", "13:00", on("B")));
+      // Nobody saw a reaction here: the removal is kept, and tells nobody.
+      await sut.saveReaction(device, reaction("", "13:00", on("C")));
+      await sut.saveReaction(device, reaction("🔥", "13:00", on("C")));
+
+      expect(await shown()).toEqual(["A=", "B=❤️", "C=🔥"]);
+      expect(await told()).toEqual(["A=👍", "A=", "B=👍", "B=❤️", "C=🔥"]);
+    });
+
+    it("are the chat's person, whichever id Meta gives each time", async () => {
+      await sut.saveReaction(device, reaction("👍", "13:00"));
+      await sut.saveReaction(
+        device,
+        reaction("❤️", "13:30", { from: identity(null, "5511") }),
+      );
+      // One chat, so one person: the newest is theirs, whoever Meta named.
+      expect(await chats()).toHaveLength(1);
+      expect(await shown()).toEqual(["wamid.target=❤️"]);
+
+      // Known by the phone first, by the BSUID later: still one person.
+      await sut.saveReaction(
+        device,
+        reaction("🔥", "13:00", {
+          from: identity(null, "5522"),
+          targetWaMessageId: "wamid.other",
+        }),
+      );
+      await sut.saveReaction(
+        device,
+        reaction("😂", "13:30", {
+          from: identity("BR.2", "5522"),
+          targetWaMessageId: "wamid.other",
+        }),
+      );
+      expect(await chats()).toHaveLength(2);
+      expect(await shown()).toEqual(["wamid.other=😂", "wamid.target=❤️"]);
+    });
+
+    it("follow the person when two chats are merged", async () => {
+      await sut.saveReaction(
+        device,
+        reaction("👍", "09:00", { from: identity(null, "5511") }),
+      );
+      await sut.saveReaction(
+        device,
+        reaction("🔥", "09:30", {
+          from: identity("BR.1"),
+          targetWaMessageId: "wamid.other",
+        }),
+      );
+      expect(await chats()).toHaveLength(2);
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      const [chat, ...others] = await chats();
+      expect(others).toEqual([]);
+      expect(
+        (await reactions()).map((row) => [row.chat_id, emojiOf(row)]),
+      ).toEqual([
+        [chat!.id, "👍"],
+        [chat!.id, "🔥"],
+      ]);
+      expect(await shown()).toEqual(["wamid.other=🔥", "wamid.target=👍"]);
+    });
+
+    it("of one person in two merged chats to the same message: the newest is shown", async () => {
+      await sut.saveReaction(
+        device,
+        reaction("👍", "09:00", { from: identity(null, "5511") }),
+      );
+      await sut.saveReaction(
+        device,
+        reaction("🔥", "09:30", { from: identity("BR.1") }),
+      );
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      expect(await chats()).toHaveLength(1);
+      expect((await reactions()).map(emojiOf)).toEqual(["👍", "🔥"]);
+      expect(await shown()).toEqual(["wamid.target=🔥"]);
+    });
+
+    it("a reaction never counts as unread, nor as a message to mark as read", async () => {
+      await sut.saveInbound(
+        device,
+        inbound(identity("BR.1", "5511"), { waMessageId: "wamid.target" }),
+      );
+      const [before] = await chats();
+      await sut.saveReaction(device, reaction("👍", "13:00"));
+      const [after] = await chats();
+      expect(after!.unread_count).toBe(before!.unread_count);
+      expect(after!.last_message).toEqual(before!.last_message);
+    });
+  });
+
   describe("who is on the other side", () => {
     it("is one chat, whichever id comes, and it learns the others", async () => {
       await sut.saveInbound(device, inbound(identity(null, "5511")));
@@ -201,10 +447,11 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       await sut.saveInbound(device, inbound(identity("BR.1")));
       const found = await chats();
       expect(found).toHaveLength(1);
+      // Meta's username of a WhatsApp user is not kept (contacts, Etapa 4c:
+      // the person is read from the contact, which has no such identity).
       expect(found[0]).toMatchObject({
         bsuid: "BR.1",
         phone: "5511",
-        username: "ana",
         name: "Ana",
       });
       expect(found[0]!.messages).toHaveLength(3);
@@ -245,16 +492,68 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       });
       expect(chat!.messages).toHaveLength(3);
       expect(chat!.last_message).toMatchObject({ id: ours.id });
-      // What waited in the old chat goes out from this one.
-      const claimed = await outbox.claimNext(
-        chat!.id,
-        at("11:00"),
-        at("11:01"),
-      );
-      expect(claimed).toMatchObject({
-        id: ours.id,
-        to: { phone: "5511", bsuid: "BR.1" },
+      // What waited in the old chat is of this one, and is still found.
+      expect(await stored(ours.id)).toMatchObject({
+        chat_id: chat!.id,
+        status: "PENDING",
       });
+      expect(await sends.findById(device.accountId, ours.id)).toMatchObject({
+        chatId: chat!.id,
+      });
+      // And the next send to it is told both ids of the person.
+      const next = await sends.begin({
+        ...device,
+        to: { chatId: chat!.id },
+        idempotencyKey: randomUUID(),
+        requestHash: "h",
+        source: "dashboard",
+        sentByUserId: null,
+        outgoing: TEXT,
+        content: { text: "oi" },
+        hasMedia: false,
+        media: null,
+        templateId: null,
+        replyToMessageId: null,
+        now: at("11:00"),
+      });
+      expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
+    });
+
+    it("is one contact, whose BSUID is of the official account", async () => {
+      await sut.saveInbound(device, inbound(identity(null, "5511")));
+      await sut.saveInbound(
+        device,
+        inbound({ ...identity("BR.1", "5511"), name: "Ana" }),
+      );
+      const [chat] = await chats();
+      const contact = await prisma.contact.findUniqueOrThrow({
+        where: { id: chat!.contact_id! },
+        include: { identities: { orderBy: { identifier_type: "asc" } } },
+      });
+      expect(contact).toMatchObject({ name: "Ana", source: "CHANNEL" });
+      expect(
+        contact.identities.map((i) => [
+          i.identifier_type,
+          i.scope,
+          i.external_id,
+        ]),
+      ).toEqual([
+        ["PHONE", "", "5511"],
+        ["BSUID", device.officialAccountId, "BR.1"],
+      ]);
+    });
+
+    it("a change of BSUID keeps one contact, whichever came first", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2", "5522"),
+      });
+      const live = await prisma.contact.findMany({
+        where: { account_id: device.accountId, deleted_at: null },
+      });
+      expect(live.map((c) => c.id)).toEqual([(await chats())[0]!.contact_id]);
     });
 
     it("a phone with another BSUID is another person", async () => {
@@ -265,6 +564,8 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         ["BR.1", null],
         ["BR.2", "5511"],
       ]);
+      // And another contact, which the phone moved to.
+      expect(new Set(found.map((chat) => chat.contact_id)).size).toBe(2);
     });
 
     it("keeps the chat when the person changes their number", async () => {
@@ -292,6 +593,29 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       expect((await chats())[0]).toMatchObject({ bsuid: "BR.2", phone: null });
     });
 
+    it("keeps the number a user typed to start the chat: it is still where a send goes", async () => {
+      // "Nova conversa" by a typed number: the contact has it in `phone`.
+      const { chatId } = await queued({ phone: "5511999990000" });
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511999990000")));
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2"),
+      });
+
+      const [chat, ...others] = await chats();
+      expect(others).toEqual([]);
+      expect(chat).toMatchObject({
+        id: chatId,
+        bsuid: "BR.2",
+        phone: "5511999990000",
+      });
+      const contact = await prisma.contact.findUniqueOrThrow({
+        where: { id: chat!.contact_id! },
+        include: { phone: true },
+      });
+      expect(contact.phone?.e164).toBe("+5511999990000");
+    });
+
     it("merges when the new id wrote before the notice of the change", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
@@ -303,6 +627,237 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       expect(found).toHaveLength(1);
       expect(found[0]).toMatchObject({ bsuid: "BR.2", phone: "5522" });
       expect(found[0]!.messages).toHaveLength(2);
+    });
+
+    it("the person waits since their first message, until we answer", async () => {
+      const who = identity("BR.1", "5511");
+      await sut.saveInbound(device, inbound(who, { occurredAt: at("12:01") }));
+      await sut.saveInbound(device, inbound(who, { occurredAt: at("12:02") }));
+      const [chat] = await chats();
+      expect(chat).toMatchObject({
+        waiting_since: at("12:01"),
+        answered_at: null,
+      });
+
+      // Accepted is enough: whoever wrote it had seen what came before.
+      await queued({ chatId: chat!.id }, at("12:03"));
+      expect((await chats())[0]).toMatchObject({
+        waiting_since: null,
+        answered_at: at("12:03"),
+      });
+
+      // One that Meta delivers late, older than the answer, reopens nothing.
+      await sut.saveInbound(device, inbound(who, { occurredAt: at("12:02") }));
+      expect((await chats())[0]).toMatchObject({ waiting_since: null });
+      await sut.saveInbound(device, inbound(who, { occurredAt: at("12:04") }));
+      expect((await chats())[0]).toMatchObject({
+        waiting_since: at("12:04"),
+        answered_at: at("12:03"),
+      });
+    });
+
+    it("two chats that become one wait since the first message after the last answer", async () => {
+      await sut.saveInbound(
+        device,
+        inbound(identity("BR.1", "5511"), { occurredAt: at("12:01") }),
+      );
+      await sut.saveInbound(
+        device,
+        inbound(identity("BR.2", "5522"), { occurredAt: at("12:05") }),
+      );
+      const [old] = await chats();
+      await queued({ chatId: old!.id }, at("12:03"));
+      expect((await chats()).map((chat) => chat.waiting_since)).toEqual([
+        null,
+        at("12:05"),
+      ]);
+
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2", "5522"),
+      });
+
+      expect(await chats()).toMatchObject([
+        { bsuid: "BR.2", answered_at: at("12:03"), waiting_since: at("12:05") },
+      ]);
+    });
+
+    // Deleting is final (the user's decision, Etapa 4b): a change of BSUID
+    // never joins a deleted chat with a live one.
+    it("a change to the id of a deleted chat leaves both as they are", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
+      await prisma.chat.update({
+        where: { id: (await chats()).find((c) => c.bsuid === "BR.2")!.id },
+        data: { deleted_at: at("12:00") },
+      });
+      expect(
+        await sut.changeIdentity(device.deviceId, {
+          previousBsuid: "BR.1",
+          current: identity("BR.2", "5522"),
+        }),
+      ).toBe(true);
+      expect(
+        (await chats()).map(({ bsuid, deleted_at }) => [bsuid, deleted_at]),
+      ).toEqual([
+        ["BR.1", null],
+        ["BR.2", at("12:00")],
+      ]);
+    });
+
+    it("a change from the id of a deleted chat changes nothing", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity("BR.2", "5522")));
+      await prisma.chat.update({
+        where: { id: (await chats()).find((c) => c.bsuid === "BR.1")!.id },
+        data: { deleted_at: at("12:00") },
+      });
+      await sut.changeIdentity(device.deviceId, {
+        previousBsuid: "BR.1",
+        current: identity("BR.2", "5522"),
+      });
+      expect(
+        (await chats()).map(({ bsuid, deleted_at, messages }) => [
+          bsuid,
+          deleted_at,
+          messages.length,
+        ]),
+      ).toEqual([
+        ["BR.1", at("12:00"), 1],
+        ["BR.2", null, 1],
+      ]);
+    });
+
+    it("drops what a person sends to a deleted chat or contact: no row, no event, no change", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      const [chat] = await chats();
+      await prisma.chat.update({
+        where: { id: chat!.id },
+        data: { deleted_at: at("12:00") },
+      });
+      const before = await prisma.chat.findUniqueOrThrow({
+        where: { id: chat!.id },
+      });
+      const eventsBefore = (await events("message.received")).length;
+
+      // By its BSUID, by its phone alone, and a reaction.
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      await sut.saveInbound(device, inbound(identity(null, "5511")));
+      await sut.saveReaction(device, {
+        from: identity("BR.1"),
+        waMessageId: `wamid.${randomUUID()}`,
+        targetWaMessageId: chat!.messages[0]!.wa_message_id!,
+        emoji: "👍",
+        occurredAt: at("13:00"),
+      });
+
+      const after = await chats();
+      expect(after).toHaveLength(1);
+      expect(after[0]!.messages).toHaveLength(1);
+      expect(after[0]).toMatchObject({
+        updated_at: before.updated_at,
+        unread_count: before.unread_count,
+        waiting_since: before.waiting_since,
+      });
+      expect(await events("message.received")).toHaveLength(eventsBefore);
+      expect(await events("message.reaction")).toHaveLength(0);
+
+      // A live chat of a deleted contact is dropped too.
+      await sut.saveInbound(device, inbound(identity("BR.7", "5577")));
+      const live = (await chats()).find(({ bsuid }) => bsuid === "BR.7")!;
+      await prisma.contact.update({
+        where: { id: live.contact_id! },
+        data: { deleted_at: at("12:00") },
+      });
+      await sut.saveInbound(device, inbound(identity("BR.7", "5577")));
+      expect(await prisma.message.count({ where: { chat_id: live.id } })).toBe(
+        1,
+      );
+    });
+
+    // Deleting blocks only while nobody holds the person: the user imported
+    // them again with the same phone, and what they send goes to that
+    // contact, which takes the deleted one's identities.
+    it("hears a deleted person again once a live contact holds the phone", async () => {
+      const contacts = new PrismaContactsRepository();
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
+      const [old] = await chats();
+      expect(
+        await contacts.bulkDelete(device.accountId, [old!.contact_id!]),
+      ).toBe(1);
+      const imported = await contacts.create({
+        accountId: device.accountId,
+        name: "Ana importada",
+        nameSource: "USER",
+        email: null,
+        phone: parsePhone("+5511988887777"),
+        tagIds: [],
+        source: "MANUAL",
+      });
+
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
+
+      const live = (await chats()).filter(({ deleted_at }) => !deleted_at);
+      expect(live).toHaveLength(1);
+      expect(live[0]).toMatchObject({ contact_id: imported.id });
+      expect(live[0]!.messages).toHaveLength(1);
+      expect(await prisma.message.count({ where: { chat_id: old!.id } })).toBe(
+        1,
+      );
+      expect(
+        await prisma.contact_merge.count({
+          where: {
+            kind: "HANDOVER",
+            from_contact_id: old!.contact_id!,
+            into_contact_id: imported.id,
+          },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.messaging_identity.count({
+          where: { contact_id: old!.contact_id! },
+        }),
+      ).toBe(0);
+    });
+
+    // A delete that commits between the drop check and the insert: the
+    // database refuses the message (`message_live_chat`), and the writer
+    // takes it as a drop.
+    it("drops a message whose chat was deleted while it was being saved", async () => {
+      await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
+      const [chat] = await chats();
+      const eventsBefore = (await events("message.received")).length;
+      let commit = (): void => undefined;
+      const deleting = prisma.$transaction(
+        async (tx) => {
+          await tx.chat.update({
+            where: { id: chat!.id },
+            data: { deleted_at: at("12:00") },
+          });
+          await new Promise<void>((resolve) => {
+            commit = resolve;
+          });
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      let saved = false;
+      const late = sut
+        .saveInbound(device, inbound(identity("BR.1", "5511")))
+        .then(() => {
+          saved = true;
+        });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // It waits for the delete in flight.
+      expect(saved).toBe(false);
+      commit();
+      await deleting;
+      await late;
+
+      expect(await prisma.message.count({ where: { chat_id: chat!.id } })).toBe(
+        1,
+      );
+      expect(await events("message.received")).toHaveLength(eventsBefore);
     });
 
     it("two changes can come in the wrong order", async () => {
@@ -367,12 +922,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "551188887777")));
       // With the ninth digit, which WhatsApp does not use for this number.
       const message = await queued({ phone: "5511988887777" });
-      const claimed = await outbox.claimNext(
-        message.chatId,
-        at("12:01"),
-        at("12:02"),
-      );
-      await outbox.complete(claimed!, {
+      await sends.complete(sendOf(message.id), {
         waMessageId: "wamid.x",
         phone: "551188887777",
         bsuid: null,
@@ -417,6 +967,93 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
     });
   });
 
+  // `replies` compares `message.created_at` with when the chat was announced,
+  // and the default of that column is when the transaction began.
+  it("a message stored after its chat was announced is not taken as announced, though its transaction began before", async () => {
+    const replies = new PrismaRepliesRepository();
+    const person = identity("BR.1", "5511988887777");
+    const announce = () =>
+      replies.announce(
+        device.deviceId,
+        {
+          type: "WHATSAPP_OFFICIAL",
+          since: new Date(Date.now() - 60 * 60_000),
+          now: new Date(),
+        },
+        ({ chats, waitingSince }) => ({
+          reason: "chat_limit",
+          chats,
+          waitingSince: waitingSince.toISOString(),
+        }),
+      );
+    const pause = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+    await sut.saveInbound(device, inbound(person, { occurredAt: new Date() }));
+    const [chat] = await chats();
+
+    // Somebody holds the person (the identity lock `person_chat` takes
+    // before the chat): the next save begins its transaction, and waits.
+    let release = (): void => undefined;
+    const holder = prisma.$transaction(
+      async (tx) => {
+        const key = [
+          "contact-identity",
+          device.accountId,
+          "WHATSAPP_CLOUD",
+          "BSUID",
+          device.officialAccountId,
+          person.bsuid,
+        ].join(":");
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(
+          hashtextextended(${key}, 0))`;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+      { timeout: 10_000 },
+    );
+    await pause(100);
+    const late = sut.saveInbound(
+      device,
+      inbound(person, { occurredAt: new Date() }),
+    );
+    await pause(100);
+
+    // Meanwhile another message of the chat is stored, and all is announced.
+    await prisma.message.create({
+      data: {
+        account_id: device.accountId,
+        device_id: device.deviceId,
+        chat_id: chat!.id,
+        wa_message_id: `wamid.${randomUUID()}`,
+        type: "INBOUND",
+        content_type: "text",
+        content: "{}",
+        occurred_at: new Date(),
+        created_at: await storedAt(prisma),
+      },
+    });
+    expect(await announce()).toBe(true);
+    expect(await announce()).toBe(false);
+    await pause(5);
+
+    release();
+    await Promise.all([holder, late]);
+    const stored = await prisma.message.findMany({
+      where: { chat_id: chat!.id },
+      orderBy: { created_at: "asc" },
+    });
+    const { announced_at: announcedAt } = await prisma.chat.findUniqueOrThrow({
+      where: { id: chat!.id },
+    });
+    expect(stored).toHaveLength(3);
+    expect(stored[2]!.created_at.getTime()).toBeGreaterThan(
+      announcedAt!.getTime(),
+    );
+    // It still waits to be announced.
+    expect(await announce()).toBe(true);
+  });
+
   it("finds what a message answers, and keeps its error", async () => {
     const from = identity("BR.1");
     const first = inbound(from);
@@ -450,6 +1087,40 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
   });
 
   describe("statuses", () => {
+    it("go sent, delivered, read in order, each told once with its time", async () => {
+      const { id, waMessageId } = await sent();
+      // Meta accepted it in the send; its "sent" only repeats that.
+      expect((await stored(id)).status).toBe("SERVER_ACK");
+      await apply(
+        status(waMessageId, "SERVER_ACK", { occurredAt: at("13:00") }),
+      );
+      expect((await stored(id)).status).toBe("SERVER_ACK");
+      await apply(
+        status(waMessageId, "DELIVERY_ACK", { occurredAt: at("13:01") }),
+      );
+      expect(await stored(id)).toMatchObject({
+        status: "DELIVERY_ACK",
+        delivered_at: at("13:01"),
+        read_at: null,
+      });
+      await apply(status(waMessageId, "READ", { occurredAt: at("13:02") }));
+      // A late "sent" after the read changes nothing.
+      await apply(
+        status(waMessageId, "SERVER_ACK", { occurredAt: at("13:03") }),
+      );
+      expect(await stored(id)).toMatchObject({
+        status: "READ",
+        delivered_at: at("13:01"),
+        read_at: at("13:02"),
+      });
+      expect(
+        (await events("message.status")).map(({ payload }) => payload),
+      ).toEqual([
+        { outboxId: id, status: "DELIVERY_ACK" },
+        { outboxId: id, status: "READ" },
+      ]);
+    });
+
     it("only move forward, whatever the order", async () => {
       const { id, waMessageId } = await sent();
       // Meta skips `delivered` when the chat is open.
@@ -472,9 +1143,6 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         pricing_category: "service",
         pricing_type: "regular",
       });
-      expect(
-        await prisma.whatsapp_official_outbox.findUnique({ where: { id } }),
-      ).toMatchObject({ status: "READ" });
       expect(
         (await events("message.status")).map(({ payload }) => payload),
       ).toEqual([{ outboxId: id, status: "READ" }]);
@@ -527,6 +1195,36 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       });
     });
 
+    it("of a reaction we sent say it was one: no message has its id", async () => {
+      const { chatId } = await sent();
+      const outgoing: OfficialOutgoing = {
+        type: "reaction",
+        reaction: { message_id: "wamid.target", emoji: "👍" },
+      };
+      const reaction = await queued({ chatId }, at("12:00"), outgoing);
+      await sends.complete(sendOf(reaction.id, outgoing), {
+        waMessageId: "wamid.reaction",
+        phone: null,
+        bsuid: null,
+      });
+
+      await apply(
+        status("wamid.reaction", "FAILED", {
+          error: {
+            code: 131026,
+            reason: "recipient_unavailable",
+            details: null,
+          },
+        }),
+      );
+
+      expect((await events("message.status")).at(-1)!.payload).toMatchObject({
+        outboxId: reaction.id,
+        status: "FAILED",
+        messageType: "reaction",
+      });
+    });
+
     it("a delivery proves that a failure was wrong", async () => {
       const { id, waMessageId } = await sent();
       const error = {
@@ -547,13 +1245,8 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
     });
 
     it("our reference finds a message whose id from Meta was not saved", async () => {
+      // Meta is still being asked: the status came before its answer.
       const message = await queued({ phone: "5511" });
-      const claimed = await outbox.claimNext(
-        message.chatId,
-        at("12:01"),
-        at("12:02"),
-      );
-      await outbox.markUncertain(message.id, device.deviceId);
 
       expect(
         await apply(
@@ -566,12 +1259,64 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       });
 
       // The answer to the send, when it arrives late, does not go back.
-      await outbox.complete(claimed!, {
+      await sends.complete(sendOf(message.id), {
         waMessageId: "wamid.1",
         phone: null,
         bsuid: null,
       });
       expect((await stored(message.id)).status).toBe("DELIVERY_ACK");
+    });
+
+    it("a send that failed here is moved on by a delivery found by our reference", async () => {
+      // Meta's answer was lost and the send was failed: it had arrived.
+      const message = await queued({ phone: "5511" });
+      await sends.fail(
+        { id: message.id, deviceId: device.deviceId },
+        { code: null, reason: "interrupted", details: null },
+        at("12:05"),
+      );
+      expect(await stored(message.id)).toMatchObject({
+        status: "FAILED",
+        wa_message_id: null,
+        failed_at: at("12:05"),
+      });
+
+      // Accepted is not proof that anybody got it: the failure stays.
+      expect(
+        await apply(
+          status("wamid.late", "SERVER_ACK", { reference: message.id }),
+        ),
+      ).toBe(true);
+      expect(await stored(message.id)).toMatchObject({
+        status: "FAILED",
+        error_reason: "interrupted",
+        wa_message_id: "wamid.late",
+      });
+
+      expect(
+        await apply(
+          status("wamid.late", "DELIVERY_ACK", { reference: message.id }),
+        ),
+      ).toBe(true);
+      expect(await stored(message.id)).toMatchObject({
+        status: "DELIVERY_ACK",
+        wa_message_id: "wamid.late",
+        delivered_at: at("13:00"),
+        failed_at: null,
+        error_code: null,
+        error_reason: null,
+        error_details: null,
+      });
+      expect(await sends.findById(device.accountId, message.id)).toMatchObject({
+        status: "DELIVERY_ACK",
+        error: null,
+      });
+      expect(
+        (await events("message.status")).map(({ payload }) => payload),
+      ).toEqual([
+        expect.objectContaining({ outboxId: message.id, status: "FAILED" }),
+        { outboxId: message.id, status: "DELIVERY_ACK" },
+      ]);
     });
 
     it("an unknown message, or one of another device, is not found", async () => {
@@ -635,104 +1380,22 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
     expect(await sut.findRaw(device.deviceId, id)).toBeNull();
   });
 
-  describe("the saved webhooks", () => {
-    const failure = (eventId: string, failedAt = new Date()) => ({
-      queue: "spec",
-      jobId: eventId,
-      key: eventId,
-      data: { eventId },
-      work: { eventId },
-      errorKind: "X",
-      errorMessage: "",
-      attempts: 1,
-      failedAt,
-    });
-
-    it("the same body is saved once, even at the same time", async () => {
-      const hash = randomUUID();
-      const saved = await Promise.all(
-        [1, 2, 3].map(() => sut.saveEvent(hash, "{}")),
-      );
-      expect(saved.filter((id) => id !== null)).toHaveLength(1);
-    });
-
-    it("go from pending to done, and are then left alone", async () => {
-      const id = (await sut.saveEvent(randomUUID(), '{"a":1}'))!;
-      const row = await prisma.whatsapp_official_webhook_event.findUnique({
-        where: { id },
+  it("the raw of one we sent is what it sent, while it is kept", async () => {
+    const other = await seedOfficial();
+    try {
+      const { id } = await sent();
+      expect(await stored(id)).toMatchObject({
+        raw: null,
+        outgoing: JSON.stringify(TEXT),
       });
-      expect(row?.payload).toBe('{"a":1}');
-      expect(await sut.findPendingEvent(id)).toMatchObject({
-        payload: '{"a":1}',
-      });
-      expect(await sut.eventState(id)).toBe("pending");
-      await sut.completeEvent(id, new Date());
-      expect(await sut.findPendingEvent(id)).toBeNull();
-      expect(await sut.eventState(id)).toBe("done");
-      expect(await sut.reopenEvent(id, new Date())).toBe(false);
-    });
+      expect(await sut.findRaw(device.deviceId, id)).toEqual(TEXT);
+      expect(await sut.findRaw(other.deviceId, id)).toBeNull();
 
-    it("a failure and its dead letter are one, and an old one cannot undo a redrive", async () => {
-      const id = (await sut.saveEvent(randomUUID(), "{}"))!;
-      const old = failure(id);
-      await sut.failEvent(old);
-      expect(await sut.eventState(id)).toBe("failed");
-      expect(
-        await prisma.queue_dead_letter.count({ where: { job_id: id } }),
-      ).toBe(1);
-
-      expect(await sut.reopenEvent(id, new Date())).toBe(true);
-      await sut.failEvent(old);
-      expect(await sut.eventState(id)).toBe("pending");
-      await sut.failEvent(failure(id, new Date(Date.now() + 1000)));
-      expect(await sut.eventState(id)).toBe("failed");
-      await prisma.queue_dead_letter.deleteMany({ where: { job_id: id } });
-    });
-
-    it("a job whose data does not fit has no row, and changes none", async () => {
-      const id = (await sut.saveEvent(randomUUID(), "{}"))!;
-      const key = randomUUID();
-      await sut.failEvent({
-        ...failure(key),
-        data: { old: "name" },
-        work: null,
-      });
-      expect(await sut.eventState(id)).toBe("pending");
-      const where = { job_id: key };
-      expect(
-        await prisma.queue_dead_letter.findFirstOrThrow({ where }),
-      ).toMatchObject({ data: { old: "name" }, status: "OPEN" });
-      await prisma.queue_dead_letter.deleteMany({ where });
-    });
-
-    it("a claimed one is not claimed again until it is overdue", async () => {
-      const id = (await sut.saveEvent(randomUUID(), "{}"))!;
-      const later = new Date(Date.now() + 60_000);
-      const claim = async (before: Date) =>
-        (await sut.claimPendingEvents(before, later, 1000)).some(
-          ({ eventId }) => eventId === id,
-        );
-      expect(await claim(new Date(0))).toBe(false);
-      expect(await claim(later)).toBe(true);
-      expect(await claim(later)).toBe(false);
-    });
-
-    it("the purge keeps what still waits, and a failed one for longer", async () => {
-      const ids = await Promise.all(
-        [1, 2, 3].map(() => sut.saveEvent(randomUUID(), "{}")),
-      );
-      const [pending, done, failed] = ids as [string, string, string];
-      await sut.completeEvent(done, new Date());
-      await sut.failEvent(failure(failed));
-      const future = new Date(Date.now() + 60_000);
-
-      await sut.purgeEvents(future, new Date(0));
-      expect(await sut.eventState(pending)).toBe("pending");
-      expect(await sut.eventState(done)).toBe("gone");
-      expect(await sut.eventState(failed)).toBe("failed");
-      await sut.purgeEvents(future, future);
-      expect(await sut.eventState(failed)).toBe("gone");
-      await prisma.queue_dead_letter.deleteMany({ where: { job_id: failed } });
-    });
+      // Once it was cleared, there is nothing to give.
+      await prisma.message.update({ where: { id }, data: { outgoing: null } });
+      expect(await sut.findRaw(device.deviceId, id)).toBeNull();
+    } finally {
+      await other.remove();
+    }
   });
 });

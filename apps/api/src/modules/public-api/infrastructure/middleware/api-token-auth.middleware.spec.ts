@@ -1,13 +1,22 @@
-import { Request, Response } from "express";
+import express, { NextFunction, Request, Response } from "express";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { container } from "tsyringe";
 import type { ApiTokenScope } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import { hashApiToken } from "@modules/account/application/service/api-token.generator";
+import { RevokeApiTokenUseCase } from "@modules/account/application/use-case/api-token";
 import { makeApiTokenData } from "@modules/account/test/api-token.factory";
 import { InMemoryApiTokenRepository } from "@modules/account/test/in-memory-api-token.repository";
+import {
+  apiTokenCacheKey,
+  hashApiToken,
+} from "@modules/account/application/service/api-token.generator";
 import { mockAppConfig, mockLoggerProvider } from "@test/mocks";
 import { InMemoryCacheProvider } from "@test/mocks/in-memory-cache.provider";
+import type { AppError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
+import { McpController } from "../controller/mcp.controller";
+import { createWhatsAppMcpHandler } from "../provider/mcp-handler";
 import {
   apiTokenAuthMiddleware,
   requireAccess,
@@ -75,6 +84,7 @@ describe("apiTokenAuthMiddleware", () => {
       scopes: ["read"],
       deviceIds: ["d1"],
       allowedRecipients: ["5511"],
+      recipientRule: "anyone",
       allowMediaUrls: false,
     };
     expect((await run(`Bearer ${TOKEN}`)).req.apiAuth).toEqual(expected);
@@ -83,7 +93,27 @@ describe("apiTokenAuthMiddleware", () => {
     expect(tokens.touched).toEqual([tokenId]);
   });
 
-  it("works with the cache down, and when the last-used stamp fails", async () => {
+  it("never trusts a cached access without a recipient rule: it reads the token again", async () => {
+    const { access } = (await tokens.findActiveByHash(hashApiToken(TOKEN)))!;
+    // As a cache entry written before the rule existed.
+    const old: Partial<typeof access> = { ...access };
+    delete old.recipientRule;
+    await cache.set(apiTokenCacheKey(hashApiToken(TOKEN)), JSON.stringify(old));
+    const find = vi.spyOn(tokens, "findActiveByHash");
+
+    const { req } = await run(`Bearer ${TOKEN}`);
+
+    expect(find).toHaveBeenCalled();
+    expect(req.apiAuth?.recipientRule).toBe("anyone");
+    // And the entry is replaced by a complete one.
+    expect(
+      await cache.get<{ recipientRule?: string }>(
+        apiTokenCacheKey(hashApiToken(TOKEN)),
+      ),
+    ).toMatchObject({ recipientRule: "anyone" });
+  });
+
+  it("works with the cache down, and when the stamp fails", async () => {
     vi.spyOn(cache, "get").mockRejectedValue(new Error("redis down"));
     vi.spyOn(cache, "set").mockRejectedValue(new Error("redis down"));
     vi.spyOn(tokens, "touchLastUsed").mockRejectedValue(new Error("db busy"));
@@ -112,6 +142,73 @@ describe("apiTokenAuthMiddleware", () => {
     await run(`Bearer ${TOKEN}`);
     expect(JSON.stringify(set.mock.calls)).not.toContain(TOKEN);
   });
+
+  describe("revoking, over HTTP on REST and MCP", () => {
+    let server: Server;
+    let base: string;
+
+    beforeEach(async () => {
+      const logger = mockLoggerProvider();
+      const mcp = new McpController(createWhatsAppMcpHandler(logger));
+      const app = express();
+      app.use(express.json());
+      app.get("/api/v1/ping", apiTokenAuthMiddleware(), (_req, res) => {
+        res.json({ ok: true });
+      });
+      app.post("/api/mcp", apiTokenAuthMiddleware(), (req, res, next) => {
+        mcp.handle(req, res).catch(next);
+      });
+      app.use(
+        (err: AppError, _req: Request, res: Response, _next: NextFunction) =>
+          res.status(err.statusCode ?? 500).json({ code: err.code }),
+      );
+      await new Promise<void>((resolve) => {
+        server = app.listen(0, "127.0.0.1", () => resolve());
+      });
+      base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    });
+    afterEach(() => new Promise((resolve) => server.close(resolve)));
+
+    const rest = () =>
+      fetch(`${base}/api/v1/ping`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+    const mcp = () =>
+      fetch(`${base}/api/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${TOKEN}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      });
+
+    it("stops the token on the very next request, cached or not", async () => {
+      // Both answer, and the access is now in the cache.
+      expect((await rest()).status).toBe(200);
+      const listed = await mcp();
+      expect(listed.status).toBe(200);
+      expect(await listed.text()).toContain("whatsapp_");
+      expect(
+        await cache.get(apiTokenCacheKey(hashApiToken(TOKEN))),
+      ).toMatchObject({ tokenId });
+
+      await new RevokeApiTokenUseCase(
+        tokens,
+        cache,
+        mockLoggerProvider(),
+      ).execute({ accountId: "a", userId: "u", tokenId });
+
+      for (const response of [await rest(), await mcp()]) {
+        expect(response.status).toBe(401);
+        expect(await response.json()).toEqual({
+          code: ErrorCodes.API_TOKEN_INVALID,
+        });
+      }
+    });
+  });
 });
 
 describe("requireApiScope", () => {
@@ -130,6 +227,7 @@ describe("requireApiScope", () => {
               scopes: ["read"],
               deviceIds: ["d1"],
               allowedRecipients: [],
+              recipientRule: "anyone",
               allowMediaUrls: false,
             },
           }

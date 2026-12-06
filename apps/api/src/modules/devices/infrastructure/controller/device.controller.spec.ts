@@ -110,6 +110,28 @@ describe("DeviceController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
+  it("rename passes account + id + body + user and returns 200 { ok, data }", async () => {
+    mockExecute.mockResolvedValue({ id: "d1", name: "Loja" });
+    const { req, res, status, json } = mockReqRes({
+      params: { id: "d1" },
+      body: { name: "Loja" },
+    });
+
+    await controller.rename(req, res);
+
+    expect(mockExecute).toHaveBeenCalledWith(
+      "acc-1",
+      "d1",
+      { name: "Loja" },
+      "u-1",
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({
+      ok: true,
+      data: { id: "d1", name: "Loja" },
+    });
+  });
+
   it("connect → 202 { ok, data }", async () => {
     mockExecute.mockResolvedValue({ id: "d1", status: "CONNECTING" });
     const { req, res, status, json } = mockReqRes({ params: { id: "d1" } });
@@ -121,6 +143,60 @@ describe("DeviceController", () => {
       ok: true,
       data: { id: "d1", status: "CONNECTING" },
     });
+  });
+
+  it("refreshProfile → 202 with the device that is refreshing", async () => {
+    mockExecute.mockResolvedValue({ id: "d1", profile: { refreshing: true } });
+    const { req, res, status, json } = mockReqRes({ params: { id: "d1" } });
+
+    await controller.refreshProfile(req, res);
+
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1");
+    expect(status).toHaveBeenCalledWith(202);
+    expect(json).toHaveBeenCalledWith({
+      ok: true,
+      data: { id: "d1", profile: { refreshing: true } },
+    });
+  });
+
+  it("uploadAvatar → 200 with the device, passing the uploaded file", async () => {
+    mockExecute.mockResolvedValue({
+      id: "d1",
+      avatarUrl: "/devices/d1/avatar?v=x",
+    });
+    const file = { mimetype: "image/png", size: 3 } as Express.Multer.File;
+    const { req, res, status, json } = mockReqRes({
+      params: { id: "d1" },
+      file,
+    });
+
+    await controller.uploadAvatar(req, res);
+
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1", file);
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({
+      ok: true,
+      data: { id: "d1", avatarUrl: "/devices/d1/avatar?v=x" },
+    });
+  });
+
+  it("avatar redirects to a link that no cache keeps", async () => {
+    mockExecute.mockResolvedValue("https://storage.test/photo?sig=1");
+    const redirect = vi.fn();
+    const set = vi.fn().mockReturnValue({ redirect });
+    const req = {
+      params: { id: "d1" },
+      auth: { userId: "u-1", accountId: "acc-1" },
+    } as unknown as Request;
+
+    await controller.avatar(req, { set } as unknown as Response);
+
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1");
+    expect(set).toHaveBeenCalledWith("Cache-Control", "private, no-store");
+    expect(redirect).toHaveBeenCalledWith(
+      302,
+      "https://storage.test/photo?sig=1",
+    );
   });
 
   it("disconnect and unlink → 200 with the status", async () => {
@@ -149,17 +225,6 @@ describe("DeviceController", () => {
       ok: true,
       data: { code: "ABCD-1234" },
     });
-  });
-
-  it("updateSettings and listConnectionLog are scoped to the account", async () => {
-    mockExecute.mockResolvedValue([]);
-    const body = { requireApproval: true };
-    const { req, res } = mockReqRes({ params: { id: "d1" }, body });
-
-    await controller.updateSettings(req, res);
-    expect(mockExecute).toHaveBeenLastCalledWith("acc-1", "d1", body, "u-1");
-    await controller.listConnectionLog(req, res);
-    expect(mockExecute).toHaveBeenLastCalledWith("acc-1", "d1");
   });
 
   it("remove → 204 no body", async () => {

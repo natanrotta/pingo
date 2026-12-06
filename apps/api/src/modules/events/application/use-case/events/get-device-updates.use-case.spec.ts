@@ -26,7 +26,7 @@ describe("GetDeviceUpdatesUseCase", () => {
   beforeEach(() => {
     devices = new InMemoryDevicesRepository();
     events = new InMemoryDeviceEventsRepository();
-    conversations = new InMemoryConversationsRepository();
+    conversations = new InMemoryConversationsRepository("a");
     listener = new FakeDeviceEventsListener();
     sut = new GetDeviceUpdatesUseCase(devices, events, conversations, listener);
     deviceId = devices.seed({ accountId: "a" }).id;
@@ -107,6 +107,55 @@ describe("GetDeviceUpdatesUseCase", () => {
     expect(found[0]!.message).toEqual(stored.toJSON());
     expect(found[1]!.message).toBeNull();
     expect(found[2]).not.toHaveProperty("message");
+  });
+
+  it("attaches to a reaction the message it reacts to, when it is stored", async () => {
+    const stored = conversations.addMessage({ deviceId, chatJid: "1@lid" });
+    for (const messageId of [stored.id, null]) {
+      events.append(deviceId, "message.reaction", {
+        chatId: "chat-1@lid",
+        chatJid: "1@lid",
+        messageId,
+        targetWaMessageId: "WA",
+        emoji: "👍",
+        fromMe: false,
+        sender: "1@lid",
+        senderName: "Ana",
+      });
+    }
+
+    const { events: found } = await get({ cursor: 0 });
+    expect(found.map(({ type }) => type)).toEqual([
+      "message.reaction",
+      "message.reaction",
+    ]);
+    expect(found[0]!.message).toEqual(stored.toJSON());
+    expect(found[1]!.message).toBeNull();
+  });
+
+  it("hands the status of a reaction we sent as it was told: it says what it was", async () => {
+    deviceId = devices.seedOfficial({ accountId: "a" }).id;
+    events.append(deviceId, "message.status", {
+      outboxId: "r1",
+      status: "FAILED",
+      reason: "expired",
+      messageType: "reaction",
+    });
+
+    const { events: found } = await get({ cursor: 0 });
+    expect(found).toEqual([
+      expect.objectContaining({
+        type: "message.status",
+        payload: {
+          outboxId: "r1",
+          status: "FAILED",
+          reason: "expired",
+          messageType: "reaction",
+        },
+      }),
+    ]);
+    // It names no message of the chat: none is looked for.
+    expect(found[0]).not.toHaveProperty("message");
   });
 
   it("follows an official device too", async () => {

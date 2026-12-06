@@ -81,6 +81,10 @@ export const ErrorCodes = {
   CONNECTOR_UNAVAILABLE: "CONNECTOR_UNAVAILABLE",
   /** WhatsApp refused or failed the operation. */
   WHATSAPP_REQUEST_FAILED: "WHATSAPP_REQUEST_FAILED",
+  /** An import of the history needs a connected WhatsApp Web device. */
+  HISTORY_SYNC_UNAVAILABLE: "HISTORY_SYNC_UNAVAILABLE",
+  /** No import with this id in the account. */
+  HISTORY_SYNC_NOT_FOUND: "HISTORY_SYNC_NOT_FOUND",
 
   // WhatsApp Official (Meta)
   /** This Pingo has no Meta app configured. */
@@ -95,8 +99,42 @@ export const ErrorCodes = {
   OFFICIAL_ALREADY_REGISTERED: "OFFICIAL_ALREADY_REGISTERED",
   /** Meta did not answer, or failed. */
   META_UNAVAILABLE: "META_UNAVAILABLE",
+  /** The login with Facebook kept for the signup expired: log in again. */
+  SIGNUP_SESSION_EXPIRED: "SIGNUP_SESSION_EXPIRED",
+  /** The login with Facebook did not give the channel's permissions: its
+   *  configuration at Meta does not ask for them, or a later login replaced
+   *  them. */
+  SIGNUP_PERMISSIONS_MISSING: "SIGNUP_PERMISSIONS_MISSING",
+  /** This Pingo has no Instagram: `INSTAGRAM_ENABLED` is off. */
+  INSTAGRAM_DISABLED: "INSTAGRAM_DISABLED",
+  /** Meta does not accept the token, or it does not reach this account. */
+  INSTAGRAM_TOKEN_INVALID: "INSTAGRAM_TOKEN_INVALID",
+  /** The login may not subscribe the account's Page (`pages_manage_metadata`,
+   *  `pages_messaging`), so Meta would never call about it. */
+  INSTAGRAM_PAGE_PERMISSION_MISSING: "INSTAGRAM_PAGE_PERMISSION_MISSING",
+  /** The login reaches no Facebook Page linked to the account: without a
+   *  Page to subscribe, Meta would never call about it. */
+  INSTAGRAM_PAGE_NOT_FOUND: "INSTAGRAM_PAGE_NOT_FOUND",
+  /** The account is already a device, of this or of another account. */
+  INSTAGRAM_ALREADY_REGISTERED: "INSTAGRAM_ALREADY_REGISTERED",
+  /** Only one private answer per comment, within 7 days, and not after a live. */
+  INSTAGRAM_REPLY_UNAVAILABLE: "INSTAGRAM_REPLY_UNAVAILABLE",
+  /** The chat only has comments and mentions: the person never wrote in a
+   *  direct message, so nothing can be sent there. */
+  INSTAGRAM_PUBLIC_ONLY_CHAT: "INSTAGRAM_PUBLIC_ONLY_CHAT",
   /** Meta refused the operation. */
   META_REQUEST_FAILED: "META_REQUEST_FAILED",
+  /** This type of device cannot send this kind of message, or do this. */
+  CHANNEL_NOT_SUPPORTED: "CHANNEL_NOT_SUPPORTED",
+  /** Only one of our own messages, recent enough and still there, is deleted
+   *  for everyone. */
+  MESSAGE_NOT_DELETABLE: "MESSAGE_NOT_DELETABLE",
+  /** Only a message that failed, and that still has what it sent, is sent
+   *  again (`POST …/messages/:id/resend`). */
+  MESSAGE_NOT_RESENDABLE: "MESSAGE_NOT_RESENDABLE",
+  /** An official number reacts only to a message the person sent in the last
+   *  30 days, still there. */
+  MESSAGE_NOT_REACTABLE: "MESSAGE_NOT_REACTABLE",
   /** Outside of the 24 h window, only a template can be sent. */
   WINDOW_CLOSED: "WINDOW_CLOSED",
   TEMPLATE_NOT_FOUND: "TEMPLATE_NOT_FOUND",
@@ -116,15 +154,17 @@ export const ErrorCodes = {
   FIRST_CONTACT_LIMIT: "FIRST_CONTACT_LIMIT",
   /** WhatsApp restricted first contacts from this number for now. */
   OUTREACH_PAUSED: "OUTREACH_PAUSED",
-  /** Approving, rejecting or resending a message whose state no longer allows
-   *  it. */
-  MESSAGE_STATE_CONFLICT: "MESSAGE_STATE_CONFLICT",
 
   // Conversations
   CHAT_NOT_FOUND: "CHAT_NOT_FOUND",
   /** The message has no media, or WhatsApp no longer has it. */
   MEDIA_UNAVAILABLE: "MEDIA_UNAVAILABLE",
+  MEDIA_NOT_FOUND: "MEDIA_NOT_FOUND",
   MEDIA_TOO_LARGE: "MEDIA_TOO_LARGE",
+  /** The file of `POST /media` stopped arriving, or arrived too slowly. */
+  UPLOAD_TOO_SLOW: "UPLOAD_TOO_SLOW",
+  /** The account sent as many files to `POST /media` as a day allows. */
+  UPLOAD_QUOTA_EXCEEDED: "UPLOAD_QUOTA_EXCEEDED",
   /** The chat has a newer message than the one the caller read. */
   CHAT_CHANGED: "CHAT_CHANGED",
 
@@ -136,6 +176,11 @@ export const ErrorCodes = {
    *  SEC-C6 guard. */
   OUTBOUND_URL_BLOCKED: "OUTBOUND_URL_BLOCKED",
   WEBHOOK_DELIVERY_NOT_FOUND: "WEBHOOK_DELIVERY_NOT_FOUND",
+  /** A webhook URL, or its test, for a hook this type of device never calls
+   *  (`DEVICE_TYPE_WEBHOOKS`). */
+  WEBHOOK_NOT_AVAILABLE: "WEBHOOK_NOT_AVAILABLE",
+  /** A webhook test for a hook with no saved URL. */
+  WEBHOOK_URL_MISSING: "WEBHOOK_URL_MISSING",
 
   // WhatsApp Gateway — API tokens (Authorization: Bearer pgo_…)
   /** No `Authorization: Bearer` API token on `/api/v1` or `/api/mcp`. */
@@ -149,7 +194,63 @@ export const ErrorCodes = {
   API_TOKEN_SCOPE_REQUIRED: "API_TOKEN_SCOPE_REQUIRED",
   /** The token may not send to this recipient. */
   RECIPIENT_NOT_ALLOWED: "RECIPIENT_NOT_ALLOWED",
+  /** The token sends only to who already wrote to the device (its recipient
+   *  rule is `known`), and this person never did. */
+  RECIPIENT_NOT_KNOWN: "RECIPIENT_NOT_KNOWN",
   MEDIA_URL_NOT_ALLOWED: "MEDIA_URL_NOT_ALLOWED",
+
+  // Contacts
+  CONTACT_NOT_FOUND: "CONTACT_NOT_FOUND",
+  /** Another live contact of the account has this e-mail. */
+  CONTACT_EMAIL_TAKEN: "CONTACT_EMAIL_TAKEN",
+  /** Another live contact of the account has this phone. */
+  CONTACT_PHONE_TAKEN: "CONTACT_PHONE_TAKEN",
+  /** A contact made by hand or imported needs an e-mail or a phone. */
+  CONTACT_NEEDS_EMAIL_OR_PHONE: "CONTACT_NEEDS_EMAIL_OR_PHONE",
+  /** Not a phone number of the country given (BR when none). */
+  CONTACT_INVALID_PHONE: "CONTACT_INVALID_PHONE",
+  CONTACT_INVALID_EMAIL: "CONTACT_INVALID_EMAIL",
+  TAG_NOT_FOUND: "TAG_NOT_FOUND",
+  /** The account already has a tag with this label, whatever its case. */
+  TAG_LABEL_TAKEN: "TAG_LABEL_TAKEN",
+
+  // E-mail marketing
+  /** MillionSend refused the API key. */
+  EMAIL_PROVIDER_KEY_INVALID: "EMAIL_PROVIDER_KEY_INVALID",
+  /** The sender's domain is not a domain of the key that can send campaigns
+   *  (`details.sendingDomains` lists the ones that can). */
+  EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED: "EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED",
+  /** The account has no MillionSend connection. */
+  EMAIL_PROVIDER_NOT_CONNECTED: "EMAIL_PROVIDER_NOT_CONNECTED",
+  /** MillionSend did not answer, or failed. */
+  EMAIL_PROVIDER_UNAVAILABLE: "EMAIL_PROVIDER_UNAVAILABLE",
+  /** MillionSend refused the e-mail (`details.reason` is its error name). */
+  EMAIL_PROVIDER_REJECTED: "EMAIL_PROVIDER_REJECTED",
+  EMAIL_TEMPLATE_NOT_FOUND: "EMAIL_TEMPLATE_NOT_FOUND",
+  /** 422: the template's HTML cannot be saved; `details.reason` says why
+   *  (`EmailTemplateHtmlRefusal`). */
+  EMAIL_TEMPLATE_HTML_REFUSED: "EMAIL_TEMPLATE_HTML_REFUSED",
+  /** 503: the saved MillionSend key could not be read here (the API's own
+   *  cipher), not a key MillionSend refused. */
+  EMAIL_CONNECTION_KEY_UNREADABLE: "EMAIL_CONNECTION_KEY_UNREADABLE",
+  /** 422: the daily limit asked is above the MillionSend plan's daily quota
+   *  (`details.max`). */
+  EMAIL_DAILY_LIMIT_ABOVE_PLAN: "EMAIL_DAILY_LIMIT_ABOVE_PLAN",
+  EMAIL_CAMPAIGN_NOT_FOUND: "EMAIL_CAMPAIGN_NOT_FOUND",
+  /** 409: the campaign's status does not allow it (`details.status`). */
+  EMAIL_CAMPAIGN_INVALID_STATE: "EMAIL_CAMPAIGN_INVALID_STATE",
+  /** 422: less than 5 minutes or more than 90 days ahead (`details.reason`). */
+  EMAIL_CAMPAIGN_SCHEDULE_INVALID: "EMAIL_CAMPAIGN_SCHEDULE_INVALID",
+  /** 422: no contact of the audience has an e-mail. */
+  EMAIL_CAMPAIGN_AUDIENCE_EMPTY: "EMAIL_CAMPAIGN_AUDIENCE_EMPTY",
+  /** 422: more contacts than a campaign takes (`details.max`). */
+  EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE: "EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE",
+  /** 409: the account has its most open campaigns (draft, scheduled,
+   *  sending or paused; `details.max`). */
+  EMAIL_CAMPAIGN_LIMIT_REACHED: "EMAIL_CAMPAIGN_LIMIT_REACHED",
+  /** 409: the API's public URL (`API_PUBLIC_URL`) is not a public https URL,
+   *  so MillionSend cannot deliver the webhook there. */
+  EMAIL_WEBHOOK_URL_UNUSABLE: "EMAIL_WEBHOOK_URL_UNUSABLE",
 
   // Transport-level (HTTP status defaults). Used by AppError subclasses and by
   // middleware that responds outside of a thrown AppError (rate-limit, 404

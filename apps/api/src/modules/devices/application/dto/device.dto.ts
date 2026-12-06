@@ -1,21 +1,45 @@
 import { z } from "zod";
-import { WAITING_LIMITS, type WaitingSettings } from "@pingo/shared-types";
+import {
+  DEVICE_WEBHOOK_HOOKS,
+  type DeviceWebhookHook,
+  isAllowedWebhookPort,
+  WAITING_LIMITS,
+  type WaitingSettings,
+} from "@pingo/shared-types";
 
 export type { RegisterDeviceResponseDTO } from "@pingo/shared-types";
 
+const deviceNameField = z.string().trim().min(1).max(100);
+
 export const RegisterDeviceDTOSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: deviceNameField,
+  // Off unless asked: importing the history is the phone's work and takes time.
+  syncHistory: z.boolean().optional(),
 });
 
-// An http(s) URL, or null to clear the hook. Absent key = leave unchanged.
+export const RenameDeviceDTOSchema = z
+  .object({ name: deviceNameField })
+  .strict();
+
+// An https URL, or null to clear the hook. Absent key = leave unchanged. What
+// the webhook carries (messages, names, numbers) never travels in clear, and
+// never to a service port under 1024 but 443.
 const webhookUrlField = z
   .string()
+  .trim()
   .url()
-  .refine((v) => /^https?:\/\//i.test(v), {
-    message: "Webhook URL must use http(s)",
+  .refine((v) => /^https:\/\//i.test(v), {
+    message: "Webhook URL must use https",
+  })
+  .refine((v) => isAllowedWebhookPort(new URL(v)), {
+    message: "Webhook URL must use port 443 or 1024 and up",
   })
   .nullable()
   .optional();
+
+const webhookUrlFields = Object.fromEntries(
+  DEVICE_WEBHOOK_HOOKS.map((hook) => [hook, webhookUrlField]),
+) as Record<DeviceWebhookHook, typeof webhookUrlField>;
 
 // The Standard Webhooks format: the key is 24 to 64 bytes, in plain base64. A
 // secret in base64url would sign with another key, so it is refused here
@@ -44,13 +68,7 @@ const waitingField = (field: keyof WaitingSettings) => {
 
 export const UpdateDeviceWebhooksDTOSchema = z
   .object({
-    onConnect: webhookUrlField,
-    onDisconnect: webhookUrlField,
-    onReceive: webhookUrlField,
-    onMessageStatus: webhookUrlField,
-    onSend: webhookUrlField,
-    onAlert: webhookUrlField,
-    onWaiting: webhookUrlField,
+    ...webhookUrlFields,
     onReceiveSecret: receiverSecretField,
     onWaitingSecret: receiverSecretField,
     waiting: z
@@ -64,10 +82,6 @@ export const UpdateDeviceWebhooksDTOSchema = z
   })
   .strict();
 
-export const UpdateDeviceSettingsDTOSchema = z
-  .object({ requireApproval: z.boolean() })
-  .strict();
-
 // Stored and sent as digits: WhatsApp has no use for the mask.
 export const RequestPairingCodeDTOSchema = z.object({
   phone: z
@@ -77,9 +91,7 @@ export const RequestPairingCodeDTOSchema = z.object({
 });
 
 export type RegisterDeviceDTO = z.infer<typeof RegisterDeviceDTOSchema>;
-export type UpdateDeviceSettingsDTO = z.infer<
-  typeof UpdateDeviceSettingsDTOSchema
->;
+export type RenameDeviceDTO = z.infer<typeof RenameDeviceDTOSchema>;
 export type UpdateDeviceWebhooksDTO = z.infer<
   typeof UpdateDeviceWebhooksDTOSchema
 >;

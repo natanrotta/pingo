@@ -21,4 +21,8 @@ export class HttpAccountRepository implements AccountRepository {
   revokeApiToken(id: string): Promise<void> {
     return httpClient.delete<never, void>(`/account/api-tokens/${id}`);
   }
+
+  async checkHealth(signal?: AbortSignal): Promise<void> {
+    await httpClient.get<never, unknown>("/health", { signal });
+  }
 }

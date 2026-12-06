@@ -1,0 +1,409 @@
+import { randomUUID } from "node:crypto";
+import { injectable } from "tsyringe";
+import type { StoredMessageType } from "@pingo/shared-types";
+import { appendDeviceEvent } from "@core/database/append-device-event";
+import { recordChatActivity } from "@core/database/chat-activity";
+import { isDeletedChatRefusal } from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
+import {
+  reactionContent,
+  tellReactionChange,
+} from "@core/database/save-message-reaction";
+import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
+import { carrierStatus, shownType } from "@core/database/reaction-carrier";
+import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
+import { isKeyInUse, KeyInUseError } from "@core/database/send-key";
+import { storedAt } from "@core/database/stored-at";
+import type { Prisma } from "@generated/prisma/client";
+import {
+  readMessageError,
+  type StoredMessageError,
+  toMessageError,
+} from "@modules/conversations/domain/value-object/message-error";
+import type { OfficialIdentity } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
+import type {
+  BeginOfficialSend,
+  IOfficialSendsRepository,
+  OfficialMessage,
+  OfficialSend,
+  SentOfficialMessage,
+} from "@modules/whatsapp-official/domain/repository/official-sends-repository.interface";
+import {
+  type OfficialOutgoing,
+  storedTypeOf,
+} from "@modules/whatsapp-official/domain/value-object/official-outgoing";
+import { NotFoundError } from "@shared/error";
+import { ErrorCodes } from "@shared/error/error-codes";
+import { parseJson } from "@shared/util/parse-json";
+import {
+  closeWindow,
+  lockChat,
+  lockChatOf,
+  resolveChat,
+} from "./official-chat.transaction";
+
+type Tx = Prisma.TransactionClient;
+
+/** A send of an official device: no message that came, and none of another
+ *  channel. */
+const SENT = {
+  type: "OUTBOUND",
+  idempotency_key: { not: null },
+  chat: { type: "WHATSAPP_OFFICIAL" },
+} as const satisfies Prisma.messageWhereInput;
+
+@injectable()
+export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
+  async findById(
+    accountId: string,
+    id: string,
+  ): Promise<OfficialMessage | null> {
+    return this.findOne({ id, account_id: accountId });
+  }
+
+  async findByIdempotencyKey(
+    deviceId: string,
+    idempotencyKey: string,
+  ): Promise<OfficialMessage | null> {
+    return this.findOne({
+      device_id: deviceId,
+      idempotency_key: idempotencyKey,
+    });
+  }
+
+  async findSent(
+    accountId: string,
+    deviceId: string,
+    id: string,
+  ): Promise<SentOfficialMessage | null> {
+    try {
+      const row = await prisma.message.findFirst({
+        where: {
+          id,
+          account_id: accountId,
+          device_id: deviceId,
+          type: "OUTBOUND",
+          deleted_at: null,
+          chat: { type: "WHATSAPP_OFFICIAL" },
+        },
+      });
+      if (!row) return null;
+      return {
+        id: row.id,
+        chatId: row.chat_id,
+        status: row.status ?? "PENDING",
+        contentType: row.content_type as StoredMessageType,
+        outgoing:
+          row.outgoing === null
+            ? null
+            : parseJson<OfficialOutgoing>(row.outgoing),
+        content: parseJson(row.content) ?? {},
+        hasMedia: row.has_media,
+        media:
+          row.media_key === null
+            ? null
+            : {
+                key: row.media_key,
+                mimeType: row.media_mime_type ?? "application/octet-stream",
+                sizeBytes: row.media_size ?? 0,
+              },
+        templateId: row.template_id,
+        replyToMessageId: row.reply_to_message_id,
+      };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async begin(data: BeginOfficialSend): Promise<{
+    message: OfficialMessage;
+    isNew: boolean;
+    to: OfficialIdentity | null;
+  }> {
+    const { accountId, deviceId, idempotencyKey, now } = data;
+    const id = randomUUID();
+    const contentType = storedTypeOf(data.outgoing.type);
+    const reaction =
+      data.outgoing.type === "reaction" ? data.outgoing.reaction : undefined;
+    let to: OfficialIdentity | null = null;
+    try {
+      to = await inTransaction(async (tx) => {
+        const chatId = await this.chatFor(tx, data);
+        // Undoes the chat too, if this created it.
+        const used = await tx.message.count({
+          where: { device_id: deviceId, idempotency_key: idempotencyKey },
+        });
+        if (used > 0) throw new KeyInUseError();
+        await tx.message.create({
+          data: {
+            id,
+            account_id: accountId,
+            device_id: deviceId,
+            chat_id: chatId,
+            type: "OUTBOUND",
+            content_type: contentType,
+            // A reaction row says what its target will show once Meta takes it.
+            ...(reaction
+              ? {
+                  content: reactionContent(reaction.emoji),
+                  target_wa_message_id: reaction.message_id,
+                }
+              : { content: JSON.stringify(data.content) }),
+            outgoing: JSON.stringify(data.outgoing),
+            idempotency_key: idempotencyKey,
+            request_hash: data.requestHash,
+            has_media: data.hasMedia,
+            // Its own copy of an upload is kept from the start; any other
+            // file is copied from Meta by the `media-store` job.
+            ...(data.media
+              ? {
+                  media_status: "STORED",
+                  media_key: data.media.key,
+                  media_mime_type: data.media.mimeType,
+                  media_size: data.media.sizeBytes,
+                }
+              : data.hasMedia
+                ? { media_status: "PENDING" }
+                : {}),
+            source: data.source,
+            sent_by_user_id: data.sentByUserId,
+            reply_to_message_id: data.replyToMessageId,
+            template_id: data.templateId,
+            status: "PENDING",
+            occurred_at: now,
+            // The chat is locked by now.
+            created_at: await storedAt(tx),
+          },
+        });
+        // A reaction is no message of the chat: it does not move it up.
+        if (data.outgoing.type !== "reaction") {
+          await tx.$executeRaw`
+            UPDATE chat
+            SET last_message_at = GREATEST(last_message_at, ${now}::timestamp)
+            WHERE id = ${chatId}`;
+        }
+        await recordChatActivity(tx, {
+          chatId,
+          direction: "OUTBOUND",
+          contentType,
+          waMessageId: null,
+          occurredAt: now,
+        });
+        // Who it goes to: the contact's identities of the chat.
+        const person = await findChatPerson(tx, chatId);
+        return { phone: person?.phone ?? null, bsuid: person?.bsuid ?? null };
+      });
+    } catch (error) {
+      if (error instanceof NotFoundError) throw error;
+      // The chat was deleted while the send was being stored.
+      if (isDeletedChatRefusal(error)) {
+        throw new NotFoundError(
+          "Chat not found",
+          undefined,
+          ErrorCodes.CHAT_NOT_FOUND,
+        );
+      }
+      if (!isKeyInUse(error)) throw mapPrismaError(error);
+    }
+    const message = await this.findByIdempotencyKey(deviceId, idempotencyKey);
+    if (!message) {
+      throw new NotFoundError(
+        "Message not found",
+        undefined,
+        ErrorCodes.MESSAGE_NOT_FOUND,
+      );
+    }
+    return { message, isNew: message.id === id, to };
+  }
+
+  async complete(
+    { id, accountId, deviceId, outgoing }: OfficialSend,
+    sent: { waMessageId: string; phone: string | null; bsuid: string | null },
+  ): Promise<void> {
+    try {
+      await inTransaction(async (tx) => {
+        const { waMessageId, ...identity } = sent;
+        if (identity.phone !== null || identity.bsuid !== null) {
+          const message = await tx.message.findUnique({
+            where: { id },
+            select: { chat_id: true },
+          });
+          const known = message && (await findChatPerson(tx, message.chat_id));
+          // Meta may know the phone under another form than the one typed. With
+          // a BSUID, the chat already knows who it belongs to.
+          if (
+            message &&
+            known &&
+            known.bsuid === null &&
+            (identity.bsuid !== null || identity.phone !== known.phone)
+          ) {
+            await resolveChat(tx, { accountId, deviceId }, identity, {
+              knownChatId: message.chat_id,
+            });
+          }
+        }
+        const chatId = await lockChatOf(tx, deviceId, id);
+        if (!chatId) return;
+        const settle = async () => {
+          const row = await tx.message.update({
+            where: { id },
+            data: { wa_message_id: waMessageId },
+          });
+          // A status that came first already took it further.
+          if (row.status === "PENDING") {
+            await tx.message.update({
+              where: { id },
+              data: { status: "SERVER_ACK" },
+            });
+          }
+          return row;
+        };
+        // Meta has it: from now on the target shows it, as one of ours. Its
+        // own row is never shown as a message.
+        if (outgoing.type === "reaction" && outgoing.reaction) {
+          await tellReactionChange(
+            tx,
+            {
+              deviceId,
+              chatId,
+              chatJid: null,
+              targetWaMessageId: outgoing.reaction.message_id,
+              fromMe: true,
+              sender: null,
+              senderName: null,
+            },
+            async () => void (await settle()),
+          );
+          return;
+        }
+        const row = await settle();
+        await appendDeviceEvent(tx, deviceId, "message.sent", {
+          messageId: id,
+          chatId,
+          chatJid: null,
+          messageType: shownType(row.content_type),
+          origin: "pingo",
+          outboxId: id,
+        });
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async fail(
+    { id, deviceId }: Pick<OfficialSend, "id" | "deviceId">,
+    error: StoredMessageError,
+    now: Date,
+  ): Promise<void> {
+    try {
+      await inTransaction(async (tx) => {
+        const chatId = await lockChatOf(tx, deviceId, id);
+        if (!chatId) return;
+        // Only one that nothing settled yet: a status may have come first.
+        const failed = await tx.message.updateManyAndReturn({
+          where: { id, status: "PENDING" },
+          data: {
+            status: "FAILED",
+            failed_at: now,
+            error_code: error.code,
+            error_reason: error.reason,
+            error_details: error.details,
+          },
+          select: { content_type: true },
+        });
+        const [row] = failed;
+        if (!row) return;
+        // Only when it was Meta who said so.
+        if (error.reason === "window_closed" && error.code !== null) {
+          await closeWindow(tx, chatId, now);
+        }
+        await appendDeviceEvent(tx, deviceId, "message.status", {
+          outboxId: id,
+          status: "FAILED",
+          reason: error.reason,
+          error: toMessageError(error),
+          ...carrierStatus(row.content_type),
+        });
+      });
+    } catch (cause) {
+      throw mapPrismaError(cause);
+    }
+  }
+
+  async openChat({
+    accountId,
+    deviceId,
+    phone,
+  }: {
+    accountId: string;
+    deviceId: string;
+    phone: string;
+  }): Promise<string> {
+    try {
+      return await inTransaction(async (tx) => {
+        // A user starts it: a deleted chat of the person stays deleted, and
+        // this is a new one (deleting is final; `person_chat` finds live chats
+        // only).
+        // Nothing was said: it keeps its place, and one with no message has
+        // none (the inbox lists it at its first message).
+        const chatId = await resolveChat(
+          tx,
+          { accountId, deviceId },
+          { phone, bsuid: null },
+        );
+        // A new chat: `chat_live` only hears an update.
+        await tx.$executeRaw`
+          SELECT live_event(${accountId}, 'chat.updated', ${deviceId}, ${chatId}, NULL)`;
+        return chatId;
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  /** The chat, locked. */
+  private async chatFor(
+    tx: Tx,
+    { accountId, deviceId, to }: BeginOfficialSend,
+  ): Promise<string> {
+    if ("phone" in to) {
+      return resolveChat(
+        tx,
+        { accountId, deviceId },
+        { phone: to.phone, bsuid: null },
+      );
+    }
+    if (await lockChat(tx, deviceId, to.chatId)) return to.chatId;
+    throw new NotFoundError(
+      "Chat not found",
+      undefined,
+      ErrorCodes.CHAT_NOT_FOUND,
+    );
+  }
+
+  private async findOne(
+    where: Prisma.messageWhereInput,
+  ): Promise<OfficialMessage | null> {
+    try {
+      const row = await prisma.message.findFirst({
+        where: { ...SENT, ...where },
+      });
+      if (!row) return null;
+      const status = row.status ?? "PENDING";
+      return {
+        id: row.id,
+        deviceId: row.device_id,
+        chatId: row.chat_id,
+        requestHash: row.request_hash ?? "",
+        status,
+        error: status === "FAILED" ? readMessageError(row) : null,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+}

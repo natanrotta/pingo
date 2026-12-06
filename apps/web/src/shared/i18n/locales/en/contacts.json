@@ -1,0 +1,209 @@
+{
+  "title": "Contacts",
+  "description": "The people of the account, with e-mail, phone and tags.",
+  "searchPlaceholder": "Search name, e-mail or phone",
+  "searchLabel": "Search contacts",
+  "newContact": "New contact",
+  "list": {
+    "all": "All contacts",
+    "filtered": "Filtered contacts",
+    "count_one": "{{count}} contact",
+    "count_other": "{{count}} contacts",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more contacts"
+  },
+  "table": {
+    "label": "Contacts",
+    "selectAll": "Select every contact in the list",
+    "select": "Select {{name}}",
+    "name": "Name",
+    "email": "E-mail",
+    "phone": "Phone",
+    "tags": "Tags",
+    "createdAt": "Created",
+    "noEmail": "No e-mail",
+    "actions": "Actions for {{name}}",
+    "moreTags": "Also: {{labels}}"
+  },
+  "actions": {
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "filter": {
+    "tags": "Tags",
+    "tagsActive_one": "Tags: {{count}} selected",
+    "tagsActive_other": "Tags: {{count}} selected",
+    "match": "Contacts with",
+    "matchOption": {
+      "any": "Any of them",
+      "all": "All of them"
+    },
+    "noTags": "No tags yet",
+    "clear": "Clear",
+    "email": "E-mail",
+    "emailOption": {
+      "any": "With or without e-mail",
+      "with": "With e-mail",
+      "without": "Without e-mail"
+    },
+    "created": "Created",
+    "tagsTitle": "Filter by tags"
+  },
+  "bulk": {
+    "label": "Actions on the selected contacts",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "addTag": "Apply tag",
+    "removeTag": "Remove tag",
+    "delete": "Delete",
+    "clear": "Clear selection",
+    "done": {
+      "addTag_one": "Tag applied to {{count}} contact",
+      "addTag_other": "Tag applied to {{count}} contacts",
+      "removeTag_one": "Tag removed from {{count}} contact",
+      "removeTag_other": "Tag removed from {{count}} contacts",
+      "delete_one": "{{count}} contact deleted",
+      "delete_other": "{{count}} contacts deleted"
+    },
+    "deleteTitle_one": "Delete {{count}} contact?",
+    "deleteTitle_other": "Delete {{count}} contacts?",
+    "deleteDescription": "Deleting is final: their conversations are deleted too, and new messages from these people are discarded. Only a conversation you start creates a new contact."
+  },
+  "form": {
+    "newTitle": "New contact",
+    "name": "Name",
+    "email": "E-mail",
+    "phone": "Phone",
+    "country": "Phone country",
+    "tags": "Tags",
+    "removeTag": "Remove the tag {{label}}",
+    "source": "Source",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "create": "Create contact",
+    "created": "Contact created",
+    "saved": "Contact saved",
+    "deleted": "Contact deleted",
+    "errors": {
+      "nameRequired": "Enter the name",
+      "emailInvalid": "Invalid e-mail",
+      "needsEmailOrPhone": "Needs at least an e-mail or a phone",
+      "emailTaken": "Another contact already has this e-mail",
+      "phoneTaken": "Another contact already has this phone",
+      "phoneInvalid": "Invalid phone for the chosen country"
+    },
+    "editTitle": "Edit contact",
+    "description": "A name and at least an e-mail or a phone.",
+    "namePlaceholder": "E.g.: Ana Souza",
+    "emailPlaceholder": "name@company.com",
+    "save": "Save"
+  },
+  "source": {
+    "CHANNEL": "Inbox",
+    "MANUAL": "Added by hand",
+    "MCP": "MCP",
+    "API": "API"
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "description": "Deleting is final: its conversations are deleted too, and new messages from this person are discarded. Only a conversation you start creates a new contact."
+  },
+  "tags": {
+    "open": "Tags",
+    "title": "Tags",
+    "color": "Tag color",
+    "label": "Tag name",
+    "rename": "Rename {{label}}",
+    "delete": "Delete {{label}}",
+    "changeColor": "Change the color of {{label}}",
+    "count_one": "{{count}} contact",
+    "count_other": "{{count}} contacts",
+    "deleteTitle": "Delete the tag {{label}}?",
+    "deleteImpact_zero": "No contact has this tag.",
+    "deleteImpact_one": "It leaves {{count}} contact.",
+    "deleteImpact_other": "It leaves {{count}} contacts.",
+    "new": "New tag",
+    "searchPlaceholder": "Search tag",
+    "searchLabel": "Search tags",
+    "empty": {
+      "title": "No tags yet",
+      "description": "Create tags to group your contacts."
+    },
+    "noResults": "No tag found",
+    "noResultsDescription": "Try another name.",
+    "errors": {
+      "labelRequired": "Enter the tag name",
+      "labelTaken": "A tag with this name already exists"
+    }
+  },
+  "colors": {
+    "blue": "Blue",
+    "sky": "Sky",
+    "teal": "Teal",
+    "green": "Green",
+    "purple": "Purple",
+    "pink": "Pink",
+    "red": "Red",
+    "gray": "Gray"
+  },
+  "empty": {
+    "title": "No contacts yet",
+    "description": "Create a contact here or import a list through the MCP."
+  },
+  "noResults": {
+    "title": "No contact found",
+    "description": "No contact matches the search or the filters.",
+    "clear": "Clear filters"
+  },
+  "error": {
+    "title": "Could not load the contacts",
+    "description": "Check the connection and try again.",
+    "retry": "Try again"
+  },
+  "chat": {
+    "open": "View contact",
+    "openNamed": "View the contact {{name}}",
+    "tags": "Contact tags"
+  },
+  "phone": {
+    "country": "Phone country: {{country}}",
+    "countries": "Countries",
+    "search": "Search country…",
+    "searchLabel": "Search country",
+    "noResults": "No country found",
+    "numberPlaceholder": "Number"
+  },
+  "tagSelect": {
+    "placeholder": "Select tags for the contact",
+    "search": "Search tag…",
+    "searchLabel": "Search tag",
+    "empty": "No tags yet",
+    "noResults": "No tag found",
+    "create": "Create new tag",
+    "createNamed": "Create “{{label}}”"
+  },
+  "tagCreate": {
+    "title": "New tag",
+    "description": "A short name and a color to recognize it at a glance.",
+    "name": "Name",
+    "namePlaceholder": "E.g.: Urgent",
+    "count": "{{count}} of {{max}} characters",
+    "color": "Color",
+    "preview": "Preview",
+    "previewEmpty": "Tag",
+    "create": "Create"
+  },
+  "campaignFilter": {
+    "label": "Campaigns",
+    "active_one": "Campaigns: {{count}} selected",
+    "active_other": "Campaigns: {{count}} selected",
+    "title": "Filter by e-mail campaigns",
+    "side": "Participation",
+    "participated": "Took part",
+    "notParticipated": "Did not take part",
+    "search": "Search campaign",
+    "none": "No campaign sent yet",
+    "noResults": "No campaign with this name",
+    "max": "At most {{count}} campaigns on each side."
+  }
+}

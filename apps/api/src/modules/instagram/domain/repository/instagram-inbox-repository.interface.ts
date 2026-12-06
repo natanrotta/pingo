@@ -1,0 +1,82 @@
+import type { InstagramMessage } from "../value-object/instagram-webhook";
+import type { InstagramTarget } from "./instagram-accounts-repository.interface";
+
+/** `unknown`: it depends on something that is not here yet (a message, or the
+ *  result of a send), and may be once Meta's other calls arrive. */
+export type InboxOutcome = "done" | "unknown";
+
+/** What `saveMessage` did: `dropped` when it was for a deleted chat or
+ *  contact, and nothing of it was kept (deleting is final). */
+export type SavedInstagramMessage =
+  | { outcome: "dropped" }
+  | { outcome: InboxOutcome; chatId: string; needsProfile: boolean };
+
+/**
+ * What Meta's webhook about Instagram means for the chats. No method
+ * has a tenant: they are only for the webhook and the jobs, and the caller
+ * found the device by what Meta calls it.
+ */
+export interface IInstagramInboxRepository {
+  // ── The chats ───────────────────────────────────────────────────────────
+  /**
+   * In one transaction: finds or creates the chat of the person and saves the
+   * message, once. A message of the person opens the 24 h window and raises
+   * `message.received`. An echo is ours: one that Pingo sent is already here
+   * (by the echo's id or, the first time, as the oldest send of the chat with
+   * the same content that no echo claimed yet, which takes that id and is
+   * settled if Meta had not answered it), and one typed elsewhere is saved and
+   * raises `message.sent`. A deleted one loses its content. `needsProfile`:
+   * the chat has no username yet, new or not (a name alone does not join it to
+   * the person's comments and mentions). What is for a deleted chat or
+   * contact is dropped.
+   */
+  saveMessage(
+    target: InstagramTarget,
+    message: InstagramMessage,
+  ): Promise<SavedInstagramMessage>;
+  /** Only an edit newer than the last one. Without its text, the message is
+   *  only marked as edited. */
+  saveEdit(
+    target: InstagramTarget,
+    edit: { peer: string; mid: string; text: string | null; occurredAt: Date },
+  ): Promise<InboxOutcome>;
+  /** Stores a reaction of the person as a `reaction` row: the message shows
+   *  the newest one, an unreact is a row without an emoji, and it raises
+   *  `message.reaction` when what shows changed. It is not a message: it moves the
+   *  chat up, but neither its preview nor the 24 h window. `unknown` when the
+   *  person has no chat yet. */
+  saveReaction(
+    target: InstagramTarget,
+    reaction: { peer: string; mid: string; emoji: string; occurredAt: Date },
+  ): Promise<InboxOutcome>;
+  /**
+   * The person saw (READ) or got (DELIVERY_ACK) our messages: each OUTBOUND
+   * one of their chat sent up to `watermark`, or named in `mids` (and the ones
+   * before it), moves forward to `status`, never back, and keeps the first time
+   * it got there (`delivered_at`, `read_at`). `done` also when there is no
+   * chat: a receipt has nothing to wait for.
+   */
+  saveReceipt(
+    target: InstagramTarget,
+    receipt: {
+      peer: string;
+      status: "READ" | "DELIVERY_ACK";
+      mids: string[];
+      watermark: Date;
+    },
+  ): Promise<InboxOutcome>;
+  /** What Meta said about the person. A username joins to the chat the one
+   *  that only had that username (their comments and mentions), which goes
+   *  away, whether the chat already had a name or not. */
+  saveProfile(
+    deviceId: string,
+    chatId: string,
+    profile: { name: string | null; username: string | null },
+  ): Promise<void>;
+
+  // ── For the dashboard and the tokens. The caller has resolved the device ──
+  /** Returns how many. */
+  markRead(deviceId: string, chatId: string, now: Date): Promise<number>;
+  /** Where the file of a message is; null when it has none. */
+  findMediaUrl(deviceId: string, messageId: string): Promise<string | null>;
+}

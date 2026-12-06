@@ -1,0 +1,178 @@
+import { memo, useMemo, useRef, useState } from "react";
+import { Box, Button, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import { TAG_MATCHES } from "@pingo/shared-types";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  PopoverContent,
+  PopoverRoot,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import type {
+  TagMatch,
+  TagWithCount,
+} from "@/modules/contacts/domain/entities/Contact";
+import { TagChip } from "@/modules/contacts/presentation/components/TagChip";
+import { filterTags } from "@/modules/contacts/presentation/utils/contactTags";
+import { moveOptionFocus } from "@/modules/contacts/presentation/utils/optionFocus";
+import { FiChevronDown, FiFilter } from "@/shared/components/icons";
+import { CountBadge } from "@/shared/components/ui/CountBadge";
+import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+
+interface TagsFilterMenuProps {
+  tags: TagWithCount[];
+  tagIds: readonly string[];
+  tagMatch: TagMatch;
+  onToggle: (tagId: string) => void;
+  onMatchChange: (value: TagMatch) => void;
+  onClear: () => void;
+  /** `false` inside a modal: the list renders in the dialog, not over it. */
+  portalled?: boolean;
+}
+
+/** The filter by tags: found by name, any number of them checked (each as its
+ *  chip, with its count), and whether a contact needs any of them or all. */
+export const TagsFilterMenu = memo(function TagsFilterMenu({
+  tags,
+  tagIds,
+  tagMatch,
+  onToggle,
+  onMatchChange,
+  onClear,
+  portalled = true,
+}: TagsFilterMenuProps) {
+  const { t } = useTranslation("contacts");
+  const [search, setSearch] = useState("");
+  // The list opens on its search.
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchOf = () => searchRef.current?.querySelector("input") ?? null;
+  const shown = useMemo(() => filterTags(tags, search), [tags, search]);
+  const isActive = tagIds.length > 0;
+  const matchOptions = useMemo(
+    () =>
+      TAG_MATCHES.map((value) => ({
+        value,
+        label: t(`filter.matchOption.${value}`),
+      })),
+    [t],
+  );
+
+  return (
+    <PopoverRoot
+      positioning={{ placement: "bottom-end" }}
+      onOpenChange={({ open }) => {
+        if (!open) setSearch("");
+      }}
+      initialFocusEl={searchOf}
+      lazyMount
+      unmountOnExit
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          data-cy="contacts-tags-filter"
+          data-active={isActive || undefined}
+          aria-label={
+            isActive
+              ? t("filter.tagsActive", { count: tagIds.length })
+              : undefined
+          }
+          borderColor={isActive ? "border.brand" : undefined}
+          bg={isActive ? "bg.muted" : undefined}
+        >
+          <Icon boxSize={3.5} aria-hidden>
+            <FiFilter />
+          </Icon>
+          {t("filter.tags")}
+          {isActive ? (
+            <CountBadge count={tagIds.length} variant="solid" />
+          ) : null}
+          <Icon boxSize={3.5} color="text.muted" aria-hidden>
+            <FiChevronDown />
+          </Icon>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent w="280px" p="0" overflow="hidden" portalled={portalled}>
+        <Box onKeyDown={moveOptionFocus}>
+          <Stack gap="2" p="2" borderBottomWidth="1px" borderColor="border.subtle" ref={searchRef}>
+            <Text textStyle="overline" color="text.muted" px="1" pt="1">
+              {t("filter.tagsTitle")}
+            </Text>
+            <FilterBar
+              size="sm"
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder={t("tagSelect.search")}
+              searchLabel={t("tagSelect.searchLabel")}
+            />
+          </Stack>
+          <Stack
+            gap="0"
+            maxH="min(280px, var(--available-height))"
+            overflowY="auto"
+            p="1"
+            role="group"
+            aria-label={t("filter.tags")}
+          >
+            {shown.length === 0 ? (
+              <Text px="2" py="1.5" fontSize="sm" color="text.muted">
+                {tags.length === 0 ? t("filter.noTags") : t("tagSelect.noResults")}
+              </Text>
+            ) : (
+              shown.map((tag) => (
+                <Checkbox
+                  key={tag.id}
+                  size="sm"
+                  checked={tagIds.includes(tag.id)}
+                  onCheckedChange={() => onToggle(tag.id)}
+                  px="2"
+                  minH="8"
+                  borderRadius="7px"
+                  cursor="pointer"
+                  _hover={{ bg: "bg.hover" }}
+                >
+                  <Flex align="center" gap="2" minW={0} flex="1">
+                    <TagChip color={tag.color} label={tag.label} />
+                    {/* The count is what the menu of bulk actions says too;
+                        the name of the box is the tag alone. */}
+                    <chakra.span
+                      aria-hidden
+                      ms="auto"
+                      textStyle="numeric"
+                      fontSize="xs"
+                      color="text.muted"
+                    >
+                      {tag.contactCount}
+                    </chakra.span>
+                  </Flex>
+                </Checkbox>
+              ))
+            )}
+          </Stack>
+        </Box>
+        <Stack gap="2" p="2" borderTopWidth="1px" borderColor="border.subtle">
+          <Text fontSize="xs" color="text.muted" px="1">
+            {t("filter.match")}
+          </Text>
+          <SegmentedControl<TagMatch>
+            value={tagMatch}
+            onChange={onMatchChange}
+            options={matchOptions}
+            ariaLabel={t("filter.match")}
+            isFitted
+          />
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={onClear}
+            disabled={!isActive}
+            color="text.secondary"
+          >
+            {t("filter.clear")}
+          </Button>
+        </Stack>
+      </PopoverContent>
+    </PopoverRoot>
+  );
+});

@@ -19,7 +19,7 @@ Every backend skill (`/backend`, `/fullstack`, `/ai-backend`, `/architect`, `/co
 - **DB:** PostgreSQL + Prisma 7 (`@prisma/adapter-pg`)
 - **DI:** tsyringe, always with explicit `DI_TOKENS`
 - **Validation:** Zod 3
-- **Queue:** BullMQ 5 + its own Redis, over rows in Postgres (§ Queues)
+- **Background work:** jobs on a queue in Postgres (pg-boss, schema `pgboss`), run by the API process (§ Background work). No worker, no broker
 - **WhatsApp:** the Go connector (`apps/connector`, `connector.md`) behind `IWhatsAppGateway`, off unless `WHATSAPP_ENABLED=true`
 - **Logger:** Pino through `ILoggerProvider` — never `console.*`
 - **Errors:** `AppError` hierarchy; reporting through the error-reporter facade (Bugsnag behind it, see `bugsnag.md`)
@@ -102,7 +102,7 @@ export interface IDevicesRepository {
 }
 ```
 
-**Rules:** every **request-driven** method takes `accountId` first (multi-tenancy — R1) and returns `null` on a miss (the use case turns it into `NotFoundError`, R3); **system-triggered** methods (socket events, the `/health` aggregate, cron) are suffixed `*Internal`, documented in the interface, and never reachable from a user request; `Create*` has required fields; `Update*` is all-optional with `| null` for clearable fields; a paginated list returns `{ data, total }`.
+**Rules:** every **request-driven** method takes `accountId` first (multi-tenancy — R1) and returns `null` on a miss (the use case turns it into `NotFoundError`, R3); **system-triggered** methods (socket events, the `/health` aggregate, background jobs) are suffixed `*Internal`, documented in the interface, and never reachable from a user request; `Create*` has required fields; `Update*` is all-optional with `| null` for clearable fields; a paginated list returns `{ data, total }`.
 
 ### Prisma Repository (`modules/<m>/infrastructure/repository/prisma-<x>.repository.ts`)
 
@@ -139,7 +139,9 @@ export class PrismaDevicesRepository implements IDevicesRepository {
 - **Evict after the write**, on every method that changes the row. A concurrent reader can still put the old row back, so a stale value lives for at most one TTL. Keep the TTL short on anything that revokes access or changes a webhook URL. A create needs no eviction, because its id was never read; give a create that starts updating an existing row one.
 - **Cache only what the inner read may return.** The wrapped read must filter `deleted_at: null`, otherwise a deleted row is cached and served as live.
 - **The codec round-trips every field**, secrets included (`webhookSecret`, the password hash). Dropping one makes a cache hit behave differently from a miss. This trusts Redis as an internal store, so never log a cached value and never share that Redis with another app.
-- **An entry keyed by id alone is checked against the caller's `accountId` after the read** (`CachedDevicesRepository.findById`). That check is the tenant scope on a hit, so never remove it.
+- **An entry keyed by id alone is checked against the caller's `accountId` after the read** (`CachedDevicesRepository.findRef`). That check is the tenant scope on a hit, so never remove it.
+- **Never cache a shape another process writes.** The device's status is written by the connector, so `CachedDevicesRepository` caches only `DeviceRef` (id, account, type), which changes only when the device is deleted; every deletion path evicts it, including the official and Instagram ones in their own modules (`deviceRefCacheKey`).
+- **A signed link is cached by its storage key** (`shared/util/cached-inline-url.ts`), for less than it lives: a new file is a new key, so nothing is evicted, and the key is reached only through a read scoped by account.
 
 ### Use Case (`modules/<m>/application/use-case/<feature>/<action>-<x>.use-case.ts`)
 
@@ -155,14 +157,14 @@ export class GetDeviceUseCase {
     const device = await this.devicesRepo.findById(accountId, id);
     // 2. Miss → NotFoundError, never ForbiddenError (R3)
     if (!device) throw new NotFoundError("Device not found", undefined, ErrorCodes.DEVICE_NOT_FOUND);
-    // 3. Side effects (queue, domain event, cache eviction) — after a successful mutation, when any
+    // 3. Side effects (row state + its job asked for, domain event, cache eviction) — after a successful mutation, when any
     // 4. Return response DTO (never raw entity)
     return device.toJSON();
   }
 }
 ```
 
-**Rules:** one operation per use case, in this order: preconditions (typed errors with `ErrorCodes`) → mutation through the repository → side effects (event, queue, cache eviction, file cleanup) → response DTO, never the raw entity; `@injectable()` + `@inject(DI_TOKENS.X)` for **all** deps — including concrete classes (the dev runtime `tsx` does not emit `design:paramtypes`, see `backend-modules.md` §5); receives validated DTOs, returns response DTOs; **never** touches `Request`/`Response`; throws `AppError` subclass with `ErrorCodes`; queues background jobs **after** successful mutations — except a job the mutation must never lose: queue it first with a deterministic `jobId`, abort the mutation if the queue is down, and make the job retry until the mutation it depends on is visible; evicts caches immediately after writes; the write-before-send contract for anything that leaves the process (persist the outbox row, **then** call the gateway/webhook — the id in the 202 must already be committed); use CAS for state transitions with concurrent access; use `safeS3Delete()` for file cleanup (idempotent).
+**Rules:** one operation per use case, in this order: preconditions (typed errors with `ErrorCodes`) → mutation through the repository → side effects (event, row state and the job asked for, cache eviction, file cleanup) → response DTO, never the raw entity; `@injectable()` + `@inject(DI_TOKENS.X)` for **all** deps — including concrete classes (the dev runtime `tsx` does not emit `design:paramtypes`, see `backend-modules.md` §5); receives validated DTOs, returns response DTOs; **never** touches `Request`/`Response`; throws `AppError` subclass with `ErrorCodes`; hands background work to a job by writing its state in the same transaction as the mutation, then asking for the job through its module's queue port (§ Background work): the rows are the truth, so an ask that is lost is made again by the catch-up at boot; evicts caches immediately after writes; the write-before-send contract for anything that leaves the process (persist the outbox row, **then** call the gateway/webhook — the id in the 202 must already be committed); use CAS for state transitions with concurrent access; use `safeS3Delete()` for file cleanup (idempotent).
 
 - **Mutually exclusive inputs are a discriminated union**, with `?: never` on the side that must be absent. Two optional fields plus a `!` let a caller pass neither.
 - **Many variants of one flow share one use case.** Every surface (dashboard, REST, MCP) sends through `SendMessageUseCase`, so a rule written there holds for all of them. A variant is one more member of `OutgoingMessage`; `toContent` maps it to the fields the connector reads.
@@ -176,8 +178,8 @@ export const RegisterDeviceDTOSchema = z.object({
   name: z.string().trim().min(1).max(100),
 });
 
-const webhookUrlField = z.string().url()
-  .refine((v) => /^https?:\/\//i.test(v), { message: "Webhook URL must use http(s)" })
+const webhookUrlField = z.string().trim().url()
+  .refine((v) => /^https:\/\//i.test(v), { message: "Webhook URL must use https" })
   .nullable().optional();                         // null = clear, omit = unchanged
 
 export const UpdateDeviceWebhooksDTOSchema = z.object({
@@ -261,7 +263,7 @@ export function registerAccountModule(container: DependencyContainer): void {
 
 Every request-driven read **and** write filters by `account_id`. In this repo the scoping lives in the **repository signature** — `findById(accountId, id)`, `updateWebhooks(accountId, id, …)`, `delete(accountId, id)` — so a use case cannot forget it: a row of another tenant resolves to `null` and the use case throws `NotFoundError` (never `ForbiddenError` — don't reveal that the resource exists in another tenant). Never write `if (!entity || entity.accountId !== callerAccountId)` after an unscoped read (`B-H11`); if a genuinely post-read check is ever needed, add a `shared/util/ensure-same-account.ts` helper rather than an inline `if`.
 
-`outbox_message`, `chat`, `message`, `device_event` and `webhook_delivery` have no `account_id`: their tenant is the device. A request path either loads the device with `findById(accountId, deviceId)` first, or uses a method whose query joins the device by account (`IOutboxRepository.findById(accountId, id)`). A miss is the resource's own not-found error.
+`chat`, `message` (which is also the send queue), `device_event` and `webhook_delivery` have no `account_id`: their tenant is the device. A request path either loads the device with `findById(accountId, deviceId)` first, or uses a method whose query joins the device by account (`IOutboxRepository.findById(accountId, id)`). A miss is the resource's own not-found error.
 
 **System-triggered paths** (the background jobs, the `/health` aggregate) have no requesting account: their repository methods are suffixed `*Internal`, keyed by the primary key, documented in the interface, and never reachable from a user request. A `Device` returned by such a path carries its real `accountId`, but that value was **not** validated against a caller — never forward it into a tenant-scoped method as a stand-in for `req.auth.accountId` (confused deputy). See `IDevicesRepository` for the canonical wording.
 
@@ -333,46 +335,62 @@ Every list is bounded: the device list is per-account and small, and the rest ha
 
 **A read that takes a phone, a chat id or a search is a `POST`** with the filter in the body: URLs end up in logs, proxies and browser history.
 
-### Queues / Jobs (BullMQ)
+### Background work
 
-**Postgres keeps the work, and BullMQ only wakes a worker.** A job carries ids. The work is a row that was committed before, so losing the whole Redis loses nothing. It is tested: see `modules/whatsapp-official/infrastructure/job/official.e2e.redis.spec.ts`.
+**Postgres keeps the work, and jobs on a queue do it, asked for by what changes it.** The queue is pg-boss
+(`core/provider/queue/pg-boss-job-queue.ts`, schema `pgboss`), run by the API process: there is no worker and no
+broker, and Redis is only the cache and the rate-limit store. `core/service/background/background-jobs.ts` starts the
+jobs of every module; each one lives in its module's `infrastructure/job/` and calls a use case. Nothing wakes on a
+clock to look at the tables, but the two things that are a clock themselves.
 
-Every queue has three parts, registered together in the owner's `infrastructure/job/` and listed in `core/service/background/queues.ts`:
-
-1. **A `QueueDefinition`** (`domain/value-object/`): name, Zod schema of the data, key, concurrency, attempts and backoff. The `mode` decides what a repeated call means:
-   - `once`: one job per key, for a row that is processed once. Never use it for "there is something new": a call made while the job runs would be dropped.
-   - `wake`: "look at this key". Calls close together become one job, and one made during a job runs after it. So do the calls for the same later second. The sweep uses `addMissing`, which has at most one job per key: a plain `add`, repeated while the queue is behind, would fill the Redis. Two jobs of a key can overlap, so the work claims its rows (CAS or a lease). It keeps the order of a chat or of a URL, and a slow one does not hold the others: work in a time slice, and then announce the key again.
-2. **A handler**, which can be repeated at any point and changes nothing the second time. Throw `PermanentError` when trying again is useless.
-3. **A `WorkSource`** over its rows: which ones nobody was told about (`claimPending`), how one fails, how it is reopened, and its state.
-
-Rules:
-
-- **Commit first, then `announce`** (never `add`) from a request: it never rejects, and the sweep covers a Redis that is down.
+- **A job is asked for by the event that makes it due**: a use case asks through a port of its module
+  (`IEmailSendQueue`, `IWebhookQueue`, `IDeviceProfileQueue`; generic: `IJobQueue`), and a new event of a device
+  (`DeviceEventsListener`, Postgres `LISTEN`) asks for the jobs of that device. A time to come (a schedule, a retry,
+  the end of a pause) is the job's `runAt`.
+- **Every queue is `stately` and every job has a key** (the account, the device, the URL): per key one job waits and one
+  runs, so asking twice is harmless, and asking for an earlier time brings the waiting one forward.
+- **A job reads the tables before it acts**: a late or duplicate job finds nothing to do. The rows still keep the
+  state, and a claim or a lease in Postgres keeps two processes off the same row (`FOR UPDATE SKIP LOCKED`, a
+  conditional `UPDATE`, a CAS on the position it read).
+- **A job that has more to do asks for itself again** (the next turn of an account, a URL's next retry). A job's own
+  failure is settled in its rows (a file FAILED, a profile left as it was). A chain never ends on an error: its handler
+  runs in `runOrAskAgain` (`core/provider/queue`), which logs and asks for the job a minute later; only when that ask
+  fails too is the error raised, for pg-boss to retry. A job whose process died (a deploy) frees its key after
+  `EXPIRE_SECONDS` (5 min) and runs again; no job runs that long.
+- **A write that a job must follow commits first, then asks**: the ask is not in the transaction. A process that dies
+  between the two leaves the rows pending, and the catch-up below asks for them.
+- **What was asked while nobody listened is asked again once**: at boot, and each time the listener starts listening,
+  each module asks for the work its rows show pending (`pendingInternal`, `pendingStreams`, `pendingDevicesInternal`).
+- **Work that keeps an order** (the deliveries of one URL) is one job per key, done one at a time; a slow key holds
+  only itself (`webhooks/infrastructure/job/webhook.job.ts`).
+- **On a clock**: the waiting chats (`replies`, a pg-boss cron every minute, once for all processes) and **the daily
+  tasks** (`core/service/background/daily.ts`), at 03:00 São Paulo under `pg_try_advisory_xact_lock`: the retention
+  purges (`RETENTION_DAYS`), the files of deleted messages and the renewal of Meta's tokens. Each may run twice harmlessly.
 - **A purge runs in batches** (`deleteInBatches`): a long delete holds back who writes.
-- **Everything ends done or in `queue_dead_letter`.** A last failure, a job that stalled too often and a row that waited longer than `stuckAfterMs` all go there. `fail` calls `recordDeadLetter(tx, …)` and marks its row in the same transaction, only when it returns true and `failure.work` is not null (the data of the job did not fit the queue: there is no row to point to, and Prisma ignores an `undefined` filter, so it would mark **every** row). Never build the `where` of an `updateMany` or a `deleteMany` from data that was not parsed. A failed job leaves Redis once that is saved. `MaintainQueuesUseCase` reconciles the rest, sweeps, redrives and closes what is over.
-- **A business failure is not a dead letter.** A message that Meta refused is `FAILED` with its reason, and a customer's URL that is down is `DEAD`. Both have their own screen.
-- **Work that must never be skipped** (an event log, a URL in order) has no failed state: `fail` only records it, the sweep keeps trying, and the dead letter closes by itself.
-- **An error is stored without its message**, unless it is an `AppError`: a library's message can quote its input (`describeError`).
-- Never rely on `jobId` to avoid doing something twice: it only works while the job exists. The database does, with a constraint or a claim.
+- **Short work that follows a request** (a read receipt, an import that Meta's webhook asks for) runs after the answer,
+  fire-and-forget, and logs its failure. It is never retried, so it is only for what may be lost.
+- **A failure that belongs to the business has its own state and screen**, not a log: a message that Meta refused is
+  `FAILED` with its reason, and a customer's URL that gave up is a failed delivery with a resend.
+- **An error is stored without its message**, unless it is an `AppError`: a library's message can quote its input.
+- Never rely on memory to avoid doing something twice: the database does, with a constraint or a claim.
 
-`PROCESS_ROLE` says what a process does: `web` answers requests, `worker` runs the queues and the timers, and `all` (the default) does both. Every role registers the queues and looks for problems, because a worker that is gone cannot tell. `QUEUE_CONCURRENCY` changes the concurrency of some queues. The sweep and the rest of the periodic work use `startRepeating`, which never overlaps two runs.
-
-A spec that needs the real thing is named `*.db.spec.ts` (`API_TEST_DATABASE_URL`) or `*.redis.spec.ts` (and `API_TEST_REDIS=host:port`). Both must be **disposable**.
+A spec that needs the real database is named `*.db.spec.ts` (`API_TEST_DATABASE_URL`) and must be **disposable**.
 
 ### Process lifecycle
 
-`core/service/lifecycle/` owns SIGTERM, SIGINT, `uncaughtException` and `unhandledRejection`. It runs the teardown in stages: stop accepting HTTP requests, stop the timers and the event listener, wait for the jobs in progress (and for their failures to be saved), then close the remaining Redis clients. Then it exits. `SHUTDOWN_TIMEOUT_MS` bounds the whole teardown. The plan resolves providers at shutdown time, so building it at boot opens no connection. The signal only arrives because `apps/api/docker-entrypoint.sh` ends with `exec node`: a shell as PID 1 swallows SIGTERM.
+`core/service/lifecycle/` owns SIGTERM, SIGINT, `uncaughtException` and `unhandledRejection`. It runs the teardown in stages: stop accepting HTTP requests, close the live streams, stop the background jobs and wait for the ones running, stop the event listener, then close the cache and the rate-limit store. Then it exits. `SHUTDOWN_TIMEOUT_MS` bounds the whole teardown. The plan resolves providers at shutdown time, so building it at boot opens no connection. The signal only arrives because `apps/api/docker-entrypoint.sh` ends with `exec node`: a shell as PID 1 swallows SIGTERM.
 
-### When to queue vs sync (decision)
+### When to run it in the background vs in the request (decision)
 
-| Scenario | Queue? | Why |
-|----------|--------|-----|
-| Sending email/SMS/notification | **Yes** | External, can fail, retry |
-| Bulk delete (>10) | **Yes** | Risk of timeout; needs retry per item |
-| Heavy file ops (S3 cleanup, media processing) | **Yes** | Slow, user shouldn't wait |
-| Webhook delivery to the customer's URL | **Yes** — `webhook-delivery`, one job per URL | External, slow, can fail; each URL keeps its order |
-| A webhook of a provider | **Yes** — save the raw body, answer, then process | The provider must not wait, and repeats what is not answered |
-| LLM call / embedding generation | **Yes** | Expensive, slow, must retry |
+| Scenario | Background? | Why |
+|----------|-------------|-----|
+| Webhook delivery to the customer's URL | **Yes** — a `webhook_delivery` row, delivered by the URL's `webhook-deliver` job | External, slow, can fail; each URL keeps its order |
+| Copying a message's file to S3 | **Yes** — a state on the row, copied by the device's `media-store` job, asked for by the message's event | Slow; a failure leaves the message, with its file FAILED |
+| A webhook of a provider (Meta) | **No** — applied in the request, before the 200 | Meta repeats what is not answered; a failure that may pass answers 5xx |
+| Sending an e-mail | **No** — in the request | Fast enough |
+| A campaign's e-mails to its contacts | **Yes** — recipient rows, sent by the account's `email-send` job in turns inside the daily quota (a lease on the connection row); a schedule is an `email-campaign-start` job at its time | Thousands of sends over days; quota and retries are rows |
+| Bulk delete (>10) | Batches in the request, or a state a job finishes | Avoid one long transaction |
+| LLM call / embedding generation | **Yes** — a row with a state and a job that takes it | Expensive, slow, must retry |
 | Simple CRUD (create/get/update/list) | **No** | Fast; user expects immediate feedback |
 
 ### When to use a transaction
@@ -416,18 +434,18 @@ Before creating anything new, check this table.
 | `HashProvider` | `IHashProvider` | `core/provider/hash` (bcrypt) | Password hashing — never import `bcrypt` directly |
 | `CacheProvider` | `ICacheProvider` | `core/provider/cache` (Redis) | Generic caching |
 | `StorageProvider` | `IStorageProvider` | `core/provider/storage` (S3) | Upload / delete / signed URL |
-| `QueueProvider` | `IQueueProvider` | `core/provider/queue` (BullMQ) | Jobs over rows in Postgres (§ Queues) |
-| `DeadLettersRepository` | port in `modules/queues/domain/repository` | Prisma | What ran out of attempts |
 | `DeviceEventsListener` | port in `modules/events/domain/provider` | `PgDeviceEventsListener` | `LISTEN`: a device has new events, whoever wrote them |
 | `MetaCloudApi` | port in `modules/whatsapp-official/domain/provider` | `GraphMetaCloudApi` | Meta's Cloud API. Call it through `OfficialMetaService.call`, which saves what an error says about the device |
 | `CredentialsCipher` | `IContentCipher` | `core/provider/cipher` | Seals Meta's tokens, with a key that only the API has |
+| `EmailCampaignProvider` | `IEmailCampaignProvider` | `modules/email-marketing/infrastructure/provider` (MillionSend, plain `fetch`) | Checks the customer's key, quota (`usage`) and sending domains; sends a campaign e-mail with tags and an idempotency key; registers and deletes Pingo's webhook; reads and turns on the domain's open/click tracking |
+| `EmailWebhookEndpoint` | `IEmailWebhookEndpoint` | `modules/email-marketing/infrastructure/provider` (`PublicEmailWebhookEndpoint`, over `API_PUBLIC_URL`) | The URL MillionSend posts a connection's events to; `null` when the API has no public https URL |
+| `EmailAudience` | `IEmailAudience` | `modules/email-marketing/infrastructure/provider` (`ContactsEmailAudience`, over `IContactsRepository.findAudience`) | A campaign's contacts, by ids or the contacts list's filters, without reading the `contact` table |
 | `LoggerProvider` | `ILoggerProvider` | `core/provider/logger` (Pino) | Structured logging; every line is also a Bugsnag breadcrumb |
 | `MailProvider` | `IMailProvider` | `core/provider/mail` (Resend, or the console without `RESEND_API_KEY`) | Transactional e-mail |
-| `EventBus` | `IEventBus` | `core/provider/event-bus` (Redis pub/sub) | Cross-process events (nothing publishes yet) |
 | `SecretCipher` | `IContentCipher` | `core/provider/cipher` (AES-256-GCM) | Seals the receivers' webhook secrets, each bound to its device and hook, and fingerprints the sends (`request_hash`). Message content is **not** encrypted |
 | `DatabaseStatusProvider` / `NodeExporterMetricsProvider` / `CiProvider` | `I*Provider` | Postgres probe / node_exporter / GitHub Actions | Status data (registered, no route serves them yet) |
 | `WhatsAppGateway` | `IWhatsAppGateway` (`modules/devices/domain/provider`) | `ConnectorWhatsAppGateway` or `DisabledWhatsAppGateway` (by `WHATSAPP_ENABLED`) | What needs the live connection |
-| `WebhookSender` | port in `modules/webhooks/domain/provider` | `HttpWebhookSender` | One signed attempt (HMAC-SHA256). Retries belong to the queue in Postgres |
+| `WebhookSender` | port in `modules/webhooks/domain/provider` | `HttpWebhookSender` | One signed attempt (HMAC-SHA256). Retries belong to `webhook_delivery` in Postgres |
 | `AppConfig` | `AppConfig` (`shared/provider/app-config.interface.ts`) | the parsed env | Config for application code |
 
 > Where a new port and its adapter go: `backend-modules.md` §4.
@@ -437,7 +455,7 @@ Before creating anything new, check this table.
 | Token | Class | Purpose |
 |-------|-------|---------|
 | `AuthProfileBuilder` | `modules/auth/application/service/auth-profile.builder.ts` (registered in `auth.module.ts`) | Builds the `/auth/me` profile |
-| — (called from `main.ts`) | `core/service/error-reporter/` · `core/service/scheduler/cron.service.ts` (no job registered yet) · `core/service/background/{background-jobs,start-repeating}.ts` · `core/service/lifecycle/` (SIGTERM/SIGINT + uncaught error → staged teardown → exit) | Bugsnag facade · node-cron · the timers of the modules |
+| — (called from `main.ts`) | `core/service/error-reporter/` · `core/service/background/{background-jobs,daily}.ts` (the jobs and the daily tasks) · `core/service/lifecycle/` (SIGTERM/SIGINT + uncaught error → staged teardown → exit) | Bugsnag facade · the background jobs |
 
 ### Shared Utilities
 
@@ -469,7 +487,7 @@ File names, suffixes and folders: `backend-modules.md` §2.5 and §3.
 - **Config:** `setup-env.ts` loads `.env`, then `.env.example` for what is missing. Test the real `envSchema` (`core/config/schema/`), never a copy of it.
 - **SUT name:** `sut` (System Under Test)
 - **Vitest globals:** do NOT import `describe`/`it`/`expect`
-- **Required scenarios per use case:** happy path, NotFoundError + code, ConflictError, ForbiddenError, edge cases (empty, null, pagination limits), side effects (queue called, cache invalidated, etc.)
+- **Required scenarios per use case:** happy path, NotFoundError + code, ConflictError, ForbiddenError, edge cases (empty, null, pagination limits), side effects (row state set and its job asked for, cache invalidated, etc.)
 - **Required scenarios per DTO:** required fields valid + missing, optional present + absent, coercion (date/number), enums, UUID, limits
 - **A behavior worth documenting is a spec, not a comment** (`backend-modules.md` §10).
 

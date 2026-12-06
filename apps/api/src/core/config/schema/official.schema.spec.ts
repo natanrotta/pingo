@@ -5,6 +5,7 @@ const BASE = {
   DATABASE_URL: "postgresql://localhost:5432/test",
   JWT_SECRET: "0123456789abcdef0123456789abcdef",
   MESSAGE_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+  API_PUBLIC_URL: "https://api.pingo.example",
 };
 const OFFICIAL = {
   WHATSAPP_OFFICIAL_ENABLED: "true",
@@ -29,9 +30,10 @@ describe("officialSchema", () => {
   it("is off by default, and then needs nothing", () => {
     expect(officialSchema.parse({})).toEqual({
       WHATSAPP_OFFICIAL_ENABLED: false,
+      INSTAGRAM_ENABLED: false,
       META_GRAPH_API_VERSION: "v27.0",
+      META_WHATSAPP_SIGNUP_GRANT: "code",
       META_GRAPH_BASE_URL: "https://graph.facebook.com",
-      API_PUBLIC_URL: "http://localhost:4444",
     });
     expect(issuesOf({ NODE_ENV: "production" })).toEqual([]);
   });
@@ -45,7 +47,6 @@ describe("officialSchema", () => {
     ["META_GRAPH_API_VERSION", "27.0"],
     ["META_GRAPH_API_VERSION", "v27"],
     ["META_GRAPH_BASE_URL", "graph.facebook.com"],
-    ["API_PUBLIC_URL", "localhost"],
   ])("refuses %s=%s", (name, value) => {
     expect(officialSchema.safeParse({ [name]: value }).success).toBe(false);
   });
@@ -124,5 +125,17 @@ describe("envSchema, with the official API on", () => {
       META_APP_SECRET: "replace-with-the-app-secret",
     });
     expect(JSON.stringify(error?.issues)).not.toContain("replace-with");
+  });
+});
+
+describe("envSchema, with Instagram on", () => {
+  const INSTAGRAM = {
+    ...OFFICIAL,
+    WHATSAPP_OFFICIAL_ENABLED: "false",
+    INSTAGRAM_ENABLED: "true",
+  };
+
+  it.each(REQUIRED)("requires %s too: it is the same Meta app", (name) => {
+    expect(issuesOf({ ...INSTAGRAM, [name]: undefined })).toEqual([name]);
   });
 });

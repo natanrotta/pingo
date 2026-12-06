@@ -105,7 +105,7 @@ describe("CheckOfficialHealthUseCase", () => {
   it("a token that does not work any more is saved, and is not a failed job", async () => {
     const { execute, accounts, meta } = setup();
     meta.answer("getHealth", new MetaApiError(190, null));
-    await expect(execute()).resolves.toBeUndefined();
+    await expect(execute()).resolves.toBe(false);
     expect(accounts.setStatusInternal).toHaveBeenCalledWith(
       ["device-1", "device-2"],
       "CREDENTIALS_INVALID",
@@ -117,7 +117,7 @@ describe("CheckOfficialHealthUseCase", () => {
   it("without an answer, nothing changes", async () => {
     const { execute, accounts, meta } = setup("BLOCKED");
     meta.answer("getHealth", new MetaUnreachableError(true));
-    await expect(execute()).resolves.toBeUndefined();
+    await expect(execute()).resolves.toBe(false);
     expect(accounts.saveHealthInternal).not.toHaveBeenCalled();
     expect(accounts.setStatusInternal).not.toHaveBeenCalled();
     expect(accounts.recoverInternal).not.toHaveBeenCalled();

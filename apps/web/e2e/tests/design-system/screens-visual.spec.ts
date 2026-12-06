@@ -104,34 +104,6 @@ const MESSAGES = [
   }),
 ];
 
-const REVIEW_MESSAGES = [
-  {
-    id: "visual-review-1",
-    deviceId: DEVICES[0].id,
-    type: "text",
-    status: "HELD",
-    source: "mcp",
-    recipient: { jid: "ana@lid", phone: "5511988880000", name: "Ana Souza" },
-    text: "Olá, Ana! Seu pedido chegou.",
-    isFirstContact: true,
-    failureReason: null,
-    createdAt: "2026-03-10T13:50:00.000Z",
-    expiresAt: "2026-03-11T13:50:00.000Z",
-  },
-  {
-    id: "visual-review-2",
-    deviceId: DEVICES[0].id,
-    type: "text",
-    status: "UNCERTAIN",
-    source: "api",
-    recipient: { jid: "ana@lid", phone: "5511988880000", name: "Ana Souza" },
-    text: "Confirmando o horário de amanhã.",
-    isFirstContact: false,
-    failureReason: "no_confirmation",
-    createdAt: "2026-03-10T12:50:00.000Z",
-    expiresAt: "2026-03-11T12:50:00.000Z",
-  },
-];
 
 function fulfillData(route: Route, data: unknown) {
   return route.fulfill({ json: { ok: true, data } });
@@ -147,11 +119,9 @@ async function useFixedData(page: Page) {
   await page.route(`**/api/devices/${DEVICES[1].id}`, (route) =>
     fulfillData(route, DEVICES[1]),
   );
-  for (const list of ["connection-log", "webhook-deliveries"]) {
-    await page.route(`**/api/devices/${DEVICES[1].id}/${list}`, (route) =>
-      fulfillData(route, []),
-    );
-  }
+  await page.route(`**/api/devices/${DEVICES[1].id}/webhook-deliveries`, (route) =>
+    fulfillData(route, []),
+  );
 }
 
 async function openSettled(page: Page, path: string, heading: RegExp) {
@@ -251,14 +221,6 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`inbox-${scheme}.png`);
     });
 
-    test("the approvals match their baseline", async ({ page }) => {
-      await page.route("**/api/messages/review", (route) =>
-        fulfillData(route, REVIEW_MESSAGES),
-      );
-      await openSettled(page, "/approvals", /^aprovações$/i);
-      await expect(page.getByTestId("review-message")).toHaveCount(2);
-      await expect(page).toHaveScreenshot(`approvals-${scheme}.png`);
-    });
 
     test("the profile page matches its baseline", async ({ page }) => {
       await openSettled(page, "/perfil", /^perfil$/i);

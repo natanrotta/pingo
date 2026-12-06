@@ -39,6 +39,8 @@ type Server struct {
 	log     *slog.Logger
 	// downloads has one slot per file that may be in memory.
 	downloads chan struct{}
+	// avatars spaces out the photos each number asks for.
+	avatars *pace
 }
 
 func New(manager *session.Manager, database *db.DB, token string, log *slog.Logger) *Server {
@@ -46,6 +48,7 @@ func New(manager *session.Manager, database *db.DB, token string, log *slog.Logg
 		manager: manager, db: database,
 		token: sha256.Sum256([]byte(token)), log: log,
 		downloads: make(chan struct{}, maxDownloads),
+		avatars:   newPace(avatarGap),
 	}
 }
 
@@ -61,6 +64,10 @@ func (s *Server) Handler() http.Handler {
 	private.HandleFunc("POST /v1/sessions/{id}/resolve", s.handle(requestTimeout, s.resolve))
 	private.HandleFunc("POST /v1/sessions/{id}/read", s.handle(requestTimeout, s.read))
 	private.HandleFunc("GET /v1/sessions/{id}/media/{messageID}", s.handle(mediaTimeout, s.media))
+	private.HandleFunc("POST /v1/sessions/{id}/avatar", s.handle(mediaTimeout, s.avatar))
+	private.HandleFunc("GET /v1/sessions/{id}/me", s.handle(requestTimeout, s.me))
+	private.HandleFunc("GET /v1/sessions/{id}/me/avatar", s.handle(mediaTimeout, s.ownAvatar))
+	private.HandleFunc("POST /v1/sessions/{id}/history", s.handle(requestTimeout, s.history))
 
 	root := http.NewServeMux()
 	root.HandleFunc("GET /healthz", s.health)
@@ -172,6 +179,8 @@ func errorCode(err error) (int, string) {
 		session.ErrStopping:                        {http.StatusServiceUnavailable, "stopping"},
 		errMediaUnavailable:                        {http.StatusGone, "media_unavailable"},
 		session.ErrMediaTooLarge:                   {http.StatusRequestEntityTooLarge, "media_too_large"},
+		errAvatarTooLarge:                          {http.StatusRequestEntityTooLarge, "media_too_large"},
+		errAvatarBusy:                              {http.StatusTooManyRequests, "busy"},
 		whatsmeow.ErrPhoneNumberTooShort:           {http.StatusBadRequest, "invalid_phone"},
 		whatsmeow.ErrPhoneNumberIsNotInternational: {http.StatusBadRequest, "invalid_phone"},
 	} {
@@ -270,9 +279,22 @@ func (s *Server) resolve(ctx context.Context, r request) (any, error) {
 	return resolved{Exists: true, JID: chat.JID, Phone: chat.Phone}, nil
 }
 
+// maxReceipts bounds one request: the API sends at most the newest 300.
+const maxReceipts = 500
+
+// receipt is a received message whose read receipt Pingo owes.
+type receipt struct {
+	ID     string `json:"id"`
+	Sender string `json:"sender"`
+}
+
+// read sends the receipts of messages that the API already marked as read in
+// Postgres, the source of truth: nothing is written here, and an offline
+// session answers not_connected without touching the read.
 func (s *Server) read(ctx context.Context, r request) (any, error) {
 	var body struct {
-		ChatJID string `json:"chatJid"`
+		ChatJID  string    `json:"chatJid"`
+		Messages []receipt `json:"messages"`
 	}
 	if err := r.decode(&body); err != nil {
 		return nil, err
@@ -281,38 +303,105 @@ func (s *Server) read(ctx context.Context, r request) (any, error) {
 	if err != nil || !wa.IsConversation(chat) {
 		return nil, errInvalid
 	}
+	bySender, err := receiptsBySender(body.Messages)
+	if err != nil {
+		return nil, err
+	}
 	client, err := r.online()
 	if err != nil {
 		return nil, err
 	}
-	unread, err := s.db.UnreadMessages(ctx, r.id, body.ChatJID)
+	now := time.Now()
+	for sender, ids := range bySender {
+		if err := client.MarkRead(ctx, ids, now, chat, sender); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]int{"sent": len(body.Messages)}, nil
+}
+
+// receiptsBySender groups the receipts: in a group, one covers the messages of
+// one sender. A private chat's have no sender, or the chat's own JID.
+func receiptsBySender(messages []receipt) (map[types.JID][]types.MessageID, error) {
+	if len(messages) == 0 || len(messages) > maxReceipts {
+		return nil, errInvalid
+	}
+	bySender := make(map[types.JID][]types.MessageID)
+	for _, message := range messages {
+		if message.ID == "" {
+			return nil, errInvalid
+		}
+		sender := types.EmptyJID
+		if message.Sender != "" {
+			parsed, err := types.ParseJID(message.Sender)
+			if err != nil {
+				return nil, errInvalid
+			}
+			sender = parsed
+		}
+		bySender[sender] = append(bySender[sender], message.ID)
+	}
+	return bySender, nil
+}
+
+// maxHistoryCount bounds one request: whatsmeow recommends 50 at a time.
+const maxHistoryCount = 100
+
+type historyAnswer struct {
+	Requested bool       `json:"requested"`
+	OldestAt  *time.Time `json:"oldestAt,omitempty"`
+}
+
+// history asks the phone for up to `count` messages of a chat before the oldest
+// one stored. The phone answers later, with an ON_DEMAND history sync that the
+// session stores. A chat with no message to start from asks nothing.
+func (s *Server) history(ctx context.Context, r request) (any, error) {
+	var body struct {
+		ChatJID string `json:"chatJid"`
+		Count   int    `json:"count"`
+	}
+	if err := r.decode(&body); err != nil {
+		return nil, err
+	}
+	chat, err := types.ParseJID(body.ChatJID)
+	if err != nil || !wa.IsConversation(chat) || body.Count < 1 || body.Count > maxHistoryCount {
+		return nil, errInvalid
+	}
+	client, err := r.online()
 	if err != nil {
 		return nil, err
 	}
-	// In a group, one receipt covers the messages of one sender.
-	bySender := make(map[string][]types.MessageID)
-	for _, message := range unread {
-		bySender[message.SenderJID] = append(bySender[message.SenderJID], message.WaID)
+	oldest, err := s.db.OldestMessage(ctx, r.id, chat.String())
+	if errors.Is(err, db.ErrNotFound) {
+		return historyAnswer{}, nil
 	}
-	for senderJID, ids := range bySender {
-		sender, err := types.ParseJID(senderJID)
-		if err != nil {
-			return nil, err
-		}
-		if err := client.MarkRead(ctx, ids, time.Now(), chat, sender); err != nil {
-			return nil, err
-		}
-		if err := s.db.MarkRead(ctx, r.id, body.ChatJID, ids); err != nil {
-			return nil, err
-		}
+	if err != nil {
+		return nil, err
 	}
-	return map[string]int{"read": len(unread)}, nil
+	request := client.BuildHistorySyncRequest(historyAnchor(chat, oldest), body.Count)
+	if _, err := client.SendPeerMessage(ctx, request); err != nil {
+		return nil, err
+	}
+	at := oldest.At.UTC()
+	return historyAnswer{Requested: true, OldestAt: &at}, nil
+}
+
+// historyAnchor is the message the phone answers with what came before.
+func historyAnchor(chat types.JID, oldest db.Oldest) *types.MessageInfo {
+	return &types.MessageInfo{
+		MessageSource: types.MessageSource{Chat: chat, IsFromMe: oldest.FromMe},
+		ID:            oldest.WaID,
+		Timestamp:     oldest.At,
+	}
 }
 
 func (s *Server) media(ctx context.Context, r request) (any, error) {
 	stored, err := s.db.FindMessage(ctx, r.id, r.PathValue("messageID"))
 	if err != nil {
 		return nil, err
+	}
+	if stored.Raw == "" { // deleted, or its original was purged
+		return nil, db.ErrNotFound
 	}
 	message, err := wa.DecodeRaw(stored.Raw)
 	if err != nil {

@@ -6,7 +6,7 @@ import {
   RevokeApiTokenUseCase,
 } from "@modules/account/application/use-case/api-token";
 
-/** The API tokens of the account. */
+/** The API tokens of the account, and what they were used for. */
 export class AccountController {
   async listApiTokens(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(ListApiTokensUseCase);

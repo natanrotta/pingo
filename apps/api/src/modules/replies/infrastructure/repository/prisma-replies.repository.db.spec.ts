@@ -9,6 +9,7 @@ import {
   type SeededDevice,
   seedOfficialDevice,
 } from "@test/database";
+import { addPersonChat, addWhatsAppChat } from "@test/chats";
 import { PrismaRepliesRepository } from "./prisma-replies.repository";
 
 const MINUTE = 60_000;
@@ -20,17 +21,10 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
   const window = { type: "WHATSAPP" as const, since: ago(600), now };
   let device: SeededDevice;
 
+  /** With its contact, as its writer leaves it: the phone is the contact's
+   *  identity. */
   const addChat = (jid: string, phone: string | null = null) =>
-    prisma.chat.create({
-      data: {
-        account_id: device.accountId,
-        device_id: device.deviceId,
-        jid,
-        phone,
-        is_group: jid.endsWith("@g.us"),
-        last_inbound_at: now,
-      },
-    });
+    addWhatsAppChat(device, jid, { phone, last_inbound_at: now });
   const chatIdOf = async (jid: string): Promise<string> =>
     (
       await prisma.chat.findUnique({
@@ -65,25 +59,25 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     });
     return id;
   };
+  /** A send of Pingo: a message of its chat from the moment it is accepted. */
   const addSend = async (
-    toJid: string,
+    chatJid: string,
     minutesAgo: number,
     status: MessageStatus,
-    data: { wa_message_id?: string; expires_at?: Date } = {},
-  ) =>
-    prisma.outbox_message.create({
-      data: {
-        device_id: device.deviceId,
-        idempotency_key: randomUUID(),
-        request_hash: "h",
-        to_jid: toJid,
-        type: "text",
-        content: "c",
-        status,
-        expires_at: new Date(now.getTime() + 60 * MINUTE),
-        created_at: ago(minutesAgo),
-        ...data,
-      },
+    data: Partial<Prisma.messageUncheckedCreateInput> = {},
+  ): Promise<string> =>
+    addMessage(chatJid, minutesAgo, {
+      type: "OUTBOUND",
+      status,
+      source: "api",
+      sender_jid: null,
+      wa_message_id: null,
+      raw: null,
+      outgoing: "c",
+      idempotency_key: randomUUID(),
+      request_hash: "h",
+      expires_at: new Date(now.getTime() + 60 * MINUTE),
+      ...data,
     });
   const list = (
     overrides: Partial<Parameters<typeof sut.listWaiting>[1]> = {},
@@ -151,25 +145,32 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       expect(chat!.messageIds).toHaveLength(3);
     });
 
-    it("not because of a reaction, theirs or after an answer", async () => {
-      await addChat("ana@lid");
-      await addMessage("ana@lid", 20, { type: "OUTBOUND" });
-      await addMessage("ana@lid", 10, { content_type: "reaction" });
+    it("not because of a reaction: it is not a message", async () => {
+      const chat = await addChat("ana@lid");
+      const answer = await addMessage("ana@lid", 20, { type: "OUTBOUND" });
+      // As every channel stores it: a row of `message`, which no read of
+      // the chat counts as one.
+      await prisma.message.create({
+        data: {
+          account_id: device.accountId,
+          device_id: device.deviceId,
+          chat_id: chat.id,
+          type: "INBOUND",
+          content_type: "reaction",
+          content: JSON.stringify({ reaction: { emoji: "👍" } }),
+          wa_message_id: "reaction-1",
+          target_wa_message_id: (
+            await prisma.message.findUniqueOrThrow({ where: { id: answer } })
+          ).wa_message_id!,
+          reply_to_message_id: answer,
+          sender_jid: "ana@lid",
+          occurred_at: ago(10),
+        },
+      });
       expect(await waiting()).toEqual([]);
     });
 
-    it("a reaction after a question does not hide the question", async () => {
-      await addChat("ana@lid");
-      const question = await addMessage("ana@lid", 20);
-      await addMessage("ana@lid", 10, { content_type: "reaction" });
-      expect((await list()).chats[0]).toMatchObject({
-        messageIds: [question],
-        newMessageIds: [question],
-      });
-    });
-
     it.each<[MessageStatus, boolean]>([
-      ["HELD", false],
       ["PENDING", false],
       ["SENDING", false],
       ["UNCERTAIN", false],
@@ -186,19 +187,17 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     it("again when the answer expired before it left", async () => {
       await addChat("ana@lid");
       await addMessage("ana@lid", 20);
-      await addSend("ana@lid", 10, "HELD", { expires_at: ago(1) });
+      await addSend("ana@lid", 10, "PENDING", { expires_at: ago(1) });
       expect(await waiting()).toEqual(["ana@lid"]);
     });
 
     it("who wrote between the moment the answer was accepted and sent", async () => {
       await addChat("ana@lid");
       await addMessage("ana@lid", 30);
+      // Accepted 20 minutes ago, and only left 10 minutes ago: its row is of
+      // when it was accepted.
       await addSend("ana@lid", 20, "READ", { wa_message_id: "WA-1" });
       const missed = await addMessage("ana@lid", 15);
-      await addMessage("ana@lid", 10, {
-        type: "OUTBOUND",
-        wa_message_id: "WA-1",
-      });
       expect((await list()).chats[0]).toMatchObject({
         newMessageIds: [missed],
       });
@@ -214,9 +213,48 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     it("an answer to the phone counts after the chat moved to its LID", async () => {
       await addChat("ana@lid", "5511999990000");
       await addMessage("ana@lid", 20);
-      await addSend("5511999990000@s.whatsapp.net", 10, "READ");
+      // Queued to the phone JID: the connector moved its chat, with the send
+      // in it, to the LID (`mergePhoneChat`). A send is of the chat it is in.
+      await addSend("ana@lid", 10, "READ");
       expect(await waiting()).toEqual([]);
     });
+
+    it("an answer typed on the phone answers by when it was sent, not stored", async () => {
+      await addChat("ana@lid");
+      await addMessage("ana@lid", 20);
+      // Sent 15 minutes ago, and only synced now.
+      await addMessage("ana@lid", 15, {
+        type: "OUTBOUND",
+        source: "phone",
+        created_at: ago(1),
+      });
+      expect(await waiting()).toEqual([]);
+
+      // Written after it, although stored before it: it still waits.
+      const after = await addMessage("ana@lid", 10);
+      expect((await list()).chats[0]).toMatchObject({
+        newMessageIds: [after],
+        waitingSince: ago(10),
+      });
+    });
+
+    it.each(["reaction", "revoke"] as const)(
+      "our %s is no answer: its row is no message of the chat",
+      async (contentType) => {
+        await addChat("ana@lid");
+        const id = await addMessage("ana@lid", 20);
+        for (const status of ["PENDING", "SERVER_ACK"] as const) {
+          await addSend("ana@lid", 10, status, {
+            content_type: contentType,
+            content: "{}",
+          });
+        }
+        expect((await list()).chats[0]).toMatchObject({
+          newMessageIds: [id],
+          messageIds: [id],
+        });
+      },
+    );
 
     it("only for messages sent since it was turned on; older ones are context", async () => {
       await addChat("ana@lid");
@@ -235,14 +273,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
         await addChat("ana@lid");
         await addMessage("ana@lid", 10);
         // The same person also has a chat there, with nothing in it.
-        await prisma.chat.create({
-          data: {
-            account_id: other.accountId,
-            device_id: other.deviceId,
-            jid: "ana@lid",
-            last_inbound_at: now,
-          },
-        });
+        await addWhatsAppChat(other, "ana@lid", { last_inbound_at: now });
         expect(
           await sut.listWaiting(other.deviceId, {
             ...window,
@@ -310,10 +341,14 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       await list();
       expect(await waiting()).toEqual(["ana@lid"]);
       expect(
-        await prisma.reply_notice.count({
-          where: { device_id: device.deviceId },
+        await prisma.chat.findFirstOrThrow({
+          where: { device_id: device.deviceId, jid: "ana@lid" },
         }),
-      ).toBe(0);
+      ).toMatchObject({
+        announced_at: null,
+        reserved_until: null,
+        dismissed_at: null,
+      });
     });
   });
 
@@ -430,44 +465,74 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     });
   });
 
-  it("never waits for, or holds, what the connector locks", async () => {
+  const everyChange = async (id: string): Promise<void> => {
+    expect(await announce()).toBe(true);
+    const reserveUntil = new Date(now.getTime() + MINUTE);
+    expect(await waiting({ reserveUntil })).toEqual(["ana@lid"]);
+    expect(
+      await sut.dismiss(device.deviceId, await chatIdOf("ana@lid"), id, window),
+    ).toBe(1);
+  };
+
+  it("never waits for the messages that the connector locks", async () => {
     await addChat("ana@lid");
     const id = await addMessage("ana@lid", 10);
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM chat WHERE device_id = ${device.deviceId} FOR UPDATE`;
       await tx.$executeRaw`SELECT 1 FROM message WHERE device_id = ${device.deviceId} FOR UPDATE`;
-      expect(await announce()).toBe(true);
-      const reserveUntil = new Date(now.getTime() + MINUTE);
-      expect(await waiting({ reserveUntil })).toEqual(["ana@lid"]);
-      expect(
-        await sut.dismiss(
-          device.deviceId,
-          await chatIdOf("ana@lid"),
-          id,
-          window,
-        ),
-      ).toBe(1);
+      await everyChange(id);
     });
   });
 
-  it("purges the old notices and goes away with the device", async () => {
-    const notice = (created_at: Date) =>
-      prisma.reply_notice.create({
-        data: {
-          message_id: randomUUID(),
-          device_id: device.deviceId,
-          created_at,
-        },
-      });
-    const old = await notice(new Date("2020-01-01"));
-    const recent = await notice(now);
-    expect(await sut.purge(new Date("2020-01-02"))).toBeGreaterThanOrEqual(1);
-    const left = await prisma.reply_notice.findMany({
-      where: { message_id: { in: [old.message_id, recent.message_id] } },
+  // What is announced, reserved and dismissed is on the chat, which whoever
+  // stores a message holds for as long as its transaction: a change waits for
+  // it, and then sees what it stored.
+  it("waits for a chat that the connector holds, then goes on", async () => {
+    await addChat("ana@lid");
+    const id = await addMessage("ana@lid", 10);
+    let isFree = false;
+    const held = prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM chat WHERE device_id = ${device.deviceId} FOR UPDATE`;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      isFree = true;
     });
-    expect(left.map(({ message_id }) => message_id)).toEqual([
-      recent.message_id,
+    // The lock is taken before the change starts.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await announce()).toBe(true);
+    expect(isFree).toBe(true);
+    await held;
+    expect(await announce()).toBe(false);
+    const reserveUntil = new Date(now.getTime() + MINUTE);
+    expect(await waiting({ reserveUntil })).toEqual(["ana@lid"]);
+    expect(
+      await sut.dismiss(device.deviceId, await chatIdOf("ana@lid"), id, window),
+    ).toBe(1);
+  });
+
+  it("takes several chats in the order of their ids, as a merge does", async () => {
+    const jids = ["a@lid", "b@lid", "c@lid", "d@lid"];
+    for (const jid of jids) {
+      await addChat(jid);
+      await addMessage(jid, 10);
+    }
+    const ids = (await Promise.all(jids.map(chatIdOf))).sort();
+    // The connector's merge: two chats, locked by id, one after the other.
+    const merges = [0, 1, 2].map((round) =>
+      prisma.$transaction(async (tx) => {
+        for (const id of [ids[round]!, ids[round + 1]!]) {
+          await tx.$executeRaw`SELECT 1 FROM chat WHERE id = ${id} FOR UPDATE`;
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+      }),
+    );
+    const reserveUntil = new Date(now.getTime() + MINUTE);
+    // Whichever of the two goes first, neither deadlocks with a merge.
+    const [, reserved] = await Promise.all([
+      announce(),
+      waiting({ reserveUntil }),
+      ...merges,
     ]);
+    expect([...reserved].sort()).toEqual(jids);
+    expect(await waiting()).toEqual([]);
   });
 
   describe("in an official device", () => {
@@ -475,19 +540,14 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     const PHONE = "5511999990000";
     let chatId: string;
 
-    const addOfficialChat = async (phone: string): Promise<string> => {
-      const { id } = await prisma.chat.create({
-        data: {
-          account_id: device.accountId,
-          device_id: device.deviceId,
-          type: "WHATSAPP_OFFICIAL",
-          phone,
-          last_inbound_at: now,
-          close_window_at: ago(1),
-        },
-      });
-      return id;
-    };
+    const addOfficialChat = async (phone: string): Promise<string> =>
+      (
+        await addPersonChat(
+          device.deviceId,
+          { phone },
+          { last_inbound_at: now, close_window_at: ago(1) },
+        )
+      ).id;
     const add = async (
       minutesAgo: number,
       data: Partial<Prisma.messageUncheckedCreateInput> = {},
@@ -514,6 +574,8 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
         status,
         source: "mcp",
         wa_message_id: null,
+        idempotency_key: randomUUID(),
+        request_hash: "h",
       });
     const newIds = async (
       overrides: Parameters<typeof list>[0] = {},
@@ -573,19 +635,29 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       "after an answer that %s",
       async (_case, expiresInMinutes, stillWaits) => {
         const id = await add(20);
-        await prisma.whatsapp_official_outbox.create({
+        await prisma.message.update({
+          where: { id: await answer(10, "PENDING") },
           data: {
-            id: await answer(10, "PENDING"),
-            device_id: device.deviceId,
-            chat_id: chatId,
-            idempotency_key: randomUUID(),
-            request_hash: "h",
             expires_at: new Date(now.getTime() + expiresInMinutes * MINUTE),
           },
         });
         expect(await newIds()).toEqual(stillWaits ? [id] : []);
       },
     );
+
+    it("our reaction is no answer, and the agent does not get it", async () => {
+      const id = await add(20);
+      await add(10, {
+        type: "OUTBOUND",
+        status: "SERVER_ACK",
+        source: "mcp",
+        content_type: "reaction",
+        content: "{}",
+      });
+      expect(await newIds()).toEqual([id]);
+      const [found] = (await list(official)).chats;
+      expect(found!.messageIds).toEqual([id]);
+    });
 
     it("an answer whose status is not known counts", async () => {
       await add(20);
@@ -608,8 +680,23 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       expect((await newIds()).sort()).toEqual([late, next].sort());
     });
 
-    it("not a reaction or a notice, nor what came before it was turned on", async () => {
-      await add(20, { content_type: "reaction" });
+    it("never for a comment or a mention, and our public answer answers no direct message", async () => {
+      // The same SQL serves Instagram, which saves its posts' messages so.
+      await add(15, { content_type: "comment", wa_message_id: "comment:1" });
+      await add(14, { content_type: "mention", wa_message_id: "mention:2" });
+      expect(await newIds()).toEqual([]);
+      const direct = await add(10);
+      await add(5, {
+        type: "OUTBOUND",
+        status: "SERVER_ACK",
+        source: "dashboard",
+        content_type: "comment",
+        wa_message_id: "comment:3",
+      });
+      expect(await newIds()).toEqual([direct]);
+    });
+
+    it("not a notice, nor what came before it was turned on", async () => {
       await add(15, { content_type: "system" });
       await add(60);
       expect(await newIds({ since: ago(30) })).toEqual([]);

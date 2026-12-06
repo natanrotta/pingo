@@ -18,14 +18,14 @@ test.describe("Shell Navigation", () => {
         heading: /^conversas$|^inbox$/i,
       },
       {
+        name: /^comentários e menções$|^comments and mentions$/i,
+        url: /\/comments$/,
+        heading: /^comentários e menções$|^comments and mentions$/i,
+      },
+      {
         name: /^modelos$|^templates$/i,
         url: /\/templates$/,
         heading: /^modelos$|^templates$/i,
-      },
-      {
-        name: /^aprovações$|^approvals$/i,
-        url: /\/approvals$/,
-        heading: /^aprovações$|^approvals$/i,
       },
       { name: /^sandbox$/i, url: /\/sandbox$/, heading: /^sandbox$/i },
       { name: /^perfil$|^profile$/i, url: /\/perfil$/, heading: /^perfil$|^profile$/i },

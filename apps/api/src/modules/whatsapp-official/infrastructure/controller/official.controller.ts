@@ -1,23 +1,25 @@
 import { Request, Response } from "express";
 import { container } from "tsyringe";
-import { readUpload, streamDownload } from "@core/http/helpers/file-transfer";
+import { readUpload } from "@core/http/helpers/file-transfer";
 import {
   DeleteOfficialDeviceUseCase,
   GetOfficialSetupUseCase,
-  RegisterOfficialDeviceUseCase,
+  ListSignupNumbersUseCase,
+  OfficialSignupUseCase,
+  RunOfficialHealthCheckUseCase,
   UpdateOfficialCredentialsUseCase,
 } from "@modules/whatsapp-official/application/use-case/devices";
 import {
-  DownloadOfficialMediaUseCase,
-  GetOfficialMessageUseCase,
   MarkOfficialChatReadUseCase,
   SendOfficialMessageUseCase,
   UploadOfficialMediaUseCase,
 } from "@modules/whatsapp-official/application/use-case/messages";
 import {
+  ListAccountTemplatesUseCase,
   ListTemplatesUseCase,
-  SyncTemplatesUseCase,
+  SyncAccountTemplatesUseCase,
 } from "@modules/whatsapp-official/application/use-case/templates";
+import type { ListAccountTemplatesQuery } from "@modules/whatsapp-official/application/dto/template.dto";
 import { BadRequestError } from "@shared/error";
 
 /** The official devices, for the dashboard. */
@@ -27,10 +29,17 @@ export class OfficialController {
     return res.status(200).json({ ok: true, data });
   }
 
-  async register(req: Request, res: Response): Promise<Response> {
+  async listSignupNumbers(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(ListSignupNumbersUseCase)
+      .execute(req.auth.accountId, req.body);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async signup(req: Request, res: Response): Promise<Response> {
     const { accountId, userId } = req.auth;
     const data = await container
-      .resolve(RegisterOfficialDeviceUseCase)
+      .resolve(OfficialSignupUseCase)
       .execute(accountId, userId, req.body);
     return res.status(201).json({ ok: true, data });
   }
@@ -40,7 +49,16 @@ export class OfficialController {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(UpdateOfficialCredentialsUseCase)
-      .execute(accountId, userId, id, req.body.token);
+      .execute(accountId, userId, id, req.body);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async checkHealth(req: Request, res: Response): Promise<Response> {
+    const { accountId } = req.auth;
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(RunOfficialHealthCheckUseCase)
+      .execute(accountId, id);
     return res.status(200).json({ ok: true, data });
   }
 
@@ -71,14 +89,6 @@ export class OfficialController {
     return res.status(202).json({ ok: true, data });
   }
 
-  async getMessage(req: Request, res: Response): Promise<Response> {
-    const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(GetOfficialMessageUseCase)
-      .execute(req.auth.accountId, id);
-    return res.status(200).json({ ok: true, data });
-  }
-
   async markRead(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container
@@ -95,14 +105,6 @@ export class OfficialController {
     return res.status(201).json({ ok: true, data });
   }
 
-  async downloadMedia(req: Request, res: Response): Promise<void> {
-    const { id, messageId } = req.params as { id: string; messageId: string };
-    const media = await container
-      .resolve(DownloadOfficialMediaUseCase)
-      .execute(req.auth.accountId, id, messageId);
-    await streamDownload(res, media);
-  }
-
   async listTemplates(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container
@@ -111,11 +113,21 @@ export class OfficialController {
     return res.status(200).json({ ok: true, data });
   }
 
-  async syncTemplates(req: Request, res: Response): Promise<Response> {
-    const { id } = req.params as { id: string };
+  /** Of every official device, or of the WABA of one. */
+  async listAccountTemplates(req: Request, res: Response): Promise<Response> {
+    const { deviceId } = req.query as ListAccountTemplatesQuery;
     const data = await container
-      .resolve(SyncTemplatesUseCase)
-      .execute(req.auth.accountId, id);
-    return res.status(202).json({ ok: true, data });
+      .resolve(ListAccountTemplatesUseCase)
+      .execute(req.auth.accountId, deviceId ?? null);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async syncAccountTemplates(req: Request, res: Response): Promise<Response> {
+    const { deviceId } = req.body as { deviceId?: string };
+    const data = await container
+      .resolve(SyncAccountTemplatesUseCase)
+      .execute(req.auth.accountId, deviceId ?? null);
+    // The import ran in the request: this is how it ended.
+    return res.status(200).json({ ok: true, data });
   }
 }

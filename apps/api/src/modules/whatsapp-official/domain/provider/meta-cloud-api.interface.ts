@@ -5,7 +5,8 @@ import type { OfficialOutgoing } from "../value-object/official-outgoing";
 export interface MetaToken {
   isValid: boolean;
   appId: string | null;
-  /** Null when it does not expire. */
+  /** The earliest of the token's end and of the end of its access to data.
+   *  Null when it does not expire. */
   expiresAt: Date | null;
   scopes: string[];
   /** The accounts each scope is limited to. A scope that is not here reaches
@@ -24,6 +25,13 @@ export interface MetaHealth extends MetaPhoneNumber {
   canSend: "AVAILABLE" | "LIMITED" | "BLOCKED";
   /** Meta's code for what blocks or limits it. */
   errorCode: number | null;
+}
+
+/** The WhatsApp profile of the number: what the people it talks to see. The
+ *  picture's URL expires. */
+export interface MetaBusinessProfile {
+  about: string | null;
+  pictureUrl: string | null;
 }
 
 /** A phone (digits), or a BSUID when the phone is not known. */
@@ -74,6 +82,15 @@ export interface MetaTemplatesPage {
  */
 export interface IMetaCloudApi {
   inspectToken(token: string): Promise<MetaToken>;
+  /** The code of the login with Facebook for the token of its configuration:
+   *  a system user's, which does not expire. Works once. */
+  exchangeLogin(code: string): Promise<string>;
+  /** A token that expires, still valid, for a new one: Meta then gives one
+   *  that ends later, or the same. A system user's never expires. */
+  extendToken(token: string): Promise<string>;
+  /** The WhatsApp Business accounts given to a system user: its token names
+   *  none (no `target_ids`), so they are asked of Meta. */
+  listGrantedAccounts(token: string): Promise<string[]>;
   listPhoneNumbers(token: string, wabaId: string): Promise<MetaPhoneNumber[]>;
   /** From then on, Meta calls our webhook about this account. */
   subscribe(token: string, wabaId: string): Promise<void>;
@@ -106,6 +123,13 @@ export interface IMetaCloudApi {
     phoneNumberId: string,
     mediaId: string,
   ): Promise<MetaDownload>;
+
+  getBusinessProfile(
+    token: string,
+    phoneNumberId: string,
+  ): Promise<MetaBusinessProfile>;
+  /** The profile picture, from one of Meta's own hosts, without the token. */
+  downloadPicture(url: string): Promise<MetaDownload>;
 
   listTemplates(
     token: string,

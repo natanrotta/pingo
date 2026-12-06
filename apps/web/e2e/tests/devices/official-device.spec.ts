@@ -5,7 +5,7 @@ import { DeviceDetailPage } from "../../pages/devices/DeviceDetail.page";
 import { DevicesListPage } from "../../pages/devices/DevicesList.page";
 
 /**
- * Registering an official device, and its detail.
+ * Connecting an official number with the login with Facebook, and its detail.
  *
  * Both need Meta, and the e2e backend has no Meta app. So the official routes
  * and the device are answered here: no real-backend path can create one.
@@ -19,16 +19,11 @@ const SETUP = {
   callbackUrl: "https://pingo.example.com/api/official/webhook",
   verifyToken: "e2e-verify-token",
   fields: ["messages", "message_template_status_update"],
+  login: { appId: "e2e-app", configId: "e2e-config", graphVersion: "v27.0" },
 };
 /** Not real, but the API would accept how they look. */
-const TOKEN = "fake-e2e-meta-token-0001";
-const NEW_TOKEN = "fake-e2e-meta-token-0002";
-const FORM = {
-  name: DEVICE.name,
-  token: TOKEN,
-  wabaId: DEVICE.wabaId,
-  phoneId: DEVICE.phoneNumberId,
-};
+const LOGIN_TOKEN = "fake-e2e-login-token-0001";
+const NEW_LOGIN_TOKEN = "fake-e2e-login-token-0002";
 
 async function mockSetup(page: Page, overrides: Partial<typeof SETUP> = {}) {
   await page.route("**/api/official/setup", (route) =>
@@ -57,13 +52,29 @@ test.describe("Official Device Registration", () => {
     listPage = new DevicesListPage(page);
   });
 
-  test("registers it, then shows the secret once and the steps at Meta", async ({
+  test("logs in with Facebook, then shows the secret once and what is next", async ({
     page,
   }) => {
     await mockSetup(page);
     await mockDevice(page, { status: "PENDING_WEBHOOK", firstWebhookAt: null });
+    await listPage.stubFacebookLogin({ accessToken: LOGIN_TOKEN });
+    await page.route("**/api/official/signup/numbers", (route) =>
+      route.fulfill({
+        json: {
+          ok: true,
+          data: [
+            {
+              businessId: DEVICE.wabaId,
+              phoneId: DEVICE.phoneNumberId,
+              displayPhoneNumber: "+55 11 99999-0000",
+              verifiedName: DEVICE.name,
+            },
+          ],
+        },
+      }),
+    );
     let body: unknown;
-    await page.route("**/api/official/devices", (route) => {
+    await page.route("**/api/official/signup", (route) => {
       body = route.request().postDataJSON();
       return route.fulfill({
         status: 201,
@@ -76,19 +87,16 @@ test.describe("Official Device Registration", () => {
     await listPage.goto();
     await listPage.clickAdd();
     await listPage.chooseOfficialType();
-    await expect(listPage.tokenInput).toHaveAttribute("type", "password");
-    await listPage.fillOfficialForm(FORM);
-    await listPage.submitCreateForm();
+    await expect(listPage.signupGuide).toBeVisible();
+    await listPage.logInWithFacebook();
 
     await expect(listPage.secretValueField).toHaveValue("e2e-webhook-secret");
-    await expect(listPage.modal).toContainText(SETUP.callbackUrl);
-    await expect(listPage.modal).toContainText(SETUP.verifyToken);
-    await expect(listPage.tokenInput).toBeHidden();
+    await expect(listPage.nextSteps).toBeVisible();
     expect(body).toEqual({
-      name: FORM.name,
-      token: FORM.token,
-      businessId: FORM.wabaId,
-      phoneId: FORM.phoneId,
+      name: DEVICE.name,
+      accessToken: LOGIN_TOKEN,
+      businessId: DEVICE.wabaId,
+      phoneId: DEVICE.phoneNumberId,
     });
 
     await listPage.goToDeviceFromSecret();
@@ -97,48 +105,21 @@ test.describe("Official Device Registration", () => {
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
-  test("a refused token shows why next to its field, and keeps the form", async ({
-    page,
-  }) => {
+  test("a login closed before the end sends nothing", async ({ page }) => {
     await mockSetup(page);
-    const message = "A Meta não aceitou este token.";
-    await page.route("**/api/official/devices", (route) =>
-      route.fulfill({
-        status: 422,
-        json: {
-          ok: false,
-          error: { message, code: "OFFICIAL_TOKEN_INVALID" },
-        },
-      }),
-    );
-    await listPage.goto();
-    await listPage.clickAdd();
-    await listPage.chooseOfficialType();
-    await listPage.fillOfficialForm(FORM);
-    await listPage.submitCreateForm();
-
-    await expect(listPage.modal.getByText(message)).toBeVisible();
-    await expect(listPage.tokenInput).toHaveAttribute("aria-invalid", "true");
-    await expect(listPage.wabaIdInput).toHaveValue(FORM.wabaId);
-  });
-
-  test("a token that is too short shows why, and nothing is sent", async ({
-    page,
-  }) => {
-    await mockSetup(page);
+    await listPage.stubFacebookLogin(null);
     let requests = 0;
-    await page.route("**/api/official/devices", (route) => {
+    await page.route("**/api/official/signup**", (route) => {
       requests++;
       return route.abort();
     });
     await listPage.goto();
     await listPage.clickAdd();
     await listPage.chooseOfficialType();
-    await listPage.fillOfficialForm({ ...FORM, token: "short" });
-    await listPage.submitCreateForm();
+    await listPage.logInWithFacebook();
 
-    await expect(listPage.tokenFormatError).toBeVisible();
-    await expect(listPage.tokenInput).toHaveAttribute("aria-invalid", "true");
+    await expect(listPage.facebookLoginButton).toBeEnabled();
+    await expect(listPage.secretValueField).toBeHidden();
     expect(requests).toBe(0);
   });
 
@@ -179,13 +160,15 @@ test.describe("Official Device Detail", () => {
     await expect(detailPage.disconnectButton).toBeHidden();
     await expect(detailPage.webhookInput("onConnect")).toBeHidden();
 
-    await detailPage.fillWebhookUrl("onAlert", "https://example.com/alerts");
+    await detailPage.fillWebhookUrl(
+      "onMessageStatus",
+      "https://example.com/statuses",
+    );
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
     expect(body).toEqual({
       onReceive: null,
       onSend: null,
-      onMessageStatus: null,
-      onAlert: "https://example.com/alerts",
+      onMessageStatus: "https://example.com/statuses",
     });
   });
 
@@ -212,10 +195,14 @@ test.describe("Official Device Detail", () => {
     });
   });
 
-  test("a new token is saved and leaves the page", async ({ page }) => {
+  test("a new login with Facebook renews the token", async ({ page }) => {
+    await mockSetup(page);
     await mockDevice(page, {
       status: "CREDENTIALS_INVALID",
       statusReason: "auth_invalid",
+    });
+    await new DevicesListPage(page).stubFacebookLogin({
+      accessToken: NEW_LOGIN_TOKEN,
     });
     let body: unknown;
     await page.route(
@@ -228,12 +215,12 @@ test.describe("Official Device Detail", () => {
     await detailPage.goto(DEVICE.id);
     await expect(detailPage.accessLostTitle).toBeVisible();
 
-    await detailPage.newTokenInput.fill(NEW_TOKEN);
-    await detailPage.replaceTokenButton.click();
+    // No token is typed: the login is the only way to renew it.
+    await expect(detailPage.reloginButton).toBeEnabled();
+    await detailPage.reloginButton.click();
 
-    await expect(detailPage.tokenReplacedToast).toBeVisible();
-    await expect(detailPage.newTokenInput).toHaveValue("");
-    expect(body).toEqual({ token: NEW_TOKEN });
+    await expect(detailPage.tokenRenewedToast).toBeVisible();
+    expect(body).toEqual({ accessToken: NEW_LOGIN_TOKEN });
   });
 
   // ── Negative path ──────────────────────────────────────────────────────

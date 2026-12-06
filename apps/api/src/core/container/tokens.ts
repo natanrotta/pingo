@@ -20,23 +20,48 @@ export const DI_TOKENS = {
   // Account (tenancy + public-API credential)
   ApiTokenRepository: "ApiTokenRepository",
 
+  // Contacts
+  ContactsRepository: "ContactsRepository",
+  TagsRepository: "TagsRepository",
+
+  // E-mail marketing
+  EmailConnectionsRepository: "EmailConnectionsRepository",
+  EmailTemplatesRepository: "EmailTemplatesRepository",
+  EmailCampaignsRepository: "EmailCampaignsRepository",
+  EmailSendsRepository: "EmailSendsRepository",
+  EmailSuppressionsRepository: "EmailSuppressionsRepository",
+  EmailWebhookEventsRepository: "EmailWebhookEventsRepository",
+
   // WhatsApp
   DevicesRepository: "DevicesRepository",
+  HistorySyncsRepository: "HistorySyncsRepository",
+  /** The "sync now" imports, in memory: one per process. */
+  HistorySyncTracker: "HistorySyncTracker",
+  DeviceProfilesRepository: "DeviceProfilesRepository",
+  /** One per type of device: where its own profile is read. Each channel
+   *  module registers its own; `RefreshDeviceProfileUseCase` picks one. */
+  DeviceProfileSource: "DeviceProfileSource",
   ConversationsRepository: "ConversationsRepository",
+  MessageMediaRepository: "MessageMediaRepository",
+  /** One per type of device: how it sends, marks as read and opens a file.
+   *  Each channel module registers its own; `ChannelRegistry` picks one. */
+  Channel: "Channel",
   DeviceEventsRepository: "DeviceEventsRepository",
   OutboxRepository: "OutboxRepository",
   WebhookDeliveriesRepository: "WebhookDeliveriesRepository",
-  AlertsRepository: "AlertsRepository",
   RepliesRepository: "RepliesRepository",
 
   // WhatsApp Official
   OfficialAccountsRepository: "OfficialAccountsRepository",
   OfficialInboxRepository: "OfficialInboxRepository",
-  OfficialOutboxRepository: "OfficialOutboxRepository",
+  OfficialSendsRepository: "OfficialSendsRepository",
   MessageTemplatesRepository: "MessageTemplatesRepository",
 
-  // Queues
-  DeadLettersRepository: "DeadLettersRepository",
+  // Instagram
+  InstagramAccountsRepository: "InstagramAccountsRepository",
+  InstagramInboxRepository: "InstagramInboxRepository",
+  InstagramSendsRepository: "InstagramSendsRepository",
+  InstagramInteractionsRepository: "InstagramInteractionsRepository",
 
   // ── Providers ──────────────────────────────────────────────────────────
   CacheProvider: "CacheProvider",
@@ -49,22 +74,42 @@ export const DI_TOKENS = {
   HashProvider: "HashProvider",
   JwtProvider: "JwtProvider",
   StorageProvider: "StorageProvider",
-  QueueProvider: "QueueProvider",
-  EventBus: "EventBus",
+  /** pg-boss: the jobs, in their own schema of the same database. */
+  JobQueue: "JobQueue",
   LoggerProvider: "LoggerProvider",
+  /** Reports a failure that was handled, so that nobody else would see it. */
+  ErrorReporter: "ErrorReporter",
+  /** Tries again in memory what a webhook of Meta's was early for
+   *  (`shared/util/retry-later`). One per process. */
+  RetryLater: "RetryLater",
   MailProvider: "MailProvider",
 
   /** Seals the receivers' webhook secrets, and fingerprints the sends. */
   SecretCipher: "SecretCipher",
   /** Seals the tokens of Meta, with a key that only the API has. */
   CredentialsCipher: "CredentialsCipher",
+  /** MillionSend: sends the account's e-mails with the account's own key. */
+  EmailCampaignProvider: "EmailCampaignProvider",
+  EmailAudience: "EmailAudience",
+  EmailUnsubscribeLinks: "EmailUnsubscribeLinks",
+  EmailWebhookEndpoint: "EmailWebhookEndpoint",
+  /** Asks the queue for an account's sends and a campaign's start. */
+  EmailSendQueue: "EmailSendQueue",
+  /** Asks the queue for a device's relay and a URL's deliveries. */
+  WebhookQueue: "WebhookQueue",
+  /** Asks the queue for a refresh of a device's profile. */
+  DeviceProfileQueue: "DeviceProfileQueue",
   /** Meta's Cloud API. */
   MetaCloudApi: "MetaCloudApi",
+  /** Meta's APIs for Instagram. */
+  InstagramGraphApi: "InstagramGraphApi",
   /** What the API asks the connector to do. Bound to a no-op when
    *  `WHATSAPP_ENABLED=false`. */
   WhatsAppGateway: "WhatsAppGateway",
   /** Tells at once that a device has new events. */
   DeviceEventsListener: "DeviceEventsListener",
+  /** Tells the dashboard's live streams what changed, by account. */
+  LiveEventsListener: "LiveEventsListener",
   /** Signs and POSTs one webhook. */
   WebhookSender: "WebhookSender",
 
@@ -72,9 +117,16 @@ export const DI_TOKENS = {
   AuthProfileBuilder: "AuthProfileBuilder",
   /** Calls Meta for a device, and saves what an error says about it. */
   OfficialMetaService: "OfficialMetaService",
-  StartTemplateSyncService: "StartTemplateSyncService",
+  /** Imports every template of a WABA from Meta, one at a time per WABA in
+   *  this process. */
+  TemplateImportService: "TemplateImportService",
   /** Checks a token of Meta before it is saved. */
   MetaTokenService: "MetaTokenService",
+  /** Calls Meta for an Instagram device, and saves what an error says. */
+  InstagramApiService: "InstagramApiService",
+  /** The picture URL of a post, per device, for a few minutes
+   *  (`PreviewInstagramPostUseCase`). One per process. */
+  InstagramPostPictures: "InstagramPostPictures",
 
   // ── Config values ─────────────────────────────────────────────────────
   /** The parsed env object exposed through the `AppConfig` domain port, so

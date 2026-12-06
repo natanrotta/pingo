@@ -1,9 +1,8 @@
 import type {
-  DeviceAlertKind,
   DeviceEventPayloads,
+  InstagramInteractionKind,
   MessageErrorDTO,
   MessageStatus,
-  OfficialDeviceStatus,
   StoredMessageType,
 } from "@pingo/shared-types";
 
@@ -15,16 +14,6 @@ export interface WebhookData {
   "device.logged_out": { reason: string | null };
   /** The session stopped for another reason and will not come back alone. */
   "device.stopped": { status: string; reason: string | null };
-  "device.alert": {
-    kind: DeviceAlertKind;
-    reason: string | null;
-    until: string | null;
-  };
-  /** An official device started or stopped working. */
-  "device.official_status": {
-    status: OfficialDeviceStatus;
-    reason: string | null;
-  };
   "message.received": {
     messageId: string;
     chatId: string;
@@ -46,12 +35,57 @@ export interface WebhookData {
     messageType: StoredMessageType;
     origin: "pingo" | "phone";
   };
+  /** Somebody reacted to a message, changed it, or removed it (`emoji: ""`).
+   *  A reaction is not a message: there is no `message.received` or
+   *  `message.sent` for it. Theirs go to `onReceive`, ours to `onSend`. */
+  "message.reaction": {
+    chatId: string;
+    /** null in an official or Instagram device. */
+    chatJid: string | null;
+    phone: string | null;
+    /** The stored message it reacts to; null when it is not stored. */
+    messageId: string | null;
+    /** The provider's id of that message. */
+    targetWaMessageId: string;
+    emoji: string;
+    fromMe: boolean;
+    /** Who reacted: the JID, the phone or BSUID, the IGSID. null for ours. */
+    sender: string | null;
+    senderName: string | null;
+    /** Ours, sent through Pingo: the id the send returned. */
+    outboxId: string | null;
+  };
   "message.status": {
     messageId: string;
     status: MessageStatus;
     reason: string | null;
     /** Official only, when it failed. */
     error?: MessageErrorDTO;
+    /** Official and Instagram: it was a reaction, which is no message of the
+     *  chat. */
+    messageType?: "reaction";
+  };
+  /** Instagram only: the person edited or deleted a message. Read it again. */
+  "message.updated": {
+    messageId: string;
+    chatId: string;
+    change: "edited" | "deleted";
+  };
+  /** Instagram only. Read it with the interactions of the device: it is public,
+   *  and only its ids come here. It is a message of the chat of who wrote it
+   *  (`chatId`, and `messageId`, which is also its `interactionId`). */
+  "comment.received": {
+    interactionId: string;
+    kind: Exclude<InstagramInteractionKind, "MENTION">;
+    mediaId: string | null;
+    chatId: string | null;
+    messageId: string | null;
+  };
+  "mention.received": {
+    interactionId: string;
+    mediaId: string | null;
+    chatId: string | null;
+    messageId: string | null;
   };
   /** Read the chats with the MCP tool `whatsapp_waiting_chats`. */
   "chats.waiting": DeviceEventPayloads["chats.waiting"];
@@ -72,6 +106,9 @@ export type WebhookEvent = {
     seq: number;
     /** When it happened, ISO-8601. */
     timestamp: string;
+    /** Only on a sample sent by "Testar" in the dashboard: nothing happened,
+     *  and its ids point to nothing. */
+    test?: true;
     data: WebhookData[T];
   };
 }[WebhookType];

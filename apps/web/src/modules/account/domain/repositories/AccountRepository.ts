@@ -10,4 +10,6 @@ export interface AccountRepository {
   /** The clear token is returned exactly once. */
   createApiToken(input: CreateApiTokenInput): Promise<CreatedApiToken>;
   revokeApiToken(id: string): Promise<void>;
+  /** Resolves when the API answers its public health check. */
+  checkHealth(signal?: AbortSignal): Promise<void>;
 }

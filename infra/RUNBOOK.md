@@ -88,6 +88,29 @@ yarn monitor-status
 Before the domain works, only the last step of `yarn deploy` fails (the check from outside). The version is live on the
 server: `make app-status` shows it.
 
+### Release notes that change how to deploy
+
+**The rebuild (the first release with the migrations `20261130000000_baseline` onward).** It cannot upgrade the
+databases of an older version: follow **D) The rebuild: start on empty databases** before its first `yarn deploy`.
+What changes for whoever runs or uses Pingo:
+
+- **Customers start over:** accounts, devices, API tokens and webhook secrets are created again, and every number is
+  paired again. Tell them before.
+- **New `.env.prod` keys:** compare with `infra/.env.prod.example` (the env spec fails the build when they drift).
+- **S3:** one lifecycle rule, `uploads/` after 7 days (`infra/README.md` › "Media in S3"). The old `instagram/`
+  prefix and its rule go.
+- **No worker:** the API runs every background job, on a pg-boss queue in Postgres (schema `pgboss`, created at boot;
+  `infra/README.md` › "Background work"). The operator problem e-mails (`ALERT_*`) are gone: remove those keys.
+  An old `pingo-worker` container is removed by the deploy. The second Redis (the queues) is no longer read: remove its container and volume.
+  The templates are imported when a customer presses "Sincronizar" and when Meta's template webhook arrives.
+- **The live stream** (`GET /api/events/live`) needs the proxy as in `infra/README.md` › "Live stream (SSE)": no
+  buffering, HTTP/2 to the browser, CORS with credentials, and an eye on `pg_notification_queue_usage()`.
+- **Postgres:** the migrations create `pg_trgm` and `btree_gin`; the user of `DATABASE_URL` must own the database.
+- **Public API:** a "delete for everyone" (`DELETE …/messages/:id?for=everyone`) answers `202` with a send to follow
+  (it was `204`); a retried `Idempotency-Key` after its upload expired (24 h) answers `MEDIA_NOT_FOUND`. The outbound
+  webhooks of Instagram comments and mentions (`onComment`, `onMention`) are delivered; `onAlert` is gone (alerts stay
+  in the event log, read with `get_updates`).
+
 ### Optional: the GitHub runner
 
 Only for `yarn deploy:actions`. Its cutover (`deploy-api.yml`) runs on a self-hosted runner on the server.
@@ -163,11 +186,6 @@ in `infra/backup/README.md`.
 **Where to look:** the device page in the dashboard shows the alert, what to do and the connection history.
 Then `make app-status` (is the connector healthy? how many restarts?) and `make logs-connector`.
 
-**E-mails:** with `ALERT_EMAIL_TO` and `RESEND_API_KEY` in `.env.prod`, the API e-mails about each problem below,
-about the connector and the database, and when a connection or service is back. A drop waits
-`ALERT_DISCONNECTED_MINUTES` (5). When you turn them on, the problems that already exist are told too, one e-mail
-each. A database outage is only kept in memory: if the API restarts during it, its end may not be told. If the **API** is down, it cannot e-mail: only an external monitor sees that.
-
 | What you see | What to do |
 |---|---|
 | "Connecting" again and again | Network or WhatsApp trouble. It backs off and keeps trying by itself. Do not restart it: that does not help. |
@@ -196,35 +214,41 @@ fight each other.
    themselves as soon as the number connects, and some of them may have left after the backup:
 
    ```sql
-   UPDATE outbox_message
-      SET status = 'UNCERTAIN', failure_reason = 'restored_backup', updated_at = now()
-    WHERE status IN ('PENDING', 'SENDING');
+   UPDATE message m
+      SET status = 'UNCERTAIN', updated_at = now()
+     FROM device d
+    WHERE d.id = m.device_id
+      AND d.type = 'WHATSAPP'
+      AND m.type = 'OUTBOUND'
+      AND m.idempotency_key IS NOT NULL
+      AND m.status IN ('PENDING', 'SENDING');
    ```
 
 4. Start it: `docker start pingo-connector`.
 5. Test each number with a message in each direction. If one fails, use **Unlink** and pair it again. The
    device, its settings, its tokens and its history stay.
-6. Review those messages in **Approvals**, and resend only what did not arrive. The same goes for anything
-   else there: a message that left after the backup is back in its earlier state.
+6. Those messages stay `UNCERTAIN` until a late receipt settles them: Pingo never sends them again. Check the
+   chats in **Conversations**, and send as a new message only what did not arrive. A message that left after the
+   backup is back in its earlier state too.
 
 ---
 
-## D) Reset the database (once, for the official WhatsApp)
+## D) The rebuild: start on empty databases (once)
 
-This version starts from an empty database. It cannot upgrade an older one: on it, `prisma migrate deploy` fails at
-once, the new API does not start, and your data stays as it was. Still, **do the reset before the first deploy of this
-version**: see "Deployed too early?" below. **The reset erases everything:** accounts, users,
-devices, messages, API tokens and the WhatsApp sessions. Afterwards, everybody signs up again, every number is paired
-again, and every integration needs a new token and a new webhook secret.
+The rebuild starts from empty databases. It cannot upgrade an older one: on it, `prisma migrate deploy` fails at once,
+the new API does not start, and your data stays as it was. Still, **do the reset before its first deploy**: see
+"Deployed too early?" below. **The reset erases everything:** accounts, users, devices, messages, API tokens and the
+WhatsApp sessions. Afterwards, everybody signs up again, every number is paired again, and every integration needs a
+new token and a new webhook secret. There is no data migration and no compatibility with the previous image.
 
-Do it in a quiet hour. No number works from step 3 to step 7.
+Do it in a quiet hour. No number works from step 3 to step 8.
 
 1. Write down what has to be created again: the names of the devices, their webhook URLs, and who uses each token.
 2. `make backup-now`, and check it with `make backup-check`. It is the only way back.
 3. Stop everything that uses the database, on the server:
-   `docker stop pingo-api pingo-connector; docker stop pingo-worker 2>/dev/null`.
+   `docker stop pingo-api pingo-connector`.
 4. On the phones, remove Pingo under **Linked devices**. The keys are about to be erased, and it would stay listed there.
-5. Run `make host-setup`, which starts the database and both Redis. Check that nothing else is connected
+5. Run `make host-setup`, which starts the database and Redis. Check that nothing else is connected
    (`SELECT application_name, client_addr FROM pg_stat_activity WHERE datname = current_database()`). Then empty the
    database, the sessions included:
 
@@ -234,21 +258,28 @@ Do it in a quiet hour. No number works from step 3 to step 7.
    CREATE SCHEMA public;
    ```
 
-   Empty the Redis of the cache too, because it still has the old sessions and tokens:
+   The user of `DATABASE_URL` must **own the database**: the migrations create the extensions `pg_trgm` and
+   `btree_gin`, and the schema `whatsmeow` belongs to the connector, which creates and migrates it at start (Prisma never
+   touches it).
+
+   Empty Redis too: the cache still has the old sessions and tokens:
    `docker exec pingo-redis sh -c 'redis-cli -a "$REDIS_PASSWORD" FLUSHALL'`.
-6. Add the new variables to `.env.prod` on the server (`infra/.env.prod.example` has all of
-   them). Deploy **with the connector**: `yarn deploy`, and answer yes. The API applies the migration, and then the
-   worker and the connector start.
-7. Check `/api/health`, `make db-status` and `make app-status`. Sign up, create the devices and pair the numbers.
+6. **S3:** delete the old objects (the bucket is not in the dump) and set the lifecycle rule of `infra/README.md` ›
+   "Media in S3". Remove the old rule on `instagram/`.
+7. Add the new variables to `.env.prod` on the server (`infra/.env.prod.example` has all of them). Deploy **with the
+   connector**: `yarn deploy`, and answer yes. The order is fixed: the API applies the migrations
+   (`prisma migrate deploy`) and starts, then the connector.
+8. Check `/api/health`, `make db-status` and `make app-status`. Sign up, create the devices and pair the numbers.
 
 **To go back:** stop the three containers, restore the dump of step 2, and deploy the previous version with its
 connector. Read "Restore and the WhatsApp sessions" first: the phones will need to be paired again anyway.
 
-**Deployed too early?** The failed attempt leaves a row in `_prisma_migrations`. Because of it, no version starts, not
-even the previous one (`P3009`), and `yarn rollback` fails too. Either do the reset now, or clear the row and go back:
+**Deployed too early?** The failed attempt leaves a row in `_prisma_migrations` without `finished_at`. Because of it,
+no version starts, not even the previous one (`P3009`), and `yarn rollback` fails too. Either do the reset now, or
+clear that row (`SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL` names it) and go back:
 
 ```sql
-DELETE FROM _prisma_migrations WHERE migration_name LIKE '20261130%' AND finished_at IS NULL;
+DELETE FROM _prisma_migrations WHERE migration_name = '<the one above>' AND finished_at IS NULL;
 ```
 
 On your computer, `yarn docker:reset` empties the local database.
@@ -268,25 +299,25 @@ On your computer, `yarn docker:reset` empties the local database.
    ever fill that route (Meta gets `503` and its messages arrive late), block their addresses in Cloudflare.
 4. In the console, under **WhatsApp > Configuration**, paste the URL and the verify token, and subscribe to the fields.
    The dashboard shows all of them when you add an official device.
-5. Create a **System User** token in that app, with `whatsapp_business_management` and `whatsapp_business_messaging`,
-   and give the user access to the WhatsApp account. The number must already be registered in the Cloud API.
-6. Add the device in the dashboard. It stays in "waiting for the first webhook" until somebody writes to the number.
+5. Create the Facebook Login for Business configuration of `DEPLOY.md` › "Meta app configuration" and set
+   `META_WHATSAPP_SIGNUP_CONFIG_ID`. The number must already be registered in the Cloud API.
+6. Add the device in the dashboard, with **Log in with Facebook**: it is the only way to connect one. It stays in "waiting for the first webhook" until somebody writes to the number.
    If that does not change, check steps 1, 3 and 4.
 
 ### Day to day
 
 | What you see | What to do |
 |---|---|
-| "The token does not work any more" | Create another one in the same app, and replace it on the device page. It applies to every number of that account. What failed is not sent again. |
-| "Meta blocked the sends" | See the account, the number and the payment method in the WhatsApp Manager. Pingo checks again every 15 minutes. |
+| "The token does not work any more" | Log in with Facebook again on the device page. It applies to every number of that account. What failed is not sent again. |
+| "Meta blocked the sends" | See the account, the number and the payment method in the WhatsApp Manager. Then press "Verificar agora" on the device page: nothing checks it by the clock. |
 | A message "not confirmed" | Meta did not answer, so nobody knows whether it left. Pingo never sends it again: a later status settles it. Check with the person before you write it again. |
-| A failed message | Its bubble says why. The technical details have Meta's code. |
+| A failed message | Its bubble says why, with Meta's code when Pingo does not know the reason. |
 | "(code N)" in a message | Meta has a new code. Add it to `packages/shared-types/src/meta-errors.ts`, with its reason. |
 | "Already in use" for an account that is the customer's | Whoever registers a WABA first with a valid token owns it here, and a token does not prove who the real owner is. Confirm it with Meta's Business Manager. Then whoever has it deletes its devices in the dashboard, which frees the WABA (and deletes their chats), and the real owner registers it. Never move a row in the database. |
 | A registration without an answer | The device may exist, and nobody saw its webhook secret. If it is in the list, delete it and register it again. |
 
-**Rotate the app secret:** Meta signs with the new one at once, so put it in `.env.prod` and restart the API and the
-worker right away. The webhooks that were refused meanwhile come back by themselves, for up to 7 days.
+**Rotate the app secret:** Meta signs with the new one at once, so put it in `.env.prod` and restart the API right
+away. The webhooks that were refused meanwhile come back by themselves, for up to 7 days.
 
 **Rotate `OFFICIAL_CREDENTIALS_KEY`:** every stored token becomes unreadable. Each account needs its token again, on the
 device page.
@@ -296,132 +327,80 @@ try the new one with a test number (send, receive, media, templates), and only t
 
 ---
 
-## F) Queues and dead letters
+## E2) Instagram (Meta)
 
-The work is in Postgres, and the Redis of the queues only wakes the workers. **With that Redis down, or even empty,
-nothing is lost:** a sweep adds what waits, up to 5000 items per queue every 15 seconds. With no worker running, the
-work waits too.
+It uses the same Meta app, secret and verify token as the official WhatsApp, and its own webhook URL.
 
-**E-mails:** the Redis of the queues is down, a queue has no worker or has been late for 5 minutes, and dead letters
-(again every day, while there are any). `/api/health` shows how many dead letters there are; `make dlq-list` shows which.
+### Turn it on
 
-```bash
-make dlq-list                       # what failed and why; QUEUE=… and KIND=… narrow it
-make dlq-redrive QUEUE=… KIND=…     # process them again, after you fix the cause; or ID=…, or ALL=1
-make dlq-discard ID=… NOTE=reason   # give up on one
-make logs-worker
-```
+1. In the same app, add the use cases and create the Facebook Login for Business configuration of `DEPLOY.md` ›
+   "Meta app configuration", and set `META_INSTAGRAM_SIGNUP_CONFIG_ID`.
+2. Set `INSTAGRAM_ENABLED=true` in `.env.prod` (the four Meta values of section E are required too). Deploy.
+3. In Cloudflare, the same rule as the official webhook, for `/api/webhooks/instagram`.
+4. Under **Configure webhooks**, paste `https://<api>/api/webhooks/instagram` and the verify token, and subscribe to
+   `messages`, `message_edit`, `message_reactions`, `comments`, `live_comments` and `mentions`. The dashboard shows them
+   when you add an Instagram device. The URL of the official WhatsApp does not read Instagram: its events would only be
+   ignored.
+5. **Publish the app.** Meta sends no webhook to an app that is not live. Until App Review, it only sends the ones of
+   people with a role on the app (admin, developer, tester, Instagram Tester), and a reply to anybody else is refused
+   (`app_review_required`). Customers who are strangers to the app need **Advanced Access** to the three permissions,
+   which needs **Business Verification** and App Review (a video of the flow, a privacy policy and a data deletion URL).
+6. Add the device in the dashboard, with **Log in with Facebook**: it is the only way to connect one, and the account
+   must be linked to a Facebook Page that the person administers and ticks in Meta's window. It stays in "waiting for the first
+   webhook" until somebody writes to the account. On the account, **Allow access to messages** must be on (Instagram app >
+   Settings > Messages > Connected tools).
+7. An image sent from the dashboard is an upload (`POST /media`, under `uploads/` in the bucket), and Meta fetches it by
+   a signed link. The lifecycle rule of `infra/README.md` › "Media in S3" covers it. Without the bucket, only images by
+   URL can be sent (API and MCP).
 
-Redriving is safe to repeat, and never sends a message twice: the sends that nobody can confirm are not here. An item
-closes by itself when it works. The ones that are over are purged after 30 days. One whose data was already purged (30
-days for a webhook of Meta's) becomes discarded.
+### Day to day
 
-Discarding a customer's webhook, or a chat with messages to send, only closes the item. The work stays, and is tried
-again until it works or expires: turn the URL off, or delete the device, to stop it.
+| What you see | What to do |
+|---|---|
+| "The Instagram token does not work any more" | Click **Reconectar** on the device page and log in with the same Facebook account. Meta ends a token's access to data about 90 days after the login and only a new login extends it, so the device warns 14 days before and is marked disconnected on the date. |
+| "The login does not reach the Facebook Page" | The account has no Page, or the Page was not ticked in Meta's window. Link one (or tick it) and log in again: without the Page, Meta never calls about the account. |
+| "Instagram blocked the messages of this account" | Usually "Allow access to messages" was turned off on the account. Turn it on; the next send that works brings the device back. |
+| Comments and DMs from the team arrive, the customers' do not | The app is not live, or it has no Advanced Access yet (step 5). |
+| DMs never arrive, even from the team, and comments do | Meta's known limitation: an account linked to a Facebook Page may need that Page in the login, with `pages_show_list`. |
+| The log says "an item of an Instagram webhook cannot be read" | Meta sent a shape that Pingo does not know: the line names the field. Meta got its 200 and will not send it again: fix the reader. |
+| A comment answer "not confirmed" | Meta did not answer. Pingo never posts it again: look at the post before you answer again. |
+| Where are the comments and mentions? | In the inbox, in the chat of who wrote them (there is no comments page): it is found by @username. Somebody who never wrote in a direct message has a chat with only the @username, which cannot be sent to; it joins their direct-message chat as soon as Pingo learns the username there (their first message, or our private answer). |
+| A comment or a share shows "Meta no longer shows this picture" | Normal for a story that expired, or a post Meta does not show to the account. The text and the link to the post stay. |
+| A comment or a mention that is nowhere | Meta did not say who wrote it (no `from.username`), or refused the details of a mention. Without an author there is no chat to show it in and nothing to answer, so it is not kept: every interaction of the API and MCP (`instagram_interactions`) is a message of a chat. If Meta tells it again with the author, it is kept then. |
 
-**After a long stop** (Redis or the workers down for hours), what waited for too long is here as `stuck`, even though
-nothing is wrong with it: redrive it (`make dlq-redrive KIND=stuck QUEUE=…`).
+**Roll back** below the version that added Instagram only with no Instagram device left: the older code cannot read
+a device or a chat of that type. Delete them in the dashboard first, or roll forward instead.
 
-**Late queue?** Check `make logs-worker` first. If it is just slow, raise its concurrency
-(`QUEUE_CONCURRENCY=official-webhook-process=16`) or run another worker. Every process uses up to `DATABASE_POOL_MAX`
-connections (20), and Postgres accepts 100 for all of them, the connector included.
+---
+
+## F) Background jobs and webhook deliveries
+
+There is no worker and no broker: the API runs every job on a pg-boss queue in Postgres (schema `pgboss`;
+`infra/README.md` › "Background work"), and the state of the work is in the tables. A restart, or a second replica,
+loses nothing: pg-boss gives the job of a process that died to another (3 times, 30 s apart), and what was taken is
+taken again when its lease ends. Redis holds no work, so an empty Redis only costs the cache.
+
+**A customer's webhook** is tried again with a growing delay, up to `WEBHOOK_MAX_ATTEMPTS`. Then, or at once for an
+answer that is not worth repeating, the delivery is kept as failed in `webhook_delivery` for 7 days and the log says
+`webhook delivery gave up`; the next ones of that URL go on. The device page lists the failed ones and sends one again
+on request (`GET /devices/:id/webhook-deliveries`, `POST …/:deliveryId/resend`).
+
+**A job that fails** logs it (`job` in the log) and settles its own rows (a file FAILED, a profile left as it was); the
+next event asks for it again, and a daily task runs the next day. `make logs` shows both.
+
+**Slow?** Every process uses up to `DATABASE_POOL_MAX` connections (20) plus 4 of the queue, and Postgres accepts 100 for all
+of them, the connector included. A second API replica (`RUN_MIGRATIONS=false`) shares the jobs and the webhooks.
 
 **Load test**, only on your computer: `scripts/load-official-webhooks.mjs` explains how to run it.
 
 ---
 
-## G) Remove the encryption of the messages (once, with a planned stop)
+## G) Read the content of a message
 
-This version stores the messages in clear, renames their columns and simplifies the schema (migration
-`20261130180000_plain_content_and_simpler_schema`). It **cannot** run next to the previous one. **Never ship it with
-`yarn deploy` alone:** that starts the worker before the old content is converted, and it would fail what is queued.
+The messages are stored in clear (the rebuild starts on empty databases, so there is nothing to convert: the
+connector's `convert-content` only matters for a dump of a version older than the rebuild).
 
-Afterwards, **whoever reads the database or a backup reads every message.** Do it in a quiet hour. Pingo is offline
-from step 2 to step 6. Meanwhile, API calls fail and the callers have to try again, Meta tries its webhooks again for up
-to 7 days, and WhatsApp delivers what is waiting when the connector is back. A queued message still expires after
-`OUTBOX_TTL_HOURS`.
-
-1. **Before the stop.** Publish the version with `yarn make-tag`, **without deploying it**. Then, on the server,
-   check that there is free disk space. The conversion needs the API's key, and the template of
-   `.env.connector` no longer has it. Both files must still have the same line, so this must print the same hash twice
-   (it cannot be tested on the data before step 5, and it never shows the key):
-   `for f in .env.prod .env.connector; do grep '^MESSAGE_ENCRYPTION_KEY=.' /opt/pingo/app/infra/$f | sha256sum; done`.
-   The hash `e3b0c442…` means that the line is missing.
-   Log in to GHCR (`docker login ghcr.io`) and pull both images, in the shell that you will use until step 5:
-
-   ```sh
-   cd /opt/pingo/app/infra/app
-   export API_IMAGE=ghcr.io/<owner>/pingo-api:vX.Y CONNECTOR_IMAGE=ghcr.io/<owner>/pingo-connector:vX.Y
-   docker compose -f docker-compose.prod.yml pull api connector
-   ```
-
-2. **Stop everything,** in this order: `docker stop -t 60 pingo-api; docker stop -t 60 pingo-worker; docker stop -t 45 pingo-connector`.
-   `docker ps` must not show any of the three. **If one is still there, do not go on.** Nothing else may be connected,
-   such as another worker or a connector on your computer:
-   `SELECT application_name, client_addr FROM pg_stat_activity WHERE datname = current_database()`.
-3. **Back up now, with everything stopped:** `make backup-now`, then `make backup-check`. Check with `make backup-status`
-   that the newest dump is from this moment. **Do not go on without it: it is the only way back.**
-4. **Apply the migration, without starting the API:**
-
-   ```sh
-   docker compose -f docker-compose.prod.yml run --rm --no-deps --entrypoint node_modules/.bin/prisma api migrate deploy
-   ```
-
-   It is one transaction, so an error changes nothing. But Prisma remembers the failure (`P3009`), and no version starts
-   until you clear it. Run the same command, with this in place of `migrate deploy`:
-   `migrate resolve --rolled-back 20261130180000_plain_content_and_simpler_schema`. Then fix the cause and try again, or
-   start the previous version. "Null values" in `signing_secret` means that a device had no webhook settings.
-5. **Convert the old content.** Count, convert, and count again:
-
-   ```sh
-   docker compose -f docker-compose.prod.yml run --rm --no-deps connector convert-content
-   docker compose -f docker-compose.prod.yml run --rm --no-deps connector convert-content --apply
-   docker compose -f docker-compose.prod.yml run --rm --no-deps connector convert-content
-   ```
-
-   **The last one must find 0 in every column.** The copy for the list of chats must have nothing encrypted either, so
-   this must also give 0: `SELECT count(*) FROM chat WHERE last_message->>'content' LIKE 'v1.%'`. An error in the middle
-   (such as "a row changed meanwhile") undoes only the current batch: find what is still running, stop it, and run it
-   again. It prints only counts, and never changes what it cannot open. If something is **unreadable**, do not go on
-   yet: check that the key is the right one. This is the last moment to go back without losing anything. Without the
-   right key, those messages show as unreadable until they are purged, and the ones in a queue fail.
-6. **Deploy the same version, and replace the connector:** `yarn deploy`, choose `vX.Y`, and answer **replace**. The
-   migration is already applied, so the API only starts. Then come the worker and the connector.
-7. **Check** `/api/health`, `make db-status` and `make app-status`, each number, and one message in each direction. This
-   must show text, and not `v1.…`: `SELECT content FROM message ORDER BY created_at DESC LIMIT 5`.
-   Then remove `MESSAGE_ENCRYPTION_KEY` from `.env.connector`, **but never from `.env.prod`**. `grep -c MESSAGE_ENCRYPTION_KEY .env.connector` must print 0. The
-   running connector keeps its old environment until it is replaced (`make deploy-direct-connector TAG=vX.Y`, which
-   drops the numbers for a few seconds). Edit the file in place. If it was created again, run `make runner-setup`.
-
-   The import of templates lost one queue, `official-template-save`. Nothing reads the jobs it may still have in Redis,
-   and they do no harm. An import that had not finished starts again from its first page. If you redrive an older dead
-   letter of `official-template-fetch`, the import may take about a minute to start.
-
-**To go back:** `yarn rollback` is not enough, because the previous version cannot use the new schema.
-
-- **Before step 4:** start the three containers again. Nothing changed.
-- **From step 4 until step 6:** restore the dump of step 3, and start the previous version of the three. If the restore
-  is right after the backup, nothing is lost: nothing was running.
-- **After step 6: prefer to fix forward.** Restoring the dump **loses everything that was saved since then**, and brings
-  back old session keys, so some numbers may need to be paired again. Queued messages may also leave twice. Follow
-  "Restore and the WhatsApp sessions" **before** you start the connector, and deploy the previous version with its
-  connector. An official message that was still open can leave again too, so do this **before you start the worker**:
-
-  ```sql
-  BEGIN;
-  UPDATE whatsapp_official_outbox SET status = 'UNCERTAIN', lease_until = NULL, updated_at = now()
-   WHERE status IN ('PENDING', 'SENDING');
-  UPDATE message m SET status = 'UNCERTAIN', updated_at = now()
-    FROM whatsapp_official_outbox o WHERE o.id = m.id AND o.status = 'UNCERTAIN' AND m.status IN ('PENDING', 'SENDING');
-  COMMIT;
-  ```
-
-**Deployed without the stop?** The old connector cannot save what it receives, so it keeps reconnecting. The new worker
-fails what is still encrypted in the queues. Stop the three containers **at once**. Make a backup (it already has the new
-schema, so it is not a way back to the previous version), and go on from step 5. What failed stays failed: see
-the dead letters (`make dlq-list`), and the failed messages and webhooks in the dashboard.
-
-**Read the content.** `content` and `raw` are JSON in text columns:
+`content` and `raw` are JSON in text columns:
 
 ```sql
 SELECT occurred_at, type, content::jsonb ->> 'text' AS text FROM message WHERE content LIKE '{%' ORDER BY occurred_at DESC LIMIT 50;

@@ -35,7 +35,7 @@ describe("SendMessageUseCase", () => {
   beforeEach(() => {
     keys = 0;
     devices = new InMemoryDevicesRepository();
-    conversations = new InMemoryConversationsRepository();
+    conversations = new InMemoryConversationsRepository("a");
     outbox = new InMemoryOutboxRepository();
     gateway = new FakeWhatsAppGateway();
     sut = new SendMessageUseCase(
@@ -125,6 +125,47 @@ describe("SendMessageUseCase", () => {
     it("a person in the dashboard does not", async () => {
       await send({ source: "dashboard", message: image("https://e.com/a") });
       expect(outbox.all()).toHaveLength(1);
+    });
+
+    const FILE = {
+      key: "media/account-1/device-1/copy-1",
+      mimeType: "image/png",
+      sizeBytes: 3,
+    };
+    const upload = (link: string, uploadId: string) =>
+      ({ type: "image", media: link, uploadId, file: FILE }) as const;
+
+    it("our link to an upload of the account needs no permission, and is linked", async () => {
+      const enqueue = vi.spyOn(outbox, "enqueue");
+      await send({
+        source: "api",
+        message: upload("https://s3.test/a?sig=1", "upload-1"),
+      });
+      expect(enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ media: FILE }),
+      );
+      await send({ source: "api" });
+      expect(enqueue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ media: null }),
+      );
+    });
+
+    it("an upload is the same request whatever link it was given", async () => {
+      const first = await send({
+        idempotencyKey: "k",
+        message: upload("https://s3.test/a?sig=1", "upload-1"),
+      });
+      const again = await send({
+        idempotencyKey: "k",
+        message: upload("https://s3.test/a?sig=2", "upload-1"),
+      });
+      expect(again.messageId).toBe(first.messageId);
+      await expect(
+        send({
+          idempotencyKey: "k",
+          message: upload("https://s3.test/a?sig=1", "upload-2"),
+        }),
+      ).rejects.toMatchObject({ code: ErrorCodes.IDEMPOTENCY_KEY_CONFLICT });
     });
   });
 
@@ -354,16 +395,12 @@ describe("SendMessageUseCase", () => {
     });
   });
 
-  describe("approval", () => {
-    it.each<[MessageSource, string]>([
-      ["mcp", "HELD"],
-      ["api", "HELD"],
-      ["dashboard", "PENDING"],
-    ])("a send from %s becomes %s", async (source, status) => {
-      devices.patch(deviceId, { requireApproval: true });
-      expect((await send({ source })).status).toBe(status);
-    });
-  });
+  it.each<MessageSource>(["mcp", "api", "dashboard"])(
+    "a send from %s is queued at once",
+    async (source) => {
+      expect((await send({ source })).status).toBe("PENDING");
+    },
+  );
 
   describe("the last message the caller read", () => {
     const say = (
@@ -371,10 +408,9 @@ describe("SendMessageUseCase", () => {
     ) =>
       conversations.addMessage({ deviceId, chatJid: "ana@lid", ...overrides });
 
-    it("sends when it is the newest one, not counting reactions", async () => {
+    it("sends when it is the newest one", async () => {
       say();
       const { id } = say();
-      say({ type: "reaction" });
       await send({ lastMessageId: id });
       expect(outbox.all()).toHaveLength(1);
     });
@@ -427,6 +463,11 @@ describe("SendMessageUseCase", () => {
       { type: "text", text: "oi", quotedMessageId: id },
       { type: "image", media: "aGVsbG8=", quotedMessageId: id },
       { type: "reaction", emoji: "👍", targetMessageId: id },
+      {
+        type: "location",
+        location: { latitude: 1, longitude: 2 },
+        quotedMessageId: id,
+      },
     ];
 
     it("accepts a message of the same chat", async () => {
@@ -449,6 +490,226 @@ describe("SendMessageUseCase", () => {
         }
       }
       expect(outbox.all()).toEqual([]);
+    });
+  });
+
+  describe("delete for everyone", () => {
+    const revoke = (targetMessageId: string) =>
+      send({ message: { type: "revoke", targetMessageId } });
+
+    it("queues the revoke of one of ours, in its chat", async () => {
+      const { id } = conversations.addMessage({
+        deviceId,
+        chatJid: "ana@lid",
+        fromMe: true,
+        sentAt: new Date(),
+      });
+      await expect(revoke(id)).resolves.toMatchObject({ status: "PENDING" });
+      expect(outbox.all()[0]).toMatchObject({
+        toJid: "ana@lid",
+        type: "revoke",
+        content: { targetMessageId: id },
+      });
+    });
+
+    it.each([
+      ["the person's", { fromMe: false, sentAt: new Date() }],
+      ["an old one", { fromMe: true, sentAt: new Date("2020-01-01") }],
+      [
+        "a deleted one",
+        { fromMe: true, sentAt: new Date(), deletedAt: new Date() },
+      ],
+    ])("refuses %s", async (_, overrides) => {
+      const { id } = conversations.addMessage({
+        deviceId,
+        chatJid: "ana@lid",
+        ...overrides,
+      });
+      await expect(revoke(id)).rejects.toMatchObject({
+        code: ErrorCodes.MESSAGE_NOT_DELETABLE,
+      });
+      expect(outbox.all()).toEqual([]);
+    });
+
+    it("is no first contact, even where only we wrote", async () => {
+      conversations.addChat({ deviceId, jid: "novo@lid" });
+      const { id } = conversations.addMessage({
+        deviceId,
+        chatJid: "novo@lid",
+        fromMe: true,
+        sentAt: new Date(),
+      });
+      devices.patch(deviceId, {
+        outreachPausedUntil: new Date(Date.now() + 60_000),
+      });
+      await send({
+        recipient: { chatJid: "novo@lid" },
+        message: { type: "revoke", targetMessageId: id },
+      });
+      expect(outbox.all()[0]).toMatchObject({
+        type: "revoke",
+        isFirstContact: false,
+      });
+    });
+
+    it("never reaches a message of another chat", async () => {
+      const { id } = conversations.addMessage({
+        deviceId,
+        chatJid: "beto@lid",
+        fromMe: true,
+        sentAt: new Date(),
+      });
+      await expect(revoke(id)).rejects.toMatchObject({
+        code: ErrorCodes.MESSAGE_NOT_FOUND,
+      });
+    });
+  });
+
+  describe("sending again one that failed", () => {
+    const failOne = async (overrides: Partial<SendMessageInput> = {}) => {
+      const { messageId } = await send(overrides);
+      outbox.patch(messageId, { status: "FAILED" });
+      return messageId;
+    };
+    const resend = (
+      messageId: string,
+      overrides: Partial<Parameters<typeof sut.resend>[0]> = {},
+    ) =>
+      sut.resend({
+        accountId: "a",
+        deviceId,
+        messageId,
+        idempotencyKey: "again-1",
+        source: "dashboard",
+        userId: "user-1",
+        ...overrides,
+      });
+
+    it("queues a new message with what the old one carried, to the same chat", async () => {
+      const failedId = await failOne({ message: text("de novo") });
+      outbox.extras.set(failedId, {
+        stored: { type: "text", content: { text: "de novo" } },
+        replyToMessageId: "quoted-1",
+        media: {
+          key: "media/account-1/device-1/copy-1",
+          mimeType: "image/png",
+          sizeBytes: 3,
+        },
+      });
+      const before = Date.now();
+
+      const result = await resend(failedId);
+
+      expect(result).toMatchObject({
+        status: "PENDING",
+        recipient: { jid: "ana@lid", phone: "5511999990000", name: "Ana" },
+      });
+      expect(result.messageId).not.toBe(failedId);
+      const [old, again] = outbox.all();
+      // The one that failed stays as it is.
+      expect(old).toMatchObject({ id: failedId, status: "FAILED" });
+      expect(again).toMatchObject({
+        id: result.messageId,
+        toJid: "ana@lid",
+        type: "text",
+        content: { text: "de novo" },
+        idempotencyKey: "again-1",
+        source: "dashboard",
+        sentByUserId: "user-1",
+        status: "PENDING",
+        isFirstContact: false,
+      });
+      expect(again!.expiresAt.getTime()).toBeGreaterThanOrEqual(
+        before + 3_600_000,
+      );
+      expect(outbox.extras.get(result.messageId)).toEqual({
+        stored: { type: "text", content: { text: "de novo" } },
+        replyToMessageId: "quoted-1",
+        media: {
+          key: "media/account-1/device-1/copy-1",
+          mimeType: "image/png",
+          sizeBytes: 3,
+        },
+      });
+    });
+
+    it.each(["PENDING", "SENDING", "SERVER_ACK", "UNCERTAIN"] as const)(
+      "never one that is %s: only a failure is known not to have left",
+      async (status) => {
+        const { messageId } = await send();
+        outbox.patch(messageId, { status });
+        await expect(resend(messageId)).rejects.toMatchObject({
+          statusCode: 409,
+          code: ErrorCodes.MESSAGE_NOT_RESENDABLE,
+        });
+        expect(outbox.all()).toHaveLength(1);
+      },
+    );
+
+    it("a message of another device, or account, does not exist", async () => {
+      const failedId = await failOne();
+      const other = devices.seed({ accountId: "a", status: "CONNECTED" });
+      outbox.accountOf.set(other.id, "a");
+      await expect(
+        resend(failedId, { deviceId: other.id }),
+      ).rejects.toMatchObject({ code: ErrorCodes.MESSAGE_NOT_FOUND });
+      await expect(resend(failedId, { accountId: "b" })).rejects.toMatchObject({
+        code: ErrorCodes.DEVICE_NOT_FOUND,
+      });
+      await expect(resend("nothing")).rejects.toMatchObject({
+        code: ErrorCodes.MESSAGE_NOT_FOUND,
+      });
+      expect(outbox.all()).toHaveLength(1);
+    });
+
+    it("the same key sends it again only once, and is a conflict for another message", async () => {
+      const failedId = await failOne();
+      const otherId = await failOne();
+      const first = await resend(failedId);
+      await expect(resend(failedId)).resolves.toEqual(first);
+      expect(outbox.all()).toHaveLength(3);
+      await expect(resend(otherId)).rejects.toMatchObject({
+        code: ErrorCodes.IDEMPOTENCY_KEY_CONFLICT,
+      });
+    });
+
+    it("a token limited to other people may not send it again", async () => {
+      const failedId = await failOne();
+      await expect(
+        resend(failedId, { source: "api", allowedRecipients: ["551188"] }),
+      ).rejects.toMatchObject({ code: ErrorCodes.RECIPIENT_NOT_ALLOWED });
+      await expect(
+        resend(failedId, {
+          source: "api",
+          allowedRecipients: ["5511999990000"],
+        }),
+      ).resolves.toBeDefined();
+    });
+
+    it("a first contact is still one: limited, and refused while WhatsApp restricts them", async () => {
+      conversations.addChat({ deviceId, jid: "cold@lid", lastInboundAt: null });
+      const failedId = await failOne({ recipient: { chatJid: "cold@lid" } });
+      devices.patch(deviceId, {
+        outreachPausedUntil: new Date(Date.now() + 60_000),
+      });
+      await expect(resend(failedId)).rejects.toMatchObject({
+        statusCode: 429,
+        code: ErrorCodes.OUTREACH_PAUSED,
+      });
+      devices.patch(deviceId, { outreachPausedUntil: null });
+      const again = await resend(failedId);
+      expect(
+        outbox.all().find((row) => row.id === again.messageId),
+      ).toMatchObject({ isFirstContact: true });
+    });
+
+    it("refuses a key that is empty or too long", async () => {
+      const failedId = await failOne();
+      for (const idempotencyKey of ["", "k".repeat(201)]) {
+        await expect(
+          resend(failedId, { idempotencyKey }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+      }
     });
   });
 });

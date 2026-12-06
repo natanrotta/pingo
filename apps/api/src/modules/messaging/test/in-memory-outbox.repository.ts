@@ -1,15 +1,13 @@
-import type { QueueSummaryResponseDTO } from "@pingo/shared-types";
 import {
   OutboxMessage,
   type OutboxMessageProps,
-  REJECTED_REASON,
 } from "@modules/messaging/domain/entity/outbox-message.entity";
 import type {
   EnqueueData,
   EnqueueResult,
   IOutboxRepository,
+  QueuedSend,
 } from "@modules/messaging/domain/repository/outbox-repository.interface";
-import type { MessageStatus } from "@modules/messaging/domain/value-object/message-status";
 import { makeOutboxMessage } from "./outbox-message.factory";
 
 type Row = OutboxMessageProps & { accountId: string };
@@ -48,50 +46,26 @@ export class InMemoryOutboxRepository implements IOutboxRepository {
     return row?.accountId === accountId ? new OutboxMessage(row) : null;
   }
 
-  async summarize(accountId: string): Promise<QueueSummaryResponseDTO> {
-    const count = (statuses: MessageStatus[]): number =>
-      this.all().filter(
-        (row) =>
-          (row as Row).accountId === accountId && statuses.includes(row.status),
-      ).length;
-    return { pending: count(["PENDING", "SENDING"]), held: count(["HELD"]) };
-  }
+  /** What each send carried besides its row, by its id. */
+  readonly extras = new Map<
+    string,
+    Pick<QueuedSend, "stored" | "replyToMessageId" | "media">
+  >();
 
-  async listForReview(
+  async findQueued(
     accountId: string,
-    limit: number,
-  ): Promise<OutboxMessage[]> {
-    return this.all()
-      .filter(
-        (row) =>
-          (row as Row).accountId === accountId &&
-          ["HELD", "UNCERTAIN", "FAILED"].includes(row.status) &&
-          row.failureReason !== REJECTED_REASON,
-      )
-      .slice(0, limit)
-      .map((row) => new OutboxMessage(row));
-  }
-
-  async transition(
-    accountId: string,
+    deviceId: string,
     id: string,
-    from: MessageStatus[],
-    to: {
-      status: MessageStatus;
-      failureReason: string | null;
-      requeueUntil?: Date;
-    },
-  ): Promise<boolean> {
+  ): Promise<QueuedSend | null> {
     const row = this.rows.get(id);
-    if (row?.accountId !== accountId || !from.includes(row.status)) {
-      return false;
-    }
-    this.patch(id, {
-      status: to.status,
-      failureReason: to.failureReason,
-      ...(to.requeueUntil ? { expiresAt: to.requeueUntil } : {}),
-    });
-    return true;
+    if (row?.accountId !== accountId || row.deviceId !== deviceId) return null;
+    return {
+      message: new OutboxMessage(row),
+      stored: { type: "text", content: {} },
+      replyToMessageId: null,
+      media: null,
+      ...this.extras.get(id),
+    };
   }
 
   async findByIdempotencyKey(
@@ -123,16 +97,41 @@ export class InMemoryOutboxRepository implements IOutboxRepository {
         return { kind: "first-contact-limit" };
       }
     }
-    const { firstContact, ...props } = data;
+    const {
+      firstContact,
+      stored,
+      replyToMessageId = null,
+      media = null,
+      // The phone only opens the chat (Prisma's repository); a row has none.
+      phone: _phone,
+      ...props
+    } = data;
     const message = this.seed({
       ...props,
+      // One chat for each recipient, as in the database.
+      chatId: `chat-${data.toJid}`,
       isFirstContact: firstContact !== null,
       createdAt: new Date(),
     });
+    this.extras.set(message.id, { stored, replyToMessageId, media });
     return { kind: "created", message };
   }
 
-  async purge(): Promise<number> {
-    return 0;
+  /** The chats `openChat` opened, by their JID. */
+  readonly opened: { deviceId: string; jid: string; phone: string | null }[] =
+    [];
+
+  async openChat({
+    deviceId,
+    jid,
+    phone,
+  }: {
+    deviceId: string;
+    jid: string;
+    phone: string | null;
+  }): Promise<string | null> {
+    if (!this.accountOf.has(deviceId)) return null;
+    this.opened.push({ deviceId, jid, phone });
+    return `chat-${jid}`;
   }
 }

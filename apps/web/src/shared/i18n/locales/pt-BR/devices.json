@@ -17,115 +17,169 @@
   },
   "list": {
     "title": "Dispositivos",
-    "description": "Conecte e gerencie seus dispositivos WhatsApp.",
-    "add": "Adicionar",
-    "searchPlaceholder": "Buscar por nome ou número...",
+    "description": "Números do WhatsApp e contas do Instagram conectados ao Pingo.",
+    "add": "Novo dispositivo",
+    "searchLabel": "Buscar dispositivo",
+    "searchPlaceholder": "Buscar nome ou número",
+    "panelTitle": "Canais conectados",
     "neverConnected": "Nunca conectado",
     "notPaired": "Não pareado",
-    "delete": "Excluir",
-    "deleted": "Dispositivo excluído.",
-    "disconnect": "Desconectar",
-    "disconnected": "Dispositivo desconectado.",
-    "stats": {
-      "total": "Total de dispositivos",
-      "totalHint": "Todos os dispositivos cadastrados",
-      "connected": "Conectados",
-      "connectedHint": "Dispositivos online agora",
-      "disconnected": "Desconectados",
-      "disconnectedHint": "Dispositivos offline",
-      "queued": "Na fila"
+    "layout": {
+      "label": "Organização da lista",
+      "list": "Lista",
+      "grouped": "Por tipo"
     },
     "filter": {
+      "channel": "Canal",
+      "status": "Status",
       "all": "Todos",
       "connected": "Conectados",
-      "disconnected": "Desconectados",
-      "label": "Filtrar por status",
-      "pairing": "Em configuração"
+      "disconnected": "Desconectados"
     },
-    "empty": {
-      "title": "Nenhum dispositivo ainda",
-      "description": "Adicione seu primeiro dispositivo para conectar um número do WhatsApp."
-    },
-    "noResults": {
-      "title": "Nenhum resultado",
-      "description": "Nenhum dispositivo corresponde à busca ou ao filtro."
-    },
-    "deleteConfirm": {
-      "title": "Excluir dispositivo",
-      "description": {
-        "WHATSAPP": "O dispositivo será desconectado e removido permanentemente. Esta ação não pode ser desfeita.",
-        "WHATSAPP_OFFICIAL": "O dispositivo e as conversas dele saem do Pingo. O número continua na sua conta da Meta. Esta ação não pode ser desfeita."
-      }
-    },
-    "disconnectConfirm": {
-      "title": "Desconectar dispositivo",
-      "description": "A sessão é pausada e o pareamento é mantido. Para voltar, clique em Conectar: não precisa do QR Code."
-    },
-    "view": {
-      "grid": "Ver em grade",
-      "list": "Ver em lista"
+    "group": {
+      "WHATSAPP": "WhatsApp",
+      "WHATSAPP_OFFICIAL": "WhatsApp · API oficial",
+      "INSTAGRAM": "Instagram"
     },
     "columns": {
       "device": "Dispositivo",
-      "status": "Status"
+      "status": "Status",
+      "channel": "Canal",
+      "handle": "Número / conta",
+      "since": "Conectado desde",
+      "tokenExpiry": "Validade do token"
     },
-    "connect": {
-      "title": "Conectar número",
-      "hint": "WhatsApp ou API oficial"
+    "actions": {
+      "label": "Ações de {{name}}",
+      "edit": "Editar",
+      "connect": "Conectar",
+      "disconnect": "Desconectar",
+      "sandbox": "Testar envio",
+      "delete": "Excluir"
     },
-    "meta": {
-      "since": "Ativo desde {{date}}",
-      "left": "Saiu em {{date}}",
-      "created": "Criado em {{date}}"
+    "deleted": "{{name}} excluído",
+    "disconnected": "{{name}} desconectado",
+    "empty": {
+      "title": "Nenhum dispositivo ainda",
+      "description": "Conecte um número do WhatsApp ou uma conta do Instagram para começar."
     },
-    "action": {
-      "open": "Abrir",
-      "reconnect": "Reconectar",
-      "qr": "Ver QR code",
-      "fix": "Ver o que falta"
+    "noResults": {
+      "title": "Nenhum resultado",
+      "description": "Nenhum dispositivo com esses filtros.",
+      "clear": "Limpar filtros"
+    },
+    "error": {
+      "title": "Não foi possível carregar os dispositivos",
+      "description": "Confira a conexão e tente de novo."
+    },
+    "deleteConfirm": {
+      "title": "Excluir {{name}}?",
+      "description": "As conversas desse canal saem do Pingo e os tokens ligados a ele param de enviar. Não dá para desfazer."
     }
   },
   "create": {
     "title": "Novo dispositivo",
-    "submit": "Criar",
     "success": "Dispositivo criado.",
     "nameLabel": "Nome do dispositivo",
     "namePlaceholder": "Ex.: Atendimento",
     "errors": {
       "required": "Informe um nome.",
-      "notAnId": "Use só números (de 5 a 25 dígitos), como aparece no console da Meta.",
       "nameTooLong": "Use até 100 caracteres.",
-      "notAToken": "Cole o token completo: de 20 a 1000 caracteres, sem espaços.",
-      "fieldRequired": "Preencha este campo."
+      "nameTaken": "Já existe um dispositivo com este nome."
     },
     "mayExist": {
       "title": "Não sabemos se o dispositivo foi criado",
       "description": "O cadastro não foi confirmado, mas o dispositivo pode ter sido criado. Feche esta janela, espere alguns segundos e confira a lista. Se ele não estiver lá, cadastre de novo. Se estiver, exclua e cadastre de novo: o segredo do webhook só aparece no cadastro, e não é possível ver esse segredo depois."
     },
-    "officialTitle": "Novo dispositivo oficial",
     "chooseType": "Tipo do dispositivo",
     "type": {
       "WHATSAPP": {
         "title": "WhatsApp",
-        "description": "Conecte um número com o QR Code, como no WhatsApp Web. Não é a API oficial."
+        "description": "Conecte um número com QR Code, como no WhatsApp Web."
       },
       "WHATSAPP_OFFICIAL": {
-        "title": "WhatsApp Oficial (API oficial)",
-        "description": "Use a API da Meta, com modelos e janela de 24h. Precisa de uma conta no WhatsApp Business."
+        "title": "WhatsApp · API oficial",
+        "description": "API da Meta, com modelos e janela de 24 h."
+      },
+      "INSTAGRAM": {
+        "title": "Instagram",
+        "description": "Direct, comentários e menções de uma conta profissional."
       }
     },
-    "officialDisabled": "Não está configurado neste servidor. Quem administra o Pingo precisa cadastrar o app da Meta nas variáveis de ambiente.",
-    "tokenLabel": "Token de acesso",
-    "tokenHelper": "De preferência, o token permanente de um usuário do sistema. Ele não aparece mais depois de salvo.",
-    "businessIdLabel": "ID da conta do WhatsApp Business (WABA)",
-    "businessIdHelper": "Não é o ID do portfólio empresarial.",
-    "phoneIdLabel": "ID do número de telefone",
-    "phoneIdHelper": "Não é o número em si. Fica ao lado do ID da conta, no console da Meta."
+    "officialDisabled": "Não está configurado neste servidor. Quem administra o Pingo precisa cadastrar o app da Meta e o ID de configuração do login (META_WHATSAPP_SIGNUP_CONFIG_ID) nas variáveis de ambiente.",
+    "instagramDisabled": "O Instagram não está configurado neste servidor. Quem administra o Pingo precisa ativar o Instagram e cadastrar o app da Meta e o ID de configuração do login (META_INSTAGRAM_SIGNUP_CONFIG_ID) nas variáveis de ambiente.",
+    "generateQr": "Gerar QR Code",
+    "nameHelper": "Aparece na lista de dispositivos e nas conversas.",
+    "stepTitle": {
+      "WHATSAPP": "WhatsApp",
+      "WHATSAPP_OFFICIAL": "API oficial",
+      "INSTAGRAM": "Instagram"
+    },
+    "syncHistory": {
+      "label": "Sincronizar histórico (últimos {{days}} dias)",
+      "description": "Importa as conversas dos últimos {{days}} dias do celular; pode levar alguns minutos."
+    },
+    "signup": {
+      "button": {
+        "WHATSAPP_OFFICIAL": "Logar com Facebook",
+        "INSTAGRAM": "Logar com Facebook"
+      },
+      "helper": "Abre uma janela da Meta: libere os pop-ups se ela não aparecer.",
+      "waiting": {
+        "login": "Conclua o login na janela da Meta.",
+        "connecting": "Conectando…"
+      },
+      "choose": {
+        "WHATSAPP_OFFICIAL": "Escolha o número",
+        "INSTAGRAM": "Escolha a conta"
+      },
+      "retry": "Tentar de novo",
+      "problem": {
+        "title": "Não foi possível conectar",
+        "sdkUnavailable": "O login da Meta não carregou. Desative bloqueadores de anúncios ou de rastreio para facebook.com e recarregue a página.",
+        "nothingFound": {
+          "WHATSAPP_OFFICIAL": "O login não deu acesso a nenhum número. Entre de novo e, na janela da Meta, marque a conta do WhatsApp Business.",
+          "INSTAGRAM": "A conta do Instagram precisa estar ligada a uma Página do Facebook que você administra, e essa Página precisa estar marcada na janela da Meta."
+        },
+        "failed": "Algo deu errado ao conectar. Tente de novo.",
+        "setupFailed": "Não foi possível carregar o login da Meta."
+      }
+    },
+    "guide": {
+      "WHATSAPP_OFFICIAL": {
+        "lead": "Conecte o número pelo login da Meta. Antes, confira:",
+        "needs": {
+          "admin": "Você administra o portfólio empresarial na Meta.",
+          "number": "O número recebe SMS ou ligação para o código de verificação.",
+          "inUse": "O número não está em uso no app do WhatsApp ou do WhatsApp Business."
+        }
+      },
+      "INSTAGRAM": {
+        "lead": "Conecte a conta pelo login da Meta. Antes, confira:",
+        "needs": {
+          "professional": "A conta é profissional (Empresa ou Criador de conteúdo).",
+          "page": "Ela está ligada a uma Página do Facebook que você administra.",
+          "access": "No app do Instagram, Permitir acesso às mensagens está ligado."
+        }
+      }
+    },
+    "next": {
+      "title": "Próximos passos",
+      "WHATSAPP_OFFICIAL": {
+        "test": "Envie uma mensagem ao número para ativar o dispositivo.",
+        "webhooks": "Cadastre as URLs dos webhooks na página do dispositivo."
+      },
+      "INSTAGRAM": {
+        "access": "Confira Permitir acesso às mensagens no app do Instagram.",
+        "test": "Envie um direct de outra conta para ativar o dispositivo.",
+        "webhooks": "Cadastre as URLs dos webhooks na página do dispositivo."
+      }
+    }
   },
   "secret": {
     "title": "Guarde o segredo do webhook",
-    "goToDevice": "Ir para o dispositivo",
-    "warning": "Este segredo assina seus webhooks e é exibido apenas uma vez. Guarde-o agora — não será exibido novamente.",
+    "goToDevice": "Abrir dispositivo",
+    "warning": "Este segredo assina seus webhooks e só aparece agora: guarde-o.",
     "label": "Segredo do webhook",
     "copy": "Copiar segredo"
   },
@@ -136,20 +190,33 @@
     "scan": "Abra o WhatsApp > Aparelhos conectados > Conectar um aparelho e escaneie o código.",
     "waiting": "Gerando o QR Code...",
     "connected": "Dispositivo conectado.",
-    "error": "Não foi possível iniciar a conexão. Tente novamente.",
+    "error": "Não foi possível iniciar a conexão.",
     "retry": "Tentar de novo",
     "gatewayDisabled": {
       "title": "Conexão indisponível neste ambiente",
       "description": "O gateway do WhatsApp está desligado neste servidor, então nenhum dispositivo pode ser pareado aqui."
     },
     "reconnecting": "Reconectando com o pareamento salvo...",
-    "stopped": "A conexão parou antes de terminar. Feche para ver o motivo no histórico ou tente de novo.",
+    "stopped": "A conexão parou antes de terminar: veja o motivo no histórico ou tente de novo.",
     "useCode": "Conectar com um código",
-    "useQr": "Usar o QR Code"
+    "useQr": "Usar o QR Code",
+    "pair": {
+      "title": "Leia o QR Code",
+      "step1": "Abra o WhatsApp no celular",
+      "step2": "Aparelhos conectados",
+      "step3": "Conectar um aparelho",
+      "waiting": "Esperando a leitura",
+      "starting": "Gerando o QR Code",
+      "scanned": "Já escaneei",
+      "later": "Conectar depois",
+      "connectedTitle": "Conectado",
+      "connectedDescription": "O número já está no Pingo e começa a receber mensagens.",
+      "stepsLabel": "Como conectar"
+    }
   },
   "webhooks": {
     "title": "Webhooks",
-    "description": "Configure uma URL por evento para receber as notificações do dispositivo.",
+    "description": "Uma URL por evento para receber as notificações do dispositivo. Se o destino falhar, o Pingo tenta de novo até 8 vezes.",
     "saved": "Webhooks salvos.",
     "onConnect": "Ao conectar",
     "onDisconnect": "Ao desconectar",
@@ -157,38 +224,173 @@
     "onMessageStatus": "Status da mensagem",
     "onSend": "Ao enviar mensagem",
     "errors": {
-      "invalid_url": "Use uma URL http(s) válida."
+      "invalid_url": "Use uma URL https válida, na porta padrão ou em uma a partir de 1024."
     },
-    "onAlert": "Alertas",
-    "onWaiting": "Conversas esperando resposta"
+    "onWaiting": "Conversas esperando resposta",
+    "onComment": "Ao receber comentário",
+    "onMention": "Ao ser mencionado",
+    "hints": {
+      "WHATSAPP": {
+        "onConnect": "O número entrou no ar",
+        "onDisconnect": "O número saiu do ar",
+        "onReceive": "Contato ou grupo",
+        "onSend": "Painel ou API",
+        "onMessageStatus": "Entregue, lida, falhou"
+      },
+      "WHATSAPP_OFFICIAL": {
+        "onReceive": "Mensagem de um contato",
+        "onSend": "Painel ou API",
+        "onMessageStatus": "Entregue, lida, falhou"
+      },
+      "INSTAGRAM": {
+        "onReceive": "Direct novo",
+        "onSend": "Painel ou API",
+        "onMessageStatus": "Entregue ou lida",
+        "onComment": "Em uma publicação",
+        "onMention": "Story ou publicação"
+      }
+    },
+    "test": {
+      "action": "Testar",
+      "label": "Testar {{hook}}",
+      "unsaved": "Salve uma URL https para testar este evento.",
+      "delivered": "Teste entregue · {{hook}} · HTTP {{status}} · {{latency}} ms",
+      "failed": {
+        "timeout": "Teste falhou · {{hook}} · o destino demorou demais",
+        "network_error": "Teste falhou · {{hook}} · destino inacessível",
+        "blocked_url": "Teste falhou · {{hook}} · endereço não permitido",
+        "http_error": "Teste falhou · {{hook}} · HTTP {{status}}"
+      }
+    },
+    "events": "Eventos",
+    "eventsDescription": "O Pingo avisa estas URLs. Se o destino falhar, tenta de novo até 8 vezes.",
+    "addUrl": "Adicionar URL",
+    "editUrl": "Editar URL",
+    "removeUrl": "Remover URL",
+    "urlSaved": "URL salva.",
+    "urlRemoved": "URL removida.",
+    "urlActions": "Ações de {{hook}}",
+    "signature": {
+      "title": "Assinatura",
+      "optional": "(opcional)",
+      "off": "Não configurada",
+      "on": "Configurada",
+      "configure": "Configurar",
+      "remove": "Remover"
+    }
   },
   "detail": {
-    "description": "Conexão, alertas e webhooks do dispositivo.",
-    "statusLabel": "Status",
     "identifier": "Número",
     "lastConnected": "Última conexão",
     "connect": "Conectar",
     "disconnect": "Desconectar",
-    "disconnected": "Dispositivo desconectado.",
     "delete": "Excluir",
-    "deleted": "Dispositivo excluído.",
-    "deleteConfirm": {
-      "title": "Excluir dispositivo",
-      "description": {
-        "WHATSAPP": "O dispositivo será desconectado e removido permanentemente. Esta ação não pode ser desfeita.",
-        "WHATSAPP_OFFICIAL": "O dispositivo e as conversas dele saem do Pingo. O número continua na sua conta da Meta. Esta ação não pode ser desfeita."
-      }
-    },
-    "disconnectConfirm": {
-      "title": "Desconectar dispositivo",
-      "description": "A sessão é pausada e o pareamento é mantido. Para voltar, clique em Conectar: não precisa do QR Code."
-    },
     "unlink": "Desvincular",
     "unlinked": "Dispositivo desvinculado.",
     "unlinkConfirm": {
       "title": "Desvincular o número",
       "description": "O pareamento é apagado e o Pingo sai dos aparelhos conectados. Para usar este número de novo, será preciso parear outra vez. Se quiser só uma pausa, use Desconectar."
-    }
+    },
+    "info": "Informações",
+    "nameSaved": "Nome salvo.",
+    "connectionMethod": "Conexão",
+    "qrCode": "QR Code",
+    "viewChats": "Ver conversas",
+    "tabs": {
+      "label": "Seções do dispositivo",
+      "overview": "Visão geral",
+      "webhooks": "Webhooks",
+      "sandbox": "Sandbox",
+      "webhooksAlert": "Há webhooks não entregues"
+    },
+    "connection": {
+      "title": "Conexão",
+      "whatsapp": {
+        "title": {
+          "online": "Sessão ativa no celular",
+          "pending": "Conectando…",
+          "offline": "Sessão encerrada"
+        },
+        "since": "Conectado desde {{date}}.",
+        "disconnectHint": "Desconectar pausa a sessão e mantém o pareamento.",
+        "pending": "Aguardando a confirmação do WhatsApp.",
+        "offline": "Clique em Conectar e leia o QR Code com o celular.",
+        "offlinePaired": "O pareamento está salvo: para voltar, basta conectar."
+      },
+      "meta": {
+        "title": {
+          "online": "Conta conectada",
+          "pending": "Aguardando o primeiro webhook",
+          "offline": "Conta desconectada"
+        },
+        "since": "Ativa desde {{date}}.",
+        "pending": "Siga os passos de configuração abaixo, no console da Meta.",
+        "offline": {
+          "CREDENTIALS_INVALID": "Entre de novo com Facebook em Credenciais para voltar a enviar.",
+          "BLOCKED": "Resolva na Meta. Depois, clique em \"Verificar agora\" em Credenciais."
+        }
+      }
+    },
+    "pairing": {
+      "title": "Leia o QR Code para conectar",
+      "steps": "WhatsApp no celular › Aparelhos conectados › Conectar um aparelho.",
+      "renews": "Renova a cada 20 s"
+    },
+    "unlinkRow": {
+      "description": "Encerra a sessão no celular. Para voltar, leia o QR Code de novo."
+    },
+    "deleteRow": {
+      "title": "Excluir dispositivo",
+      "description": "Remove o canal e as conversas guardadas no Pingo. Não dá para desfazer."
+    },
+    "deleteConfirm": {
+      "keeps": {
+        "WHATSAPP_OFFICIAL": "O número continua na sua conta da Meta.",
+        "INSTAGRAM": "A conta continua no Instagram."
+      }
+    },
+    "notFound": "Dispositivo não encontrado.",
+    "historySync": {
+      "title": "Histórico de mensagens",
+      "description": "Importa as mensagens dos últimos {{days}} dias que estão no celular, conversa por conversa.",
+      "running": "Uma importação está em andamento.",
+      "action": "Sincronizar agora",
+      "started": "Sincronização iniciada. Acompanhe no canto da tela.",
+      "confirm": {
+        "title": "Sincronizar o histórico",
+        "description": "O Pingo vai pedir ao celular as mensagens dos últimos {{days}} dias de cada conversa. Pode levar vários minutos, e o celular precisa ficar conectado. O que já está salvo não se repete.",
+        "confirm": "Sincronizar"
+      }
+    },
+    "profile": {
+      "refresh": "Atualizar dados do dispositivo",
+      "refreshing": "Atualizando os dados…",
+      "refreshStarted": "Atualizando os dados do dispositivo. Eles aparecem aqui assim que chegarem.",
+      "name": "Nome no perfil",
+      "about": "Recado"
+    },
+    "identity": "Identificação",
+    "image": {
+      "title": "Imagem do dispositivo",
+      "hint": "Aparece na lista e nas conversas. PNG, JPG ou WEBP, quadrada, até 2 MB.",
+      "upload": "Enviar imagem",
+      "saved": "Imagem salva.",
+      "invalid": "Envie uma imagem PNG, JPG ou WEBP de até 2 MB."
+    },
+    "account": {
+      "WHATSAPP": "Sessão do WhatsApp",
+      "WHATSAPP_OFFICIAL": "Conta do WhatsApp Business",
+      "INSTAGRAM": "Conta do Instagram"
+    },
+    "session": {
+      "subtitle": "Status da conexão",
+      "since": {
+        "WHATSAPP": "Conectado desde",
+        "META": "Ativo desde"
+      },
+      "disconnectHint": "Desconectar pausa a sessão e mantém o pareamento. Para voltar, é só conectar de novo."
+    },
+    "danger": "Zona de perigo"
   },
   "reason": {
     "connecting": "Conectando",
@@ -242,7 +444,7 @@
     },
     "NEEDS_OPERATOR": {
       "title": "O Pingo parou de reconectar",
-      "description": "O WhatsApp repetiu um erro desconhecido. Veja o histórico de conexão abaixo antes de clicar em Conectar."
+      "description": "O WhatsApp repetiu um erro desconhecido. Confira o celular antes de clicar em Conectar."
     },
     "passkey": {
       "title": "O WhatsApp pediu uma chave de acesso",
@@ -258,12 +460,25 @@
     },
     "CREDENTIALS_INVALID": {
       "title": "O Pingo perdeu o acesso à Meta",
-      "description": "Cole um token novo em Credenciais, nesta página. Até lá, nada é enviado."
+      "description": "Clique em Reconectar e entre com a mesma conta do Facebook que conectou o dispositivo. Até lá, nada é enviado."
+    },
+    "tokenExpiring": {
+      "title": "O token da Meta vence em {{date}}",
+      "description": "A Meta só renova o acesso com um novo login. Clique em Reconectar antes dessa data: depois dela, nada é enviado nem recebido."
     },
     "BLOCKED": {
       "title": "A Meta bloqueou os envios deste número",
-      "description": "Resolva no Gerenciador do WhatsApp, na Meta. O Pingo verifica de novo sozinho."
-    }
+      "description": "Resolva no Gerenciador do WhatsApp, na Meta. Depois, clique em \"Verificar agora\" em Credenciais."
+    },
+    "instagramCredentials": {
+      "title": "O Pingo perdeu o acesso ao Instagram",
+      "description": "Clique em Reconectar e entre com a mesma conta do Facebook que conectou o dispositivo. Até lá, nada é enviado."
+    },
+    "instagramBlocked": {
+      "title": "A Meta bloqueou as mensagens desta conta",
+      "description": "Confira no app do Instagram se \"Permitir acesso às mensagens\" está ligado e se a conta não tem restrições. Depois, clique em \"Verificar agora\" em Credenciais."
+    },
+    "reconnect": "Reconectar"
   },
   "pairingCode": {
     "phone": "Número do WhatsApp",
@@ -273,11 +488,6 @@
     "requestAgain": "Gerar outro código",
     "copy": "Copiar código",
     "instructions": "No celular, abra WhatsApp > Aparelhos conectados > Conectar um aparelho > Conectar com número de telefone e digite este código."
-  },
-  "settings": {
-    "title": "Agentes",
-    "requireApproval": "Aprovar antes de enviar",
-    "requireApprovalHelper": "Os envios feitos pela API e por MCP esperam em Aprovações. O que você envia pelo painel sai direto."
   },
   "failedWebhooks": {
     "title": "Webhooks não entregues",
@@ -294,35 +504,22 @@
       "unreadable": "O conteúdo ou a chave não pôde ser aberto"
     }
   },
-  "log": {
-    "title": "Histórico de conexão",
-    "description": "Cada mudança dos últimos 90 dias e o motivo.",
-    "showAll": "Ver todos ({{count}})",
-    "showLess": "Ver menos",
-    "empty": {
-      "title": "Nada por aqui ainda",
-      "description": "O histórico começa na primeira conexão."
-    },
-    "error": {
-      "title": "Não foi possível carregar o histórico",
-      "description": "Tentaremos de novo em instantes."
-    }
-  },
   "receiveSecret": {
     "title": "Segredo do destino das mensagens",
-    "description": "Opcional, para quem recebe \"Ao receber mensagem\" e exige uma assinatura no padrão Standard Webhooks, como uma rotina do OpenBot. Cole o segredo criado lá. Depois de salvo, ele não aparece mais.",
+    "description": "Opcional, para quem recebe \"Ao receber mensagem\" e exige uma assinatura no padrão Standard Webhooks. Cole o segredo criado lá. Depois de salvo, ele não aparece mais.",
     "configured": "Segredo salvo. Para trocar, remova este e cole o novo.",
     "invalid": "Cole o segredo inteiro, como ele foi criado (começa com whsec_).",
     "save": "Salvar segredo",
     "saved": "Segredo salvo.",
     "remove": "Remover",
-    "removed": "Segredo removido."
+    "removed": "Segredo removido.",
+    "savedBadge": "Salvo"
   },
   "waiting": {
     "title": "Conversas esperando resposta",
-    "description": "Acorde seu bot uma vez para várias conversas, e não a cada mensagem. A cada 30 segundos, o Pingo verifica as conversas e os grupos sem resposta e chama esta URL quando o primeiro limite é atingido. Só contam as mensagens enviadas depois que você configurar a URL.",
-    "officialDescription": "Acorde seu bot uma vez para várias conversas, e não a cada mensagem. A cada 30 segundos, o Pingo verifica as conversas sem resposta e chama esta URL quando o primeiro limite é atingido. Só contam as mensagens enviadas depois que você configurar a URL.",
-    "saved": "Aviso salvo.",
+    "description": "Acorde seu bot uma vez para várias conversas, e não a cada mensagem. A cada 30 segundos, o Pingo verifica as conversas e os grupos sem resposta e chama esta URL quando o primeiro limite é atingido.",
+    "officialDescription": "Acorde seu bot uma vez para várias conversas, e não a cada mensagem. A cada 30 segundos, o Pingo verifica as conversas sem resposta e chama esta URL quando o primeiro limite é atingido.",
+    "saved": "Aviso de conversas salvo.",
     "maxChats": "Limite de conversas",
     "maxChatsHelper": "Chama o bot quando esta quantidade de conversas tem mensagens novas.",
     "maxWaitMinutes": "Tempo máximo (minutos)",
@@ -330,12 +527,41 @@
     "messagesPerChat": "Mensagens por conversa",
     "messagesPerChatHelper": "O bot recebe as mais recentes, contando novas e antigas.",
     "outOfRange": "Use um número de {{min}} a {{max}}.",
-    "howTo": "Cada mensagem avisa só uma vez. Quando for chamado, o bot deve usar a ferramenta whatsapp_waiting_chats do MCP. Ela também mostra as conversas que ficaram sem resposta antes.",
+    "howTo": "Cada mensagem avisa só uma vez. Quando for chamado, o bot deve usar a ferramenta <tool>whatsapp_waiting_chats</tool> do MCP. Ela também mostra as conversas que ficaram sem resposta antes.",
     "windowNote": "O bot só pode responder com texto até 24 horas depois da última mensagem da pessoa. Depois disso, a conversa continua na lista, mas só aceita um modelo de mensagem, que o MCP não envia.",
     "bothOn": "\"Ao receber mensagem\" também está ligado. Se as duas URLs chamarem o mesmo bot, apague aquela para ele não acordar a cada mensagem.",
     "secretTitle": "Segredo do aviso de conversas",
-    "secretDescription": "Opcional, para quem exige uma assinatura no padrão Standard Webhooks, como uma rotina do OpenBot. Cole o segredo criado na rotina que recebe esta URL. Depois de salvo, ele não aparece mais.",
-    "url": "URL do aviso"
+    "secretDescription": "Opcional, para quem exige uma assinatura no padrão Standard Webhooks. Cole o segredo criado no sistema que recebe esta URL. Depois de salvo, ele não aparece mais.",
+    "url": "URL do aviso",
+    "windowNoteNoTemplate": "O bot só pode responder até 24 horas depois da última mensagem da pessoa. Depois disso, a conversa continua na lista, mas não aceita resposta até a pessoa escrever de novo.",
+    "urlHelper": "Só contam as mensagens enviadas depois que você configurar a URL.",
+    "off": "Aviso desligado.",
+    "status": {
+      "on": "Ativo",
+      "off": "Desligado"
+    },
+    "rulesLabel": "Regras do aviso",
+    "programmable": "Webhook programável",
+    "tag": "Conversas esperando resposta",
+    "short": "Chama a sua URL pelas regras abaixo, e não a cada mensagem: acorda o bot uma vez para várias conversas.",
+    "urlLabel": "URL do webhook",
+    "when": "Chamar o bot quando",
+    "toggle": "Ligar o webhook programável",
+    "howItWorks": "Como funciona",
+    "sentence": {
+      "maxChats": {
+        "before": "Ao juntar",
+        "after": "conversas com mensagens novas"
+      },
+      "maxWaitMinutes": {
+        "before": "ou depois de",
+        "after": "minutos de espera"
+      },
+      "messagesPerChat": {
+        "before": "enviando até",
+        "after": "mensagens por conversa"
+      }
+    }
   },
   "setup": {
     "title": "Falta configurar o webhook na Meta",
@@ -354,14 +580,24 @@
   },
   "credentials": {
     "title": "Credenciais",
-    "description": "Troque o token quando ele expirar ou perder permissões. Ele vale para todos os dispositivos da mesma conta do WhatsApp Business.",
-    "newToken": "Novo token de acesso",
-    "save": "Trocar token",
-    "saved": "Token trocado."
+    "relogin": "Reconectar",
+    "renewed": "Token renovado.",
+    "check": "Verificar agora",
+    "checkOk": "Tudo certo: a Meta aceita o token e a conta.",
+    "checkProblem": "A Meta apontou um problema. Veja o estado do dispositivo.",
+    "scope": {
+      "WHATSAPP_OFFICIAL": "Vale para todos os números da mesma conta do WhatsApp Business.",
+      "INSTAGRAM": "Vale só para esta conta do Instagram."
+    },
+    "health": {
+      "invalid": "Token inválido",
+      "expired": "Token vencido",
+      "validUntil": "Token válido até {{date}}",
+      "expiresSoon": "Token vence em {{date}}",
+      "neverExpires": "Token válido · não expira"
+    }
   },
   "official": {
-    "description": "Saúde, credenciais e webhooks do número na API oficial.",
-    "reason": "Informado pela Meta: {{reason}}",
     "verifiedName": "Nome de exibição",
     "quality": "Qualidade",
     "qualityRating": {
@@ -378,5 +614,51 @@
     "copyPhoneNumberId": "Copiar o ID do número",
     "firstWebhookAt": "Primeiro webhook",
     "noWebhookYet": "Ainda não chegou"
+  },
+  "instagramSetup": {
+    "title": "Falta configurar o webhook na Meta",
+    "description": "A conta já foi cadastrada. Para receber mensagens, comentários e menções, siga estes passos no console da Meta (developers.facebook.com) e no app do Instagram.",
+    "steps": {
+      "webhook": "No app da Meta, abra Instagram > Configuração da API e cole estes dois valores em Webhooks.",
+      "fields": "Assine estes campos do webhook:",
+      "access": "No app do Instagram, abra Configurações > Mensagens e respostas a stories > Ferramentas conectadas e ligue \"Permitir acesso às mensagens\".",
+      "review": "Até a análise do app (App Review), a Meta só entrega mensagens de quem tem uma função no app.",
+      "test": "Mande um direct para a conta. O dispositivo fica ativo quando ele chegar."
+    }
+  },
+  "instagram": {
+    "username": "Usuário",
+    "instagramId": "ID da conta",
+    "copyInstagramId": "Copiar o ID da conta"
+  },
+  "historySync": {
+    "region": "Sincronização do histórico",
+    "title_one": "Sincronizando o histórico",
+    "title_other": "Sincronizando {{count}} históricos",
+    "minimize": "Minimizar",
+    "restore": "Mostrar a sincronização",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "progressLabel": "Progresso de {{name}}",
+    "pill": "Histórico {{percent}}%",
+    "status": {
+      "QUEUED": "Na fila…",
+      "RUNNING": "{{percent}}%",
+      "DONE": "Concluída",
+      "FAILED": "Não foi possível concluir",
+      "CANCELED": "Cancelada"
+    },
+    "chats": "{{done}} de {{total}} conversas",
+    "error": {
+      "HISTORY_SYNC_UNAVAILABLE": "O celular desconectou. Conecte o dispositivo e tente de novo.",
+      "default": "Algo deu errado. Tente de novo mais tarde."
+    },
+    "cancelConfirm": {
+      "title": "Cancelar a sincronização",
+      "description": "O que já foi importado fica salvo. Você pode sincronizar de novo depois.",
+      "confirm": "Cancelar sincronização",
+      "keep": "Continuar"
+    },
+    "canceled": "Sincronização cancelada."
   }
 }

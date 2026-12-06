@@ -1,11 +1,16 @@
 import type {
   ChatMessageDTO,
-  DeliveryStatus,
+  MessageDeletedScope,
+  MessageMediaDTO,
   MessageErrorDTO,
+  MessageReactionDTO,
+  MessageStatus,
   StoredContent,
   StoredMessageSource,
   StoredMessageType,
 } from "@pingo/shared-types";
+import { BadRequestError } from "@shared/error";
+import { ErrorCodes } from "@shared/error/error-codes";
 
 export interface ChatMessageProps {
   id: string;
@@ -17,7 +22,7 @@ export interface ChatMessageProps {
   waMessageId: string | null;
   senderName: string | null;
   fromMe: boolean;
-  status: DeliveryStatus | null;
+  status: MessageStatus | null;
   type: StoredMessageType;
   hasMedia: boolean;
   /** null when it cannot be read. */
@@ -29,11 +34,38 @@ export interface ChatMessageProps {
   playedAt: Date | null;
   failedAt: Date | null;
   error: MessageErrorDTO | null;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  deletedScope: MessageDeletedScope | null;
+  /** One per person, oldest first. */
+  reactions: MessageReaction[];
+  /** Where its file is; null without one. */
+  media: MessageMediaDTO | null;
+}
+
+export interface MessageReaction {
+  emoji: string;
+  fromMe: boolean;
+  senderName: string | null;
+  reactedAt: Date;
 }
 
 const iso = (date: Date | null): string | null => date?.toISOString() ?? null;
 
-/** A message of the short-lived inbox. */
+/** How long after it was sent WhatsApp still takes one of our messages back
+ *  for everyone. */
+export const DELETE_FOR_EVERYONE_WINDOW_MS = 60 * 60 * 60 * 1000;
+
+/** The refusal of a delete for everyone that `canBeDeletedForEveryone` says
+ *  no to. */
+export const messageNotDeletable = (): BadRequestError =>
+  new BadRequestError(
+    "Only a message of ours from the last 60 hours is deleted for everyone",
+    undefined,
+    ErrorCodes.MESSAGE_NOT_DELETABLE,
+  );
+
+/** A message of the inbox, kept for good. */
 export class ChatMessage {
   constructor(private readonly props: ChatMessageProps) {}
 
@@ -49,10 +81,6 @@ export class ChatMessage {
     return this.props.chatJid;
   }
 
-  get isReaction(): boolean {
-    return this.props.type === "reaction";
-  }
-
   get hasMedia(): boolean {
     return this.props.hasMedia;
   }
@@ -61,13 +89,35 @@ export class ChatMessage {
     return this.props.sentAt;
   }
 
+  get fromMe(): boolean {
+    return this.props.fromMe;
+  }
+
+  /** Only one of ours, still there, and recent enough. */
+  canBeDeletedForEveryone(now: Date): boolean {
+    return (
+      this.props.fromMe &&
+      this.props.deletedAt === null &&
+      this.props.waMessageId !== null &&
+      now.getTime() - this.sentAt.getTime() <= DELETE_FOR_EVERYONE_WINDOW_MS
+    );
+  }
+
   /** Whether a person searching for `term` (already in lower case) would expect
    *  to find this message. */
   matches(term: string): boolean {
-    const { text, media, location, contact } = this.props.content ?? {};
-    return [text, media?.fileName, location?.name, contact?.name].some(
-      (value) => value?.toLowerCase().includes(term),
-    );
+    const { text, media, location, contact, contacts, interactive, reply } =
+      this.props.content ?? {};
+    return [
+      text,
+      media?.fileName,
+      location?.name,
+      location?.address,
+      contact?.name,
+      ...(contacts ?? []).map((card) => card.name),
+      ...(interactive?.buttons ?? []).map((button) => button.title),
+      reply?.title,
+    ].some((value) => value?.toLowerCase().includes(term));
   }
 
   public toJSON(): ChatMessageDTO {
@@ -88,6 +138,16 @@ export class ChatMessage {
       playedAt: iso(this.props.playedAt),
       failedAt: iso(this.props.failedAt),
       error: this.props.error,
+      editedAt: iso(this.props.editedAt),
+      deletedAt: iso(this.props.deletedAt),
+      deletedScope: this.props.deletedScope,
+      reactions: this.props.reactions.map(
+        ({ reactedAt, ...reaction }): MessageReactionDTO => ({
+          ...reaction,
+          reactedAt: reactedAt.toISOString(),
+        }),
+      ),
+      media: this.props.media,
     };
   }
 }

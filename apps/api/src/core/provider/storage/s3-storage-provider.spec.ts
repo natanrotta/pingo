@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Readable } from "node:stream";
 
 const { mockSend, mockGetSignedUrl } = vi.hoisted(() => ({
   mockSend: vi.fn(),
@@ -21,6 +22,22 @@ vi.mock("@aws-sdk/client-s3", () => ({
   })),
   HeadBucketCommand: vi.fn((input: any) => ({
     __type: "HeadBucketCommand",
+    ...input,
+  })),
+  CopyObjectCommand: vi.fn((input: any) => ({
+    __type: "CopyObjectCommand",
+    ...input,
+  })),
+  HeadObjectCommand: vi.fn((input: any) => ({
+    __type: "HeadObjectCommand",
+    ...input,
+  })),
+  ListObjectsV2Command: vi.fn((input: any) => ({
+    __type: "ListObjectsV2Command",
+    ...input,
+  })),
+  DeleteObjectsCommand: vi.fn((input: any) => ({
+    __type: "DeleteObjectsCommand",
     ...input,
   })),
 }));
@@ -96,6 +113,57 @@ describe("S3StorageProvider", () => {
     });
   });
 
+  describe("uploadStream", () => {
+    it("sends the stream with its length, without buffering it", async () => {
+      mockSend.mockResolvedValueOnce({});
+      const body = Readable.from([Buffer.from("abc")]);
+
+      await sut.uploadStream(body, "uploads/a/b", "image/png", 3);
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __type: "PutObjectCommand",
+          Bucket: "test-bucket",
+          Key: "uploads/a/b",
+          Body: body,
+          ContentType: "image/png",
+          ContentLength: 3,
+        }),
+      );
+    });
+
+    it("throws InternalError on S3 failure", async () => {
+      mockSend.mockRejectedValueOnce(new Error("S3 down"));
+
+      await expect(
+        sut.uploadStream(Readable.from([]), "k", "image/png", 1),
+      ).rejects.toThrow(InternalError);
+    });
+  });
+
+  describe("copy", () => {
+    it("copies inside the bucket, with the source key encoded", async () => {
+      mockSend.mockResolvedValueOnce({});
+
+      await sut.copy("uploads/acc/a b+c", "media/acc/dev/m1");
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __type: "CopyObjectCommand",
+          Bucket: "test-bucket",
+          CopySource: "test-bucket/uploads/acc/a%20b%2Bc",
+          Key: "media/acc/dev/m1",
+        }),
+      );
+    });
+
+    it("throws InternalError on S3 failure", async () => {
+      mockSend.mockRejectedValueOnce(new Error("S3 down"));
+
+      await expect(sut.copy("a", "b")).rejects.toThrow(InternalError);
+    });
+  });
+
   describe("delete", () => {
     it("should send DeleteObjectCommand", async () => {
       mockSend.mockResolvedValue({});
@@ -117,6 +185,85 @@ describe("S3StorageProvider", () => {
     });
   });
 
+  describe("stat", () => {
+    it("says the type, the size and the date of a file", async () => {
+      const modifiedAt = new Date("2026-12-01T10:00:00Z");
+      mockSend.mockResolvedValueOnce({
+        ContentType: "image/png",
+        ContentLength: 42,
+        LastModified: modifiedAt,
+      });
+
+      await expect(sut.stat("uploads/acc/u1")).resolves.toEqual({
+        mimeType: "image/png",
+        sizeBytes: 42,
+        modifiedAt,
+      });
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __type: "HeadObjectCommand",
+          Bucket: "test-bucket",
+          Key: "uploads/acc/u1",
+        }),
+      );
+    });
+
+    it("answers null for a file that is not there", async () => {
+      mockSend.mockRejectedValueOnce({ $metadata: { httpStatusCode: 404 } });
+
+      await expect(sut.stat("uploads/acc/none")).resolves.toBeNull();
+    });
+
+    it("throws InternalError on any other failure", async () => {
+      mockSend.mockRejectedValueOnce(new Error("S3 down"));
+
+      await expect(sut.stat("k")).rejects.toThrow(InternalError);
+    });
+  });
+
+  describe("deletePrefix", () => {
+    it("deletes every page of a folder", async () => {
+      mockSend
+        .mockResolvedValueOnce({ Contents: [{ Key: "media/a/d/1" }] })
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ Contents: [{ Key: "media/a/d/2" }] })
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ Contents: [] });
+
+      await expect(sut.deletePrefix("media/a/d/")).resolves.toBe(2);
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __type: "ListObjectsV2Command",
+          Prefix: "media/a/d/",
+        }),
+      );
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __type: "DeleteObjectsCommand",
+          Delete: { Objects: [{ Key: "media/a/d/1" }], Quiet: true },
+        }),
+      );
+    });
+
+    it("refuses what is not a folder", async () => {
+      await expect(sut.deletePrefix("media/a/d")).rejects.toThrow(
+        InternalError,
+      );
+      await expect(sut.deletePrefix("/")).rejects.toThrow(InternalError);
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("stops when a file cannot be deleted", async () => {
+      mockSend
+        .mockResolvedValueOnce({ Contents: [{ Key: "media/a/d/1" }] })
+        .mockResolvedValueOnce({ Errors: [{ Key: "media/a/d/1" }] });
+
+      await expect(sut.deletePrefix("media/a/d/")).rejects.toThrow(
+        InternalError,
+      );
+    });
+  });
+
   describe("getSignedUrl", () => {
     it("should call the presigner and return signed URL", async () => {
       mockGetSignedUrl.mockResolvedValue("https://signed-url.com/file");
@@ -132,6 +279,30 @@ describe("S3StorageProvider", () => {
         }),
         { expiresIn: 3600 },
       );
+    });
+
+    it("makes a download of an untrusted type, with its name", async () => {
+      mockGetSignedUrl.mockResolvedValue("https://signed-url.com/file");
+
+      await sut.getSignedUrl("key", 300, {
+        disposition: "attachment",
+        fileName: "orçamento 1.pdf",
+        contentType: "application/octet-stream",
+      });
+
+      expect(mockGetSignedUrl).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          ResponseContentDisposition:
+            "attachment; filename*=UTF-8''or%C3%A7amento%201.pdf",
+          ResponseContentType: "application/octet-stream",
+        }),
+        { expiresIn: 300 },
+      );
+    });
+
+    it("knows when it has a bucket and credentials", () => {
+      expect(sut.isConfigured()).toBe(true);
     });
 
     it("should accept custom expiry", async () => {

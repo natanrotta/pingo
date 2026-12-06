@@ -1,16 +1,19 @@
 import { z } from "zod";
-import { coreSchema } from "./core.schema";
+import { coreSchema, refineCore } from "./core.schema";
 import { databaseSchema } from "./database.schema";
 import { redisSchema } from "./redis.schema";
-import { queueSchema } from "./queue.schema";
 import { authSchema } from "./auth.schema";
-import { mailSchema, refineMail } from "./mail.schema";
+import { mailSchema } from "./mail.schema";
 import { storageSchema } from "./storage.schema";
 import { observabilitySchema } from "./observability.schema";
 import { rateLimitSchema } from "./rate-limit.schema";
 import { whatsAppSchema, refineWhatsApp } from "./whatsapp.schema";
 import { officialSchema, refineOfficial } from "./official.schema";
 import { cacheSchema } from "./cache.schema";
+import {
+  emailMarketingSchema,
+  refineEmailMarketing,
+} from "./email-marketing.schema";
 
 /**
  * The env contract, one schema per concern, merged FLAT on purpose: `env.X`
@@ -23,7 +26,6 @@ export const envObjectSchema = z.object({
   ...coreSchema.shape,
   ...databaseSchema.shape,
   ...redisSchema.shape,
-  ...queueSchema.shape,
   ...authSchema.shape,
   ...mailSchema.shape,
   ...storageSchema.shape,
@@ -32,12 +34,14 @@ export const envObjectSchema = z.object({
   ...whatsAppSchema.shape,
   ...officialSchema.shape,
   ...cacheSchema.shape,
+  ...emailMarketingSchema.shape,
 });
 
 export const envSchema = envObjectSchema
+  .superRefine(refineCore)
   .superRefine(refineWhatsApp)
   .superRefine(refineOfficial)
-  .superRefine(refineMail)
+  .superRefine(refineEmailMarketing)
   // Fail closed: a deployed API must not even boot with the passwordless login
   // on. `test` is allowed because the unit tests load `.env.example`; the routes
   // themselves still need `local`.

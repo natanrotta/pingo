@@ -1,25 +1,22 @@
 import { ResendDeliveryUseCase } from "./resend-delivery.use-case";
-import { WEBHOOK_DELIVERY_QUEUE } from "@modules/webhooks/domain/value-object/webhook-queues";
 import { mockWebhookDeliveriesRepository } from "@modules/webhooks/test/mock-webhook-deliveries.repository";
-import { mockQueueProvider } from "@test/mocks";
 import { ErrorCodes } from "@shared/error/error-codes";
 
 describe("ResendDeliveryUseCase", () => {
   const deliveries = mockWebhookDeliveriesRepository();
-  const queues = mockQueueProvider();
-  const sut = new ResendDeliveryUseCase(deliveries, queues);
+  const queue = { relay: vi.fn(), deliver: vi.fn() };
+  const sut = new ResendDeliveryUseCase(deliveries, queue);
 
   beforeEach(() => vi.clearAllMocks());
 
-  it("queues it again, scoped to the account and the device, and wakes its URL", async () => {
-    const target = { deviceId: "d", hook: "onReceive" } as const;
-    deliveries.resend.mockResolvedValue(target);
-    await sut.execute("a", "d", "w");
+  it("makes it pending again, scoped to the account and the device, and asks its URL's job", async () => {
+    deliveries.resend.mockResolvedValue({ deviceId: "d", hook: "onReceive" });
+    await expect(sut.execute("a", "d", "w")).resolves.toBeUndefined();
     expect(deliveries.resend).toHaveBeenCalledWith("a", "d", "w");
-    expect(queues.announce).toHaveBeenCalledWith(
-      WEBHOOK_DELIVERY_QUEUE,
-      target,
-    );
+    expect(queue.deliver).toHaveBeenCalledWith({
+      deviceId: "d",
+      hook: "onReceive",
+    });
   });
 
   it("reports one that is not there, not dead or not yours", async () => {
@@ -27,6 +24,6 @@ describe("ResendDeliveryUseCase", () => {
     await expect(sut.execute("a", "d", "w")).rejects.toMatchObject({
       code: ErrorCodes.WEBHOOK_DELIVERY_NOT_FOUND,
     });
-    expect(queues.announce).not.toHaveBeenCalled();
+    expect(queue.deliver).not.toHaveBeenCalled();
   });
 });

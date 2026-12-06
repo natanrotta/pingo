@@ -4,10 +4,7 @@ import {
   type MessageTemplateProps,
 } from "@modules/whatsapp-official/domain/entity/message-template.entity";
 import type { OfficialCredentials } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
-import type {
-  ClaimedMessage,
-  OfficialMessage,
-} from "@modules/whatsapp-official/domain/repository/official-outbox-repository.interface";
+import type { OfficialMessage } from "@modules/whatsapp-official/domain/repository/official-sends-repository.interface";
 
 const FIXED = new Date("2025-01-01");
 let sequence = 0;
@@ -38,31 +35,13 @@ export const makeOfficialMessage = (
   ...overrides,
 });
 
-/** Claimed for the first time, with the window open for a day from `now`. */
-export const makeClaimed = (
-  overrides: Partial<ClaimedMessage> = {},
-  now = new Date(),
-): ClaimedMessage => {
-  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  return {
-    id: `official-message-${++sequence}`,
-    accountId: "account-1",
-    deviceId: "device-1",
-    chatId: "chat-1",
-    outgoing: { type: "text", text: { body: "oi", preview_url: true } },
-    attempts: 1,
-    expiresAt: tomorrow,
-    windowClosesAt: tomorrow,
-    to: { phone: "5511988887777", bsuid: "BR.1" },
-    ...overrides,
-  };
-};
-
 export const makeTemplate = (
   overrides: Partial<MessageTemplateProps> = {},
 ): MessageTemplate =>
   new MessageTemplate({
     id: `template-${++sequence}`,
+    officialAccountId: "official-account-1",
+    metaTemplateId: `meta-template-${sequence}`,
     name: "order_update",
     language: "pt_BR",
     category: "UTILITY",
@@ -78,10 +57,10 @@ export const makeTemplate = (
 export const makeSync = (
   overrides: Partial<TemplateSyncDTO> = {},
 ): TemplateSyncDTO => ({
-  status: "RUNNING",
+  status: "DONE",
   savedTemplates: 0,
   errorReason: null,
   startedAt: FIXED.toISOString(),
-  finishedAt: null,
+  finishedAt: FIXED.toISOString(),
   ...overrides,
 });

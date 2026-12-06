@@ -6,6 +6,8 @@ const VALID_ENV = {
   DATABASE_URL: "postgresql://localhost:5432/test",
   JWT_SECRET: "0123456789abcdef0123456789abcdef",
   MESSAGE_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+  // Defaults to localhost locally; outside local/test it must be public https.
+  API_PUBLIC_URL: "https://api.pingo.example",
 };
 
 describe("envSchema", () => {
@@ -21,7 +23,6 @@ describe("envSchema", () => {
       RATE_LIMIT_API_MAX: 120,
       CACHE_API_TOKEN_TTL_SECONDS: 60,
       WHATSAPP_ENABLED: false,
-      MESSAGE_RETENTION_DAYS: 7,
       FIRST_CONTACTS_PER_DAY: 5,
     });
   });
@@ -89,11 +90,14 @@ describe("envSchema", () => {
     ).toBe(false);
   });
 
-  it.each(Object.keys(VALID_ENV))("requires %s", (name) => {
-    expect(
-      envSchema.safeParse({ ...VALID_ENV, [name]: undefined }).success,
-    ).toBe(false);
-  });
+  it.each(Object.keys(VALID_ENV).filter((name) => name !== "API_PUBLIC_URL"))(
+    "requires %s",
+    (name) => {
+      expect(
+        envSchema.safeParse({ ...VALID_ENV, [name]: undefined }).success,
+      ).toBe(false);
+    },
+  );
 
   it("requires a JWT_SECRET of at least 32 characters", () => {
     expect(
@@ -167,40 +171,42 @@ describe("envSchema", () => {
     },
   );
 
-  it("never keeps messages for less than 3 days, and allows reply-only numbers", () => {
-    expect(
-      envSchema.safeParse({ ...VALID_ENV, MESSAGE_RETENTION_DAYS: "2" })
-        .success,
-    ).toBe(false);
+  it("allows reply-only numbers", () => {
     expect(
       envSchema.parse({ ...VALID_ENV, FIRST_CONTACTS_PER_DAY: "0" })
         .FIRST_CONTACTS_PER_DAY,
     ).toBe(0);
   });
 
-  it("accepts alerts in production only if they can be sent", () => {
-    const issues = (extra: Record<string, string>) =>
-      (
-        envSchema.safeParse({
+  it.each([
+    ["unset (the localhost default)", undefined],
+    ["http", "http://api.pingo.example"],
+    ["localhost over https", "https://localhost:4444"],
+    ["the template value", "https://api.<your-domain>"],
+  ])(
+    "refuses to boot outside local/test with API_PUBLIC_URL %s",
+    (_case, API_PUBLIC_URL) => {
+      for (const NODE_ENV of ["development", "staging", "production"]) {
+        const result = envSchema.safeParse({
           ...VALID_ENV,
-          NODE_ENV: "production",
-          ...extra,
-        }).error?.issues ?? []
-      ).map(({ path }) => path[0]);
-    const ALERT_EMAIL_TO = "operator@example.com";
+          NODE_ENV,
+          API_PUBLIC_URL,
+        });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((i) => i.path)).toContainEqual([
+          "API_PUBLIC_URL",
+        ]);
+      }
+    },
+  );
 
-    const sender = { RESEND_API_KEY: "re_x", MAIL_FROM: "Pingo <a@b.co>" };
-
-    expect(issues({ ALERT_EMAIL_TO })).toEqual(
-      expect.arrayContaining(["RESEND_API_KEY", "MAIL_FROM"]),
-    );
-    expect(issues({ ALERT_EMAIL_TO, ...sender })).not.toContain(
-      "RESEND_API_KEY",
-    );
-    expect(issues({ ALERT_EMAIL_TO, ...sender })).not.toContain("MAIL_FROM");
-    expect(issues({ ALERT_EMAIL_TO: "" })).not.toContain("RESEND_API_KEY");
-    expect(issues({ ALERT_EMAIL_TO: "not an address" })).toContain(
-      "ALERT_EMAIL_TO",
-    );
+  it("takes the localhost default locally and a public https URL anywhere", () => {
+    expect(
+      envSchema.safeParse({ ...VALID_ENV, API_PUBLIC_URL: undefined }).data
+        ?.API_PUBLIC_URL,
+    ).toBe("http://localhost:4444");
+    expect(
+      envSchema.safeParse({ ...VALID_ENV, NODE_ENV: "production" }).success,
+    ).toBe(true);
   });
 });

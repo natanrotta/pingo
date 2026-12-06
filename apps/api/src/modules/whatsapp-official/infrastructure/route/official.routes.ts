@@ -1,21 +1,26 @@
 import { Router } from "express";
-import { z } from "zod";
 import {
   asyncHandler,
   authMiddleware,
   validateRequest,
 } from "@core/http/middlewares";
 import {
-  RegisterOfficialDeviceDTOSchema,
+  ListSignupNumbersDTOSchema,
+  OfficialSignupDTOSchema,
   UpdateOfficialCredentialsDTOSchema,
 } from "@modules/whatsapp-official/application/dto/official-device.dto";
 import {
   MarkOfficialChatReadDTOSchema,
   SendOfficialMessageDTOSchema,
 } from "@modules/whatsapp-official/application/dto/official-message.dto";
+import {
+  ListAccountTemplatesQuerySchema,
+  SyncAccountTemplatesDTOSchema,
+} from "@modules/whatsapp-official/application/dto/template.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
-import { credentialsRateLimit } from "../middleware/credentials-rate-limit.middleware";
+import { credentialsRateLimit } from "@core/http/middlewares/meta-credentials-rate-limit.middleware";
 import { OfficialController } from "../controller/official.controller";
+import { templateSyncRateLimit } from "../middleware/template-sync-rate-limit.middleware";
 
 const officialRoutes = Router();
 const controller = new OfficialController();
@@ -27,11 +32,20 @@ officialRoutes.get(
   asyncHandler(controller.getSetup.bind(controller)),
 );
 
+// The login with Facebook (embedded signup): the numbers it reaches, then one
+// of them as a device.
 officialRoutes.post(
-  "/devices",
+  "/signup/numbers",
   credentialsRateLimit,
-  validateRequest({ body: RegisterOfficialDeviceDTOSchema }),
-  asyncHandler(controller.register.bind(controller)),
+  validateRequest({ body: ListSignupNumbersDTOSchema }),
+  asyncHandler(controller.listSignupNumbers.bind(controller)),
+);
+
+officialRoutes.post(
+  "/signup",
+  credentialsRateLimit,
+  validateRequest({ body: OfficialSignupDTOSchema }),
+  asyncHandler(controller.signup.bind(controller)),
 );
 
 officialRoutes.patch(
@@ -42,6 +56,14 @@ officialRoutes.patch(
     body: UpdateOfficialCredentialsDTOSchema,
   }),
   asyncHandler(controller.updateCredentials.bind(controller)),
+);
+
+// Asks Meta now how the number is: nothing checks it by the clock.
+officialRoutes.post(
+  "/devices/:id/health-check",
+  credentialsRateLimit,
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.checkHealth.bind(controller)),
 );
 
 officialRoutes.delete(
@@ -57,12 +79,6 @@ officialRoutes.post(
     body: SendOfficialMessageDTOSchema,
   }),
   asyncHandler(controller.send.bind(controller)),
-);
-
-officialRoutes.get(
-  "/messages/:id",
-  validateRequest({ params: UuidParamSchema }),
-  asyncHandler(controller.getMessage.bind(controller)),
 );
 
 officialRoutes.post(
@@ -81,23 +97,22 @@ officialRoutes.post(
 );
 
 officialRoutes.get(
-  "/devices/:id/media/:messageId",
-  validateRequest({
-    params: UuidParamSchema.extend({ messageId: z.string().uuid() }),
-  }),
-  asyncHandler(controller.downloadMedia.bind(controller)),
-);
-
-officialRoutes.get(
   "/devices/:id/templates",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(controller.listTemplates.bind(controller)),
 );
 
+officialRoutes.get(
+  "/templates",
+  validateRequest({ query: ListAccountTemplatesQuerySchema }),
+  asyncHandler(controller.listAccountTemplates.bind(controller)),
+);
+
 officialRoutes.post(
-  "/devices/:id/templates/sync",
-  validateRequest({ params: UuidParamSchema }),
-  asyncHandler(controller.syncTemplates.bind(controller)),
+  "/templates/sync",
+  validateRequest({ body: SyncAccountTemplatesDTOSchema }),
+  templateSyncRateLimit,
+  asyncHandler(controller.syncAccountTemplates.bind(controller)),
 );
 
 export { officialRoutes };

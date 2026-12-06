@@ -1,0 +1,94 @@
+import { PgBossJobQueue } from "@core/provider/queue";
+import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
+import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
+import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
+import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
+import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
+import { startBackgroundJobs } from "./background-jobs";
+
+const calls = vi.hoisted(() => [] as string[]);
+const queue = vi.hoisted(() => ({
+  stop: vi.fn(async () => {
+    calls.push("queue.stop");
+  }),
+}));
+const tracker = vi.hoisted(() => ({
+  stopAll: vi.fn(() => {
+    calls.push("tracker.stopAll");
+  }),
+}));
+const stopDaily = vi.hoisted(() =>
+  vi.fn(async () => {
+    calls.push("daily.stop");
+  }),
+);
+const unsubscribe = vi.hoisted(() => ({
+  webhooks: vi.fn(() => calls.push("webhooks.unsubscribe")),
+  media: vi.fn(() => calls.push("media.unsubscribe")),
+}));
+const Queue = vi.hoisted(() => class {});
+vi.mock("tsyringe", async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  container: {
+    resolve: (token: unknown) => (token === Queue ? queue : tracker),
+  },
+}));
+vi.mock("@core/provider/queue", () => ({ PgBossJobQueue: Queue }));
+vi.mock("./daily", () => ({ startDaily: vi.fn(() => stopDaily) }));
+vi.mock("@core/http/logger", () => ({ logger: { error: vi.fn() } }));
+vi.mock("@modules/email-marketing/infrastructure/job/email-sends.job", () => ({
+  startEmailSendJobs: vi.fn(async () => undefined),
+}));
+vi.mock("@modules/webhooks/infrastructure/job/webhook.job", () => ({
+  startWebhookJobs: vi.fn(async () => unsubscribe.webhooks),
+}));
+vi.mock("@modules/conversations/infrastructure/job/media.job", () => ({
+  startMediaJobs: vi.fn(async () => unsubscribe.media),
+}));
+vi.mock("@modules/devices/infrastructure/job/device-profile.job", () => ({
+  startDeviceProfileJobs: vi.fn(async () => undefined),
+}));
+vi.mock("@modules/replies/infrastructure/job/replies.job", () => ({
+  startReplyJobs: vi.fn(async () => undefined),
+}));
+
+describe("startBackgroundJobs", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it("starts the jobs of every module on the one queue", async () => {
+    await startBackgroundJobs()();
+    for (const start of [
+      startEmailSendJobs,
+      startWebhookJobs,
+      startMediaJobs,
+      startDeviceProfileJobs,
+      startReplyJobs,
+    ]) {
+      expect(start).toHaveBeenCalledExactlyOnceWith(
+        queue,
+        ...(start === startReplyJobs
+          ? []
+          : [expect.anything()]),
+      );
+    }
+    expect(PgBossJobQueue).toBeDefined();
+  });
+
+  it("stops the sync now imports, the listeners, the daily tasks, then the queue", async () => {
+    await startBackgroundJobs()();
+    expect(calls).toEqual([
+      "tracker.stopAll",
+      "webhooks.unsubscribe",
+      "media.unsubscribe",
+      "daily.stop",
+      "queue.stop",
+    ]);
+    expect(tracker.stopAll).toHaveBeenCalledExactlyOnceWith(
+      "HISTORY_SYNC_UNAVAILABLE",
+      expect.any(Date),
+    );
+  });
+});

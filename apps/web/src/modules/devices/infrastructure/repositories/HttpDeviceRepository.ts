@@ -5,17 +5,26 @@ import type {
   CreateDeviceInput,
   CreatedDevice,
   DeviceRef,
+  InstagramDevice,
+  InstagramSetup,
+  InstagramSignupInput,
   OfficialDevice,
   OfficialSetup,
-  RegisterOfficialDeviceInput,
+  MetaLoginProof,
+  OfficialSignupInput,
+  SignupInstagramAccounts,
+  SignupNumbers,
+  RenameDeviceInput,
   UpdateDeviceWebhooksInput,
   DeviceQr,
   DeviceGroup,
   DeviceConnectionResult,
-  ConnectionLogEntry,
   PairingCode,
-  UpdateDeviceSettingsInput,
   WebhookDelivery,
+  WebhookTestResult,
+  DeviceWebhookHook,
+  TestWebhookInput,
+  HistorySync,
 } from "@/modules/devices/domain/entities/Device";
 
 // The httpClient response interceptor unwraps `{ ok, data }` → each call
@@ -33,6 +42,12 @@ export class HttpDeviceRepository implements DeviceRepository {
     return httpClient.post<CreateDeviceInput, CreatedDevice>("/devices", input);
   }
 
+  rename(id: string, name: string): Promise<Device> {
+    return httpClient.patch<RenameDeviceInput, Device>(`/devices/${id}`, {
+      name,
+    });
+  }
+
   updateWebhooks(
     id: string,
     input: UpdateDeviceWebhooksInput,
@@ -43,14 +58,14 @@ export class HttpDeviceRepository implements DeviceRepository {
     );
   }
 
-  updateSettings(
-    id: string,
-    input: UpdateDeviceSettingsInput,
-  ): Promise<Device> {
-    return httpClient.patch<UpdateDeviceSettingsInput, Device>(
-      `/devices/${id}/settings`,
-      input,
-    );
+  refreshProfile(id: string): Promise<Device> {
+    return httpClient.post<never, Device>(`/devices/${id}/profile-refresh`);
+  }
+
+  uploadAvatar(id: string, file: File): Promise<Device> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return httpClient.post<never, Device>(`/devices/${id}/avatar`, formData);
   }
 
   connect(id: string): Promise<DeviceConnectionResult> {
@@ -78,16 +93,6 @@ export class HttpDeviceRepository implements DeviceRepository {
     );
   }
 
-  listConnectionLog(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<ConnectionLogEntry[]> {
-    return httpClient.get<never, ConnectionLogEntry[]>(
-      `/devices/${id}/connection-log`,
-      { signal },
-    );
-  }
-
   listWebhookDeliveries(
     id: string,
     signal?: AbortSignal,
@@ -104,6 +109,13 @@ export class HttpDeviceRepository implements DeviceRepository {
     );
   }
 
+  testWebhook(id: string, hook: DeviceWebhookHook): Promise<WebhookTestResult> {
+    return httpClient.post<TestWebhookInput, WebhookTestResult>(
+      `/devices/${id}/webhooks/test`,
+      { hook },
+    );
+  }
+
   getQr(id: string, signal?: AbortSignal): Promise<DeviceQr> {
     return httpClient.get<never, DeviceQr>(`/devices/${id}/qr`, { signal });
   }
@@ -115,10 +127,26 @@ export class HttpDeviceRepository implements DeviceRepository {
   }
 
   delete({ id, type }: DeviceRef): Promise<void> {
-    return httpClient.delete<never, void>(
-      type === "WHATSAPP_OFFICIAL"
-        ? `/official/devices/${id}`
-        : `/devices/${id}`,
+    return httpClient.delete<never, void>(DELETE_ROUTES[type](id));
+  }
+
+  startHistorySync(id: string): Promise<HistorySync> {
+    return httpClient.post<never, HistorySync>(`/devices/${id}/history-sync`);
+  }
+
+  listHistorySyncs(
+    filter: { active: boolean },
+    signal?: AbortSignal,
+  ): Promise<HistorySync[]> {
+    return httpClient.get<never, HistorySync[]>("/history-syncs", {
+      params: filter.active ? { active: "true" } : {},
+      signal,
+    });
+  }
+
+  cancelHistorySync(syncId: string): Promise<HistorySync> {
+    return httpClient.post<never, HistorySync>(
+      `/history-syncs/${syncId}/cancel`,
     );
   }
 
@@ -126,20 +154,89 @@ export class HttpDeviceRepository implements DeviceRepository {
     return httpClient.get<never, OfficialSetup>("/official/setup", { signal });
   }
 
-  registerOfficial(input: RegisterOfficialDeviceInput): Promise<CreatedDevice> {
-    return httpClient.post<RegisterOfficialDeviceInput, CreatedDevice>(
-      "/official/devices",
+  listSignupNumbers(proof: MetaLoginProof): Promise<SignupNumbers> {
+    return httpClient.post<MetaLoginProof, SignupNumbers>(
+      "/official/signup/numbers",
+      proof,
+      { timeout: 60_000 },
+    );
+  }
+
+  signupOfficial(input: OfficialSignupInput): Promise<CreatedDevice> {
+    return httpClient.post<OfficialSignupInput, CreatedDevice>(
+      "/official/signup",
       input,
-      // The API asks Meta several things first, and only this answer has the
-      // secret.
+      // Exchanges the login and asks Meta several things; only this answer
+      // has the secret.
       { timeout: 120_000 },
     );
   }
 
-  updateOfficialToken(id: string, token: string): Promise<OfficialDevice> {
-    return httpClient.patch<{ token: string }, OfficialDevice>(
+  updateOfficialToken(
+    id: string,
+    proof: MetaLoginProof,
+  ): Promise<OfficialDevice> {
+    return httpClient.patch<MetaLoginProof, OfficialDevice>(
       `/official/devices/${id}/credentials`,
-      { token },
+      proof,
+      RELOGIN_WAIT,
+    );
+  }
+
+  checkOfficialHealth(id: string): Promise<OfficialDevice> {
+    return httpClient.post<never, OfficialDevice>(
+      `/official/devices/${id}/health-check`,
+      undefined,
+      // Meta is asked several things, each with its own wait.
+      { timeout: 60_000 },
+    );
+  }
+
+  checkInstagramHealth(id: string): Promise<InstagramDevice> {
+    return httpClient.post<never, InstagramDevice>(
+      `/instagram/devices/${id}/health-check`,
+      undefined,
+      { timeout: 60_000 },
+    );
+  }
+
+  getInstagramSetup(signal?: AbortSignal): Promise<InstagramSetup> {
+    return httpClient.get<never, InstagramSetup>("/instagram/setup", {
+      signal,
+    });
+  }
+
+  listSignupInstagramAccounts(code: string): Promise<SignupInstagramAccounts> {
+    return httpClient.post<{ code: string }, SignupInstagramAccounts>(
+      "/instagram/signup/accounts",
+      { code },
+      { timeout: 60_000 },
+    );
+  }
+
+  signupInstagram(input: InstagramSignupInput): Promise<CreatedDevice> {
+    return httpClient.post<InstagramSignupInput, CreatedDevice>(
+      "/instagram/signup",
+      input,
+      { timeout: 120_000 },
+    );
+  }
+
+  updateInstagramToken(id: string, code: string): Promise<InstagramDevice> {
+    return httpClient.patch<{ code: string }, InstagramDevice>(
+      `/instagram/devices/${id}/credentials`,
+      { code },
+      RELOGIN_WAIT,
     );
   }
 }
+
+/** The login is exchanged first, and then Meta is asked several things. */
+const RELOGIN_WAIT = { timeout: 60_000 };
+
+/** Each type is deleted by its own module of the API. */
+const DELETE_ROUTES: Record<DeviceRef["type"], (id: string) => string> = {
+  WHATSAPP: (id) => `/devices/${id}`,
+  WHATSAPP_OFFICIAL: (id) => `/official/devices/${id}`,
+  INSTAGRAM: (id) => `/instagram/devices/${id}`,
+};

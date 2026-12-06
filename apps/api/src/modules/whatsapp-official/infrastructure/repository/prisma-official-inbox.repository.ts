@@ -1,30 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
-import { metaErrorRule } from "@pingo/shared-types";
-import type { MessageErrorDTO } from "@pingo/shared-types";
+import { toMessageError } from "@modules/conversations/domain/value-object/message-error";
 import { appendDeviceEvent } from "@core/database/append-device-event";
-import { deleteInBatches } from "@core/database/delete-in-batches";
+import { recordChatActivity } from "@core/database/chat-activity";
+import {
+  isDeletedChatRefusal,
+  isInboundDropped,
+  logRefusedDrop,
+} from "@core/database/chat-contact";
+import { findChatPerson } from "@core/database/chat-person";
+import { carrierStatus, NOT_A_CARRIER } from "@core/database/reaction-carrier";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
-import { recordDeadLetter } from "@core/database/record-dead-letter";
-import type {
-  message_status as Status,
-  Prisma,
-} from "@generated/prisma/client";
+import { saveMessageReaction } from "@core/database/save-message-reaction";
+import type { Prisma } from "@generated/prisma/client";
+import {
+  canMoveStatus,
+  STATUS_RANK,
+} from "@modules/conversations/domain/value-object/status-order";
 import type { OfficialTarget } from "@modules/whatsapp-official/domain/repository/official-accounts-repository.interface";
 import type {
   IdentityChange,
   InboundMessage,
+  InboundReaction,
   IOfficialInboxRepository,
   StatusUpdate,
-  StoredMetaError,
 } from "@modules/whatsapp-official/domain/repository/official-inbox-repository.interface";
-import type { WebhookEventWork } from "@modules/whatsapp-official/domain/value-object/official-queues";
 import { parseJson } from "@shared/util/parse-json";
-import type {
-  QueueFailure,
-  WorkState,
-} from "@shared/provider/queue-provider.interface";
 import {
   closeWindow,
   lockChatOf,
@@ -33,176 +36,32 @@ import {
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** How far each state is. The two that are missing never change by themselves. */
-const RANK: Record<Status, number> = {
-  HELD: 0,
-  PENDING: 0,
-  SENDING: 1,
-  UNCERTAIN: 1,
-  SERVER_ACK: 2,
-  DELIVERY_ACK: 3,
-  READ: 4,
-  PLAYED: 5,
-  FAILED: 0,
-};
-
-/** A message that was delivered did not fail, whatever comes later. And one that
- *  failed only leaves that state when somebody got it. */
-function canMove(from: Status, to: Status): boolean {
-  if (to === "FAILED")
-    return from !== "FAILED" && RANK[from] < RANK.DELIVERY_ACK;
-  if (from === "FAILED") return RANK[to] >= RANK.DELIVERY_ACK;
-  return RANK[to] > RANK[from];
+/** Something of the person arrived: the chat moves up and, unless it was a
+ *  notice, the 24 h window opens. Meta's time, so a late delivery never gives
+ *  more than 24 h. GREATEST ignores the nulls, and makes the order irrelevant. */
+async function touchChat(
+  tx: Prisma.TransactionClient,
+  chatId: string,
+  occurredAt: Date,
+  opensWindow: boolean,
+): Promise<void> {
+  const closesAt = opensWindow
+    ? new Date(occurredAt.getTime() + WINDOW_MS)
+    : null;
+  const inboundAt = opensWindow ? occurredAt : null;
+  await tx.$executeRaw`
+    UPDATE chat SET
+      last_message_at = GREATEST(last_message_at, ${occurredAt}::timestamp),
+      last_inbound_at = GREATEST(last_inbound_at, ${inboundAt}::timestamp),
+      close_window_at = GREATEST(close_window_at, ${closesAt}::timestamp)
+    WHERE id = ${chatId}`;
 }
 
 /** The error for who is told about it. */
-export const toErrorDTO = (error: StoredMetaError): MessageErrorDTO => ({
-  ...error,
-  action:
-    error.reason === "expired" || error.reason === "unreadable"
-      ? null
-      : (metaErrorRule(error.reason).action ?? null),
-});
+export const toErrorDTO = toMessageError;
 
 @injectable()
 export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
-  async saveEvent(bodyHash: string, payload: string): Promise<string | null> {
-    const id = randomUUID();
-    try {
-      const { count } = await prisma.whatsapp_official_webhook_event.createMany(
-        {
-          data: [
-            {
-              id,
-              body_sha256: bodyHash,
-              payload,
-            },
-          ],
-          skipDuplicates: true,
-        },
-      );
-      return count > 0 ? id : null;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async findPendingEvent(
-    eventId: string,
-  ): Promise<{ payload: string; receivedAt: Date } | null> {
-    try {
-      const row = await prisma.whatsapp_official_webhook_event.findFirst({
-        where: { id: eventId, status: "PENDING" },
-      });
-      return (
-        row && {
-          payload: row.payload,
-          receivedAt: row.received_at,
-        }
-      );
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async completeEvent(eventId: string, now: Date): Promise<void> {
-    try {
-      await prisma.whatsapp_official_webhook_event.updateMany({
-        where: { id: eventId, status: "PENDING" },
-        data: { status: "DONE", processed_at: now },
-      });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async claimPendingEvents(
-    before: Date,
-    now: Date,
-    limit: number,
-  ): Promise<{ eventId: string; receivedAt: Date }[]> {
-    try {
-      const rows = await prisma.$queryRaw<{ id: string; received_at: Date }[]>`
-        UPDATE whatsapp_official_webhook_event SET announced_at = ${now}
-        WHERE id IN (
-          SELECT id FROM whatsapp_official_webhook_event
-          WHERE status = 'PENDING' AND announced_at < ${before}
-          ORDER BY announced_at
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)
-        RETURNING id, received_at`;
-      return rows.map((row) => ({
-        eventId: row.id,
-        receivedAt: row.received_at,
-      }));
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async failEvent(failure: QueueFailure<WebhookEventWork>): Promise<void> {
-    try {
-      await prisma.$transaction(async (tx) => {
-        const isNew = await recordDeadLetter(tx, failure);
-        if (!isNew || !failure.work) return;
-        await tx.whatsapp_official_webhook_event.updateMany({
-          where: { id: failure.work.eventId, status: "PENDING" },
-          data: { status: "FAILED" },
-        });
-      });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async reopenEvent(eventId: string, now: Date): Promise<boolean> {
-    try {
-      const { count } = await prisma.whatsapp_official_webhook_event.updateMany(
-        {
-          where: { id: eventId, status: { in: ["PENDING", "FAILED"] } },
-          // Counted again from now, or it could be stuck at once.
-          data: { status: "PENDING", announced_at: now, received_at: now },
-        },
-      );
-      return count > 0;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async eventState(eventId: string): Promise<WorkState> {
-    try {
-      const row = await prisma.whatsapp_official_webhook_event.findUnique({
-        where: { id: eventId },
-        select: { status: true },
-      });
-      if (!row) return "gone";
-      return ({ PENDING: "pending", DONE: "done", FAILED: "failed" } as const)[
-        row.status
-      ];
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async purgeEvents(before: Date, failedBefore: Date): Promise<number> {
-    try {
-      return await deleteInBatches((limit) =>
-        prisma.whatsapp_official_webhook_event.deleteMany({
-          where: {
-            OR: [
-              { status: "DONE", received_at: { lt: before } },
-              { status: "FAILED", received_at: { lt: failedBefore } },
-            ],
-          },
-          limit,
-        }),
-      );
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
   async saveInbound(
     target: OfficialTarget,
     message: InboundMessage,
@@ -212,44 +71,52 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const content = JSON.stringify(message.content);
     const raw = JSON.stringify(message.raw);
     try {
-      await prisma.$transaction(async (tx) => {
+      await inTransaction(async (tx) => {
+        // For a deleted chat or contact: nothing of it is kept.
+        const isDropped = await isInboundDropped(
+          tx,
+          deviceId,
+          message.from,
+          message.waMessageId,
+        );
+        if (isDropped) return;
         const chatId = await resolveChat(tx, target, message.from, {
           seenAt: occurredAt,
+          inbound: true,
         });
+        // The chat is locked. `created_at`: see `core/database/stored-at.ts`.
         const [saved] = await tx.$queryRaw<{ id: string; chat_id: string }[]>`
           INSERT INTO message
             (id, account_id, device_id, chat_id, type, content_type,
-             content, raw, has_media, media_mime_type,
+             content, raw, has_media, media_mime_type, media_status,
              wa_message_id, sender_name, reply_to_message_id, is_forwarded,
-             occurred_at, error_code, error_reason, error_details)
+             occurred_at, error_code, error_reason, error_details, created_at)
           VALUES
             (${randomUUID()}, ${accountId}, ${deviceId}, ${chatId}, 'INBOUND',
              ${message.type}::message_content_type, ${content}, ${raw},
              ${message.media !== null}, ${message.media?.mimeType ?? null},
+             -- The media-store job copies the file from Meta.
+             ${message.media === null ? null : "PENDING"}::media_status,
              ${message.waMessageId}, ${message.from.name ?? null},
              (SELECT id FROM message
               WHERE chat_id = ${chatId}
                 AND wa_message_id = ${message.replyToWaMessageId}),
              ${message.isForwarded}, ${occurredAt},
              ${error?.code ?? null}, ${error?.reason ?? null},
-             ${error?.details ?? null})
+             ${error?.details ?? null}, clock_timestamp())
           ON CONFLICT (chat_id, wa_message_id) DO NOTHING
           RETURNING id, chat_id`;
         // Meta sent it again: whatever it changed, it already did.
         if (!saved) return;
 
-        // Meta's time, so a late delivery never gives more than 24 h. GREATEST
-        // ignores the nulls, and makes the order of the messages irrelevant.
-        const closesAt = message.opensWindow
-          ? new Date(occurredAt.getTime() + WINDOW_MS)
-          : null;
-        const inboundAt = message.opensWindow ? occurredAt : null;
-        await tx.$executeRaw`
-          UPDATE chat SET
-            last_message_at = GREATEST(last_message_at, ${occurredAt}::timestamp),
-            last_inbound_at = GREATEST(last_inbound_at, ${inboundAt}::timestamp),
-            close_window_at = GREATEST(close_window_at, ${closesAt}::timestamp)
-          WHERE id = ${saved.chat_id}`;
+        await touchChat(tx, saved.chat_id, occurredAt, message.opensWindow);
+        await recordChatActivity(tx, {
+          chatId: saved.chat_id,
+          direction: "INBOUND",
+          contentType: message.type,
+          waMessageId: message.waMessageId,
+          occurredAt,
+        });
         await appendDeviceEvent(tx, deviceId, "message.received", {
           messageId: saved.id,
           chatId: saved.chat_id,
@@ -258,6 +125,56 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         });
       });
     } catch (cause) {
+      if (isDeletedChatRefusal(cause)) {
+        logRefusedDrop(deviceId, message.waMessageId);
+        return;
+      }
+      throw mapPrismaError(cause);
+    }
+  }
+
+  async saveReaction(
+    target: OfficialTarget,
+    reaction: InboundReaction,
+  ): Promise<void> {
+    const { from, occurredAt } = reaction;
+    try {
+      await inTransaction(async (tx) => {
+        const isDropped = await isInboundDropped(
+          tx,
+          target.deviceId,
+          from,
+          reaction.waMessageId,
+        );
+        if (isDropped) return;
+        const chatId = await resolveChat(tx, target, from, {
+          seenAt: occurredAt,
+          inbound: true,
+        });
+        // As before it stopped being a message: it is something the person did,
+        // so it opens the window and moves the chat up, but it is no preview.
+        await touchChat(tx, chatId, occurredAt, true);
+        // A row of its own, never a message of the chat: what its target shows
+        // is the newest one of the person.
+        await saveMessageReaction(tx, {
+          accountId: target.accountId,
+          deviceId: target.deviceId,
+          chatId,
+          chatJid: null,
+          waMessageId: reaction.waMessageId,
+          targetWaMessageId: reaction.targetWaMessageId,
+          fromMe: false,
+          sender: from.bsuid ?? from.phone,
+          senderName: from.name ?? null,
+          emoji: reaction.emoji,
+          occurredAt,
+        });
+      });
+    } catch (cause) {
+      if (isDeletedChatRefusal(cause)) {
+        logRefusedDrop(target.deviceId, reaction.waMessageId);
+        return;
+      }
       throw mapPrismaError(cause);
     }
   }
@@ -265,7 +182,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   async applyStatus(deviceId: string, update: StatusUpdate): Promise<boolean> {
     const { status: to, occurredAt, error } = update;
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const found = await this.findSent(tx, deviceId, update);
         if (!found) return false;
         // Only Meta knows the id of somebody we wrote to first.
@@ -278,24 +195,20 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
         if (!chatId || !row) return false;
 
         const from = row.status ?? "PENDING";
-        const isNew = canMove(from, to);
-        const rank = RANK[to];
-        if (isNew) {
-          await tx.whatsapp_official_outbox.updateMany({
-            where: { id: row.id },
-            data: { status: to, lease_until: null },
-          });
-        }
+        const isNew = canMoveStatus(from, to);
+        const rank = STATUS_RANK[to];
         await tx.message.update({
           where: { id: row.id },
           data: {
             wa_message_id: row.wa_message_id ?? update.waMessageId,
             // A read one was delivered, even if Meta does not say so.
-            ...(rank >= RANK.DELIVERY_ACK && {
+            ...(rank >= STATUS_RANK.DELIVERY_ACK && {
               delivered_at: row.delivered_at ?? occurredAt,
             }),
-            ...(rank >= RANK.READ && { read_at: row.read_at ?? occurredAt }),
-            ...(rank >= RANK.PLAYED && {
+            ...(rank >= STATUS_RANK.READ && {
+              read_at: row.read_at ?? occurredAt,
+            }),
+            ...(rank >= STATUS_RANK.PLAYED && {
               played_at: row.played_at ?? occurredAt,
             }),
             ...(update.pricing && {
@@ -319,6 +232,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
           outboxId: row.id,
           status: to,
           ...(error && { reason: error.reason, error: toErrorDTO(error) }),
+          ...carrierStatus(row.content_type),
         });
         return true;
       });
@@ -332,25 +246,53 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     { previousBsuid, current }: IdentityChange,
   ): Promise<boolean> {
     try {
-      return await prisma.$transaction(async (tx) => {
-        const known = await tx.chat.findFirst({
-          where: { device_id: deviceId, bsuid: previousBsuid },
-          select: { account_id: true },
-        });
-        if (!known) {
-          // Already applied, or else the notice of the change before this one
-          // may still be on its way.
-          const applied = await tx.chat.count({
-            where: { device_id: deviceId, bsuid: current.bsuid ?? "" },
-          });
-          return applied > 0;
-        }
-        await resolveChat(
+      return await inTransaction(async (tx) => {
+        // The keys `person_chat` takes, before anything is read: what is
+        // captured below (the chats, the old phones) cannot change under it.
+        const digits = current.phone?.replace(/\D/g, "") || null;
+        await tx.$executeRaw`
+          SELECT lock_person_keys(d.account_id, 'WHATSAPP_CLOUD', 'BSUID',
+            o.official_account_id, ${current.bsuid}, ${previousBsuid}, 'PHONE',
+            ${digits}, ${digits})
+          FROM device d JOIN device_whatsapp_official o ON o.device_id = d.id
+          WHERE d.id = ${deviceId}`;
+        const known = await chatOfBsuid(tx, deviceId, previousBsuid);
+        // Deleting is final: the person of a deleted chat is nobody's now,
+        // and a deleted chat keeps the new id (what comes with it is
+        // dropped): the live one keeps the old.
+        if (known?.deleted) return true;
+        const renamed = current.bsuid
+          ? await chatOfBsuid(tx, deviceId, current.bsuid)
+          : null;
+        if (renamed?.deleted) return true;
+        // Already applied, or else the notice of the change before this one
+        // may still be on its way.
+        if (!known) return renamed !== null;
+        // The phones Meta gave for the old BSUID's person, before the change
+        // can merge in a contact with others.
+        const oldPhones = await tx.$queryRaw<{ id: string }[]>`
+          SELECT i.id FROM messaging_identity i JOIN chat c
+            ON c.id = ${known.id} AND i.contact_id = c.contact_id
+          WHERE i.channel = 'WHATSAPP_CLOUD' AND i.identifier_type = 'PHONE'`;
+        const chatId = await resolveChat(
           tx,
           { accountId: known.account_id, deviceId },
           current,
           { previousBsuid },
         );
+        // A new number that is not shared: the old one Meta gave is not
+        // theirs any more. Only those: never the phone a person typed on the
+        // contact (`contact.phone_id`), nor one a merge brought.
+        if (renamed === null && current.phone === null && oldPhones.length) {
+          await tx.$executeRaw`
+            DELETE FROM messaging_identity i
+            USING chat c JOIN contact ct ON ct.id = c.contact_id
+            WHERE c.id = ${chatId} AND i.contact_id = ct.id
+              AND i.id = ANY(${oldPhones.map(({ id }) => id)}::text[])
+              AND NOT EXISTS (
+                SELECT 1 FROM phone p
+                WHERE p.id = ct.phone_id AND p.e164 = '+' || i.external_id)`;
+        }
         return true;
       });
     } catch (error) {
@@ -369,6 +311,8 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
           device_id: deviceId,
           type: "INBOUND",
           read_at: null,
+          // A reaction is nothing to read.
+          ...NOT_A_CARRIER,
         },
         orderBy: [{ occurred_at: "desc" }, { id: "desc" }],
         select: { wa_message_id: true, occurred_at: true },
@@ -388,7 +332,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     now: Date,
   ): Promise<number> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // The trigger changes the chat for each message: first the chat.
         await tx.$executeRaw`SELECT 1 FROM chat
           WHERE id = ${chatId} AND device_id = ${deviceId} FOR UPDATE`;
@@ -398,6 +342,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
             chat_id: chatId,
             type: "INBOUND",
             read_at: null,
+            ...NOT_A_CARRIER,
             occurred_at: { lte: until },
           },
           data: { read_at: now },
@@ -417,9 +362,11 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
           device_id: deviceId,
           chat: { type: "WHATSAPP_OFFICIAL" },
         },
-        select: { raw: true },
+        select: { raw: true, outgoing: true },
       });
-      return row?.raw ? parseJson(row.raw) : null;
+      // One we sent has no payload of Meta's: what it sent says the same.
+      const stored = row?.raw ?? row?.outgoing;
+      return stored ? parseJson(stored) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -460,21 +407,47 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   ): Promise<string | null> {
     const message = await tx.message.findUnique({
       where: { id: messageId },
-      select: { account_id: true, chat: true },
+      select: {
+        account_id: true,
+        chat_id: true,
+        chat: { select: { deleted_at: true } },
+      },
     });
     if (!message || !to) return null;
-    const { chat, account_id: accountId } = message;
+    const person = await findChatPerson(tx, message.chat_id);
     const isLinked =
-      (to.bsuid === null || chat.bsuid === to.bsuid) &&
-      (to.phone === null || chat.phone === to.phone);
+      (to.bsuid === null || person?.bsuid === to.bsuid) &&
+      (to.phone === null || person?.phone === to.phone);
     // With another BSUID, or with nothing but a phone to compare, this is not
     // enough to change who the chat belongs to.
-    const canLink = chat.bsuid === null || chat.bsuid === to.bsuid;
-    if (!isLinked && canLink) {
-      await resolveChat(tx, { accountId, deviceId }, to, {
-        knownChatId: chat.id,
+    const canLink = !person?.bsuid || person.bsuid === to.bsuid;
+    // A send queued before its chat was deleted: the chat stays as it is.
+    if (!isLinked && canLink && message.chat.deleted_at === null) {
+      await resolveChat(tx, { accountId: message.account_id, deviceId }, to, {
+        knownChatId: message.chat_id,
       });
     }
     return lockChatOf(tx, deviceId, messageId);
   }
+}
+
+/** The chat of the device whose contact has this BSUID (the live one first). */
+async function chatOfBsuid(
+  tx: Prisma.TransactionClient,
+  deviceId: string,
+  bsuid: string,
+): Promise<{ id: string; account_id: string; deleted: boolean } | null> {
+  const [row] = await tx.$queryRaw<
+    { id: string; account_id: string; deleted: boolean }[]
+  >`
+    SELECT c.id, c.account_id, c.deleted_at IS NOT NULL AS deleted
+    FROM chat c
+    JOIN device_whatsapp_official o ON o.device_id = c.device_id
+    JOIN messaging_identity i ON i.contact_id = c.contact_id
+      AND i.channel = 'WHATSAPP_CLOUD' AND i.identifier_type = 'BSUID'
+      AND i.scope = o.official_account_id AND i.external_id = ${bsuid}
+    WHERE c.device_id = ${deviceId}
+    ORDER BY c.deleted_at IS NULL DESC, c.id
+    LIMIT 1`;
+  return row ?? null;
 }

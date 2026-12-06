@@ -9,8 +9,9 @@ import type { WebhookEvent } from "@modules/webhooks/domain/entity/webhook-event
 import type {
   FanOut,
   IWebhookDeliveriesRepository,
+  PendingTarget,
 } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
-import type { DeliveryWork } from "@modules/webhooks/domain/value-object/webhook-queues";
+import type { DeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
 import { parseJson } from "@shared/util/parse-json";
 
 const toWork = (row: { device_id: string; hook: string }): DeliveryWork => ({
@@ -90,22 +91,13 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
     }
   }
 
-  async claimPendingStreams(
-    before: Date,
-    now: Date,
-    limit: number,
-  ): Promise<string[]> {
+  async pendingStreams(limit: number): Promise<string[]> {
     try {
-      // SKIP LOCKED: whoever is writing an event will announce it.
       const rows = await prisma.$queryRaw<{ device_id: string }[]>`
-        UPDATE device_event_stream SET relayed_at = ${now}
-        WHERE device_id IN (
-          SELECT device_id FROM device_event_stream
-          WHERE relayed_seq < last_seq AND relayed_at < ${before}
-          ORDER BY relayed_at
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)
-        RETURNING device_id`;
+        SELECT device_id FROM device_event_stream
+        WHERE relayed_seq < last_seq
+        ORDER BY relayed_at
+        LIMIT ${limit}`;
       return rows.map((row) => row.device_id);
     } catch (error) {
       throw mapPrismaError(error);
@@ -200,20 +192,24 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
     }
   }
 
-  async listOverdue(before: Date, limit: number): Promise<DeliveryWork[]> {
+  async pendingTargets(
+    limit: number,
+    deviceId?: string,
+  ): Promise<PendingTarget[]> {
     try {
       const rows = await prisma.$queryRaw<
-        { device_id: string; hook: string }[]
+        { device_id: string; hook: string; next_attempt_at: Date }[]
       >`
-        SELECT device_id, hook FROM (
-          SELECT DISTINCT ON (device_id, hook) device_id, hook, next_attempt_at
-          FROM webhook_delivery
-          WHERE status = 'PENDING'
-          ORDER BY device_id, hook, event_seq) oldest
-        WHERE next_attempt_at < ${before}
-        ORDER BY next_attempt_at
+        SELECT DISTINCT ON (device_id, hook) device_id, hook, next_attempt_at
+        FROM webhook_delivery
+        WHERE status = 'PENDING'
+          AND (${deviceId ?? null}::text IS NULL OR device_id = ${deviceId ?? null})
+        ORDER BY device_id, hook, event_seq
         LIMIT ${limit}`;
-      return rows.map(toWork);
+      return rows.map((row) => ({
+        target: toWork(row),
+        dueAt: row.next_attempt_at,
+      }));
     } catch (error) {
       throw mapPrismaError(error);
     }

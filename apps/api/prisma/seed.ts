@@ -5,6 +5,10 @@
  *   · email:    demo@example.com
  *   · password: Demo1234!
  *
+ * Its account also gets two e-mail templates ("Boas-vindas", "Promoção") and
+ * a contact ("Contato Demo", at Amazon SES's mailbox simulator), each created
+ * only when the account has none live with that name / e-mail.
+ *
  * `yarn dev` runs it on every start (`db:prepare`), so it is idempotent: it
  * creates the user, or puts an existing one back in a state that can sign in
  * (password, active, e-mail verified, not deleted). The user's devices,
@@ -16,6 +20,10 @@ import * as bcrypt from "bcrypt";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { assertLocalDatabase } from "../src/core/database/local-database-guard";
+import {
+  SEED_DEMO_CONTACT,
+  SEED_EMAIL_TEMPLATES,
+} from "../src/modules/email-marketing/util/seed-email-templates";
 
 assertLocalDatabase(process.env);
 
@@ -50,6 +58,43 @@ async function main(): Promise<void> {
   });
 
   console.log(`Seeded demo user: ${user.email} (password: ${DEMO_PASSWORD})`);
+
+  await seedEmailMarketing(user.account_id);
+}
+
+/** Creates what is missing; what exists (edited or not) is left alone. */
+async function seedEmailMarketing(accountId: string): Promise<void> {
+  for (const template of SEED_EMAIL_TEMPLATES) {
+    const existing = await prisma.email_template.findFirst({
+      where: { account_id: accountId, name: template.name, deleted_at: null },
+      select: { id: true },
+    });
+    if (existing) continue;
+    await prisma.email_template.create({
+      data: { account_id: accountId, ...template },
+    });
+    console.log(`Seeded e-mail template: ${template.name}`);
+  }
+
+  const contact = await prisma.contact.findFirst({
+    where: {
+      account_id: accountId,
+      email: SEED_DEMO_CONTACT.email,
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+  if (!contact) {
+    await prisma.contact.create({
+      data: {
+        account_id: accountId,
+        name: SEED_DEMO_CONTACT.name,
+        email: SEED_DEMO_CONTACT.email,
+        source: "MANUAL",
+      },
+    });
+    console.log(`Seeded contact: ${SEED_DEMO_CONTACT.name}`);
+  }
 }
 
 main()

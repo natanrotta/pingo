@@ -76,7 +76,7 @@ export class GetDeviceUpdatesUseCase {
     );
     const page = found.slice(0, query.limit);
     return {
-      events: await this.withMessages(device.id, page),
+      events: await this.withMessages(device.accountId, device.id, page),
       cursor: page.at(-1)?.seq ?? cursor,
       hasMore: found.length > query.limit,
       gap,
@@ -115,17 +115,20 @@ export class GetDeviceUpdatesUseCase {
   }
 
   private async withMessages(
+    accountId: string,
     deviceId: string,
     events: DeviceEvent[],
   ): Promise<DeviceEventDTO[]> {
+    // A reaction carries the message it reacts to, when that one is stored.
     const ids = events.flatMap((event) =>
-      "messageId" in event.payload ? [event.payload.messageId] : [],
+      "messageId" in event.payload && event.payload.messageId !== null
+        ? [event.payload.messageId]
+        : [],
     );
     const messages = new Map(
-      (await this.conversations.findMessages(deviceId, ids)).map((message) => [
-        message.id,
-        message.toJSON(),
-      ]),
+      (await this.conversations.findMessages(accountId, deviceId, ids)).map(
+        (message) => [message.id, message.toJSON()],
+      ),
     );
     return events.map(
       ({ seq, type, payload, createdAt }) =>
@@ -134,7 +137,12 @@ export class GetDeviceUpdatesUseCase {
           type,
           payload,
           ...("messageId" in payload
-            ? { message: messages.get(payload.messageId) ?? null }
+            ? {
+                message:
+                  (payload.messageId !== null &&
+                    messages.get(payload.messageId)) ||
+                  null,
+              }
             : {}),
           createdAt: createdAt.toISOString(),
         }) as DeviceEventDTO,

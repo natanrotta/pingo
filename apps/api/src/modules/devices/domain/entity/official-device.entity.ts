@@ -3,6 +3,7 @@ import type {
   OfficialDeviceStatus,
 } from "@pingo/shared-types";
 import { BaseDevice, type BaseDeviceProps, type Device } from "./device.entity";
+import type { InstagramDevice } from "./instagram-device.entity";
 
 export interface OfficialDeviceProps extends BaseDeviceProps {
   /** The number (digits). */
@@ -59,10 +60,12 @@ export class OfficialDevice extends BaseDevice<OfficialDeviceProps> {
       hasReceiveSecret: this.sealedReceiveSecret !== null,
       hasWaitingSecret: this.sealedWaitingSecret !== null,
       waiting: this.waiting,
+      avatarUrl: this.avatarUrl,
+      profile: this.profileJSON(),
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };
   }
 }
 
-export type AnyDevice = Device | OfficialDevice;
+export type AnyDevice = Device | OfficialDevice | InstagramDevice;

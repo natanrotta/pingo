@@ -149,7 +149,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialAccountsRepository", () => {
     expect(await sut.delete(accountId, first)).toBe(false);
     expect(await sut.delete(accountId, second)).toBe(true);
     expect(await sut.findAccountByWabaInternal(wabaId)).toBeNull();
-    expect(await sut.existsInternal(second)).toBe(false);
+    expect(await sut.findCredentialsInternal(second)).toBeNull();
   });
 
   it("a status is saved and told only when it changes", async () => {
@@ -231,18 +231,27 @@ describe.skipIf(noTestDatabase)("PrismaOfficialAccountsRepository", () => {
     expect((await official(blocked)).status).toBe("BLOCKED");
   });
 
-  it("each device is checked once per interval, or when asked", async () => {
-    const deviceId = await register();
-    const later = new Date(Date.now() + 60 * 60 * 1000);
-    const claims = async (before: Date) =>
-      (await sut.claimHealthChecksInternal(before, later, 10_000)).includes(
-        deviceId,
-      );
-    expect(await claims(new Date(0))).toBe(false);
-    expect(await claims(new Date(Date.now() + 1000))).toBe(true);
-    expect(await claims(new Date(Date.now() + 1000))).toBe(false);
-    await sut.requestHealthChecksInternal(wabaId);
-    expect(await claims(new Date(0))).toBe(true);
+  it("lists the devices whose token ended, until they are marked", async () => {
+    const now = new Date();
+    const days = (count: number) =>
+      new Date(now.getTime() + count * 24 * 60 * 60 * 1000);
+    const deviceOf = async (tokenExpiresAt: Date | null) => {
+      wabaId = randomUUID();
+      return register({ tokenExpiresAt });
+    };
+    const ended = await deviceOf(days(-1));
+    const soon = await deviceOf(days(5));
+    const forever = await deviceOf(null);
+
+    const listed = await sut.listExpiredTokenDevicesInternal(now, 10_000);
+    expect(listed).toContain(ended);
+    expect(listed).not.toContain(soon);
+    expect(listed).not.toContain(forever);
+
+    await sut.setStatusInternal([ended], "CREDENTIALS_INVALID", "auth_invalid");
+    expect(
+      await sut.listExpiredTokenDevicesInternal(now, 10_000),
+    ).not.toContain(ended);
   });
 
   it("finds the device of a number, and the account of a WABA", async () => {

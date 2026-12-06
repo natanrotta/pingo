@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  makeInstagramDevice,
   makeOfficialDevice,
   makeWhatsAppDevice,
 } from "@/test/factories";
 import type { WhatsAppDevice } from "@/modules/devices/domain/entities/Device";
-import { deviceAlerts, mustWaitToConnect } from "./deviceAlerts";
+import {
+  deviceAlerts,
+  isTokenExpiring,
+  mustWaitToConnect,
+} from "./deviceAlerts";
 
 const NOW = Date.parse("2026-01-20T12:00:00Z");
 const daysAgo = (days: number) =>
@@ -76,6 +81,66 @@ describe("deviceAlerts of an official device", () => {
       { key: "BLOCKED", tone: "error", at: null, reason: "payment_issue" },
     ]);
     expect(alerts("CREDENTIALS_INVALID")[0]?.key).toBe("CREDENTIALS_INVALID");
+  });
+});
+
+describe("a token of Meta that expires", () => {
+  const daysAhead = (days: number) => daysAgo(-days);
+  const keysOf = (overrides: Parameters<typeof makeOfficialDevice>[0]) =>
+    deviceAlerts(makeOfficialDevice(overrides), NOW).map(({ key }) => key);
+
+  it("warns 7 days before its end, and says when that is", () => {
+    const tokenExpiresAt = daysAhead(6);
+    expect(deviceAlerts(makeOfficialDevice({ tokenExpiresAt }), NOW)).toEqual([
+      { key: "tokenExpiring", tone: "warning", at: tokenExpiresAt },
+    ]);
+    expect(
+      deviceAlerts(makeInstagramDevice({ tokenExpiresAt }), NOW)[0]?.key,
+    ).toBe("tokenExpiring");
+    expect(isTokenExpiring({ status: "ACTIVE", tokenExpiresAt }, NOW)).toBe(
+      true,
+    );
+  });
+
+  it("is silent with time left, or for one that never expires", () => {
+    expect(keysOf({ tokenExpiresAt: daysAhead(15) })).toEqual([]);
+    expect(keysOf({ tokenExpiresAt: null })).toEqual([]);
+  });
+
+  it("one that Meta already refuses is only told as refused", () => {
+    expect(
+      keysOf({ status: "CREDENTIALS_INVALID", tokenExpiresAt: daysAhead(-1) }),
+    ).toEqual(["CREDENTIALS_INVALID"]);
+  });
+
+  it("comes after what already stopped the number", () => {
+    expect(keysOf({ status: "BLOCKED", tokenExpiresAt: daysAhead(3) })).toEqual(
+      ["BLOCKED", "tokenExpiring"],
+    );
+  });
+});
+
+describe("deviceAlerts of an Instagram account", () => {
+  it("has texts of its own, with the reason of Meta", () => {
+    const blocked = makeInstagramDevice({
+      status: "BLOCKED",
+      statusReason: "messages_access_disabled",
+    });
+    expect(deviceAlerts(blocked, NOW)).toEqual([
+      {
+        key: "instagramBlocked",
+        tone: "error",
+        at: null,
+        reason: "messages_access_disabled",
+      },
+    ]);
+    expect(
+      deviceAlerts(
+        makeInstagramDevice({ status: "CREDENTIALS_INVALID" }),
+        NOW,
+      )[0]?.key,
+    ).toBe("instagramCredentials");
+    expect(deviceAlerts(makeInstagramDevice(), NOW)).toEqual([]);
   });
 });
 

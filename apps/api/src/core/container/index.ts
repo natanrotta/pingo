@@ -7,16 +7,20 @@ import { DI_TOKENS } from "./tokens";
 import { registerUserModule } from "@modules/user/user.module";
 import { registerAuthModule } from "@modules/auth/auth.module";
 import { registerAccountModule } from "@modules/account/account.module";
+import { registerContactsModule } from "@modules/contacts/contacts.module";
+import { registerEmailMarketingModule } from "@modules/email-marketing/email-marketing.module";
 import { registerDevicesModule } from "@modules/devices/devices.module";
 import { registerConversationsModule } from "@modules/conversations/conversations.module";
 import { registerEventsModule } from "@modules/events/events.module";
 import { registerMessagingModule } from "@modules/messaging/messaging.module";
-import { registerAlertsModule } from "@modules/alerts/alerts.module";
 import { registerRepliesModule } from "@modules/replies/replies.module";
-import { registerQueuesModule } from "@modules/queues/queues.module";
 import { registerWhatsAppOfficialModule } from "@modules/whatsapp-official/whatsapp-official.module";
+import { registerInstagramModule } from "@modules/instagram/instagram.module";
 import { registerWebhooksModule } from "@modules/webhooks/webhooks.module";
 import { IMailProvider } from "@shared/provider/mail-provider.interface";
+import { RetryLater } from "@shared/util/retry-later";
+import type { IErrorReporter } from "@shared/provider/error-reporter.interface";
+import { FacadeErrorReporter } from "@core/service/error-reporter/facade-error-reporter";
 import { ConsoleMailProvider } from "@core/provider/mail/console-mail-provider";
 import { ResendMailProvider } from "@core/provider/mail/resend-mail-provider";
 
@@ -27,8 +31,7 @@ import {
   IJwtProvider,
   ILoggerProvider,
   IStorageProvider,
-  IQueueProvider,
-  IEventBus,
+  IJobQueue,
   IContentCipher,
   IDatabaseStatusProvider,
   INodeExporterMetricsProvider,
@@ -45,26 +48,26 @@ import {
   JsonWebTokenJwtProvider,
 } from "@core/provider";
 import { S3StorageProvider } from "@core/provider/storage/s3-storage-provider";
-import { BullMQQueueProvider } from "@core/provider/queue/bullmq-queue-provider";
+import { PgBossJobQueue } from "@core/provider/queue";
 import { PrismaDatabaseStatusProvider } from "@core/database/prisma/prisma-database-status-provider";
 import { NodeExporterMetricsProvider } from "@core/provider/metrics/node-exporter-metrics.provider";
 import { GitHubActionsCiProvider } from "@core/provider/ci/github-actions-ci.provider";
-import { RedisEventBus } from "@core/provider/event-bus/redis-event-bus";
 import { PinoLoggerProvider } from "@core/provider/logger/pino-logger-provider";
 
 // ── Modules ──
 registerUserModule(container);
 registerAuthModule(container);
 registerAccountModule(container);
+registerContactsModule(container);
+registerEmailMarketingModule(container);
 registerDevicesModule(container);
 registerConversationsModule(container);
 registerEventsModule(container);
 registerMessagingModule(container);
 registerRepliesModule(container);
 registerWebhooksModule(container);
-registerQueuesModule(container);
 registerWhatsAppOfficialModule(container);
-registerAlertsModule(container);
+registerInstagramModule(container);
 
 // ── Providers ──
 container.registerSingleton<ICacheProvider>(
@@ -95,15 +98,19 @@ container.registerSingleton<IStorageProvider>(
   DI_TOKENS.StorageProvider,
   S3StorageProvider,
 );
-container.registerSingleton<IQueueProvider>(
-  DI_TOKENS.QueueProvider,
-  BullMQQueueProvider,
-);
-container.registerSingleton<IEventBus>(DI_TOKENS.EventBus, RedisEventBus);
+container.registerSingleton(PgBossJobQueue);
+container.register<IJobQueue>(DI_TOKENS.JobQueue, {
+  useFactory: (c) => c.resolve(PgBossJobQueue),
+});
 container.registerSingleton<ILoggerProvider>(
   DI_TOKENS.LoggerProvider,
   PinoLoggerProvider,
 );
+container.registerSingleton<IErrorReporter>(
+  DI_TOKENS.ErrorReporter,
+  FacadeErrorReporter,
+);
+container.register(DI_TOKENS.RetryLater, { useValue: new RetryLater() });
 
 // ── WhatsApp ──
 container.register<IContentCipher>(DI_TOKENS.SecretCipher, {

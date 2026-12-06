@@ -9,20 +9,14 @@
  * the SCREAMING_CASE names are kept as-is.
  */
 export interface AppConfig {
-  PROCESS_ROLE: "all" | "web" | "worker";
   FRONTEND_URL: string;
   PASSWORD_RESET_TOKEN_TTL_MINUTES: number;
   EMAIL_VERIFICATION_PIN_TTL_MINUTES: number;
-
-  /** Who gets the problem e-mails; empty turns them off. */
-  ALERT_EMAIL_TO?: string | undefined;
-  ALERT_DISCONNECTED_MINUTES: number;
 
   // ── WhatsApp ──────────────────────────────────────────────────────────────
   WHATSAPP_ENABLED: boolean;
   CONNECTOR_URL: string;
   CONNECTOR_TOKEN?: string | undefined;
-  MESSAGE_RETENTION_DAYS: number;
   OUTBOX_TTL_HOURS: number;
   FIRST_CONTACTS_PER_DAY: number;
   DISCONNECT_DEBOUNCE_MS: number;
@@ -35,6 +29,11 @@ export interface AppConfig {
   META_APP_ID?: string | undefined;
   META_APP_SECRET?: string | undefined;
   META_WEBHOOK_VERIFY_TOKEN?: string | undefined;
+  META_WHATSAPP_SIGNUP_CONFIG_ID?: string | undefined;
+  META_WHATSAPP_SIGNUP_GRANT: "code" | "token";
+  META_INSTAGRAM_SIGNUP_CONFIG_ID?: string | undefined;
+  META_GRAPH_API_VERSION: string;
+  INSTAGRAM_ENABLED: boolean;
   /** Where Meta reaches this API. */
   API_PUBLIC_URL: string;
 

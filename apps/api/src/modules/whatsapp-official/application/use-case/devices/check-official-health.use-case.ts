@@ -21,9 +21,10 @@ export class CheckOfficialHealthUseCase {
     private readonly official: OfficialMetaService,
   ) {}
 
-  async execute(deviceId: string): Promise<void> {
+  /** Whether Meta answered: a refusal and a silence are both false. */
+  async execute(deviceId: string): Promise<boolean> {
     const credentials = await this.accounts.findCredentialsInternal(deviceId);
-    if (!credentials) return; // deleted meanwhile
+    if (!credentials) return false; // deleted meanwhile
     try {
       const health = await this.official.call(credentials, (token) =>
         this.meta.getHealth(token, credentials.phoneNumberId),
@@ -41,6 +42,7 @@ export class CheckOfficialHealthUseCase {
       ) {
         await this.accounts.recoverInternal(deviceId);
       }
+      return true;
     } catch (error) {
       // What Meta said is already saved. Without an answer, the next check will
       // have one: neither is a job to run again.
@@ -48,7 +50,7 @@ export class CheckOfficialHealthUseCase {
         error instanceof MetaApiError ||
         error instanceof MetaUnreachableError
       ) {
-        return;
+        return false;
       }
       throw error;
     }

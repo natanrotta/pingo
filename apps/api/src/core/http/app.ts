@@ -11,10 +11,16 @@ import {
   csrfProtection,
 } from "./middlewares";
 import { createRateLimitStore } from "./middlewares/rate-limit-store";
+import { isEmailTemplateWrite } from "./email-template-body";
 import { router } from "./routes";
 import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
+import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/instagram-webhook.routes";
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
+import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/provider/hmac-unsubscribe-links.provider";
+import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
+import { EMAIL_WEBHOOK_PATH } from "@modules/email-marketing/infrastructure/provider/public-email-webhook-endpoint.provider";
+import { emailWebhookRoutes } from "@modules/email-marketing/infrastructure/route/email-webhook.routes";
 import { expressRequestHandler } from "../service/error-reporter";
 import { i18n } from "@shared/i18n";
 import { ErrorCodes } from "@shared/error";
@@ -56,6 +62,12 @@ app.use(localeMiddleware);
 if (env.WHATSAPP_OFFICIAL_ENABLED) {
   app.use("/api/webhooks/whatsapp-official", officialWebhookRoutes);
 }
+if (env.INSTAGRAM_ENABLED) {
+  app.use("/api/webhooks/instagram", instagramWebhookRoutes);
+}
+// MillionSend signs the raw body too (Standard Webhooks), per connection; its
+// own limiter answers 429 with Retry-After, which MillionSend honours.
+app.use(EMAIL_WEBHOOK_PATH, emailWebhookRoutes);
 
 app.use(
   rateLimit({
@@ -96,8 +108,8 @@ app.use(
       "Authorization",
       "Accept-Language",
       "X-CSRF-Token",
-      // Public API send-text + internal message send accept this header; browser
-      // consumers need it whitelisted for the preflight to pass.
+      // The sends of the public API and of the dashboard accept this header;
+      // browser consumers need it whitelisted for the preflight to pass.
       "Idempotency-Key",
       // The name of an uploaded file, whose body is the file itself.
       "X-File-Name",
@@ -113,9 +125,21 @@ app.use(cookieParser());
 // A 4096-character message in emoji, plus its envelope, does not fit in 10 KB.
 // The default parser below skips a body that was already parsed.
 app.use(["/api/v1", "/api/mcp"], express.json({ limit: "64kb" }));
-// The same text, sent from the dashboard.
-app.use("/api/official", express.json({ limit: "64kb" }));
-app.use(express.json({ limit: "10kb" }));
+// The same text, sent from the dashboard: the official routes, and the one
+// send of any device (`/api/devices/:id/messages`, exactly). The regex leaves
+// out every route under `/messages/:messageId`, which keep the 10 KB default.
+app.use(
+  ["/api/official", /^\/api\/devices\/[^/]+\/messages$/],
+  express.json({ limit: "64kb" }),
+);
+// A campaign's audience may list up to 1000 contact ids (EMAIL_CAMPAIGN_LIMITS).
+app.use("/api/email-marketing/campaigns", express.json({ limit: "64kb" }));
+// An e-mail template carries up to 512 KB of HTML: its router parses it with
+// a 1 MB limit, after the session is checked. Every other body is 10 KB.
+const defaultJson = express.json({ limit: "10kb" });
+app.use((req, res, next) =>
+  isEmailTemplateWrite(req) ? next() : defaultJson(req, res, next),
+);
 
 app.use(httpLogger);
 
@@ -126,6 +150,12 @@ app.use(httpLogger);
 // body parsers above.
 app.use("/api/v1", publicApiRoutes);
 app.use("/api/mcp", mcpRoutes);
+
+// The unsubscribe link of a campaign e-mail: opened by the person who got it,
+// or POSTed by their mail client (RFC 8058 one-click), never with a session.
+// The token in the path is the server's signature: CSRF-exempt by
+// construction, its own per-IP limit.
+app.use(EMAIL_UNSUBSCRIBE_PATH, emailUnsubscribeRoutes);
 
 app.use(csrfProtection);
 

@@ -6,7 +6,8 @@ type WebhookField =
   | "onReceive"
   | "onMessageStatus"
   | "onSend"
-  | "onAlert";
+  | "onComment"
+  | "onMention";
 
 const WEBHOOK_FIELD_LABELS: Record<WebhookField, RegExp> = {
   onConnect: /ao conectar|on connect/i,
@@ -14,7 +15,8 @@ const WEBHOOK_FIELD_LABELS: Record<WebhookField, RegExp> = {
   onReceive: /ao receber|on receive/i,
   onMessageStatus: /status da mensagem|message status/i,
   onSend: /ao enviar|on send/i,
-  onAlert: /^alertas$|^alerts$/i,
+  onComment: /ao receber comentário|on comment/i,
+  onMention: /ao ser mencionado|on mention/i,
 };
 
 /** A single device's `/devices/:id` detail: status/actions header, the
@@ -30,10 +32,11 @@ export class DeviceDetailPage {
 
   // Official devices only
   readonly setupTitle: Locator;
-  readonly newTokenInput: Locator;
-  readonly replaceTokenButton: Locator;
-  readonly tokenReplacedToast: Locator;
+  readonly reloginButton: Locator;
+  readonly tokenRenewedToast: Locator;
   readonly accessLostTitle: Locator;
+  // Instagram devices only
+  readonly instagramAccessLostTitle: Locator;
 
   readonly qrModal: Locator;
   readonly qrGatewayDisabledTitle: Locator;
@@ -59,22 +62,28 @@ export class DeviceDetailPage {
     this.devicesBreadcrumb = page
       .getByTestId("page-header")
       .getByRole("link", { name: /^dispositivos$|^devices$/i });
-    this.connectButton = page.getByRole("button", { name: /^conectar$|^connect$/i });
-    this.disconnectButton = page.getByRole("button", { name: /^desconectar$|^disconnect$/i });
-    this.deleteButton = page.getByRole("button", { name: /^excluir$|^delete$/i });
+    this.connectButton = page.getByRole("button", {
+      name: /^conectar$|^connect$/i,
+    });
+    this.disconnectButton = page.getByRole("button", {
+      name: /^desconectar$|^disconnect$/i,
+    });
+    this.deleteButton = page.getByRole("button", {
+      name: /^excluir$|^delete$/i,
+    });
 
     this.setupTitle = page.getByText(
       /falta configurar o webhook na meta|the webhook still has to be set up at meta/i,
     );
-    this.newTokenInput = page.getByLabel(
-      /^novo token de acesso$|^new access token$/i,
-    );
-    this.replaceTokenButton = page.getByRole("button", {
-      name: /^trocar token$|^replace token$/i,
+    this.reloginButton = page.getByRole("button", {
+      name: /^entrar de novo com facebook$|^log in again with facebook$/i,
     });
-    this.tokenReplacedToast = page.getByText(/^token trocado|^token replaced/i);
+    this.tokenRenewedToast = page.getByText(/^token renovado|^token renewed/i);
     this.accessLostTitle = page.getByText(
       /o pingo perdeu o acesso à meta|pingo lost its access to meta/i,
+    );
+    this.instagramAccessLostTitle = page.getByText(
+      /o pingo perdeu o acesso ao instagram|pingo lost access to instagram/i,
     );
 
     this.qrModal = page.getByTestId("app-modal");
@@ -84,9 +93,13 @@ export class DeviceDetailPage {
     this.qrErrorText = page.getByText(
       /não foi possível iniciar a conexão|couldn't start the connection/i,
     );
-    this.qrRetryButton = page.getByRole("button", { name: /tentar de novo|try again/i });
+    this.qrRetryButton = page.getByRole("button", {
+      name: /tentar de novo|try again/i,
+    });
 
-    this.saveButton = page.getByTestId("device-webhooks").getByTestId("save-button");
+    this.saveButton = page
+      .getByTestId("device-webhooks")
+      .getByTestId("save-button");
     this.webhooksSavedToast = page.getByText(/webhooks salvos|webhooks saved/i);
     this.webhookInvalidUrlError = page.getByText(
       /use uma url http\(s\) válida|use a valid http\(s\) url/i,

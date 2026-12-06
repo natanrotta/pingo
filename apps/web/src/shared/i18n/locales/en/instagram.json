@@ -1,0 +1,36 @@
+{
+  "unknownUser": "Person with no @",
+  "replies": "Replies",
+  "repliesCount_one": "{{count}} reply",
+  "repliesCount_other": "{{count}} replies",
+  "replyKind": {
+    "PUBLIC": "Public reply",
+    "PRIVATE": "Private reply"
+  },
+  "replyPhase": {
+    "sending": "sending",
+    "sent": "sent",
+    "uncertain": "not confirmed",
+    "failed": "not sent"
+  },
+  "action": {
+    "replyPublic": "Reply in public",
+    "replyPrivate": "Reply in private"
+  },
+  "counter": {
+    "bytes": "{{used}}/{{max}} bytes",
+    "characters": "{{used}}/{{max}} characters"
+  },
+  "tooLong": {
+    "bytes": "Use up to {{max}} bytes. Emojis and accents take more than one.",
+    "characters": "Use up to {{max}} characters."
+  },
+  "replied": {
+    "PUBLIC": "Reply posted.",
+    "PRIVATE": "Private reply sent."
+  },
+  "replyHint": {
+    "PUBLIC": "Shows as a reply under the comment, for everyone.",
+    "PRIVATE": "Goes to the Direct, only the person sees it. Instagram allows one private reply per comment."
+  }
+}

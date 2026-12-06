@@ -3,3 +3,7 @@ export { DeleteOfficialDeviceUseCase } from "./delete-official-device.use-case";
 export { GetOfficialSetupUseCase } from "./get-official-setup.use-case";
 export { RegisterOfficialDeviceUseCase } from "./register-official-device.use-case";
 export { UpdateOfficialCredentialsUseCase } from "./update-official-credentials.use-case";
+export { ListSignupNumbersUseCase } from "./list-signup-numbers.use-case";
+export { OfficialSignupUseCase } from "./official-signup.use-case";
+export { ExpireOfficialTokensUseCase } from "./expire-official-tokens.use-case";
+export { RunOfficialHealthCheckUseCase } from "./run-official-health-check.use-case";
