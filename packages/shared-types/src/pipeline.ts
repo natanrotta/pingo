@@ -35,6 +35,9 @@ export const MAX_STAGES_PER_PIPELINE = 20;
 
 export const MAX_DEAL_LOST_REASON_LENGTH = 120;
 
+/** A group's or a pipeline's name. */
+export const MAX_PIPELINE_NAME_LENGTH = 60;
+
 export interface PipelineGroupDTO {
   id: string;
   name: string;
@@ -49,6 +52,52 @@ export interface PipelineDTO {
   groupId: string;
   name: string;
   position: number;
+}
+
+/** A pipeline in the selector: how many deals and stages it has. */
+export interface PipelineSummaryDTO extends PipelineDTO {
+  dealCount: number;
+  stageCount: number;
+}
+
+/** `GET /pipeline/groups`: the groups by position, the default first, each
+ *  with its pipelines. */
+export interface PipelineGroupWithPipelinesDTO extends PipelineGroupDTO {
+  pipelines: PipelineSummaryDTO[];
+}
+
+/** `GET /pipeline/pipelines/:id`: an origin with its group and its stages,
+ *  Base first and Concluído last. */
+export interface PipelineDetailDTO {
+  pipeline: PipelineDTO;
+  group: PipelineGroupDTO;
+  stages: PipelineStageDTO[];
+}
+
+/** `POST /pipeline/groups` body. */
+export interface CreatePipelineGroupRequestDTO {
+  name: string;
+  color: TagColor;
+  emoji: PipelineEmoji;
+}
+
+/** `PATCH /pipeline/groups/:id` body. */
+export interface UpdatePipelineGroupRequestDTO {
+  name?: string;
+  color?: TagColor;
+  emoji?: PipelineEmoji;
+}
+
+/** `POST /pipeline/pipelines` body: with no group, the default one. */
+export interface CreatePipelineRequestDTO {
+  name: string;
+  groupId?: string;
+}
+
+/** `PATCH /pipeline/pipelines/:id` body: a new name, another group, or both. */
+export interface UpdatePipelineRequestDTO {
+  name?: string;
+  groupId?: string;
 }
 
 export interface PipelineStageDTO {

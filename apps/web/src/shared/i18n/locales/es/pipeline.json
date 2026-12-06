@@ -1,0 +1,76 @@
+{
+  "title": "Pipeline",
+  "description": "Tus contactos en etapas, por origen.",
+  "newOrigin": "Nuevo origen",
+  "editOrigin": "Editar origen",
+  "originActions": "Acciones de {{name}}",
+  "board": {
+    "emptyStage": "Ningún negocio en esta etapa."
+  },
+  "empty": {
+    "title": "Crea tu primer origen",
+    "description": "Un origen es un embudo: Base, las etapas que quieras y Concluido. Agrupa tus orígenes como prefieras.",
+    "action": "Crear origen"
+  },
+  "error": {
+    "title": "No se pudo cargar el pipeline",
+    "description": "Revisa tu conexión e inténtalo de nuevo.",
+    "retry": "Intentar de nuevo"
+  },
+  "switcher": {
+    "choose": "Elige un origen",
+    "search": "Buscar origen o grupo",
+    "noResults": "No se encontró nada.",
+    "emptyGroup": "Ningún origen en este grupo.",
+    "newGroup": "Nuevo grupo",
+    "newOriginIn": "Nuevo origen en {{group}}",
+    "editGroup": "Editar el grupo {{group}}",
+    "deleteGroup": "Eliminar el grupo {{group}}",
+    "deals_zero": "Ningún negocio",
+    "deals_one": "{{count}} negocio",
+    "deals_other": "{{count}} negocios"
+  },
+  "groupModal": {
+    "createTitle": "Nuevo grupo",
+    "editTitle": "Editar grupo",
+    "description": "Los grupos organizan tus orígenes en el selector.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Marketing",
+    "color": "Color",
+    "emoji": "Emoji",
+    "preview": "Vista previa",
+    "previewEmpty": "Nombre del grupo",
+    "create": "Crear grupo",
+    "save": "Guardar"
+  },
+  "originModal": {
+    "createTitle": "Nuevo origen",
+    "editTitle": "Editar origen",
+    "description": "Empieza con las etapas Base y Concluido.",
+    "editDescription": "Cambia el nombre o lleva el origen a otro grupo.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Inbound",
+    "group": "Grupo",
+    "create": "Crear origen",
+    "createIn": "Crear en {{group}}",
+    "save": "Guardar"
+  },
+  "deleteGroup": {
+    "title": "¿Eliminar el grupo {{name}}?",
+    "description": "Sus orígenes pasan al grupo predeterminado. No se pierde ningún negocio.",
+    "confirm": "Eliminar grupo",
+    "done": "Grupo eliminado"
+  },
+  "deleteOrigin": {
+    "action": "Eliminar origen",
+    "title": "¿Eliminar el origen {{name}}?",
+    "description": "Sus etapas y negocios se eliminan para siempre. Los contactos siguen en tu base.",
+    "confirm": "Eliminar origen",
+    "done": "Origen eliminado"
+  },
+  "errors": {
+    "nameRequired": "Ponle un nombre.",
+    "groupNameTaken": "Ya existe un grupo con ese nombre.",
+    "originNameTaken": "Ya existe un origen con ese nombre."
+  }
+}

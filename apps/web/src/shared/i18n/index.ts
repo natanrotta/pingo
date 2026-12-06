@@ -14,6 +14,7 @@ import templatesPtBR from "./locales/pt-BR/templates.json";
 import instagramPtBR from "./locales/pt-BR/instagram.json";
 import contactsPtBR from "./locales/pt-BR/contacts.json";
 import emailMarketingPtBR from "./locales/pt-BR/emailMarketing.json";
+import pipelinePtBR from "./locales/pt-BR/pipeline.json";
 
 const NAMESPACES = [
   "common",
@@ -27,6 +28,7 @@ const NAMESPACES = [
   "instagram",
   "contacts",
   "emailMarketing",
+  "pipeline",
 ] as const;
 
 i18n
@@ -49,6 +51,7 @@ i18n
         instagram: instagramPtBR,
         contacts: contactsPtBR,
         emailMarketing: emailMarketingPtBR,
+        pipeline: pipelinePtBR,
       },
     },
     fallbackLng: "pt-BR",

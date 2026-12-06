@@ -82,6 +82,14 @@ export const queryKeys = {
     /** Every tag of the account, with its count of contacts. */
     list: () => [...queryKeys.tags.all, "list"] as const,
   },
+  pipeline: {
+    all: ["pipeline"] as const,
+    /** The groups with their origins and counts (the selector). */
+    groups: () => [...queryKeys.pipeline.all, "groups"] as const,
+    details: () => [...queryKeys.pipeline.all, "detail"] as const,
+    /** One origin with its group and stages. */
+    detail: (id: string) => [...queryKeys.pipeline.details(), id] as const,
+  },
   emailMarketing: {
     all: ["email-marketing"] as const,
     /** The account's MillionSend connection (`null` when none). */

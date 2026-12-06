@@ -17,3 +17,5 @@ export { TagChip } from "@/modules/contacts/presentation/components/TagChip";
 export { TagsFilterMenu } from "@/modules/contacts/presentation/components/TagsFilterMenu";
 export { LoadMoreFooter } from "@/modules/contacts/presentation/components/LoadMoreFooter";
 export { canHaveRecipients } from "@/modules/contacts/presentation/utils/campaignFilter";
+export { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
+export { TagDot } from "@/modules/contacts/presentation/components/TagDot";

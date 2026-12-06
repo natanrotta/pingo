@@ -11,6 +11,7 @@ import type { TagRepository } from "@/modules/contacts/domain/repositories/TagRe
 import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
 import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
 import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
+import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 
 import { HttpAuthRepository } from "@/modules/auth/infrastructure/repositories/HttpAuthRepository";
 import { HttpDeviceRepository } from "@/modules/devices/infrastructure/repositories/HttpDeviceRepository";
@@ -25,6 +26,7 @@ import { HttpTagRepository } from "@/modules/contacts/infrastructure/repositorie
 import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailCampaignRepository";
 import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
 import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
+import { HttpPipelineRepository } from "@/modules/pipeline/infrastructure/repositories/HttpPipelineRepository";
 
 export const repositories = {
   auth: new HttpAuthRepository() as AuthRepository,
@@ -40,4 +42,5 @@ export const repositories = {
   emailConnection: new HttpEmailConnectionRepository() as EmailConnectionRepository,
   emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
   emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
+  pipeline: new HttpPipelineRepository() as PipelineRepository,
 } as const;
