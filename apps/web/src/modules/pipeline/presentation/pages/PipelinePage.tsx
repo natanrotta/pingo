@@ -13,10 +13,8 @@ import type {
 import { GroupModal } from "@/modules/pipeline/presentation/components/GroupModal";
 import { OriginModal } from "@/modules/pipeline/presentation/components/OriginModal";
 import { OriginSwitcher } from "@/modules/pipeline/presentation/components/OriginSwitcher";
-import {
-  PipelineBoard,
-  PipelineBoardSkeleton,
-} from "@/modules/pipeline/presentation/components/PipelineBoard";
+import { DealsBoard } from "@/modules/pipeline/presentation/components/DealsBoard";
+import { PipelineBoardSkeleton } from "@/modules/pipeline/presentation/components/PipelineBoard";
 import { StagesEditorModal } from "@/modules/pipeline/presentation/components/StagesEditorModal";
 import {
   useDeletePipeline,
@@ -157,7 +155,7 @@ export function PipelinePage() {
       );
     }
     if (!detail) return <PipelineBoardSkeleton />;
-    return <PipelineBoard stages={detail.stages} />;
+    return <DealsBoard key={detail.pipeline.id} detail={detail} />;
   };
 
   return (

@@ -150,6 +150,77 @@ describe("Deal", () => {
     });
   });
 
+  describe("a change of status", () => {
+    const stages = [base, qualifying, proposal, done];
+
+    it("closes into Concluído and reopens where it was", () => {
+      const deal = makeDeal({ stageEnteredAt: ENTERED });
+      expect(deal.statusTarget("LOST", stages)).toBe(done);
+      const lost = deal.withStatus("LOST", "  Preço  ", stages, "Zz", NOW);
+      expect(lost.state).toMatchObject({
+        stageId: "done",
+        position: "Zz",
+        status: "LOST",
+        lostReason: "Preço",
+        reopenStageId: "stage-1",
+        closedAt: NOW,
+      });
+
+      expect(lost.statusTarget("OPEN", stages)).toBe(qualifying);
+      const later = new Date("2026-03-01T12:00:00Z");
+      const open = lost.withStatus("OPEN", "ignored", stages, "Zy", later);
+      expect(open.state).toMatchObject({
+        stageId: "stage-1",
+        position: "Zy",
+        status: "OPEN",
+        lostReason: null,
+        closedAt: null,
+        stageEnteredAt: later,
+      });
+    });
+
+    it("keeps the date it closed and its reason when sent the same status again", () => {
+      const lost = makeDeal().withStatus("LOST", "Preço", stages, "Zz", NOW);
+      const later = new Date("2026-03-01T12:00:00Z");
+      expect(
+        lost.withStatus("LOST", null, stages, "Zy", later).state,
+      ).toMatchObject({
+        status: "LOST",
+        lostReason: "Preço",
+        closedAt: NOW,
+        position: "Zz",
+      });
+      expect(
+        lost.withStatus("LOST", "Prazo", stages, "Zy", later).state,
+      ).toMatchObject({
+        lostReason: "Prazo",
+        closedAt: NOW,
+      });
+    });
+
+    it("stays where it is for the same status, or won to lost", () => {
+      const deal = makeDeal();
+      expect(deal.statusTarget("OPEN", stages)).toBeNull();
+      expect(deal.withStatus("OPEN", null, stages, "x", NOW)).toBe(deal);
+
+      const won = deal.withStatus("WON", "no reason kept", stages, "a0", NOW);
+      expect(won.lostReason).toBeNull();
+      expect(won.statusTarget("LOST", stages)).toBeNull();
+      const lost = won.withStatus("LOST", "", stages, "ignored", NOW);
+      expect(lost.state).toMatchObject({
+        stageId: "done",
+        position: "a0",
+        status: "LOST",
+        lostReason: null,
+      });
+    });
+
+    it("reopens in Base once its stage is gone", () => {
+      const lost = makeDeal().withStatus("LOST", null, stages, "a0", NOW);
+      expect(lost.statusTarget("OPEN", [base, done])).toBe(base);
+    });
+  });
+
   it("puts dates as ISO strings on the wire", () => {
     const json = makeDeal({ tagIds: ["tag-1"] })
       .close("LOST", done, "a0", "Preço", NOW)

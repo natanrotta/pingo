@@ -76,6 +76,7 @@
   "PIPELINE_STAGE_FIXED": "The Base and Done stages cannot be changed",
   "PIPELINE_STAGE_NOT_FOUND": "This stage is not one of the origin's",
   "DEAL_STATUS_STAGE_MISMATCH": "Open deals cannot be in Done, and won or lost deals can only be there",
+  "DEAL_NOT_FOUND": "Deal not found",
   "EMAIL_PROVIDER_KEY_INVALID": "MillionSend refused this API key",
   "EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED": "The sender's e-mail domain is not verified to send campaigns in this MillionSend account",
   "EMAIL_PROVIDER_NOT_CONNECTED": "Connect MillionSend before sending e-mails",

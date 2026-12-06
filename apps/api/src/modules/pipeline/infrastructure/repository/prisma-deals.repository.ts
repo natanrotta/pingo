@@ -5,20 +5,120 @@ import { inTransaction } from "@core/database/transaction";
 import { Prisma } from "@generated/prisma/client";
 import {
   Deal,
-  type DealState,
+  lostReasonFor,
 } from "@modules/pipeline/domain/entity/deal.entity";
+import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type {
   CreateDealData,
+  DealBoardCounts,
+  DealCard,
+  DealColumnPage,
+  DealColumnQuery,
+  DealFilter,
   IDealsRepository,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
-import { dealContactNotFound } from "@modules/pipeline/domain/value-object/pipeline-errors";
+import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
+import { positionBetween } from "@modules/pipeline/domain/value-object/deal-position";
+import {
+  dealContactNotFound,
+  dealStatusStageMismatch,
+  pipelineStageNotFound,
+} from "@modules/pipeline/domain/value-object/pipeline-errors";
+import { containsPattern } from "@shared/util/search-terms";
+import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
 
 const include = { tags: { select: { tag_id: true } } } as const;
 
 type DealRow = Prisma.dealGetPayload<{ include: typeof include }>;
 
+const tagSelect = {
+  select: { tag: { select: { id: true, label: true, color: true } } },
+} as const;
+
+const cardInclude = {
+  contact: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: { select: { e164: true } },
+      tags: tagSelect,
+    },
+  },
+  tags: tagSelect,
+} as const;
+
+type CardRow = Prisma.dealGetPayload<{ include: typeof cardInclude }>;
+
 const isPrismaCode = (error: unknown, code: string): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+
+/** A search typed as a number ("+55 (48) 9910") is also looked for in the
+ *  phones, by its digits. */
+const PHONE_LIKE = /^[\d\s+().-]+$/;
+
+const byLabel = (a: { label: string }, b: { label: string }): number =>
+  a.label.localeCompare(b.label);
+
+const inOrderOf = <T extends { id: string }>(ids: string[], rows: T[]): T[] => {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+};
+
+/** A search the client wrote can be made slow: it gives up instead of holding
+ *  a connection. */
+const bounded = <T>(
+  query: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL statement_timeout = '4s'`;
+    return query(tx);
+  });
+
+/** The pipeline, locked FOR SHARE: a stage save (FOR UPDATE) waits for this
+ *  write, and this write for it. False when it is not the account's. */
+async function lockPipeline(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  pipelineId: string,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM pipeline
+    WHERE id = ${pipelineId} AND account_id = ${accountId}
+    FOR SHARE`;
+  return rows.length > 0;
+}
+
+async function stagesOf(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  pipelineId: string,
+): Promise<PipelineStage[]> {
+  const rows = await tx.pipeline_stage.findMany({
+    where: { account_id: accountId, pipeline_id: pipelineId },
+    orderBy: { position: "asc" },
+  });
+  return rows.map(pipelineStageToEntity);
+}
+
+/** A key before the stage's first deal. The stage row is locked FOR UPDATE
+ *  first: two deals going to its top at once take turns, never one key. */
+async function topOf(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  stageId: string,
+): Promise<string> {
+  await tx.$queryRaw`
+    SELECT 1 FROM pipeline_stage
+    WHERE id = ${stageId} AND account_id = ${accountId}
+    FOR UPDATE`;
+  const first = await tx.deal.findFirst({
+    where: { account_id: accountId, stage_id: stageId },
+    orderBy: { position: "asc" },
+    select: { position: true },
+  });
+  return positionBetween(null, first?.position ?? null);
+}
 
 @injectable()
 export class PrismaDealsRepository implements IDealsRepository {
@@ -41,6 +141,65 @@ export class PrismaDealsRepository implements IDealsRepository {
     });
   }
 
+  private toCard(row: CardRow): DealCard {
+    return {
+      id: row.id,
+      pipelineId: row.pipeline_id,
+      stageId: row.stage_id,
+      status: row.status,
+      stageEnteredAt: row.stage_entered_at,
+      lostReason: row.lost_reason,
+      closedAt: row.closed_at,
+      createdAt: row.created_at,
+      contact: {
+        id: row.contact.id,
+        name: row.contact.name,
+        email: row.contact.email,
+        phone: row.contact.phone?.e164 ?? null,
+      },
+      contactTags: row.contact.tags.map(({ tag }) => tag).sort(byLabel),
+      dealTags: row.tags.map(({ tag }) => tag).sort(byLabel),
+    };
+  }
+
+  /** The deals of the pipeline that match: the contact's trigrams of
+   *  `contact_search_idx` and `phone_search_idx` (the same expressions as
+   *  the contacts' search), any tag of the contact or of the deal. */
+  private filterSql(
+    accountId: string,
+    pipelineId: string,
+    filter: DealFilter,
+  ): Prisma.Sql {
+    const term = filter.search?.trim();
+    const digits = term && PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
+    const search = term
+      ? Prisma.sql`AND EXISTS (SELECT 1 FROM contact c
+          WHERE c.id = d.contact_id AND c.account_id = d.account_id
+            AND (contact_search_text(c.name, c.email) LIKE ${containsPattern(term)}
+            ${
+              digits
+                ? Prisma.sql`OR EXISTS (SELECT 1 FROM phone p
+                    WHERE p.id = c.phone_id AND p.e164 LIKE ${containsPattern(digits)})`
+                : Prisma.empty
+            }))`
+      : Prisma.empty;
+    const tagIds = filter.tagIds ?? [];
+    const tags =
+      tagIds.length > 0
+        ? Prisma.sql`AND (EXISTS (SELECT 1 FROM deal_tag dt
+              WHERE dt.deal_id = d.id AND dt.tag_id = ANY(${tagIds}::text[]))
+            OR EXISTS (SELECT 1 FROM contact_tag ct
+              WHERE ct.contact_id = d.contact_id AND ct.tag_id = ANY(${tagIds}::text[])))`
+        : Prisma.empty;
+    const statuses = filter.statuses ?? [];
+    const status =
+      statuses.length > 0
+        ? Prisma.sql`AND d.status::text = ANY(${statuses}::text[])`
+        : Prisma.empty;
+    return Prisma.sql`d.account_id = ${accountId} AND d.pipeline_id = ${pipelineId}
+      ${status} ${tags} ${search}`;
+  }
+
   async findById(accountId: string, id: string): Promise<Deal | null> {
     try {
       const row = await prisma.deal.findFirst({
@@ -53,12 +212,24 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
+  async findCard(accountId: string, id: string): Promise<DealCard | null> {
+    try {
+      const row = await prisma.deal.findFirst({
+        where: { id, account_id: accountId },
+        include: cardInclude,
+      });
+      return row ? this.toCard(row) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listByStage(accountId: string, stageId: string): Promise<Deal[]> {
     try {
       const rows = await prisma.deal.findMany({
         where: { account_id: accountId, stage_id: stageId },
         // The column is `COLLATE "C"`: the order of `deal-position`.
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
         include,
       });
       return rows.map((row) => this.toEntity(row));
@@ -67,10 +238,107 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
-  async create(accountId: string, data: CreateDealData): Promise<Deal> {
-    Deal.assertOpensIn(data.stage);
+  async listColumn(
+    accountId: string,
+    query: DealColumnQuery,
+  ): Promise<DealColumnPage> {
+    const { pipelineId, stageId, filter, sort, after, limit } = query;
+    const where = this.filterSql(accountId, pipelineId, filter);
+    const byPosition = sortsByPosition(sort);
+    const descending = sort === "shortestInStage";
+    // The indexes `(stage_id, position)` and `(stage_id, stage_entered_at)`.
+    const order = byPosition
+      ? Prisma.sql`d.position, d.id`
+      : descending
+        ? Prisma.sql`d.stage_entered_at DESC, d.id DESC`
+        : Prisma.sql`d.stage_entered_at, d.id`;
+    const page =
+      after?.by === "position" && byPosition
+        ? Prisma.sql`AND (d.position, d.id) > (${after.position}, ${after.id})`
+        : after?.by === "time" && !byPosition
+          ? descending
+            ? Prisma.sql`AND (d.stage_entered_at, d.id) < (${after.at}, ${after.id})`
+            : Prisma.sql`AND (d.stage_entered_at, d.id) > (${after.at}, ${after.id})`
+          : Prisma.empty;
+    try {
+      // One more row tells whether there is another page.
+      const rows = await bounded(
+        (tx) => tx.$queryRaw<
+          { id: string; position: string; stage_entered_at: Date }[]
+        >`
+          SELECT d.id, d.position, d.stage_entered_at FROM deal d
+          WHERE ${where} AND d.stage_id = ${stageId} ${page}
+          ORDER BY ${order}
+          LIMIT ${limit + 1}`,
+      );
+      const kept = rows.slice(0, limit);
+      const ids = kept.map(({ id }) => id);
+      const cards =
+        ids.length === 0
+          ? []
+          : await prisma.deal.findMany({
+              where: { account_id: accountId, id: { in: ids } },
+              include: cardInclude,
+            });
+      const last = kept.at(-1);
+      return {
+        cards: inOrderOf(ids, cards).map((row) => this.toCard(row)),
+        next:
+          rows.length > limit && last
+            ? byPosition
+              ? { by: "position", position: last.position, id: last.id }
+              : { by: "time", at: last.stage_entered_at, id: last.id }
+            : null,
+      };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async board(
+    accountId: string,
+    pipelineId: string,
+    filter: DealFilter,
+  ): Promise<DealBoardCounts> {
+    const where = this.filterSql(accountId, pipelineId, filter);
+    try {
+      const rows = await bounded(
+        (tx) => tx.$queryRaw<
+          { stage_id: string; status: Deal["status"]; count: number }[]
+        >`
+          SELECT d.stage_id, d.status, count(*)::int AS count FROM deal d
+          WHERE ${where}
+          GROUP BY d.stage_id, d.status`,
+      );
+      const counts: DealBoardCounts = {
+        byStage: new Map(),
+        open: 0,
+        won: 0,
+        lost: 0,
+      };
+      for (const { stage_id, status, count } of rows) {
+        counts.byStage.set(
+          stage_id,
+          (counts.byStage.get(stage_id) ?? 0) + count,
+        );
+        if (status === "OPEN") counts.open += count;
+        else if (status === "WON") counts.won += count;
+        else counts.lost += count;
+      }
+      return counts;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async create(accountId: string, data: CreateDealData): Promise<Deal | null> {
     try {
       const row = await inTransaction(async (tx) => {
+        if (!(await lockPipeline(tx, accountId, data.pipelineId))) return null;
+        const stages = await stagesOf(tx, accountId, data.pipelineId);
+        const stage = stages.find(({ id }) => id === data.stageId);
+        if (!stage) throw pipelineStageNotFound();
+        if (stage.isExit) throw dealStatusStageMismatch();
         // The foreign key ignores `deleted_at` and its lock lets the contact
         // be deleted meanwhile, after the trigger `contact_deals` ran: FOR
         // SHARE makes that delete (or merge) wait and take this deal too.
@@ -80,47 +348,112 @@ export class PrismaDealsRepository implements IDealsRepository {
             AND deleted_at IS NULL
           FOR SHARE`;
         if (live.length === 0) throw dealContactNotFound();
+        const close = data.close;
+        const target = close ? Deal.exitOf(stages) : stage;
         return tx.deal.create({
           data: {
             account_id: accountId,
-            pipeline_id: data.stage.pipelineId,
-            stage_id: data.stage.id,
+            pipeline_id: data.pipelineId,
+            stage_id: target.id,
             contact_id: data.contactId,
-            position: data.position,
+            position: await topOf(tx, accountId, target.id),
+            ...(close && {
+              status: close.status,
+              reopen_stage_id: stage.id,
+              lost_reason: lostReasonFor(close.status, close.lostReason),
+              closed_at: new Date(),
+            }),
             // `account_id` of each row comes from the deal's composite key.
             tags: { create: data.tagIds.map((tagId) => ({ tag_id: tagId })) },
           },
           include,
         });
       });
-      return this.toEntity(row);
+      return row ? this.toEntity(row) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async saveState(
+  async changeStatus(
     accountId: string,
     id: string,
-    state: DealState,
+    change: { status: Deal["status"]; lostReason: string | null },
+    now: Date,
   ): Promise<Deal | null> {
     try {
-      const row = await prisma.deal.update({
+      const row = await inTransaction(async (tx) => {
+        const found = await tx.deal.findFirst({
+          where: { id, account_id: accountId },
+          select: { pipeline_id: true },
+        });
+        // The pipeline first, then the deal, then the stage: the order of a
+        // stage save, so the two never wait on each other in a circle.
+        if (!found || !(await lockPipeline(tx, accountId, found.pipeline_id))) {
+          return null;
+        }
+        const locked = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (locked.length === 0) return null;
+        const current = await tx.deal.findFirstOrThrow({
+          where: { id, account_id: accountId },
+          include,
+        });
+        const deal = this.toEntity(current);
+        const stages = await stagesOf(tx, accountId, deal.pipelineId);
+        const target = deal.statusTarget(change.status, stages);
+        const position = target
+          ? await topOf(tx, accountId, target.id)
+          : deal.position;
+        const { state } = deal.withStatus(
+          change.status,
+          change.lostReason,
+          stages,
+          position,
+          now,
+        );
+        return tx.deal.update({
+          where: { id_account_id: { id, account_id: accountId } },
+          data: {
+            stage_id: state.stageId,
+            status: state.status,
+            position: state.position,
+            stage_entered_at: state.stageEnteredAt,
+            reopen_stage_id: state.reopenStageId,
+            lost_reason: state.lostReason,
+            closed_at: state.closedAt,
+          },
+          include,
+        });
+      });
+      return row ? this.toEntity(row) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async setTags(
+    accountId: string,
+    id: string,
+    tagIds: string[],
+  ): Promise<boolean> {
+    try {
+      await prisma.deal.update({
         where: { id_account_id: { id, account_id: accountId } },
         data: {
-          stage_id: state.stageId,
-          status: state.status,
-          position: state.position,
-          stage_entered_at: state.stageEnteredAt,
-          reopen_stage_id: state.reopenStageId,
-          lost_reason: state.lostReason,
-          closed_at: state.closedAt,
+          tags: {
+            deleteMany: { tag_id: { notIn: tagIds } },
+            connectOrCreate: tagIds.map((tagId) => ({
+              where: { deal_id_tag_id: { deal_id: id, tag_id: tagId } },
+              create: { tag_id: tagId },
+            })),
+          },
         },
-        include,
       });
-      return this.toEntity(row);
+      return true;
     } catch (error) {
-      if (isPrismaCode(error, "P2025")) return null;
+      if (isPrismaCode(error, "P2025")) return false;
       throw mapPrismaError(error);
     }
   }
@@ -131,6 +464,23 @@ export class PrismaDealsRepository implements IDealsRepository {
         where: { id, account_id: accountId },
       });
       return count > 0;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async recentLostReasons(accountId: string, limit: number): Promise<string[]> {
+    try {
+      const rows = await prisma.$queryRaw<{ reason: string }[]>`
+        SELECT reason FROM (
+          SELECT DISTINCT ON (lower(lost_reason)) lost_reason AS reason, closed_at
+          FROM deal
+          WHERE account_id = ${accountId} AND lost_reason IS NOT NULL
+          ORDER BY lower(lost_reason), closed_at DESC
+        ) latest
+        ORDER BY closed_at DESC
+        LIMIT ${limit}`;
+      return rows.map(({ reason }) => reason);
     } catch (error) {
       throw mapPrismaError(error);
     }

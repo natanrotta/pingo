@@ -104,7 +104,13 @@ export function useSavePipelineStages() {
       repositories.pipeline.savePipelineStages(id, input),
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.pipeline.detail(detail.pipeline.id), detail);
-      return queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() });
+      // A deleted stage's deals went to Base: the columns change too.
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.pipeline.deals(detail.pipeline.id),
+        }),
+      ]);
     },
   });
 }

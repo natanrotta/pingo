@@ -101,5 +101,100 @@
     "discardTitle": "Descartar as alterações?",
     "discardDescription": "As mudanças nas etapas ainda não foram salvas.",
     "discardConfirm": "Descartar"
+  },
+  "deals": {
+    "add": "Adicionar negócio",
+    "addTo": "Adicionar negócio em {{stage}}",
+    "total_zero": "Nenhum negócio",
+    "total_one": "{{count}} negócio",
+    "total_other": "{{count}} negócios",
+    "open_one": "{{count}} em aberto",
+    "open_other": "{{count}} em aberto",
+    "won_one": "{{count}} ganho",
+    "won_other": "{{count}} ganhos",
+    "lost_one": "{{count}} perdido",
+    "lost_other": "{{count}} perdidos",
+    "search": "Buscar por nome, e-mail ou telefone",
+    "status": {
+      "label": "Status",
+      "all": "Todos",
+      "OPEN": "Em aberto",
+      "WON": "Ganho",
+      "LOST": "Perdido"
+    },
+    "sort": {
+      "label": "Ordem",
+      "manual": "Manual",
+      "longestInStage": "Mais tempo na etapa",
+      "shortestInStage": "Menos tempo na etapa"
+    },
+    "entry": "Entrada",
+    "exit": "Saída",
+    "emptyFiltered": "Nenhum negócio com esses filtros.",
+    "age_zero": "Hoje",
+    "age_one": "{{count}}d",
+    "age_other": "{{count}}d",
+    "ageLabel_zero": "Entrou hoje nesta etapa",
+    "ageLabel_one": "Há {{count}} dia nesta etapa",
+    "ageLabel_other": "Há {{count}} dias nesta etapa",
+    "moreTags": "+{{count}}",
+    "tagsPlaceholder": "Selecione tags para o negócio",
+    "menu": {
+      "label": "Ações de {{name}}",
+      "open": "Abrir",
+      "won": "Marcar como ganho",
+      "lost": "Marcar como perdido",
+      "reopen": "Reabrir",
+      "remove": "Remover da pipeline"
+    },
+    "remove": {
+      "title": "Remover {{name}} da pipeline?",
+      "description": "O negócio sai desta origem para sempre. O contato continua na sua base.",
+      "confirm": "Remover",
+      "done": "Negócio removido"
+    },
+    "close": {
+      "wonTitle": "Marcar como ganho",
+      "lostTitle": "Marcar como perdido",
+      "wonDescription": "{{name}} vai para Concluído como ganho.",
+      "lostDescription": "{{name}} vai para Concluído como perdido.",
+      "reason": "Motivo da perda",
+      "reasonPlaceholder": "Ex.: Preço",
+      "reasonHelp": "Opcional, até {{max}} caracteres.",
+      "suggestions": "Motivos recentes",
+      "won": "Negócio ganho",
+      "lost": "Negócio perdido",
+      "reopened": "Negócio reaberto"
+    },
+    "create": {
+      "title": "Novo negócio",
+      "description": "Um contato da sua base entra em {{origin}}.",
+      "contact": "Contato",
+      "contactSearch": "Buscar contato por nome, e-mail ou telefone",
+      "noContacts": "Nenhum contato encontrado.",
+      "change": "Trocar contato",
+      "stage": "Etapa",
+      "status": "Status",
+      "tags": "Tags do negócio",
+      "submit": "Adicionar negócio",
+      "done": "Negócio adicionado",
+      "contactRequired": "Escolha um contato."
+    },
+    "drawer": {
+      "title": "Negócio",
+      "since": "desde {{date}}",
+      "stage": "Etapa",
+      "status": "Status",
+      "contactTags": "Tags do contato",
+      "dealTags": "Tags do negócio",
+      "none": "Nenhuma.",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "lostReason": "Motivo da perda",
+      "viewContact": "Ver contato",
+      "remove": "Remover da pipeline",
+      "notFound": "Este negócio não existe mais.",
+      "loadError": "Não foi possível carregar este negócio."
+    }
   }
 }

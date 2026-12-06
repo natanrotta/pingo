@@ -101,5 +101,100 @@
     "discardTitle": "Discard your changes?",
     "discardDescription": "Your changes to the stages are not saved yet.",
     "discardConfirm": "Discard"
+  },
+  "deals": {
+    "add": "Add deal",
+    "addTo": "Add deal to {{stage}}",
+    "total_zero": "No deals",
+    "total_one": "{{count}} deal",
+    "total_other": "{{count}} deals",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "won_one": "{{count}} won",
+    "won_other": "{{count}} won",
+    "lost_one": "{{count}} lost",
+    "lost_other": "{{count}} lost",
+    "search": "Search by name, e-mail or phone",
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "OPEN": "Open",
+      "WON": "Won",
+      "LOST": "Lost"
+    },
+    "sort": {
+      "label": "Order",
+      "manual": "Manual",
+      "longestInStage": "Longest in stage",
+      "shortestInStage": "Shortest in stage"
+    },
+    "entry": "Entry",
+    "exit": "Exit",
+    "emptyFiltered": "No deals match these filters.",
+    "age_zero": "Today",
+    "age_one": "{{count}}d",
+    "age_other": "{{count}}d",
+    "ageLabel_zero": "Entered this stage today",
+    "ageLabel_one": "{{count}} day in this stage",
+    "ageLabel_other": "{{count}} days in this stage",
+    "moreTags": "+{{count}}",
+    "tagsPlaceholder": "Select tags for the deal",
+    "menu": {
+      "label": "Actions for {{name}}",
+      "open": "Open",
+      "won": "Mark as won",
+      "lost": "Mark as lost",
+      "reopen": "Reopen",
+      "remove": "Remove from pipeline"
+    },
+    "remove": {
+      "title": "Remove {{name}} from the pipeline?",
+      "description": "The deal leaves this origin for good. The contact stays in your base.",
+      "confirm": "Remove",
+      "done": "Deal removed"
+    },
+    "close": {
+      "wonTitle": "Mark as won",
+      "lostTitle": "Mark as lost",
+      "wonDescription": "{{name}} goes to Done as won.",
+      "lostDescription": "{{name}} goes to Done as lost.",
+      "reason": "Lost reason",
+      "reasonPlaceholder": "E.g. Price",
+      "reasonHelp": "Optional, up to {{max}} characters.",
+      "suggestions": "Recent reasons",
+      "won": "Deal won",
+      "lost": "Deal lost",
+      "reopened": "Deal reopened"
+    },
+    "create": {
+      "title": "New deal",
+      "description": "A contact of your base joins {{origin}}.",
+      "contact": "Contact",
+      "contactSearch": "Search contacts by name, e-mail or phone",
+      "noContacts": "No contacts found.",
+      "change": "Change contact",
+      "stage": "Stage",
+      "status": "Status",
+      "tags": "Deal tags",
+      "submit": "Add deal",
+      "done": "Deal added",
+      "contactRequired": "Pick a contact."
+    },
+    "drawer": {
+      "title": "Deal",
+      "since": "since {{date}}",
+      "stage": "Stage",
+      "status": "Status",
+      "contactTags": "Contact tags",
+      "dealTags": "Deal tags",
+      "none": "None.",
+      "email": "E-mail",
+      "phone": "Phone",
+      "lostReason": "Lost reason",
+      "viewContact": "View contact",
+      "remove": "Remove from pipeline",
+      "notFound": "This deal no longer exists.",
+      "loadError": "This deal could not be loaded."
+    }
   }
 }

@@ -1,11 +1,18 @@
 import type {
+  CreateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealCard,
+  DealFilter,
+  DealPage,
+  ListDealsInput,
   Pipeline,
+  PipelineBoard,
   PipelineDetail,
   PipelineGroup,
   PipelineGroupWithPipelines,
   SavePipelineStagesInput,
+  UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -25,4 +32,18 @@ export interface PipelineRepository {
   savePipelineStages(id: string, input: SavePipelineStagesInput): Promise<PipelineDetail>;
   /** For good, with its stages and deals. */
   deletePipeline(id: string): Promise<void>;
+  /** How many deals match the filter, per stage and per status. */
+  getBoard(pipelineId: string, filter: DealFilter, signal?: AbortSignal): Promise<PipelineBoard>;
+  /** One page of one column. */
+  listDeals(pipelineId: string, input: ListDealsInput, signal?: AbortSignal): Promise<DealPage>;
+  /** At the top of the stage; won or lost, at the top of Concluído. */
+  createDeal(pipelineId: string, input: CreateDealInput): Promise<DealCard>;
+  getDeal(id: string, signal?: AbortSignal): Promise<DealCard>;
+  updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard>;
+  /** The deal's own tags, all of them. */
+  setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
+  /** Out of the origin; the contact stays. */
+  deleteDeal(id: string): Promise<void>;
+  /** The account's latest lost reasons, newest first. */
+  listLostReasons(signal?: AbortSignal): Promise<string[]>;
 }
