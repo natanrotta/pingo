@@ -232,6 +232,8 @@ export const ErrorCodes = {
   /** An open deal goes to a stage other than Concluído; a won or lost one
    *  only to Concluído. */
   DEAL_STATUS_STAGE_MISMATCH: "DEAL_STATUS_STAGE_MISMATCH",
+  /** No deal of the account has this id. */
+  DEAL_NOT_FOUND: "DEAL_NOT_FOUND",
 
   // E-mail marketing
   /** MillionSend refused the API key. */

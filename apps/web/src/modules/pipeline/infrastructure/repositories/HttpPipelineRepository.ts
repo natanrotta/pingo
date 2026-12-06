@@ -1,13 +1,21 @@
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
+import type { LostReasonsDTO } from "@pingo/shared-types";
 import type {
+  CreateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealCard,
+  DealFilter,
+  DealPage,
+  ListDealsInput,
   Pipeline,
+  PipelineBoard,
   PipelineDetail,
   PipelineGroup,
   PipelineGroupWithPipelines,
   SavePipelineStagesInput,
+  UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -70,5 +78,57 @@ export class HttpPipelineRepository implements PipelineRepository {
 
   deletePipeline(id: string): Promise<void> {
     return httpClient.delete<never, void>(`/pipeline/pipelines/${id}`);
+  }
+
+  getBoard(pipelineId: string, filter: DealFilter, signal?: AbortSignal): Promise<PipelineBoard> {
+    return httpClient.post<DealFilter, PipelineBoard>(
+      `/pipeline/pipelines/${pipelineId}/board`,
+      filter,
+      { signal },
+    );
+  }
+
+  listDeals(pipelineId: string, input: ListDealsInput, signal?: AbortSignal): Promise<DealPage> {
+    return httpClient.post<ListDealsInput, DealPage>(
+      `/pipeline/pipelines/${pipelineId}/deals/list`,
+      input,
+      { signal },
+    );
+  }
+
+  createDeal(pipelineId: string, input: CreateDealInput): Promise<DealCard> {
+    return httpClient.post<CreateDealInput, DealCard>(
+      `/pipeline/pipelines/${pipelineId}/deals`,
+      input,
+    );
+  }
+
+  getDeal(id: string, signal?: AbortSignal): Promise<DealCard> {
+    return httpClient.get<never, DealCard>(`/pipeline/deals/${id}`, { signal });
+  }
+
+  updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard> {
+    return httpClient.patch<UpdateDealStatusInput, DealCard>(
+      `/pipeline/deals/${id}/status`,
+      input,
+    );
+  }
+
+  setDealTags(id: string, tagIds: string[]): Promise<DealCard> {
+    return httpClient.put<{ tagIds: string[] }, DealCard>(`/pipeline/deals/${id}/tags`, {
+      tagIds,
+    });
+  }
+
+  deleteDeal(id: string): Promise<void> {
+    return httpClient.delete<never, void>(`/pipeline/deals/${id}`);
+  }
+
+  async listLostReasons(signal?: AbortSignal): Promise<string[]> {
+    const { reasons } = await httpClient.get<never, LostReasonsDTO>(
+      "/pipeline/lost-reasons",
+      { signal },
+    );
+    return reasons;
   }
 }

@@ -14,12 +14,15 @@ const repositories = vi.hoisted(() => ({
     deleteGroup: vi.fn(),
     deletePipeline: vi.fn(),
     createPipeline: vi.fn(),
+    getBoard: vi.fn(),
+    listDeals: vi.fn(),
   },
+  tags: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
 const { PipelinePage } = await import("./PipelinePage");
-const { pipeline } = repositories;
+const { pipeline, tags } = repositories;
 
 const geral: PipelineGroup = { id: "g1", name: "Geral", color: "gray", emoji: "🚀", isDefault: true, position: 0 };
 const marketing: PipelineGroup = { id: "g2", name: "Marketing", color: "pink", emoji: "📣", isDefault: false, position: 1 };
@@ -72,6 +75,9 @@ beforeEach(() => {
     { ...geral, pipelines: [summary("p1", "Inbound", "g1", 3)] },
     { ...marketing, pipelines: [summary("p2", "Eventos", "g2")] },
   ]);
+  tags.list.mockResolvedValue([]);
+  pipeline.getBoard.mockResolvedValue({ stages: [], total: 0, open: 0, won: 0, lost: 0 });
+  pipeline.listDeals.mockResolvedValue({ deals: [], nextCursor: null });
   pipeline.getPipeline.mockImplementation((id: string) =>
     Promise.resolve(id === "p2" ? detailOf("p2", "Eventos", marketing) : detailOf("p1", "Inbound")),
   );

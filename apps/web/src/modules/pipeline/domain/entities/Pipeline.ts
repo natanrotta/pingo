@@ -3,8 +3,14 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  CreateDealRequestDTO,
   CreatePipelineGroupRequestDTO,
   CreatePipelineRequestDTO,
+  DealCardDTO,
+  DealFilterDTO,
+  DealPageDTO,
+  ListDealsRequestDTO,
+  PipelineBoardDTO,
   PipelineDetailDTO,
   PipelineDTO,
   PipelineGroupDTO,
@@ -14,11 +20,19 @@ import type {
   PipelineSummaryDTO,
   SavePipelineStagesRequestDTO,
   SaveStageInputDTO,
+  UpdateDealStatusRequestDTO,
   UpdatePipelineGroupRequestDTO,
   UpdatePipelineRequestDTO,
 } from "@pingo/shared-types";
 
-export type { PipelineEmoji, PipelineStageKind, TagColor } from "@pingo/shared-types";
+export type {
+  DealSort,
+  DealStatus,
+  PipelineEmoji,
+  PipelineStageKind,
+  TagColor,
+  TagDTO as DealTag,
+} from "@pingo/shared-types";
 
 export type PipelineGroup = PipelineGroupDTO;
 /** A group with its origins, as the selector shows it. */
@@ -35,3 +49,13 @@ export type CreatePipelineGroupInput = CreatePipelineGroupRequestDTO;
 export type UpdatePipelineGroupInput = UpdatePipelineGroupRequestDTO;
 export type CreatePipelineInput = CreatePipelineRequestDTO;
 export type UpdatePipelineInput = UpdatePipelineRequestDTO;
+/** A deal on the board and in the drawer, with its contact and tags. */
+export type DealCard = DealCardDTO;
+/** The board's filter: the same for every column and for the counts. */
+export type DealFilter = DealFilterDTO;
+export type DealPage = DealPageDTO;
+export type ListDealsInput = ListDealsRequestDTO;
+/** How many deals match, per stage and per status. */
+export type PipelineBoard = PipelineBoardDTO;
+export type CreateDealInput = CreateDealRequestDTO;
+export type UpdateDealStatusInput = UpdateDealStatusRequestDTO;

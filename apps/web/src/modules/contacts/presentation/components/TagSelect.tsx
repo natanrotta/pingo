@@ -33,6 +33,9 @@ interface TagSelectProps {
   /** The ids of the tags chosen. */
   value: string[];
   onChange: (tagIds: string[]) => void;
+  /** Whose tags these are, when not a contact's (a deal's). */
+  label?: string;
+  placeholder?: string;
 }
 
 /**
@@ -44,6 +47,8 @@ export const TagSelect = memo(function TagSelect({
   tags,
   value,
   onChange,
+  label,
+  placeholder,
 }: TagSelectProps) {
   const { t } = useTranslation("contacts");
   const labelId = useId();
@@ -94,7 +99,7 @@ export const TagSelect = memo(function TagSelect({
   return (
     <Stack gap="1.5">
       <Text id={labelId} textStyle="label" fontSize="sm">
-        {t("form.tags")}
+        {label ?? t("form.tags")}
       </Text>
       <PopoverRoot
         open={isOpen}
@@ -169,7 +174,7 @@ export const TagSelect = memo(function TagSelect({
                 outline="none"
               >
                 <chakra.span truncate>
-                  {chosen.length === 0 ? t("tagSelect.placeholder") : null}
+                  {chosen.length === 0 ? (placeholder ?? t("tagSelect.placeholder")) : null}
                 </chakra.span>
                 <Icon boxSize={3.5} color="text.muted" aria-hidden>
                   <FiChevronDown />

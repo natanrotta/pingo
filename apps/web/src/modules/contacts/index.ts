@@ -1,8 +1,11 @@
 export { ContactsPage } from "@/modules/contacts/presentation/pages/ContactsPage";
 export { ChatContact } from "@/modules/contacts/presentation/components/ChatContact";
 export {
+  useContact,
   useContactsList,
 } from "@/modules/contacts/presentation/hooks/useContacts";
+export { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
+export { TagSelect } from "@/modules/contacts/presentation/components/TagSelect";
 export { useTags } from "@/modules/contacts/presentation/hooks/useTags";
 export type {
   CampaignOption,

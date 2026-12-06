@@ -3,7 +3,7 @@
 // that put a contact in one of them.
 // ------------------------------------------------------------------
 
-import type { TagColor } from "./contacts.js";
+import type { TagColor, TagDTO } from "./contacts.js";
 
 /** ENTRY is Base (fixed, first), EXIT is Concluído (fixed, last). */
 export const PIPELINE_STAGE_KINDS = ["ENTRY", "CUSTOM", "EXIT"] as const;
@@ -39,6 +39,12 @@ export const MAX_CUSTOM_STAGES = MAX_STAGES_PER_PIPELINE - 2;
 export const MAX_STAGE_NAME_LENGTH = 30;
 
 export const MAX_DEAL_LOST_REASON_LENGTH = 120;
+
+/** Deals in one page of a column. */
+export const DEAL_PAGE_SIZE = 30;
+
+/** The most tags a deal has of its own. */
+export const MAX_DEAL_TAGS = 50;
 
 /** A group's or a pipeline's name. */
 export const MAX_PIPELINE_NAME_LENGTH = 60;
@@ -150,4 +156,95 @@ export interface DealDTO {
   tagIds: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** The filter of the board: the same for every column and for the counts.
+ *  `search` looks in the contact's name, e-mail and phone; `tagIds` takes a
+ *  deal with any of them, on the contact or on the deal; no `statuses` (or
+ *  an empty list) is every status. */
+export interface DealFilterDTO {
+  search?: string;
+  tagIds?: string[];
+  statuses?: DealStatus[];
+}
+
+/** `POST /pipeline/pipelines/:id/board` 200: the deals that match, per stage
+ *  and per status. */
+export interface PipelineBoardDTO {
+  stages: { stageId: string; count: number }[];
+  total: number;
+  open: number;
+  won: number;
+  lost: number;
+}
+
+/** `POST /pipeline/pipelines/:id/deals/list` body: one page of one column. */
+export interface ListDealsRequestDTO extends DealFilterDTO {
+  stageId: string;
+  sort?: DealSort;
+  /** `nextCursor` of the previous page, of the same order. */
+  cursor?: string;
+  limit?: number;
+}
+
+/** The contact of a deal, as the card shows it. */
+export interface DealContactDTO {
+  id: string;
+  name: string;
+  email: string | null;
+  /** `+5548991023381`. */
+  phone: string | null;
+}
+
+/** A deal on the board and in the drawer. */
+export interface DealCardDTO {
+  id: string;
+  pipelineId: string;
+  stageId: string;
+  status: DealStatus;
+  stageEnteredAt: string;
+  lostReason: string | null;
+  closedAt: string | null;
+  contact: DealContactDTO;
+  /** The contact's tags: read only here. */
+  contactTags: TagDTO[];
+  /** The deal's own tags. */
+  dealTags: TagDTO[];
+  createdAt: string;
+}
+
+/** `POST /pipeline/pipelines/:id/deals/list` 200. */
+export interface DealPageDTO {
+  deals: DealCardDTO[];
+  nextCursor: string | null;
+}
+
+/** `POST /pipeline/pipelines/:id/deals` body: a deal for a contact, at the
+ *  top of `stageId` (never Concluído). Won or lost, it goes to the top of
+ *  Concluído and reopens in `stageId`. Answers the `DealCardDTO` (201). */
+export interface CreateDealRequestDTO {
+  contactId: string;
+  stageId: string;
+  status?: DealStatus;
+  lostReason?: string;
+  tagIds?: string[];
+}
+
+/** `PATCH /pipeline/deals/:id/status` body. Answers the `DealCardDTO`. */
+export interface UpdateDealStatusRequestDTO {
+  status: DealStatus;
+  /** Kept only when lost; trimmed, empty is none. */
+  lostReason?: string;
+}
+
+/** `PUT /pipeline/deals/:id/tags` body: the deal's own tags, all of them.
+ *  Answers the `DealCardDTO`. */
+export interface SetDealTagsRequestDTO {
+  tagIds: string[];
+}
+
+/** `GET /pipeline/lost-reasons` 200: the account's latest reasons, newest
+ *  first, each once. */
+export interface LostReasonsDTO {
+  reasons: string[];
 }

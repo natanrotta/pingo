@@ -23,9 +23,10 @@ import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 interface TagsFilterMenuProps {
   tags: TagWithCount[];
   tagIds: readonly string[];
-  tagMatch: TagMatch;
+  /** Without `onMatchChange`, "any" only: no choice is shown. */
+  tagMatch?: TagMatch;
   onToggle: (tagId: string) => void;
-  onMatchChange: (value: TagMatch) => void;
+  onMatchChange?: (value: TagMatch) => void;
   onClear: () => void;
   /** `false` inside a modal: the list renders in the dialog, not over it. */
   portalled?: boolean;
@@ -36,7 +37,7 @@ interface TagsFilterMenuProps {
 export const TagsFilterMenu = memo(function TagsFilterMenu({
   tags,
   tagIds,
-  tagMatch,
+  tagMatch = "any",
   onToggle,
   onMatchChange,
   onClear,
@@ -152,16 +153,20 @@ export const TagsFilterMenu = memo(function TagsFilterMenu({
           </Stack>
         </Box>
         <Stack gap="2" p="2" borderTopWidth="1px" borderColor="border.subtle">
-          <Text fontSize="xs" color="text.muted" px="1">
-            {t("filter.match")}
-          </Text>
-          <SegmentedControl<TagMatch>
-            value={tagMatch}
-            onChange={onMatchChange}
-            options={matchOptions}
-            ariaLabel={t("filter.match")}
-            isFitted
-          />
+          {onMatchChange ? (
+            <>
+              <Text fontSize="xs" color="text.muted" px="1">
+                {t("filter.match")}
+              </Text>
+              <SegmentedControl<TagMatch>
+                value={tagMatch}
+                onChange={onMatchChange}
+                options={matchOptions}
+                ariaLabel={t("filter.match")}
+                isFitted
+              />
+            </>
+          ) : null}
           <Button
             size="xs"
             variant="ghost"

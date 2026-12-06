@@ -64,3 +64,6 @@ export const pipelineNotFound = (): NotFoundError =>
     undefined,
     ErrorCodes.PIPELINE_NOT_FOUND,
   );
+
+export const dealNotFound = (): NotFoundError =>
+  new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);

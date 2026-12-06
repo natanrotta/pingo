@@ -62,24 +62,27 @@ describe("SavePipelineStagesUseCase", () => {
       ],
     });
     const [, contato, proposta] = await stages.listByPipeline("a", pipelineId);
-    const inBase = await deals.create("a", {
-      stage: base,
+    deals.addContact({ id: "c0" });
+    const inBase = (await deals.create("a", {
+      pipelineId: base!.pipelineId,
+      stageId: base!.id,
       contactId: "c0",
-      position: "a0",
       tagIds: [],
-    });
-    const second = await deals.create("a", {
-      stage: proposta!,
+    }))!;
+    deals.addContact({ id: "c2" });
+    const second = (await deals.create("a", {
+      pipelineId: proposta!.pipelineId,
+      stageId: proposta!.id,
       contactId: "c2",
-      position: "a0",
       tagIds: [],
-    });
-    const first = await deals.create("a", {
-      stage: contato!,
+    }))!;
+    deals.addContact({ id: "c1" });
+    const first = (await deals.create("a", {
+      pipelineId: contato!.pipelineId,
+      stageId: contato!.id,
       contactId: "c1",
-      position: "a5",
       tagIds: [],
-    });
+    }))!;
     expect(saved.stages.every((stage) => stage.dealCount === 0)).toBe(true);
 
     const after = await sut.execute({

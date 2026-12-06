@@ -14,13 +14,22 @@ import {
   UpdatePipelineDTOSchema,
 } from "@modules/pipeline/application/dto/pipeline.dto";
 import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/pipeline-stages.dto";
+import {
+  CreateDealDTOSchema,
+  DealFilterDTOSchema,
+  ListDealsDTOSchema,
+  SetDealTagsDTOSchema,
+  UpdateDealStatusDTOSchema,
+} from "@modules/pipeline/application/dto/deal.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
+import { DealsController } from "../controller/deals.controller";
 import { PipelineGroupsController } from "../controller/pipeline-groups.controller";
 import { PipelinesController } from "../controller/pipelines.controller";
 
 const pipelineRoutes = Router();
 const groups = container.resolve(PipelineGroupsController);
 const pipelines = container.resolve(PipelinesController);
+const deals = container.resolve(DealsController);
 
 pipelineRoutes.use(authMiddleware());
 
@@ -71,6 +80,47 @@ pipelineRoutes.delete(
   "/pipelines/:id",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(pipelines.delete.bind(pipelines)),
+);
+
+// POST for the lists, like `/contacts/list`: the filter carries lists of ids.
+pipelineRoutes.post(
+  "/pipelines/:id/board",
+  validateRequest({ params: UuidParamSchema, body: DealFilterDTOSchema }),
+  asyncHandler(deals.board.bind(deals)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/deals/list",
+  validateRequest({ params: UuidParamSchema, body: ListDealsDTOSchema }),
+  asyncHandler(deals.list.bind(deals)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/deals",
+  validateRequest({ params: UuidParamSchema, body: CreateDealDTOSchema }),
+  asyncHandler(deals.create.bind(deals)),
+);
+pipelineRoutes.get(
+  "/lost-reasons",
+  asyncHandler(deals.lostReasons.bind(deals)),
+);
+pipelineRoutes.get(
+  "/deals/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deals.get.bind(deals)),
+);
+pipelineRoutes.patch(
+  "/deals/:id/status",
+  validateRequest({ params: UuidParamSchema, body: UpdateDealStatusDTOSchema }),
+  asyncHandler(deals.updateStatus.bind(deals)),
+);
+pipelineRoutes.put(
+  "/deals/:id/tags",
+  validateRequest({ params: UuidParamSchema, body: SetDealTagsDTOSchema }),
+  asyncHandler(deals.setTags.bind(deals)),
+);
+pipelineRoutes.delete(
+  "/deals/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deals.delete.bind(deals)),
 );
 
 export { pipelineRoutes };

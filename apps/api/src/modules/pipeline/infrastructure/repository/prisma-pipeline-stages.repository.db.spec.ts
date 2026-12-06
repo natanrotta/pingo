@@ -17,16 +17,17 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
   let pipelineId: string;
   let base: PipelineStage;
 
-  const newDeal = async (stage: PipelineStage, position: string) => {
+  /** At the top of `stage`. */
+  const newDeal = async (stage: PipelineStage) => {
     const contact = await prisma.contact.create({
       data: { account_id: accountId, name: "Ana", source: "MANUAL" },
     });
-    return deals.create(accountId, {
-      stage,
+    return (await deals.create(accountId, {
+      pipelineId: stage.pipelineId,
+      stageId: stage.id,
       contactId: contact.id,
-      position,
       tagIds: [],
-    });
+    }))!;
   };
 
   beforeEach(async () => {
@@ -77,12 +78,16 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
         { name: "Proposta", color: "pink" },
       ],
     ))!;
-    const inBase = await newDeal(base, "a0");
-    const b = await newDeal(proposta!, "a0");
-    const a = await newDeal(contato!, "a3");
-    const won = await newDeal(contato!, "a1");
-    const closed = won.close("WON", done!, "a0", null, new Date());
-    await deals.saveState(accountId, won.id, closed.state);
+    const inBase = await newDeal(base);
+    const b = await newDeal(proposta!);
+    const a = await newDeal(contato!);
+    const won = await newDeal(contato!);
+    await deals.changeStatus(
+      accountId,
+      won.id,
+      { status: "WON", lostReason: null },
+      new Date(),
+    );
 
     const saved = (await stages.save(accountId, pipelineId, []))!;
 

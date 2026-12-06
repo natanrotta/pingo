@@ -1,54 +1,51 @@
 import { memo } from "react";
-import { Box, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
-import { TagDot } from "@/modules/contacts";
-import type { PipelineStageWithCount } from "@/modules/pipeline/domain/entities/Pipeline";
-import { CountBadge } from "@/shared/components/ui/CountBadge";
+import { Flex, Skeleton, Stack } from "@chakra-ui/react";
+import type {
+  DealFilter,
+  DealSort,
+  PipelineBoard as BoardCounts,
+  PipelineStage,
+} from "@/modules/pipeline/domain/entities/Pipeline";
+import type { DealActions } from "./DealCardView";
+import { COLUMN_WIDTH, StageColumn } from "./StageColumn";
 
-const COLUMN_WIDTH = "280px";
-
-interface PipelineBoardProps {
-  stages: PipelineStageWithCount[];
+interface PipelineBoardProps extends DealActions {
+  pipelineId: string;
+  stages: PipelineStage[];
+  counts: BoardCounts | undefined;
+  filter: DealFilter;
+  sort: DealSort;
+  isFiltered: boolean;
+  now: number;
+  onAdd: (stage: PipelineStage) => void;
 }
 
 /** The stages of an origin side by side, Base first and Concluído last, each
- *  a column the deals go in. */
-export const PipelineBoard = memo(function PipelineBoard({ stages }: PipelineBoardProps) {
-  const { t } = useTranslation("pipeline");
+ *  a column of its deals; the board scrolls sideways. */
+export const PipelineBoard = memo(function PipelineBoard({
+  stages,
+  counts,
+  onAdd,
+  ...column
+}: PipelineBoardProps) {
   return (
-    <Flex gap="3" overflowX="auto" pb="2" align="stretch" minH="420px" data-cy="pipeline-board">
+    <Flex
+      gap="3"
+      overflowX="auto"
+      pb="2"
+      align="stretch"
+      h="calc(100dvh - 260px)"
+      minH="420px"
+      data-cy="pipeline-board"
+    >
       {stages.map((stage) => (
-        <Stack
+        <StageColumn
           key={stage.id}
-          as="section"
-          aria-label={stage.name}
-          flex={`0 0 ${COLUMN_WIDTH}`}
-          gap="2"
-          p="2"
-          borderRadius="12px"
-          bg="bg.subtle"
-          borderWidth="1px"
-          borderColor="border.subtle"
-          data-cy="pipeline-stage"
-        >
-          <Flex align="center" gap="2" px="1" minH="8">
-            <TagDot color={stage.color} />
-            <Text flex="1" minW={0} fontSize="sm" fontWeight="semibold" truncate>
-              {stage.name}
-            </Text>
-            <CountBadge
-              count={stage.dealCount}
-              max={Number.MAX_SAFE_INTEGER}
-              variant="subtle"
-              ariaLabel={t("switcher.deals", { count: stage.dealCount })}
-            />
-          </Flex>
-          <Box flex="1" display="grid" placeItems="center" px="2">
-            <Text fontSize="xs" color="text.muted" textAlign="center">
-              {t("board.emptyStage")}
-            </Text>
-          </Box>
-        </Stack>
+          stage={stage}
+          count={counts?.stages.find((item) => item.stageId === stage.id)?.count}
+          onAdd={stage.kind === "EXIT" ? undefined : onAdd}
+          {...column}
+        />
       ))}
     </Flex>
   );

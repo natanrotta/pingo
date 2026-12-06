@@ -13,5 +13,21 @@ export function pipelineWorld() {
   const pipelines = new InMemoryPipelinesRepository(stages, deals);
   groups.pipelines = pipelines;
   stages.deals = deals;
+  deals.stages = stages;
   return { groups, stages, deals, pipelines };
+}
+
+/** A world with one origin of account "a" (Base and Concluído only) and its
+ *  contact "c1". */
+export async function boardWorld() {
+  const world = pipelineWorld();
+  const group = await world.groups.ensureDefault("a");
+  const created = await world.pipelines.create("a", {
+    groupId: group.id,
+    name: "Inbound",
+  });
+  const [base, done] = created.stages;
+  if (!base || !done) throw new Error("An origin without Base or Concluído");
+  world.deals.addContact({ id: "c1", name: "Ana" });
+  return { ...world, pipelineId: created.pipeline.id, base, done };
 }

@@ -11,12 +11,13 @@ describe("DeletePipelineUseCase", () => {
       groupId: main.id,
       name: "Inbound",
     });
-    await deals.create("a", {
-      stage: created.stages[0]!,
+    deals.addContact({ id: "c1" });
+    (await deals.create("a", {
+      pipelineId: created.stages[0]!.pipelineId,
+      stageId: created.stages[0]!.id,
       contactId: "c1",
-      position: "a0",
       tagIds: [],
-    });
+    }))!;
 
     await expect(sut.execute("b", created.pipeline.id)).rejects.toMatchObject({
       statusCode: 404,
