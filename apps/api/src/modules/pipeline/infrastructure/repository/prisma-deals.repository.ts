@@ -482,6 +482,80 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
+  async importMany(
+    accountId: string,
+    pipelineId: string,
+    stageId: string,
+    contactIds: string[],
+  ): Promise<number | null> {
+    try {
+      return await inTransaction(async (tx) => {
+        if (!(await lockPipeline(tx, accountId, pipelineId))) return null;
+        const stage = (await stagesOf(tx, accountId, pipelineId)).find(
+          ({ id }) => id === stageId,
+        );
+        if (!stage) throw pipelineStageNotFound();
+        if (stage.isExit) throw dealStatusStageMismatch();
+        if (contactIds.length === 0) return 0;
+        // FOR SHARE, as in `create`, in id order: two imports of the same
+        // contacts never wait on each other in a circle.
+        const live = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM contact
+          WHERE id = ANY(${contactIds}::text[]) AND account_id = ${accountId}
+            AND deleted_at IS NULL
+          ORDER BY id
+          FOR SHARE`;
+        const found = new Set(live.map(({ id }) => id));
+        const picked = contactIds.filter((id) => found.has(id));
+        if (picked.length === 0) return 0;
+        await lockStage(tx, accountId, stageId);
+        const first = await tx.deal.findFirst({
+          where: { account_id: accountId, stage_id: stageId },
+          orderBy: { position: "asc" },
+          select: { position: true },
+        });
+        const keys = positionsBetween(
+          null,
+          first?.position ?? null,
+          picked.length,
+        );
+        const { count } = await tx.deal.createMany({
+          data: picked.map((contactId, i) => ({
+            account_id: accountId,
+            pipeline_id: pipelineId,
+            stage_id: stageId,
+            contact_id: contactId,
+            position: keys[i] as string,
+          })),
+        });
+        return count;
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async contactsIn(
+    accountId: string,
+    pipelineId: string,
+    contactIds: string[],
+  ): Promise<string[]> {
+    try {
+      const rows = await prisma.deal.findMany({
+        where: {
+          account_id: accountId,
+          pipeline_id: pipelineId,
+          contact_id: { in: contactIds },
+        },
+        distinct: ["contact_id"],
+        select: { contact_id: true },
+      });
+      return rows.map((row) => row.contact_id);
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async changeStatus(
     accountId: string,
     id: string,

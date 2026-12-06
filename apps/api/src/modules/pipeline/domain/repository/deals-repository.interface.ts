@@ -106,6 +106,23 @@ export interface IDealsRepository {
    *  the deal commits, so deleting or merging it at the same time waits and
    *  takes the deal too. Null when the pipeline is not the account's. */
   create(accountId: string, data: CreateDealData): Promise<Deal | null>;
+  /** One open deal per contact, all at the top of the stage in the order
+   *  given, in one transaction; the contacts are locked like `create`. A
+   *  contact that is not a live one of the account is skipped. The stage is
+   *  checked like `create`. Null when the pipeline is not the account's, else
+   *  how many deals were made. */
+  importMany(
+    accountId: string,
+    pipelineId: string,
+    stageId: string,
+    contactIds: string[],
+  ): Promise<number | null>;
+  /** Which of the contacts already have a deal in the pipeline. */
+  contactsIn(
+    accountId: string,
+    pipelineId: string,
+    contactIds: string[],
+  ): Promise<string[]>;
   /** Won or lost: to the top of Concluído. Open: back to the top of the
    *  stage it closed from, or Base. Won ↔ lost stays where it is. Null when
    *  the deal is gone. */

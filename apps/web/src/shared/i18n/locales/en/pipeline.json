@@ -205,6 +205,23 @@
       "moved": "Deal moved to {{stage}}",
       "closeTitle": "Close deal",
       "closeDescription": "{{name}} goes to Done. Won or lost?"
+    },
+    "import": {
+      "open": "Import from contacts",
+      "title": "Import from contacts",
+      "description": "Contacts from your base join {{origin}}, each as an open deal.",
+      "stage": "Join the stage",
+      "list": "Contacts",
+      "selectAll": "Select all ({{count}})",
+      "limit": "Up to {{max}} per import, oldest first.",
+      "already": "Already in this origin",
+      "selected_one": "1 contact selected",
+      "selected_other": "{{count}} contacts selected",
+      "submit_one": "Import 1 contact",
+      "submit_other": "Import {{count}} contacts",
+      "done_one": "1 deal added",
+      "done_other": "{{count}} deals added",
+      "none": "No deals added: the contacts are no longer in the base."
     }
   }
 }

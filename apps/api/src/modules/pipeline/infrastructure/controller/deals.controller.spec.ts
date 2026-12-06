@@ -61,6 +61,25 @@ describe("DealsController", () => {
     expect(status).toHaveBeenLastCalledWith(201);
   });
 
+  it("import and contacts → 200 for the origin of the path, the session's account", async () => {
+    const { req, res, status } = mockReqRes({
+      body: { stageId: "s1", contactIds: ["c1"], accountId: "other" },
+    });
+    await controller.import(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      stageId: "s1",
+      contactIds: ["c1"],
+      accountId: "acc-1",
+      pipelineId: "x1",
+    });
+    expect(status).toHaveBeenLastCalledWith(200);
+    await controller.contacts(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: "acc-1", pipelineId: "x1" }),
+    );
+    expect(status).toHaveBeenLastCalledWith(200);
+  });
+
   it("get, status and tags → 200 for the deal of the path", async () => {
     const { req, res, status } = mockReqRes({ body: { status: "WON" } });
     await controller.get(req, res);

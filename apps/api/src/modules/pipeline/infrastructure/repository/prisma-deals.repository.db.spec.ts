@@ -617,6 +617,47 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     });
   });
 
+  it("imports 500 contacts at the top of a stage in one call, skipping the deleted and strangers", async () => {
+    const old = await newDeal(base);
+    const many = await prisma.contact.createManyAndReturn({
+      data: Array.from({ length: 500 }, (_, i) => ({
+        account_id: accountId,
+        name: `Contato ${i}`,
+        source: "MANUAL" as const,
+      })),
+      select: { id: true },
+    });
+    const ids = many.map(({ id }) => id);
+    const gone = await newContact();
+    await prisma.contact.update({
+      where: { id: gone },
+      data: { deleted_at: new Date() },
+    });
+    const stranger = await newContact(otherAccountId);
+
+    const created = await deals.importMany(accountId, pipelineId, base.id, [
+      ...ids,
+      gone,
+      stranger,
+    ]);
+
+    expect(created).toBe(500);
+    const all = await order(base);
+    expect(all).toHaveLength(501);
+    expect(all[500]).toBe(old.id);
+    const first = await deals.findById(accountId, all[0]!);
+    expect(first?.contactId).toBe(ids[0]);
+    expect(
+      await deals.contactsIn(accountId, pipelineId, [ids[0]!, gone, contactId]),
+    ).toEqual(expect.arrayContaining([ids[0], contactId]));
+    await expect(
+      deals.importMany(accountId, pipelineId, done.id, ids.slice(0, 1)),
+    ).rejects.toMatchObject({ code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH });
+    expect(
+      await deals.importMany(otherAccountId, pipelineId, base.id, ids),
+    ).toBeNull();
+  }, 30_000);
+
   it("deletes a pipeline with its stages and deals", async () => {
     const deal = await newDeal(base);
     await prisma.pipeline.delete({ where: { id: pipelineId } });

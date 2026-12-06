@@ -17,8 +17,10 @@ import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/p
 import {
   CreateDealDTOSchema,
   DealFilterDTOSchema,
+  ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
+  PipelineContactsDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "@modules/pipeline/application/dto/deal.dto";
@@ -98,6 +100,16 @@ pipelineRoutes.post(
   "/pipelines/:id/deals",
   validateRequest({ params: UuidParamSchema, body: CreateDealDTOSchema }),
   asyncHandler(deals.create.bind(deals)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/deals/import",
+  validateRequest({ params: UuidParamSchema, body: ImportDealsDTOSchema }),
+  asyncHandler(deals.import.bind(deals)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/deals/contacts",
+  validateRequest({ params: UuidParamSchema, body: PipelineContactsDTOSchema }),
+  asyncHandler(deals.contacts.bind(deals)),
 );
 pipelineRoutes.get(
   "/lost-reasons",

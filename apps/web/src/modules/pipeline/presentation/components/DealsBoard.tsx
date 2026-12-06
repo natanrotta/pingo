@@ -24,6 +24,7 @@ import { BoardToolbar } from "./BoardToolbar";
 import { CloseDealModal } from "./CloseDealModal";
 import { DealCreateModal } from "./DealCreateModal";
 import { DealDrawer } from "./DealDrawer";
+import { ImportContactsModal } from "./ImportContactsModal";
 import { PipelineBoard } from "./PipelineBoard";
 
 interface DealsBoardProps {
@@ -55,6 +56,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   // Days in a stage are counted from when the board opened.
   const [now] = useState(() => Date.now());
   const [creating, setCreating] = useState<Creating | null>(null);
+  const [importing, setImporting] = useState(false);
   const [openDealId, setOpenDealId] = useState<string | null>(null);
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
@@ -160,6 +162,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
         onSortChange={filters.setSort}
         counts={boardQuery.data}
         onAdd={() => create()}
+        onImport={() => setImporting(true)}
       />
       <PipelineBoard
         pipelineId={pipelineId}
@@ -184,6 +187,14 @@ export function DealsBoard({ detail }: DealsBoardProps) {
           onClose={() => setCreating(null)}
           detail={detail}
           initialStageId={creating.stageId}
+          tags={tags}
+        />
+      ) : null}
+      {importing ? (
+        <ImportContactsModal
+          isOpen
+          onClose={() => setImporting(false)}
+          detail={detail}
           tags={tags}
         />
       ) : null}

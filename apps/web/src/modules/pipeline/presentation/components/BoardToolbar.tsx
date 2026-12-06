@@ -8,7 +8,7 @@ import type {
   PipelineBoard,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import type { StatusFilter } from "@/modules/pipeline/presentation/utils/boardFilters";
-import { FiPlus } from "@/shared/components/icons";
+import { FiPlus, FiUsers } from "@/shared/components/icons";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
 
@@ -25,10 +25,11 @@ interface BoardToolbarProps {
   onSortChange: (sort: DealSort) => void;
   counts: PipelineBoard | undefined;
   onAdd: () => void;
+  onImport: () => void;
 }
 
 /** Above the board: the search, the tags, the status, the order, how many
- *  deals match and "Adicionar negócio". */
+ *  deals match, "Importar da base" and "Adicionar negócio". */
 export const BoardToolbar = memo(function BoardToolbar({
   search,
   onSearchChange,
@@ -42,6 +43,7 @@ export const BoardToolbar = memo(function BoardToolbar({
   onSortChange,
   counts,
   onAdd,
+  onImport,
 }: BoardToolbarProps) {
   const { t } = useTranslation("pipeline");
   const statusOptions = useMemo(
@@ -99,6 +101,10 @@ export const BoardToolbar = memo(function BoardToolbar({
       <Text flex="1" fontSize="sm" color="text.muted" textAlign="end" minW="max-content" data-cy="pipeline-summary">
         {summary}
       </Text>
+      <Button size="sm" variant="outline" onClick={onImport} data-cy="pipeline-import">
+        <FiUsers aria-hidden />
+        {t("deals.import.open")}
+      </Button>
       <Button size="sm" onClick={onAdd} data-cy="pipeline-add-deal">
         <FiPlus aria-hidden />
         {t("deals.add")}

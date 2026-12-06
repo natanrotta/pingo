@@ -205,6 +205,25 @@
       "moved": "Negócio movido para {{stage}}",
       "closeTitle": "Fechar negócio",
       "closeDescription": "{{name}} vai para Concluído. Ganho ou perdido?"
+    },
+    "import": {
+      "open": "Importar da base",
+      "title": "Importar da base",
+      "description": "Contatos da sua base entram em {{origin}}, cada um como um negócio em aberto.",
+      "stage": "Entram na etapa",
+      "list": "Contatos",
+      "selectAll": "Selecionar todos ({{count}})",
+      "limit": "Até {{max}} por importação, os mais antigos primeiro.",
+      "already": "Já está nesta origem",
+      "selected_zero": "Nenhum contato selecionado",
+      "selected_one": "1 contato selecionado",
+      "selected_other": "{{count}} contatos selecionados",
+      "submit_zero": "Importar",
+      "submit_one": "Importar 1 contato",
+      "submit_other": "Importar {{count}} contatos",
+      "done_one": "1 negócio adicionado",
+      "done_other": "{{count}} negócios adicionados",
+      "none": "Nenhum negócio adicionado: os contatos não estão mais na base."
     }
   }
 }

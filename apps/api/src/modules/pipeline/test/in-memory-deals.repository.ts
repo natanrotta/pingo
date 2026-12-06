@@ -175,6 +175,69 @@ export class InMemoryDealsRepository implements IDealsRepository {
     return new Deal(props);
   }
 
+  async importMany(
+    accountId: string,
+    pipelineId: string,
+    stageId: string,
+    contactIds: string[],
+  ): Promise<number | null> {
+    const stages =
+      (await this.stages?.listByPipeline(accountId, pipelineId)) ?? [];
+    if (stages.length === 0) return null;
+    const stage = stages.find(({ id }) => id === stageId);
+    if (!stage) throw pipelineStageNotFound();
+    if (stage.isExit) throw dealStatusStageMismatch();
+    const picked = contactIds.filter((id) => {
+      const contact = this.contacts.get(id);
+      return contact?.accountId === accountId && !contact.deleted;
+    });
+    const keys = positionsBetween(
+      null,
+      this.inStage(accountId, stageId)[0]?.position ?? null,
+      picked.length,
+    );
+    const now = new Date();
+    picked.forEach((contactId, i) => {
+      const id = randomUUID();
+      this.rows.set(id, {
+        id,
+        accountId,
+        pipelineId,
+        stageId,
+        contactId,
+        position: keys[i] as string,
+        tagIds: [],
+        status: "OPEN",
+        stageEnteredAt: now,
+        reopenStageId: null,
+        lostReason: null,
+        closedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    return picked.length;
+  }
+
+  async contactsIn(
+    accountId: string,
+    pipelineId: string,
+    contactIds: string[],
+  ): Promise<string[]> {
+    const wanted = new Set(contactIds);
+    const found = new Set<string>();
+    for (const row of this.rows.values()) {
+      if (
+        row.accountId === accountId &&
+        row.pipelineId === pipelineId &&
+        wanted.has(row.contactId)
+      ) {
+        found.add(row.contactId);
+      }
+    }
+    return [...found];
+  }
+
   async changeStatus(
     accountId: string,
     id: string,

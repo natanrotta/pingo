@@ -3,8 +3,10 @@ import { container } from "tsyringe";
 import {
   CreateDealUseCase,
   DeleteDealUseCase,
+  FindPipelineContactsUseCase,
   GetDealUseCase,
   GetPipelineBoardUseCase,
+  ImportDealsUseCase,
   ListDealsUseCase,
   ListLostReasonsUseCase,
   MoveDealUseCase,
@@ -36,6 +38,22 @@ export class DealsController {
       .resolve(CreateDealUseCase)
       .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
     return res.status(201).json({ ok: true, data });
+  }
+
+  async import(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(ImportDealsUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async contacts(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(FindPipelineContactsUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
+    return res.status(200).json({ ok: true, data });
   }
 
   async get(req: Request, res: Response): Promise<Response> {
