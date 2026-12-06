@@ -227,6 +227,8 @@ export const ErrorCodes = {
   PIPELINE_NAME_TAKEN: "PIPELINE_NAME_TAKEN",
   /** Base and Concluído are never renamed, recolored, moved or deleted. */
   PIPELINE_STAGE_FIXED: "PIPELINE_STAGE_FIXED",
+  /** A stage that is not one of the origin's. */
+  PIPELINE_STAGE_NOT_FOUND: "PIPELINE_STAGE_NOT_FOUND",
   /** An open deal goes to a stage other than Concluído; a won or lost one
    *  only to Concluído. */
   DEAL_STATUS_STAGE_MISMATCH: "DEAL_STATUS_STAGE_MISMATCH",

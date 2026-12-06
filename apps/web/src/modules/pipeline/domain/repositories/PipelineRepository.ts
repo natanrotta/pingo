@@ -5,6 +5,7 @@ import type {
   PipelineDetail,
   PipelineGroup,
   PipelineGroupWithPipelines,
+  SavePipelineStagesInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -19,6 +20,9 @@ export interface PipelineRepository {
   getPipeline(id: string, signal?: AbortSignal): Promise<PipelineDetail>;
   createPipeline(input: CreatePipelineInput): Promise<PipelineDetail>;
   updatePipeline(id: string, input: UpdatePipelineInput): Promise<Pipeline>;
+  /** Every stage between Base and Concluído, in order; a deleted stage's
+   *  deals go to Base. */
+  savePipelineStages(id: string, input: SavePipelineStagesInput): Promise<PipelineDetail>;
   /** For good, with its stages and deals. */
   deletePipeline(id: string): Promise<void>;
 }

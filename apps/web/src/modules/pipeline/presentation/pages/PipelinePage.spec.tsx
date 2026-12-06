@@ -30,8 +30,8 @@ const detailOf = (id: string, name: string, group = geral) => ({
   pipeline: { id, groupId: group.id, name, position: 0 },
   group,
   stages: [
-    { id: `${id}-s0`, pipelineId: id, name: "Base", color: "gray", kind: "ENTRY", position: 0 },
-    { id: `${id}-s1`, pipelineId: id, name: "Concluído", color: "green", kind: "EXIT", position: 1 },
+    { id: `${id}-s0`, pipelineId: id, name: "Base", color: "gray", kind: "ENTRY", position: 0, dealCount: 0 },
+    { id: `${id}-s1`, pipelineId: id, name: "Concluído", color: "green", kind: "EXIT", position: 1, dealCount: 0 },
   ],
 });
 

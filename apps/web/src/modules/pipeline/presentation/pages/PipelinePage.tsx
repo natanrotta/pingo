@@ -17,6 +17,7 @@ import {
   PipelineBoard,
   PipelineBoardSkeleton,
 } from "@/modules/pipeline/presentation/components/PipelineBoard";
+import { StagesEditorModal } from "@/modules/pipeline/presentation/components/StagesEditorModal";
 import {
   useDeletePipeline,
   useDeletePipelineGroup,
@@ -29,7 +30,7 @@ import {
 } from "@/modules/pipeline/presentation/utils/lastPipeline";
 import { pickOrigin } from "@/modules/pipeline/presentation/utils/originSelection";
 import { pipelinePath } from "@/modules/pipeline/presentation/utils/pipelinePath";
-import { FiEdit2, FiKanban, FiPlus, FiTrash2 } from "@/shared/components/icons";
+import { FiColumns, FiEdit2, FiKanban, FiPlus, FiTrash2 } from "@/shared/components/icons";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
@@ -40,7 +41,8 @@ import { useNotify } from "@/shared/hooks/useNotify";
  *  again from that data. */
 type Opening =
   | { kind: "group"; group: PipelineGroup | null }
-  | { kind: "origin"; origin: Pipeline | null; groupId?: string };
+  | { kind: "origin"; origin: Pipeline | null; groupId?: string }
+  | { kind: "stages" };
 type Opened = Opening & { opening: number };
 
 type PendingDelete =
@@ -196,6 +198,17 @@ export function PipelinePage() {
                 ]}
               />
             ) : null}
+            {detail ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => open({ kind: "stages" })}
+                data-cy="pipeline-edit-stages"
+              >
+                <FiColumns aria-hidden />
+                {t("stages.open")}
+              </Button>
+            ) : null}
             {hasOrigins ? (
               <Button
                 size="sm"
@@ -227,6 +240,14 @@ export function PipelinePage() {
           origin={opened.origin}
           initialGroupId={opened.groupId}
           onCreated={(id) => navigate(pipelinePath(id))}
+        />
+      ) : null}
+      {opened?.kind === "stages" && detail ? (
+        <StagesEditorModal
+          key={opened.opening}
+          isOpen
+          onClose={() => setOpened(null)}
+          detail={detail}
         />
       ) : null}
       <ConfirmDialog

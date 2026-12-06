@@ -21,12 +21,13 @@ export class GetPipelineUseCase {
   async execute(accountId: string, id: string): Promise<PipelineDetailDTO> {
     const pipeline = await this.pipelines.findById(accountId, id);
     if (!pipeline) throw pipelineNotFound();
-    const [group, stages] = await Promise.all([
+    const [group, stages, dealCounts] = await Promise.all([
       this.groups.findById(accountId, pipeline.groupId),
       this.stages.listByPipeline(accountId, id),
+      this.stages.countDeals(accountId, id),
     ]);
     // Deleted with the group between the two reads: gone for the caller too.
     if (!group) throw pipelineNotFound();
-    return pipelineDetail(pipeline, group, stages);
+    return pipelineDetail(pipeline, group, stages, dealCounts);
   }
 }

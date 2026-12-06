@@ -67,4 +67,18 @@ describe("PipelinesController", () => {
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });
+
+  it("saveStages → 200, the origin of the path and the session's account", async () => {
+    const stages = [{ name: "Contato", color: "blue" }];
+    const { req, res, status } = mockReqRes({
+      body: { stages, accountId: "x" },
+    });
+    await controller.saveStages(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      stages,
+      accountId: "acc-1",
+      id: "p1",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+  });
 });

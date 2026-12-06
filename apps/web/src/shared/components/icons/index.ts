@@ -66,6 +66,7 @@ import {
   Moon,
   PanelRight,
   SquareKanban,
+  Columns3,
   Folder,
   GripVertical,
   Paperclip,
@@ -169,6 +170,7 @@ export const FiInfo = lucide(Info, "FiInfo");
 export const FiKey = lucide(KeyRound, "FiKey");
 export const FiSidebar = lucide(PanelRight, "FiSidebar");
 export const FiKanban = lucide(SquareKanban, "FiKanban");
+export const FiColumns = lucide(Columns3, "FiColumns");
 export const FiFolder = lucide(Folder, "FiFolder");
 export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");

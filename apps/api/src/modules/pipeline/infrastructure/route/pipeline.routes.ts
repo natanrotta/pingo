@@ -13,6 +13,7 @@ import {
   CreatePipelineDTOSchema,
   UpdatePipelineDTOSchema,
 } from "@modules/pipeline/application/dto/pipeline.dto";
+import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/pipeline-stages.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
 import { PipelineGroupsController } from "../controller/pipeline-groups.controller";
 import { PipelinesController } from "../controller/pipelines.controller";
@@ -57,6 +58,14 @@ pipelineRoutes.patch(
   "/pipelines/:id",
   validateRequest({ params: UuidParamSchema, body: UpdatePipelineDTOSchema }),
   asyncHandler(pipelines.update.bind(pipelines)),
+);
+pipelineRoutes.put(
+  "/pipelines/:id/stages",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SavePipelineStagesDTOSchema,
+  }),
+  asyncHandler(pipelines.saveStages.bind(pipelines)),
 );
 pipelineRoutes.delete(
   "/pipelines/:id",

@@ -1,0 +1,129 @@
+import { prisma } from "@core/database/prisma/prisma-client";
+import { ErrorCodes } from "@shared/error/error-codes";
+import { noTestDatabase } from "@test/database";
+import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
+import { PrismaDealsRepository } from "./prisma-deals.repository";
+import { PrismaPipelineGroupsRepository } from "./prisma-pipeline-groups.repository";
+import { PrismaPipelinesRepository } from "./prisma-pipelines.repository";
+import { PrismaPipelineStagesRepository } from "./prisma-pipeline-stages.repository";
+
+describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
+  const groups = new PrismaPipelineGroupsRepository();
+  const pipelines = new PrismaPipelinesRepository();
+  const stages = new PrismaPipelineStagesRepository();
+  const deals = new PrismaDealsRepository();
+  let accountId: string;
+  let otherAccountId: string;
+  let pipelineId: string;
+  let base: PipelineStage;
+
+  const newDeal = async (stage: PipelineStage, position: string) => {
+    const contact = await prisma.contact.create({
+      data: { account_id: accountId, name: "Ana", source: "MANUAL" },
+    });
+    return deals.create(accountId, {
+      stage,
+      contactId: contact.id,
+      position,
+      tagIds: [],
+    });
+  };
+
+  beforeEach(async () => {
+    accountId = (await prisma.account.create({ data: { name: "db spec" } })).id;
+    otherAccountId = (await prisma.account.create({ data: { name: "other" } }))
+      .id;
+    const group = await groups.ensureDefault(accountId);
+    const created = await pipelines.create(accountId, {
+      groupId: group.id,
+      name: "Inbound",
+    });
+    pipelineId = created.pipeline.id;
+    base = created.stages[0]!;
+  });
+
+  afterEach(async () => {
+    await prisma.account.deleteMany({
+      where: { id: { in: [accountId, otherAccountId] } },
+    });
+  });
+
+  it("creates, reorders and renames in one save, Concluído always last", async () => {
+    const first = (await stages.save(accountId, pipelineId, [
+      { name: "Contato", color: "blue" },
+      { name: "Proposta", color: "pink" },
+    ]))!;
+    const [, contato, proposta] = first;
+    const second = (await stages.save(accountId, pipelineId, [
+      { id: proposta!.id, name: "Proposta", color: "pink" },
+      { name: "Reunião", color: "teal" },
+      { id: contato!.id, name: "Primeiro contato", color: "blue" },
+    ]))!;
+    expect(second.map((stage) => [stage.name, stage.position])).toEqual([
+      ["Base", 0],
+      ["Proposta", 1],
+      ["Reunião", 2],
+      ["Primeiro contato", 3],
+      ["Concluído", 4],
+    ]);
+  });
+
+  it("sends a deleted stage's deals to the end of Base, and forgets it as a reopen stage", async () => {
+    const [, contato, proposta, done] = (await stages.save(
+      accountId,
+      pipelineId,
+      [
+        { name: "Contato", color: "blue" },
+        { name: "Proposta", color: "pink" },
+      ],
+    ))!;
+    const inBase = await newDeal(base, "a0");
+    const b = await newDeal(proposta!, "a0");
+    const a = await newDeal(contato!, "a3");
+    const won = await newDeal(contato!, "a1");
+    const closed = won.close("WON", done!, "a0", null, new Date());
+    await deals.saveState(accountId, won.id, closed.state);
+
+    const saved = (await stages.save(accountId, pipelineId, []))!;
+
+    expect(saved.map((stage) => stage.name)).toEqual(["Base", "Concluído"]);
+    const column = await deals.listByStage(accountId, base.id);
+    expect(column.map((deal) => deal.id)).toEqual([inBase.id, a.id, b.id]);
+    expect((await deals.findById(accountId, won.id))?.reopenStageId).toBeNull();
+    const counts = await stages.countDeals(accountId, pipelineId);
+    expect(counts.get(base.id)).toBe(3);
+    expect(counts.get(done!.id)).toBe(1);
+  });
+
+  it("runs two saves at the same time one after the other", async () => {
+    await Promise.all([
+      stages.save(accountId, pipelineId, [{ name: "A", color: "blue" }]),
+      stages.save(accountId, pipelineId, [
+        { name: "B", color: "red" },
+        { name: "C", color: "red" },
+      ]),
+    ]);
+    const final = await stages.listByPipeline(accountId, pipelineId);
+    expect(final.map((stage) => stage.position)).toEqual(
+      final.map((_, index) => index),
+    );
+    expect(final.at(-1)?.kind).toBe("EXIT");
+  });
+
+  it("is nothing for another account, and refuses another pipeline's stage", async () => {
+    expect(await stages.save(otherAccountId, pipelineId, [])).toBeNull();
+    const group = await groups.ensureDefault(accountId);
+    const other = await pipelines.create(accountId, {
+      groupId: group.id,
+      name: "Eventos",
+    });
+    const [, foreign] = (await stages.save(accountId, other.pipeline.id, [
+      { name: "X", color: "blue" },
+    ]))!;
+    await expect(
+      stages.save(accountId, pipelineId, [
+        { id: foreign!.id, name: "X", color: "blue" },
+      ]),
+    ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_STAGE_NOT_FOUND });
+  });
+});

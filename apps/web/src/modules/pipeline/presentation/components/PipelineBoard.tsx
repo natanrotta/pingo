@@ -2,12 +2,13 @@ import { memo } from "react";
 import { Box, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { TagDot } from "@/modules/contacts";
-import type { PipelineStage } from "@/modules/pipeline/domain/entities/Pipeline";
+import type { PipelineStageWithCount } from "@/modules/pipeline/domain/entities/Pipeline";
+import { CountBadge } from "@/shared/components/ui/CountBadge";
 
 const COLUMN_WIDTH = "280px";
 
 interface PipelineBoardProps {
-  stages: PipelineStage[];
+  stages: PipelineStageWithCount[];
 }
 
 /** The stages of an origin side by side, Base first and Concluído last, each
@@ -35,6 +36,12 @@ export const PipelineBoard = memo(function PipelineBoard({ stages }: PipelineBoa
             <Text flex="1" minW={0} fontSize="sm" fontWeight="semibold" truncate>
               {stage.name}
             </Text>
+            <CountBadge
+              count={stage.dealCount}
+              max={Number.MAX_SAFE_INTEGER}
+              variant="subtle"
+              ariaLabel={t("switcher.deals", { count: stage.dealCount })}
+            />
           </Flex>
           <Box flex="1" display="grid" placeItems="center" px="2">
             <Text fontSize="xs" color="text.muted" textAlign="center">
