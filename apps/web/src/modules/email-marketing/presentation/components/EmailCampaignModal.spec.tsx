@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { makeEmailMetrics } from "@/test/factories";
+import { renderWithProviders } from "@/test/render";
+import type { EmailCampaignDetail } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+
+const repositories = vi.hoisted(() => ({
+  emailCampaigns: {
+    getById: vi.fn(),
+    run: vi.fn(),
+    schedule: vi.fn(),
+    quota: vi.fn(),
+    recipients: vi.fn(),
+  },
+}));
+vi.mock("@/core/di/repositories", () => ({ repositories }));
+
+const { EmailCampaignModal } = await import("./EmailCampaignModal");
+const { emailCampaigns } = repositories;
+
+const counts = {
+  QUEUED: 60,
+  SENDING: 0,
+  SENT: 40,
+  DELIVERED: 0,
+  BOUNCED: 0,
+  COMPLAINED: 0,
+  FAILED: 0,
+  SUPPRESSED: 0,
+  SKIPPED: 0,
+  total: 100,
+};
+
+const SENDING: EmailCampaignDetail = {
+  id: "c1",
+  name: "Black Friday",
+  templateId: "t1",
+  templateName: "Promo",
+  templateDeleted: false,
+  subject: "Só hoje",
+  status: "SENDING",
+  pausedReason: null,
+  scheduledAt: null,
+  startedAt: "2026-12-01T10:00:00.000Z",
+  completedAt: null,
+  createdAt: "2026-12-01T09:00:00.000Z",
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  counts,
+  metrics: makeEmailMetrics({ sent: 40 }),
+  estimatedDays: 1,
+  sharingWith: 0,
+};
+
+const render = (campaignId: string | null = "c1") => {
+  const props = { onClose: vi.fn(), onOpenTemplate: vi.fn() };
+  const view = renderWithProviders(<EmailCampaignModal campaignId={campaignId} {...props} />);
+  return { ...props, ...view };
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  emailCampaigns.getById.mockResolvedValue(SENDING);
+  emailCampaigns.run.mockResolvedValue({ ...SENDING, status: "PAUSED" });
+  emailCampaigns.quota.mockResolvedValue({
+    connected: true,
+    sentToday: 40,
+    dailyLimit: 100,
+    remaining: 60,
+    resetsAt: "2026-12-02T00:00:00.000Z",
+    sendingCampaigns: 1,
+  });
+  emailCampaigns.recipients.mockResolvedValue({ recipients: [], nextCursor: null });
+});
+
+describe("EmailCampaignModal", () => {
+  it("shows the campaign with its state and pauses it from the header", async () => {
+    render();
+    expect(await screen.findByText("Black Friday")).toBeInTheDocument();
+    expect(screen.getByText("Enviando")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retomar" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
+    await waitFor(() => expect(emailCampaigns.run).toHaveBeenCalledWith("c1", "pause"));
+  });
+
+  it("asks before canceling a campaign being sent", async () => {
+    render();
+    await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByText("Cancelar a campanha?")).toBeInTheDocument();
+    expect(emailCampaigns.run).not.toHaveBeenCalled();
+  });
+
+  it("reads the recipients only on the Contatos tab", async () => {
+    render();
+    await screen.findByText("Black Friday");
+    expect(emailCampaigns.recipients).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("tab", { name: "Contatos" }));
+    await waitFor(() => expect(emailCampaigns.recipients).toHaveBeenCalled());
+  });
+
+  it("finds a recipient on the API by name or e-mail", async () => {
+    render();
+    await userEvent.click(await screen.findByRole("tab", { name: "Contatos" }));
+    await userEvent.type(screen.getByPlaceholderText("Buscar contato"), " ana ");
+    await waitFor(() =>
+      expect(emailCampaigns.recipients).toHaveBeenLastCalledWith(
+        "c1",
+        { limit: 50, search: "ana" },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("keeps the campaign on screen while it closes", async () => {
+    const { rerender, onClose, onOpenTemplate } = render();
+    await screen.findByText("Black Friday");
+    rerender(
+      <EmailCampaignModal campaignId={null} onClose={onClose} onOpenTemplate={onOpenTemplate} />,
+    );
+    // Asked for once: closing does not read another campaign.
+    expect(emailCampaigns.getById).toHaveBeenCalledTimes(1);
+  });
+});

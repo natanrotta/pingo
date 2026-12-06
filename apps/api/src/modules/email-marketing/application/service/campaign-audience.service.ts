@@ -6,20 +6,15 @@ import type {
   AudienceSelection,
   IEmailAudience,
 } from "@modules/email-marketing/domain/provider/email-audience.interface";
-import type {
-  IEmailCampaignsRepository,
-  RecipientData,
-} from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
+import type { RecipientData } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
 import { emailAudienceTooLarge } from "./email-errors";
 
 export interface ResolvedAudience {
-  /** Who gets it: a live contact with an e-mail, not unsubscribed, in no
-   *  other variation. */
+  /** Who gets it: a live contact with an e-mail, not unsubscribed. */
   recipients: RecipientData[];
   matched: number;
   withoutEmail: number;
   unsubscribed: number;
-  inOtherVariation: number;
 }
 
 export const selectionOf = (audience: EmailAudience): AudienceSelection =>
@@ -29,49 +24,29 @@ export const selectionOf = (audience: EmailAudience): AudienceSelection =>
         search: audience.search || undefined,
         tagIds: audience.tagIds,
         tagMatch: audience.tagMatch,
+        campaigns: audience.campaigns,
       };
 
-/**
- * The contacts of an audience, now. More than a campaign takes is a 422.
- * Inside a test, the contacts another variation has (but the campaigns of
- * `except`) are counted and left out: the database refuses them anyway.
- */
+/** The contacts of an audience, now. More than a campaign takes is a 422. */
 export async function resolveAudience(
   audience: IEmailAudience,
-  campaigns: IEmailCampaignsRepository,
   accountId: string,
   dto: EmailAudience,
-  test: { id: string; except: string[] } | null,
 ): Promise<ResolvedAudience> {
   const max = EMAIL_CAMPAIGN_LIMITS.maxRecipients;
   const contacts = await audience.find(accountId, selectionOf(dto), max + 1);
   if (contacts.length > max) throw emailAudienceTooLarge(max);
   const reachable = contacts.filter((contact) => contact.email);
-  const withEmail = reachable.flatMap((contact) =>
+  const recipients = reachable.flatMap((contact) =>
     contact.email && !contact.emailUnsubscribed
       ? [{ contactId: contact.id, email: contact.email }]
       : [],
   );
-  const taken = test
-    ? new Set(
-        (
-          await campaigns.findTaken(
-            accountId,
-            test.id,
-            withEmail.map((recipient) => recipient.contactId),
-            test.except,
-          )
-        ).map((row) => row.contactId),
-      )
-    : new Set<string>();
   return {
-    recipients: withEmail.filter(
-      (recipient) => !taken.has(recipient.contactId),
-    ),
+    recipients,
     matched: contacts.length,
     withoutEmail: contacts.length - reachable.length,
-    unsubscribed: reachable.length - withEmail.length,
-    inOtherVariation: taken.size,
+    unsubscribed: reachable.length - recipients.length,
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "page": {
-    "title": "E-mail",
-    "description": "Templates de e-mail e a conexão com a MillionSend, que envia por você.",
+    "title": "E-mail marketing",
+    "description": "Campanhas de prospecção para os seus contatos, enviadas pela MillionSend.",
     "tabs": {
       "label": "Seções de e-mail",
       "campaigns": "Campanhas",
@@ -39,9 +39,7 @@
     "invalidDescription": "Troque a chave para voltar a enviar e-mails.",
     "domain": "Domínio",
     "domainVerified": "{{domain}} · verificado em {{date}}",
-    "dailyLimit": "Limite diário",
-    "dailyLimitValue_one": "{{count}} e-mail por dia",
-    "dailyLimitValue_other": "{{count}} e-mails por dia",
+    "dailyLimit": "Limite por dia",
     "sender": "Remetente",
     "test": "Testar conexão",
     "testOk_one": "Conexão ok: {{sent}} de {{count}} e-mail enviado hoje",
@@ -118,34 +116,52 @@
         "not_started": "Não iniciado"
       },
       "loadError": "Não foi possível ler o domínio na MillionSend.",
-      "recordStatusLabel": "Status"
-    }
+      "recordStatusLabel": "Status",
+      "inactiveHelp": "Ative para ver quem abriu e clicou. Depois, crie o registro DNS que aparecer aqui."
+    },
+    "provider": "MillionSend",
+    "verified": "Verificado",
+    "notVerified": "Não verificado",
+    "quotaOf": "{{sent}} de {{limit}}",
+    "quotaLeft": "Sobram {{count}}",
+    "dailyLimitHelper": "De 1 a {{max}} (a cota do seu plano).",
+    "dailyLimitRange": "Escolha de 1 a {{max}}.",
+    "dailyLimitSaved": "Limite por dia salvo",
+    "senderDescription": "Quem aparece como remetente dos e-mails.",
+    "dangerTitle": "Desconectar a MillionSend",
+    "dangerDescription": "A chave é apagada e as campanhas em andamento param.",
+    "disconnectConfirm": "Desconectar"
   },
   "templates": {
     "new": "Novo template",
-    "editedAt": "Editado em {{date}}",
     "emptyTitle": "Nenhum template ainda",
     "emptyDescription": "Crie um template colando o HTML do seu e-mail ou enviando um arquivo .html.",
     "loadError": "Não foi possível carregar os templates",
     "loadErrorDescription": "Tente de novo em instantes.",
-    "inCampaigns_one": "em {{count}} campanha",
-    "inCampaigns_other": "em {{count}} campanhas"
+    "title": "Templates",
+    "all": "Todos os templates",
+    "search": "Buscar template",
+    "campaignCount_one": "{{count}} campanha",
+    "campaignCount_other": "{{count}} campanhas",
+    "noResults": "Nenhum template encontrado",
+    "noResultsDescription": "Busque por outro nome ou assunto.",
+    "table": {
+      "template": "Template",
+      "campaigns": "Campanhas",
+      "updatedAt": "Editado em"
+    }
   },
   "editor": {
-    "title": "Template",
     "newTitle": "Novo template",
-    "notFound": "Este template não existe ou foi excluído.",
     "name": "Nome",
     "subject": "Assunto",
     "html": "HTML",
-    "htmlHelper": "Scripts, formulários e iframes são removidos ao salvar.",
+    "htmlHelper": "Scripts, formulários e iframes saem ao salvar.",
     "upload": "Enviar arquivo .html",
-    "preview": "Pré-visualização",
-    "previewDescription": "Como o e-mail será enviado, com o rodapé de descadastro que toda campanha leva.",
+    "preview": "Prévia",
     "previewDevice": "Tamanho da pré-visualização",
     "desktop": "Computador",
     "mobile": "Celular",
-    "save": "Salvar",
     "saved": "Template salvo",
     "sendTest": "Enviar teste para mim",
     "testSent": "Teste enviado para {{to}}",
@@ -164,12 +180,18 @@
         "other": "O HTML não pode ser salvo."
       }
     },
-    "sanitized": "Partes do HTML que executam código foram removidas. A pré-visualização mostra o que será enviado."
+    "sanitized": "Partes do HTML que executam código foram removidas. A pré-visualização mostra o que será enviado.",
+    "config": "Configuração",
+    "footerNote": "Toda campanha leva um rodapé com o link de descadastro.",
+    "htmlCode": "Código HTML",
+    "previewTitle": "Pré-visualização",
+    "uploadShort": "Enviar .html",
+    "view": "Ver como"
   },
   "quota": {
-    "today": "Cota de hoje {{sent}}/{{limit}}",
     "resets": "volta às {{time}}",
-    "label": "Cota de hoje usada"
+    "label": "Cota de hoje",
+    "value": "{{sent}}/{{limit}}"
   },
   "campaigns": {
     "title": "Campanhas",
@@ -181,13 +203,12 @@
       "status": "Status",
       "delivered": "% entregues",
       "opened": "% abertos",
-      "clicked": "% cliques"
+      "clicked": "% cliques",
+      "sentAt": "Enviado em"
     },
-    "variationOf": "Variação {{label}} · {{test}}",
     "recipients_one": "{{count}} contato",
     "recipients_other": "{{count}} contatos",
-    "sentOf": "{{sent}} de {{total}} enviados",
-    "noTest": "Sem teste",
+    "sentOf": "{{sent}} de {{total}}",
     "allStatuses": "Todos os status",
     "status": {
       "DRAFT": "Rascunho",
@@ -197,14 +218,9 @@
       "COMPLETED": "Concluída",
       "CANCELED": "Cancelada"
     },
-    "statusFilter": "Filtrar por status",
-    "layout": "Agrupamento",
-    "layoutList": "Lista",
-    "layoutByTest": "Por teste",
     "loadError": "Não foi possível carregar as campanhas",
     "emptyTitle": "Nenhuma campanha ainda",
     "emptyDescription": "Escolha um template e os contatos: o Pingo envia dentro da cota diária da MillionSend.",
-    "noneWithStatus": "Nenhuma campanha com este status.",
     "startsAt": "começa em {{day}} às {{time}}",
     "waitingQuota": "Aguardando a cota · volta às {{time}}",
     "pausedReason": {
@@ -214,7 +230,19 @@
       "connection_paused": "A MillionSend pausou os envios",
       "key_unreadable": "A chave salva não pode ser lida: conecte de novo",
       "unsubscribe_link_unusable": "O link de descadastro não está configurado: fale com o suporte"
-    }
+    },
+    "all": "Todas as campanhas",
+    "search": "Buscar campanha",
+    "template": "Template",
+    "allTemplates": "Todos os templates",
+    "createdOn": "{{template}} · criada em {{date}}",
+    "notStarted": "Não iniciada",
+    "ofContacts_one": "{{count}} contato",
+    "ofContacts_other": "{{count}} contatos",
+    "sentShare": "{{rate}} enviado",
+    "retry": "Tentar de novo",
+    "noResults": "Nenhuma campanha encontrada",
+    "noResultsDescription": "Mude a busca ou os filtros."
   },
   "schedule": {
     "date": "Data",
@@ -223,7 +251,6 @@
   },
   "detail": {
     "title": "Campanha",
-    "notFound": "Esta campanha não existe.",
     "progress": "Progresso",
     "schedule": "Agendar envio",
     "reschedule": "Mudar data",
@@ -235,7 +262,6 @@
     "content": "Conteúdo",
     "templateDeleted": "{{name}} (excluído: a campanha guarda a sua cópia)",
     "subjectOnStart": "Copiado do template ao iniciar ou agendar",
-    "abTest": "Teste",
     "actions": {
       "start": "Iniciar envio",
       "sendNow": "Enviar agora",
@@ -274,95 +300,22 @@
         "complained": "Marcados como spam",
         "failed": "Falharam",
         "suppressed": "Bloqueados",
-        "unsubscribed": "Descadastrados"
+        "unsubscribed": "Descadastrados",
+        "skipped": "Ignorados"
       }
     },
-    "ab": {
-      "title": "Comparação do teste",
-      "variation": "Variação",
-      "best": "Melhor taxa de cliques",
-      "minNote": "A melhor variação é destacada quando cada uma tiver ao menos {{count}} entregues."
-    }
+    "tabs": {
+      "label": "Seções da campanha",
+      "summary": "Resumo",
+      "recipients": "Contatos"
+    },
+    "viewTemplate": "Ver template",
+    "notFound": "Esta campanha não existe."
   },
   "errors": {
-    "nameRequired": "Dê um nome à campanha.",
-    "abTestRequired": "Escolha o teste.",
-    "abTestNameRequired": "Dê um nome ao teste.",
-    "templateRequired": "Escolha um template.",
-    "contactsRequired": "Marque ao menos um contato.",
-    "tooManyContacts": "Marque no máximo 1000 contatos, ou use um filtro.",
     "schedule_invalid": "Informe a data e a hora.",
     "schedule_too_soon": "Agende para daqui a pelo menos 5 minutos.",
     "schedule_too_far": "Agende para no máximo 90 dias a partir de hoje."
-  },
-  "audience": {
-    "mode": "Como escolher os contatos",
-    "modeFilter": "Todos do filtro",
-    "modeContacts": "Escolher contatos",
-    "filterHelper": "Recebem todos os contatos que batem com a busca e as tags, com e-mail.",
-    "contactsHelper": "{{count}} de até {{max}} contatos marcados.",
-    "search": "Buscar nome ou e-mail",
-    "none": "Nenhum contato com este filtro.",
-    "noEmail": "Sem e-mail",
-    "inVariation": "Já na variação {{label}}"
-  },
-  "wizard": {
-    "title": "Nova campanha",
-    "steps": "Etapas",
-    "step": {
-      "name": "Nome e tipo",
-      "template": "Template",
-      "contacts": "Contatos",
-      "review": "Revisar"
-    },
-    "recipients_one": "{{count}} destinatário",
-    "recipients_other": "{{count}} destinatários",
-    "name": "Nome da campanha",
-    "kind": "Tipo",
-    "kindSingle": "Campanha única",
-    "kindExisting": "Variação de um teste",
-    "kindNew": "Novo teste A/B",
-    "abTest": "Teste",
-    "abTestPick": "Escolha um teste",
-    "abTestOption_one": "{{name}} ({{count}} variação)",
-    "abTestOption_other": "{{name}} ({{count}} variações)",
-    "abTestName": "Nome do teste",
-    "abTestNameHelper": "Esta campanha será a variação A. Até 4 variações (A a D).",
-    "template": "Template",
-    "noTemplates": "Crie um template na aba Templates primeiro.",
-    "conflictTitle": "Contatos em outra variação",
-    "conflict_one": "{{count}} contato já está em outra variação do teste. Tire-o do público.",
-    "conflict_other": "{{count}} contatos já estão em outra variação do teste. Tire-os do público.",
-    "back": "Voltar",
-    "next": "Continuar",
-    "saveDraft": "Salvar rascunho",
-    "start": "Criar e iniciar",
-    "schedule": "Agendar envio",
-    "created": {
-      "draft": "Rascunho salvo",
-      "start": "Campanha criada: o envio começa no próximo minuto",
-      "schedule": "Campanha agendada"
-    }
-  },
-  "review": {
-    "audience": "Público",
-    "leftOut": "Quem fica de fora",
-    "withoutEmail_one": "{{count}} sem e-mail",
-    "withoutEmail_other": "{{count}} sem e-mail",
-    "inOtherVariation_one": "{{count}} em outra variação",
-    "inOtherVariation_other": "{{count}} em outra variação",
-    "nobodyLeftOut": "Ninguém",
-    "template": "Template",
-    "estimate": "Previsão",
-    "days_one": "~{{count}} dia",
-    "days_other": "~{{count}} dias",
-    "splitTitle": "Dividir entre as variações",
-    "splitDescription": "Para dividir um público igualmente entre as variações, salve-as como rascunho e use \"Dividir público\" na página de uma delas.",
-    "when": "Quando enviar",
-    "now": "Agora",
-    "schedule": "Agendar",
-    "unsubscribed_one": "{{count}} bloqueado",
-    "unsubscribed_other": "{{count}} bloqueados"
   },
   "recipients": {
     "title": "Destinatários",
@@ -405,13 +358,81 @@
     "engagement": "Engajamento",
     "openedOn": "Abriu {{date}}",
     "clickedOn": "Clicou {{date}}",
-    "deliveredOn": "Entregue {{date}}"
+    "deliveredOn": "Entregue {{date}}",
+    "search": "Buscar contato",
+    "range": "{{from}}–{{to}} de {{total}}",
+    "previous": "Página anterior",
+    "next": "Próxima página",
+    "opened": "Abriu",
+    "clicked": "Clicou"
   },
-  "split": {
-    "open": "Dividir público",
-    "title": "Dividir público entre as variações",
-    "confirm": "Dividir",
-    "description": "O público é sorteado e dividido em partes iguais entre as variações em rascunho do teste. O público atual delas é trocado.",
-    "done": "Público dividido · {{parts}}"
+  "newCampaign": {
+    "title": "Nova campanha",
+    "stepsLabel": "Etapas",
+    "steps": {
+      "config": "Configuração",
+      "contacts": "Contatos",
+      "review": "Resumo"
+    },
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Black Friday 2026",
+    "template": "Template",
+    "templatePlaceholder": "Escolha um template",
+    "templateLoading": "Carregando templates…",
+    "templateSearch": "Buscar template",
+    "noTemplates": "Crie um template na aba Templates primeiro.",
+    "noTemplateResults": "Nenhum template com este nome ou assunto.",
+    "when": "Envio",
+    "whenNow": "Agora",
+    "whenSchedule": "Agendar",
+    "whenNowHelper": "O envio começa no próximo minuto, dentro da cota diária.",
+    "picks": {
+      "tomorrowMorning": "Amanhã, 09:00",
+      "tomorrowAfternoon": "Amanhã, 14:00",
+      "monday": "Segunda, 09:00"
+    },
+    "contactsSearch": "Buscar nome ou e-mail",
+    "selectAll": "Selecionar todos ({{count}})",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "noContacts": "Nenhum contato com e-mail neste filtro.",
+    "onlyWithEmail": "Só quem tem e-mail pode receber.",
+    "allOfFilter_one": "O contato do filtro recebe, mesmo os que ainda não apareceram na lista.",
+    "allOfFilter_other": "Os {{count}} contatos do filtro recebem, mesmo os que ainda não apareceram na lista.",
+    "edit": "Alterar",
+    "review": {
+      "name": "Nome",
+      "when": "Envio",
+      "template": "Template",
+      "recipients": "Destinatários",
+      "contacts_one": "{{count}} contato",
+      "contacts_other": "{{count}} contatos",
+      "now": "Agora",
+      "scheduled": "{{day}} às {{time}}",
+      "from": "De: {{name}} <{{email}}>",
+      "preview": "Prévia do e-mail",
+      "skipped": "Quem se descadastrou ou está bloqueado fica de fora."
+    },
+    "saveDraft": "Salvar rascunho",
+    "back": "Voltar",
+    "continue": "Continuar",
+    "submit": {
+      "start": "Enviar agora",
+      "schedule": "Agendar envio"
+    },
+    "created": {
+      "draft": "Rascunho salvo",
+      "start": "Campanha criada: o envio começa no próximo minuto",
+      "schedule": "Campanha agendada"
+    },
+    "errors": {
+      "nameRequired": "Dê um nome à campanha.",
+      "templateRequired": "Escolha um template.",
+      "contactsRequired": "Selecione ao menos um contato.",
+      "tooManyContacts": "Selecione no máximo {{max}} contatos um a um, ou use \"Selecionar todos\".",
+      "schedule_invalid": "Informe a data e a hora.",
+      "schedule_too_soon": "Agende para daqui a pelo menos 5 minutos.",
+      "schedule_too_far": "Agende para no máximo 90 dias a partir de hoje."
+    }
   }
 }

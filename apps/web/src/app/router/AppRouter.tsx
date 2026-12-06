@@ -96,18 +96,6 @@ const loadEmailMarketingPage = () =>
 const EmailMarketingPage = lazyWithRetry(() =>
   loadEmailMarketingPage().then((m) => ({ default: m.EmailMarketingPage })),
 );
-const loadEmailCampaignPage = () =>
-  import("@/modules/email-marketing/presentation/pages/EmailCampaignPage");
-const EmailCampaignPage = lazyWithRetry(() =>
-  loadEmailCampaignPage().then((m) => ({ default: m.EmailCampaignPage })),
-);
-const loadEmailTemplateEditorPage = () =>
-  import("@/modules/email-marketing/presentation/pages/EmailTemplateEditorPage");
-const EmailTemplateEditorPage = lazyWithRetry(() =>
-  loadEmailTemplateEditorPage().then((m) => ({
-    default: m.EmailTemplateEditorPage,
-  })),
-);
 
 // The screens behind the session, loaded once the shell is idle: the first
 // switch to each one then waits on no download.
@@ -115,7 +103,6 @@ const PROTECTED_PAGES = [
   loadInboxPage,
   loadContactsPage,
   loadEmailMarketingPage,
-  loadEmailTemplateEditorPage,
   loadDevicesListPage,
   loadDeviceDetailPage,
   loadDeviceSandbox,
@@ -252,11 +239,6 @@ export function AppRouter() {
           path={ROUTE_PATHS.emailMarketing}
           element={<EmailMarketingPage />}
         />
-        <Route
-          path={ROUTE_PATHS.emailTemplateEditor}
-          element={<EmailTemplateEditorPage />}
-        />
-        <Route path={ROUTE_PATHS.emailCampaign} element={<EmailCampaignPage />} />
         <Route path={ROUTE_PATHS.templates} element={<TemplatesPage />} />
 
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />

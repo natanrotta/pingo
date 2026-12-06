@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { EmailCampaign } from "@/modules/email-marketing/domain/entities/EmailMarketing";
-import { campaignSubtitle, sentCount, sentShare } from "./campaignDisplay";
+import {
+  campaignSubtitle,
+  filterCampaigns,
+  NO_CAMPAIGN_LIST_FILTER,
+  sentCount,
+  sentShare,
+  type CampaignListFilter,
+} from "./campaignDisplay";
 
 const counts = (overrides: Partial<EmailCampaign["counts"]> = {}) => ({
   QUEUED: 0,
@@ -52,5 +59,36 @@ describe("campaignDisplay", () => {
         undefined,
       ),
     ).toEqual({ key: "campaigns.pausedReason.disconnected" });
+  });
+});
+
+describe("filterCampaigns", () => {
+  const base = {
+    templateId: "t1",
+    status: "SENDING" as const,
+    startedAt: "2026-12-02T12:00:00.000Z",
+    scheduledAt: null,
+  };
+  const list = [
+    { ...base, id: "a", name: "Convite clínicas" },
+    { ...base, id: "b", name: "Newsletter", templateId: "t2", status: "COMPLETED" as const },
+    { ...base, id: "c", name: "Rascunho", status: "DRAFT" as const, startedAt: null },
+  ] as unknown as EmailCampaign[];
+  const ids = (filter: Partial<CampaignListFilter>) =>
+    filterCampaigns(list, { ...NO_CAMPAIGN_LIST_FILTER, ...filter }).map((c) => c.id);
+
+  it("keeps every campaign without a filter", () => {
+    expect(ids({})).toEqual(["a", "b", "c"]);
+  });
+
+  it("narrows by name, status and template", () => {
+    expect(ids({ search: "  CONVITE " })).toEqual(["a"]);
+    expect(ids({ status: "COMPLETED" })).toEqual(["b"]);
+    expect(ids({ templateId: "t1" })).toEqual(["a", "c"]);
+  });
+
+  it("narrows by the day it went out, leaving out what never did", () => {
+    expect(ids({ sentFrom: "2026-12-02T00:00:00.000Z" })).toEqual(["a", "b"]);
+    expect(ids({ sentTo: "2026-12-01T23:59:59.999Z" })).toEqual([]);
   });
 });

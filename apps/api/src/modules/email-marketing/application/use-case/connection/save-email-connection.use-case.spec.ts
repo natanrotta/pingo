@@ -48,6 +48,7 @@ describe("SaveEmailConnectionUseCase", () => {
       replyTo: "oi@x.com",
       domain: "cuidda.digital",
       dailyLimit: 250,
+      planDailyLimit: 250,
       status: "ACTIVE",
     });
     expect(saved.domainVerifiedAt).not.toBeNull();
@@ -72,6 +73,20 @@ describe("SaveEmailConnectionUseCase", () => {
     expect(connections.rows.get("a")).toMatchObject({
       apiKey: KEY,
       status: "ACTIVE",
+    });
+  });
+
+  it("keeps the user's daily limit on a new key, lowered to a smaller plan", async () => {
+    connections.seed({ accountId: "a", dailyLimit: 40, planDailyLimit: 100 });
+    provider.account = makeProviderAccount({ dailyLimit: 500 });
+    await expect(sut.execute(input)).resolves.toMatchObject({
+      dailyLimit: 40,
+      planDailyLimit: 500,
+    });
+    provider.account = makeProviderAccount({ dailyLimit: 30 });
+    await expect(sut.execute(input)).resolves.toMatchObject({
+      dailyLimit: 30,
+      planDailyLimit: 30,
     });
   });
 

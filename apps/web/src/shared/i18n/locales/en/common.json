@@ -51,7 +51,11 @@
     "defaultDescription": "Are you sure you want to continue? This action cannot be undone."
   },
   "filter": {
-    "searchPlaceholder": "Search..."
+    "searchPlaceholder": "Search...",
+    "range": "{{from}} – {{to}}",
+    "since": "Since {{day}}",
+    "until": "Until {{day}}",
+    "clear": "Clear"
   },
   "notify": {
     "defaultError": "An unexpected error occurred",

@@ -52,6 +52,22 @@ describe("ContactsEmailAudience", () => {
     ]);
     expect(await sut.find("b", { tagMatch: "any" }, 10)).toEqual([]);
     expect(await sut.find("a", { contactIds: [] }, 10)).toEqual([]);
+    // The campaign filter of the contacts list goes through too.
+    contacts.campaignRecipients.push({
+      accountId: "a",
+      campaignId: "c1",
+      contactId: ana.id,
+      skipped: false,
+    });
+    expect(
+      (
+        await sut.find(
+          "a",
+          { tagMatch: "any", campaigns: { notParticipated: ["c1"] } },
+          10,
+        )
+      ).map((c) => c.name),
+    ).toEqual(["Bia"]);
   });
 
   it("flags a contact whose address the account suppresses, in any case, only in that account", async () => {

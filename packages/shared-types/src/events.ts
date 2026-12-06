@@ -159,7 +159,8 @@ export interface DeviceUpdatesDTO {
 /**
  * What the dashboard's live stream (`GET /api/events/live`, Server-Sent
  * Events) tells, as it is committed, whoever wrote it. It carries ids only:
- * read the rest with the routes of the chats and the devices.
+ * read the rest with the routes of the chats, the devices and the e-mail
+ * campaigns. Every stream of the account gets every event of the account.
  */
 export const LIVE_EVENT_TYPES = [
   /** A message came in or went out. */
@@ -177,6 +178,10 @@ export const LIVE_EVENT_TYPES = [
   "device.updated",
   /** An import of the history started, moved or ended: `historySync` has it. */
   "history_sync.progress",
+  /** An e-mail campaign changed, or one of its recipients did (a send, a
+   *  MillionSend event): `campaignId` says which; `deviceId` is null. One per
+   *  campaign per database statement, however many recipients it touched. */
+  "email_campaign.updated",
 ] as const;
 
 export type LiveEventType = (typeof LIVE_EVENT_TYPES)[number];
@@ -187,7 +192,8 @@ export type MessageDirection = "inbound" | "outbound";
 /** The `data` of an unnamed event of the live stream. */
 export interface LiveEventDTO {
   type: LiveEventType;
-  deviceId: string;
+  /** `null` only in `email_campaign.updated`, which belongs to the account. */
+  deviceId: string | null;
   chatId: string | null;
   messageId: string | null;
   /** Only in `message.created`: whether it came in or went out. */
@@ -195,6 +201,8 @@ export interface LiveEventDTO {
   /** Only in `history_sync.progress`: where the import is, so the widget
    *  needs no read per step. */
   historySync?: HistorySyncProgressDTO;
+  /** Only in `email_campaign.updated`: the campaign that changed. */
+  campaignId?: string;
 }
 
 /** The numbers of an import, as `history_sync.progress` carries them. */

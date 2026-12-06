@@ -1,9 +1,10 @@
 import type { z } from "zod";
-import type {
-  BulkContactsRequestDTO,
-  CreateContactRequestDTO,
-  ListContactsRequestDTO,
-  UpdateContactRequestDTO,
+import {
+  MAX_CONTACT_CAMPAIGN_FILTERS,
+  type BulkContactsRequestDTO,
+  type CreateContactRequestDTO,
+  type ListContactsRequestDTO,
+  type UpdateContactRequestDTO,
 } from "@pingo/shared-types";
 import {
   BulkContactsDTOSchema,
@@ -38,7 +39,29 @@ describe("ListContactsDTOSchema", () => {
     expect(createdFrom).toEqual(new Date("2026-03-01T03:00:00Z"));
   });
 
+  it("takes the campaigns a contact was or was not in, each id once", () => {
+    expect(
+      ListContactsDTOSchema.parse({
+        campaigns: { participated: [TAG, TAG], notParticipated: [TAG] },
+      }).campaigns,
+    ).toEqual({ participated: [TAG], notParticipated: [TAG] });
+    expect(ListContactsDTOSchema.parse({ campaigns: {} }).campaigns).toEqual(
+      {},
+    );
+  });
+
   it.each<Record<string, unknown>>([
+    { campaigns: { participated: [] } },
+    { campaigns: { participated: ["x"] } },
+    {
+      campaigns: {
+        notParticipated: Array.from(
+          { length: MAX_CONTACT_CAMPAIGN_FILTERS + 1 },
+          () => TAG,
+        ),
+      },
+    },
+    { campaigns: { opened: [TAG] } },
     { tagIds: [] },
     { tagIds: ["x"] },
     { tagMatch: "none" },

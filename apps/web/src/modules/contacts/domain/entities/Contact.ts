@@ -43,4 +43,22 @@ export type ContactFilter = Required<
 > & {
   createdFrom: string | null;
   createdTo: string | null;
+  campaigns: ContactCampaignFilter;
 };
+
+/** The e-mail campaigns a contact was in, and the ones it was not in. */
+export interface ContactCampaignFilter {
+  participated: string[];
+  notParticipated: string[];
+}
+
+export const NO_CAMPAIGN_FILTER: ContactCampaignFilter = {
+  participated: [],
+  notParticipated: [],
+};
+
+/** An e-mail campaign the contacts can be filtered by. */
+export interface CampaignOption {
+  id: string;
+  name: string;
+}

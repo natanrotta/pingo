@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button, chakra, Flex, SimpleGrid } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FormField } from "@/shared/components/forms/FormField";
+import { Panel } from "@/shared/components/ui/Panel";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { EmailConnection } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import { useUpdateEmailSender } from "@/modules/email-marketing/presentation/hooks/useEmailConnection";
@@ -16,6 +17,8 @@ interface EmailSenderFormProps {
 }
 
 type SenderField = "fromName" | "fromEmail" | "replyTo";
+
+const FORM_ID = "email-sender-form";
 
 /** The sender of the account's e-mails, saved only while it changed. A new
  *  domain is checked with MillionSend first. */
@@ -83,50 +86,71 @@ export function EmailSenderForm({ connection }: EmailSenderFormProps) {
   };
 
   return (
-    <chakra.form onSubmit={handleSubmit} noValidate data-cy="email-sender-form">
-      <SimpleGrid columns={{ base: 1, md: 3 }} gap="3.5">
-        <FormField
-          label={t("connection.fromName")}
-          value={value.fromName}
-          onChange={change("fromName")}
-          error={errors.fromName}
-          maxLength={120}
-        />
-        <FormField
-          label={t("connection.fromEmail")}
-          type="email"
-          value={value.fromEmail}
-          onChange={change("fromEmail")}
-          error={errors.fromEmail}
-          maxLength={254}
-        />
-        <FormField
-          label={t("connection.replyTo")}
-          type="email"
-          value={value.replyTo}
-          onChange={change("replyTo")}
-          error={errors.replyTo}
-          maxLength={254}
-        />
-      </SimpleGrid>
-      {isDirty ? (
-        <Flex justify="flex-end" gap="2" mt="3">
+    <Panel
+      title={t("connection.sender")}
+      description={t("connection.senderDescription")}
+      actions={
+        <Flex gap="2">
+          {isDirty ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDraft(null);
+                setErrors({});
+              }}
+              disabled={update.isPending}
+            >
+              {tc("actions.cancel")}
+            </Button>
+          ) : null}
           <Button
-            variant="ghost"
+            type="submit"
+            form={FORM_ID}
             size="sm"
-            onClick={() => {
-              setDraft(null);
-              setErrors({});
-            }}
-            disabled={update.isPending}
+            loading={update.isPending}
+            disabled={!isDirty}
+            data-cy="email-sender-save"
           >
-            {tc("actions.cancel")}
-          </Button>
-          <Button type="submit" size="sm" loading={update.isPending}>
             {tc("actions.save")}
           </Button>
         </Flex>
-      ) : null}
-    </chakra.form>
+      }
+    >
+      <chakra.form
+        id={FORM_ID}
+        onSubmit={handleSubmit}
+        noValidate
+        px="5"
+        py="5"
+        data-cy="email-sender-form"
+      >
+        <SimpleGrid columns={{ base: 1, md: 3 }} gap="3.5">
+          <FormField
+            label={t("connection.fromName")}
+            value={value.fromName}
+            onChange={change("fromName")}
+            error={errors.fromName}
+            maxLength={120}
+          />
+          <FormField
+            label={t("connection.fromEmail")}
+            type="email"
+            value={value.fromEmail}
+            onChange={change("fromEmail")}
+            error={errors.fromEmail}
+            maxLength={254}
+          />
+          <FormField
+            label={t("connection.replyTo")}
+            type="email"
+            value={value.replyTo}
+            onChange={change("replyTo")}
+            error={errors.replyTo}
+            maxLength={254}
+          />
+        </SimpleGrid>
+      </chakra.form>
+    </Panel>
   );
 }

@@ -82,7 +82,6 @@ describe.skipIf(noTestDatabase)(
         await campaigns.create(accountId, {
           name: "Campanha",
           templateId,
-          abTest: null,
           status: "SENDING",
           copy,
           scheduledAt: null,
@@ -106,7 +105,7 @@ describe.skipIf(noTestDatabase)(
         replyTo: null,
         domain: "cuidda.digital",
         providerDomainId: "d1",
-        dailyLimit: 100,
+        planDailyLimit: 100,
       });
     });
 

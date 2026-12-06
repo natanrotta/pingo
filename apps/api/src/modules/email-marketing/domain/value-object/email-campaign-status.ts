@@ -5,7 +5,6 @@
  * `email-campaign-status.spec.ts` pins them.
  */
 export type {
-  EmailAbLabel,
   EmailCampaignPauseReason,
   EmailCampaignStatus,
   EmailRecipientStatus,

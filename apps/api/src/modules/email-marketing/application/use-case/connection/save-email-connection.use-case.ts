@@ -23,7 +23,9 @@ export interface SaveEmailConnectionInput extends SaveEmailConnectionDTO {
  * Connects the account, or replaces its key and sender. MillionSend is asked
  * first: a refused key is 422 `EMAIL_PROVIDER_KEY_INVALID`, and a sender whose
  * domain cannot send campaigns with it is 422
- * `EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED`; then nothing is saved. Once saved,
+ * `EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED`; then nothing is saved. The plan's
+ * daily quota is stored: a new connection sends that many a day, a replaced
+ * key keeps the user's limit (lowered to the quota when above). Once saved,
  * Pingo's webhook is registered with the key (the previous one deleted
  * after): a
  * failure there leaves the connection saved, and the screen says why.
@@ -61,7 +63,7 @@ export class SaveEmailConnectionUseCase {
       replyTo: replyTo ?? null,
       domain: domain.name,
       providerDomainId: domain.id,
-      dailyLimit: account.dailyLimit ?? DEFAULT_EMAIL_DAILY_LIMIT,
+      planDailyLimit: account.dailyLimit ?? DEFAULT_EMAIL_DAILY_LIMIT,
     });
     const { connection } = await registerWebhook(
       {

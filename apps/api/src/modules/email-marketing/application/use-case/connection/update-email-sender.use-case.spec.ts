@@ -69,6 +69,32 @@ describe("UpdateEmailSenderUseCase", () => {
     expect(connections.rows.get("a")?.status).toBe("INVALID");
   });
 
+  it("sets the daily limit from 1 to the plan's quota", async () => {
+    connections.rows.get("a")!.planDailyLimit = 300;
+    await expect(
+      sut.execute({ accountId: "a", dailyLimit: 300 }),
+    ).resolves.toMatchObject({ dailyLimit: 300, planDailyLimit: 300 });
+    await expect(
+      sut.execute({ accountId: "a", dailyLimit: 1 }),
+    ).resolves.toMatchObject({ dailyLimit: 1 });
+    expect(provider.checkedKeys).toEqual([]);
+  });
+
+  it.each([301, 10_000])(
+    "refuses a daily limit of %i, above the plan's quota (422)",
+    async (dailyLimit) => {
+      connections.rows.get("a")!.planDailyLimit = 300;
+      await expect(
+        sut.execute({ accountId: "a", dailyLimit }),
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        code: ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN,
+        details: { max: 300 },
+      });
+      expect(connections.rows.get("a")?.dailyLimit).toBe(100);
+    },
+  );
+
   it("is 409 without a connection", async () => {
     await expect(
       sut.execute({ accountId: "b", fromName: "X" }),

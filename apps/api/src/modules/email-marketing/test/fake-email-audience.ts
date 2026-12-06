@@ -16,6 +16,8 @@ type FakeContact = Omit<AudienceContact, "emailUnsubscribed"> & {
  *  real adapter. */
 export class FakeEmailAudience implements IEmailAudience {
   readonly contacts: FakeContact[] = [];
+  /** The recipients of the account's campaigns that were not skipped. */
+  readonly participations: { campaignId: string; contactId: string }[] = [];
 
   constructor(
     readonly suppressions = new InMemoryEmailSuppressionsRepository(),
@@ -78,7 +80,15 @@ export class FakeEmailAudience implements IEmailAudience {
         const term = selection.search?.toLowerCase();
         const text = `${contact.name} ${contact.email ?? ""}`.toLowerCase();
         const tags = selection.tagIds;
+        const tookPart = (campaignId: string) =>
+          this.participations.some(
+            (p) => p.campaignId === campaignId && p.contactId === contact.id,
+          );
+        const { participated = [], notParticipated = [] } =
+          selection.campaigns ?? {};
         return (
+          participated.every(tookPart) &&
+          !notParticipated.some(tookPart) &&
           (!term || text.includes(term)) &&
           (!tags ||
             (selection.tagMatch === "all"

@@ -43,6 +43,19 @@ const alertOf = (value: unknown): EmailDeliverabilityAlert | null => {
   };
 };
 
+/** The user's limit never goes above the plan's quota: lowered in the same
+ *  transaction as the write that took the row (and its lock). */
+async function clampDailyLimit(
+  tx: Prisma.TransactionClient,
+  row: ConnectionRow,
+): Promise<ConnectionRow> {
+  if (row.daily_limit <= row.plan_daily_limit) return row;
+  return tx.millionsend_connector_auth.update({
+    where: { id: row.id },
+    data: { daily_limit: row.plan_daily_limit },
+  });
+}
+
 const isNotFound = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === "P2025";
@@ -66,6 +79,7 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       providerDomainId: row.provider_domain_id,
       domainVerifiedAt: row.domain_verified_at,
       dailyLimit: row.daily_limit,
+      planDailyLimit: row.plan_daily_limit,
       status: row.status,
       pausedReason: row.paused_reason,
       quotaResetsAt: row.quota_resets_at,
@@ -121,7 +135,7 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       domain: data.domain,
       provider_domain_id: data.providerDomainId,
       domain_verified_at: new Date(),
-      daily_limit: data.dailyLimit,
+      plan_daily_limit: data.planDailyLimit,
       status: "ACTIVE" as const,
       paused_reason: null,
       quota_resets_at: null,
@@ -133,11 +147,21 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
       resumed_at: new Date(),
     };
     try {
-      const row = await prisma.millionsend_connector_auth.upsert({
-        where: { account_id: accountId },
-        create: { account_id: accountId, ...fields },
-        update: fields,
-      });
+      const row = await prisma.$transaction(async (tx) =>
+        clampDailyLimit(
+          tx,
+          await tx.millionsend_connector_auth.upsert({
+            where: { account_id: accountId },
+            // A new connection sends the plan's quota a day.
+            create: {
+              account_id: accountId,
+              ...fields,
+              daily_limit: data.planDailyLimit,
+            },
+            update: fields,
+          }),
+        ),
+      );
       return this.toEntity(row);
     } catch (error) {
       throw mapPrismaError(error);
@@ -149,17 +173,23 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
     changes: EmailSenderChanges,
   ): Promise<EmailConnection | null> {
     try {
-      const row = await prisma.millionsend_connector_auth.update({
-        where: { account_id: accountId },
-        data: {
-          from_name: changes.fromName,
-          from_email: changes.fromEmail,
-          reply_to: changes.replyTo,
-          domain: changes.domain,
-          provider_domain_id: changes.providerDomainId,
-          ...(changes.domain ? { domain_verified_at: new Date() } : {}),
-        },
-      });
+      const row = await prisma.$transaction(async (tx) =>
+        clampDailyLimit(
+          tx,
+          await tx.millionsend_connector_auth.update({
+            where: { account_id: accountId },
+            data: {
+              from_name: changes.fromName,
+              from_email: changes.fromEmail,
+              reply_to: changes.replyTo,
+              domain: changes.domain,
+              provider_domain_id: changes.providerDomainId,
+              daily_limit: changes.dailyLimit,
+              ...(changes.domain ? { domain_verified_at: new Date() } : {}),
+            },
+          }),
+        ),
+      );
       return this.toEntity(row);
     } catch (error) {
       if (isNotFound(error)) return null;
@@ -172,26 +202,35 @@ export class PrismaEmailConnectionsRepository implements IEmailConnectionsReposi
     check: EmailConnectionCheck,
   ): Promise<EmailConnection | null> {
     try {
-      const row = await prisma.millionsend_connector_auth.update({
-        where: { account_id: accountId },
-        data: {
-          status: check.status,
-          ...(check.status === "ACTIVE"
-            ? {
-                paused_reason: null,
-                quota_resets_at: null,
-                send_retry_at: null,
-                // MillionSend says it can send now: a `deliverability.paused`
-                // dated before this check is stale and pauses nothing.
-                resumed_at: new Date(),
-              }
-            : {}),
-          daily_limit: check.dailyLimit,
-          ...(check.domainVerified === undefined
-            ? {}
-            : { domain_verified_at: check.domainVerified ? new Date() : null }),
-        },
-      });
+      const row = await prisma.$transaction(async (tx) =>
+        clampDailyLimit(
+          tx,
+          await tx.millionsend_connector_auth.update({
+            where: { account_id: accountId },
+            data: {
+              status: check.status,
+              ...(check.status === "ACTIVE"
+                ? {
+                    paused_reason: null,
+                    quota_resets_at: null,
+                    send_retry_at: null,
+                    // MillionSend says it can send now: a `deliverability.paused`
+                    // dated before this check is stale and pauses nothing.
+                    resumed_at: new Date(),
+                  }
+                : {}),
+              plan_daily_limit: check.planDailyLimit,
+              ...(check.domainVerified === undefined
+                ? {}
+                : {
+                    domain_verified_at: check.domainVerified
+                      ? new Date()
+                      : null,
+                  }),
+            },
+          }),
+        ),
+      );
       return this.toEntity(row);
     } catch (error) {
       if (isNotFound(error)) return null;

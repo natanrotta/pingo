@@ -1,8 +1,8 @@
-import { Box, Button, Flex, SimpleGrid, Text } from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { CopyField } from "@/shared/components/ui/CopyField";
-import { InfoRow } from "@/shared/components/ui/InfoRow";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { Notice } from "@/shared/components/ui/Notice";
+import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge, type StatusTone } from "@/shared/components/ui/StatusBadge";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { EmailTracking } from "@/modules/email-marketing/domain/entities/EmailMarketing";
@@ -45,18 +45,20 @@ export function EmailTrackingCard() {
 
   const state = tracking ? stateOf(tracking) : null;
 
+  const recordTone: StatusTone =
+    tracking?.record?.status === "verified"
+      ? "success"
+      : tracking?.record?.status === "failed"
+        ? "error"
+        : "warning";
+
   return (
-    <Flex direction="column" gap="3" data-cy="email-tracking-card">
-      <Flex align="center" justify="space-between" gap="3" wrap="wrap">
-        <Box minW={0}>
-          <Text as="h3" textStyle="sectionTitle" color="text.primary">
-            {t("connection.tracking.title")}
-          </Text>
-          <Text fontSize="xs" color="text.muted">
-            {t("connection.tracking.description")}
-          </Text>
-        </Box>
-        {tracking && state ? (
+    <Panel
+      title={t("connection.tracking.title")}
+      description={t("connection.tracking.description")}
+      data-cy="email-tracking-card"
+      actions={
+        tracking && state ? (
           <Flex align="center" gap="2">
             <StatusBadge status={TONES[state]} label={t(`connection.tracking.${state}`)} />
             {state === "inactive" ? (
@@ -85,43 +87,85 @@ export function EmailTrackingCard() {
               </Button>
             ) : null}
           </Flex>
+        ) : undefined
+      }
+    >
+      <Flex direction="column" gap="3" px="5" py="5">
+        {query.isError ? (
+          <Notice tone="error">{t("connection.tracking.loadError")}</Notice>
+        ) : null}
+
+        {tracking?.record && state !== "inactive" ? (
+          <>
+            <Text fontSize="xs" color="text.secondary">
+              {t("connection.tracking.record", { domain: tracking.domain })}
+            </Text>
+            <Box overflowX="auto" borderWidth="1px" borderColor="border.subtle" borderRadius="lg">
+              <chakra.table w="full" fontSize="sm" data-cy="email-tracking-dns">
+                <chakra.thead bg="bg.sunken">
+                  <chakra.tr>
+                    {(["name", "type", "value", "recordStatusLabel"] as const).map((key) => (
+                      <chakra.th
+                        key={key}
+                        textAlign="left"
+                        px="3"
+                        py="2"
+                        fontSize="xs"
+                        fontWeight="500"
+                        color="text.muted"
+                      >
+                        {t(`connection.tracking.${key}`)}
+                      </chakra.th>
+                    ))}
+                  </chakra.tr>
+                </chakra.thead>
+                <chakra.tbody>
+                  <chakra.tr borderTopWidth="1px" borderColor="border.subtle">
+                    <chakra.td px="3" py="2">
+                      <Flex align="center" gap="1" textStyle="mono" fontSize="xs">
+                        {tracking.record.name}
+                        <CopyButton
+                          value={tracking.record.name}
+                          ariaLabel={t("connection.tracking.copyName")}
+                          size="2xs"
+                          variant="ghost"
+                        />
+                      </Flex>
+                    </chakra.td>
+                    <chakra.td px="3" py="2" textStyle="mono" fontSize="xs">
+                      {tracking.record.type}
+                    </chakra.td>
+                    <chakra.td px="3" py="2">
+                      <Flex align="center" gap="1" textStyle="mono" fontSize="xs">
+                        {tracking.record.value}
+                        <CopyButton
+                          value={tracking.record.value}
+                          ariaLabel={t("connection.tracking.copyValue")}
+                          size="2xs"
+                          variant="ghost"
+                        />
+                      </Flex>
+                    </chakra.td>
+                    <chakra.td px="3" py="2">
+                      <StatusBadge
+                        status={recordTone}
+                        label={t(`connection.tracking.recordStatus.${tracking.record.status}`, {
+                          defaultValue: tracking.record.status,
+                        })}
+                      />
+                    </chakra.td>
+                  </chakra.tr>
+                </chakra.tbody>
+              </chakra.table>
+            </Box>
+          </>
+        ) : null}
+        {!tracking?.record || state === "inactive" ? (
+          <Text fontSize="sm" color="text.muted">
+            {t("connection.tracking.inactiveHelp")}
+          </Text>
         ) : null}
       </Flex>
-
-      {query.isError ? (
-        <Notice tone="error">{t("connection.tracking.loadError")}</Notice>
-      ) : null}
-
-      {tracking?.record && state !== "inactive" ? (
-        <Flex direction="column" gap="2">
-          <Text fontSize="xs" color="text.secondary">
-            {t("connection.tracking.record", { domain: tracking.domain })}
-          </Text>
-          <SimpleGrid columns={{ base: 1, md: 4 }} gap="3">
-            <CopyField
-              label={t("connection.tracking.name")}
-              value={tracking.record.name}
-              copyLabel={t("connection.tracking.copyName")}
-            />
-            <InfoRow
-              label={t("connection.tracking.type")}
-              value={tracking.record.type}
-              isMono
-            />
-            <CopyField
-              label={t("connection.tracking.value")}
-              value={tracking.record.value}
-              copyLabel={t("connection.tracking.copyValue")}
-            />
-            <InfoRow
-              label={t("connection.tracking.recordStatusLabel")}
-              value={t(`connection.tracking.recordStatus.${tracking.record.status}`, {
-                defaultValue: tracking.record.status,
-              })}
-            />
-          </SimpleGrid>
-        </Flex>
-      ) : null}
-    </Flex>
+    </Panel>
   );
 }

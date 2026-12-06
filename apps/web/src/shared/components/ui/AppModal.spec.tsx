@@ -49,6 +49,25 @@ describe("AppModal", () => {
     expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
   });
 
+  it("shows a state after the title and the subject's actions in the header", async () => {
+    const onPause = vi.fn();
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Campanha"
+        titleAfter={<span>Enviando</span>}
+        headerActions={<button onClick={onPause}>Pausar</button>}
+        hideFooter
+      >
+        <p>corpo</p>
+      </AppModal>,
+    );
+    expect(await screen.findByText("Enviando")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
+
   it("when not dismissible, ignores Esc and closes only from its buttons", async () => {
     const onClose = vi.fn();
     renderWithProviders(

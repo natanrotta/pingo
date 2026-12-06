@@ -11,7 +11,6 @@ import {
   loadTemplate,
 } from "@modules/email-marketing/application/service/campaign-lookup.service";
 import {
-  emailAbContactConflict,
   emailAudienceEmpty,
   emailCampaignInvalidState,
 } from "@modules/email-marketing/application/service/email-errors";
@@ -59,14 +58,11 @@ export class UpdateEmailCampaignUseCase {
       if (campaign.status === "SCHEDULED") changes.copy = copyOf(template);
     }
     if (dto.audience) {
-      const { recipients, inOtherVariation } = await resolveAudience(
+      const { recipients } = await resolveAudience(
         this.audience,
-        this.campaigns,
         accountId,
         dto.audience,
-        campaign.abTest ? { id: campaign.abTest.id, except: [id] } : null,
       );
-      if (inOtherVariation > 0) throw emailAbContactConflict(inOtherVariation);
       if (campaign.status === "SCHEDULED" && recipients.length === 0) {
         throw emailAudienceEmpty();
       }

@@ -3,9 +3,13 @@
 // HTML templates.
 // ------------------------------------------------------------------
 
-import type { TagMatch } from "./contacts.js";
+import type { ContactCampaignFilterDTO, TagMatch } from "./contacts.js";
 
-export const EMAIL_CONNECTION_STATUSES = ["ACTIVE", "INVALID", "PAUSED"] as const;
+export const EMAIL_CONNECTION_STATUSES = [
+  "ACTIVE",
+  "INVALID",
+  "PAUSED",
+] as const;
 
 /** `INVALID`: MillionSend refused the key at the last check. `PAUSED`:
  *  MillionSend refused to send for the account (`pausedReason`); a test of
@@ -101,7 +105,11 @@ export interface EmailConnectionDTO {
   /** The MillionSend domain of `fromEmail`. */
   domain: string;
   domainVerifiedAt: string | null;
+  /** The sends a day Pingo makes: the user's choice, 1 to `planDailyLimit`. */
   dailyLimit: number;
+  /** The daily quota of the MillionSend plan, read when the key is saved and
+   *  at each "Testar conexão". */
+  planDailyLimit: number;
   status: EmailConnectionStatus;
   /** MillionSend's error name when it paused the sends (`PAUSED`), or
    *  `deliverability_paused` when its webhook said so. */
@@ -152,12 +160,23 @@ export interface UpdateEmailSenderRequestDTO {
   fromName?: string;
   fromEmail?: string;
   replyTo?: string | null;
+  /** An integer from 1 (else 422 `VALIDATION_ERROR`) to the connection's
+   *  `planDailyLimit` (else 422 `EMAIL_DAILY_LIMIT_ABOVE_PLAN`). */
+  dailyLimit?: number;
+}
+
+/** `details` of a 422 `EMAIL_DAILY_LIMIT_ABOVE_PLAN`. */
+export interface EmailDailyLimitAbovePlanDetails {
+  /** The plan's daily quota: the most `dailyLimit` takes. */
+  max: number;
 }
 
 /** `POST /email-marketing/connection/test` 200. */
 export interface EmailConnectionCheckDTO {
   ok: true;
   domain: string;
+  /** The plan's daily quota MillionSend gave now (stored as the
+   *  connection's `planDailyLimit`). */
   dailyLimit: number;
   sentToday: number;
   /** When MillionSend starts counting the day again. */
@@ -250,13 +269,14 @@ export function withUnsubscribeFooter(
 ): string {
   const footer = unsubscribeFooter(unsubscribeUrl);
   const end = html.search(/<\/body\s*>/i);
-  return end >= 0 ? html.slice(0, end) + footer + html.slice(end) : html + footer;
+  return end >= 0
+    ? html.slice(0, end) + footer + html.slice(end)
+    : html + footer;
 }
 
 // ------------------------------------------------------------------
 // Campaigns: a template sent to an audience of contacts, inside the
-// connection's daily quota, now or at a scheduled time. The variations of an
-// A/B/C/D test are campaigns that share `abTest.id` and never a contact.
+// connection's daily quota, now or at a scheduled time.
 // ------------------------------------------------------------------
 
 export const EMAIL_CAMPAIGN_STATUSES = [
@@ -283,9 +303,6 @@ export const EMAIL_RECIPIENT_STATUSES = [
   "SKIPPED",
 ] as const;
 export type EmailRecipientStatus = (typeof EMAIL_RECIPIENT_STATUSES)[number];
-
-export const EMAIL_AB_LABELS = ["A", "B", "C", "D"] as const;
-export type EmailAbLabel = (typeof EMAIL_AB_LABELS)[number];
 
 /** Why a recipient was `SKIPPED` (its `error`). */
 export const EMAIL_SKIP_REASONS = [
@@ -318,7 +335,6 @@ export type EmailCampaignPauseReason =
 
 export const EMAIL_CAMPAIGN_LIMITS = {
   name: 120,
-  abTestName: 120,
   /** Recipients of one campaign. */
   maxRecipients: 10_000,
   /** Contacts picked one by one. */
@@ -346,17 +362,17 @@ export type EmailAudienceDTO =
       search?: string;
       tagIds?: string[];
       tagMatch?: TagMatch;
+      /** The e-mail campaigns of the account a contact was in or not, as in
+       *  `ListContactsRequestDTO.campaigns` (up to
+       *  `MAX_CONTACT_CAMPAIGN_FILTERS` ids in each list). */
+      campaigns?: ContactCampaignFilterDTO;
     };
-
-/** A variation of an existing test, or of a new one with this name. */
-export type EmailAbTestChoiceDTO = { id: string } | { name: string };
 
 /** `POST /email-marketing/campaigns` body. */
 export interface CreateEmailCampaignRequestDTO {
   name: string;
   templateId: string;
   audience: EmailAudienceDTO;
-  abTest?: EmailAbTestChoiceDTO | null;
   action: EmailCampaignAction;
   /** ISO 8601 instant; only with `action: "schedule"`. */
   scheduledAt?: string;
@@ -411,25 +427,6 @@ export interface EmailCampaignMetricsDTO {
   lastActivityAt: string | null;
 }
 
-/** The A/B comparison picks the best click rate only when every variation
- *  has at least this many delivered: below it, it is noise. */
-export const EMAIL_AB_MIN_DELIVERED = 100;
-
-export interface EmailAbTestRefDTO {
-  id: string;
-  name: string;
-  label: EmailAbLabel;
-}
-
-/** One variation of the campaign's test, for the comparison. */
-export interface EmailAbComparisonRowDTO {
-  campaignId: string;
-  name: string;
-  label: EmailAbLabel;
-  status: EmailCampaignStatus;
-  metrics: EmailCampaignMetricsDTO;
-}
-
 export interface EmailCampaignDTO {
   id: string;
   name: string;
@@ -440,7 +437,6 @@ export interface EmailCampaignDTO {
   /** Copied from the template when the campaign is scheduled or started;
    *  `null` while it is a draft. */
   subject: string | null;
-  abTest: EmailAbTestRefDTO | null;
   status: EmailCampaignStatus;
   pausedReason: EmailCampaignPauseReason | null;
   scheduledAt: string | null;
@@ -459,9 +455,6 @@ export interface EmailCampaignDetailDTO extends EmailCampaignDTO {
   estimatedDays: number | null;
   /** Other campaigns of the account being sent now. */
   sharingWith: number;
-  /** Every variation of its test, this one included, by letter; empty when
-   *  it is not a variation. */
-  abComparison: EmailAbComparisonRowDTO[];
 }
 
 /** `GET /email-marketing/quota` 200. Pingo's own count of the UTC day. */
@@ -496,6 +489,21 @@ export const EMAIL_RECIPIENT_ENGAGEMENTS = ["opened", "clicked"] as const;
 export type EmailRecipientEngagement =
   (typeof EMAIL_RECIPIENT_ENGAGEMENTS)[number];
 
+/** `GET /email-marketing/campaigns/:id/recipients` query, keyset by id. */
+export interface ListEmailRecipientsRequestDTO {
+  status?: EmailRecipientStatus;
+  /** Only who opened, or who clicked. */
+  engaged?: EmailRecipientEngagement;
+  /** A piece of the recipient's e-mail or of its contact's name, case
+   *  ignored; up to `EMAIL_CAMPAIGN_LIMITS.search` characters. Combines with
+   *  `status` and `engaged`. */
+  search?: string;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
+  /** 1 to 100; 50 when absent. */
+  limit?: number;
+}
+
 /** `GET /email-marketing/campaigns/:id/recipients` 200. */
 export interface EmailRecipientPageDTO {
   recipients: EmailRecipientDTO[];
@@ -505,10 +513,6 @@ export interface EmailRecipientPageDTO {
 /** `POST /email-marketing/campaigns/audience` body: what the audience gives. */
 export interface PreviewEmailAudienceRequestDTO {
   audience: EmailAudienceDTO;
-  /** The test the campaign is a variation of. */
-  abTestId?: string;
-  /** The campaign being edited, left out of the test's other variations. */
-  campaignId?: string;
 }
 
 export interface EmailAudiencePreviewDTO {
@@ -517,59 +521,11 @@ export interface EmailAudiencePreviewDTO {
   withoutEmail: number;
   /** Unsubscribed from the account's campaigns. */
   unsubscribed: number;
-  /** Already in another variation of the test. */
-  inOtherVariation: number;
   /** Who gets it. */
   recipients: number;
   /** Days it takes at the daily limit, sharing it with the campaigns being
    *  sent; `null` without a connection or recipients. */
   estimatedDays: number | null;
-}
-
-export interface EmailAbVariationDTO {
-  campaignId: string;
-  name: string;
-  label: EmailAbLabel;
-  status: EmailCampaignStatus;
-  recipients: number;
-}
-
-/** `GET /email-marketing/ab-tests` item. */
-export interface EmailAbTestDTO {
-  id: string;
-  name: string;
-  variations: EmailAbVariationDTO[];
-}
-
-/** `PATCH /email-marketing/ab-tests/:id` body. */
-export interface RenameEmailAbTestRequestDTO {
-  name: string;
-}
-
-/** `POST /email-marketing/ab-tests/:id/split` body: the audience divided
- *  evenly among the test's draft variations. */
-export interface SplitEmailAbTestRequestDTO {
-  audience: EmailAudienceDTO;
-}
-
-/** `POST /email-marketing/ab-tests/:id/split` 200. */
-export interface EmailAbSplitDTO {
-  variations: { campaignId: string; label: EmailAbLabel; recipients: number }[];
-  /** Left out: already in a variation that is no longer a draft. */
-  inOtherVariation: number;
-  withoutEmail: number;
-}
-
-/** `POST /email-marketing/ab-tests/:id/taken` body. */
-export interface EmailAbTakenRequestDTO {
-  contactIds: string[];
-  /** The campaign being edited: its own contacts are not "taken". */
-  campaignId?: string;
-}
-
-/** `POST /email-marketing/ab-tests/:id/taken` 200. */
-export interface EmailAbTakenDTO {
-  taken: { contactId: string; label: EmailAbLabel }[];
 }
 
 /** `details` of a 409 `EMAIL_CAMPAIGN_INVALID_STATE`. */
@@ -580,16 +536,6 @@ export interface EmailCampaignInvalidStateDetails {
 /** `details` of a 422 `EMAIL_CAMPAIGN_SCHEDULE_INVALID`. */
 export interface EmailScheduleInvalidDetails {
   reason: "too_soon" | "too_far";
-}
-
-/** `details` of a 409 `EMAIL_AB_CONTACT_CONFLICT`. */
-export interface EmailAbConflictDetails {
-  conflicting: number;
-}
-
-/** `details` of a 409 `EMAIL_AB_SCHEDULE_MISMATCH`. */
-export interface EmailAbScheduleMismatchDetails {
-  scheduledAt: string;
 }
 
 /** `details` of a 422 `EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE`. */

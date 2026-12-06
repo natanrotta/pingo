@@ -7,14 +7,12 @@ import type { EmailCampaign } from "@/modules/email-marketing/domain/entities/Em
 
 const repositories = vi.hoisted(() => ({
   emailCampaigns: { list: vi.fn(), quota: vi.fn() },
+  emailTemplates: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
 const { EmailCampaignsPanel } = await import("./EmailCampaignsPanel");
-const { groupByTest } = await import(
-  "@/modules/email-marketing/presentation/utils/campaignDisplay"
-);
-const { emailCampaigns } = repositories;
+const { emailCampaigns, emailTemplates } = repositories;
 
 const counts = {
   QUEUED: 0,
@@ -36,7 +34,6 @@ const campaign = (overrides: Partial<EmailCampaign>): EmailCampaign => ({
   templateName: "Convite",
   templateDeleted: false,
   subject: null,
-  abTest: null,
   status: "DRAFT",
   pausedReason: null,
   scheduledAt: null,
@@ -65,77 +62,62 @@ const SENDING = campaign({
 const SCHEDULED = campaign({
   id: "sc",
   name: "Natal",
+  templateId: "t2",
+  templateName: "Promo",
   status: "SCHEDULED",
   scheduledAt: "2026-01-12T12:00:00.000Z",
 });
-const VARIATION_B = campaign({
-  id: "vb",
-  name: "Assunto B",
-  abTest: { id: "test", name: "Teste de assunto", label: "B" },
-});
-const VARIATION_A = campaign({
-  id: "va",
-  name: "Assunto A",
-  abTest: { id: "test", name: "Teste de assunto", label: "A" },
-});
+const DRAFT = campaign({ id: "d", name: "Rascunho de março" });
+
+const render = (onOpen = vi.fn(), onNew = vi.fn()) => {
+  renderWithProviders(<EmailCampaignsPanel onOpen={onOpen} onNew={onNew} />);
+  return { onOpen, onNew };
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
-  emailCampaigns.list.mockResolvedValue([SENDING, SCHEDULED, VARIATION_B, VARIATION_A]);
+  emailCampaigns.list.mockResolvedValue([SENDING, SCHEDULED, DRAFT]);
+  emailTemplates.list.mockResolvedValue([]);
   emailCampaigns.quota.mockResolvedValue({
     connected: true,
-    sentToday: 100,
+    sentToday: 40,
     dailyLimit: 100,
-    remaining: 0,
+    remaining: 60,
     resetsAt: "2026-12-02T00:00:00.000Z",
     sendingCampaigns: 1,
   });
 });
 
 describe("EmailCampaignsPanel", () => {
-  it("shows the quota, the progress and when each one goes", async () => {
-    renderWithProviders(<EmailCampaignsPanel />);
-    expect(await screen.findByText("Cota de hoje 100/100")).toBeInTheDocument();
+  it("lists every campaign with its progress and rates", async () => {
+    render();
     expect(await screen.findByText("Black Friday")).toBeInTheDocument();
-    expect(screen.getByText("40 de 100 enviados")).toBeInTheDocument();
-    expect(screen.getByText("começa em 12/01 às 09:00")).toBeInTheDocument();
-    expect(
-      screen.getByText("Aguardando a cota · volta às 21:00"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Variação A · Teste de assunto")).toBeInTheDocument();
-  });
-
-  it("shows the delivered, opened and click rates of each one", async () => {
-    renderWithProviders(<EmailCampaignsPanel />);
-    await screen.findByText("Black Friday");
-    expect(screen.getByRole("columnheader", { name: "% entregues" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "% abertos" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "% cliques" })).toBeInTheDocument();
+    expect(screen.getByText("Natal")).toBeInTheDocument();
+    expect(screen.getByText("40 de 100")).toBeInTheDocument();
+    // Opened 50%, delivered 95%.
     expect(screen.getByText("95%")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText("10,5%")).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-cy="ring-progress"]')).toHaveLength(3);
   });
 
-  it("filters by status", async () => {
-    renderWithProviders(<EmailCampaignsPanel />);
+  it("finds a campaign by its name", async () => {
+    render();
     await screen.findByText("Black Friday");
-    await userEvent.selectOptions(
-      screen.getByLabelText("Filtrar por status"),
-      "SCHEDULED",
-    );
-    expect(emailCampaigns.list).toHaveBeenLastCalledWith(
-      "SCHEDULED",
-      expect.anything(),
-    );
+    await userEvent.type(screen.getByPlaceholderText("Buscar campanha"), "natal");
+    expect(screen.queryByText("Black Friday")).not.toBeInTheDocument();
+    expect(screen.getByText("Natal")).toBeInTheDocument();
   });
-});
 
-describe("groupByTest", () => {
-  it("puts each test's variations together by letter, then the rest", () => {
-    const groups = groupByTest([SENDING, VARIATION_B, VARIATION_A], "Sem teste");
-    expect(groups.map((g) => [g.label, g.rows.map((r) => r.id)])).toEqual([
-      ["Teste de assunto", ["va", "vb"]],
-      ["Sem teste", ["s"]],
-    ]);
+  it("opens a campaign from its row", async () => {
+    const { onOpen } = render();
+    await userEvent.click(await screen.findByText("Black Friday"));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "s" }));
+  });
+
+  it("offers a first campaign when there is none", async () => {
+    emailCampaigns.list.mockResolvedValue([]);
+    const { onNew } = render();
+    await userEvent.click(await screen.findByRole("button", { name: "Nova campanha" }));
+    expect(onNew).toHaveBeenCalledTimes(1);
   });
 });

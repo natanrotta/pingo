@@ -12,6 +12,7 @@ describe("EmailConnection", () => {
       domain: "cuidda.digital",
       domainVerifiedAt: "2026-01-01T12:00:00.000Z",
       dailyLimit: 100,
+      planDailyLimit: 100,
       status: "ACTIVE",
       pausedReason: null,
       webhook: {

@@ -20,11 +20,12 @@ const repositories = vi.hoisted(() => ({
     tracking: vi.fn(),
     enableTracking: vi.fn(),
   },
+  emailCampaigns: { quota: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
 const { EmailConnectionPanel } = await import("./EmailConnectionPanel");
-const { emailConnection } = repositories;
+const { emailConnection, emailCampaigns } = repositories;
 
 const CONNECTION: EmailConnection = {
   apiKeyLast4: "9f3a",
@@ -34,6 +35,7 @@ const CONNECTION: EmailConnection = {
   domain: "cuidda.digital",
   domainVerifiedAt: "2026-12-01T10:00:00.000Z",
   dailyLimit: 100,
+  planDailyLimit: 1000,
   status: "ACTIVE",
   pausedReason: null,
   createdAt: "2026-12-01T10:00:00.000Z",
@@ -82,6 +84,14 @@ const fillConnect = async (apiKey: string, fromEmail: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   emailConnection.tracking.mockResolvedValue(TRACKING_OFF);
+  emailCampaigns.quota.mockResolvedValue({
+    connected: true,
+    sentToday: 37,
+    dailyLimit: 100,
+    remaining: 63,
+    resetsAt: "2026-12-02T00:00:00.000Z",
+    sendingCampaigns: 0,
+  });
 });
 
 describe("EmailConnectionPanel", () => {
@@ -148,7 +158,9 @@ describe("EmailConnectionPanel", () => {
     emailConnection.get.mockResolvedValue(CONNECTION);
     render();
     expect(await screen.findByText("ms_••••9f3a")).toBeInTheDocument();
-    expect(screen.getByText("100 e-mails por dia")).toBeInTheDocument();
+    expect(screen.getByLabelText("Limite por dia")).toHaveValue(100);
+    expect(await screen.findByText("37 de 100")).toBeInTheDocument();
+    expect(screen.getByText("Sobram 63")).toBeInTheDocument();
     expect(screen.getByText(/^cuidda\.digital · verificado em/)).toBeInTheDocument();
     expect(screen.getByText("Ativa")).toBeInTheDocument();
   });
@@ -189,9 +201,13 @@ describe("EmailConnectionPanel", () => {
     });
     render();
     const name = await screen.findByLabelText("Nome do remetente");
-    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    const save = () =>
+      within(document.body)
+        .getAllByRole("button", { name: "Salvar" })
+        .find((button) => button.getAttribute("data-cy") === "email-sender-save")!;
+    expect(save()).toBeDisabled();
     await userEvent.type(name, " Saúde");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(save());
     await waitFor(() =>
       expect(emailConnection.updateSender).toHaveBeenCalledWith({
         fromName: "Cuidda Saúde",
@@ -199,6 +215,56 @@ describe("EmailConnectionPanel", () => {
         replyTo: null,
       }),
     );
+  });
+
+  it("saves a daily limit up to the plan's, and says the API's refusal on the field", async () => {
+    emailConnection.get.mockResolvedValue(CONNECTION);
+    emailConnection.updateSender.mockRejectedValue(
+      new AppError("x", ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN, 422, { max: 500 }),
+    );
+    render();
+    const field = await screen.findByLabelText("Limite por dia");
+    await userEvent.clear(field);
+    await userEvent.type(field, "2000");
+    await userEvent.click(document.querySelector<HTMLElement>('[data-cy="email-daily-limit-save"]')!);
+    expect(await screen.findByText("Escolha de 1 a 1000.")).toBeInTheDocument();
+    expect(emailConnection.updateSender).not.toHaveBeenCalled();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "800");
+    await userEvent.click(document.querySelector<HTMLElement>('[data-cy="email-daily-limit-save"]')!);
+    await waitFor(() =>
+      expect(emailConnection.updateSender).toHaveBeenCalledWith({ dailyLimit: 800 }),
+    );
+    expect(await screen.findByText("Escolha de 1 a 500.")).toBeInTheDocument();
+  });
+
+  it("keeps a daily limit below 1 from the API", async () => {
+    emailConnection.get.mockResolvedValue(CONNECTION);
+    render();
+    const field = await screen.findByLabelText("Limite por dia");
+    expect(field).toHaveAttribute("min", "1");
+    expect(field).toHaveAttribute("max", "1000");
+    await userEvent.clear(field);
+    await userEvent.type(field, "0");
+    await userEvent.click(document.querySelector<HTMLElement>('[data-cy="email-daily-limit-save"]')!);
+    expect(await screen.findByText("Escolha de 1 a 1000.")).toBeInTheDocument();
+    expect(emailConnection.updateSender).not.toHaveBeenCalled();
+  });
+
+  it("says the API's validation of the daily limit on the field", async () => {
+    emailConnection.get.mockResolvedValue(CONNECTION);
+    emailConnection.updateSender.mockRejectedValue(
+      new AppError("x", ErrorCodes.VALIDATION_ERROR, 400, {
+        fieldErrors: { dailyLimit: ["Informe um número inteiro."] },
+      }),
+    );
+    render();
+    const field = await screen.findByLabelText("Limite por dia");
+    await userEvent.clear(field);
+    await userEvent.type(field, "20");
+    await userEvent.click(document.querySelector<HTMLElement>('[data-cy="email-daily-limit-save"]')!);
+    expect(await screen.findByText("Informe um número inteiro.")).toBeInTheDocument();
   });
 
   it("disconnects after confirming", async () => {

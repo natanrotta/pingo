@@ -3,6 +3,7 @@ import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import {
   connectionFailure,
+  dailyLimitFailure,
   maskedKey,
   validateConnection,
 } from "./connectionForm";
@@ -81,5 +82,24 @@ describe("connectionFailure", () => {
 describe("maskedKey", () => {
   it("shows only the last four", () => {
     expect(maskedKey("9f3a")).toBe("ms_••••9f3a");
+  });
+});
+
+describe("dailyLimitFailure", () => {
+  it("reads the plan's limit of a refused daily limit, and nothing else", () => {
+    expect(
+      dailyLimitFailure(
+        new AppError("x", ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN, 422, { max: 500 }),
+      ),
+    ).toEqual({ max: 500 });
+    expect(
+      dailyLimitFailure(
+        new AppError("x", ErrorCodes.VALIDATION_ERROR, 400, {
+          fieldErrors: { dailyLimit: ["Mínimo 1."] },
+        }),
+      ),
+    ).toEqual({ message: "Mínimo 1." });
+    expect(dailyLimitFailure(new AppError("x", ErrorCodes.VALIDATION_ERROR, 400))).toBeNull();
+    expect(dailyLimitFailure(new Error("x"))).toBeNull();
   });
 });

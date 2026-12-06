@@ -8,9 +8,10 @@ import type {
 import { BulkActionsBar } from "@/modules/contacts/presentation/components/BulkActionsBar";
 import { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
 import { ContactsTable } from "@/modules/contacts/presentation/components/ContactsTable";
-import { CreatedFilterMenu } from "@/modules/contacts/presentation/components/CreatedFilterMenu";
+import { CampaignsFilterMenu } from "@/modules/contacts/presentation/components/CampaignsFilterMenu";
 import { TagsDrawer } from "@/modules/contacts/presentation/components/TagsDrawer";
 import { TagsFilterMenu } from "@/modules/contacts/presentation/components/TagsFilterMenu";
+import { useCampaignOptions } from "@/modules/contacts/presentation/hooks/useCampaignOptions";
 import { useContactFilters } from "@/modules/contacts/presentation/hooks/useContactFilters";
 import {
   useBulkContacts,
@@ -24,6 +25,7 @@ import { FiPlus, FiSearch, FiTag, FiUsers } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
+import { DayRangeFilterMenu } from "@/shared/components/ui/DayRangeFilterMenu";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
@@ -65,7 +67,19 @@ export function ContactsPage() {
           : null,
     [tagsQuery.data, tagsQuery.isError],
   );
-  const filters = useContactFilters(knownTagIds);
+  const campaignsQuery = useCampaignOptions();
+  const campaignOptions = useMemo(() => campaignsQuery.data ?? [], [campaignsQuery.data]);
+  // The same for the campaigns of the URL.
+  const knownCampaignIds = useMemo(
+    () =>
+      campaignsQuery.data
+        ? new Set(campaignsQuery.data.map(({ id }) => id))
+        : campaignsQuery.isError
+          ? new Set<string>()
+          : null,
+    [campaignsQuery.data, campaignsQuery.isError],
+  );
+  const filters = useContactFilters(knownTagIds, knownCampaignIds);
   const listQuery = useContactsList(filters.filter, filters.isReady);
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = listQuery;
   const contacts = useMemo(
@@ -320,11 +334,18 @@ export function ContactsPage() {
               onChange={filters.setEmail}
               dataCy="contacts-email-filter"
             />
-            <CreatedFilterMenu
+            <CampaignsFilterMenu
+              campaigns={campaignOptions}
+              value={filters.campaigns}
+              onChange={filters.setCampaigns}
+            />
+            <DayRangeFilterMenu
+              label={t("filter.created")}
               from={filters.days.from}
               to={filters.days.to}
               onChange={filters.setDays}
               onClear={filters.clearDays}
+              dataCy="contacts-created-filter"
             />
           </>
         }

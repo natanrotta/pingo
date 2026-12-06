@@ -1,23 +1,18 @@
 import type { z } from "zod";
 import type {
   CreateEmailCampaignRequestDTO,
-  EmailAbTakenRequestDTO,
+  ListEmailRecipientsRequestDTO,
   PreviewEmailAudienceRequestDTO,
-  RenameEmailAbTestRequestDTO,
   ScheduleEmailCampaignRequestDTO,
-  SplitEmailAbTestRequestDTO,
   UpdateEmailCampaignRequestDTO,
 } from "@pingo/shared-types";
 import {
   CreateEmailCampaignDTOSchema,
-  EmailAbTakenDTOSchema,
   EmailAudienceSchema,
   ListEmailCampaignsQuerySchema,
   ListEmailRecipientsQuerySchema,
   PreviewEmailAudienceDTOSchema,
-  RenameEmailAbTestDTOSchema,
   ScheduleEmailCampaignDTOSchema,
-  SplitEmailAbTestDTOSchema,
   UpdateEmailCampaignDTOSchema,
 } from "./email-campaign.dto";
 
@@ -49,6 +44,36 @@ describe("EmailAudienceSchema", () => {
     expect(
       EmailAudienceSchema.safeParse({ kind: "contacts", contactIds: ["x"] })
         .success,
+    ).toBe(false);
+  });
+
+  it("filters by the campaigns a contact was in or not, as the contacts list", () => {
+    expect(
+      EmailAudienceSchema.parse({
+        kind: "filter",
+        campaigns: { participated: [ID, ID], notParticipated: [OTHER] },
+      }),
+    ).toEqual({
+      kind: "filter",
+      tagMatch: "any",
+      campaigns: { participated: [ID], notParticipated: [OTHER] },
+    });
+    for (const campaigns of [
+      { participated: [] },
+      { participated: ["x"] },
+      { notParticipated: Array.from({ length: 21 }, () => ID) },
+      { opened: [ID] },
+    ]) {
+      expect(
+        EmailAudienceSchema.safeParse({ kind: "filter", campaigns }).success,
+      ).toBe(false);
+    }
+    expect(
+      EmailAudienceSchema.safeParse({
+        kind: "contacts",
+        contactIds: [ID],
+        campaigns: { participated: [ID] },
+      }).success,
     ).toBe(false);
   });
 
@@ -111,28 +136,9 @@ describe("CreateEmailCampaignDTOSchema", () => {
     ).toBe(false);
   });
 
-  it("is a variation of an existing test or of a new one", () => {
+  it("refuses an A/B test, which no longer exists", () => {
     expect(
-      CreateEmailCampaignDTOSchema.parse({ ...valid, abTest: { id: ID } })
-        .abTest,
-    ).toEqual({ id: ID });
-    expect(
-      CreateEmailCampaignDTOSchema.parse({
-        ...valid,
-        abTest: { name: " Teste " },
-      }).abTest,
-    ).toEqual({ name: "Teste" });
-    expect(
-      CreateEmailCampaignDTOSchema.parse({ ...valid, abTest: null }).abTest,
-    ).toBeNull();
-    expect(
-      CreateEmailCampaignDTOSchema.safeParse({
-        ...valid,
-        abTest: { id: ID, name: "x" },
-      }).success,
-    ).toBe(false);
-    expect(
-      CreateEmailCampaignDTOSchema.safeParse({ ...valid, abTest: { name: "" } })
+      CreateEmailCampaignDTOSchema.safeParse({ ...valid, abTest: { id: ID } })
         .success,
     ).toBe(false);
   });
@@ -162,15 +168,6 @@ describe("CreateEmailCampaignDTOSchema", () => {
     expectTypeOf<
       z.input<typeof PreviewEmailAudienceDTOSchema>
     >().toEqualTypeOf<PreviewEmailAudienceRequestDTO>();
-    expectTypeOf<
-      z.input<typeof RenameEmailAbTestDTOSchema>
-    >().toEqualTypeOf<RenameEmailAbTestRequestDTO>();
-    expectTypeOf<
-      z.input<typeof SplitEmailAbTestDTOSchema>
-    >().toEqualTypeOf<SplitEmailAbTestRequestDTO>();
-    expectTypeOf<
-      z.input<typeof EmailAbTakenDTOSchema>
-    >().toEqualTypeOf<EmailAbTakenRequestDTO>();
   });
 });
 
@@ -204,6 +201,19 @@ describe("the other campaign schemas", () => {
       ListEmailRecipientsQuerySchema.parse({ engaged: "clicked" }),
     ).toEqual({ engaged: "clicked", limit: 50 });
     expect(
+      ListEmailRecipientsQuerySchema.parse({
+        search: "  Ana ",
+        status: "SENT",
+      }),
+    ).toEqual({ search: "Ana", status: "SENT", limit: 50 });
+    expect(ListEmailRecipientsQuerySchema.parse({ search: "   " })).toEqual({
+      limit: 50,
+    });
+    expect(
+      ListEmailRecipientsQuerySchema.safeParse({ search: "x".repeat(101) })
+        .success,
+    ).toBe(false);
+    expect(
       ListEmailRecipientsQuerySchema.safeParse({ engaged: "unsubscribed" })
         .success,
     ).toBe(false);
@@ -215,28 +225,27 @@ describe("the other campaign schemas", () => {
     ).toBe(false);
   });
 
-  it("schedules, renames, splits and asks who is taken", () => {
+  it("takes exactly the recipients query the shared contract declares", () => {
+    // `limit` arrives as a query string, so the schema's input is wider.
+    expectTypeOf<ListEmailRecipientsRequestDTO>().toExtend<
+      z.input<typeof ListEmailRecipientsQuerySchema>
+    >();
+    expectTypeOf<
+      keyof z.input<typeof ListEmailRecipientsQuerySchema>
+    >().toEqualTypeOf<keyof ListEmailRecipientsRequestDTO>();
+  });
+
+  it("schedules and previews an audience", () => {
     expect(
       ScheduleEmailCampaignDTOSchema.safeParse({ scheduledAt: "x" }).success,
     ).toBe(false);
-    expect(RenameEmailAbTestDTOSchema.parse({ name: " T " })).toEqual({
-      name: "T",
-    });
     expect(
-      SplitEmailAbTestDTOSchema.parse({ audience: { kind: "filter" } }),
+      PreviewEmailAudienceDTOSchema.parse({ audience: { kind: "filter" } }),
     ).toEqual({ audience: { kind: "filter", tagMatch: "any" } });
-    expect(
-      EmailAbTakenDTOSchema.parse({ contactIds: [ID, ID], campaignId: OTHER }),
-    ).toEqual({ contactIds: [ID], campaignId: OTHER });
-    expect(
-      EmailAbTakenDTOSchema.safeParse({
-        contactIds: Array.from({ length: 101 }, () => ID),
-      }).success,
-    ).toBe(false);
     expect(
       PreviewEmailAudienceDTOSchema.safeParse({
         audience: { kind: "filter" },
-        abTestId: "x",
+        abTestId: ID,
       }).success,
     ).toBe(false);
   });

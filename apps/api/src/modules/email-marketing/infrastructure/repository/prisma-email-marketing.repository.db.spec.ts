@@ -19,7 +19,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
     replyTo: null,
     domain: "cuidda.digital",
     providerDomainId: "d1",
-    dailyLimit: 100,
+    planDailyLimit: 100,
   };
 
   beforeEach(async () => {
@@ -63,6 +63,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
           from_email: "x@x.com",
           domain: "x.com",
           provider_domain_id: "x",
+          plan_daily_limit: 100,
         },
       }),
     ).rejects.toThrow();
@@ -87,6 +88,41 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
     ).toEqual(expect.any(String));
     expect(await connections.delete(accountId)).toBe(true);
     expect(await connections.find(accountId)).toBeNull();
+  });
+
+  it("keeps the user's daily limit within the plan's quota", async () => {
+    // A new connection sends the plan's quota a day.
+    expect(
+      (await connections.save(accountId, { ...data, planDailyLimit: 300 }))
+        .dailyLimit,
+    ).toBe(300);
+    expect(
+      (await connections.updateSender(accountId, { dailyLimit: 50 }))
+        ?.dailyLimit,
+    ).toBe(50);
+    // A replaced key keeps the user's choice while the plan allows it.
+    const replaced = await connections.save(accountId, {
+      ...data,
+      planDailyLimit: 200,
+    });
+    expect([replaced.dailyLimit, replaced.planDailyLimit]).toEqual([50, 200]);
+    // A smaller plan lowers it; a bigger one never raises it.
+    const lowered = await connections.recordCheck(accountId, {
+      planDailyLimit: 20,
+    });
+    expect([lowered?.dailyLimit, lowered?.planDailyLimit]).toEqual([20, 20]);
+    const raised = await connections.recordCheck(accountId, {
+      planDailyLimit: 500,
+    });
+    expect([raised?.dailyLimit, raised?.planDailyLimit]).toEqual([20, 500]);
+    // A check without a plan changes neither.
+    expect(
+      (await connections.recordCheck(accountId, { status: "ACTIVE" }))
+        ?.planDailyLimit,
+    ).toBe(500);
+    expect(
+      await connections.recordCheck(otherId, { planDailyLimit: 1 }),
+    ).toBeNull();
   });
 
   it("soft-deletes templates, lists the live ones by last edit, and scopes by account", async () => {

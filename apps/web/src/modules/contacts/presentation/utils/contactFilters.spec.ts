@@ -20,6 +20,7 @@ describe("contactFilters", () => {
       email: "without",
       fromDay: "2026-11-01",
       toDay: "2026-11-15",
+      campaigns: { participated: [], notParticipated: [] },
     });
   });
 
@@ -32,6 +33,7 @@ describe("contactFilters", () => {
       email: "any",
       fromDay: null,
       toDay: null,
+      campaigns: { participated: [], notParticipated: [] },
     });
   });
 
@@ -65,5 +67,15 @@ describe("contactFilters", () => {
       cursor: "next",
     });
     expect(isFiltered(some)).toBe(true);
+  });
+
+  it("reads the campaigns a contact was and was not in, one side each", () => {
+    const url = readContactFilter(params("camp=c2&camp=c1&nocamp=c1&nocamp=c3"));
+    expect(url.campaigns).toEqual({ participated: ["c1", "c2"], notParticipated: ["c3"] });
+    const filter = contactFilterOf(url, "");
+    expect(isFiltered(filter)).toBe(true);
+    expect(toListQuery(filter, null)).toEqual({
+      campaigns: { participated: ["c1", "c2"], notParticipated: ["c3"] },
+    });
   });
 });

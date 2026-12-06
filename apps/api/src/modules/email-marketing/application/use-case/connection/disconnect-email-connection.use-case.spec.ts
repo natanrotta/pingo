@@ -33,7 +33,6 @@ describe("DisconnectEmailConnectionUseCase", () => {
     const campaigns = new InMemoryEmailCampaignsRepository();
     const base = {
       templateId: "t",
-      abTest: null,
       copy,
       startedAt: null,
       recipients: [],

@@ -1,9 +1,5 @@
 import type {
   CreateEmailCampaignInput,
-  EmailAbSplit,
-  EmailAbTaken,
-  EmailAbTest,
-  EmailAudience,
   EmailAudiencePreview,
   EmailAudiencePreviewInput,
   EmailCampaign,
@@ -42,14 +38,4 @@ export interface EmailCampaignRepository {
     input: EmailAudiencePreviewInput,
     signal?: AbortSignal,
   ): Promise<EmailAudiencePreview>;
-  abTests(signal?: AbortSignal): Promise<EmailAbTest[]>;
-  renameAbTest(id: string, name: string): Promise<void>;
-  splitAbTest(id: string, audience: EmailAudience): Promise<EmailAbSplit>;
-  /** Which of these contacts another variation of the test has. */
-  abTaken(
-    id: string,
-    contactIds: string[],
-    campaignId?: string,
-    signal?: AbortSignal,
-  ): Promise<EmailAbTaken>;
 }

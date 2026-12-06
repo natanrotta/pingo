@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CONTACT_BULK_ACTIONS,
   CONTACT_EMAIL_FILTERS,
+  MAX_CONTACT_CAMPAIGN_FILTERS,
   MAX_CONTACTS_PER_BATCH,
   TAG_MATCHES,
 } from "@pingo/shared-types";
@@ -30,6 +31,20 @@ const instantField = z
   .string()
   .datetime({ offset: true })
   .transform((value) => new Date(value));
+/** E-mail campaigns of the account (an unknown id matches no contact). */
+const campaignIdsField = z
+  .array(z.string().uuid())
+  .min(1)
+  .max(MAX_CONTACT_CAMPAIGN_FILTERS)
+  .transform(unique);
+
+/** `campaigns` of the contacts list, and of a campaign's audience filter. */
+export const ContactCampaignFilterSchema = z
+  .object({
+    participated: campaignIdsField.optional(),
+    notParticipated: campaignIdsField.optional(),
+  })
+  .strict();
 
 export const ListContactsDTOSchema = z
   .object({
@@ -45,6 +60,7 @@ export const ListContactsDTOSchema = z
     email: z.enum(CONTACT_EMAIL_FILTERS).default("any"),
     createdFrom: instantField.optional(),
     createdTo: instantField.optional(),
+    campaigns: ContactCampaignFilterSchema.optional(),
     cursor: z.string().max(100).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })

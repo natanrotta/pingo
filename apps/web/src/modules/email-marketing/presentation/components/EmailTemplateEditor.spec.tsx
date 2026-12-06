@@ -32,16 +32,17 @@ const TEMPLATE: EmailTemplate = {
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
 
-const render = (template?: EmailTemplate, onCreated = vi.fn()) =>
-  renderWithProviders(
-    <EmailTemplateEditor
-      template={template}
-      onCreated={onCreated}
-      onDeleted={vi.fn()}
-    />,
+const render = async (template: EmailTemplate | null = null) => {
+  const view = renderWithProviders(
+    <EmailTemplateEditor template={template} onClose={vi.fn()} />,
   );
+  // The modal portals in on a later tick.
+  await screen.findByLabelText("Nome");
+  return view;
+};
 
-const htmlField = () => screen.getByLabelText("HTML") as HTMLTextAreaElement;
+const htmlField = () => screen.getByLabelText("Código HTML") as HTMLTextAreaElement;
+const showHtml = () => userEvent.click(screen.getByRole("radio", { name: "HTML" }));
 const upload = (file: File) =>
   fireEvent.change(screen.getByLabelText("Enviar arquivo .html"), {
     target: { files: [file] },
@@ -63,8 +64,9 @@ beforeEach(() => {
 });
 
 describe("EmailTemplateEditor", () => {
-  it("has only a name, a subject and the HTML: no button link, preheader or variables", () => {
-    render(TEMPLATE);
+  it("has only a name, a subject and the HTML: no button link, preheader or variables", async () => {
+    await render(TEMPLATE);
+    await showHtml();
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
     expect(screen.getByLabelText("Assunto")).toBeInTheDocument();
     expect(htmlField()).toBeInTheDocument();
@@ -73,13 +75,13 @@ describe("EmailTemplateEditor", () => {
     expect(screen.queryByText("Variáveis")).not.toBeInTheDocument();
   });
 
-  it("shows the subject as it is", () => {
-    render(TEMPLATE);
+  it("shows the subject as it is", async () => {
+    await render(TEMPLATE);
     expect(screen.getByText("Oi {{primeiro_nome}}")).toBeInTheDocument();
   });
 
-  it("shows the preview with the HTML as it is and the unsubscribe footer", () => {
-    render({ ...TEMPLATE, html: "<p>Oi {{primeiro_nome}}</p>" });
+  it("shows the preview with the HTML as it is and the unsubscribe footer", async () => {
+    await render({ ...TEMPLATE, html: "<p>Oi {{primeiro_nome}}</p>" });
     // The footer every campaign e-mail gets (its link leads nowhere here).
     const srcdoc = screen.getByTitle("Pré-visualização").getAttribute("srcdoc");
     expect(srcdoc).toMatch(/^<p>Oi \{\{primeiro_nome\}\}<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
@@ -87,13 +89,13 @@ describe("EmailTemplateEditor", () => {
   });
 
   it("loads an .html file into the HTML", async () => {
-    render(TEMPLATE);
+    await render(TEMPLATE);
     upload(new File(["<h1>Promo</h1>"], "promo.html", { type: "text/html" }));
     await waitFor(() => expect(htmlField().value).toBe("<h1>Promo</h1>"));
   });
 
   it("refuses a file that is not HTML, or is over the limit", async () => {
-    render(TEMPLATE);
+    await render(TEMPLATE);
     upload(new File(["x"], "promo.txt", { type: "text/plain" }));
     expect(await screen.findByText("Envie um arquivo .html.")).toBeInTheDocument();
 
@@ -107,7 +109,7 @@ describe("EmailTemplateEditor", () => {
   });
 
   it("saves a change, and only while there is one", async () => {
-    render(TEMPLATE);
+    await render(TEMPLATE);
     const save = screen.getByRole("button", { name: "Salvar" });
     expect(save).toBeDisabled();
 
@@ -123,15 +125,14 @@ describe("EmailTemplateEditor", () => {
   });
 
   it("sends the saved template to the user without saving again", async () => {
-    render(TEMPLATE);
+    await render(TEMPLATE);
     await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
     await waitFor(() => expect(emailTemplates.sendTest).toHaveBeenCalledWith("t-1"));
     expect(emailTemplates.update).not.toHaveBeenCalled();
   });
 
   it("creates a new template before sending its test", async () => {
-    const onCreated = vi.fn();
-    render(undefined, onCreated);
+    await render();
     await userEvent.type(screen.getByLabelText("Nome"), "Promo");
     await userEvent.type(screen.getByLabelText("Assunto"), "Oferta");
     fireEvent.change(htmlField(), { target: { value: "<p>Oi</p>" } });
@@ -143,11 +144,12 @@ describe("EmailTemplateEditor", () => {
       subject: "Oferta",
       html: "<p>Oi</p>",
     });
-    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "t-new" }));
+    // Saved, it is edited as itself: its name heads the modal.
+    expect(await screen.findByText("Promo", { selector: "h2" })).toBeInTheDocument();
   });
 
   it("does not save or send a draft that is not valid", async () => {
-    render();
+    await render();
     await userEvent.click(screen.getByRole("button", { name: "Enviar teste para mim" }));
     expect(await screen.findAllByText("Preencha este campo.")).toHaveLength(3);
     expect(emailTemplates.create).not.toHaveBeenCalled();
@@ -161,12 +163,14 @@ describe("EmailTemplateEditor", () => {
       id,
       html: "<p>Oi</p>",
     }));
-    render(TEMPLATE);
+    await render(TEMPLATE);
+    await showHtml();
     fireEvent.change(htmlField(), {
       target: { value: '<p>Oi</p><script>x()</script>' },
     });
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(htmlField().value).toBe("<p>Oi</p>"));
+    await userEvent.click(screen.getByRole("radio", { name: "Prévia" }));
     expect(screen.getByTitle("Pré-visualização").getAttribute("srcdoc")).toMatch(
       /^<p>Oi<\/p><div /,
     );
@@ -178,7 +182,8 @@ describe("EmailTemplateEditor", () => {
         reason: "too_deep",
       }),
     );
-    render(TEMPLATE);
+    await render(TEMPLATE);
+    await showHtml();
     fireEvent.change(htmlField(), { target: { value: "<div><p>a</p></div>" } });
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(

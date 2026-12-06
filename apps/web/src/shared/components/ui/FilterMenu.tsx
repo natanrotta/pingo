@@ -25,6 +25,8 @@ interface FilterMenuProps<T extends string> {
   options: FilterMenuOption<T>[];
   onChange: (value: T) => void;
   dataCy?: string;
+  /** `false` inside a modal: the list renders in the dialog, not over it. */
+  portalled?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ function FilterMenuComponent<T extends string>({
   options,
   onChange,
   dataCy,
+  portalled = true,
 }: FilterMenuProps<T>) {
   const selected = options.find((option) => option.value === value);
   const isActive = value !== allValue && selected !== undefined;
@@ -60,7 +63,7 @@ function FilterMenuComponent<T extends string>({
           </Icon>
         </Button>
       </MenuTrigger>
-      <MenuContent minW="200px">
+      <MenuContent minW="200px" portalled={portalled}>
         <MenuRadioItemGroup
           value={value}
           // Only offered values reach here.

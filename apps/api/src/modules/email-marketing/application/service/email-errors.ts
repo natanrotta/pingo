@@ -1,10 +1,9 @@
 import type {
-  EmailAbConflictDetails,
-  EmailAbScheduleMismatchDetails,
   EmailAudienceTooLargeDetails,
   EmailCampaignInvalidStateDetails,
   EmailCampaignLimitDetails,
   EmailCampaignStatus,
+  EmailDailyLimitAbovePlanDetails,
   EmailDomainNotVerifiedDetails,
   EmailProviderRejectedDetails,
   EmailScheduleInvalidDetails,
@@ -69,6 +68,13 @@ export const emailKeyUnreadable = (): ServiceUnavailableError =>
     ErrorCodes.EMAIL_CONNECTION_KEY_UNREADABLE,
   );
 
+export const emailDailyLimitAbovePlan = (max: number): ValidationError =>
+  new ValidationError(
+    "The daily limit is above the plan's daily quota",
+    { max } satisfies EmailDailyLimitAbovePlanDetails,
+    ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN,
+  );
+
 export const emailTemplateNotFound = (): NotFoundError =>
   new NotFoundError(
     "E-mail template not found",
@@ -113,36 +119,6 @@ export const emailAudienceTooLarge = (max: number): ValidationError =>
     "The audience is larger than a campaign takes",
     { max } satisfies EmailAudienceTooLargeDetails,
     ErrorCodes.EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE,
-  );
-
-export const emailAbContactConflict = (conflicting: number): ConflictError =>
-  new ConflictError(
-    "Contacts already in another variation of the test",
-    { conflicting } satisfies EmailAbConflictDetails,
-    ErrorCodes.EMAIL_AB_CONTACT_CONFLICT,
-  );
-
-export const emailAbTestNotFound = (): NotFoundError =>
-  new NotFoundError(
-    "A/B test not found",
-    undefined,
-    ErrorCodes.EMAIL_AB_TEST_NOT_FOUND,
-  );
-
-export const emailAbTestFull = (): ValidationError =>
-  new ValidationError(
-    "The test already has its variations",
-    undefined,
-    ErrorCodes.EMAIL_AB_TEST_FULL,
-  );
-
-export const emailAbScheduleMismatch = (scheduledAt: Date): ConflictError =>
-  new ConflictError(
-    "Another variation of the test is scheduled for another time",
-    {
-      scheduledAt: scheduledAt.toISOString(),
-    } satisfies EmailAbScheduleMismatchDetails,
-    ErrorCodes.EMAIL_AB_SCHEDULE_MISMATCH,
   );
 
 export const emailCampaignLimitReached = (max: number): ConflictError =>

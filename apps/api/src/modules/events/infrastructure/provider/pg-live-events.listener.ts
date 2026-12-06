@@ -14,7 +14,8 @@ import type {
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import { PgListenConnection } from "./pg-listen-connection";
 
-/** Written by the triggers of migration `20261203120400_live_events`. */
+/** Written by the triggers of migration `20261203120400_live_events` (and
+ *  `20270102100000_email_campaigns_v2` for the e-mail campaigns). */
 export const LIVE_EVENTS_CHANNEL = "live_events";
 
 const isLiveEventType = (value: unknown): value is LiveEventType =>
@@ -55,9 +56,11 @@ function parseHistorySync(value: unknown): HistorySyncProgressDTO | null {
 /** `r` of `message.created` (migration `20261212100000_device_profile_and_live_direction`). */
 const DIRECTIONS = { in: "inbound", out: "outbound" } as const;
 
-/** The notice of a trigger (`{a, t, d, c?, m?, r?, s?}`), or null when it is
- *  not one. `s` only comes with `history_sync.progress`, which needs it; `r`
- *  with `message.created`, where an unknown one is left out. */
+/** The notice of a trigger (`{a, t, d, c?, m?, r?, s?}`, or `{a, t, e}` for
+ *  `email_campaign.updated`, which belongs to the account and carries the
+ *  campaign `e` instead of a device), or null when it is not one. `s` only
+ *  comes with `history_sync.progress`, which needs it; `r` with
+ *  `message.created`, where an unknown one is left out. */
 export function parseLiveNotice(
   payload: string,
 ): { accountId: string; event: LiveEventDTO } | null {
@@ -68,8 +71,22 @@ export function parseLiveNotice(
     return null;
   }
   if (typeof notice !== "object" || notice === null) return null;
-  const { a, t, d, c, m, r, s } = notice as Record<string, unknown>;
-  if (!isId(a) || !isLiveEventType(t) || !isId(d)) return null;
+  const { a, t, d, c, m, r, s, e } = notice as Record<string, unknown>;
+  if (!isId(a) || !isLiveEventType(t)) return null;
+  if (t === "email_campaign.updated") {
+    if (!isId(e)) return null;
+    return {
+      accountId: a,
+      event: {
+        type: t,
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        campaignId: e,
+      },
+    };
+  }
+  if (!isId(d)) return null;
   const event: LiveEventDTO = {
     type: t,
     deviceId: d,
@@ -87,12 +104,67 @@ export function parseLiveNotice(
   return { accountId: a, event };
 }
 
+/** A sending campaign changes with every e-mail: at most one
+ *  `email_campaign.updated` per campaign per this window reaches the tabs. */
+export const CAMPAIGN_EVENT_WINDOW_MS = 1000;
+
+/**
+ * Coalesces the notices of each campaign: the first goes at once, the ones
+ * that come within the window after it become ONE trailing notice at its end
+ * (which opens a new window); a window with none ends quietly.
+ */
+export class CampaignEventCoalescer {
+  private readonly windows = new Map<
+    string,
+    { timer: NodeJS.Timeout; pending: boolean }
+  >();
+
+  constructor(
+    private readonly deliver: (accountId: string, event: LiveEventDTO) => void,
+    private readonly windowMs = CAMPAIGN_EVENT_WINDOW_MS,
+  ) {}
+
+  push(accountId: string, event: LiveEventDTO): void {
+    const key = `${accountId}:${event.campaignId ?? ""}`;
+    const open = this.windows.get(key);
+    if (open) {
+      open.pending = true;
+      return;
+    }
+    this.deliver(accountId, event);
+    this.open(key, accountId, event);
+  }
+
+  /** Drops what is waiting (the streams are closing). */
+  stop(): void {
+    for (const { timer } of this.windows.values()) clearTimeout(timer);
+    this.windows.clear();
+  }
+
+  private open(key: string, accountId: string, event: LiveEventDTO): void {
+    const window = {
+      pending: false,
+      timer: setTimeout(() => {
+        this.windows.delete(key);
+        if (!window.pending) return;
+        this.deliver(accountId, event);
+        this.open(key, accountId, event);
+      }, this.windowMs),
+    };
+    window.timer.unref();
+    this.windows.set(key, window);
+  }
+}
+
 /** `LISTEN live_events`, opened with the first stream. */
 @injectable()
 export class PgLiveEventsListener implements ILiveEventsListener {
   private readonly streams = new Map<string, Set<LiveStream>>();
   private readonly connection: PgListenConnection;
   private isShutDown = false;
+  private readonly campaigns = new CampaignEventCoalescer((accountId, event) =>
+    this.send(accountId, event),
+  );
 
   constructor(
     @inject(DI_TOKENS.LoggerProvider)
@@ -138,6 +210,7 @@ export class PgLiveEventsListener implements ILiveEventsListener {
 
   async shutdown(): Promise<void> {
     this.isShutDown = true;
+    this.campaigns.stop();
     const open = [...this.streams.values()].flatMap((set) => [...set]);
     this.streams.clear();
     for (const stream of open) stream.end();
@@ -154,8 +227,16 @@ export class PgLiveEventsListener implements ILiveEventsListener {
       );
       return;
     }
-    for (const stream of this.streams.get(notice.accountId) ?? []) {
-      stream.send(notice.event);
+    if (notice.event.type === "email_campaign.updated") {
+      this.campaigns.push(notice.accountId, notice.event);
+      return;
+    }
+    this.send(notice.accountId, notice.event);
+  }
+
+  private send(accountId: string, event: LiveEventDTO): void {
+    for (const stream of this.streams.get(accountId) ?? []) {
+      stream.send(event);
     }
   }
 

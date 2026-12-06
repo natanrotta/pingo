@@ -51,7 +51,11 @@
     "defaultDescription": "Tem certeza que deseja continuar? Esta ação não pode ser desfeita."
   },
   "filter": {
-    "searchPlaceholder": "Buscar..."
+    "searchPlaceholder": "Buscar...",
+    "range": "{{from}} – {{to}}",
+    "since": "Desde {{day}}",
+    "until": "Até {{day}}",
+    "clear": "Limpar"
   },
   "notify": {
     "defaultError": "Ocorreu um erro inesperado",

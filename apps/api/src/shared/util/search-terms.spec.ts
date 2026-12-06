@@ -1,5 +1,6 @@
 import {
   containsPattern,
+  likeLiteral,
   searchFold,
   searchWords,
   toPrefixQuery,
@@ -33,5 +34,10 @@ describe("search terms", () => {
   it("a LIKE pattern takes its wildcards as themselves", () => {
     expect(containsPattern("Ana")).toBe("%ana%");
     expect(containsPattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
+  });
+
+  it("takes LIKE's wildcards as themselves, the case and accents kept", () => {
+    expect(likeLiteral("João 50%_off\\")).toBe("João 50\\%\\_off\\\\");
+    expect(likeLiteral("ana")).toBe("ana");
   });
 });

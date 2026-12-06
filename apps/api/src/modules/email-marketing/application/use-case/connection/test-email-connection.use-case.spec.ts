@@ -31,10 +31,22 @@ describe("TestEmailConnectionUseCase", () => {
       resetsAt: "2026-01-03T00:00:00.000Z",
     });
     expect(provider.checkedKeys).toEqual(["ms_stored_key_9f3a"]);
+    // The plan's quota is stored; the user's limit stays (it is below).
     expect(connections.rows.get("a")).toMatchObject({
       status: "ACTIVE",
-      dailyLimit: 300,
+      dailyLimit: 100,
+      planDailyLimit: 300,
       domainVerifiedAt: expect.any(Date),
+    });
+  });
+
+  it("lowers the user's daily limit to a smaller plan", async () => {
+    connections.seed({ accountId: "a", dailyLimit: 80, planDailyLimit: 100 });
+    provider.account = makeProviderAccount({ dailyLimit: 50 });
+    await sut.execute("a");
+    expect(connections.rows.get("a")).toMatchObject({
+      dailyLimit: 50,
+      planDailyLimit: 50,
     });
   });
 

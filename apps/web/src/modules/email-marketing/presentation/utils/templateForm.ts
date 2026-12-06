@@ -70,3 +70,14 @@ export function templateFailure(error: unknown): string | null {
     ? `editor.errors.refused.${reason as EmailTemplateHtmlRefusal}`
     : "editor.errors.refused.other";
 }
+
+/** Filters templates by name or subject. */
+export function searchTemplates(templates: EmailTemplate[], search: string) {
+  const term = search.trim().toLocaleLowerCase();
+  if (!term) return templates;
+  return templates.filter(
+    (template) =>
+      template.name.toLocaleLowerCase().includes(term) ||
+      template.subject.toLocaleLowerCase().includes(term),
+  );
+}

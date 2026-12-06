@@ -20,6 +20,14 @@ interface AppModalProps extends PropsWithChildren {
   description?: string;
   /** A small logo or glyph before the title (the channel of a new device). */
   titleIcon?: ReactNode;
+  /** A word right after the title, on its line: the state of what it shows. */
+  titleAfter?: ReactNode;
+  /** Buttons at the end of the header, before the ×: what the modal's
+   *  subject can do (pause, cancel). */
+  headerActions?: ReactNode;
+  /** The body has no padding of its own: it lays out its own columns or
+   *  bands edge to edge. */
+  isBodyFlush?: boolean;
   /** No footer band: the body itself holds the way forward (a list of
    *  choices that each moves to the next step). */
   hideFooter?: boolean;
@@ -72,6 +80,9 @@ export function AppModal({
   title,
   description,
   titleIcon,
+  titleAfter,
+  headerActions,
+  isBodyFlush = false,
   hideFooter = false,
   size,
   borderRadius,
@@ -94,13 +105,31 @@ export function AppModal({
   children,
 }: AppModalProps) {
   const { t } = useTranslation("common");
+  const titleLine = titleAfter ? (
+    <Flex align="center" gap="2.5" minW={0} wrap="wrap">
+      <DialogTitle>{title}</DialogTitle>
+      {titleAfter}
+    </Flex>
+  ) : (
+    <DialogTitle>{title}</DialogTitle>
+  );
   const heading = description ? (
     <Stack gap="0.5" minW={0} pe="8">
-      <DialogTitle>{title}</DialogTitle>
+      {titleLine}
       <DialogDescription>{description}</DialogDescription>
     </Stack>
   ) : (
-    <DialogTitle>{title}</DialogTitle>
+    titleLine
+  );
+  const withIcon = titleIcon ? (
+    <Flex align="center" gap="2.5" minW={0}>
+      <Flex flexShrink={0} aria-hidden>
+        {titleIcon}
+      </Flex>
+      {heading}
+    </Flex>
+  ) : (
+    heading
   );
 
   return (
@@ -124,22 +153,22 @@ export function AppModal({
         overflow={allowOverflow ? "visible" : undefined}
       >
         <DialogHeader py={description ? "3" : undefined}>
-          {titleIcon ? (
-            <Flex align="center" gap="2.5" minW={0}>
-              <Flex flexShrink={0} aria-hidden>
-                {titleIcon}
+          {headerActions ? (
+            <Flex align="center" justify="space-between" gap="3" pe="10" w="full" wrap="wrap">
+              {withIcon}
+              <Flex align="center" gap="2" flexShrink={0}>
+                {headerActions}
               </Flex>
-              {heading}
             </Flex>
           ) : (
-            heading
+            withIcon
           )}
         </DialogHeader>
         <DialogCloseTrigger
           aria-label={t("actions.close")}
           disabled={isLocked}
         />
-        <DialogBody>{children}</DialogBody>
+        <DialogBody p={isBodyFlush ? "0" : undefined}>{children}</DialogBody>
         {hideFooter ? null : (
           <DialogFooter
             flexDirection={{ base: "column-reverse", sm: "row" }}

@@ -64,6 +64,20 @@ describe("UpdateEmailSenderDTOSchema", () => {
     });
   });
 
+  it("takes a whole daily limit of at least 1 alone, the plan's cap left to the use case", () => {
+    expect(UpdateEmailSenderDTOSchema.parse({ dailyLimit: 50 })).toEqual({
+      dailyLimit: 50,
+    });
+    expect(UpdateEmailSenderDTOSchema.parse({ dailyLimit: 1 })).toEqual({
+      dailyLimit: 1,
+    });
+    for (const dailyLimit of [0, -5, 1.5, "50", null]) {
+      expect(UpdateEmailSenderDTOSchema.safeParse({ dailyLimit }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it("refuses an empty change, or the key", () => {
     expect(UpdateEmailSenderDTOSchema.safeParse({}).success).toBe(false);
     expect(

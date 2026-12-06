@@ -44,31 +44,6 @@ describe("CancelEmailCampaignUseCase", () => {
     ).toEqual(["canceled", "canceled"]);
   });
 
-  it("frees a canceled variation's unsent contacts for another variation of the test", async () => {
-    const world = emailCampaignWorld();
-    const [ana] = world.audience.add(1);
-    if (!ana) throw new Error("no contact");
-    const a = await world.campaign({
-      contactIds: [ana.id],
-      abTest: { name: "Assunto" },
-    });
-    const testId = a.abTest?.id as string;
-    await expect(
-      world.campaign({ contactIds: [ana.id], abTest: { id: testId } }),
-    ).rejects.toMatchObject({ code: "EMAIL_AB_CONTACT_CONFLICT" });
-
-    await new CancelEmailCampaignUseCase(world.campaigns).execute(
-      ACCOUNT,
-      a.id,
-    );
-
-    const b = await world.campaign({
-      contactIds: [ana.id],
-      abTest: { id: testId },
-    });
-    expect(b.counts.total).toBe(1);
-  });
-
   it("does not cancel another account's campaign", async () => {
     const world = emailCampaignWorld();
     const draft = await world.campaign();

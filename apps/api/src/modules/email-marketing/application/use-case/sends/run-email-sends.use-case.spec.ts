@@ -143,16 +143,14 @@ describe("RunEmailSendsUseCase", () => {
     expect((await at(NOW)).sent).toBe(0);
   });
 
-  it("interleaves the variations of a test in a batch (AC-6)", async () => {
+  it("interleaves the campaigns being sent in a batch", async () => {
     const { at, campaign, audience, provider } = setup();
     const contacts = audience.add(6);
     const a = await campaign({
-      abTest: { name: "T" },
       contactIds: contacts.slice(0, 3).map((c) => c.id),
       action: "start",
     });
     const b = await campaign({
-      abTest: { id: a.abTest!.id },
       contactIds: contacts.slice(3).map((c) => c.id),
       action: "start",
     });
@@ -466,7 +464,6 @@ describe("RunEmailSendsUseCase", () => {
       await campaigns.create(accountId, {
         name: "C",
         templateId: "t",
-        abTest: null,
         status: "SENDING",
         copy: {
           subject: "s",
@@ -490,7 +487,6 @@ describe("RunEmailSendsUseCase", () => {
     await campaigns.create("account-2", {
       name: "C",
       templateId: "t",
-      abTest: null,
       status: "SENDING",
       copy: {
         subject: "s",

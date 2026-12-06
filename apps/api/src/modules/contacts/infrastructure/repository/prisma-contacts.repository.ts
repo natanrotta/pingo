@@ -92,6 +92,8 @@ export class PrismaContactsRepository implements IContactsRepository {
 
   private filterSql(accountId: string, filter: ContactFilter): Prisma.Sql {
     const { search, tagIds, tagMatch, email, createdFrom, createdTo } = filter;
+    const participated = filter.campaigns?.participated;
+    const notParticipated = filter.campaigns?.notParticipated;
     const term = search?.trim();
     const digits = term && PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
     // The trigrams of `contact_search_idx` and `phone_search_idx`: the same
@@ -113,6 +115,25 @@ export class PrismaContactsRepository implements IContactsRepository {
             = ${tagIds.length}`
         : Prisma.sql`AND EXISTS (SELECT 1 FROM contact_tag ct
             WHERE ct.contact_id = c.id AND ct.tag_id = ANY(${tagIds}::text[]))`;
+    // The recipients of `email-marketing`'s campaigns, read here as a table:
+    // importing that module would close a cycle (it reads the contacts). A
+    // recipient SKIPPED (no e-mail, unsubscribed, canceled) never took part.
+    // Scoped by the account, so another account's campaign matches nothing.
+    const tookPart = (ids: string[]): Prisma.Sql =>
+      Prisma.sql`SELECT r.campaign_id FROM email_campaign_recipient r
+        WHERE r.account_id = ${accountId} AND r.contact_id = c.id
+          AND r.campaign_id = ANY(${ids}::text[]) AND r.status <> 'SKIPPED'`;
+    const campaigns = Prisma.sql`${
+      participated?.length
+        ? Prisma.sql`AND (SELECT count(DISTINCT p.campaign_id)
+            FROM (${tookPart(participated)}) p) = ${participated.length}`
+        : Prisma.empty
+    }
+      ${
+        notParticipated?.length
+          ? Prisma.sql`AND NOT EXISTS (${tookPart(notParticipated)})`
+          : Prisma.empty
+      }`;
     return Prisma.sql`c.account_id = ${accountId}
       AND c.deleted_at IS NULL
       ${email === "with" ? Prisma.sql`AND c.email IS NOT NULL` : Prisma.empty}
@@ -120,6 +141,7 @@ export class PrismaContactsRepository implements IContactsRepository {
       ${createdFrom ? Prisma.sql`AND c.created_at >= ${createdFrom}` : Prisma.empty}
       ${createdTo ? Prisma.sql`AND c.created_at <= ${createdTo}` : Prisma.empty}
       ${tags}
+      ${campaigns}
       ${matches}`;
   }
 

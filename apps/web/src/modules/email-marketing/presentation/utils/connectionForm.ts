@@ -3,7 +3,10 @@ import {
   type ValidationErrorDetails,
 } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
-import type { EmailDomainNotVerifiedDetails } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import type {
+  EmailDailyLimitAbovePlanDetails,
+  EmailDomainNotVerifiedDetails,
+} from "@/modules/email-marketing/domain/entities/EmailMarketing";
 
 export interface ConnectionDraft {
   apiKey: string;
@@ -84,3 +87,22 @@ export function connectionFailure(error: unknown): ConnectionFailure | null {
 
 /** `ms_••••1a2b`: all that is ever shown of a saved key. */
 export const maskedKey = (last4: string) => `ms_••••${last4}`;
+
+/** A daily limit the API refused, said on its field: above the plan (with
+ *  the plan's limit), or not valid (the API's own message). `null` for a
+ *  refusal a toast says. */
+export function dailyLimitFailure(
+  error: unknown,
+): { max: number } | { message: string } | null {
+  if (!(error instanceof AppError)) return null;
+  if (error.code === ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN) {
+    const max = (error.details as Partial<EmailDailyLimitAbovePlanDetails> | undefined)?.max;
+    return { max: typeof max === "number" ? max : 0 };
+  }
+  if (error.code === ErrorCodes.VALIDATION_ERROR) {
+    const message = (error.details as Partial<ValidationErrorDetails> | undefined)
+      ?.fieldErrors?.dailyLimit?.[0];
+    return message ? { message } : null;
+  }
+  return null;
+}

@@ -67,30 +67,6 @@ describe("UpdateEmailCampaignUseCase", () => {
     });
   });
 
-  it("keeps a variation's contacts out of the others (409)", async () => {
-    const { sut, campaign, audience } = setup();
-    const [a, b] = audience.add(2);
-    const first = await campaign({
-      abTest: { name: "T" },
-      contactIds: [a!.id],
-    });
-    const second = await campaign({
-      abTest: { id: first.abTest!.id },
-      contactIds: [b!.id],
-    });
-    await expect(
-      sut.execute(ACCOUNT, second.id, {
-        audience: { kind: "contacts", contactIds: [a!.id, b!.id] },
-      }),
-    ).rejects.toMatchObject({ code: "EMAIL_AB_CONTACT_CONFLICT" });
-    // Its own contacts are not a conflict.
-    await expect(
-      sut.execute(ACCOUNT, second.id, {
-        audience: { kind: "contacts", contactIds: [b!.id] },
-      }),
-    ).resolves.toMatchObject({ counts: { total: 1 } });
-  });
-
   it("does not see another account's campaign (404)", async () => {
     const { sut, campaign, audience } = setup();
     audience.add(1);

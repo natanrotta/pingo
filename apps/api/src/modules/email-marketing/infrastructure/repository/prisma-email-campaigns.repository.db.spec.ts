@@ -53,7 +53,6 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
   ): CreateEmailCampaignData => ({
     name: "Campanha",
     templateId,
-    abTest: null,
     status: "DRAFT",
     copy: null,
     scheduledAt: null,
@@ -73,77 +72,6 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     await prisma.account.deleteMany({
       where: { id: { in: [accountId, otherId] } },
     });
-  });
-
-  it("refuses one contact in two variations of a test (AC-1)", async () => {
-    const [a, b, c] = await contacts(3);
-    const test = { id: randomUUID(), name: "Assunto" };
-    const first = await campaigns.create(
-      accountId,
-      base({ abTest: test, recipients: [a!, b!] }),
-    );
-    expect(first.abTest).toMatchObject({ label: "A" });
-
-    await expect(
-      campaigns.create(accountId, base({ abTest: test, recipients: [b!, c!] })),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      code: "EMAIL_AB_CONTACT_CONFLICT",
-      details: { conflicting: 1 },
-    });
-    // Nothing of the refused campaign was kept.
-    expect(await campaigns.findVariations(accountId, test.id)).toHaveLength(1);
-
-    // The index itself, written around the repository.
-    const second = await campaigns.create(
-      accountId,
-      base({ abTest: test, recipients: [c!] }),
-    );
-    await expect(
-      prisma.email_campaign_recipient.create({
-        data: {
-          account_id: accountId,
-          campaign_id: second.id,
-          contact_id: a!.contactId,
-          ab_group_id: test.id,
-          email: a!.email,
-        },
-      }),
-    ).rejects.toThrow();
-    expect(
-      await campaigns.findTaken(
-        accountId,
-        test.id,
-        [a!.contactId, c!.contactId],
-        [second.id],
-      ),
-    ).toEqual([{ contactId: a!.contactId, label: "A" }]);
-
-    // Moving a contact between drafts in one go is fine.
-    await campaigns.replaceTestAudiences(
-      accountId,
-      new Map([
-        [first.id, [c!]],
-        [second.id, [a!, b!]],
-      ]),
-    );
-    expect((await campaigns.findById(accountId, second.id))?.counts.total).toBe(
-      2,
-    );
-  });
-
-  it("gives variations created together different letters, A to D", async () => {
-    const test = { id: randomUUID(), name: "T" };
-    const created = await Promise.allSettled(
-      Array.from({ length: 5 }, () =>
-        campaigns.create(accountId, base({ abTest: test })),
-      ),
-    );
-    const labels = created
-      .flatMap((r) => (r.status === "fulfilled" ? [r.value.abTest?.label] : []))
-      .sort();
-    expect(labels).toEqual(["A", "B", "C", "D"]);
-    expect(created.filter((r) => r.status === "rejected")).toHaveLength(1);
   });
 
   it("enforces the copy and schedule CHECKs", async () => {
@@ -170,12 +98,11 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     ).rejects.toThrow();
   });
 
-  it("cancels a draft, which never had a copy, and frees its contacts for the test", async () => {
+  it("cancels a draft, which never had a copy", async () => {
     const [a, b] = await contacts(2);
-    const test = { id: randomUUID(), name: "T" };
     const draft = await campaigns.create(
       accountId,
-      base({ abTest: test, recipients: [a!, b!] }),
+      base({ recipients: [a!, b!] }),
     );
     expect(await campaigns.cancel(otherId, draft.id, ["DRAFT"])).toBe(false);
     expect(await campaigns.cancel(accountId, draft.id, ["DRAFT"])).toBe(true);
@@ -187,27 +114,19 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
         await prisma.email_campaign_recipient.findMany({
           where: { campaign_id: draft.id },
         })
-      ).map((r) => [r.error, r.ab_group_id]),
+      ).map((r) => [r.status, r.error]),
     ).toEqual([
-      ["canceled", null],
-      ["canceled", null],
+      ["SKIPPED", "canceled"],
+      ["SKIPPED", "canceled"],
     ]);
-    // The partial unique index ignores them: another variation takes them.
-    const next = await campaigns.create(
-      accountId,
-      base({ abTest: test, recipients: [a!, b!] }),
-    );
-    expect(next.counts.total).toBe(2);
     expect(await campaigns.cancel(accountId, draft.id, ["DRAFT"])).toBe(false);
   });
 
-  it("cancels a sending variation: in-flight rows stay held, sent ones stay SENT", async () => {
+  it("cancels a sending campaign: what was not sent is skipped, sent ones stay SENT", async () => {
     const [a, b, c] = await contacts(3);
-    const test = { id: randomUUID(), name: "T" };
     const sending = await campaigns.create(
       accountId,
       base({
-        abTest: test,
         status: "SENDING",
         copy,
         startedAt: new Date(),
@@ -235,10 +154,10 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       where: { campaign_id: sending.id },
       orderBy: { id: "asc" },
     });
-    expect(after.map((r) => [r.status, r.error, r.ab_group_id])).toEqual([
-      ["SENT", null, test.id],
-      ["SKIPPED", "canceled", test.id],
-      ["SKIPPED", "canceled", null],
+    expect(after.map((r) => [r.status, r.error])).toEqual([
+      ["SENT", null],
+      ["SKIPPED", "canceled"],
+      ["SKIPPED", "canceled"],
     ]);
     // A late settle of the in-flight one cannot turn it back to QUEUED.
     await sends.settleInternal(accountId, rows[1]!.id, { status: "QUEUED" });
@@ -280,6 +199,69 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     expect(
       (await campaigns.listRecipients(otherId, campaign.id, { limit: 10 }))
         .recipients,
+    ).toEqual([]);
+  });
+
+  it("searches recipients by e-mail or live contact name, case ignored, with the status and the keyset", async () => {
+    const recipients = await contacts(4);
+    await prisma.contact.update({
+      where: { id: recipients[0]!.contactId },
+      data: { name: "Ana Souza" },
+    });
+    await prisma.contact.update({
+      where: { id: recipients[1]!.contactId },
+      data: { name: "Mariana 100%_" },
+    });
+    const campaign = await campaigns.create(accountId, base({ recipients }));
+    const search = (
+      term: string,
+      more: { status?: "SENT"; after?: string; limit?: number } = {},
+    ) =>
+      campaigns.listRecipients(accountId, campaign.id, {
+        limit: 10,
+        search: term,
+        ...more,
+      });
+    const emails = async (term: string) =>
+      (await search(term)).recipients.map((r) => r.toDTO(null).email).sort();
+
+    expect(await emails("ANA")).toEqual(
+      [recipients[0]!.email, recipients[1]!.email].sort(),
+    );
+    expect(await emails(recipients[2]!.email.toUpperCase())).toEqual([
+      recipients[2]!.email,
+    ]);
+    // A wildcard of LIKE is a plain character.
+    expect(await emails("100%_")).toEqual([recipients[1]!.email]);
+    expect(await emails("0%")).toEqual([recipients[1]!.email]);
+    expect(await emails("pessoa")).toEqual(
+      [recipients[2]!.email, recipients[3]!.email].sort(),
+    );
+    expect((await search("ana", { status: "SENT" })).recipients).toEqual([]);
+
+    const first = await search("@x.com", { limit: 3 });
+    expect(first.recipients).toHaveLength(3);
+    const rest = await search("@x.com", {
+      limit: 3,
+      after: first.next ?? undefined,
+    });
+    expect(rest.recipients).toHaveLength(1);
+    expect(rest.next).toBeNull();
+
+    // A deleted contact is not found by its name, only by the e-mail.
+    await prisma.contact.update({
+      where: { id: recipients[0]!.contactId },
+      data: { deleted_at: new Date() },
+    });
+    expect(await emails("souza")).toEqual([]);
+    expect(await emails(recipients[0]!.email)).toEqual([recipients[0]!.email]);
+    expect(
+      (
+        await campaigns.listRecipients(otherId, campaign.id, {
+          limit: 10,
+          search: "pessoa",
+        })
+      ).recipients,
     ).toEqual([]);
   });
 
@@ -421,6 +403,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
         from_email: "a@cuidda.digital",
         domain: "cuidda.digital",
         provider_domain_id: "d1",
+        plan_daily_limit: 100,
         ...overrides,
       },
     });
@@ -695,6 +678,50 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     ]);
   });
 
+  it("resolves an audience filter by the campaigns a contact was in", async () => {
+    const [a, b, c] = await contacts(3);
+    const first = await campaigns.create(
+      accountId,
+      base({ recipients: [a!, b!] }),
+    );
+    // Canceled: its recipients were skipped, so they never took part.
+    const canceled = await campaigns.create(
+      accountId,
+      base({ recipients: [c!] }),
+    );
+    await campaigns.cancel(accountId, canceled.id, ["DRAFT"]);
+    const audience = new ContactsEmailAudience(
+      new PrismaContactsRepository(),
+      new PrismaEmailSuppressionsRepository(),
+    );
+    const ids = async (campaignFilter: {
+      participated?: string[];
+      notParticipated?: string[];
+    }) =>
+      (
+        await audience.find(
+          accountId,
+          { tagMatch: "any", campaigns: campaignFilter },
+          100,
+        )
+      )
+        .map((contact) => contact.id)
+        .sort();
+    expect(await ids({ participated: [first.id] })).toEqual(
+      [a!.contactId, b!.contactId].sort(),
+    );
+    expect(await ids({ notParticipated: [first.id] })).toEqual([c!.contactId]);
+    expect(await ids({ participated: [canceled.id] })).toEqual([]);
+    // Another account resolves none of this account's campaign.
+    expect(
+      await audience.find(
+        otherId,
+        { tagMatch: "any", campaigns: { participated: [first.id] } },
+        100,
+      ),
+    ).toEqual([]);
+  });
+
   it("the loop skips a suppressed address and sends the rest", async () => {
     await connections.save(accountId, {
       apiKey: "ms_db_spec_key_1234",
@@ -703,7 +730,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       replyTo: null,
       domain: "cuidda.digital",
       providerDomainId: "d1",
-      dailyLimit: 30,
+      planDailyLimit: 30,
     });
     const [kept, suppressed] = await contacts(2);
     await campaigns.create(
@@ -761,7 +788,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       replyTo: null,
       domain: "cuidda.digital",
       providerDomainId: "d1",
-      dailyLimit: 30,
+      planDailyLimit: 30,
     });
     const recipients = await contacts(45);
     await campaigns.create(

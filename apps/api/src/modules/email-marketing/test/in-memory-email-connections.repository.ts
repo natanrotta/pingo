@@ -41,6 +41,7 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       providerDomainId: "domain-1",
       domainVerifiedAt: now,
       dailyLimit: 100,
+      planDailyLimit: 100,
       status: "ACTIVE",
       pausedReason: null,
       quotaResetsAt: null,
@@ -66,6 +67,12 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
     return row ? new EmailConnection(row) : null;
   }
 
+  /** As the database: the user's limit never goes above the plan's. */
+  private clamp(row: Row): EmailConnection {
+    row.dailyLimit = Math.min(row.dailyLimit, row.planDailyLimit);
+    return new EmailConnection(row);
+  }
+
   async findWithKey(accountId: string) {
     const row = this.rows.get(accountId);
     return row
@@ -78,7 +85,7 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
     data: SaveEmailConnectionData,
   ): Promise<EmailConnection> {
     const existing = this.rows.get(accountId);
-    return this.seed({
+    const saved = this.seed({
       ...(existing
         ? {
             id: existing.id,
@@ -92,6 +99,7 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
         : {}),
       accountId,
       ...data,
+      dailyLimit: existing?.dailyLimit ?? data.planDailyLimit,
       apiKeyLast4: data.apiKey.slice(-4),
       domainVerifiedAt: new Date(),
       status: "ACTIVE",
@@ -100,6 +108,7 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       sendRetryAt: null,
       updatedAt: new Date(),
     });
+    return this.clamp(this.rows.get(saved.accountId) as Row);
   }
 
   async updateSender(
@@ -116,7 +125,7 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       defined,
       changes.domain ? { domainVerifiedAt: new Date() } : {},
     );
-    return new EmailConnection(row);
+    return this.clamp(row);
   }
 
   async recordCheck(
@@ -133,11 +142,13 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
         row.sendRetryAt = null;
       }
     }
-    if (check.dailyLimit !== undefined) row.dailyLimit = check.dailyLimit;
+    if (check.planDailyLimit !== undefined) {
+      row.planDailyLimit = check.planDailyLimit;
+    }
     if (check.domainVerified !== undefined) {
       row.domainVerifiedAt = check.domainVerified ? new Date() : null;
     }
-    return new EmailConnection(row);
+    return this.clamp(row);
   }
 
   async delete(accountId: string): Promise<boolean> {

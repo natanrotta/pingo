@@ -16,7 +16,8 @@ import type { IEmailConnectionsRepository } from "@modules/email-marketing/domai
 /**
  * "Testar conexão": the stored key and the sender's domain, asked again. A
  * refused key marks the connection INVALID (422); a taken one makes it ACTIVE
- * again, with the plan's daily limit. A sender's domain that can no longer
+ * again and stores the plan's daily quota (the user's limit is lowered to it
+ * when above). A sender's domain that can no longer
  * send loses its verification date, and the answer is the 422 with the
  * domains that can.
  */
@@ -43,7 +44,7 @@ export class TestEmailConnectionUseCase {
     const domain = sendingDomainFor(connection.fromEmail, account.domains);
     await this.connections.recordCheck(accountId, {
       status: "ACTIVE",
-      dailyLimit,
+      planDailyLimit: dailyLimit,
       domainVerified: domain !== null,
     });
     if (!domain) {

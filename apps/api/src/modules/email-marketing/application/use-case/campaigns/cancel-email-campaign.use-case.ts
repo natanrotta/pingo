@@ -17,8 +17,7 @@ export class CancelEmailCampaignUseCase {
 
   async execute(accountId: string, id: string): Promise<EmailCampaignDTO> {
     await loadCampaign(this.campaigns, accountId, id, [...CANCELABLE]);
-    // What it had not sent is settled with it; a variation's unsent
-    // contacts are free for the test's other variations.
+    // What it had not sent is settled with it.
     const done = await this.campaigns.cancel(accountId, id, [...CANCELABLE]);
     if (!done) throw emailCampaignInvalidState("COMPLETED");
     return (await loadCampaign(this.campaigns, accountId, id)).toJSON();

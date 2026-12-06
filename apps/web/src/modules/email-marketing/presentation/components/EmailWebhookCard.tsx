@@ -1,4 +1,4 @@
-import { Box, Button, Flex, SimpleGrid, Text } from "@chakra-ui/react";
+import { Button, Flex, SimpleGrid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   EMAIL_WEBHOOK_EVENTS,
@@ -7,6 +7,7 @@ import {
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { Notice } from "@/shared/components/ui/Notice";
+import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { formatDateTime } from "@/shared/utils/date";
@@ -44,16 +45,11 @@ export function EmailWebhookCard({ webhook }: { webhook: EmailWebhookStatus }) {
   const isRegistered = webhook.registeredAt !== null && webhook.problem === null;
 
   return (
-    <Flex direction="column" gap="3" data-cy="email-webhook-card">
-      <Flex align="center" justify="space-between" gap="3" wrap="wrap">
-        <Box minW={0}>
-          <Text as="h3" textStyle="sectionTitle" color="text.primary">
-            {t("connection.webhook.title")}
-          </Text>
-          <Text fontSize="xs" color="text.muted">
-            {t("connection.webhook.description")}
-          </Text>
-        </Box>
+    <Panel
+      title={t("connection.webhook.title")}
+      description={t("connection.webhook.description")}
+      data-cy="email-webhook-card"
+      actions={
         <Flex align="center" gap="2">
           <StatusBadge
             status={isRegistered ? "success" : "warning"}
@@ -79,7 +75,9 @@ export function EmailWebhookCard({ webhook }: { webhook: EmailWebhookStatus }) {
             {t("connection.webhook.register")}
           </Button>
         </Flex>
-      </Flex>
+      }
+    >
+      <Flex direction="column" gap="3" px="5" py="5">
 
       {webhook.problem ? (
         <Notice tone={webhook.problem === "public_url_unusable" ? "warning" : "error"}>
@@ -122,6 +120,7 @@ export function EmailWebhookCard({ webhook }: { webhook: EmailWebhookStatus }) {
         </Text>
         <EventList events={EMAIL_WEBHOOK_UNUSED_EVENTS} />
       </Flex>
-    </Flex>
+      </Flex>
+    </Panel>
   );
 }

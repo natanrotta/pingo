@@ -1,4 +1,20 @@
-import { parseLiveNotice } from "./pg-live-events.listener";
+import type { LiveEventDTO } from "@pingo/shared-types";
+import type { LiveStream } from "@modules/events/domain/provider/live-events-listener.interface";
+import { mockLoggerProvider } from "@test/mocks";
+import {
+  CAMPAIGN_EVENT_WINDOW_MS,
+  CampaignEventCoalescer,
+  PgLiveEventsListener,
+  parseLiveNotice,
+} from "./pg-live-events.listener";
+
+// No database here: the connection only hands the notices over.
+vi.mock("./pg-listen-connection", () => ({
+  PgListenConnection: class {
+    start(): void {}
+    async stop(): Promise<void> {}
+  },
+}));
 
 describe("parseLiveNotice", () => {
   it("reads the notice of a trigger", () => {
@@ -33,6 +49,21 @@ describe("parseLiveNotice", () => {
     expect(
       parse('{"a":"acc","t":"message.updated","d":"dev","r":"in"}'),
     ).not.toHaveProperty("direction");
+  });
+
+  it("reads an e-mail campaign of the account, which has no device", () => {
+    expect(
+      parseLiveNotice('{"a":"acc","t":"email_campaign.updated","e":"camp"}'),
+    ).toEqual({
+      accountId: "acc",
+      event: {
+        type: "email_campaign.updated",
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        campaignId: "camp",
+      },
+    });
   });
 
   it("leaves out the ids the notice does not have", () => {
@@ -88,7 +119,124 @@ describe("parseLiveNotice", () => {
     ["an unknown type", '{"a":"acc","t":"chat.deleted","d":"dev"}'],
     ["no device", '{"a":"acc","t":"chat.updated"}'],
     ["an empty account", '{"a":"","t":"chat.updated","d":"dev"}'],
+    [
+      "a campaign event without its campaign",
+      '{"a":"acc","t":"email_campaign.updated"}',
+    ],
   ])("refuses %s", (_case, payload) => {
     expect(parseLiveNotice(payload)).toBeNull();
+  });
+});
+
+const campaignEvent = (campaignId: string): LiveEventDTO => ({
+  type: "email_campaign.updated",
+  deviceId: null,
+  chatId: null,
+  messageId: null,
+  campaignId,
+});
+
+describe("CampaignEventCoalescer", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    const delivered: [string, string | undefined][] = [];
+    const sut = new CampaignEventCoalescer((accountId, event) =>
+      delivered.push([accountId, event.campaignId]),
+    );
+    return { sut, delivered };
+  };
+
+  it("sends the first at once and the rest of the window as one trailing notice", () => {
+    const { sut, delivered } = setup();
+    for (let i = 0; i < 50; i++) sut.push("acc", campaignEvent("c1"));
+    expect(delivered).toEqual([["acc", "c1"]]);
+
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS - 1);
+    expect(delivered).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(delivered).toEqual([
+      ["acc", "c1"],
+      ["acc", "c1"],
+    ]);
+
+    // The trailing one opened a window: one in it waits for its end.
+    sut.push("acc", campaignEvent("c1"));
+    expect(delivered).toHaveLength(2);
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS);
+    expect(delivered).toHaveLength(3);
+  });
+
+  it("ends a quiet window without a notice, and the next goes at once", () => {
+    const { sut, delivered } = setup();
+    sut.push("acc", campaignEvent("c1"));
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS * 3);
+    expect(delivered).toHaveLength(1);
+    sut.push("acc", campaignEvent("c1"));
+    expect(delivered).toHaveLength(2);
+  });
+
+  it("keeps a window per campaign and per account", () => {
+    const { sut, delivered } = setup();
+    sut.push("acc", campaignEvent("c1"));
+    sut.push("acc", campaignEvent("c2"));
+    sut.push("other", campaignEvent("c1"));
+    expect(delivered).toEqual([
+      ["acc", "c1"],
+      ["acc", "c2"],
+      ["other", "c1"],
+    ]);
+  });
+
+  it("drops what waits when it stops", () => {
+    const { sut, delivered } = setup();
+    sut.push("acc", campaignEvent("c1"));
+    sut.push("acc", campaignEvent("c1"));
+    sut.stop();
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS * 2);
+    expect(delivered).toHaveLength(1);
+  });
+});
+
+describe("PgLiveEventsListener", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const tab = () => {
+    const events: LiveEventDTO[] = [];
+    const stream: LiveStream = {
+      send: (event) => void events.push(event),
+      resync: () => undefined,
+      end: () => undefined,
+    };
+    return { stream, events };
+  };
+  const notify = (sut: PgLiveEventsListener, payload: object) =>
+    sut["dispatch"](JSON.stringify(payload));
+
+  it("coalesces the notices of a campaign, and only those", async () => {
+    const sut = new PgLiveEventsListener(mockLoggerProvider());
+    const { stream, events } = tab();
+    sut.subscribe("acc", stream);
+    for (let i = 0; i < 3; i++) {
+      notify(sut, { a: "acc", t: "email_campaign.updated", e: "c1" });
+      notify(sut, { a: "acc", t: "device.updated", d: "dev" });
+    }
+    expect(events.map((event) => event.type)).toEqual([
+      "email_campaign.updated",
+      "device.updated",
+      "device.updated",
+      "device.updated",
+    ]);
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS);
+    expect(events.at(-1)).toEqual(campaignEvent("c1"));
+    expect(events).toHaveLength(5);
+
+    // Shut down, a waiting notice never goes.
+    notify(sut, { a: "acc", t: "email_campaign.updated", e: "c1" });
+    await sut.shutdown();
+    vi.advanceTimersByTime(CAMPAIGN_EVENT_WINDOW_MS * 2);
+    expect(events).toHaveLength(5);
   });
 });

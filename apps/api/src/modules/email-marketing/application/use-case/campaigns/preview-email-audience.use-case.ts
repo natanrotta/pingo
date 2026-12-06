@@ -6,7 +6,6 @@ import {
 import { DI_TOKENS } from "@core/container/tokens";
 import type { PreviewEmailAudienceDTO } from "@modules/email-marketing/application/dto/email-campaign.dto";
 import { resolveAudience } from "@modules/email-marketing/application/service/campaign-audience.service";
-import { emailAbTestNotFound } from "@modules/email-marketing/application/service/email-errors";
 import type { IEmailAudience } from "@modules/email-marketing/domain/provider/email-audience.interface";
 import type { IEmailCampaignsRepository } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
 import type { IEmailConnectionsRepository } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
@@ -29,21 +28,10 @@ export class PreviewEmailAudienceUseCase {
     accountId: string,
     dto: PreviewEmailAudienceDTO,
   ): Promise<EmailAudiencePreviewDTO> {
-    if (dto.abTestId) {
-      const variations = await this.campaigns.findVariations(
-        accountId,
-        dto.abTestId,
-      );
-      if (variations.length === 0) throw emailAbTestNotFound();
-    }
     const resolved = await resolveAudience(
       this.audience,
-      this.campaigns,
       accountId,
       dto.audience,
-      dto.abTestId
-        ? { id: dto.abTestId, except: dto.campaignId ? [dto.campaignId] : [] }
-        : null,
     );
     const [connection, sending] = await Promise.all([
       this.connections.find(accountId),
@@ -57,14 +45,11 @@ export class PreviewEmailAudienceUseCase {
       matched: resolved.matched,
       withoutEmail: resolved.withoutEmail,
       unsubscribed: resolved.unsubscribed,
-      inOtherVariation: resolved.inOtherVariation,
       recipients: resolved.recipients.length,
       estimatedDays: connection
         ? estimateSendDays(
             resolved.recipients.length,
-            sending
-              .filter((campaign) => campaign.id !== dto.campaignId)
-              .map((campaign) => campaign.remaining),
+            sending.map((campaign) => campaign.remaining),
             connection.dailyLimit,
           )
         : null,

@@ -7,7 +7,10 @@ import {
   markInvalidOnRefusal,
   openConnection,
 } from "@modules/email-marketing/application/service/connection-key";
-import { emailNotConnected } from "@modules/email-marketing/application/service/email-errors";
+import {
+  emailDailyLimitAbovePlan,
+  emailNotConnected,
+} from "@modules/email-marketing/application/service/email-errors";
 import { connectionDTO } from "@modules/email-marketing/application/service/email-webhook.service";
 import type { IEmailWebhookEndpoint } from "@modules/email-marketing/domain/provider/email-webhook-endpoint.interface";
 import type { IEmailCampaignProvider } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
@@ -21,8 +24,10 @@ export interface UpdateEmailSenderInput extends UpdateEmailSenderDTO {
   accountId: string;
 }
 
-/** Changes who the e-mails come from. A sender on another domain is checked
- *  with MillionSend again, like a new connection. */
+/** Changes who the e-mails come from, and how many a day (at most the plan's
+ *  daily quota, else 422 `EMAIL_DAILY_LIMIT_ABOVE_PLAN`; below 1 the DTO
+ *  refuses). A sender on another
+ *  domain is checked with MillionSend again, like a new connection. */
 @injectable()
 export class UpdateEmailSenderUseCase {
   constructor(
@@ -41,6 +46,10 @@ export class UpdateEmailSenderUseCase {
     const update: EmailSenderChanges = { ...changes };
     const current = await this.connections.find(accountId);
     if (!current) throw emailNotConnected();
+    const { dailyLimit } = changes;
+    if (dailyLimit !== undefined && dailyLimit > current.planDailyLimit) {
+      throw emailDailyLimitAbovePlan(current.planDailyLimit);
+    }
     const { fromEmail } = changes;
     if (fromEmail && domainOf(fromEmail) !== current.domain) {
       const { apiKey } = await openConnection(this.connections, accountId);

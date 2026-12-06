@@ -133,10 +133,7 @@ app.use(
   express.json({ limit: "64kb" }),
 );
 // A campaign's audience may list up to 1000 contact ids (EMAIL_CAMPAIGN_LIMITS).
-app.use(
-  ["/api/email-marketing/campaigns", "/api/email-marketing/ab-tests"],
-  express.json({ limit: "64kb" }),
-);
+app.use("/api/email-marketing/campaigns", express.json({ limit: "64kb" }));
 // An e-mail template carries up to 512 KB of HTML: its router parses it with
 // a 1 MB limit, after the session is checked. Every other body is 10 KB.
 const defaultJson = express.json({ limit: "10kb" });

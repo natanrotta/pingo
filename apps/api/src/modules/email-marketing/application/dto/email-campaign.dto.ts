@@ -7,15 +7,11 @@ import {
   EMAIL_RECIPIENT_STATUSES,
   TAG_MATCHES,
 } from "@pingo/shared-types";
+import { ContactCampaignFilterSchema } from "@modules/contacts/application/dto/contact.dto";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
 const nameField = z.string().trim().min(1).max(EMAIL_CAMPAIGN_LIMITS.name);
-const testNameField = z
-  .string()
-  .trim()
-  .min(1)
-  .max(EMAIL_CAMPAIGN_LIMITS.abTestName);
 /** An ISO 8601 instant, with its offset. */
 const instantField = z
   .string()
@@ -45,6 +41,7 @@ export const EmailAudienceSchema = z.discriminatedUnion("kind", [
         .transform(unique)
         .optional(),
       tagMatch: z.enum(TAG_MATCHES).default("any"),
+      campaigns: ContactCampaignFilterSchema.optional(),
     })
     .strict(),
 ]);
@@ -56,13 +53,6 @@ export const CreateEmailCampaignDTOSchema = z
     name: nameField,
     templateId: z.string().uuid(),
     audience: EmailAudienceSchema,
-    abTest: z
-      .union([
-        z.object({ id: z.string().uuid() }).strict(),
-        z.object({ name: testNameField }).strict(),
-      ])
-      .nullable()
-      .optional(),
     action: z.enum(EMAIL_CAMPAIGN_ACTIONS),
     scheduledAt: instantField.optional(),
   })
@@ -101,6 +91,13 @@ export const ListEmailRecipientsQuerySchema = z
     status: z.enum(EMAIL_RECIPIENT_STATUSES).optional(),
     /** Only who opened, or who clicked. */
     engaged: z.enum(EMAIL_RECIPIENT_ENGAGEMENTS).optional(),
+    /** The recipient's e-mail or its contact's name; blank is no search. */
+    search: z
+      .string()
+      .trim()
+      .max(EMAIL_CAMPAIGN_LIMITS.search)
+      .transform((term) => term || undefined)
+      .optional(),
     cursor: z.string().uuid().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
@@ -113,28 +110,9 @@ export type ListEmailRecipientsQuery = z.infer<
 export const PreviewEmailAudienceDTOSchema = z
   .object({
     audience: EmailAudienceSchema,
-    abTestId: z.string().uuid().optional(),
-    campaignId: z.string().uuid().optional(),
   })
   .strict();
 
 export type PreviewEmailAudienceDTO = z.infer<
   typeof PreviewEmailAudienceDTOSchema
 >;
-
-export const RenameEmailAbTestDTOSchema = z
-  .object({ name: testNameField })
-  .strict();
-
-export const SplitEmailAbTestDTOSchema = z
-  .object({ audience: EmailAudienceSchema })
-  .strict();
-
-export const EmailAbTakenDTOSchema = z
-  .object({
-    contactIds: z.array(z.string().uuid()).min(1).max(100).transform(unique),
-    campaignId: z.string().uuid().optional(),
-  })
-  .strict();
-
-export type EmailAbTakenQuery = z.infer<typeof EmailAbTakenDTOSchema>;

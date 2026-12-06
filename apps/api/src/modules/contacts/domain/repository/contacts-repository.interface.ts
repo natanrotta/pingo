@@ -7,6 +7,13 @@ import type { PagePosition } from "@shared/util/page-cursor";
 import type { Contact, ContactNameSource } from "../entity/contact.entity";
 import type { Phone } from "../value-object/phone";
 
+/** E-mail campaigns of the account: the contact is a recipient, not skipped,
+ *  of every one of `participated` and of none of `notParticipated`. */
+export interface ContactCampaignFilter {
+  participated?: string[];
+  notParticipated?: string[];
+}
+
 export interface ContactFilter {
   search?: string;
   tagIds?: string[];
@@ -14,6 +21,7 @@ export interface ContactFilter {
   email: ContactEmailFilter;
   createdFrom?: Date;
   createdTo?: Date;
+  campaigns?: ContactCampaignFilter;
   after?: PagePosition;
   limit: number;
 }
@@ -52,7 +60,12 @@ export type ContactBulkTagAction = "addTag" | "removeTag";
  *  matches. */
 export type ContactAudienceSelection =
   | { contactIds: string[] }
-  | { search?: string; tagIds?: string[]; tagMatch: TagMatch };
+  | {
+      search?: string;
+      tagIds?: string[];
+      tagMatch: TagMatch;
+      campaigns?: ContactCampaignFilter;
+    };
 
 /** Who a contact is to a message sent to it. */
 export interface ContactAudienceMember {

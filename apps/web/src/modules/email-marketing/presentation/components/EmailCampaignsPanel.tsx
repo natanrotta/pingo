@@ -1,222 +1,280 @@
-import { useMemo, useState } from "react";
-import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { generatePath, useNavigate } from "react-router-dom";
+import { memo, useMemo, useState } from "react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_CAMPAIGN_STATUSES } from "@pingo/shared-types";
-import { FiFlask, FiList, FiPlus, FiSend } from "@/shared/components/icons";
+import { FiSearch, FiSend } from "@/shared/components/icons";
+import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
+import { CountBadge } from "@/shared/components/ui/CountBadge";
 import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/ui/DataTable";
+import { DayRangeFilterMenu } from "@/shared/components/ui/DayRangeFilterMenu";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import {
-  InlineSelect,
-  type InlineSelectOption,
-} from "@/shared/components/ui/InlineSelect";
-import { ProgressBar } from "@/shared/components/ui/ProgressBar";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
-import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { FilterMenu } from "@/shared/components/ui/FilterMenu";
+import { Panel } from "@/shared/components/ui/Panel";
+import { RingProgress } from "@/shared/components/ui/RingProgress";
+import { dayRangeOf } from "@/shared/utils/dayRange";
 import type {
   EmailCampaign,
   EmailCampaignStatus as Status,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import { EmailCampaignStatus } from "@/modules/email-marketing/presentation/components/EmailCampaignStatus";
-import { EmailQuotaHeader } from "@/modules/email-marketing/presentation/components/EmailQuotaHeader";
 import {
   useEmailCampaigns,
   useEmailQuota,
 } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
+import { useEmailTemplates } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
 import {
-  groupByTest,
+  CAMPAIGN_RING_TONES,
+  filterCampaigns,
+  sentAtOf,
   sentCount,
   sentShare,
+  shortDay,
+  shortDayTime,
 } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
 import { formatRate } from "@/modules/email-marketing/presentation/utils/campaignMetrics";
 
-type Layout = "list" | "byTest";
-/** % entregues (of sent), % abertos and % cliques (of delivered). */
-const RATE_COLUMNS = ["delivered", "opened", "clicked"] as const;
-const ALL = "all" as const;
+const ALL = "all";
 const getRowId = (campaign: EmailCampaign) => campaign.id;
 
-/** Campanhas: the day's quota and the account's campaigns, by status, in one
- *  list or by test. A row opens the campaign. */
-export function EmailCampaignsPanel() {
+interface EmailCampaignsPanelProps {
+  onOpen: (campaign: EmailCampaign) => void;
+  onNew: () => void;
+}
+
+/** Todas as campanhas: one table, narrowed by name, status, template and the
+ *  day it went out. A row opens the campaign. */
+export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps) {
   const { t } = useTranslation("emailMarketing");
-  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
   const [status, setStatus] = useState<Status | typeof ALL>(ALL);
-  const [layout, setLayout] = useState<Layout>("list");
-  const { data: campaigns, isPending, isError } = useEmailCampaigns(
-    status === ALL ? null : status,
-  );
+  const [templateId, setTemplateId] = useState<string>(ALL);
+  const [days, setDays] = useState<{ from: string | null; to: string | null }>({
+    from: null,
+    to: null,
+  });
+  const { data: campaigns, isPending, isError, refetch } = useEmailCampaigns();
+  const { data: templates = [] } = useEmailTemplates();
   const { data: quota } = useEmailQuota();
 
-  const openNew = () => navigate(ROUTE_PATHS.emailCampaignNew);
+  const shown = useMemo(() => {
+    const range = dayRangeOf(days.from, days.to);
+    return filterCampaigns(campaigns ?? [], {
+      search,
+      status: status === ALL ? null : status,
+      templateId: templateId === ALL ? null : templateId,
+      sentFrom: range.from,
+      sentTo: range.to,
+    });
+  }, [campaigns, search, status, templateId, days]);
 
   const columns = useMemo<DataTableColumn<EmailCampaign>[]>(
     () => [
       {
         key: "name",
         header: t("campaigns.table.name"),
-        width: "minmax(200px, 2fr)",
+        width: "minmax(220px, 2.4fr)",
         render: (campaign) => (
           <Flex direction="column" minW={0} lineHeight="1.35">
-            <Text fontSize="sm" fontWeight="600" color="text.primary" truncate>
+            <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
               {campaign.name}
             </Text>
             <Text fontSize="xs" color="text.muted" truncate>
-              {campaign.abTest
-                ? t("campaigns.variationOf", {
-                    label: campaign.abTest.label,
-                    test: campaign.abTest.name,
-                  })
-                : campaign.templateName}
+              {t("campaigns.createdOn", {
+                template: campaign.templateName,
+                date: shortDay(campaign.createdAt),
+              })}
             </Text>
           </Flex>
         ),
       },
       {
-        key: "audience",
-        header: t("campaigns.table.audience"),
-        width: "110px",
-        render: (campaign) => (
-          <Text fontSize="sm" color="text.secondary">
-            {t("campaigns.recipients", { count: campaign.counts.total })}
-          </Text>
-        ),
+        key: "status",
+        header: t("campaigns.table.status"),
+        width: "minmax(130px, 1fr)",
+        render: (campaign) => <EmailCampaignStatus campaign={campaign} quota={quota} />,
       },
       {
         key: "progress",
         header: t("campaigns.table.progress"),
-        width: "minmax(140px, 1fr)",
-        render: (campaign) => (
-          <Flex direction="column" gap="1" minW={0}>
-            <Text fontSize="xs" color="text.secondary">
-              {t("campaigns.sentOf", {
-                sent: sentCount(campaign),
-                total: campaign.counts.total,
-              })}
-            </Text>
-            <ProgressBar
-              value={sentShare(campaign)}
-              ariaLabel={t("campaigns.table.progress")}
-            />
-          </Flex>
-        ),
+        width: "minmax(160px, 1.3fr)",
+        render: (campaign) => <SendProgress campaign={campaign} />,
       },
-      ...RATE_COLUMNS.map(
+      ...(["delivered", "opened", "clicked"] as const).map(
         (rate): DataTableColumn<EmailCampaign> => ({
           key: rate,
           header: t(`campaigns.table.${rate}`),
-          width: "92px",
+          width: "88px",
+          align: "end",
           render: (campaign) => (
-            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+            <Text
+              fontSize="sm"
+              fontWeight={rate === "clicked" ? "600" : "400"}
+              color={rate === "clicked" ? "text.primary" : "text.secondary"}
+              fontVariantNumeric="tabular-nums"
+            >
               {formatRate(campaign.metrics.rates[rate])}
             </Text>
           ),
         }),
       ),
       {
-        key: "status",
-        header: t("campaigns.table.status"),
-        width: "minmax(160px, 1.2fr)",
-        render: (campaign) => (
-          <EmailCampaignStatus campaign={campaign} quota={quota} />
-        ),
+        key: "sentAt",
+        header: t("campaigns.table.sentAt"),
+        width: "120px",
+        align: "end",
+        render: (campaign) => {
+          const at = sentAtOf(campaign);
+          return (
+            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+              {at ? shortDayTime(at) : "—"}
+            </Text>
+          );
+        },
       },
     ],
     [t, quota],
   );
 
-  const groups = useMemo(
-    () =>
-      layout === "byTest" && campaigns
-        ? groupByTest(campaigns, t("campaigns.noTest")).map((group) => ({
-            ...group,
-            icon: group.key === "single" ? undefined : <FiFlask />,
-          }))
-        : undefined,
-    [layout, campaigns, t],
-  );
-
-  const statusOptions = useMemo<InlineSelectOption<Status | typeof ALL>[]>(
+  const statusOptions = useMemo(
     () => [
-      { value: ALL, label: t("campaigns.allStatuses") },
+      { value: ALL as Status | typeof ALL, label: t("campaigns.allStatuses") },
       ...EMAIL_CAMPAIGN_STATUSES.map((value) => ({
-        value,
+        value: value as Status | typeof ALL,
         label: t(`campaigns.status.${value}`),
       })),
     ],
     [t],
   );
+  const templateOptions = useMemo(
+    () => [
+      { value: ALL, label: t("campaigns.allTemplates") },
+      ...templates.map((template) => ({ value: template.id, label: template.name })),
+    ],
+    [t, templates],
+  );
 
-  const isEmpty = !isPending && !isError && campaigns.length === 0 && status === ALL;
+  if (isError && !campaigns) {
+    return (
+      <EmptyState
+        icon={FiSend}
+        title={t("campaigns.loadError")}
+        description={t("templates.loadErrorDescription")}
+        actionLabel={t("campaigns.retry")}
+        onAction={() => void refetch()}
+      />
+    );
+  }
+  if (!isPending && campaigns.length === 0) {
+    return (
+      <EmptyState
+        icon={FiSend}
+        title={t("campaigns.emptyTitle")}
+        description={t("campaigns.emptyDescription")}
+        actionLabel={t("campaigns.new")}
+        onAction={onNew}
+      />
+    );
+  }
 
   return (
-    <Flex direction="column" gap="4">
-      <Flex align="center" justify="space-between" gap="4" wrap="wrap">
-        <EmailQuotaHeader />
-        <Flex align="center" gap="2" wrap="wrap" ml="auto">
-          <InlineSelect<Status | typeof ALL>
+    <Panel
+      title={
+        <Flex align="center" gap="2">
+          {t("campaigns.all")}
+          <CountBadge count={campaigns?.length ?? 0} variant="subtle" />
+        </Flex>
+      }
+      actions={
+        <Flex align="center" gap="2" wrap="wrap" justify="flex-end">
+          <Box w={{ base: "full", md: "260px" }}>
+            <FilterBar
+              size="sm"
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder={t("campaigns.search")}
+            />
+          </Box>
+          <FilterMenu<Status | typeof ALL>
+            label={t("campaigns.table.status")}
             value={status}
-            onChange={setStatus}
+            allValue={ALL}
             options={statusOptions}
-            ariaLabel={t("campaigns.statusFilter")}
+            onChange={setStatus}
             dataCy="email-campaigns-status"
           />
-          <SegmentedControl<Layout>
-            ariaLabel={t("campaigns.layout")}
-            value={layout}
-            onChange={setLayout}
-            options={[
-              { value: "list", label: t("campaigns.layoutList"), icon: <FiList /> },
-              { value: "byTest", label: t("campaigns.layoutByTest"), icon: <FiFlask /> },
-            ]}
+          <FilterMenu<string>
+            label={t("campaigns.template")}
+            value={templateId}
+            allValue={ALL}
+            options={templateOptions}
+            onChange={setTemplateId}
+            dataCy="email-campaigns-template"
           />
-          <Button size="sm" onClick={openNew} data-cy="email-campaign-new">
-            <FiPlus />
-            {t("campaigns.new")}
-          </Button>
+          <DayRangeFilterMenu
+            label={t("campaigns.table.sentAt")}
+            from={days.from}
+            to={days.to}
+            onChange={(from, to) => setDays({ from: from || null, to: to || null })}
+            onClear={() => setDays({ from: null, to: null })}
+            dataCy="email-campaigns-sent"
+          />
         </Flex>
-      </Flex>
-
-      {isEmpty || isError ? (
-        <EmptyState
-          icon={FiSend}
-          title={isError ? t("campaigns.loadError") : t("campaigns.emptyTitle")}
-          description={
-            isError ? t("templates.loadErrorDescription") : t("campaigns.emptyDescription")
-          }
-          actionLabel={t("campaigns.new")}
-          onAction={openNew}
-        />
+      }
+    >
+      {isPending ? (
+        <TableSkeleton rows={5} columns={6} hasAvatar={false} />
       ) : (
-        <Box
-          bg="bg.surface"
-          borderWidth="1px"
-          borderColor="border.subtle"
-          borderRadius="xl"
-          overflow="hidden"
-        >
-          <DataTable
-            columns={columns}
-            rows={campaigns ?? []}
-            groups={groups}
-            getRowId={getRowId}
-            ariaLabel={t("campaigns.title")}
-            onRowClick={(campaign) =>
-              navigate(generatePath(ROUTE_PATHS.emailCampaign, { id: campaign.id }))
-            }
-            rowHeight="64px"
-            minWidth="900px"
-            empty={
-              <Text px="5" py="6" fontSize="sm" color="text.muted">
-                {isPending ? "" : t("campaigns.noneWithStatus")}
-              </Text>
-            }
-          />
-        </Box>
+        <DataTable
+          columns={columns}
+          rows={shown}
+          getRowId={getRowId}
+          ariaLabel={t("campaigns.title")}
+          onRowClick={onOpen}
+          rowHeight="72px"
+          minWidth="980px"
+          empty={
+            <EmptyState
+              icon={FiSearch}
+              title={t("campaigns.noResults")}
+              description={t("campaigns.noResultsDescription")}
+              size="sm"
+            />
+          }
+        />
       )}
-    </Flex>
+    </Panel>
   );
 }
+
+/** The ring of what was sent, "160 de 240" and "67% enviado"; a draft has
+ *  not started. */
+const SendProgress = memo(function SendProgress({ campaign }: { campaign: EmailCampaign }) {
+  const { t } = useTranslation("emailMarketing");
+  const total = campaign.counts.total;
+  const isDraft = campaign.status === "DRAFT" || campaign.status === "SCHEDULED";
+  return (
+    <Flex align="center" gap="2.5" minW={0}>
+      <RingProgress
+        value={sentShare(campaign)}
+        tone={CAMPAIGN_RING_TONES[campaign.status]}
+        ariaLabel={t("campaigns.table.progress")}
+      />
+      <Flex direction="column" minW={0} lineHeight="1.3">
+        <Text fontSize="sm" color="text.primary" truncate fontVariantNumeric="tabular-nums">
+          {isDraft
+            ? t("campaigns.notStarted")
+            : t("campaigns.sentOf", { sent: sentCount(campaign), total })}
+        </Text>
+        <Text fontSize="xs" color="text.muted" truncate>
+          {isDraft
+            ? t("campaigns.ofContacts", { count: total })
+            : t("campaigns.sentShare", { rate: formatRate(sentShare(campaign)) })}
+        </Text>
+      </Flex>
+    </Flex>
+  );
+});

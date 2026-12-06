@@ -47,9 +47,6 @@
       "without": "Without e-mail"
     },
     "created": "Created",
-    "range": "{{from}} – {{to}}",
-    "since": "Since {{day}}",
-    "until": "Until {{day}}",
     "tagsTitle": "Filter by tags"
   },
   "bulk": {
@@ -195,5 +192,18 @@
     "preview": "Preview",
     "previewEmpty": "Tag",
     "create": "Create"
+  },
+  "campaignFilter": {
+    "label": "Campaigns",
+    "active_one": "Campaigns: {{count}} selected",
+    "active_other": "Campaigns: {{count}} selected",
+    "title": "Filter by e-mail campaigns",
+    "side": "Participation",
+    "participated": "Took part",
+    "notParticipated": "Did not take part",
+    "search": "Search campaign",
+    "none": "No campaign sent yet",
+    "noResults": "No campaign with this name",
+    "max": "At most {{count}} campaigns on each side."
   }
 }

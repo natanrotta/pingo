@@ -32,13 +32,17 @@ export const UpdateEmailSenderDTOSchema = z
     fromName: fromNameField.optional(),
     fromEmail: emailField.optional(),
     replyTo: emailField.nullable().optional(),
+    /** At least 1 here; at most the plan's quota, which the use case knows
+     *  (422 `EMAIL_DAILY_LIMIT_ABOVE_PLAN`). */
+    dailyLimit: z.number().int().min(1).optional(),
   })
   .strict()
   .refine(
     (body) =>
       body.fromName !== undefined ||
       body.fromEmail !== undefined ||
-      body.replyTo !== undefined,
+      body.replyTo !== undefined ||
+      body.dailyLimit !== undefined,
     { message: "Nothing to change" },
   );
 

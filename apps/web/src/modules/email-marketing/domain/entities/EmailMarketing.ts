@@ -5,9 +5,6 @@
 import type {
   CreateEmailCampaignRequestDTO,
   CreateEmailTemplateRequestDTO,
-  EmailAbSplitDTO,
-  EmailAbTakenDTO,
-  EmailAbTestDTO,
   EmailAudiencePreviewDTO,
   EmailCampaignDetailDTO,
   EmailCampaignDTO,
@@ -22,7 +19,6 @@ import type {
   EmailTestSendDTO,
   EmailTrackingDTO,
   EmailRecipientEngagement as EmailRecipientEngagementDTO,
-  EmailAbComparisonRowDTO,
   EmailCampaignMetricsDTO,
   EmailWebhookStatusDTO,
   EmailDeliverabilityAlertDTO,
@@ -33,6 +29,7 @@ import type {
 
 export type {
   EmailConnectionStatus,
+  EmailDailyLimitAbovePlanDetails,
   EmailDomainNotVerifiedDetails,
 } from "@pingo/shared-types";
 
@@ -50,7 +47,6 @@ export type UpdateEmailTemplateInput = UpdateEmailTemplateRequestDTO;
 export type EmailTestSend = EmailTestSendDTO;
 
 export type {
-  EmailAbLabel,
   EmailAudienceDTO as EmailAudience,
   EmailCampaignAction,
   EmailCampaignPauseReason,
@@ -62,7 +58,6 @@ export type {
 
 export type EmailCampaign = EmailCampaignDTO;
 export type EmailCampaignMetrics = EmailCampaignMetricsDTO;
-export type EmailAbComparisonRow = EmailAbComparisonRowDTO;
 export type EmailCampaignDetail = EmailCampaignDetailDTO;
 export type CreateEmailCampaignInput = CreateEmailCampaignRequestDTO;
 export type UpdateEmailCampaignInput = UpdateEmailCampaignRequestDTO;
@@ -71,15 +66,14 @@ export type EmailRecipient = EmailRecipientDTO;
 export type EmailRecipientPage = EmailRecipientPageDTO;
 export type EmailAudiencePreviewInput = PreviewEmailAudienceRequestDTO;
 export type EmailAudiencePreview = EmailAudiencePreviewDTO;
-export type EmailAbTest = EmailAbTestDTO;
-export type EmailAbSplit = EmailAbSplitDTO;
-export type EmailAbTaken = EmailAbTakenDTO;
 
 /** The page and the filter of a campaign's recipients. */
 export interface EmailRecipientQuery {
   status?: EmailRecipientStatusFilter;
   /** Only who opened, or who clicked. */
   engaged?: EmailRecipientEngagementFilter;
+  /** A piece of the e-mail or of the contact's name. */
+  search?: string;
   cursor?: string;
   limit?: number;
 }

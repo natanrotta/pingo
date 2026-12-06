@@ -3,6 +3,7 @@ import { EMAIL_TEMPLATE_LIMITS, ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import {
   isSameDraft,
+  searchTemplates,
   templateFailure,
   templateInput,
   validateTemplate,
@@ -71,5 +72,17 @@ describe("templateFailure", () => {
       templateFailure(new AppError("x", ErrorCodes.VALIDATION_ERROR, 422)),
     ).toBeNull();
     expect(templateFailure(new Error("x"))).toBeNull();
+  });
+});
+
+describe("searchTemplates", () => {
+  it("finds a template by name or subject, any case", () => {
+    const templates = [
+      { id: "a", name: "Boas-vindas", subject: "Oi" },
+      { id: "b", name: "Promo", subject: "Black Friday" },
+    ] as Parameters<typeof searchTemplates>[0];
+    expect(searchTemplates(templates, " ").map((t) => t.id)).toEqual(["a", "b"]);
+    expect(searchTemplates(templates, "black").map((t) => t.id)).toEqual(["b"]);
+    expect(searchTemplates(templates, "BOAS").map((t) => t.id)).toEqual(["a"]);
   });
 });

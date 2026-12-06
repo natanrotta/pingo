@@ -1,6 +1,5 @@
 import {
   EMAIL_RECIPIENT_STATUSES,
-  type EmailAbTestRefDTO,
   type EmailCampaignCountsDTO,
   type EmailCampaignDTO,
   type EmailCampaignPauseReason,
@@ -27,7 +26,6 @@ export interface EmailCampaignProps {
   templateDeleted: boolean;
   /** `null` while it is a draft. */
   copy: EmailCampaignCopy | null;
-  abTest: EmailAbTestRefDTO | null;
   status: EmailCampaignStatus;
   pausedReason: EmailCampaignPauseReason | null;
   scheduledAt: Date | null;
@@ -47,7 +45,7 @@ export const emptyCampaignCounts = (): EmailCampaignCountsDTO => ({
   total: 0,
 });
 
-/** A template sent to contacts of the account, or a variation of a test. */
+/** A template sent to contacts of the account. */
 export class EmailCampaign {
   constructor(private readonly props: EmailCampaignProps) {}
 
@@ -69,10 +67,6 @@ export class EmailCampaign {
 
   get copy(): EmailCampaignCopy | null {
     return this.props.copy;
-  }
-
-  get abTest(): EmailAbTestRefDTO | null {
-    return this.props.abTest;
   }
 
   get status(): EmailCampaignStatus {
@@ -105,7 +99,6 @@ export class EmailCampaign {
       templateName: this.props.templateName,
       templateDeleted: this.props.templateDeleted,
       subject: copy?.subject ?? null,
-      abTest: this.props.abTest,
       status: this.props.status,
       pausedReason: this.props.pausedReason,
       scheduledAt: this.props.scheduledAt?.toISOString() ?? null,

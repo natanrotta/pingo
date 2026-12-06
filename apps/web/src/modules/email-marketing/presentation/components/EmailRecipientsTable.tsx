@@ -1,20 +1,23 @@
-import { useMemo, useState } from "react";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { useEffect, useMemo, useState } from "react";
+import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
+  EMAIL_CAMPAIGN_LIMITS,
   EMAIL_RECIPIENT_ENGAGEMENTS,
   EMAIL_RECIPIENT_STATUSES,
 } from "@pingo/shared-types";
+import { FiChevronLeft, FiChevronRight } from "@/shared/components/icons";
+import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/ui/DataTable";
-import { InlineSelect } from "@/shared/components/ui/InlineSelect";
-import { Panel } from "@/shared/components/ui/Panel";
+import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { FilterMenu } from "@/shared/components/ui/FilterMenu";
 import { StatusBadge, type StatusTone } from "@/shared/components/ui/StatusBadge";
-import { formatDateTime } from "@/shared/utils/date";
-import { LoadMoreFooter } from "@/modules/contacts";
+import { formatTime } from "@/shared/utils/date";
 import type {
+  EmailCampaign,
   EmailRecipient,
   EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
@@ -22,12 +25,17 @@ import {
   useEmailRecipients,
   type EmailRecipientFilter,
 } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
+import { shortDayTime } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
+import { pageOf } from "@/modules/email-marketing/presentation/utils/recipientsPage";
+import { useDebounce } from "@/shared/hooks/useDebounce";
 
-const ALL = "all" as const;
+const ALL = "all";
+const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 const TONES: Record<EmailRecipientStatus, StatusTone> = {
   QUEUED: "neutral",
   SENDING: "info",
-  SENT: "success",
+  SENT: "info",
   DELIVERED: "success",
   BOUNCED: "error",
   COMPLAINED: "error",
@@ -37,96 +45,104 @@ const TONES: Record<EmailRecipientStatus, StatusTone> = {
 };
 const getRowId = (recipient: EmailRecipient) => recipient.id;
 
-/** A campaign's recipients, by status or by who opened / clicked, a page at
- *  a time. */
-export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
+/** Contatos of a campaign: searched by name or e-mail (on the API), by
+ *  status or by who opened / clicked, a page of ten at a time. */
+export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) {
   const { t } = useTranslation("emailMarketing");
   const [filter, setFilter] = useState<EmailRecipientFilter | typeof ALL>(ALL);
-  const query = useEmailRecipients(campaignId, filter === ALL ? null : filter);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const term = useDebounce(search.trim().slice(0, EMAIL_CAMPAIGN_LIMITS.search), SEARCH_DEBOUNCE_MS);
+  const query = useEmailRecipients(campaign.id, filter === ALL ? null : filter, term);
   const rows = useMemo(
-    () => query.data?.pages.flatMap((page) => page.recipients) ?? [],
+    () => query.data?.pages.flatMap((item) => item.recipients) ?? [],
     [query.data],
   );
+  // Every recipient is known only without a filter, the API's own count.
+  const total = filter === ALL && !term ? campaign.counts.total : rows.length;
+  // A live update keeps only the first page loaded: a later page then shows
+  // the last one on hand.
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
+  const view = pageOf(rows.length, total, current, PAGE_SIZE, Boolean(query.hasNextPage));
+  useEffect(() => setPage(0), [filter, term]);
+
+  const goNext = async () => {
+    if ((current + 1) * PAGE_SIZE >= rows.length && query.hasNextPage) {
+      await query.fetchNextPage();
+    }
+    setPage(current + 1);
+  };
 
   const columns = useMemo<DataTableColumn<EmailRecipient>[]>(
     () => [
       {
         key: "contact",
         header: t("recipients.contact"),
-        width: "minmax(200px, 2fr)",
+        width: "minmax(220px, 2.2fr)",
         render: (recipient) => (
-          <Flex direction="column" minW={0}>
-            <Text fontSize="sm" fontWeight="500" truncate>
-              {recipient.name ?? t("recipients.deleted")}
-            </Text>
-            <Text fontSize="xs" color="text.muted" truncate>
-              {recipient.email}
-            </Text>
+          <Flex align="center" gap="3" minW={0}>
+            <ChatAvatar name={recipient.name ?? recipient.email} size="md" />
+            <Flex direction="column" minW={0} lineHeight="1.35">
+              <Text fontSize="sm" fontWeight="500" truncate>
+                {recipient.name ?? t("recipients.deleted")}
+              </Text>
+              <Text fontSize="xs" color="text.muted" truncate>
+                {recipient.email}
+              </Text>
+            </Flex>
           </Flex>
         ),
       },
       {
         key: "status",
         header: t("recipients.status"),
-        width: "minmax(160px, 1fr)",
+        width: "minmax(130px, 1fr)",
         render: (recipient) => (
-          <Flex direction="column" align="flex-start" gap="0.5" minW={0}>
-            <StatusBadge
-              status={TONES[recipient.status]}
-              label={t(`recipients.statuses.${recipient.status}`)}
-            />
-            {recipient.error ? (
-              <Text fontSize="xs" color="text.muted" truncate maxW="full">
-                {t(`recipients.errors.${recipient.error}`, {
-                  defaultValue: recipient.error,
-                })}
-              </Text>
-            ) : null}
-          </Flex>
+          <StatusBadge
+            status={TONES[recipient.status]}
+            label={t(`recipients.statuses.${recipient.status}`)}
+            title={
+              recipient.error
+                ? t(`recipients.errors.${recipient.error}`, {
+                    defaultValue: recipient.error,
+                  })
+                : undefined
+            }
+          />
         ),
       },
       {
-        key: "engagement",
-        header: t("recipients.engagement"),
-        width: "minmax(170px, 1fr)",
-        render: (recipient) => {
-          const lines = [
-            recipient.clickedAt
-              ? t("recipients.clickedOn", { date: formatDateTime(recipient.clickedAt) })
-              : null,
-            recipient.openedAt
-              ? t("recipients.openedOn", { date: formatDateTime(recipient.openedAt) })
-              : null,
-            !recipient.openedAt && recipient.deliveredAt
-              ? t("recipients.deliveredOn", {
-                  date: formatDateTime(recipient.deliveredAt),
-                })
-              : null,
-          ].filter((line): line is string => line !== null);
-          return (
-            <Flex direction="column" minW={0}>
-              {lines.length === 0 ? (
-                <Text fontSize="sm" color="text.muted">
-                  —
-                </Text>
-              ) : (
-                lines.map((line) => (
-                  <Text key={line} fontSize="xs" color="text.secondary" truncate>
-                    {line}
-                  </Text>
-                ))
-              )}
-            </Flex>
-          );
-        },
+        key: "opened",
+        header: t("recipients.opened"),
+        width: "80px",
+        render: (recipient) => (
+          <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+            {recipient.openedAt ? formatTime(recipient.openedAt) : "—"}
+          </Text>
+        ),
+      },
+      {
+        key: "clicked",
+        header: t("recipients.clicked"),
+        width: "80px",
+        render: (recipient) => (
+          <Text
+            fontSize="sm"
+            color={recipient.clickedAt ? "tag.pink" : "text.secondary"}
+            fontVariantNumeric="tabular-nums"
+          >
+            {recipient.clickedAt ? formatTime(recipient.clickedAt) : "—"}
+          </Text>
+        ),
       },
       {
         key: "sentAt",
         header: t("recipients.sentAt"),
-        width: "160px",
+        width: "120px",
+        align: "end",
         render: (recipient) => (
-          <Text fontSize="sm" color="text.secondary">
-            {recipient.sentAt ? formatDateTime(recipient.sentAt) : "—"}
+          <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+            {recipient.sentAt ? shortDayTime(recipient.sentAt) : "—"}
           </Text>
         ),
       },
@@ -135,49 +151,86 @@ export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
   );
 
   return (
-    <Panel
-      title={t("recipients.title")}
-      actions={
-        <InlineSelect<EmailRecipientFilter | typeof ALL>
-          value={filter}
-          onChange={setFilter}
-          ariaLabel={t("recipients.statusFilter")}
-          options={[
-            { value: ALL, label: t("recipients.all") },
-            ...EMAIL_RECIPIENT_ENGAGEMENTS.map((value) => ({
-              value,
-              label: t(`recipients.engaged.${value}`),
-            })),
-            ...EMAIL_RECIPIENT_STATUSES.map((value) => ({
-              value,
-              label: t(`recipients.statuses.${value}`),
-            })),
-          ]}
-        />
-      }
-    >
-      <Box>
-        <DataTable
-          columns={columns}
-          rows={rows}
-          getRowId={getRowId}
-          ariaLabel={t("recipients.title")}
-          minWidth="760px"
-          empty={
-            <Text px="5" py="6" fontSize="sm" color="text.muted">
-              {query.isPending ? "" : t("recipients.none")}
+    <Flex direction="column">
+      <Flex align="center" gap="3" px="6" py="3" wrap="wrap">
+        <Box w={{ base: "full", md: "320px" }}>
+          <FilterBar
+            size="sm"
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t("recipients.search")}
+          />
+        </Box>
+        <Text fontSize="sm" color="text.muted">
+          {t("campaigns.recipients", { count: total })}
+        </Text>
+        <Box ml="auto">
+          <FilterMenu<EmailRecipientFilter | typeof ALL>
+            label={t("recipients.statusFilter")}
+            value={filter}
+            allValue={ALL}
+            onChange={setFilter}
+            dataCy="email-recipients-filter"
+            portalled={false}
+            options={[
+              { value: ALL, label: t("recipients.all") },
+              ...EMAIL_RECIPIENT_ENGAGEMENTS.map((value) => ({
+                value,
+                label: t(`recipients.engaged.${value}`),
+              })),
+              ...EMAIL_RECIPIENT_STATUSES.map((value) => ({
+                value,
+                label: t(`recipients.statuses.${value}`),
+              })),
+            ]}
+          />
+        </Box>
+      </Flex>
+      <DataTable
+        columns={columns}
+        rows={rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
+        getRowId={getRowId}
+        ariaLabel={t("recipients.title")}
+        rowHeight="60px"
+        minWidth="720px"
+        empty={
+          <Text px="6" py="6" fontSize="sm" color="text.muted">
+            {query.isPending ? "" : t("recipients.none")}
+          </Text>
+        }
+      />
+      {rows.length > 0 ? (
+        <Flex align="center" justify="space-between" px="6" py="3" gap="3">
+          <Text fontSize="sm" color="text.muted" fontVariantNumeric="tabular-nums">
+            {t("recipients.range", { from: view.from, to: view.to, total: view.totalLabel })}
+          </Text>
+          <Flex align="center" gap="2">
+            <IconButton
+              size="xs"
+              variant="ghost"
+              aria-label={t("recipients.previous")}
+              disabled={current === 0}
+              onClick={() => setPage(current - 1)}
+              data-cy="email-recipients-previous"
+            >
+              <FiChevronLeft />
+            </IconButton>
+            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+              {view.pages ? `${current + 1} / ${view.pages}` : current + 1}
             </Text>
-          }
-          footer={
-            query.hasNextPage ? (
-              <LoadMoreFooter
-                isLoading={query.isFetchingNextPage}
-                onLoadMore={() => void query.fetchNextPage()}
-              />
-            ) : null
-          }
-        />
-      </Box>
-    </Panel>
+            <IconButton
+              size="xs"
+              variant="ghost"
+              aria-label={t("recipients.next")}
+              disabled={!view.hasNext || query.isFetchingNextPage}
+              onClick={() => void goNext()}
+              data-cy="email-recipients-next"
+            >
+              <FiChevronRight />
+            </IconButton>
+          </Flex>
+        </Flex>
+      ) : null}
+    </Flex>
   );
 }

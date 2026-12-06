@@ -126,6 +126,24 @@ describe("LiveEventsProvider", () => {
     });
   });
 
+  it("passes on an e-mail campaign's change without a device, and drops one without its campaign", () => {
+    const { onEvent } = listen();
+    server().onMessage({
+      type: "email_campaign.updated",
+      deviceId: null,
+      campaignId: "camp1",
+    });
+    server().onMessage({ type: "email_campaign.updated", deviceId: null });
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: "email_campaign.updated",
+      deviceId: null,
+      chatId: null,
+      messageId: null,
+      campaignId: "camp1",
+    });
+  });
+
   it("passes on which way a new message went, and nothing it does not know", () => {
     const { onEvent } = listen();
     server().onMessage({ ...EVENT, direction: "inbound" });

@@ -41,6 +41,27 @@ describe("CreateEmailCampaignUseCase", () => {
     expect((await world.campaign()).counts.total).toBe(2);
   });
 
+  it("saves everyone a campaign filter selects, server-side", async () => {
+    const world = emailCampaignWorld();
+    const [a, b, c] = world.audience.add(3);
+    world.audience.participations.push(
+      { campaignId: "c1", contactId: a!.id },
+      { campaignId: "c1", contactId: b!.id },
+    );
+    const draft = await world.campaign({
+      audience: {
+        kind: "filter",
+        tagMatch: "any",
+        campaigns: { notParticipated: ["c1"] },
+      },
+    });
+    expect(
+      [...world.campaigns.recipients.values()]
+        .filter((r) => r.campaignId === draft.id)
+        .map((r) => r.contactId),
+    ).toEqual([c!.id]);
+  });
+
   it("never saves a contact without an e-mail", async () => {
     const world = emailCampaignWorld();
     world.audience.add(2);
@@ -116,90 +137,5 @@ describe("CreateEmailCampaignUseCase", () => {
     await expect(
       world.campaign({ templateId: other.id }),
     ).rejects.toMatchObject({ code: "EMAIL_TEMPLATE_NOT_FOUND" });
-  });
-
-  describe("variations of a test", () => {
-    it("makes a new test, then letters B.. in it, up to D", async () => {
-      const world = emailCampaignWorld();
-      const [a, b, c, d, e] = world.audience.add(5);
-      const first = await world.campaign({
-        abTest: { name: "Assunto" },
-        contactIds: [a!.id],
-      });
-      expect(first.abTest).toMatchObject({ name: "Assunto", label: "A" });
-      const testId = first.abTest!.id;
-      const labels = [];
-      for (const contact of [b, c, d]) {
-        const next = await world.campaign({
-          abTest: { id: testId },
-          contactIds: [contact!.id],
-        });
-        labels.push(next.abTest?.label);
-      }
-      expect(labels).toEqual(["B", "C", "D"]);
-      await expect(
-        world.campaign({ abTest: { id: testId }, contactIds: [e!.id] }),
-      ).rejects.toMatchObject({ code: "EMAIL_AB_TEST_FULL" });
-    });
-
-    it("refuses contacts another variation has, with how many (409)", async () => {
-      const world = emailCampaignWorld();
-      const [a, b, c] = world.audience.add(3);
-      const first = await world.campaign({
-        abTest: { name: "T" },
-        contactIds: [a!.id, b!.id],
-      });
-      await expect(
-        world.campaign({
-          abTest: { id: first.abTest!.id },
-          contactIds: [a!.id, b!.id, c!.id],
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 409,
-        code: "EMAIL_AB_CONTACT_CONFLICT",
-        details: { conflicting: 2 },
-      });
-    });
-
-    it("refuses a test that does not exist or is another account's", async () => {
-      const world = emailCampaignWorld();
-      await expect(
-        world.campaign({
-          abTest: { id: "0b6b3c38-0d68-4ab4-a6a4-8a0b6c4b9e57" },
-        }),
-      ).rejects.toMatchObject({ code: "EMAIL_AB_TEST_NOT_FOUND" });
-    });
-
-    it("schedules a variation only at the time of the scheduled ones", async () => {
-      const world = emailCampaignWorld();
-      const [a, b, c] = world.audience.add(3);
-      const first = await world.campaign({
-        abTest: { name: "T" },
-        contactIds: [a!.id],
-        action: "schedule",
-        scheduledAt: IN_AN_HOUR,
-      });
-      const later = new Date(IN_AN_HOUR.getTime() + 3600_000);
-      await expect(
-        world.campaign({
-          abTest: { id: first.abTest!.id },
-          contactIds: [b!.id],
-          action: "schedule",
-          scheduledAt: later,
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 409,
-        code: "EMAIL_AB_SCHEDULE_MISMATCH",
-        details: { scheduledAt: IN_AN_HOUR.toISOString() },
-      });
-      await expect(
-        world.campaign({
-          abTest: { id: first.abTest!.id },
-          contactIds: [c!.id],
-          action: "schedule",
-          scheduledAt: IN_AN_HOUR,
-        }),
-      ).resolves.toMatchObject({ status: "SCHEDULED" });
-    });
   });
 });

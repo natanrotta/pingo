@@ -62,7 +62,7 @@ const NOTHING: AccountRound = { sent: 0, skipped: 0 };
  * the daily quota leaves: the limit of the connection less the larger of
  * Pingo's own count of the UTC day and MillionSend's (which counts test
  * sends and other apps). The recipients go in turns, one of each campaign,
- * so the variations of a test go out interleaved. Each one is marked SENDING
+ * so campaigns sent together share the day. Each one is marked SENDING
  * before it is sent with its own id as the idempotency key: a send a dead
  * process or an outage left in flight goes again with the same key and
  * MillionSend answers the first one. Scheduled campaigns are started by

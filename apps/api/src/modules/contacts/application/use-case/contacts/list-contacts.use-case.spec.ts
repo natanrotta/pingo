@@ -68,6 +68,68 @@ describe("ListContactsUseCase", () => {
     expect(page.total).toBe(2);
   });
 
+  it("filters by the e-mail campaigns a contact was or was not in", async () => {
+    const byName = new Map(
+      [...contacts.rows.values()].map((row) => [row.name, row.id]),
+    );
+    const id = (name: string) => byName.get(name) as string;
+    contacts.campaignRecipients.push(
+      {
+        accountId: "a",
+        campaignId: "c1",
+        contactId: id("Contato 1"),
+        skipped: false,
+      },
+      {
+        accountId: "a",
+        campaignId: "c2",
+        contactId: id("Contato 1"),
+        skipped: false,
+      },
+      {
+        accountId: "a",
+        campaignId: "c1",
+        contactId: id("Contato 3"),
+        skipped: false,
+      },
+      // Skipped: never took part.
+      {
+        accountId: "a",
+        campaignId: "c2",
+        contactId: id("Contato 3"),
+        skipped: true,
+      },
+      {
+        accountId: "a",
+        campaignId: "c1",
+        contactId: id("Contato 5"),
+        skipped: true,
+      },
+    );
+    const names = async (campaigns: {
+      participated?: string[];
+      notParticipated?: string[];
+    }) =>
+      (await sut.execute({ ...all, campaigns })).contacts.map((c) => c.name);
+
+    expect(await names({ participated: ["c1"] })).toEqual([
+      "Contato 3",
+      "Contato 1",
+    ]);
+    // Every one of them.
+    expect(await names({ participated: ["c1", "c2"] })).toEqual(["Contato 1"]);
+    expect(await names({ notParticipated: ["c2"] })).toEqual([
+      "Contato 5",
+      "Contato 4",
+      "Contato 3",
+      "Contato 2",
+    ]);
+    expect(
+      await names({ participated: ["c1"], notParticipated: ["c2"] }),
+    ).toEqual(["Contato 3"]);
+    expect(await names({ participated: ["unknown"] })).toEqual([]);
+  });
+
   it("refuses a cursor it did not make", async () => {
     await expect(sut.execute({ ...all, cursor: "nope" })).rejects.toMatchObject(
       {

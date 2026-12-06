@@ -27,6 +27,8 @@ interface TagsFilterMenuProps {
   onToggle: (tagId: string) => void;
   onMatchChange: (value: TagMatch) => void;
   onClear: () => void;
+  /** `false` inside a modal: the list renders in the dialog, not over it. */
+  portalled?: boolean;
 }
 
 /** The filter by tags: found by name, any number of them checked (each as its
@@ -38,6 +40,7 @@ export const TagsFilterMenu = memo(function TagsFilterMenu({
   onToggle,
   onMatchChange,
   onClear,
+  portalled = true,
 }: TagsFilterMenuProps) {
   const { t } = useTranslation("contacts");
   const [search, setSearch] = useState("");
@@ -90,7 +93,7 @@ export const TagsFilterMenu = memo(function TagsFilterMenu({
           </Icon>
         </Button>
       </PopoverTrigger>
-      <PopoverContent w="280px" p="0" overflow="hidden">
+      <PopoverContent w="280px" p="0" overflow="hidden" portalled={portalled}>
         <Box onKeyDown={moveOptionFocus}>
           <Stack gap="2" p="2" borderBottomWidth="1px" borderColor="border.subtle" ref={searchRef}>
             <Text textStyle="overline" color="text.muted" px="1" pt="1">

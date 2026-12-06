@@ -8,7 +8,9 @@ export interface SaveEmailConnectionData {
   replyTo: string | null;
   domain: string;
   providerDomainId: string;
-  dailyLimit: number;
+  /** The plan's daily quota. A new connection sends that many a day; a
+   *  replaced key keeps the user's limit, lowered to it when above. */
+  planDailyLimit: number;
 }
 
 export interface EmailSenderChanges {
@@ -18,14 +20,17 @@ export interface EmailSenderChanges {
   /** With a new `fromEmail`: its domain, checked again. */
   domain?: string;
   providerDomainId?: string;
+  /** Already checked against the plan's quota; still lowered to it. */
+  dailyLimit?: number;
 }
 
 /** What a check of the key found. */
 export interface EmailConnectionCheck {
   /** ACTIVE also ends a pause, a day without quota and a back-off. */
   status?: EmailConnectionStatus;
-  /** Only when the key was taken. */
-  dailyLimit?: number;
+  /** Only when the key was taken: the plan's daily quota. The user's limit
+   *  is lowered to it when above. */
+  planDailyLimit?: number;
   /** Whether the sender's domain can still send: `true` stamps
    *  `domain_verified_at` now, `false` clears it. */
   domainVerified?: boolean;

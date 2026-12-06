@@ -38,6 +38,20 @@ export type ContactBulkAction = (typeof CONTACT_BULK_ACTIONS)[number];
 /** The most contacts one bulk action or one import takes. */
 export const MAX_CONTACTS_PER_BATCH = 500;
 
+/** The most campaign ids each list of `ListContactsRequestDTO.campaigns`
+ *  takes. */
+export const MAX_CONTACT_CAMPAIGN_FILTERS = 20;
+
+/** Contacts by the e-mail campaigns of the account they were in. A contact
+ *  "participated" in a campaign when it is one of its recipients and was not
+ *  skipped (no e-mail, unsubscribed, deleted, canceled before the send). Every
+ *  id of `participated` must hold, and none of `notParticipated`; an id that
+ *  is not a campaign of the account matches no contact. */
+export interface ContactCampaignFilterDTO {
+  participated?: string[];
+  notParticipated?: string[];
+}
+
 export interface TagDTO {
   id: string;
   label: string;
@@ -87,6 +101,8 @@ export interface ListContactsRequestDTO {
   /** ISO 8601 instants with their offset: the browser's own day bounds. */
   createdFrom?: string;
   createdTo?: string;
+  /** Up to `MAX_CONTACT_CAMPAIGN_FILTERS` ids in each list. */
+  campaigns?: ContactCampaignFilterDTO;
   /** `nextCursor` of the previous page. */
   cursor?: string;
   limit?: number;

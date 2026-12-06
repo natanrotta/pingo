@@ -88,6 +88,78 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     ]);
   });
 
+  it("filters by the e-mail campaigns a contact was or was not in", async () => {
+    const ana = await create("Ana", "ana@x.com");
+    const bia = await create("Bia", "bia@x.com");
+    const caio = await create("Caio", "caio@x.com");
+    const template = await prisma.email_template.create({
+      data: {
+        account_id: accountId,
+        name: "T",
+        subject: "S",
+        html: "<p>x</p>",
+      },
+    });
+    const campaign = async (
+      account: string,
+      templateId: string,
+      recipients: [string, "QUEUED" | "SENT" | "SKIPPED"][],
+    ) => {
+      const row = await prisma.email_campaign.create({
+        data: { account_id: account, name: "C", template_id: templateId },
+      });
+      for (const [contactId, status] of recipients) {
+        await prisma.email_campaign_recipient.create({
+          data: {
+            account_id: account,
+            campaign_id: row.id,
+            contact_id: contactId,
+            email: "x@x.com",
+            status,
+          },
+        });
+      }
+      return row.id;
+    };
+    const first = await campaign(accountId, template.id, [
+      [ana.id, "SENT"],
+      [bia.id, "QUEUED"],
+      [caio.id, "SKIPPED"],
+    ]);
+    const second = await campaign(accountId, template.id, [[ana.id, "SENT"]]);
+    const otherTemplate = await prisma.email_template.create({
+      data: { account_id: otherId, name: "T", subject: "S", html: "<p>x</p>" },
+    });
+    const foreign = await campaign(otherId, otherTemplate.id, []);
+
+    expect(await names({ campaigns: { participated: [first] } })).toEqual([
+      "Bia",
+      "Ana",
+    ]);
+    expect(
+      await names({ campaigns: { participated: [first, second] } }),
+    ).toEqual(["Ana"]);
+    expect(await names({ campaigns: { notParticipated: [second] } })).toEqual([
+      "Caio",
+      "Bia",
+    ]);
+    expect(
+      await names({
+        campaigns: { participated: [first], notParticipated: [second] },
+      }),
+    ).toEqual(["Bia"]);
+    // Another account's campaign matches no contact of this one.
+    expect(await names({ campaigns: { participated: [foreign] } })).toEqual([]);
+    expect(
+      (
+        await contacts.list(accountId, {
+          ...all,
+          campaigns: { participated: [first] },
+        })
+      ).total,
+    ).toBe(2);
+  });
+
   it("pages by keyset without skipping or repeating", async () => {
     for (const name of ["A", "B", "C", "D", "E"])
       await create(name, `${name.toLowerCase()}@x.com`);

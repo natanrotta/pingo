@@ -57,6 +57,10 @@ export const queryKeys = {
       email: string;
       createdFrom: string | null;
       createdTo: string | null;
+      campaigns: {
+        participated: readonly string[];
+        notParticipated: readonly string[];
+      };
     }) =>
       [
         ...queryKeys.contacts.lists(),
@@ -66,7 +70,12 @@ export const queryKeys = {
         filter.email,
         filter.createdFrom ?? "",
         filter.createdTo ?? "",
+        filter.campaigns.participated.join(","),
+        filter.campaigns.notParticipated.join(","),
       ] as const,
+    /** The e-mail campaigns a contact can be filtered by (`contacts` owns
+     *  this read of the campaigns: their id, name and status only). */
+    campaignOptions: () => [...queryKeys.contacts.all, "campaign-options"] as const,
   },
   tags: {
     all: ["tags"] as const,
@@ -89,13 +98,13 @@ export const queryKeys = {
       [...queryKeys.emailMarketing.campaigns(), "list", status] as const,
     campaign: (id: string) =>
       [...queryKeys.emailMarketing.campaigns(), "detail", id] as const,
-    recipients: (id: string, filter: string | null) =>
-      [...queryKeys.emailMarketing.campaigns(), "recipients", id, filter] as const,
+    /** Every page of a campaign's recipients, whatever the filter. */
+    campaignRecipients: (id: string) =>
+      [...queryKeys.emailMarketing.campaigns(), "recipients", id] as const,
+    recipients: (id: string, filter: string | null, search = "") =>
+      [...queryKeys.emailMarketing.campaignRecipients(id), filter, search] as const,
     audience: (input: unknown) =>
       [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
-    abTests: () => [...queryKeys.emailMarketing.all, "ab-tests"] as const,
-    abTaken: (id: string, contactIds: readonly string[], campaignId: string | null) =>
-      [...queryKeys.emailMarketing.abTests(), "taken", id, contactIds, campaignId] as const,
   },
   account: {
     all: ["account"] as const,

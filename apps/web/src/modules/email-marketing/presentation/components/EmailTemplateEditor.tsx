@@ -1,26 +1,20 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import {
-  Box,
-  Button,
-  chakra,
-  Flex,
-  Grid,
-  SimpleGrid,
-  Text,
-} from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_TEMPLATE_LIMITS } from "@pingo/shared-types";
 import { FormField } from "@/shared/components/forms/FormField";
-import { TextAreaField } from "@/shared/components/forms/TextAreaField";
 import {
+  FiCode,
+  FiEye,
   FiMonitor,
   FiSend,
   FiSmartphone,
   FiTrash2,
   FiUploadCloud,
 } from "@/shared/components/icons";
+import { AppModal } from "@/shared/components/ui/AppModal";
+import { CodeView } from "@/shared/components/ui/CodeView";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
-import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { EmailTemplate } from "@/modules/email-marketing/domain/entities/EmailMarketing";
@@ -50,25 +44,22 @@ import {
   type TemplateField,
 } from "@/modules/email-marketing/presentation/utils/templateForm";
 
+type EditorView = "preview" | "html";
+
 interface EmailTemplateEditorProps {
-  /** Absent for a template not saved yet. */
-  template?: EmailTemplate;
-  /** A new template was saved: the page moves to its address. */
-  onCreated: (template: EmailTemplate) => void;
-  onDeleted: () => void;
+  /** `null` for a new template. */
+  template: EmailTemplate | null;
+  onClose: () => void;
 }
 
 /**
- * The template editor: a name, a subject and the HTML (typed, pasted or
- * uploaded), saved as they are, with a live preview beside it. "Enviar teste"
- * saves first when there is something to save, then sends the template to
- * the user's own e-mail.
+ * The template editor, in a large modal: the name and the subject on the
+ * left, the e-mail on the right as it is sent (computer or phone) or its HTML
+ * (typed, pasted or uploaded). "Enviar teste" saves first when there is
+ * something to save, then sends the template to the user's own e-mail.
+ * Rendered only while open, with a key per template, so it starts from it.
  */
-export function EmailTemplateEditor({
-  template,
-  onCreated,
-  onDeleted,
-}: EmailTemplateEditorProps) {
+export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplateEditorProps) {
   const { t } = useTranslation("emailMarketing");
   const { t: tc } = useTranslation("common");
   const { showSuccess, showError, showWarning } = useNotify();
@@ -77,12 +68,15 @@ export function EmailTemplateEditor({
   const remove = useDeleteEmailTemplate();
   const sendTest = useSendTestEmail();
 
+  // A new template, once saved, is edited as itself.
+  const [template, setTemplate] = useState<EmailTemplate | null>(initial);
   const saved = useMemo(
     () => (template ? draftOf(template) : EMPTY_TEMPLATE),
     [template],
   );
   const [draft, setDraft] = useState<TemplateDraft>(saved);
   const [errors, setErrors] = useState<TemplateErrors>({});
+  const [view, setView] = useState<EditorView>(initial ? "preview" : "html");
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -106,6 +100,7 @@ export function EmailTemplateEditor({
         ...state,
         html: check.error === "size" ? "editor.errors.htmlTooBig" : "editor.errors.htmlType",
       }));
+      setView("html");
       return;
     }
     try {
@@ -113,6 +108,7 @@ export function EmailTemplateEditor({
     } catch {
       setErrors((state) => ({ ...state, html: "editor.errors.htmlRead" }));
     }
+    setView("html");
   };
 
   /** Saves when there is something to save; the saved template, or `null`
@@ -122,6 +118,7 @@ export function EmailTemplateEditor({
     const invalid = validateTemplate(draft);
     if (Object.keys(invalid).length > 0) {
       setErrors(invalid);
+      if (invalid.html) setView("html");
       return null;
     }
     const input = templateInput(draft);
@@ -131,14 +128,16 @@ export function EmailTemplateEditor({
         : await create.mutateAsync(input);
       // The editor and the preview show what was saved: the sanitized HTML,
       // which is what will be sent.
+      setTemplate(result);
       setDraft(draftOf(result));
       if (result.html !== input.html) showWarning(t("editor.sanitized"));
-      if (!template) onCreated(result);
       return result;
     } catch (error) {
       const refusal = templateFailure(error);
-      if (refusal) setErrors((state) => ({ ...state, html: refusal }));
-      else showError(error);
+      if (refusal) {
+        setErrors((state) => ({ ...state, html: refusal }));
+        setView("html");
+      } else showError(error);
       return null;
     }
   };
@@ -161,7 +160,7 @@ export function EmailTemplateEditor({
     remove.mutate(template.id, {
       onSuccess: () => {
         showSuccess(t("editor.deleted"));
-        onDeleted();
+        onClose();
       },
       onSettled: () => setIsConfirmingDelete(false),
     });
@@ -171,40 +170,130 @@ export function EmailTemplateEditor({
     errors[field] ? t(errors[field] as string) : undefined;
 
   return (
-    <Grid templateColumns={{ base: "1fr", xl: "minmax(0, 1fr) minmax(0, 1fr)" }} gap="5">
-      <Panel>
-        <Flex direction="column" gap="4" px="5" py="5">
-          <SimpleGrid columns={{ base: 1, md: 2 }} gap="3.5">
-            <FormField
-              label={t("editor.name")}
-              value={draft.name}
-              onChange={change("name")}
-              error={message("name")}
-              maxLength={EMAIL_TEMPLATE_LIMITS.name}
-              data-cy="email-template-name"
+    <AppModal
+      isOpen
+      onClose={onClose}
+      title={template ? template.name : t("editor.newTitle")}
+      size="cover"
+      isBodyFlush
+      hideFooter
+      headerActions={
+        <>
+          {template ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              colorPalette="red"
+              onClick={() => setIsConfirmingDelete(true)}
+              disabled={isBusy}
+              data-cy="email-template-delete"
+            >
+              <FiTrash2 />
+              {t("editor.delete")}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleSendTest}
+            loading={sendTest.isPending}
+            disabled={isBusy && !sendTest.isPending}
+            data-cy="email-template-send-test"
+          >
+            <FiSend />
+            {t("editor.sendTest")}
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleSave}
+            loading={isSaving && !sendTest.isPending}
+            disabled={!isDirty || isBusy}
+            data-cy="email-template-save"
+          >
+            {tc("actions.save")}
+          </Button>
+        </>
+      }
+    >
+      <Grid
+        templateColumns={{ base: "1fr", lg: "320px minmax(0, 1fr)" }}
+        h={{ lg: "full" }}
+        minH="0"
+        data-cy="email-template-editor"
+      >
+        <Stack
+          gap="4"
+          px="5"
+          py="5"
+          borderRightWidth={{ lg: "1px" }}
+          borderBottomWidth={{ base: "1px", lg: "0" }}
+          borderColor="border.subtle"
+        >
+          <Text textStyle="overline" color="text.muted">
+            {t("editor.config")}
+          </Text>
+          <FormField
+            label={t("editor.name")}
+            value={draft.name}
+            onChange={change("name")}
+            error={message("name")}
+            maxLength={EMAIL_TEMPLATE_LIMITS.name}
+            data-cy="email-template-name"
+          />
+          <FormField
+            label={t("editor.subject")}
+            value={draft.subject}
+            onChange={change("subject")}
+            error={message("subject")}
+            maxLength={EMAIL_TEMPLATE_LIMITS.subject}
+            data-cy="email-template-subject"
+          />
+          <Text fontSize="xs" color="text.muted">
+            {t("editor.footerNote")}
+          </Text>
+        </Stack>
+
+        <Flex direction="column" minH="0" bg="bg.sunken">
+          <Flex
+            align="center"
+            justify="space-between"
+            gap="2"
+            wrap="wrap"
+            px="5"
+            py="3"
+            borderBottomWidth="1px"
+            borderColor="border.subtle"
+            bg="bg.surface"
+          >
+            <SegmentedControl<EditorView>
+              ariaLabel={t("editor.view")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "preview", label: t("editor.preview"), icon: <FiEye /> },
+                { value: "html", label: t("editor.html"), icon: <FiCode /> },
+              ]}
             />
-            <FormField
-              label={t("editor.subject")}
-              value={draft.subject}
-              onChange={change("subject")}
-              error={message("subject")}
-              maxLength={EMAIL_TEMPLATE_LIMITS.subject}
-              data-cy="email-template-subject"
-            />
-          </SimpleGrid>
-          <Box>
-            <TextAreaField
-              label={t("editor.html")}
-              value={draft.html}
-              onChange={change("html")}
-              error={message("html")}
-              helperText={t("editor.htmlHelper")}
-              textStyle="mono"
-              fontSize="xs"
-              rows={18}
-              spellCheck={false}
-              data-cy="email-template-html"
-            />
+            {view === "preview" ? (
+              <SegmentedControl<PreviewDevice>
+                ariaLabel={t("editor.previewDevice")}
+                value={device}
+                onChange={setDevice}
+                options={[
+                  { value: "desktop", label: t("editor.desktop"), icon: <FiMonitor /> },
+                  { value: "mobile", label: t("editor.mobile"), icon: <FiSmartphone /> },
+                ]}
+              />
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => fileRef.current?.click()}
+              >
+                <FiUploadCloud />
+                {t("editor.uploadShort")}
+              </Button>
+            )}
             <chakra.input
               ref={fileRef}
               type="file"
@@ -214,93 +303,46 @@ export function EmailTemplateEditor({
               aria-label={t("editor.upload")}
               data-cy="email-template-upload"
             />
-            <Button
-              mt="2"
-              size="xs"
-              variant="ghost"
-              onClick={() => fileRef.current?.click()}
-            >
-              <FiUploadCloud />
-              {t("editor.upload")}
-            </Button>
-          </Box>
-          <Flex
-            justify="space-between"
-            gap="2"
-            pt="4"
-            borderTopWidth="1px"
-            borderColor="border.subtle"
-            wrap="wrap"
-          >
-            {template ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                colorPalette="red"
-                onClick={() => setIsConfirmingDelete(true)}
-                disabled={isBusy}
-              >
-                <FiTrash2 />
-                {t("editor.delete")}
-              </Button>
-            ) : (
-              <Box />
-            )}
-            <Flex gap="2" wrap="wrap">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleSendTest}
-                loading={sendTest.isPending}
-                disabled={isBusy && !sendTest.isPending}
-                data-cy="email-template-send-test"
-              >
-                <FiSend />
-                {t("editor.sendTest")}
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleSave}
-                loading={isSaving && !sendTest.isPending}
-                disabled={!isDirty || isBusy}
-                data-cy="email-template-save"
-              >
-                {tc("actions.save")}
-              </Button>
-            </Flex>
           </Flex>
+          <Box flex="1" minH="0" overflowY="auto" px="5" py="5">
+            {view === "preview" ? (
+              <Stack gap="2">
+                <Text fontSize="sm" color="text.secondary" truncate>
+                  <chakra.span fontWeight="600" color="text.primary">
+                    {t("editor.subject")}:
+                  </chakra.span>{" "}
+                  {draft.subject || "—"}
+                </Text>
+                <EmailPreview
+                  html={draft.html}
+                  device={device}
+                  title={t("editor.previewTitle")}
+                />
+              </Stack>
+            ) : (
+              <Stack gap="2" h="full">
+                <CodeView
+                  value={draft.html}
+                  onChange={change("html")}
+                  ariaLabel={t("editor.htmlCode")}
+                  isInvalid={Boolean(errors.html)}
+                  describedBy="email-template-html-note"
+                  dataCy="email-template-html"
+                  minH="480px"
+                />
+                <Text
+                  id="email-template-html-note"
+                  fontSize="xs"
+                  color={errors.html ? "status.error.fg" : "text.muted"}
+                  role={errors.html ? "alert" : undefined}
+                >
+                  {message("html") ?? t("editor.htmlHelper")}
+                </Text>
+              </Stack>
+            )}
+          </Box>
         </Flex>
-      </Panel>
-
-      <Panel
-        title={t("editor.preview")}
-        description={t("editor.previewDescription")}
-        actions={
-          <SegmentedControl<PreviewDevice>
-            ariaLabel={t("editor.previewDevice")}
-            value={device}
-            onChange={setDevice}
-            options={[
-              { value: "desktop", label: t("editor.desktop"), icon: <FiMonitor /> },
-              { value: "mobile", label: t("editor.mobile"), icon: <FiSmartphone /> },
-            ]}
-          />
-        }
-      >
-        <Box px="5" py="5" bg="bg.sunken">
-          <Text fontSize="sm" color="text.secondary" mb="2" truncate>
-            <chakra.span fontWeight="600" color="text.primary">
-              {t("editor.subject")}:
-            </chakra.span>{" "}
-            {draft.subject || "—"}
-          </Text>
-          <EmailPreview
-            html={draft.html}
-            device={device}
-            title={t("editor.preview")}
-          />
-        </Box>
-      </Panel>
+      </Grid>
 
       <ConfirmDialog
         isOpen={isConfirmingDelete}
@@ -312,6 +354,6 @@ export function EmailTemplateEditor({
         isLoading={remove.isPending}
         isDanger
       />
-    </Grid>
+    </AppModal>
   );
 }

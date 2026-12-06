@@ -63,14 +63,29 @@ function readHistorySync(value: unknown): HistorySyncProgressDTO | null {
 /** What the server sent, when it is an event this build knows. */
 export function readLiveEvent(data: unknown): LiveEventDTO | null {
   if (typeof data !== "object" || data === null) return null;
-  const { type, deviceId, chatId, messageId, direction, historySync } =
-    data as Record<string, unknown>;
-  if (
-    !(LIVE_EVENT_TYPES as readonly unknown[]).includes(type) ||
-    !isId(deviceId)
-  ) {
-    return null;
+  const {
+    type,
+    deviceId,
+    chatId,
+    messageId,
+    direction,
+    historySync,
+    campaignId,
+  } = data as Record<string, unknown>;
+  if (!(LIVE_EVENT_TYPES as readonly unknown[]).includes(type)) return null;
+  // An e-mail campaign belongs to the account, not to a device.
+  if (type === "email_campaign.updated") {
+    return isId(campaignId)
+      ? {
+          type,
+          deviceId: null,
+          chatId: null,
+          messageId: null,
+          campaignId,
+        }
+      : null;
   }
+  if (!isId(deviceId)) return null;
   const event: LiveEventDTO = {
     type: type as LiveEventType,
     deviceId,

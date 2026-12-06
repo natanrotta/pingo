@@ -1,7 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import {
-  EMAIL_AB_LABELS,
   EMAIL_CAMPAIGN_LIMITS,
   type EmailCampaignDTO,
 } from "@pingo/shared-types";
@@ -16,10 +14,6 @@ import {
   loadTemplate,
 } from "@modules/email-marketing/application/service/campaign-lookup.service";
 import {
-  emailAbContactConflict,
-  emailAbScheduleMismatch,
-  emailAbTestFull,
-  emailAbTestNotFound,
   emailAudienceEmpty,
   emailCampaignLimitReached,
   emailScheduleInvalid,
@@ -32,8 +26,7 @@ import { scheduleRefusal } from "@modules/email-marketing/domain/value-object/em
 
 /**
  * A campaign: a draft, started now, or scheduled. Its audience is saved now
- * (contacts without an e-mail never are); a contact already in another
- * variation of the test is a 409 with how many. Leaving DRAFT copies the
+ * (contacts without an e-mail never are). Leaving DRAFT copies the
  * template and needs a connection and at least one recipient. An account
  * keeps at most `maxOpenCampaigns` open (409).
  */
@@ -64,7 +57,6 @@ export class CreateEmailCampaignUseCase {
       accountId,
       dto.templateId,
     );
-    const abTest = await this.testOf(accountId, dto);
     if (dto.action === "schedule" && dto.scheduledAt) {
       const refusal = scheduleRefusal(dto.scheduledAt, now);
       if (refusal) throw emailScheduleInvalid(refusal);
@@ -72,21 +64,17 @@ export class CreateEmailCampaignUseCase {
     if (dto.action !== "draft") {
       await assertConnected(this.connections, accountId);
     }
-    const { recipients, inOtherVariation } = await resolveAudience(
+    const { recipients } = await resolveAudience(
       this.audience,
-      this.campaigns,
       accountId,
       dto.audience,
-      abTest ? { id: abTest.id, except: [] } : null,
     );
-    if (inOtherVariation > 0) throw emailAbContactConflict(inOtherVariation);
     if (dto.action !== "draft" && recipients.length === 0) {
       throw emailAudienceEmpty();
     }
     const campaign = await this.campaigns.create(accountId, {
       name: dto.name,
       templateId: template.id,
-      abTest,
       status:
         dto.action === "start"
           ? "SENDING"
@@ -99,32 +87,5 @@ export class CreateEmailCampaignUseCase {
       recipients,
     });
     return campaign.toJSON();
-  }
-
-  /** The test the campaign joins: an existing one (404, 4 letters at most,
-   *  and the time of its scheduled variations), or a new one. */
-  private async testOf(
-    accountId: string,
-    dto: CreateEmailCampaignDTO,
-  ): Promise<{ id: string; name: string } | null> {
-    if (!dto.abTest) return null;
-    if ("name" in dto.abTest)
-      return { id: randomUUID(), name: dto.abTest.name };
-    const variations = await this.campaigns.findVariations(
-      accountId,
-      dto.abTest.id,
-    );
-    const first = variations[0]?.abTest;
-    if (!first) throw emailAbTestNotFound();
-    if (variations.length >= EMAIL_AB_LABELS.length) throw emailAbTestFull();
-    const scheduled = variations.find((v) => v.status === "SCHEDULED");
-    if (
-      dto.action === "schedule" &&
-      scheduled?.scheduledAt &&
-      scheduled.scheduledAt.getTime() !== dto.scheduledAt?.getTime()
-    ) {
-      throw emailAbScheduleMismatch(scheduled.scheduledAt);
-    }
-    return { id: first.id, name: first.name };
   }
 }

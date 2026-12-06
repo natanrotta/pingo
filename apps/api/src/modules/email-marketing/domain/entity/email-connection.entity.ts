@@ -22,7 +22,10 @@ export interface EmailConnectionProps {
   domain: string;
   providerDomainId: string;
   domainVerifiedAt: Date | null;
+  /** The sends a day Pingo makes, 1 to `planDailyLimit`. */
   dailyLimit: number;
+  /** The MillionSend plan's daily quota. */
+  planDailyLimit: number;
   status: EmailConnectionStatus;
   pausedReason: string | null;
   /** MillionSend said the day's quota is over: nothing is sent before. */
@@ -71,6 +74,10 @@ export class EmailConnection {
     return this.props.dailyLimit;
   }
 
+  get planDailyLimit(): number {
+    return this.props.planDailyLimit;
+  }
+
   get status(): EmailConnectionStatus {
     return this.props.status;
   }
@@ -116,6 +123,7 @@ export class EmailConnection {
       domain: this.props.domain,
       domainVerifiedAt: this.props.domainVerifiedAt?.toISOString() ?? null,
       dailyLimit: this.props.dailyLimit,
+      planDailyLimit: this.props.planDailyLimit,
       status: this.props.status,
       pausedReason: this.props.pausedReason,
       webhook: this.webhookStatus(webhookUrl),

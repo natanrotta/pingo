@@ -80,58 +80,16 @@ describe("ScheduleEmailCampaignUseCase", () => {
     ).rejects.toMatchObject({ code: "EMAIL_CAMPAIGN_AUDIENCE_EMPTY" });
   });
 
-  it("moves every scheduled variation of a test together", async () => {
+  it("is a 409 when it left SCHEDULED while it was moved", async () => {
     const { sut, campaign, audience, campaigns } = setup();
-    const [a, b] = audience.add(2);
+    audience.add(1);
     const first = await campaign({
-      abTest: { name: "T" },
-      contactIds: [a!.id],
       action: "schedule",
       scheduledAt: IN_AN_HOUR,
     });
-    const second = await campaign({
-      abTest: { id: first.abTest!.id },
-      contactIds: [b!.id],
-      action: "schedule",
-      scheduledAt: IN_AN_HOUR,
-    });
-    await sut.execute(ACCOUNT, first.id, LATER, NOW);
-    expect(campaigns.campaigns.get(second.id)?.scheduledAt).toEqual(LATER);
-  });
-
-  it("is a 409 when the test's variations left SCHEDULED while it was moved", async () => {
-    const { sut, campaign, audience, campaigns } = setup();
-    const [a] = audience.add(1);
-    const first = await campaign({
-      abTest: { name: "T" },
-      contactIds: [a!.id],
-      action: "schedule",
-      scheduledAt: IN_AN_HOUR,
-    });
-    campaigns.rescheduleTest = async () => 0;
+    campaigns.transition = async () => false;
     await expect(
       sut.execute(ACCOUNT, first.id, LATER, NOW),
     ).rejects.toMatchObject({ code: "EMAIL_CAMPAIGN_INVALID_STATE" });
-  });
-
-  it("schedules a draft variation only at the test's time (409)", async () => {
-    const { sut, campaign, audience } = setup();
-    const [a, b] = audience.add(2);
-    const first = await campaign({
-      abTest: { name: "T" },
-      contactIds: [a!.id],
-      action: "schedule",
-      scheduledAt: IN_AN_HOUR,
-    });
-    const draft = await campaign({
-      abTest: { id: first.abTest!.id },
-      contactIds: [b!.id],
-    });
-    await expect(
-      sut.execute(ACCOUNT, draft.id, LATER, NOW),
-    ).rejects.toMatchObject({ code: "EMAIL_AB_SCHEDULE_MISMATCH" });
-    await expect(
-      sut.execute(ACCOUNT, draft.id, IN_AN_HOUR, NOW),
-    ).resolves.toMatchObject({ status: "SCHEDULED" });
   });
 });

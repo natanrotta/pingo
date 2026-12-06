@@ -50,7 +50,6 @@ export function emailCampaignWorld() {
         audience: contactIds
           ? { kind: "contacts", contactIds }
           : { kind: "filter", tagMatch: "any" },
-        abTest: null,
         action: "draft",
         ...dto,
       } as CreateEmailCampaignDTO,

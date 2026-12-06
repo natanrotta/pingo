@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+import { env } from "@core/config";
 import type { LiveEventDTO } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { addWhatsAppChat } from "@test/chats";
@@ -595,6 +597,106 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
 
     await prisma.device.delete({ where: { id: device.deviceId } });
     await until(() => expect(tab.events).toEqual([updated]));
+  });
+
+  it("tells an e-mail campaign once per statement, coalesced, to every tab of the account", async () => {
+    const tabs = [heard(), heard()];
+    const outsider = heard();
+    replicas[0].subscribe(device.accountId, tabs[0]!);
+    replicas[1].subscribe(device.accountId, tabs[1]!);
+    replicas[1].subscribe(other.accountId, outsider);
+    await listening(2);
+    // The trigger's own notices, before any coalescing: a raw LISTEN.
+    const url = new URL(env.DATABASE_URL);
+    url.searchParams.set("application_name", `${application}-raw`);
+    const raw = new Client({ connectionString: url.toString() });
+    const heardRaw: { t?: string; e?: string; d?: string }[] = [];
+    raw.on("notification", ({ payload }) => {
+      if (payload) heardRaw.push(JSON.parse(payload));
+    });
+    await raw.connect();
+    await raw.query(`LISTEN ${LIVE_EVENTS_CHANNEL}`);
+    const probe = async () => {
+      const id = randomUUID();
+      await prisma.$executeRaw`SELECT live_event(${device.accountId}, 'device.updated', ${id}, NULL, NULL)`;
+      await until(() => expect(heardRaw.map((n) => n.d)).toContain(id));
+    };
+    try {
+      const accountId = device.accountId;
+      const template = await prisma.email_template.create({
+        data: {
+          account_id: accountId,
+          name: "T",
+          subject: "S",
+          html: "<p>x</p>",
+        },
+      });
+      const campaign = await prisma.email_campaign.create({
+        data: { account_id: accountId, name: "C", template_id: template.id },
+      });
+      const people = await Promise.all(
+        Array.from({ length: 25 }, (_, i) =>
+          prisma.contact.create({
+            data: { account_id: accountId, source: "MANUAL", name: `P${i}` },
+          }),
+        ),
+      );
+      const ofCampaign = () =>
+        heardRaw.filter(
+          (n) => n.t === "email_campaign.updated" && n.e === campaign.id,
+        ).length;
+      await probe();
+      expect(ofCampaign()).toBe(1);
+
+      // 25 recipients in one statement, then all of them again: one notice
+      // per statement, whatever rows it touched.
+      await prisma.email_campaign_recipient.createMany({
+        data: people.map((person) => ({
+          account_id: accountId,
+          campaign_id: campaign.id,
+          contact_id: person.id,
+          email: "x@x.com",
+        })),
+      });
+      await probe();
+      expect(ofCampaign()).toBe(2);
+      await prisma.email_campaign_recipient.updateMany({
+        where: { campaign_id: campaign.id },
+        data: { status: "SENT", sent_at: new Date() },
+      });
+      // A statement that changes no row tells nothing.
+      await prisma.email_campaign_recipient.updateMany({
+        where: { campaign_id: campaign.id, status: "BOUNCED" },
+        data: { error: "x" },
+      });
+      await probe();
+      expect(ofCampaign()).toBe(3);
+
+      const told = {
+        type: "email_campaign.updated",
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        campaignId: campaign.id,
+      };
+      const toldTo = (tab: Heard) =>
+        tab.events.filter((event) => event.type === "email_campaign.updated");
+      // Both replicas' tabs hear it, the last statement included (as a
+      // trailing notice of its window); a burst never comes one by one
+      // (the timing of the windows is the unit spec's).
+      await until(() => {
+        for (const tab of tabs) {
+          expect(toldTo(tab).length).toBeGreaterThanOrEqual(2);
+          expect(toldTo(tab).length).toBeLessThanOrEqual(3);
+          expect(toldTo(tab).at(-1)).toEqual(told);
+        }
+      }, 3000);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      for (const tab of tabs) expect(toldTo(tab).length).toBeLessThanOrEqual(3);
+      expect(outsider.events).toEqual([]);
+    } finally {
+      await raw.end();
+    }
   });
 
   it("asks the streams to read again once it listens: what came before it never arrives", async () => {

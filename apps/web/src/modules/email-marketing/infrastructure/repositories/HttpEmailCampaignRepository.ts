@@ -5,10 +5,6 @@ import type {
 } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
 import type {
   CreateEmailCampaignInput,
-  EmailAbSplit,
-  EmailAbTaken,
-  EmailAbTest,
-  EmailAudience,
   EmailAudiencePreview,
   EmailAudiencePreviewInput,
   EmailCampaign,
@@ -22,7 +18,6 @@ import type {
 
 const BASE = "/email-marketing";
 const CAMPAIGNS = `${BASE}/campaigns`;
-const AB_TESTS = `${BASE}/ab-tests`;
 
 export class HttpEmailCampaignRepository implements EmailCampaignRepository {
   quota(signal?: AbortSignal): Promise<EmailQuota> {
@@ -85,37 +80,6 @@ export class HttpEmailCampaignRepository implements EmailCampaignRepository {
     return httpClient.post<EmailAudiencePreviewInput, EmailAudiencePreview>(
       `${CAMPAIGNS}/audience`,
       input,
-      { signal },
-    );
-  }
-
-  abTests(signal?: AbortSignal): Promise<EmailAbTest[]> {
-    return httpClient.get<never, EmailAbTest[]>(AB_TESTS, { signal });
-  }
-
-  renameAbTest(id: string, name: string): Promise<void> {
-    return httpClient.patch<{ name: string }, void>(`${AB_TESTS}/${id}`, { name });
-  }
-
-  splitAbTest(id: string, audience: EmailAudience): Promise<EmailAbSplit> {
-    return httpClient.post<{ audience: EmailAudience }, EmailAbSplit>(
-      `${AB_TESTS}/${id}/split`,
-      { audience },
-    );
-  }
-
-  abTaken(
-    id: string,
-    contactIds: string[],
-    campaignId?: string,
-    signal?: AbortSignal,
-  ): Promise<EmailAbTaken> {
-    return httpClient.post<
-      { contactIds: string[]; campaignId?: string },
-      EmailAbTaken
-    >(
-      `${AB_TESTS}/${id}/taken`,
-      { contactIds, ...(campaignId ? { campaignId } : {}) },
       { signal },
     );
   }

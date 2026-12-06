@@ -1,4 +1,4 @@
-import type { DataTableGroup } from "@/shared/components/ui/DataTable";
+import { formatCreatedDate } from "@/shared/utils/date";
 import type { StatusTone } from "@/shared/components/ui/StatusBadge";
 import type {
   EmailCampaign,
@@ -14,6 +14,16 @@ const SENT: EmailRecipientStatus[] = ["SENT", "DELIVERED", "BOUNCED", "COMPLAINE
 export const sentCount = (campaign: Pick<EmailCampaign, "counts">): number =>
   SENT.reduce((sum, status) => sum + campaign.counts[status], 0);
 
+/** The tone of a campaign's ring: its state. */
+export const CAMPAIGN_RING_TONES: Record<EmailCampaignStatus, StatusTone> = {
+  DRAFT: "neutral",
+  SCHEDULED: "neutral",
+  SENDING: "info",
+  PAUSED: "warning",
+  COMPLETED: "success",
+  CANCELED: "neutral",
+};
+
 /** From 0 to 1: what was sent of the audience. */
 export const sentShare = (campaign: Pick<EmailCampaign, "counts">): number =>
   campaign.counts.total === 0 ? 0 : sentCount(campaign) / campaign.counts.total;
@@ -24,7 +34,7 @@ export const CAMPAIGN_TONES: Record<EmailCampaignStatus, StatusTone> = {
   SENDING: "info",
   PAUSED: "warning",
   COMPLETED: "success",
-  CANCELED: "neutral",
+  CANCELED: "error",
 };
 
 /** The line under the status: when a scheduled one starts, that a sending
@@ -52,34 +62,60 @@ export function campaignSubtitle(
   return null;
 }
 
-/** The tests, each with its variations by letter, then the campaigns of no
- *  test (key `single`). */
-export function groupByTest(
-  campaigns: EmailCampaign[],
-  noTestLabel: string,
-): DataTableGroup<EmailCampaign>[] {
-  const tests = new Map<string, DataTableGroup<EmailCampaign>>();
-  const single: EmailCampaign[] = [];
-  for (const campaign of campaigns) {
-    if (!campaign.abTest) {
-      single.push(campaign);
-      continue;
-    }
-    const group: DataTableGroup<EmailCampaign> = tests.get(campaign.abTest.id) ?? {
-      key: campaign.abTest.id,
-      label: campaign.abTest.name,
-      rows: [],
-    };
-    group.rows.push(campaign);
-    tests.set(campaign.abTest.id, group);
-  }
-  const groups = [...tests.values()].map((group) => ({
-    ...group,
-    rows: [...group.rows].sort((a, b) =>
-      (a.abTest?.label ?? "").localeCompare(b.abTest?.label ?? ""),
-    ),
-  }));
-  return single.length > 0
-    ? [...groups, { key: "single", label: noTestLabel, rows: single }]
-    : groups;
+/** When the campaign went out (or goes, when scheduled); `null` for a draft. */
+export const sentAtOf = (
+  campaign: Pick<EmailCampaign, "startedAt" | "scheduledAt">,
+): string | null => campaign.startedAt ?? campaign.scheduledAt;
+
+/** What the list of campaigns is narrowed by. */
+export interface CampaignListFilter {
+  search: string;
+  status: EmailCampaignStatus | null;
+  templateId: string | null;
+  /** The browser's day bounds, as instants; null when that end is open. */
+  sentFrom: string | null;
+  sentTo: string | null;
 }
+
+export const NO_CAMPAIGN_LIST_FILTER: CampaignListFilter = {
+  search: "",
+  status: null,
+  templateId: null,
+  sentFrom: null,
+  sentTo: null,
+};
+
+/** The campaigns that match: by name (any case), status, template and the
+ *  day they went out. A campaign that did not go out has no day. */
+export function filterCampaigns(
+  campaigns: EmailCampaign[],
+  filter: CampaignListFilter,
+): EmailCampaign[] {
+  const term = filter.search.trim().toLocaleLowerCase();
+  const hasDays = filter.sentFrom !== null || filter.sentTo !== null;
+  return campaigns.filter((campaign) => {
+    if (term && !campaign.name.toLocaleLowerCase().includes(term)) return false;
+    if (filter.status && campaign.status !== filter.status) return false;
+    if (filter.templateId && campaign.templateId !== filter.templateId) return false;
+    if (hasDays) {
+      const at = sentAtOf(campaign);
+      if (!at) return false;
+      if (filter.sentFrom && at < filter.sentFrom) return false;
+      if (filter.sentTo && at > filter.sentTo) return false;
+    }
+    return true;
+  });
+}
+
+/** "01/12": the day of a moment, in the user's language. */
+export const shortDay = (iso: string) =>
+  formatCreatedDate(iso, { day: "2-digit", month: "2-digit" });
+
+/** "02/12, 09:00": the day and time of a moment. */
+export const shortDayTime = (iso: string) =>
+  formatCreatedDate(iso, {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });

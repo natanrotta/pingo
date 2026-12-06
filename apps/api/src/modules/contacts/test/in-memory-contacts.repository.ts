@@ -28,6 +28,14 @@ type Row = Omit<ContactProps, "tags"> & { tagIds: string[] };
  */
 export class InMemoryContactsRepository implements IContactsRepository {
   readonly rows = new Map<string, Row>();
+  /** Stands for the recipients of the e-mail campaigns (another module's
+   *  table, which the list reads). */
+  readonly campaignRecipients: {
+    accountId: string;
+    campaignId: string;
+    contactId: string;
+    skipped: boolean;
+  }[] = [];
   private clock = Date.UTC(2026, 0, 1);
 
   constructor(private readonly tags: InMemoryTagsRepository) {
@@ -127,6 +135,19 @@ export class InMemoryContactsRepository implements IContactsRepository {
         (row) => !filter.createdFrom || row.createdAt >= filter.createdFrom,
       )
       .filter((row) => !filter.createdTo || row.createdAt <= filter.createdTo)
+      .filter((row) => {
+        const tookPart = (campaignId: string) =>
+          this.campaignRecipients.some(
+            (r) =>
+              r.accountId === accountId &&
+              r.campaignId === campaignId &&
+              r.contactId === row.id &&
+              !r.skipped,
+          );
+        const { participated = [], notParticipated = [] } =
+          filter.campaigns ?? {};
+        return participated.every(tookPart) && !notParticipated.some(tookPart);
+      })
       .sort(
         (a, b) =>
           b.createdAt.getTime() - a.createdAt.getTime() ||

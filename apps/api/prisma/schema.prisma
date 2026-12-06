@@ -1149,7 +1149,12 @@ model millionsend_connector_auth {
   domain                   String
   provider_domain_id       String
   domain_verified_at       DateTime?
+  /// The sends a day Pingo makes: the user's choice, 1 to `plan_daily_limit`
+  /// (the plan's on connect; lowered with the plan, never raised).
   daily_limit              Int                     @default(100)
+  /// The daily quota of the MillionSend plan, read on connect, on a key
+  /// replaced and at each "Testar conexão".
+  plan_daily_limit         Int
   status                   email_connection_status @default(ACTIVE)
   paused_reason            String?
   /// MillionSend said the day's quota is over: the sends wait until then.
@@ -1244,16 +1249,6 @@ enum email_recipient_status {
   SKIPPED
 }
 
-/// A template sent to contacts. `subject` and `html` are copied from the
-/// template when it is scheduled or started, so editing or deleting the
-/// template never changes it. The variations of an A/B/C/D
-/// test share `ab_group_id` (and `ab_group_name`, renamed together). Not
-/// modeled by Prisma (hand-written in `email_campaigns`):
-/// `email_campaign_ab_label_key`, unique (`ab_group_id`, `ab_label`) where
-/// `ab_group_id` is set; `email_campaign_scheduled_idx` on `scheduled_at`
-/// where SCHEDULED; the CHECKs `email_campaign_scheduled_chk` (SCHEDULED has
-/// `scheduled_at`), `email_campaign_copy_chk` (out of DRAFT, but CANCELED,
-/// it has its copy: `subject` and `html`) and `email_campaign_ab_chk` (group, name and label together, A–D).
 /// Who the account's campaigns never e-mail again, by address (lower case:
 /// the CHECK `email_suppression_email_lower_chk`, hand-written), whatever
 /// contact holds it: deleting and re-creating the contact keeps it. Written by
@@ -1274,6 +1269,15 @@ model email_suppression {
   @@map("email_suppression")
 }
 
+/// A template sent to contacts. `subject` and `html` are copied from the
+/// template when it is scheduled or started, so editing or deleting the
+/// template never changes it. Not modeled by Prisma (hand-written in
+/// `email_campaigns`): `email_campaign_scheduled_idx` on `scheduled_at` where
+/// SCHEDULED; the CHECKs `email_campaign_scheduled_chk` (SCHEDULED has
+/// `scheduled_at`) and `email_campaign_copy_chk` (out of DRAFT, but CANCELED,
+/// it has its copy: `subject` and `html`). A statement that writes it, or its
+/// recipients, tells the live stream once per campaign
+/// (`email_campaign.updated`, migration `email_campaigns_v2`).
 model email_campaign {
   id            String                @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id    String
@@ -1281,9 +1285,6 @@ model email_campaign {
   template_id   String
   subject       String?
   html          String?
-  ab_group_id   String?
-  ab_group_name String?
-  ab_label      String?
   status        email_campaign_status @default(DRAFT)
   paused_reason String?
   scheduled_at  DateTime?
@@ -1299,21 +1300,15 @@ model email_campaign {
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc)])
   @@index([template_id])
-  @@index([ab_group_id])
   @@map("email_campaign")
 }
 
 /// One contact of a campaign, saved with the campaign (never at send time).
-/// `ab_group_id` is the campaign's, copied: not modeled by Prisma (in
-/// `email_campaigns`), the unique `email_campaign_recipient_ab_key`
-/// (`ab_group_id`, `contact_id`) where `ab_group_id` is set is what keeps a
-/// contact in one variation of a test only.
 model email_campaign_recipient {
   id                 String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id         String
   campaign_id        String
   contact_id         String
-  ab_group_id        String?
   email              String
   status             email_recipient_status @default(QUEUED)
   /// Why it was skipped or failed: a name, never a message.

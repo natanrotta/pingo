@@ -47,9 +47,6 @@
       "without": "Sem e-mail"
     },
     "created": "Criado em",
-    "range": "{{from}} – {{to}}",
-    "since": "Desde {{day}}",
-    "until": "Até {{day}}",
     "tagsTitle": "Filtrar por etiquetas"
   },
   "bulk": {
@@ -195,5 +192,18 @@
     "preview": "Prévia",
     "previewEmpty": "Etiqueta",
     "create": "Criar"
+  },
+  "campaignFilter": {
+    "label": "Campanhas",
+    "active_one": "Campanhas: {{count}} selecionada",
+    "active_other": "Campanhas: {{count}} selecionadas",
+    "title": "Filtrar por campanhas de e-mail",
+    "side": "Participação",
+    "participated": "Participou",
+    "notParticipated": "Não participou",
+    "search": "Buscar campanha",
+    "none": "Nenhuma campanha enviada ainda",
+    "noResults": "Nenhuma campanha com este nome",
+    "max": "No máximo {{count}} campanhas de cada lado."
   }
 }

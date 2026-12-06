@@ -31,7 +31,12 @@ export const toPrefixQuery = (query: string): string | null => {
     : words.map((word) => `${word}:*`).join(" & ");
 };
 
+/** The text with LIKE's `%`, `_` and `\` taken as themselves: Prisma's
+ *  `contains` passes them on as wildcards. */
+export const likeLiteral = (text: string): string =>
+  text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
 /** A LIKE pattern that finds the search anywhere, with its `%`, `_` and `\`
  *  taken as themselves. */
 export const containsPattern = (query: string): string =>
-  `%${searchFold(query).replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  `%${likeLiteral(searchFold(query))}%`;

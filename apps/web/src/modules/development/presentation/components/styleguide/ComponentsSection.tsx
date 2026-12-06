@@ -15,7 +15,9 @@ import { EmojiPicker } from "@/shared/components/ui/EmojiPicker";
 import { AppDrawer } from "@/shared/components/ui/AppDrawer";
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
+import { CodeView } from "@/shared/components/ui/CodeView";
 import { DayRangeCalendar } from "@/shared/components/ui/DayRangeCalendar";
+import { DayRangeFilterMenu } from "@/shared/components/ui/DayRangeFilterMenu";
 import {
   DataTable,
   type DataTableColumn,
@@ -24,6 +26,9 @@ import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
 import { PageTabs } from "@/shared/components/ui/PageTabs";
+import { ProgressBar } from "@/shared/components/ui/ProgressBar";
+import { RingProgress } from "@/shared/components/ui/RingProgress";
+import { Stepper } from "@/shared/components/ui/Stepper";
 import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -186,6 +191,14 @@ function HeaderFilters() {
             { value: "on", label: "Conectados" },
             { value: "off", label: "Desconectados" },
           ]}
+        />
+        <DayRangeFilterMenu
+          label="Enviado em"
+          from={days.from}
+          to={days.to}
+          onChange={(from, to) => setDays({ from: from || null, to: to || null })}
+          onClear={() => setDays({ from: null, to: null })}
+          dataCy="styleguide-day-range"
         />
       </Flex>
       <StyleguideLabel>Período (dentro de um menu de filtro)</StyleguideLabel>
@@ -438,6 +451,56 @@ function FieldsAndValues() {
  * header, copy and secret fields, the numeric stepper, the drawer and the
  * table skeleton.
  */
+/** Progress: the ring of a campaign in each tone, the bar of a quota, the
+ *  steps of a flow in a modal. */
+function Progress() {
+  const [step, setStep] = useState(1);
+  return (
+    <Stack gap={3}>
+      <StyleguideLabel>Progresso: anel, barra e etapas</StyleguideLabel>
+      <Flex gap={4} wrap="wrap" align="center">
+        <RingProgress value={0} tone="neutral" ariaLabel="Rascunho" />
+        <RingProgress value={0.4} tone="info" ariaLabel="Enviando" />
+        <RingProgress value={0.6} tone="warning" ariaLabel="Pausada" />
+        <RingProgress value={1} tone="success" ariaLabel="Concluída" />
+        <RingProgress value={0.3} tone="error" ariaLabel="Cancelada" />
+        <Box w="120px">
+          <ProgressBar value={0.37} tone="success" ariaLabel="Cota de hoje" />
+        </Box>
+        <Box w="120px">
+          <ProgressBar value={0.6} ariaLabel="Envio" />
+        </Box>
+      </Flex>
+      <Stepper
+        steps={["Configuração", "Contatos", "Resumo"]}
+        current={step}
+        ariaLabel="Etapas"
+        onStepClick={setStep}
+      />
+      <Flex gap={2}>
+        <Button size="xs" variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))}>
+          Voltar
+        </Button>
+        <Button size="xs" variant="outline" onClick={() => setStep((s) => Math.min(2, s + 1))}>
+          Continuar
+        </Button>
+      </Flex>
+    </Stack>
+  );
+}
+
+function Code() {
+  const [html, setHtml] = useState("<table>\n  <tr>\n    <td>Oi!</td>\n  </tr>\n</table>");
+  return (
+    <Stack gap={3}>
+      <StyleguideLabel>Código com numeração de linhas</StyleguideLabel>
+      <Box maxW="560px">
+        <CodeView value={html} onChange={setHtml} ariaLabel="HTML" minH="160px" />
+      </Box>
+    </Stack>
+  );
+}
+
 export function ComponentsSection() {
   const drawer = useDisclosure();
   const [selected, setSelected] = useState<string | null>("1");
@@ -451,6 +514,8 @@ export function ComponentsSection() {
         <Switches />
         <FieldsAndValues />
         <HeaderFilters />
+        <Progress />
+        <Code />
         <Stack gap={3}>
           <StyleguideLabel>
             Painel com tabela (cabeçalho fixo) e esqueleto

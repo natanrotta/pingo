@@ -1,16 +1,9 @@
 import { randomUUID } from "node:crypto";
-import {
-  EMAIL_AB_LABELS,
-  type EmailAbLabel,
-  type EmailCampaignPauseReason,
-  type EmailCampaignStatus,
-  type EmailRecipientStatus,
+import type {
+  EmailCampaignPauseReason,
+  EmailCampaignStatus,
+  EmailRecipientStatus,
 } from "@pingo/shared-types";
-import {
-  emailAbContactConflict,
-  emailAbTestFull,
-  emailCampaignInvalidState,
-} from "@modules/email-marketing/application/service/email-errors";
 import { emptyCampaignTally } from "@modules/email-marketing/domain/value-object/email-campaign-metrics";
 import {
   EmailCampaign,
@@ -19,7 +12,6 @@ import {
 } from "@modules/email-marketing/domain/entity/email-campaign.entity";
 import { EmailRecipient } from "@modules/email-marketing/domain/entity/email-recipient.entity";
 import type {
-  AbTaken,
   CreateEmailCampaignData,
   EmailCampaignChanges,
   EmailCampaignTransition,
@@ -44,7 +36,6 @@ export interface CampaignRow {
   name: string;
   templateId: string;
   copy: EmailCampaignCopy | null;
-  abTest: { id: string; name: string; label: EmailAbLabel } | null;
   status: EmailCampaignStatus;
   pausedReason: EmailCampaignPauseReason | null;
   scheduledAt: Date | null;
@@ -59,7 +50,6 @@ export interface RecipientRow {
   accountId: string;
   campaignId: string;
   contactId: string;
-  abGroupId: string | null;
   email: string;
   status: EmailRecipientStatus;
   error: string | null;
@@ -79,8 +69,7 @@ const OPEN: EmailCampaignStatus[] = ["DRAFT", "SCHEDULED", "SENDING", "PAUSED"];
 
 /**
  * Campaigns, recipients and the sending loop's claims in memory, with the
- * database's rules: one contact per test, one letter per variation, the
- * account's lock. Recipient ids grow in order, so a page is stable.
+ * database's rules: one contact per campaign, the account's lock. Recipient ids grow in order, so a page is stable.
  */
 export class InMemoryEmailCampaignsRepository
   implements IEmailCampaignsRepository, IEmailSendsRepository
@@ -89,6 +78,8 @@ export class InMemoryEmailCampaignsRepository
   readonly recipients = new Map<string, RecipientRow>();
   /** The accounts whose lease is taken. */
   readonly locks = new Set<string>();
+  /** The live contacts' names, by id: what a recipients search matches. */
+  readonly contactNames = new Map<string, string>();
   private sequence = 0;
   private clock = Date.parse("2026-01-01T12:00:00Z");
   private served = 0;
@@ -139,18 +130,8 @@ export class InMemoryEmailCampaignsRepository
     return row && row.accountId === accountId ? row : null;
   }
 
-  /** Puts `recipients` in the campaign, as the unique indexes allow. */
+  /** Replaces the campaign's recipients with `recipients`. */
   private place(row: CampaignRow, recipients: RecipientData[]): void {
-    const others = [...this.recipients.values()].filter(
-      (r) =>
-        row.abTest !== null &&
-        r.abGroupId === row.abTest.id &&
-        r.campaignId !== row.id,
-    );
-    const conflicting = recipients.filter((recipient) =>
-      others.some((other) => other.contactId === recipient.contactId),
-    ).length;
-    if (conflicting > 0) throw emailAbContactConflict(conflicting);
     for (const [id, recipient] of this.recipients) {
       if (recipient.campaignId === row.id) this.recipients.delete(id);
     }
@@ -161,7 +142,6 @@ export class InMemoryEmailCampaignsRepository
         accountId: row.accountId,
         campaignId: row.id,
         contactId: recipient.contactId,
-        abGroupId: row.abTest?.id ?? null,
         email: recipient.email,
         status: "QUEUED",
         error: null,
@@ -198,33 +178,10 @@ export class InMemoryEmailCampaignsRepository
     return row ? this.toEntity(row) : null;
   }
 
-  async findVariations(
-    accountId: string,
-    abTestId: string,
-  ): Promise<EmailCampaign[]> {
-    return [...this.campaigns.values()]
-      .filter(
-        (row) => row.accountId === accountId && row.abTest?.id === abTestId,
-      )
-      .sort((a, b) =>
-        (a.abTest?.label ?? "").localeCompare(b.abTest?.label ?? ""),
-      )
-      .map((row) => this.toEntity(row));
-  }
-
   async create(
     accountId: string,
     data: CreateEmailCampaignData,
   ): Promise<EmailCampaign> {
-    let abTest: CampaignRow["abTest"] = null;
-    if (data.abTest) {
-      const taken = [...this.campaigns.values()]
-        .filter((row) => row.abTest?.id === data.abTest?.id)
-        .map((row) => row.abTest?.label);
-      const label = EMAIL_AB_LABELS.find((l) => !taken.includes(l));
-      if (!label) throw emailAbTestFull();
-      abTest = { ...data.abTest, label };
-    }
     const now = this.tick();
     const row: CampaignRow = {
       id: randomUUID(),
@@ -232,7 +189,6 @@ export class InMemoryEmailCampaignsRepository
       name: data.name,
       templateId: data.templateId,
       copy: data.copy,
-      abTest,
       status: data.status,
       pausedReason: null,
       scheduledAt: data.scheduledAt,
@@ -279,74 +235,6 @@ export class InMemoryEmailCampaignsRepository
     return true;
   }
 
-  async rescheduleTest(
-    accountId: string,
-    abTestId: string,
-    scheduledAt: Date,
-  ): Promise<number> {
-    let count = 0;
-    for (const row of this.campaigns.values()) {
-      if (
-        row.accountId === accountId &&
-        row.abTest?.id === abTestId &&
-        row.status === "SCHEDULED"
-      ) {
-        row.scheduledAt = scheduledAt;
-        count++;
-      }
-    }
-    return count;
-  }
-
-  async replaceTestAudiences(
-    accountId: string,
-    audiences: Map<string, RecipientData[]>,
-  ): Promise<void> {
-    const rows = [...audiences.keys()].map((id) => this.of(accountId, id));
-    for (const row of rows) {
-      if (!row || row.status !== "DRAFT") {
-        throw emailCampaignInvalidState(row?.status ?? "CANCELED");
-      }
-    }
-    // Emptied first, so contacts can move between the drafts.
-    for (const row of rows) if (row) this.place(row, []);
-    for (const row of rows)
-      if (row) this.place(row, audiences.get(row.id) ?? []);
-  }
-
-  async renameTest(
-    accountId: string,
-    abTestId: string,
-    name: string,
-  ): Promise<number> {
-    let count = 0;
-    for (const row of this.campaigns.values()) {
-      if (row.accountId === accountId && row.abTest?.id === abTestId) {
-        row.abTest = { ...row.abTest, name };
-        count++;
-      }
-    }
-    return count;
-  }
-
-  async findTaken(
-    accountId: string,
-    abTestId: string,
-    contactIds: string[],
-    except: string[],
-  ): Promise<AbTaken[]> {
-    return [...this.recipients.values()].flatMap((r) => {
-      const label = this.campaigns.get(r.campaignId)?.abTest?.label;
-      return r.accountId === accountId &&
-        r.abGroupId === abTestId &&
-        !except.includes(r.campaignId) &&
-        contactIds.includes(r.contactId) &&
-        label
-        ? [{ contactId: r.contactId, label }]
-        : [];
-    });
-  }
-
   async listRecipients(
     accountId: string,
     campaignId: string,
@@ -360,6 +248,7 @@ export class InMemoryEmailCampaignsRepository
           (!query.status || r.status === query.status) &&
           (query.engaged !== "opened" || r.openedAt !== null) &&
           (query.engaged !== "clicked" || r.clickedAt !== null) &&
+          (!query.search || this.matches(r, query.search)) &&
           (!query.after || r.id > query.after),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -368,6 +257,15 @@ export class InMemoryEmailCampaignsRepository
       recipients: page.map((r) => new EmailRecipient(r)),
       next: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
     };
+  }
+
+  private matches(recipient: RecipientRow, search: string): boolean {
+    const term = search.toLowerCase();
+    const name = this.contactNames.get(recipient.contactId) ?? "";
+    return (
+      recipient.email.toLowerCase().includes(term) ||
+      name.toLowerCase().includes(term)
+    );
   }
 
   async pauseAll(
@@ -407,7 +305,6 @@ export class InMemoryEmailCampaignsRepository
     row.updatedAt = this.tick();
     for (const r of this.recipients.values()) {
       if (r.campaignId !== id || !LEFT.includes(r.status)) continue;
-      if (r.status === "QUEUED") r.abGroupId = null;
       r.status = "SKIPPED";
       r.error = "canceled";
       r.updatedAt = new Date();
