@@ -155,7 +155,7 @@ export class ApplyWebhookUseCase {
         return "done";
 
       case "account":
-        await this.accounts.requestHealthChecksInternal(item.wabaId);
+        // Nothing checks by itself: a person checks on the device's page.
         return "done";
 
       case "template":

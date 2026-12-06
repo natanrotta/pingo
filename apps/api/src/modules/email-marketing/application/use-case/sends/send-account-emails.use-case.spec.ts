@@ -11,11 +11,12 @@ import {
 import type { IEmailUnsubscribeLinks } from "@modules/email-marketing/domain/provider/email-unsubscribe-links.interface";
 import { mockLoggerProvider } from "@test/mocks/providers.mock";
 import {
-  ACCOUNTS_PER_ROUND,
+  NEXT_TURN_MS,
   OUTAGE_BACKOFF_MS,
-  RunEmailSendsUseCase,
-  SENDS_PER_ROUND,
-} from "./run-email-sends.use-case";
+  SENDS_PER_TURN,
+  SHORT_WAIT_MS,
+  SendAccountEmailsUseCase,
+} from "./send-account-emails.use-case";
 
 const HOUR_MS = 3600_000;
 const MINUTE_MS = 60_000;
@@ -29,7 +30,7 @@ const links: IEmailUnsubscribeLinks = {
 const setup = () => {
   const world = emailCampaignWorld();
   const logger = mockLoggerProvider();
-  const sut = new RunEmailSendsUseCase(
+  const sut = new SendAccountEmailsUseCase(
     world.campaigns,
     world.connections,
     world.provider,
@@ -37,10 +38,21 @@ const setup = () => {
     links,
     logger,
   );
-  /** A round at `now` (the clock of the whole round). */
-  const at = (now: Date) => {
+  const skippedCount = () =>
+    [...world.campaigns.recipients.values()].filter(
+      (r) => r.status === "SKIPPED",
+    ).length;
+  /** The account's turn at `now`: what it sent, skipped, and when it comes back. */
+  const at = async (now: Date, accountId = ACCOUNT) => {
     vi.setSystemTime(now);
-    return sut.execute();
+    const sentBefore = world.provider.sent.length;
+    const skippedBefore = skippedCount();
+    const next = await sut.execute(accountId, now);
+    return {
+      sent: world.provider.sent.length - sentBefore,
+      skipped: skippedCount() - skippedBefore,
+      next,
+    };
   };
   const recipientsOf = (campaignId: string) =>
     [...world.campaigns.recipients.values()].filter(
@@ -51,7 +63,7 @@ const setup = () => {
   return { ...world, sut, at, logger, recipientsOf, statusOf };
 };
 
-describe("RunEmailSendsUseCase", () => {
+describe("SendAccountEmailsUseCase", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
@@ -66,7 +78,11 @@ describe("RunEmailSendsUseCase", () => {
     audience.add(1, { name: "Ana Souza", email: "ana@x.com" });
     const sending = await campaign({ action: "start", name: "Black Friday" });
 
-    expect(await at(NOW)).toEqual({ accounts: 1, sent: 1, skipped: 0 });
+    expect(await at(NOW)).toEqual({
+      sent: 1,
+      skipped: 0,
+      next: new Date(NOW.getTime() + NEXT_TURN_MS),
+    });
 
     const [recipient] = recipientsOf(sending.id);
     const [{ apiKey, email }] = provider.sent as [(typeof provider.sent)[0]];
@@ -90,7 +106,9 @@ describe("RunEmailSendsUseCase", () => {
       sentAt: NOW,
       providerEmailId: "em_1",
     });
-    // Nothing left: the campaign is done.
+    // Nothing left: the next turn completes the campaign, and asks for none.
+    expect(statusOf(sending.id)).toBe("SENDING");
+    expect((await at(NOW)).next).toBeNull();
     expect(statusOf(sending.id)).toBe("COMPLETED");
   });
 
@@ -114,7 +132,7 @@ describe("RunEmailSendsUseCase", () => {
     for (let hour = 0; hour < 24 * 4 && !completedOn; hour++) {
       const now = new Date(start.getTime() + hour * HOUR_MS);
       const { sent } = await at(now);
-      expect(sent).toBeLessThanOrEqual(SENDS_PER_ROUND);
+      expect(sent).toBeLessThanOrEqual(SENDS_PER_TURN);
       const day = now.toISOString().slice(0, 10);
       perDay.set(day, (perDay.get(day) ?? 0) + sent);
       if (statusOf(sending.id) === "COMPLETED") completedOn = day;
@@ -192,6 +210,7 @@ describe("RunEmailSendsUseCase", () => {
         error: "unsubscribed",
       });
       expect(provider.sent.map((s) => s.email.to)).toEqual([ok!.email]);
+      await at(NOW);
       expect(campaigns.campaigns.get(sending.id)?.status).toBe("COMPLETED");
     });
   });
@@ -206,7 +225,10 @@ describe("RunEmailSendsUseCase", () => {
         emailProviderRejected("daily_quota_exceeded", 429),
       );
 
-      expect((await at(NOW)).sent).toBe(0);
+      expect(await at(NOW)).toMatchObject({
+        sent: 0,
+        next: new Date("2026-03-11T00:00:00Z"),
+      });
       expect(recipientsOf(sending.id).map((r) => r.status)).toEqual([
         "QUEUED",
         "QUEUED",
@@ -223,12 +245,15 @@ describe("RunEmailSendsUseCase", () => {
       expect((await at(new Date("2026-03-11T00:01:00Z"))).sent).toBe(3);
     });
 
-    it("rate limit: back in the queue, the round stops", async () => {
+    it("rate limit: back in the queue, the turn stops and comes back in a minute", async () => {
       const { at, campaign, audience, provider, recipientsOf } = setup();
       audience.add(3);
       const sending = await campaign({ action: "start" });
       provider.failNext.push(emailProviderRejected("rate_limit_exceeded", 429));
-      expect((await at(NOW)).sent).toBe(0);
+      expect(await at(NOW)).toMatchObject({
+        sent: 0,
+        next: new Date(NOW.getTime() + SHORT_WAIT_MS),
+      });
       expect(recipientsOf(sending.id)[0]).toMatchObject({
         status: "QUEUED",
         attempts: 0,
@@ -242,7 +267,7 @@ describe("RunEmailSendsUseCase", () => {
       audience.add(2);
       const sending = await campaign({ action: "start" });
       provider.failNext.push(emailKeyInvalid());
-      await at(NOW);
+      expect((await at(NOW)).next).toBeNull();
       expect(connections.rows.get(ACCOUNT)?.status).toBe("INVALID");
       expect(statusOf(sending.id)).toBe("PAUSED");
       expect((await connections.find(ACCOUNT))?.toDTO(null).status).toBe(
@@ -265,7 +290,7 @@ describe("RunEmailSendsUseCase", () => {
         status: "PAUSED",
         pausedReason: "connection_paused",
       });
-      // A paused connection pauses what is resumed, at the next round.
+      // A paused connection pauses what is resumed, at its next turn.
       campaigns.campaigns.get(sending.id)!.status = "SENDING";
       await at(NOW);
       expect(campaigns.campaigns.get(sending.id)?.status).toBe("PAUSED");
@@ -305,7 +330,10 @@ describe("RunEmailSendsUseCase", () => {
       const [first] = recipientsOf(sending.id);
       provider.failNext.push(emailProviderUnavailable());
 
-      expect((await at(NOW)).sent).toBe(0);
+      expect(await at(NOW)).toMatchObject({
+        sent: 0,
+        next: new Date(NOW.getTime() + OUTAGE_BACKOFF_MS),
+      });
       expect(first).toMatchObject({ status: "SENDING", attempts: 0 });
       expect(connections.rows.get(ACCOUNT)?.sendRetryAt).toEqual(
         new Date(NOW.getTime() + OUTAGE_BACKOFF_MS),
@@ -313,7 +341,8 @@ describe("RunEmailSendsUseCase", () => {
       // Backing off: not even asked.
       const calls = provider.checkedKeys.length;
       expect(await at(new Date(NOW.getTime() + MINUTE_MS))).toMatchObject({
-        accounts: 0,
+        sent: 0,
+        next: new Date(NOW.getTime() + OUTAGE_BACKOFF_MS),
       });
       expect(provider.checkedKeys).toHaveLength(calls);
 
@@ -354,7 +383,7 @@ describe("RunEmailSendsUseCase", () => {
       const { at, campaign, audience, provider, connections } = setup();
       audience.add(2);
       await campaign({ action: "start" });
-      // The round starts before midnight; the 429 comes after it.
+      // The turn starts before midnight; the 429 comes after it.
       const send = provider.send.bind(provider);
       provider.send = async () => {
         vi.setSystemTime(new Date("2026-03-11T00:00:05Z"));
@@ -367,7 +396,7 @@ describe("RunEmailSendsUseCase", () => {
       );
     });
 
-    it("stamps sent_at with the clock of the send, not of the round", async () => {
+    it("stamps sent_at with the clock of the send, not of the turn", async () => {
       const { at, campaign, audience, provider, recipientsOf } = setup();
       audience.add(1);
       const sending = await campaign({ action: "start" });
@@ -382,7 +411,7 @@ describe("RunEmailSendsUseCase", () => {
       );
     });
 
-    it("a failing usage check sends nothing this round", async () => {
+    it("a failing usage check sends nothing this turn", async () => {
       const { at, campaign, audience, provider } = setup();
       audience.add(1);
       await campaign({ action: "start" });
@@ -393,6 +422,16 @@ describe("RunEmailSendsUseCase", () => {
         1,
       );
     });
+  });
+
+  it("a usage that is refused (not an outage) waits a little, not a turn", async () => {
+    const { at, campaign, audience, provider } = setup();
+    audience.add(1);
+    await campaign({ action: "start" });
+    provider.failWith = emailProviderRejected("validation_error", 422);
+    const { sent, next } = await at(NOW);
+    expect(sent).toBe(0);
+    expect(next).toEqual(new Date(NOW.getTime() + SHORT_WAIT_MS));
   });
 
   describe("the connection at send time", () => {
@@ -426,7 +465,7 @@ describe("RunEmailSendsUseCase", () => {
     world.audience.add(1);
     const sending = await world.campaign({ action: "start" });
     const logger = mockLoggerProvider();
-    const sut = new RunEmailSendsUseCase(
+    const sut = new SendAccountEmailsUseCase(
       world.campaigns,
       world.connections,
       world.provider,
@@ -435,7 +474,7 @@ describe("RunEmailSendsUseCase", () => {
       logger,
     );
 
-    await sut.execute();
+    expect(await sut.execute(ACCOUNT, NOW)).toBeNull();
 
     expect(world.campaigns.campaigns.get(sending.id)).toMatchObject({
       status: "PAUSED",
@@ -450,64 +489,11 @@ describe("RunEmailSendsUseCase", () => {
     audience.add(1);
     await campaign({ action: "start" });
     campaigns.locks.add(ACCOUNT);
-    expect((await at(NOW)).sent).toBe(0);
-    expect(provider.sent).toHaveLength(0);
-  });
-
-  it("serves an account that can send though 20 others are out of quota", async () => {
-    const { at, campaign, audience, connections, campaigns, provider } =
-      setup();
-    for (let i = 0; i < ACCOUNTS_PER_ROUND; i++) {
-      const accountId = `spent-${i}`;
-      connections.seed({ accountId, quotaResetsAt: new Date("2026-03-11") });
-      const [contact] = audience.add(1, { accountId });
-      await campaigns.create(accountId, {
-        name: "C",
-        templateId: "t",
-        status: "SENDING",
-        copy: {
-          subject: "s",
-          html: "<p>x</p>",
-        },
-        scheduledAt: null,
-        startedAt: NOW,
-        recipients: [{ contactId: contact!.id, email: contact!.email! }],
-      });
-    }
-    audience.add(1);
-    await campaign({ action: "start" });
-    expect(await at(NOW)).toMatchObject({ accounts: 1, sent: 1 });
-    expect(provider.sent[0]?.email.to).toBe("p21@x.com");
-  });
-
-  it("takes the account served longest ago first", async () => {
-    const { at, campaign, audience, connections, campaigns } = setup();
-    connections.seed({ accountId: "account-2" });
-    const [other] = audience.add(1, { accountId: "account-2" });
-    await campaigns.create("account-2", {
-      name: "C",
-      templateId: "t",
-      status: "SENDING",
-      copy: {
-        subject: "s",
-        html: "<p>x</p>",
-      },
-      scheduledAt: null,
-      startedAt: NOW,
-      recipients: [{ contactId: other!.id, email: other!.email! }],
+    expect(await at(NOW)).toMatchObject({
+      sent: 0,
+      next: new Date(NOW.getTime() + SHORT_WAIT_MS),
     });
-    audience.add(1);
-    await campaign({ action: "start" });
-    connections.rows.get(ACCOUNT)!.lastServedAt = new Date(5);
-    connections.rows.get("account-2")!.lastServedAt = new Date(1);
-    const order: string[] = [];
-    const lease = campaigns.withAccountLeaseInternal.bind(campaigns);
-    campaigns.withAccountLeaseInternal = (accountId, ms, run) => {
-      order.push(accountId);
-      return lease(accountId, ms, run);
-    };
-    await at(NOW);
-    expect(order).toEqual(["account-2", ACCOUNT]);
+    expect(provider.sent).toHaveLength(0);
   });
 
   it("does not ask MillionSend's usage once Pingo's own count spends the day", async () => {
@@ -518,13 +504,14 @@ describe("RunEmailSendsUseCase", () => {
     connections.rows.get(ACCOUNT)!.dailyLimit = 1;
     await at(NOW);
     const asked = provider.checkedKeys.length;
-    // Listed anyway (it raced another process): Pingo's count says no.
-    campaigns.accountsReadyInternal = async () => [ACCOUNT];
-    expect((await at(NOW)).sent).toBe(0);
+    expect(await at(NOW)).toMatchObject({
+      sent: 0,
+      next: new Date("2026-03-11T00:00:00Z"),
+    });
     expect(provider.checkedKeys).toHaveLength(asked);
   });
 
-  it("stops a campaign paused in the middle of a round", async () => {
+  it("stops a campaign paused in the middle of a turn", async () => {
     const { at, campaign, audience, campaigns, provider } = setup();
     audience.add(3);
     const sending = await campaign({ action: "start" });
@@ -550,5 +537,32 @@ describe("RunEmailSendsUseCase", () => {
     ]);
     expect(logged).not.toContain("secret@x.com");
     expect(logged).not.toContain("ms_stored_key");
+  });
+
+  it("asks for no turn when the account has nothing to send", async () => {
+    const { at } = setup();
+    expect(await at(NOW)).toEqual({ sent: 0, skipped: 0, next: null });
+  });
+
+  it("sends only the account's own campaigns", async () => {
+    const { at, campaign, audience, connections, provider } = setup();
+    audience.add(1);
+    await campaign({ action: "start" });
+    connections.seed({ accountId: "account-2" });
+    expect(await at(NOW, "account-2")).toMatchObject({ sent: 0, next: null });
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("pauses as disconnected, and asks for no turn, an account whose connection is gone", async () => {
+    const { at, campaign, audience, connections, campaigns } = setup();
+    audience.add(1);
+    const sending = await campaign({ action: "start" });
+    // The lease lives on the connection row: none to take.
+    await connections.delete(ACCOUNT);
+    expect(await at(NOW)).toMatchObject({ sent: 0, next: null });
+    expect(campaigns.campaigns.get(sending.id)).toMatchObject({
+      status: "PAUSED",
+      pausedReason: "disconnected",
+    });
   });
 });

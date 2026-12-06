@@ -97,8 +97,8 @@ export interface SendNowSteps<Sent> {
  * is FAILED, also when the request may have arrived, and a person sends it
  * again (`resend`). A later status of Meta's still moves the message forward.
  *
- * A request that dies between the two writes leaves the message PENDING: the
- * next boot fails it as `interrupted`.
+ * A request that dies between the two writes leaves the message PENDING until
+ * Meta's own status (sent, delivered, failed) arrives by its webhook.
  */
 export async function sendNow<Sent>(
   saved: { id: string; chatId: string },

@@ -226,7 +226,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialSendsRepository", () => {
     expect(next.to).toEqual({ phone: "5511", bsuid: "BR.1" });
   });
 
-  it("a file sent from an upload has its copy from the start; any other waits for the media loop", async () => {
+  it("a file sent from an upload has its copy from the start; any other waits for the media job", async () => {
     const image = {
       outgoing: {
         type: "image" as const,

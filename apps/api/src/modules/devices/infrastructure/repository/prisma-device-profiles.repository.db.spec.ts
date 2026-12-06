@@ -15,13 +15,6 @@ describe.skipIf(noTestDatabase)(
     let device: SeededDevice;
     let official: SeededOfficialDevice;
 
-    const minutesAgo = (minutes: number) =>
-      new Date(Date.now() - minutes * 60_000);
-    /** Only ours: other specs keep devices in the same database. */
-    const claim = async (overdueBefore = minutesAgo(5)) =>
-      (await sut.claimPendingInternal(overdueBefore, new Date(), 1000))
-        .map(({ deviceId }) => deviceId)
-        .filter((id) => [device.deviceId, official.deviceId].includes(id));
     const row = (id: string) =>
       prisma.device.findUniqueOrThrow({ where: { id } });
 
@@ -59,38 +52,6 @@ describe.skipIf(noTestDatabase)(
       expect(
         await sut.findAvatarKey(official.accountId, device.deviceId),
       ).toBeNull();
-    });
-
-    it("an asked refresh is taken at once, by one process, until its lease ends", async () => {
-      expect(await claim()).toEqual([]);
-      await sut.request(device.accountId, device.deviceId, new Date());
-      expect(await claim()).toEqual([device.deviceId]);
-      // Taken: another process skips it while the lease lasts.
-      expect(await claim()).toEqual([]);
-      // The process that took it died: once the lease ends, it is taken again.
-      expect(await claim(new Date(Date.now() + 1000))).toEqual([
-        device.deviceId,
-      ]);
-    });
-
-    it("refreshes by itself a device that connected after its last refresh", async () => {
-      await prisma.device_whatsapp.update({
-        where: { device_id: device.deviceId },
-        data: { status: "CONNECTED", last_connected_at: new Date() },
-      });
-      expect(await claim()).toEqual([device.deviceId]);
-      await sut.saveInternal(device.deviceId, null, new Date());
-      expect(await claim(new Date(Date.now() + 1000))).toEqual([]);
-
-      // An official number whose status changed since.
-      await prisma.device_whatsapp_official.update({
-        where: { device_id: official.deviceId },
-        data: {
-          status: "ACTIVE",
-          status_changed_at: new Date(Date.now() + 5000),
-        },
-      });
-      expect(await claim()).toEqual([official.deviceId]);
     });
 
     it("saves the profile and the handle of each type, and ends the refresh", async () => {
@@ -199,17 +160,13 @@ describe.skipIf(noTestDatabase)(
         data: { profile_name: "Loja" },
       });
       await sut.request(device.accountId, device.deviceId, new Date());
-      expect(await claim()).toEqual([device.deviceId]);
       const failedAt = new Date();
       await sut.endInternal(device.deviceId, failedAt);
       expect(await row(device.deviceId)).toMatchObject({
         profile_name: "Loja",
         profile_requested_at: null,
-        profile_claimed_at: null,
         profile_checked_at: failedAt,
       });
-      // Not due again until asked, or until the next connection.
-      expect(await claim(new Date(Date.now() + 1000))).toEqual([]);
       await expect(sut.endInternal("gone", failedAt)).resolves.toBeUndefined();
     });
   },

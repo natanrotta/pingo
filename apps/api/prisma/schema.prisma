@@ -96,7 +96,7 @@ enum message_content_type {
 /// Where the file of a message is (`message.media_status`). PENDING: the API
 /// still copies it to the storage. STORED: `message.media_key` has it.
 /// UNAVAILABLE: the channel no longer has it, or the message was deleted.
-/// FAILED: it was tried and gave up. NOT_STORED: too large, or a story
+/// FAILED: the copy failed, and is not tried again. NOT_STORED: too large, or a story
 /// mention of Instagram, which Meta asks not to keep; it is read live.
 enum media_status {
   PENDING
@@ -319,8 +319,8 @@ model device {
   /// How many messages of each chat the agent gets, new and old together.
   waiting_messages_per_chat Int    @default(15)
 
-  /// The device's own profile, as its provider shows it (the device-profile
-  /// loop). `name` above is the label the user chose and is never replaced.
+  /// The device's own profile, as its provider shows it (the `device-profile`
+  /// job, when a user asks). `name` above is the label the user chose and is never replaced.
   /// The photo, copied to the storage. Null: none, or not fetched yet.
   avatar_key           String?
   /// When the user uploaded the photo in `avatar_key` (`POST /devices/:id/avatar`).
@@ -330,10 +330,7 @@ model device {
   profile_about        String?
   /// A refresh was asked for and has not ended yet.
   profile_requested_at DateTime?
-  /// When a process took the refresh: the lease, so only one does it.
-  profile_claimed_at   DateTime?
-  /// When the last refresh ended, with or without a profile. A device that
-  /// connected after it is refreshed again by itself.
+  /// When the last refresh ended, with or without a profile.
   profile_checked_at   DateTime?
 
   created_at DateTime @default(now())
@@ -348,7 +345,6 @@ model device {
   event_stream       device_event_stream?
   events             device_event[]
   webhook_deliveries webhook_delivery[]
-  alerts             alert[]
 
   // Device names are unique per account, not globally (multi-tenancy).
   @@unique([account_id, name])
@@ -494,7 +490,7 @@ model chat {
   contact_id String?
 
   /// The photo of a group, in the storage, and when the channel was last
-  /// asked for it (a person's is the contact's). The media loop writes them, and
+  /// asked for it (a person's is the contact's). The `media-store` job writes them, and
   /// deletes the file of a key it replaces or drops.
   avatar_key        String?
   avatar_checked_at DateTime?
@@ -602,7 +598,7 @@ model chat {
 /// Not modeled by Prisma: `message_outbound_chk`, `message_error_chk`,
 /// `message_template_chk` and the partial indexes `message_open_idx` (the sends
 /// that still wait, by chat), `message_media_pending_idx` and
-/// `message_media_gone_idx` (the media loop), `message_media_key_idx`,
+/// `message_media_gone_idx` (the media job and the daily `deletedFiles`), `message_media_key_idx`,
 /// `message_reaction_idx` and `message_post_idx`.
 model message {
   id         String @id @default(dbgenerated("(gen_random_uuid())::text"))
@@ -661,12 +657,13 @@ model message {
   is_first_contact Boolean   @default(false)
 
   /// The file of a message with media (`has_media`). Whoever inserts the row
-  /// says PENDING (NOT_STORED for a story mention), and the API's media loop
-  /// copies the file from the channel to the storage: `media_next_at` is when
-  /// it may be tried (again), `media_attempts` how many times it was, and after
-  /// five it is FAILED. A send of an upload is STORED from the start, with its
-  /// own copy. `media_key` is set while the file is in the storage: the loop
-  /// deletes the file of a deleted message and clears it.
+  /// says PENDING (NOT_STORED for a story mention), and the device's
+  /// `media-store` job copies the file from the channel to the storage once (a
+  /// failure is FAILED): `media_next_at` is the end of the lease of the job
+  /// that claimed it, `media_attempts` how many times it was claimed. A send of
+  /// an upload is STORED from the start, with its own copy. `media_key` is set
+  /// while the file is in the storage: the daily task `deletedFiles` deletes the
+  /// file of a deleted message and clears it.
   media_status   media_status?
   media_key      String?
   media_attempts Int           @default(0)
@@ -757,37 +754,6 @@ model webhook_delivery {
 }
 
 // ============================================================
-// ALERTS (the problems e-mailed to the operator)
-// ============================================================
-
-/// An open problem. The row goes away when it ends, after the operator is told
-/// about the end, if they were told about the problem.
-model alert {
-  /// What can have only one problem at a time, such as `connection:<device id>`.
-  key         String    @id
-  /// Null for a problem of the whole service.
-  device_id   String?
-  kind        String
-  opened_at   DateTime  @default(now())
-  /// Not told before this, because most drops pass by themselves.
-  notify_at   DateTime
-  /// The last kind the operator was told about; null before the first e-mail.
-  told_kind   String?
-  /// It ended, and the operator is still to be told.
-  resolved_at DateTime?
-  /// When the operator was last told that it is still open.
-  told_at     DateTime?
-  /// When the e-mail may be tried (again). A claim moves it ahead, so a crash in
-  /// the middle of a send only delays the e-mail.
-  attempt_at  DateTime  @default(now())
-
-  device device? @relation(fields: [device_id], references: [id], onDelete: Cascade)
-
-  @@index([device_id])
-  @@map("alert")
-}
-
-// ============================================================
 // WHATSAPP OFFICIAL (Meta Cloud API)
 // ============================================================
 
@@ -847,7 +813,6 @@ model device_whatsapp_official {
 
   @@unique([device_id, type, account_id])
   @@index([official_account_id])
-  @@index([health_checked_at])
   @@map("device_whatsapp_official")
 }
 
@@ -913,7 +878,6 @@ model device_instagram {
   device device @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
 
   @@unique([device_id, type, account_id])
-  @@index([health_checked_at])
   @@map("device_instagram")
 }
 
@@ -996,7 +960,7 @@ model phone {
 /// by Prisma: the partial unique index `contact_email_key` (one live contact per
 /// e-mail and account), the trigram index `contact_search_idx`, and
 /// `contact_avatar_due_idx` (live contacts by `avatar_checked_at`, for the
-/// photo loop). A contact
+/// `media-store` job's photos). A contact
 /// that only wrote on Instagram has neither e-mail nor phone, so the database
 /// does not ask for one; the dashboard and the import do.
 model contact {
@@ -1161,10 +1125,7 @@ model millionsend_connector_auth {
   quota_resets_at          DateTime?
   /// MillionSend did not answer (5xx, a timeout): no send before then.
   send_retry_at            DateTime?
-  /// When the `email-sends` loop last took the account: the one waiting
-  /// longest goes first.
-  last_served_at           DateTime?
-  /// The loop's lease on the account's sends: one process at a time, until
+  /// The `email-send` job's lease on the account's sends: one process at a time, until
   /// `send_lease_until` (a dead process's lease simply runs out).
   send_lease_id            String?
   send_lease_until         DateTime?
@@ -1235,7 +1196,7 @@ enum email_campaign_status {
   CANCELED
 }
 
-/// `SENDING`: claimed by the `email-sends` loop, the send in flight; one a
+/// `SENDING`: claimed by the `email-send` job, the send in flight; one a
 /// dead process left is sent again with the same idempotency key (its id).
 enum email_recipient_status {
   QUEUED

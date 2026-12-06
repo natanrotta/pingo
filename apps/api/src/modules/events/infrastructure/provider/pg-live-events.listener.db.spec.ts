@@ -335,7 +335,7 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     ]);
   });
 
-  it("tells when the file of a message is stored, not each try of the loop", async () => {
+  it("tells when the file of a message is stored, not each try of the job", async () => {
     const tab = heard();
     replicas[0].subscribe(device.accountId, tab);
     await listening(1);
@@ -494,9 +494,8 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     expect(await change({ profile_requested_at: new Date() })).toEqual([
       updated,
     ]);
-    // Asked again while it runs, or claimed: the screen shows nothing new.
+    // Asked again while it runs: the screen shows nothing new.
     expect(await change({ profile_requested_at: new Date() })).toEqual([]);
-    expect(await change({ profile_claimed_at: new Date() })).toEqual([]);
     expect(
       await change({
         profile_requested_at: null,

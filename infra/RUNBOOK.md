@@ -99,8 +99,9 @@ What changes for whoever runs or uses Pingo:
 - **New `.env.prod` keys:** compare with `infra/.env.prod.example` (the env spec fails the build when they drift).
 - **S3:** one lifecycle rule, `uploads/` after 7 days (`infra/README.md` › "Media in S3"). The old `instagram/`
   prefix and its rule go.
-- **No worker:** the API runs every background loop (`infra/README.md` › "Background work"). An old `pingo-worker`
-  container is removed by the deploy. The second Redis (the queues) is no longer read: remove its container and volume.
+- **No worker:** the API runs every background job, on a pg-boss queue in Postgres (schema `pgboss`, created at boot;
+  `infra/README.md` › "Background work"). The operator problem e-mails (`ALERT_*`) are gone: remove those keys.
+  An old `pingo-worker` container is removed by the deploy. The second Redis (the queues) is no longer read: remove its container and volume.
   The templates are imported when a customer presses "Sincronizar" and when Meta's template webhook arrives.
 - **The live stream** (`GET /api/events/live`) needs the proxy as in `infra/README.md` › "Live stream (SSE)": no
   buffering, HTTP/2 to the browser, CORS with credentials, and an eye on `pg_notification_queue_usage()`.
@@ -184,11 +185,6 @@ in `infra/backup/README.md`.
 
 **Where to look:** the device page in the dashboard shows the alert, what to do and the connection history.
 Then `make app-status` (is the connector healthy? how many restarts?) and `make logs-connector`.
-
-**E-mails:** with `ALERT_EMAIL_TO` and `RESEND_API_KEY` in `.env.prod`, the API e-mails about each problem below,
-about the connector and the database, and when a connection or service is back. A drop waits
-`ALERT_DISCONNECTED_MINUTES` (5). When you turn them on, the problems that already exist are told too, one e-mail
-each. A database outage is only kept in memory: if the API restarts during it, its end may not be told. If the **API** is down, it cannot e-mail: only an external monitor sees that.
 
 | What you see | What to do |
 |---|---|
@@ -377,22 +373,23 @@ a device or a chat of that type. Delete them in the dashboard first, or roll for
 
 ---
 
-## F) Background loops and webhook deliveries
+## F) Background jobs and webhook deliveries
 
-There is no queue and no worker: the API runs every loop (`infra/README.md` › "Background work"), and their work is in
-Postgres. A restart, or a second replica, loses nothing: what was taken by a process that died is taken again when its
-lease ends. Redis holds no work, so an empty Redis only costs the cache.
+There is no worker and no broker: the API runs every job on a pg-boss queue in Postgres (schema `pgboss`;
+`infra/README.md` › "Background work"), and the state of the work is in the tables. A restart, or a second replica,
+loses nothing: pg-boss gives the job of a process that died to another (3 times, 30 s apart), and what was taken is
+taken again when its lease ends. Redis holds no work, so an empty Redis only costs the cache.
 
 **A customer's webhook** is tried again with a growing delay, up to `WEBHOOK_MAX_ATTEMPTS`. Then, or at once for an
 answer that is not worth repeating, the delivery is kept as failed in `webhook_delivery` for 7 days and the log says
 `webhook delivery gave up`; the next ones of that URL go on. The device page lists the failed ones and sends one again
 on request (`GET /devices/:id/webhook-deliveries`, `POST …/:deliveryId/resend`).
 
-**A loop that fails** logs it (`job` in the log) and runs again in the next round; a daily task, the next day.
-`make logs` shows both.
+**A job that fails** logs it (`job` in the log) and settles its own rows (a file FAILED, a profile left as it was); the
+next event asks for it again, and a daily task runs the next day. `make logs` shows both.
 
-**Slow?** Every process uses up to `DATABASE_POOL_MAX` connections (20), and Postgres accepts 100 for all of them, the
-connector included. A second API replica (`RUN_MIGRATIONS=false`) shares the loops and the webhooks.
+**Slow?** Every process uses up to `DATABASE_POOL_MAX` connections (20) plus 4 of the queue, and Postgres accepts 100 for all
+of them, the connector included. A second API replica (`RUN_MIGRATIONS=false`) shares the jobs and the webhooks.
 
 **Load test**, only on your computer: `scripts/load-official-webhooks.mjs` explains how to run it.
 

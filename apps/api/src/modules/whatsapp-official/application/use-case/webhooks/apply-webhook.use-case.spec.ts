@@ -158,7 +158,6 @@ describe("ApplyWebhookUseCase", () => {
     expect(imports.importLater).toHaveBeenCalledExactlyOnceWith(
       "official-account-1",
     );
-    expect(accounts.requestHealthChecksInternal).toHaveBeenCalledWith("100");
     expect(accounts.findByPhoneNumberInternal).not.toHaveBeenCalled();
   });
 
@@ -333,24 +332,6 @@ describe("ApplyWebhookUseCase", () => {
       templates.applyChange.mockRejectedValueOnce(error());
       await expect(execute()).rejects.toBeInstanceOf(MetaApiError);
       expect(reporter.report).not.toHaveBeenCalled();
-    });
-
-    it("something of the account that can never be applied is skipped, with no device", async () => {
-      const { execute, accounts, logger, reporter } = setup(
-        items({
-          field: "account_update",
-          value: { event: "VERIFIED_ACCOUNT" },
-        }),
-      );
-      accounts.requestHealthChecksInternal.mockRejectedValueOnce(
-        new TypeError("a fault"),
-      );
-      await expect(execute()).resolves.toBeUndefined();
-      expect(logger.error).toHaveBeenCalledExactlyOnceWith(
-        { kind: "account", error: "TypeError", code: null, deviceId: null },
-        expect.any(String),
-      );
-      expect(reporter.report).toHaveBeenCalledOnce();
     });
 
     it("a number that cannot be looked up now makes Meta send it again, asked once", async () => {

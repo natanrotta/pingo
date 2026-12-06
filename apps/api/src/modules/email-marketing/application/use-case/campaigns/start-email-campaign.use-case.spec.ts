@@ -12,6 +12,7 @@ const setup = () => {
     world.campaigns,
     world.templates,
     world.connections,
+    world.sendQueue,
   );
   return { ...world, sut };
 };
@@ -66,5 +67,13 @@ describe("StartEmailCampaignUseCase", () => {
     await expect(sut.execute(ACCOUNT, draft.id, NOW)).rejects.toMatchObject({
       code: "EMAIL_PROVIDER_NOT_CONNECTED",
     });
+  });
+
+  it("asks the queue for the account's sends", async () => {
+    const { sut, campaign, audience, sendQueue } = setup();
+    audience.add(1);
+    const draft = await campaign();
+    await sut.execute(ACCOUNT, draft.id, NOW);
+    expect(sendQueue.sends).toEqual([{ accountId: ACCOUNT }]);
   });
 });

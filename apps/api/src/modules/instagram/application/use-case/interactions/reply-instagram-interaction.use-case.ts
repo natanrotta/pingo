@@ -55,7 +55,7 @@ export interface ReplyInstagramInteractionInput {
  * is a message of the chat of what it answers, saved as PENDING before Meta is
  * asked. Meta has no idempotency key, so nothing is tried twice: any outcome
  * but Meta taking it is FAILED, and a request that dies in between leaves it
- * PENDING, which the next boot fails as interrupted.
+ * PENDING until Meta's webhook tells what became of it.
  */
 @injectable()
 export class ReplyInstagramInteractionUseCase {

@@ -13,6 +13,7 @@ export {
   mockLoggerProvider,
   mockErrorReporter,
   mockMailProvider,
+  mockJobQueue,
   mockDatabaseStatusProvider,
   mockNodeExporterMetricsProvider,
   fakeContentCipher,

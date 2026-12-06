@@ -9,6 +9,7 @@ import { IDatabaseStatusProvider } from "@shared/provider/database-status-provid
 import { INodeExporterMetricsProvider } from "@shared/provider/node-exporter-metrics-provider.interface";
 import { IContentCipher } from "@shared/provider/content-cipher.interface";
 import { AppConfig } from "@shared/provider/app-config.interface";
+import type { IJobQueue } from "@shared/provider/job-queue.interface";
 
 type MockOf<T> = {
   [K in keyof T]: T[K] extends (...args: any[]) => any
@@ -96,6 +97,11 @@ export function mockErrorReporter(): MockOf<IErrorReporter> {
   return { report: vi.fn() };
 }
 
+/** Records what is enqueued; nothing runs. */
+export function mockJobQueue(): MockOf<IJobQueue> {
+  return { enqueue: vi.fn().mockResolvedValue(undefined) };
+}
+
 export function mockMailProvider(): MockOf<IMailProvider> {
   return {
     send: vi.fn(),
@@ -124,7 +130,6 @@ export function mockAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     FRONTEND_URL: "http://localhost:3000",
     PASSWORD_RESET_TOKEN_TTL_MINUTES: 60,
     EMAIL_VERIFICATION_PIN_TTL_MINUTES: 15,
-    ALERT_DISCONNECTED_MINUTES: 5,
     WHATSAPP_ENABLED: false,
     CONNECTOR_URL: "http://connector.test",
     CONNECTOR_TOKEN: "connector-token",

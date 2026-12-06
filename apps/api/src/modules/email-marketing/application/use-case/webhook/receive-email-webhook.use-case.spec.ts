@@ -150,7 +150,7 @@ describe("ReceiveEmailWebhookUseCase", () => {
     );
   });
 
-  it("applies the event once the send loop saves the e-mail's id", async () => {
+  it("applies the event once the send job saves the e-mail's id", async () => {
     events.knownEmails.clear();
     const wait = vi.fn(async () => {
       events.knownEmails.add("em_1");

@@ -26,7 +26,7 @@ const MEDIA = {
 type MediaRow = Prisma.messageGetPayload<{ select: typeof MEDIA }>;
 
 /** A message without media has none. One that was deleted lost its file, even
- *  before the loop cleared the row. */
+ *  before the daily task cleared the row. */
 const toMedia = (row: MediaRow): MessageMedia | null =>
   row.media_status === null
     ? null
@@ -107,9 +107,10 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
   }
 
   claimPendingInternal(
+    deviceId: string,
     now: Date,
     limit: number,
-    retryAt: (attempts: number) => Date,
+    leaseUntil: Date,
   ): Promise<ClaimedMedia[]> {
     return run(() =>
       prisma.$transaction(async (tx) => {
@@ -119,7 +120,7 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
           { id: string; media_attempts: number }[]
         >`
           SELECT id, media_attempts FROM message
-          WHERE media_status = 'PENDING'
+          WHERE media_status = 'PENDING' AND device_id = ${deviceId}
             AND (media_next_at IS NULL OR media_next_at <= ${now})
           ORDER BY media_next_at NULLS FIRST
           LIMIT ${limit}
@@ -130,13 +131,31 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
           // `updated_at` stays: it can be the time of a receipt.
           await tx.$executeRaw`
             UPDATE message
-            SET media_attempts = ${attempts}, media_next_at = ${retryAt(attempts)}
+            SET media_attempts = ${attempts}, media_next_at = ${leaseUntil}
             WHERE id = ${row.id}`;
           claimed.push({ messageId: row.id, attempts });
         }
         return claimed;
       }),
     );
+  }
+
+  pendingDevicesInternal(
+    limit: number,
+  ): Promise<{ deviceId: string; dueAt: Date }[]> {
+    return run(async () => {
+      const rows = await prisma.$queryRaw<
+        { device_id: string; due_at: Date | null }[]
+      >`
+        SELECT device_id, min(media_next_at) AS due_at FROM message
+        WHERE media_status = 'PENDING'
+        GROUP BY device_id
+        LIMIT ${limit}`;
+      return rows.map((row) => ({
+        deviceId: row.device_id,
+        dueAt: row.due_at ?? new Date(0),
+      }));
+    });
   }
 
   findInternal(messageId: string): Promise<MessageMedia | null> {
@@ -209,6 +228,7 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
   }
 
   claimAvatarChecksInternal(
+    deviceId: string,
     types: DeviceType[],
     before: Date,
     now: Date,
@@ -223,7 +243,8 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
         UPDATE chat SET avatar_checked_at = ${now}
         WHERE id IN (
           SELECT id FROM chat
-          WHERE is_group AND type::text = ANY(${types}::text[])
+          WHERE is_group AND device_id = ${deviceId}
+            AND type::text = ANY(${types}::text[])
             AND deleted_at IS NULL
             AND (avatar_checked_at IS NULL OR avatar_checked_at < ${before})
           ORDER BY avatar_checked_at NULLS FIRST
@@ -243,6 +264,10 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
           SELECT ct.id FROM contact ct
           WHERE ct.deleted_at IS NULL
             AND (ct.avatar_checked_at IS NULL OR ct.avatar_checked_at < ${before})
+            AND EXISTS (
+              SELECT 1 FROM chat c
+              WHERE c.contact_id = ct.id AND c.device_id = ${deviceId}
+                AND c.deleted_at IS NULL)
           ORDER BY ct.avatar_checked_at ASC NULLS FIRST, ct.id
           LIMIT ${left}
           FOR UPDATE SKIP LOCKED
@@ -255,6 +280,7 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
         CROSS JOIN LATERAL (
           SELECT c.id FROM chat c
           WHERE c.contact_id = marked.id AND c.deleted_at IS NULL
+            AND c.device_id = ${deviceId}
             AND c.type::text = ANY(${types}::text[])
           ORDER BY c.last_message_at DESC NULLS LAST, c.id
           LIMIT 1) AS newest`;

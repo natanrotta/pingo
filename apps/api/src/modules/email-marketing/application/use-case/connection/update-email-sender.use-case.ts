@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailConnectionDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import type { UpdateEmailSenderDTO } from "@modules/email-marketing/application/dto/email-connection.dto";
 import {
   checkSender,
@@ -37,6 +38,8 @@ export class UpdateEmailSenderUseCase {
     private readonly provider: IEmailCampaignProvider,
     @inject(DI_TOKENS.EmailWebhookEndpoint)
     private readonly endpoint: IEmailWebhookEndpoint,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute({
@@ -63,6 +66,8 @@ export class UpdateEmailSenderUseCase {
     }
     const connection = await this.connections.updateSender(accountId, update);
     if (!connection) throw emailNotConnected();
+    // A higher limit may leave quota for today.
+    if (dailyLimit !== undefined) await this.sendQueue.sendFor(accountId);
     return connectionDTO(connection, this.endpoint);
   }
 }

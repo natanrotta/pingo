@@ -155,7 +155,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
             request_hash: data.requestHash,
             has_media: data.hasMedia,
             // Its own copy of an upload is kept from the start; any other
-            // file is copied from Meta by the media loop.
+            // file is copied from Meta by the `media-store` job.
             ...(data.media
               ? {
                   media_status: "STORED",

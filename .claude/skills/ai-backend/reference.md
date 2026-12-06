@@ -29,7 +29,7 @@ Long text (a thread, a document) → `chunkText(text)`; short text (contact prof
 
 ```
 Use case (write) → EmbeddingService.requestEmbed(jobName, data): a pending row in Postgres
-  → the embedding loop (`infrastructure/job/`, claims rows with FOR UPDATE SKIP LOCKED, a lease, a bounded number of attempts)
+  → the embedding job (`infrastructure/job/`, asked for by the write; claims rows with FOR UPDATE SKIP LOCKED, a lease, a bounded number of attempts)
     → EmbeddingSourceRegistry.get(jobName) → source.resolve(jobData)
       → EmbeddingService.embedTexts({ accountId, deviceId, sourceType, sourceId, texts, metadata })
 ```
@@ -78,7 +78,7 @@ Model names, API keys and base URLs come from `core/config/env.ts` (Zod — R21)
 
 ## Streaming and SSE
 
-Flow: `graph.streamEvents(v2)` → `mapGraphEventsToSse()` → controller writes SSE. The dashboard's SSE stream already exists (`GET /api/events/live`, `modules/events`), fed by `pg_notify('live_events', …)` and fanned out by `PgLiveEventsListener` to every replica. Reuse that path when the producer is not the request handler (a background loop on a long job): it notifies, and the stream of the account receives it. Same-process chat streams write straight from the `AsyncGenerator`.
+Flow: `graph.streamEvents(v2)` → `mapGraphEventsToSse()` → controller writes SSE. The dashboard's SSE stream already exists (`GET /api/events/live`, `modules/events`), fed by `pg_notify('live_events', …)` and fanned out by `PgLiveEventsListener` to every replica. Reuse that path when the producer is not the request handler (a background job doing long work): it notifies, and the stream of the account receives it. Same-process chat streams write straight from the `AsyncGenerator`.
 
 **Events:** `context_ready { cached, contextType }` · `token { content }` · `tool_start` / `tool_done { tool }` · `tool_progress` (custom) · `done { usage, toolsUsed }` · `error { code, message }`.
 

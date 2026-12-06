@@ -6,17 +6,20 @@ import {
 import { makeProviderAccount } from "@modules/email-marketing/test/email-marketing.factory";
 import { FakeEmailCampaignProvider } from "@modules/email-marketing/test/fake-email-campaign-provider";
 import { InMemoryEmailConnectionsRepository } from "@modules/email-marketing/test/in-memory-email-connections.repository";
+import { FakeEmailSendQueue } from "@modules/email-marketing/test/fake-email-send-queue";
 import { TestEmailConnectionUseCase } from "./test-email-connection.use-case";
 
 describe("TestEmailConnectionUseCase", () => {
   let connections: InMemoryEmailConnectionsRepository;
   let provider: FakeEmailCampaignProvider;
+  let sendQueue: FakeEmailSendQueue;
   let sut: TestEmailConnectionUseCase;
 
   beforeEach(() => {
     connections = new InMemoryEmailConnectionsRepository();
     provider = new FakeEmailCampaignProvider();
-    sut = new TestEmailConnectionUseCase(connections, provider);
+    sendQueue = new FakeEmailSendQueue();
+    sut = new TestEmailConnectionUseCase(connections, provider, sendQueue);
   });
 
   it("answers the domain and today's quota, and makes an INVALID connection ACTIVE again", async () => {
@@ -99,5 +102,11 @@ describe("TestEmailConnectionUseCase", () => {
       statusCode: 409,
       code: ErrorCodes.EMAIL_PROVIDER_NOT_CONNECTED,
     });
+  });
+
+  it("asks the queue for the account's sends once the connection is ACTIVE", async () => {
+    connections.seed({ accountId: "a", status: "INVALID" });
+    await sut.execute("a");
+    expect(sendQueue.sends).toEqual([{ accountId: "a" }]);
   });
 });

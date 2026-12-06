@@ -83,7 +83,7 @@ describe("StoreMessageMediaUseCase", () => {
     expect(storage.upload).not.toHaveBeenCalled();
   });
 
-  it("any other failure is thrown, so the media loop tries again", async () => {
+  it("any other failure is thrown, for the media job to mark FAILED", async () => {
     download.mockRejectedValue(new ServiceUnavailableError("offline"));
     await expect(sut.execute("message-1")).rejects.toThrow("offline");
     expect(media.settleInternal).not.toHaveBeenCalled();

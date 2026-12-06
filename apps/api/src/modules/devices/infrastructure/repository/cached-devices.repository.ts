@@ -136,10 +136,6 @@ export class CachedDevicesRepository implements IDevicesRepository {
     return this.inner.findByIdInternal(id);
   }
 
-  listForAlertsInternal(): Promise<AnyDevice[]> {
-    return this.inner.listForAlertsInternal();
-  }
-
   listWaitingInternal(connectedBefore: Date): Promise<AnyDevice[]> {
     return this.inner.listWaitingInternal(connectedBefore);
   }

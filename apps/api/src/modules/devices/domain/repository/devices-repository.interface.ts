@@ -79,9 +79,6 @@ export interface IDevicesRepository {
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   /** For the webhook jobs, which only know the device id. */
   findByIdInternal(id: string): Promise<AnyDevice | null>;
-  /** For the alerts, of every account: the official and Instagram devices, and
-   *  the unofficial ones that were paired at least once or are banned. */
-  listForAlertsInternal(): Promise<AnyDevice[]>;
   /** The devices with `onWaiting` whose answers can leave now: the unofficial
    *  ones that connected before `connectedBefore`, and the active official and
    *  Instagram ones, which have no session. */

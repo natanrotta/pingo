@@ -22,7 +22,12 @@ export interface FanOut {
   cancelDisconnectsBefore: number | null;
 }
 
-/** The outbound webhooks: a table that the delivery loop works through. */
+export interface PendingTarget {
+  target: DeliveryWork;
+  dueAt: Date;
+}
+
+/** The outbound webhooks: a table that the delivery jobs work through. */
 export interface IWebhookDeliveriesRepository {
   // ── Tenant-scoped ───────────────────────────────────────────────────────
   /** Deliveries that ran out of attempts, newest first. */
@@ -43,14 +48,9 @@ export interface IWebhookDeliveriesRepository {
   findStream(
     deviceId: string,
   ): Promise<{ relayedSeq: number; lastSeq: number } | null>;
-  /** Streams with events to relay that nobody moved since `before` (the
-   *  lease). They then count as moved, so another process skips them (SKIP
-   *  LOCKED) until the lease ends. */
-  claimPendingStreams(
-    before: Date,
-    now: Date,
-    limit: number,
-  ): Promise<string[]>;
+  /** Devices with events not relayed yet: what the jobs must cover after a
+   *  time nobody listened (a start, a lost connection). */
+  pendingStreams(limit: number): Promise<string[]>;
   /**
    * Creates the deliveries and moves the position, in one transaction, only if
    * the position is still `fromSeq`. That makes the fan-out exactly-once, even
@@ -69,9 +69,10 @@ export interface IWebhookDeliveriesRepository {
   ): Promise<WebhookDelivery | null>;
   /** When the oldest pending one can be tried; null when there is none. */
   nextAttemptAt(target: DeliveryWork): Promise<Date | null>;
-  /** The URLs whose oldest pending delivery was due before `before`, the longest
-   *  wait first: what the delivery loop starts. */
-  listOverdue(before: Date, limit: number): Promise<DeliveryWork[]>;
+  /** Every URL with a pending delivery (of the device, when given), with
+   *  when its oldest one is due: what the jobs must cover after a time nobody
+   *  listened, or after a relay that failed. */
+  pendingTargets(limit: number, deviceId?: string): Promise<PendingTarget[]>;
   markDelivered(id: string, statusCode: number): Promise<void>;
   /** `retryAt: null` gives up and keeps it as dead. */
   markFailed(

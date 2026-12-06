@@ -54,8 +54,31 @@ describe("dailyTasks", () => {
       .calls[0];
   const names = Object.keys(dailyTasks(resolve, now));
 
+  const media = {
+    releaseDeletedInternal: vi.fn(),
+  };
+  const storage = { delete: vi.fn() };
+
   beforeEach(async () => {
     repositories.clear();
+    media.releaseDeletedInternal
+      .mockReset()
+      .mockResolvedValueOnce(["k-1", "k-2"])
+      .mockResolvedValueOnce(["k-3"])
+      .mockResolvedValue([]);
+    storage.delete
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("gone"))
+      .mockResolvedValue(undefined);
+    repositories.set(
+      DI_TOKENS.MessageMediaRepository,
+      media as unknown as ReturnType<typeof fakeRepository>,
+    );
+    repositories.set(
+      DI_TOKENS.StorageProvider,
+      storage as unknown as ReturnType<typeof fakeRepository>,
+    );
     for (const task of Object.values(dailyTasks(resolve, now))) {
       await task();
     }
@@ -95,9 +118,12 @@ describe("dailyTasks", () => {
     ]);
   });
 
-  it("deletes no file: the media loop and the storage's own rule do", () => {
-    expect(repositories.has(DI_TOKENS.MessageMediaRepository)).toBe(false);
-    expect(repositories.has(DI_TOKENS.StorageProvider)).toBe(false);
+  it("lets go the files of the deleted messages, in steps, best-effort", async () => {
+    expect(media.releaseDeletedInternal).toHaveBeenCalledTimes(3);
+    expect(storage.delete.mock.calls).toEqual([["k-1"], ["k-2"], ["k-3"]]);
+    media.releaseDeletedInternal.mockResolvedValueOnce(["k-4", "k-5"]);
+    storage.delete.mockRejectedValueOnce(new Error("gone"));
+    await expect(dailyTasks(resolve, now)["deletedFiles"]!()).resolves.toBe(1);
   });
 
   it("marks the devices whose token of Meta ended, as of this night", () => {
@@ -134,6 +160,10 @@ describe("runDailyTasks", () => {
     lock.locked = true;
     registry.clear();
     for (const token of tokens) registry.set(token, fakeRepository(0));
+    registry.set(DI_TOKENS.MessageMediaRepository, {
+      releaseDeletedInternal: vi.fn().mockResolvedValue([]),
+    });
+    registry.set(DI_TOKENS.StorageProvider, { delete: vi.fn() });
   });
 
   it("runs every task, and a failure does not stop the others", async () => {

@@ -4,6 +4,7 @@ import {
   type EmailConnectionDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import type { SaveEmailConnectionDTO } from "@modules/email-marketing/application/dto/email-connection.dto";
 import { checkSender } from "@modules/email-marketing/application/service/connection-key";
 import {
@@ -41,6 +42,8 @@ export class SaveEmailConnectionUseCase {
     private readonly endpoint: IEmailWebhookEndpoint,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute({
@@ -79,6 +82,8 @@ export class SaveEmailConnectionUseCase {
       // reach it, else the old one (unless it was revoked).
       [previous?.apiKey ?? null],
     );
+    // A new key clears the pauses: what was waiting sends now.
+    await this.sendQueue.sendFor(accountId);
     return connectionDTO(connection ?? saved, this.endpoint);
   }
 }

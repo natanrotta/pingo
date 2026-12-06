@@ -1,16 +1,19 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import { NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
 /** Makes a dead webhook pending again, with all its attempts and the same
- *  `eventId`: the delivery loop sends it within seconds. */
+ *  `eventId`, and asks for its URL's `webhook-deliver` job. */
 @injectable()
 export class ResendDeliveryUseCase {
   constructor(
     @inject(DI_TOKENS.WebhookDeliveriesRepository)
     private readonly deliveries: IWebhookDeliveriesRepository,
+    @inject(DI_TOKENS.WebhookQueue)
+    private readonly queue: IWebhookQueue,
   ) {}
 
   async execute(
@@ -30,5 +33,6 @@ export class ResendDeliveryUseCase {
         ErrorCodes.WEBHOOK_DELIVERY_NOT_FOUND,
       );
     }
+    await this.queue.deliver(target);
   }
 }

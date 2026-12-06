@@ -451,7 +451,7 @@ describe.skipIf(noTestDatabase)(
       });
     });
 
-    it("the send loop's late SENT settlement never takes back what a webhook already said", async () => {
+    it("the send job's late SENT settlement never takes back what a webhook already said", async () => {
       await apply({ type: "email.delivered", createdAt: at(5), emailId });
       await sends.settleInternal(accountId, recipientId, {
         status: "SENT",

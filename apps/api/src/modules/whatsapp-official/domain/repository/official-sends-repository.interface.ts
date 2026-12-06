@@ -29,7 +29,7 @@ export interface OfficialSendContent {
   content: StoredContent;
   hasMedia: boolean;
   /** Its own copy of the upload it sends, which it keeps. Without one, a
-   *  message with media has its file copied from Meta by the media loop. */
+   *  message with media has its file copied from Meta by the `media-store` job. */
   media: SentFile | null;
   templateId: string | null;
   replyToMessageId: string | null;

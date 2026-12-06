@@ -6,6 +6,7 @@ import { InMemoryEmailCampaignsRepository } from "./in-memory-email-campaigns.re
 import { InMemoryEmailConnectionsRepository } from "./in-memory-email-connections.repository";
 import { InMemoryEmailSuppressionsRepository } from "./in-memory-email-suppressions.repository";
 import { InMemoryEmailTemplatesRepository } from "./in-memory-email-templates.repository";
+import { FakeEmailSendQueue } from "./fake-email-send-queue";
 
 export const ACCOUNT = "account-1";
 /** "Now" of the specs; a schedule an hour later is valid. */
@@ -25,6 +26,7 @@ export function emailCampaignWorld() {
   );
   const suppressions = new InMemoryEmailSuppressionsRepository();
   const audience = new FakeEmailAudience(suppressions);
+  const sendQueue = new FakeEmailSendQueue();
   const provider = new FakeEmailCampaignProvider();
   provider.account = { ...provider.account, sentToday: 0 };
   connections.seed({ accountId: ACCOUNT });
@@ -34,6 +36,7 @@ export function emailCampaignWorld() {
     templates,
     connections,
     audience,
+    sendQueue,
   );
 
   /** A campaign of the given contacts (all of the account's by default). */
@@ -64,6 +67,7 @@ export function emailCampaignWorld() {
     audience,
     suppressions,
     provider,
+    sendQueue,
     template,
     create,
     campaign,

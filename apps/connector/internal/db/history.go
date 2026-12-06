@@ -27,6 +27,8 @@ func (d *DB) SyncsHistory(ctx context.Context, deviceID string) (bool, error) {
 // one transaction. It is not news: no event (so no webhook), received ones are
 // already read (no unread count), and the dashboard hears once about the chat
 // instead of once per message (`pingo.history_import`, see `message_live`). A message already stored is left as it is.
+// A file among them is copied like any other: the API's media job of the
+// device is woken (`device_events`, with no event behind it).
 func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messages []Message) error {
 	if len(messages) == 0 {
 		return nil
@@ -64,6 +66,7 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 				return err
 			}
 		}
+		files := false
 		for i := range messages {
 			messages[i].Historic = true
 			inserted, err := insertMessage(ctx, tx, deviceID, stored, &messages[i])
@@ -73,8 +76,14 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 			if !inserted {
 				continue
 			}
+			files = files || messages[i].HasMedia
 			// It counts for who waits and who answered.
 			if err := trackChat(ctx, tx, stored.ID, messages[i]); err != nil {
+				return err
+			}
+		}
+		if files {
+			if _, err := tx.Exec(ctx, `SELECT pg_notify('device_events', $1)`, deviceID); err != nil {
 				return err
 			}
 		}

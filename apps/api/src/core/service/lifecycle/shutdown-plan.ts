@@ -53,7 +53,7 @@ export function buildShutdownPlan({
             .shutdown(),
       },
     ],
-    // 2. The background loops, waiting for the work in progress (a webhook
+    // 2. The background jobs, waiting for the work in progress (a webhook
     //    being delivered, a file being copied). And the new events.
     [
       { name: "background-jobs", run: stopBackgroundJobs },

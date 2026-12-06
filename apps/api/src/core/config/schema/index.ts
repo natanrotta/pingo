@@ -3,7 +3,7 @@ import { coreSchema, refineCore } from "./core.schema";
 import { databaseSchema } from "./database.schema";
 import { redisSchema } from "./redis.schema";
 import { authSchema } from "./auth.schema";
-import { mailSchema, refineMail } from "./mail.schema";
+import { mailSchema } from "./mail.schema";
 import { storageSchema } from "./storage.schema";
 import { observabilitySchema } from "./observability.schema";
 import { rateLimitSchema } from "./rate-limit.schema";
@@ -41,7 +41,6 @@ export const envSchema = envObjectSchema
   .superRefine(refineCore)
   .superRefine(refineWhatsApp)
   .superRefine(refineOfficial)
-  .superRefine(refineMail)
   .superRefine(refineEmailMarketing)
   // Fail closed: a deployed API must not even boot with the passwordless login
   // on. `test` is allowed because the unit tests load `.env.example`; the routes

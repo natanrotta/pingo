@@ -49,7 +49,6 @@ export const DI_TOKENS = {
   DeviceEventsRepository: "DeviceEventsRepository",
   OutboxRepository: "OutboxRepository",
   WebhookDeliveriesRepository: "WebhookDeliveriesRepository",
-  AlertsRepository: "AlertsRepository",
   RepliesRepository: "RepliesRepository",
 
   // WhatsApp Official
@@ -75,6 +74,8 @@ export const DI_TOKENS = {
   HashProvider: "HashProvider",
   JwtProvider: "JwtProvider",
   StorageProvider: "StorageProvider",
+  /** pg-boss: the jobs, in their own schema of the same database. */
+  JobQueue: "JobQueue",
   LoggerProvider: "LoggerProvider",
   /** Reports a failure that was handled, so that nobody else would see it. */
   ErrorReporter: "ErrorReporter",
@@ -92,6 +93,12 @@ export const DI_TOKENS = {
   EmailAudience: "EmailAudience",
   EmailUnsubscribeLinks: "EmailUnsubscribeLinks",
   EmailWebhookEndpoint: "EmailWebhookEndpoint",
+  /** Asks the queue for an account's sends and a campaign's start. */
+  EmailSendQueue: "EmailSendQueue",
+  /** Asks the queue for a device's relay and a URL's deliveries. */
+  WebhookQueue: "WebhookQueue",
+  /** Asks the queue for a refresh of a device's profile. */
+  DeviceProfileQueue: "DeviceProfileQueue",
   /** Meta's Cloud API. */
   MetaCloudApi: "MetaCloudApi",
   /** Meta's APIs for Instagram. */

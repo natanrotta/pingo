@@ -23,7 +23,7 @@ export interface ReceiveEmailWebhookInput {
  *  count toward disabling the endpoint. */
 export type EmailWebhookAnswer = "refused" | "done";
 
-/** An event about an e-mail no recipient has yet: the send loop saves
+/** An event about an e-mail no recipient has yet: the send job saves
  *  MillionSend's id milliseconds after its answer, so the event is tried again
  *  in the request for up to this long before it is recorded as ignored (a test
  *  event, a test send or another app's e-mail; logged at debug). */

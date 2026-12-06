@@ -95,7 +95,7 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
             (${randomUUID()}, ${accountId}, ${deviceId}, ${chatId}, 'INBOUND',
              ${message.type}::message_content_type, ${content}, ${raw},
              ${message.media !== null}, ${message.media?.mimeType ?? null},
-             -- The media loop copies the file from Meta.
+             -- The media-store job copies the file from Meta.
              ${message.media === null ? null : "PENDING"}::media_status,
              ${message.waMessageId}, ${message.from.name ?? null},
              (SELECT id FROM message

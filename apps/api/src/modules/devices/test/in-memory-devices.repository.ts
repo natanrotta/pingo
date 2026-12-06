@@ -137,19 +137,6 @@ export class InMemoryDevicesRepository implements IDevicesRepository {
     return props ? new Device(props) : null;
   }
 
-  async listForAlertsInternal(): Promise<AnyDevice[]> {
-    return [
-      ...this.sorted().filter(
-        ({ identifier, status }) =>
-          identifier !== null ||
-          status === "BANNED" ||
-          status === "TEMP_BANNED",
-      ),
-      ...[...this.officials.values()].map((props) => new OfficialDevice(props)),
-      ...this.instagramDevices(),
-    ];
-  }
-
   async listWaitingInternal(connectedBefore: Date): Promise<AnyDevice[]> {
     return [
       ...this.sorted().filter(

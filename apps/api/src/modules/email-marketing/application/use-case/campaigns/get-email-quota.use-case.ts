@@ -13,7 +13,7 @@ import {
 import { CAMPAIGN_LIST_LIMIT } from "./list-email-campaigns.use-case";
 
 /** "Cota de hoje N/100": what the account's campaigns sent in the UTC day
- *  (Pingo's own count; the loop also asks MillionSend, which counts test
+ *  (Pingo's own count; the send job also asks MillionSend, which counts test
  *  sends and other apps), and none left once MillionSend said it is over. */
 @injectable()
 export class GetEmailQuotaUseCase {

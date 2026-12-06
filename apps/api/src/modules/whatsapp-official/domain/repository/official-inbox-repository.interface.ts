@@ -73,7 +73,7 @@ export interface IdentityChange {
 }
 
 /** What Meta's webhook means for the chats. No method has a tenant: they are
- *  only for the webhook and the loops. */
+ *  only for the webhook and the jobs. */
 export interface IOfficialInboxRepository {
   // ── The chats ───────────────────────────────────────────────────────────
   /**

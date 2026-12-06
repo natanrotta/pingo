@@ -33,8 +33,8 @@ installGracefulShutdown({
 });
 
 // The WhatsApp sessions live in apps/connector: nothing here opens a socket, so
-// this process can restart at any time. The background loops keep their state
-// in Postgres, so another process of the API can run them too.
+// this process can restart at any time. The background jobs keep their state
+// in Postgres (pg-boss), so another process of the API can run them too.
 stopBackgroundJobs = startBackgroundJobs();
 
 server.listen(env.API_PORT, () => {

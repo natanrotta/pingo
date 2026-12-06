@@ -74,23 +74,9 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
   const NOW = new Date("2026-12-03T12:00:00.000Z");
   const inMinutes = (minutes: number) =>
     new Date(NOW.getTime() + minutes * 60_000);
-  /** Only the messages of this spec: the database may have others pending. */
-  const claimMine = async (
-    now: Date,
-    retryAt: (attempts: number) => Date = () => inMinutes(1),
-  ) => {
-    const mine = new Set(
-      (
-        await prisma.message.findMany({
-          where: { device_id: device.deviceId },
-          select: { id: true },
-        })
-      ).map(({ id }) => id),
-    );
-    return (await sut.claimPendingInternal(now, 10_000, retryAt)).filter(
-      ({ messageId }) => mine.has(messageId),
-    );
-  };
+  /** The files of this spec's device that wait. */
+  const claimMine = (now: Date, leaseUntil: Date = inMinutes(1)) =>
+    sut.claimPendingInternal(device.deviceId, now, 10_000, leaseUntil);
 
   it("the file of a message is the message's: read by its id, only by its account", async () => {
     const message = await addMessage();
@@ -163,8 +149,8 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     },
   );
 
-  describe("the media loop taking the files that wait", () => {
-    it("takes each pending one once, counting the attempt and setting its next try", async () => {
+  describe("the media job taking the files that wait", () => {
+    it("takes each pending one of the device once, counting the attempt, hidden for the lease", async () => {
       const fresh = await addMessage();
       const again = await addMessage({ mediaNextAt: inMinutes(-1) });
       const later = await addMessage({ mediaNextAt: inMinutes(5) });
@@ -173,7 +159,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
       await addMessage({ mediaStatus: "NOT_STORED" });
       const before = await row(fresh.id);
 
-      const claimed = await claimMine(NOW, (attempts) => inMinutes(attempts));
+      const claimed = await claimMine(NOW, inMinutes(1));
       expect(claimed).toHaveLength(2);
       expect(claimed).toEqual(
         expect.arrayContaining([
@@ -187,14 +173,12 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
         media_attempts: 1,
         media_next_at: inMinutes(1),
       });
-      // The time of a receipt is not the loop's to change.
+      // The time of a receipt is not the job's to change.
       expect(after.updated_at).toEqual(before.updated_at);
 
-      // Its next try is its lease: nobody takes it before.
+      // Its lease: nobody takes it before it ends (a process that died).
       expect(await claimMine(NOW)).toEqual([]);
-      expect(
-        await claimMine(inMinutes(1), (attempts) => inMinutes(attempts * 2)),
-      ).toEqual(
+      expect(await claimMine(inMinutes(1), inMinutes(2))).toEqual(
         expect.arrayContaining([
           { messageId: fresh.id, attempts: 2 },
           { messageId: again.id, attempts: 2 },
@@ -218,26 +202,27 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     });
 
     it("takes no more than it was asked for, the ones never tried first", async () => {
-      // Alone in the round: other pending rows of the database would take
-      // the places.
       const tried = await addMessage({
         mediaNextAt: new Date(Date.UTC(2000, 0, 1)),
       });
       const fresh = await addMessage();
-      const others = await prisma.message.count({
-        where: {
-          media_status: "PENDING",
-          media_next_at: null,
-          device_id: { not: device.deviceId },
-        },
+      expect(
+        await sut.claimPendingInternal(device.deviceId, NOW, 1, inMinutes(1)),
+      ).toEqual([{ messageId: fresh.id, attempts: 1 }]);
+      expect((await row(tried.id)).media_attempts).toBe(0);
+    });
+
+    it("takes only the device's own, and says which devices have some waiting", async () => {
+      const mine = await addMessage({ mediaNextAt: inMinutes(5) });
+      expect(
+        await sut.claimPendingInternal(randomUUID(), NOW, 10, inMinutes(1)),
+      ).toEqual([]);
+      expect((await row(mine.id)).media_attempts).toBe(0);
+      const devices = await sut.pendingDevicesInternal(10_000);
+      expect(devices).toContainEqual({
+        deviceId: device.deviceId,
+        dueAt: inMinutes(5),
       });
-      const claimed = await sut.claimPendingInternal(NOW, others + 1, () =>
-        inMinutes(1),
-      );
-      expect(claimed).toHaveLength(others + 1);
-      const ids = claimed.map(({ messageId }) => messageId);
-      expect(ids).toContain(fresh.id);
-      expect(ids).not.toContain(tried.id);
     });
   });
 
@@ -249,7 +234,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
         keys.includes(key),
       );
 
-    it("has no file from then on, even before the loop cleared it", async () => {
+    it("has no file from then on, even before the daily task cleared it", async () => {
       const message = await addMessage();
       const file = stored();
       await sut.markStoredInternal(message.id, file);
@@ -388,12 +373,26 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
   it("the photo goes on the contact, and a new one says which file it replaced", async () => {
     const now = new Date();
     expect(
-      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000),
+      await sut.claimAvatarChecksInternal(
+        device.deviceId,
+        ["WHATSAPP"],
+        now,
+        now,
+        10_000,
+      ),
     ).toContain(chatId);
     expect(
-      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000),
+      await sut.claimAvatarChecksInternal(
+        device.deviceId,
+        ["WHATSAPP"],
+        now,
+        now,
+        10_000,
+      ),
     ).not.toContain(chatId);
-    expect(await sut.claimAvatarChecksInternal([], now, now, 10)).toEqual([]);
+    expect(
+      await sut.claimAvatarChecksInternal(device.deviceId, [], now, now, 10),
+    ).toEqual([]);
 
     const first = `avatars/${randomUUID()}`;
     expect(await sut.setAvatarInternal(chatId, first, now)).toEqual({
@@ -544,9 +543,25 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     const now = new Date();
 
     const claimed = (
-      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000)
+      await sut.claimAvatarChecksInternal(
+        device.deviceId,
+        ["WHATSAPP"],
+        now,
+        now,
+        10_000,
+      )
     ).filter((id) => id === chatId || id === other);
-    expect(claimed).toHaveLength(1);
+    expect(claimed).toEqual([chatId]);
+    // Checked once: the other number's device does not ask again.
+    expect(
+      await sut.claimAvatarChecksInternal(
+        sibling.id,
+        ["WHATSAPP"],
+        now,
+        now,
+        10_000,
+      ),
+    ).not.toContain(other);
 
     await sut.setAvatarInternal(claimed[0]!, "avatars/ana", now);
     for (const id of [chatId, other]) {
@@ -557,7 +572,7 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     }
   });
 
-  it("marks a contact with no chat, and asks for its photo once a chat is linked", async () => {
+  it("leaves a contact with no chat of the device, and asks for its photo once one is linked", async () => {
     const phone = `55119${String(Date.now()).slice(-8)}`;
     const imported = await prisma.contact.create({
       data: {
@@ -582,8 +597,14 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
         })
       ).avatar_checked_at;
 
-    await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000);
-    expect(await checkedAt()).toEqual(now);
+    await sut.claimAvatarChecksInternal(
+      device.deviceId,
+      ["WHATSAPP"],
+      now,
+      now,
+      10_000,
+    );
+    expect(await checkedAt()).toBeNull();
 
     const chat = await addPerson(device.deviceId, `${phone}@s.whatsapp.net`);
     expect(
@@ -591,7 +612,13 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
     ).toBe(imported.id);
     expect(await checkedAt()).toBeNull();
     expect(
-      await sut.claimAvatarChecksInternal(["WHATSAPP"], now, now, 10_000),
+      await sut.claimAvatarChecksInternal(
+        device.deviceId,
+        ["WHATSAPP"],
+        now,
+        now,
+        10_000,
+      ),
     ).toContain(chat);
   });
 });

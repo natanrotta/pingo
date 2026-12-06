@@ -157,7 +157,7 @@ export interface IConversationsRepository {
   ): Promise<ChatMessage[]>;
   /**
    * "Delete for me" (D9): the message keeps its place in the chat without what
-   * it said, and its file goes (the media loop deletes it). Only in Pingo: the
+   * it said, and its file goes (the daily task `deletedFiles` deletes it). Only in Pingo: the
    * other person still has it.
    */
   deleteForMe(
@@ -190,14 +190,6 @@ export interface IConversationsRepository {
    *  Empties what a send sent too (`outgoing`), once it is settled: it cannot
    *  be sent again from then on. Returns how many. */
   clearRawInternal(before: Date): Promise<number>;
-  /**
-   * The sends to Meta that a request left PENDING before `before`: the API
-   * stopped between saving them and saving what Meta said, so nobody knows
-   * whether they left. They become FAILED (`interrupted`) and are never sent
-   * again by themselves. The unofficial devices' sends are the connector's.
-   * Returns how many.
-   */
-  failInterruptedSendsInternal(before: Date, now: Date): Promise<number>;
   /** The chat and its inbound messages that one mark read: `read_at` is
    *  exactly `readAt` (at most `limit`, the newest first, only those with a
    *  provider id). Null when the chat is gone or none is left. */

@@ -2,7 +2,7 @@ import type { EmailProviderRejectedDetails } from "@pingo/shared-types";
 import { AppError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
-/** What a refused or failed send means for the loop. */
+/** What a refused or failed send means for the send job. */
 export type SendFailure =
   /** 401: the key is refused. */
   | { kind: "key_invalid" }

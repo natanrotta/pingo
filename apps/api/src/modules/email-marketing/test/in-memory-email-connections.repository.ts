@@ -15,7 +15,6 @@ export interface ConnectionRow extends EmailConnectionProps {
   /** Stands for the sealed key: `null` is one that no longer opens. */
   apiKey: string | null;
   sendRetryAt: Date | null;
-  lastServedAt: Date | null;
   /** Stands for the sealed webhook secret: `null` is none, or one that no
    *  longer opens. */
   webhookSecret: string | null;
@@ -46,7 +45,6 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       pausedReason: null,
       quotaResetsAt: null,
       sendRetryAt: null,
-      lastServedAt: null,
       webhookId: null,
       webhookSecret: null,
       webhookRegisteredAt: null,

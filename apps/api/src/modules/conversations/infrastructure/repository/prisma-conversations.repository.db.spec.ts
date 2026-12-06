@@ -1515,8 +1515,6 @@ describe.skipIf(noTestDatabase)(
 
     describe("what a send leaves behind", () => {
       const OLD = new Date(Date.UTC(2000, 0, 1));
-      const officialChat = (official: SeededDevice) =>
-        addPersonChat(official.deviceId, { phone: "5511999990000" });
       const send = (
         chat: PrismaChat,
         status: NonNullable<MessageData["status"]>,
@@ -1537,111 +1535,6 @@ describe.skipIf(noTestDatabase)(
         });
       const row = (id: string) =>
         prisma.message.findUniqueOrThrow({ where: { id } });
-      const statusEvents = async (deviceId: string) =>
-        (
-          await prisma.device_event.findMany({
-            where: { device_id: deviceId, type: "message.status" },
-            orderBy: { seq: "asc" },
-          })
-        ).map(({ payload }) => payload);
-
-      describe("failInterruptedSendsInternal", () => {
-        const BEFORE = new Date(Date.UTC(2000, 0, 2));
-        const NOW = new Date(Date.UTC(2000, 0, 3));
-
-        it("fails what an official or Instagram device left PENDING, and says so", async () => {
-          const official = await seedOfficialDevice();
-          const instagram = await seedInstagram();
-          try {
-            const chat = await officialChat(official);
-            const direct = await addPersonChat(instagram.deviceId, {
-              igsid: "998877",
-            });
-            const stuck = await send(chat, "PENDING");
-            const reaction = await send(chat, "PENDING", {
-              content_type: "reaction",
-              content: "{}",
-              // The oldest is failed first.
-              created_at: new Date(OLD.getTime() + 1000),
-            });
-            const ours = await send(direct, "PENDING");
-            const before = await chatRow(chat);
-
-            // Others run in this database too: at least these three.
-            expect(
-              await sut.failInterruptedSendsInternal(BEFORE, NOW),
-            ).toBeGreaterThanOrEqual(3);
-            for (const { id } of [stuck, reaction, ours]) {
-              expect(await row(id)).toMatchObject({
-                status: "FAILED",
-                failed_at: NOW,
-                error_code: null,
-                error_reason: "interrupted",
-                error_details: null,
-              });
-            }
-            const interrupted = (id: string) => ({
-              outboxId: id,
-              status: "FAILED",
-              reason: "interrupted",
-              error: {
-                reason: "interrupted",
-                code: null,
-                details: null,
-                action: null,
-              },
-            });
-            expect(await statusEvents(official.deviceId)).toEqual([
-              interrupted(stuck.id),
-              { ...interrupted(reaction.id), messageType: "reaction" },
-            ]);
-            expect(await statusEvents(instagram.deviceId)).toEqual([
-              interrupted(ours.id),
-            ]);
-            // The chat's line shows it failed; nothing else of it moved.
-            expect(await chatRow(chat)).toMatchObject({
-              last_message: { id: stuck.id, status: "FAILED" },
-              last_message_at: before.last_message_at,
-              close_window_at: before.close_window_at,
-            });
-
-            // Once failed, it is not failed again.
-            await sut.failInterruptedSendsInternal(BEFORE, NOW);
-            expect(await statusEvents(official.deviceId)).toHaveLength(2);
-          } finally {
-            await Promise.all([official.remove(), instagram.remove()]);
-          }
-        });
-
-        it("leaves what is recent, what is settled, what came, and every QR code device", async () => {
-          const official = await seedOfficialDevice();
-          try {
-            const chat = await officialChat(official);
-            const mine = await addChat(device, "a@lid", 1);
-            const kept = [
-              // Meta may still be answering it.
-              await send(chat, "PENDING", { created_at: BEFORE }),
-              await send(chat, "SERVER_ACK", { wa_message_id: "wamid.1" }),
-              await send(chat, "READ", { wa_message_id: "wamid.2" }),
-              await send(chat, "FAILED", { error_reason: "expired" }),
-              await add(chat, "oi", 1, { created_at: OLD }),
-              // The connector settles its own.
-              await send(mine, "PENDING"),
-            ];
-            const before = await Promise.all(kept.map(({ id }) => row(id)));
-
-            await sut.failInterruptedSendsInternal(BEFORE, NOW);
-
-            expect(await Promise.all(kept.map(({ id }) => row(id)))).toEqual(
-              before,
-            );
-            expect(await statusEvents(official.deviceId)).toEqual([]);
-            expect(await statusEvents(device.deviceId)).toEqual([]);
-          } finally {
-            await official.remove();
-          }
-        });
-      });
 
       describe("clearRawInternal", () => {
         const BEFORE = new Date(Date.UTC(2000, 0, 2));

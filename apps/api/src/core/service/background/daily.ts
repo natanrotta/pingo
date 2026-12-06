@@ -4,15 +4,19 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import type { IEmailVerificationPinRepository } from "@modules/auth/domain/repository/email-verification-pin-repository.interface";
 import type { IPasswordResetTokenRepository } from "@modules/auth/domain/repository/password-reset-token-repository.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
+import type { IMessageMediaRepository } from "@modules/conversations/domain/repository/message-media-repository.interface";
 import type { IDeviceEventsRepository } from "@modules/events/domain/repository/device-events-repository.interface";
 import type { IEmailWebhookEventsRepository } from "@modules/email-marketing/domain/repository/email-webhook-events-repository.interface";
 import { ExpireInstagramTokensUseCase } from "@modules/instagram/application/use-case/devices";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import { ExpireOfficialTokensUseCase } from "@modules/whatsapp-official/application/use-case/devices";
+import type { IStorageProvider } from "@shared/provider/storage-provider.interface";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+/** Messages whose files are let go in one step of `deletedFiles`. */
+const RELEASE_BATCH = 500;
 
 /** The tasks run once a day at 03:00 in São Paulo, which keeps UTC−03:00 all
  *  year (no daylight saving since 2019): 06:00 UTC. */
@@ -51,6 +55,30 @@ export const RETENTION_DAYS = {
 
 type Resolve = <T>(token: InjectionToken<T>) => T;
 
+/** The files of the messages deleted (for everybody, or only in Pingo): the
+ *  rows let them go, and the keys no other message has leave the storage
+ *  (best-effort: a key the rows no longer name is only unreachable). */
+async function releaseDeletedFiles(resolve: Resolve): Promise<number> {
+  const media = resolve<IMessageMediaRepository>(
+    DI_TOKENS.MessageMediaRepository,
+  );
+  const storage = resolve<IStorageProvider>(DI_TOKENS.StorageProvider);
+  let deleted = 0;
+  for (;;) {
+    const keys = await media.releaseDeletedInternal(RELEASE_BATCH);
+    for (const key of keys) {
+      if (
+        await storage.delete(key).then(
+          () => true,
+          () => false,
+        )
+      )
+        deleted++;
+    }
+    if (keys.length === 0) return deleted;
+  }
+}
+
 /** Each task deletes one kind of row, in every account, and says how many.
  *  The last two delete nothing: they mark the devices whose token of Meta
  *  ended as without access, and say how many. Every one may run twice: a
@@ -83,6 +111,7 @@ export function dailyTasks(
       resolve<IConversationsRepository>(
         DI_TOKENS.ConversationsRepository,
       ).clearRawInternal(daysAgo(RETENTION_DAYS.rawPayloads)),
+    deletedFiles: () => releaseDeletedFiles(resolve),
     emailWebhookEvents: () =>
       resolve<IEmailWebhookEventsRepository>(
         DI_TOKENS.EmailWebhookEventsRepository,

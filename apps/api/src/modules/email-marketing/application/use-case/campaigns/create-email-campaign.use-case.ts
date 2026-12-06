@@ -4,6 +4,7 @@ import {
   type EmailCampaignDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import type { CreateEmailCampaignDTO } from "@modules/email-marketing/application/dto/email-campaign.dto";
 import {
   copyOf,
@@ -41,6 +42,8 @@ export class CreateEmailCampaignUseCase {
     private readonly connections: IEmailConnectionsRepository,
     @inject(DI_TOKENS.EmailAudience)
     private readonly audience: IEmailAudience,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute(
@@ -86,6 +89,10 @@ export class CreateEmailCampaignUseCase {
       startedAt: dto.action === "start" ? now : null,
       recipients,
     });
+    if (dto.action === "start") await this.sendQueue.sendFor(accountId);
+    if (dto.action === "schedule" && dto.scheduledAt) {
+      await this.sendQueue.startAt(campaign.id, dto.scheduledAt);
+    }
     return campaign.toJSON();
   }
 }

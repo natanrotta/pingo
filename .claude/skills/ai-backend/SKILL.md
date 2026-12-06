@@ -20,7 +20,7 @@ You are a senior backend engineer and AI systems architect specialized in Node.j
 - `ILlmProvider` port in `shared/provider/llm-provider.interface.ts` + impl in `core/provider/llm/` (the ONLY place a vendor SDK is imported). Token `DI_TOKENS.LlmProvider` in `core/container/tokens.ts`, bound in `core/container/index.ts`.
 - An `ai` domain module under `modules/ai/` with the canonical skeleton from `.claude/patterns/backend-modules.md` (`domain/ · application/ · infrastructure/ · util/ · constant/ · test/ · ai.module.ts` → `registerAiModule(container)`).
 - An AI-usage ledger (`ai_usage` table + `IAiUsageRepository`) so every LLM call has a cost row from day one.
-- A background loop over a table in Postgres (`backend.md` § Background work) for anything slow — embedding, batch summarization, re-indexing. Never in the request path.
+- A background job (pg-boss) over a table in Postgres (`backend.md` § Background work) for anything slow — embedding, batch summarization, re-indexing. Never in the request path.
 - **No vendor SDK in a use case** (`B-C13`). Use cases depend on the port, never on `openai` / `@langchain/openai`.
 
 Until that foundation lands, every table here and in `reference.md` that lists components with locations and DI tokens describes the **target shape**, not inventory. Never describe it as existing; never `@inject()` a token that is not yet in `tokens.ts`.
@@ -141,8 +141,8 @@ prompt engineering · observability and cost.
 | Search | Hybrid (vector + keyword + time decay) | Pure vector | If keyword adds noise |
 | Chunking | 800/100 | Smaller (FAQ) / larger (narrative) | Per content type |
 | Vector store | pgvector (same Postgres, same tenancy filters) | Pinecone / Qdrant | Volume > 10M chunks |
-| Streaming | SSE via `streamEvents` (+ `pg_notify` for streams produced by a background loop) | WebSocket | When bidirectional |
-| Slow AI work | A row claimed by a background loop | Inline in request | Never — p95 must stay under the HTTP timeout |
+| Streaming | SSE via `streamEvents` (+ `pg_notify` for streams produced by a background job) | WebSocket | When bidirectional |
+| Slow AI work | A row claimed by a background job | Inline in request | Never — p95 must stay under the HTTP timeout |
 
 ---
 
@@ -165,7 +165,7 @@ Walk this checklist for every file you touched:
 9. [ ] No PII in logs (message text, phone numbers / JIDs, contact or group names, full prompts)?
 10. [ ] Context cache busted on every write that changes context data?
 11. [ ] No direct LLM API call (fetch/axios/`openai` SDK in a use case) → `B-C13`?
-12. [ ] Slow work (embedding, batch summarization, re-indexing) runs in a background loop over Postgres, not in the request path?
+12. [ ] Slow work (embedding, batch summarization, re-indexing) runs in a background job over Postgres, not in the request path?
 13. [ ] Naming + Clean Architecture from `.claude/patterns/backend.md`, file placement from `.claude/patterns/backend-modules.md`, self-review against `.claude/patterns/code-review-checklist.md`?
 14. [ ] Tests: use case / DTO / entity specs co-located (R24); LLM calls mocked at the `ILlmProvider` boundary, never by stubbing the vendor SDK?
 15. [ ] Target-shape table: every row this task built flipped to `(exists)`, and its `reference.md` section rewritten from the code?

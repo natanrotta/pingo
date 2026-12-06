@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailCampaignDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import { copyOf } from "@modules/email-marketing/application/service/campaign-audience.service";
 import {
   assertConnected,
@@ -16,7 +17,7 @@ import type { IEmailConnectionsRepository } from "@modules/email-marketing/domai
 import type { IEmailTemplatesRepository } from "@modules/email-marketing/domain/repository/email-templates-repository.interface";
 
 /** "Criar e iniciar" of a draft, or "Enviar agora" of a scheduled one: it
- *  becomes SENDING and the loop takes it at its next round. A draft copies
+ *  becomes SENDING and the account's `email-send` job is asked for. A draft copies
  *  its template now; a scheduled one keeps the copy it took. */
 @injectable()
 export class StartEmailCampaignUseCase {
@@ -27,6 +28,8 @@ export class StartEmailCampaignUseCase {
     private readonly templates: IEmailTemplatesRepository,
     @inject(DI_TOKENS.EmailConnectionsRepository)
     private readonly connections: IEmailConnectionsRepository,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute(
@@ -54,6 +57,7 @@ export class StartEmailCampaignUseCase {
       ...(copy ? { copy } : {}),
     });
     if (!started) throw emailCampaignInvalidState(campaign.status);
+    await this.sendQueue.sendFor(accountId);
     return (await loadCampaign(this.campaigns, accountId, id)).toJSON();
   }
 }

@@ -13,7 +13,6 @@ import { registerDevicesModule } from "@modules/devices/devices.module";
 import { registerConversationsModule } from "@modules/conversations/conversations.module";
 import { registerEventsModule } from "@modules/events/events.module";
 import { registerMessagingModule } from "@modules/messaging/messaging.module";
-import { registerAlertsModule } from "@modules/alerts/alerts.module";
 import { registerRepliesModule } from "@modules/replies/replies.module";
 import { registerWhatsAppOfficialModule } from "@modules/whatsapp-official/whatsapp-official.module";
 import { registerInstagramModule } from "@modules/instagram/instagram.module";
@@ -32,6 +31,7 @@ import {
   IJwtProvider,
   ILoggerProvider,
   IStorageProvider,
+  IJobQueue,
   IContentCipher,
   IDatabaseStatusProvider,
   INodeExporterMetricsProvider,
@@ -48,6 +48,7 @@ import {
   JsonWebTokenJwtProvider,
 } from "@core/provider";
 import { S3StorageProvider } from "@core/provider/storage/s3-storage-provider";
+import { PgBossJobQueue } from "@core/provider/queue";
 import { PrismaDatabaseStatusProvider } from "@core/database/prisma/prisma-database-status-provider";
 import { NodeExporterMetricsProvider } from "@core/provider/metrics/node-exporter-metrics.provider";
 import { GitHubActionsCiProvider } from "@core/provider/ci/github-actions-ci.provider";
@@ -67,7 +68,6 @@ registerRepliesModule(container);
 registerWebhooksModule(container);
 registerWhatsAppOfficialModule(container);
 registerInstagramModule(container);
-registerAlertsModule(container);
 
 // ── Providers ──
 container.registerSingleton<ICacheProvider>(
@@ -98,6 +98,10 @@ container.registerSingleton<IStorageProvider>(
   DI_TOKENS.StorageProvider,
   S3StorageProvider,
 );
+container.registerSingleton(PgBossJobQueue);
+container.register<IJobQueue>(DI_TOKENS.JobQueue, {
+  useFactory: (c) => c.resolve(PgBossJobQueue),
+});
 container.registerSingleton<ILoggerProvider>(
   DI_TOKENS.LoggerProvider,
   PinoLoggerProvider,

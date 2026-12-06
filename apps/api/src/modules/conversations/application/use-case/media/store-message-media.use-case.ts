@@ -19,7 +19,7 @@ const isGone = (error: unknown): boolean =>
 
 /**
  * Copies the file of a message from its channel to the storage, where it
- * stays for good. Any other error is thrown, so the media loop tries again.
+ * stays for good. Any other error is thrown, and the `media-store` job marks the file FAILED.
  */
 @injectable()
 export class StoreMessageMediaUseCase {

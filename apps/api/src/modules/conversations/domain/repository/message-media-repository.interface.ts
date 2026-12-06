@@ -22,7 +22,7 @@ export interface StoredAvatar {
   checkedAt: Date;
 }
 
-/** A file the media loop took: `attempts` counts this one. */
+/** A file the media job took: `attempts` counts this one. */
 export interface ClaimedMedia {
   messageId: string;
   attempts: number;
@@ -31,8 +31,9 @@ export interface ClaimedMedia {
 /**
  * The files of the messages and the photos of the chats, kept in the storage.
  * Whoever inserts a message with media says that its file is pending
- * (`message.media_status`); the media loop copies it, and deletes the file of
- * a message that was deleted.
+ * (`message.media_status`); the media job of its device copies it as soon as
+ * the message's event is told, and the daily task deletes the file of a
+ * message that was deleted.
  */
 export interface IMessageMediaRepository {
   // ── Tenant-scoped (request-driven, R1) ──────────────────────────────────
@@ -51,16 +52,22 @@ export interface IMessageMediaRepository {
 
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   /**
-   * The pending files that are due, each locked while it is taken
+   * The device's pending files that are due, each locked while it is taken
    * (`FOR UPDATE SKIP LOCKED`), so two processes never get the same. Taking
-   * one counts an attempt and sets when it may be tried again (`retryAt`):
-   * a process that dies leaves it to the next round.
+   * one counts an attempt and hides it until `leaseUntil`: a process that
+   * dies leaves it to the device's next job after that.
    */
   claimPendingInternal(
+    deviceId: string,
     now: Date,
     limit: number,
-    retryAt: (attempts: number) => Date,
+    leaseUntil: Date,
   ): Promise<ClaimedMedia[]>;
+  /** The devices with pending files, with when the first is due: what the
+   *  jobs must cover after a time nobody listened. */
+  pendingDevicesInternal(
+    limit: number,
+  ): Promise<{ deviceId: string; dueAt: Date }[]>;
   findInternal(messageId: string): Promise<MessageMedia | null>;
   /** Only a pending one of a message that was not deleted changes. False when
    *  none did: the file is nobody's. */
@@ -81,12 +88,13 @@ export interface IMessageMediaRepository {
    */
   releaseDeletedInternal(limit: number): Promise<string[]>;
 
-  /** The chats of these types whose photo was not asked for since `before`:
+  /** The device's chats of these types whose photo was not asked for since `before`:
    *  a group's, on its chat, and a person's, on its contact, asked through its
    *  newest live chat (one per contact). They then count as asked; a contact
    *  without such a chat too (it is asked again once a chat is linked). At
    *  most `limit` are taken, so fewer chats may come back. */
   claimAvatarChecksInternal(
+    deviceId: string,
     types: DeviceType[],
     before: Date,
     now: Date,

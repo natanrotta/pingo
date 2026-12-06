@@ -432,10 +432,6 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     return 0;
   }
 
-  async failInterruptedSendsInternal(): Promise<number> {
-    return 0;
-  }
-
   async markChatRead(
     accountId: string,
     deviceId: string,

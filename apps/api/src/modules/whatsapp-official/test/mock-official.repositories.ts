@@ -59,11 +59,6 @@ export const mockOfficialAccountsRepository = () => ({
   saveHealthInternal: vi
     .fn<IOfficialAccountsRepository["saveHealthInternal"]>()
     .mockResolvedValue(undefined),
-  claimHealthChecksInternal:
-    vi.fn<IOfficialAccountsRepository["claimHealthChecksInternal"]>(),
-  requestHealthChecksInternal: vi
-    .fn<IOfficialAccountsRepository["requestHealthChecksInternal"]>()
-    .mockResolvedValue(undefined),
 });
 
 export const mockOfficialInboxRepository = () => ({

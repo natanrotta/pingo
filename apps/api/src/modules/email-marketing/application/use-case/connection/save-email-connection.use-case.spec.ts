@@ -6,6 +6,7 @@ import { emailKeyInvalid } from "@modules/email-marketing/application/service/em
 import { makeProviderAccount } from "@modules/email-marketing/test/email-marketing.factory";
 import { FakeEmailCampaignProvider } from "@modules/email-marketing/test/fake-email-campaign-provider";
 import { InMemoryEmailConnectionsRepository } from "@modules/email-marketing/test/in-memory-email-connections.repository";
+import { FakeEmailSendQueue } from "@modules/email-marketing/test/fake-email-send-queue";
 import { SaveEmailConnectionUseCase } from "./save-email-connection.use-case";
 
 const KEY = "ms_live_secret_7c1d";
@@ -21,6 +22,7 @@ describe("SaveEmailConnectionUseCase", () => {
   let provider: FakeEmailCampaignProvider;
   let endpoint: FakeEmailWebhookEndpoint;
   let logger: ReturnType<typeof mockLoggerProvider>;
+  let sendQueue: FakeEmailSendQueue;
   let sut: SaveEmailConnectionUseCase;
 
   beforeEach(() => {
@@ -28,11 +30,13 @@ describe("SaveEmailConnectionUseCase", () => {
     provider = new FakeEmailCampaignProvider();
     endpoint = new FakeEmailWebhookEndpoint();
     logger = mockLoggerProvider();
+    sendQueue = new FakeEmailSendQueue();
     sut = new SaveEmailConnectionUseCase(
       connections,
       provider,
       endpoint,
       logger,
+      sendQueue,
     );
   });
 
@@ -191,5 +195,10 @@ describe("SaveEmailConnectionUseCase", () => {
       problem: "public_url_unusable",
     });
     expect(provider.webhooks.size).toBe(0);
+  });
+
+  it("asks the queue for the account's sends: the pauses are cleared", async () => {
+    await sut.execute(input);
+    expect(sendQueue.sends).toEqual([{ accountId: "a" }]);
   });
 });

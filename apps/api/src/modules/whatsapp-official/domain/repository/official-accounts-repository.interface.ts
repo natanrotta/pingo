@@ -104,8 +104,4 @@ export interface IOfficialAccountsRepository {
     health: MetaHealth,
     now: Date,
   ): Promise<void>;
-  /** The devices whose check was asked for. They then count as checked. */
-  claimHealthChecksInternal(now: Date, limit: number): Promise<string[]>;
-  /** Something changed at Meta: check the devices of this WABA now. */
-  requestHealthChecksInternal(wabaId: string): Promise<void>;
 }

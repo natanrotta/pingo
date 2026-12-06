@@ -184,18 +184,6 @@ describe.skipIf(noTestDatabase)("PrismaDevicesRepository (Postgres)", () => {
       ).rejects.toThrow();
     });
 
-    it("the alerts are about both", async () => {
-      await prisma.device.update({
-        where: { id: device.deviceId },
-        data: { identifier: "5511999990001" },
-      });
-      const types = new Map(
-        (await sut.listForAlertsInternal()).map(({ id, type }) => [id, type]),
-      );
-      expect(types.get(device.deviceId)).toBe("WHATSAPP");
-      expect(types.get(official.deviceId)).toBe("WHATSAPP_OFFICIAL");
-    });
-
     it("an official one keeps its waiting settings, and is checked only while active", async () => {
       const update = (
         data: Parameters<typeof sut.updateWebhooks>[2],

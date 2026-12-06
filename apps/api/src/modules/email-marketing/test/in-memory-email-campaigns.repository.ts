@@ -24,7 +24,7 @@ import type {
   SendCandidate,
   SendSettlement,
   SendingCampaign,
-  StrandedAccount,
+  PendingSends,
   UnsubscribeTarget,
 } from "@modules/email-marketing/domain/repository/email-sends-repository.interface";
 import type { ConnectionRow } from "./in-memory-email-connections.repository";
@@ -68,7 +68,7 @@ const LEFT: EmailRecipientStatus[] = ["QUEUED", "SENDING"];
 const OPEN: EmailCampaignStatus[] = ["DRAFT", "SCHEDULED", "SENDING", "PAUSED"];
 
 /**
- * Campaigns, recipients and the sending loop's claims in memory, with the
+ * Campaigns, recipients and the send job's claims in memory, with the
  * database's rules: one contact per campaign, the account's lock. Recipient ids grow in order, so a page is stable.
  */
 export class InMemoryEmailCampaignsRepository
@@ -82,7 +82,6 @@ export class InMemoryEmailCampaignsRepository
   readonly contactNames = new Map<string, string>();
   private sequence = 0;
   private clock = Date.parse("2026-01-01T12:00:00Z");
-  private served = 0;
 
   constructor(
     private readonly templates?: TemplateLookup,
@@ -320,81 +319,50 @@ export class InMemoryEmailCampaignsRepository
 
   // ── IEmailSendsRepository ─────────────────────────────────────────────
 
-  async promoteDueInternal(now: Date, limit: number): Promise<number> {
-    const due = [...this.campaigns.values()]
-      .filter(
-        (row) =>
-          row.status === "SCHEDULED" &&
-          row.scheduledAt !== null &&
-          row.scheduledAt <= now,
-      )
-      .slice(0, limit);
-    for (const row of due) {
-      row.status = "SENDING";
-      row.startedAt = now;
-    }
-    return due.length;
-  }
-
-  private accountsWithSending(): string[] {
-    return [
-      ...new Set(
-        [...this.campaigns.values()]
-          .filter((row) => row.status === "SENDING")
-          .map((row) => row.accountId),
-      ),
-    ];
-  }
-
-  async accountsReadyInternal(
+  async startDueInternal(
+    campaignId: string,
     now: Date,
-    dayStart: Date,
-    limit: number,
-  ): Promise<string[]> {
-    const ready: ConnectionRow[] = [];
-    for (const accountId of this.accountsWithSending()) {
-      const c = this.connections?.rows.get(accountId);
-      if (
-        !c ||
-        c.status !== "ACTIVE" ||
-        (c.quotaResetsAt && c.quotaResetsAt > now) ||
-        (c.sendRetryAt && c.sendRetryAt > now) ||
-        this.locks.has(accountId) ||
-        (await this.countSentSince(accountId, dayStart)) >= c.dailyLimit
-      ) {
-        continue;
-      }
-      ready.push(c);
+  ): Promise<string | null> {
+    const row = this.campaigns.get(campaignId);
+    if (
+      !row ||
+      row.status !== "SCHEDULED" ||
+      row.scheduledAt === null ||
+      row.scheduledAt > now
+    ) {
+      return null;
     }
-    return ready
-      .sort(
-        (a, b) =>
-          (a.lastServedAt?.getTime() ?? -1) -
-            (b.lastServedAt?.getTime() ?? -1) ||
-          a.accountId.localeCompare(b.accountId),
-      )
-      .slice(0, limit)
-      .map((c) => c.accountId);
+    row.status = "SENDING";
+    row.startedAt = now;
+    return row.accountId;
   }
 
-  async accountsStrandedInternal(limit: number): Promise<StrandedAccount[]> {
-    return this.accountsWithSending()
-      .flatMap((accountId): StrandedAccount[] => {
-        const status = this.connections?.rows.get(accountId)?.status;
-        if (status === "ACTIVE") return [];
-        return [
-          {
-            accountId,
-            reason:
-              status === "INVALID"
-                ? "connection_invalid"
-                : status === "PAUSED"
-                  ? "connection_paused"
-                  : "disconnected",
-          },
-        ];
-      })
-      .slice(0, limit);
+  async pausedUntilInternal(
+    accountId: string,
+    now: Date,
+  ): Promise<Date | null> {
+    const c = this.connections?.rows.get(accountId);
+    const until = [c?.quotaResetsAt, c?.sendRetryAt]
+      .filter((at): at is Date => at != null && at > now)
+      .sort((a, b) => b.getTime() - a.getTime());
+    return until[0] ?? null;
+  }
+
+  async pendingInternal(): Promise<PendingSends> {
+    const rows = [...this.campaigns.values()];
+    return {
+      accountIds: [
+        ...new Set(
+          rows.filter((r) => r.status === "SENDING").map((r) => r.accountId),
+        ),
+      ],
+      scheduled: rows
+        .filter((r) => r.status === "SCHEDULED" && r.scheduledAt)
+        .map((r) => ({
+          campaignId: r.id,
+          scheduledAt: r.scheduledAt as Date,
+        })),
+    };
   }
 
   async withAccountLeaseInternal<T>(
@@ -402,13 +370,12 @@ export class InMemoryEmailCampaignsRepository
     _leaseMs: number,
     run: () => Promise<T>,
   ): Promise<{ acquired: true; value: T } | { acquired: false }> {
+    // As in Postgres, the lease is on the connection row.
+    if (this.connections && !this.connections.rows.has(accountId)) {
+      return { acquired: false };
+    }
     if (this.locks.has(accountId)) return { acquired: false };
     this.locks.add(accountId);
-    const connection = this.connections?.rows.get(accountId);
-    if (connection) {
-      this.served += 1;
-      connection.lastServedAt = new Date(this.served);
-    }
     try {
       return { acquired: true, value: await run() };
     } finally {

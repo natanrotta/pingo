@@ -11,9 +11,6 @@ export const mockDeviceProfilesRepository = () => ({
   saveUploadedAvatar: vi
     .fn<IDeviceProfilesRepository["saveUploadedAvatar"]>()
     .mockResolvedValue(true),
-  claimPendingInternal: vi
-    .fn<IDeviceProfilesRepository["claimPendingInternal"]>()
-    .mockResolvedValue([]),
   saveInternal: vi
     .fn<IDeviceProfilesRepository["saveInternal"]>()
     .mockResolvedValue(true),

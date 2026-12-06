@@ -118,7 +118,7 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
       firstContact: { limit: 5, since: new Date(Date.now() - 86_400_000) },
     });
     // The copy of the upload is the message's file from the start: nothing
-    // is left for the media loop.
+    // is left for the media job.
     expect(await rowOf(id)).toMatchObject({
       is_first_contact: true,
       reply_to_message_id: quoted.id,

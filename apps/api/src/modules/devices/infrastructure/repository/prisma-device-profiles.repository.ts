@@ -1,7 +1,6 @@
 import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
-import { Prisma } from "@generated/prisma/client";
 import type { IDeviceProfilesRepository } from "@modules/devices/domain/repository/device-profiles-repository.interface";
 import type { SavedDeviceProfile } from "@modules/devices/domain/value-object/device-profile";
 
@@ -13,37 +12,14 @@ const run = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 };
 
-/**
- * A refresh is due when it was asked for, or when the device connected after
- * the last one: the unofficial ones at each connection of the session, the
- * official and Instagram ones when they became usable.
- */
-const DUE = Prisma.raw(`(
-  d.profile_requested_at IS NOT NULL
-  OR EXISTS (
-    SELECT 1 FROM device_whatsapp w
-    WHERE w.device_id = d.id AND w.status = 'CONNECTED'
-      AND (d.profile_checked_at IS NULL
-        OR d.profile_checked_at < w.last_connected_at))
-  OR EXISTS (
-    SELECT 1 FROM device_whatsapp_official o
-    WHERE o.device_id = d.id AND o.status IN ('PENDING_WEBHOOK', 'ACTIVE')
-      AND (d.profile_checked_at IS NULL
-        OR d.profile_checked_at < o.status_changed_at))
-  OR EXISTS (
-    SELECT 1 FROM device_instagram i
-    WHERE i.device_id = d.id AND i.status IN ('PENDING_WEBHOOK', 'ACTIVE')
-      AND (d.profile_checked_at IS NULL
-        OR d.profile_checked_at < i.status_changed_at)))`);
-
 @injectable()
 export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository {
   request(accountId: string, deviceId: string, now: Date): Promise<boolean> {
     return run(async () => {
-      // Not taken: the loop of any process takes it in its next round.
+      // Not taken: the caller asks for the device's `device-profile` job.
       const { count } = await prisma.device.updateMany({
         where: { id: deviceId, account_id: accountId },
-        data: { profile_requested_at: now, profile_claimed_at: null },
+        data: { profile_requested_at: now },
       });
       return count > 0;
     });
@@ -74,32 +50,6 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
     });
   }
 
-  claimPendingInternal(
-    overdueBefore: Date,
-    now: Date,
-    limit: number,
-  ): Promise<{ deviceId: string; since: Date | null }[]> {
-    return run(async () => {
-      const rows = await prisma.$queryRaw<
-        { id: string; profile_requested_at: Date | null }[]
-      >`
-        UPDATE device SET profile_claimed_at = ${now}
-        WHERE id IN (
-          SELECT d.id FROM device d
-          WHERE ${DUE}
-            AND (d.profile_claimed_at IS NULL
-              OR d.profile_claimed_at < ${overdueBefore})
-          ORDER BY d.profile_requested_at NULLS LAST, d.id
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)
-        RETURNING id, profile_requested_at`;
-      return rows.map((row) => ({
-        deviceId: row.id,
-        since: row.profile_requested_at,
-      }));
-    });
-  }
-
   saveInternal(
     deviceId: string,
     profile: SavedDeviceProfile | null,
@@ -116,7 +66,6 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
           where: { id: deviceId },
           data: {
             profile_requested_at: null,
-            profile_claimed_at: null,
             profile_checked_at: now,
             ...(profile && {
               profile_name: profile.name,
@@ -170,7 +119,6 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
         where: { id: deviceId },
         data: {
           profile_requested_at: null,
-          profile_claimed_at: null,
           profile_checked_at: now,
         },
       });

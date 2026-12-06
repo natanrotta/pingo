@@ -224,19 +224,6 @@ export class PrismaDevicesRepository implements IDevicesRepository {
     return this.findOne({ id });
   }
 
-  async listForAlertsInternal(): Promise<AnyDevice[]> {
-    const rows = await this.findMany({
-      OR: [
-        // Every official one has its number from the start.
-        { identifier: { not: null } },
-        { type: "INSTAGRAM" },
-        // Possible before the number is known.
-        { whatsapp: { status: { in: ["BANNED", "TEMP_BANNED"] } } },
-      ],
-    });
-    return rows.map((row) => this.toEntity(row));
-  }
-
   async listWaitingInternal(connectedBefore: Date): Promise<AnyDevice[]> {
     const rows = await this.findMany({
       OR: [

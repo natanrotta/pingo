@@ -24,6 +24,10 @@ describe("RelayEventsUseCase", () => {
   let events: InMemoryDeviceEventsRepository;
   let conversations: InMemoryConversationsRepository;
   let deliveries: ReturnType<typeof mockWebhookDeliveriesRepository>;
+  let queue: {
+    relay: ReturnType<typeof vi.fn>;
+    deliver: ReturnType<typeof vi.fn>;
+  };
   let sut: RelayEventsUseCase;
   let deviceId: string;
 
@@ -50,12 +54,14 @@ describe("RelayEventsUseCase", () => {
     events = new InMemoryDeviceEventsRepository();
     conversations = new InMemoryConversationsRepository("a");
     deliveries = mockWebhookDeliveriesRepository();
+    queue = { relay: vi.fn(), deliver: vi.fn() };
     sut = new RelayEventsUseCase(
       deliveries,
       events,
       devices,
       conversations,
       mockAppConfig({ DISCONNECT_DEBOUNCE_MS: 5000 }),
+      queue,
     );
     deviceId = devices.seed({
       accountId: "a",
@@ -510,5 +516,33 @@ describe("RelayEventsUseCase", () => {
     deliveries.findStream.mockResolvedValue({ relayedSeq: 0, lastSeq: 1 });
     expect(await sut.execute("deleted")).toBe(false);
     expect(deliveries.fanOut).not.toHaveBeenCalled();
+  });
+
+  it("asks each URL with new deliveries once, for its first one's time", async () => {
+    session("CONNECTED");
+    session("CONNECTED");
+    events.append(deviceId, "chats.waiting", {
+      reason: "chat_limit",
+      chats: 1,
+      waitingSince: "2025-01-01T00:00:00.000Z",
+    });
+    const { deliveries: created } = await relay();
+    expect(created).toHaveLength(3);
+    expect(queue.deliver).toHaveBeenCalledTimes(2);
+    expect(queue.deliver).toHaveBeenCalledWith(
+      { deviceId, hook: "onConnect" },
+      created[0]!.notBefore,
+    );
+    expect(queue.deliver).toHaveBeenCalledWith(
+      { deviceId, hook: "onWaiting" },
+      created[2]!.notBefore,
+    );
+  });
+
+  it("asks for no delivery when another process moved the stream first", async () => {
+    deliveries.fanOut.mockResolvedValueOnce(false);
+    session("CONNECTED");
+    await relay();
+    expect(queue.deliver).not.toHaveBeenCalled();
   });
 });

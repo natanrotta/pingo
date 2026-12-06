@@ -243,7 +243,7 @@ func insertMessage(
 		SELECT $1, $2, $3, $4, $5, $6, $7,
 			(CASE WHEN $8 THEN 'OUTBOUND' ELSE 'INBOUND' END)::message_direction,
 			$9, $10, $11, $12,
-			-- The API's media loop copies the file to the storage.
+			-- The API's media-store job copies the file to the storage.
 			CASE WHEN $10 THEN 'PENDING'::media_status END,
 			$13, $14, $15, $16::timestamp(3), clock_timestamp(),
 			(SELECT id FROM message WHERE chat_id = $4 AND wa_message_id = $17),

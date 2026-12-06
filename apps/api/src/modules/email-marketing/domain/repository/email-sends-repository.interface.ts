@@ -4,14 +4,14 @@ import type {
 } from "@pingo/shared-types";
 import type { EmailCampaignCopy } from "../entity/email-campaign.entity";
 
-/** A SENDING campaign, as the loop sends it. */
+/** A SENDING campaign, as the send job sends it. */
 export interface SendingCampaign {
   id: string;
   name: string;
   copy: EmailCampaignCopy;
 }
 
-/** A recipient the loop may send to. */
+/** A recipient the send job may send to. */
 export interface SendCandidate {
   id: string;
   campaignId: string;
@@ -26,14 +26,11 @@ export type SendSettlement =
   /** Nothing left: back in the queue. */
   | { status: "QUEUED" };
 
-/** An account whose SENDING campaigns cannot be sent: no connection, or one
- *  MillionSend refused. */
-export interface StrandedAccount {
-  accountId: string;
-  reason: Extract<
-    EmailCampaignPauseReason,
-    "disconnected" | "connection_invalid" | "connection_paused"
-  >;
+/** What was left to send when the process started. */
+export interface PendingSends {
+  /** Accounts with SENDING campaigns. */
+  accountIds: string[];
+  scheduled: { campaignId: string; scheduledAt: Date }[];
 }
 
 /** Who an unsubscribe link names. */
@@ -47,30 +44,24 @@ export interface UnsubscribeTarget {
 }
 
 /**
- * System-triggered: the `email-sends` and `email-schedule-promote` loops, and
- * a signed unsubscribe link. No method is reachable from a session; the
- * account comes from the rows found, and every method keyed by it stays
- * inside that account.
+ * System-triggered: the jobs of the sends (`email-send`, one account at a
+ * time, and `email-campaign-start`), and a signed unsubscribe link. No method
+ * is reachable from a session; the account comes from the rows found, and
+ * every method keyed by it stays inside that account.
  */
 export interface IEmailSendsRepository {
-  /** SCHEDULED campaigns due at `now` become SENDING (`started_at = now`),
-   *  claimed with SKIP LOCKED. How many. */
-  promoteDueInternal(now: Date, limit: number): Promise<number>;
-  /** Accounts that can send now, the one served longest ago first: a SENDING
-   *  campaign, an ACTIVE connection with no quota pause or back-off running
-   *  and no live lease, and Pingo's own count of the UTC day (from
-   *  `dayStart`) below the daily limit. */
-  accountsReadyInternal(
-    now: Date,
-    dayStart: Date,
-    limit: number,
-  ): Promise<string[]>;
-  /** Accounts with SENDING campaigns and no ACTIVE connection. */
-  accountsStrandedInternal(limit: number): Promise<StrandedAccount[]>;
+  /** The campaign becomes SENDING (`started_at = now`) if it is still
+   *  SCHEDULED for `now` or before. Its account, or null when it was not. */
+  startDueInternal(campaignId: string, now: Date): Promise<string | null>;
+  /** The later of the account's quota pause and back-off, while one runs
+   *  past `now`; null otherwise. */
+  pausedUntilInternal(accountId: string, now: Date): Promise<Date | null>;
+  /** Every SENDING account and SCHEDULED campaign: what the jobs must cover
+   *  when the process starts. */
+  pendingInternal(): Promise<PendingSends>;
   /**
    * Runs `run` holding the account's lease: a claim written on the
-   * connection row until `leaseMs` from now (it also stamps
-   * `last_served_at`), released after `run`; a dead process's lease runs
+   * connection row until `leaseMs` from now, released after `run`; a dead process's lease runs
    * out. `acquired: false` when another process holds a live one. No
    * database connection or transaction is held while `run` waits on the
    * network.
@@ -85,7 +76,7 @@ export interface IEmailSendsRepository {
    *  since then included. */
   countSentSinceInternal(accountId: string, since: Date): Promise<number>;
   /** Up to `limit` recipients of the SENDING campaigns: the ones a dead or
-   *  interrupted round left SENDING first, then the queue in turns, one of
+   *  interrupted turn left SENDING first, then the queue in turns, one of
    *  each campaign (the oldest started first). */
   claimableInternal(accountId: string, limit: number): Promise<SendCandidate[]>;
   /** QUEUED (or left SENDING) → SENDING while its campaign is SENDING, one

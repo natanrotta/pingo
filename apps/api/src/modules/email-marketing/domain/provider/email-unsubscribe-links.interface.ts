@@ -6,7 +6,7 @@
 export interface IEmailUnsubscribeLinks {
   /**
    * Whether the links reach this API from a mailbox: a public https base,
-   * or any base locally. The send loop never sends without it.
+   * or any base locally. The send job never sends without it.
    */
   readonly usable: boolean;
   urlFor(recipientId: string): string;

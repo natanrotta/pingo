@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailCampaignDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import {
   assertConnected,
   loadCampaign,
@@ -18,6 +19,8 @@ export class ResumeEmailCampaignUseCase {
     private readonly campaigns: IEmailCampaignsRepository,
     @inject(DI_TOKENS.EmailConnectionsRepository)
     private readonly connections: IEmailConnectionsRepository,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute(
@@ -39,6 +42,7 @@ export class ResumeEmailCampaignUseCase {
       ...(campaign.startedAt ? {} : { startedAt: now }),
     });
     if (!done) throw emailCampaignInvalidState("CANCELED");
+    await this.sendQueue.sendFor(accountId);
     return (await loadCampaign(this.campaigns, accountId, id)).toJSON();
   }
 }

@@ -125,8 +125,8 @@ func target(ctx context.Context, tx pgx.Tx, deviceID string, c MessageChange, ex
 }
 
 // deleteForEveryone keeps the message in its place, without what it said; its
-// file goes with it (the API's media loop deletes the file of a deleted
-// message).
+// file goes with it (the API's daily task `deletedFiles` deletes the file of
+// a deleted message).
 func deleteForEveryone(ctx context.Context, tx pgx.Tx, deviceID string, c MessageChange) (changed, bool, error) {
 	ref, _, ok, err := target(ctx, tx, deviceID, c, "AND $6::timestamptz IS NOT NULL")
 	if err != nil || !ok {

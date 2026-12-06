@@ -71,7 +71,7 @@ jobs:
           [ -f "$APP_DIR/docker-compose.prod.yml" ] \
             || { echo "::error::$APP_DIR/docker-compose.prod.yml not found on the host — PRODUCTION UNTOUCHED"; exit 1; }
           # `yarn deploy` sends this file; with Actions, it is copied by hand.
-          # The API runs every background loop now: an old compose file would
+          # The API runs every background job now: an old compose file would
           # still start the worker of a version with queues.
           if grep -q '^  worker:' "$APP_DIR/docker-compose.prod.yml"; then
             echo "::error::the compose file on the host still has the worker, which no longer exists — PRODUCTION UNTOUCHED. Update it first: make sync-compose"; exit 1

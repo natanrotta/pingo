@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailCampaignDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import { copyOf } from "@modules/email-marketing/application/service/campaign-audience.service";
 import {
   assertConnected,
@@ -30,6 +31,8 @@ export class ScheduleEmailCampaignUseCase {
     private readonly templates: IEmailTemplatesRepository,
     @inject(DI_TOKENS.EmailConnectionsRepository)
     private readonly connections: IEmailConnectionsRepository,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute(
@@ -55,6 +58,7 @@ export class ScheduleEmailCampaignUseCase {
       });
       // It left SCHEDULED meanwhile (promoted, canceled).
       if (!moved) throw emailCampaignInvalidState("SENDING");
+      await this.sendQueue.startAt(id, scheduledAt);
       return (await loadCampaign(this.campaigns, accountId, id)).toJSON();
     }
 
@@ -70,6 +74,7 @@ export class ScheduleEmailCampaignUseCase {
       copy: copyOf(template),
     });
     if (!done) throw emailCampaignInvalidState("SCHEDULED");
+    await this.sendQueue.startAt(id, scheduledAt);
     return (await loadCampaign(this.campaigns, accountId, id)).toJSON();
   }
 }

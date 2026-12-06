@@ -19,6 +19,7 @@ import type {
   IWebhookDeliveriesRepository,
   NewDelivery,
 } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
 import type { AppConfig } from "@shared/provider/app-config.interface";
 
 const MAX_EVENTS = 100;
@@ -55,7 +56,7 @@ interface Context {
  * Turns new events of a device into webhook deliveries, whatever its type. The
  * deliveries and the position in the log are saved together, so a crash neither
  * loses nor repeats an event, and two processes relaying one device cannot both
- * win. The delivery loop finds the new deliveries by itself.
+ * win. The relay job asks for the jobs of the URLs that have new deliveries.
  */
 @injectable()
 export class RelayEventsUseCase {
@@ -70,6 +71,8 @@ export class RelayEventsUseCase {
     private readonly conversations: IConversationsRepository,
     @inject(DI_TOKENS.AppConfig)
     private readonly config: AppConfig,
+    @inject(DI_TOKENS.WebhookQueue)
+    private readonly queue: IWebhookQueue,
   ) {}
 
   /** Whether there may be more. */
@@ -121,14 +124,30 @@ export class RelayEventsUseCase {
         notBefore: this.notBefore(content.type),
       });
     }
-    await this.deliveries.fanOut({
+    const moved = await this.deliveries.fanOut({
       deviceId,
       fromSeq: relayedSeq,
       toSeq,
       deliveries: created,
       cancelDisconnectsBefore,
     });
+    // Each URL with new deliveries is asked for at its first one's time.
+    if (moved) await this.askDeliveries(deviceId, created);
     return toSeq < stream.lastSeq || events.length === MAX_EVENTS;
+  }
+
+  private async askDeliveries(
+    deviceId: string,
+    created: NewDelivery[],
+  ): Promise<void> {
+    const first = new Map<DeviceWebhookHook, Date>();
+    for (const { hook, notBefore } of created) {
+      const at = first.get(hook);
+      if (!at || notBefore < at) first.set(hook, notBefore);
+    }
+    for (const [hook, runAt] of first) {
+      await this.queue.deliver({ deviceId, hook }, runAt);
+    }
   }
 
   private async readContext(

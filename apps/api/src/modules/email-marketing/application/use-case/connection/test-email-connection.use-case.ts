@@ -4,6 +4,7 @@ import {
   type EmailConnectionCheckDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import {
   markInvalidOnRefusal,
   openConnection,
@@ -28,6 +29,8 @@ export class TestEmailConnectionUseCase {
     private readonly connections: IEmailConnectionsRepository,
     @inject(DI_TOKENS.EmailCampaignProvider)
     private readonly provider: IEmailCampaignProvider,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly sendQueue: IEmailSendQueue,
   ) {}
 
   async execute(accountId: string): Promise<EmailConnectionCheckDTO> {
@@ -47,6 +50,8 @@ export class TestEmailConnectionUseCase {
       planDailyLimit: dailyLimit,
       domainVerified: domain !== null,
     });
+    // An ACTIVE check clears the pauses: what was waiting sends now.
+    await this.sendQueue.sendFor(accountId);
     if (!domain) {
       throw emailDomainNotVerified(
         account.domains

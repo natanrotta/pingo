@@ -3,7 +3,7 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import type { Prisma } from "@generated/prisma/client";
 import { AesGcmContentCipher } from "@core/provider/cipher/aes-gcm-content-cipher";
 import { PrismaContactsRepository } from "@modules/contacts/infrastructure/repository/prisma-contacts.repository";
-import { RunEmailSendsUseCase } from "@modules/email-marketing/application/use-case/sends";
+import { SendAccountEmailsUseCase } from "@modules/email-marketing/application/use-case/sends";
 import type { CreateEmailCampaignData } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
 import { FakeEmailCampaignProvider } from "@modules/email-marketing/test/fake-email-campaign-provider";
 import { noTestDatabase } from "@test/database";
@@ -293,7 +293,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     expect(await sends.sendingCampaignsInternal(accountId)).toHaveLength(1);
   });
 
-  it("promotes due schedules once, from any fresh instance (AC-4)", async () => {
+  it("starts a due schedule once, from any fresh instance, and names its account (AC-4)", async () => {
     const at = new Date(Date.now() + 10 * 60_000);
     const [a] = await contacts(1);
     const campaign = await campaigns.create(
@@ -301,22 +301,23 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       base({ status: "SCHEDULED", copy, scheduledAt: at, recipients: [a!] }),
     );
     expect(
-      await new PrismaEmailSendsRepository().promoteDueInternal(
+      await new PrismaEmailSendsRepository().startDueInternal(
+        campaign.id,
         new Date(),
-        100,
       ),
-    ).toBe(0);
+    ).toBeNull();
     const runAt = new Date(at.getTime() + 1000);
-    // Two processes at once: one of them takes it.
-    const promoted = await Promise.all([
-      new PrismaEmailSendsRepository().promoteDueInternal(runAt, 100),
-      new PrismaEmailSendsRepository().promoteDueInternal(runAt, 100),
+    // Two jobs at once: one of them starts it.
+    const started = await Promise.all([
+      new PrismaEmailSendsRepository().startDueInternal(campaign.id, runAt),
+      new PrismaEmailSendsRepository().startDueInternal(campaign.id, runAt),
     ]);
-    expect(promoted.reduce((n, x) => n + x, 0)).toBe(1);
+    expect(started.filter(Boolean)).toEqual([accountId]);
     const row = await prisma.email_campaign.findUniqueOrThrow({
       where: { id: campaign.id },
     });
     expect(row).toMatchObject({ status: "SENDING", started_at: runAt });
+    expect(await sends.startDueInternal(randomUUID(), runAt)).toBeNull();
   });
 
   it("claims stale sends first, then the queue in turns, and completes", async () => {
@@ -408,105 +409,53 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       },
     });
 
-  it("serves an account that can send though 20 others are out of quota (starvation)", async () => {
-    const made: string[] = [];
-    try {
-      for (let i = 0; i < 20; i++) {
-        const spent = (
-          await prisma.account.create({ data: { name: `spent-${i}` } })
-        ).id;
-        made.push(spent);
-        await connect(spent, {
-          // Served before the ready one: they would come first.
-          last_served_at: new Date(Date.now() - 3600_000),
-          ...(i % 2 === 0
-            ? { quota_resets_at: new Date(Date.now() + 3600_000) }
-            : { daily_limit: 1 }),
-        });
-        const contact = await prisma.contact.create({
-          data: {
-            account_id: spent,
-            source: "MANUAL",
-            name: "x",
-            email: `x${i}@x.com`,
-          },
-        });
-        const campaign = await prisma.email_campaign.create({
-          data: {
-            account_id: spent,
-            name: "c",
-            template_id: (await templates.create(spent, { name: "T", ...copy }))
-              .id,
-            status: "SENDING",
-            subject: "s",
-            html: "h",
-            started_at: new Date(),
-          },
-        });
-        if (i % 2 === 1) {
-          // The day's one e-mail already went.
-          await prisma.email_campaign_recipient.create({
-            data: {
-              account_id: spent,
-              campaign_id: campaign.id,
-              contact_id: contact.id,
-              email: "x@x.com",
-              status: "SENT",
-              sent_at: new Date(),
-            },
-          });
-        }
-      }
-      await connect(accountId);
-      const [a] = await contacts(1);
-      await campaigns.create(
-        accountId,
-        base({
-          status: "SENDING",
-          copy,
-          startedAt: new Date(),
-          recipients: [a!],
-        }),
-      );
-      const now = new Date();
-      const day = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-      );
-      const ready = await sends.accountsReadyInternal(now, day, 20);
-      expect(ready).toContain(accountId);
-      expect(ready.some((id) => made.includes(id))).toBe(false);
-    } finally {
-      await prisma.account.deleteMany({ where: { id: { in: made } } });
-    }
-  }, 30_000);
+  it("says until when an account's sends wait: the later of its quota and its outage", async () => {
+    const now = new Date();
+    const inMinutes = (m: number) => new Date(now.getTime() + m * 60_000);
+    await connect(accountId, {
+      quota_resets_at: inMinutes(60),
+      send_retry_at: inMinutes(5),
+    });
+    expect(await sends.pausedUntilInternal(accountId, now)).toEqual(
+      inMinutes(60),
+    );
+    expect(
+      await sends.pausedUntilInternal(accountId, inMinutes(61)),
+    ).toBeNull();
+    expect(await sends.pausedUntilInternal(otherId, now)).toBeNull();
+  });
 
-  it("rotates the accounts and holds one lease at a time, without a transaction", async () => {
+  it("lists what the jobs left: the accounts sending and the schedules", async () => {
+    const [a, b] = await contacts(2);
+    const at = new Date(Date.now() + 3600_000);
+    await campaigns.create(
+      accountId,
+      base({
+        status: "SENDING",
+        copy,
+        startedAt: new Date(),
+        recipients: [a!],
+      }),
+    );
+    const scheduled = await campaigns.create(
+      accountId,
+      base({ status: "SCHEDULED", copy, scheduledAt: at, recipients: [b!] }),
+    );
+    await campaigns.create(accountId, base());
+    const pending = await sends.pendingInternal();
+    expect(pending.accountIds.filter((id) => id === accountId)).toEqual([
+      accountId,
+    ]);
+    expect(
+      pending.scheduled.filter((s) => s.campaignId === scheduled.id),
+    ).toEqual([{ campaignId: scheduled.id, scheduledAt: at }]);
+  });
+
+  it("holds one lease per account at a time, without a transaction", async () => {
     await connect(accountId);
     await connect(otherId);
-    for (const account of [accountId, otherId]) {
-      const template = (await templates.create(account, { name: "T", ...copy }))
-        .id;
-      await prisma.email_campaign.create({
-        data: {
-          account_id: account,
-          name: "c",
-          template_id: template,
-          status: "SENDING",
-          subject: "s",
-          html: "h",
-          started_at: new Date(),
-        },
-      });
-    }
-    const ready = () => {
-      const now = new Date();
-      return sends
-        .accountsReadyInternal(now, new Date(0), 1000)
-        .then((ids) => ids.filter((id) => id === accountId || id === otherId));
-    };
-    expect(await ready()).toEqual([accountId, otherId].sort());
-
     let inner: { acquired: boolean } | null = null;
+    let other: { acquired: boolean } | null = null;
     const outer = await sends.withAccountLeaseInternal(
       accountId,
       60_000,
@@ -516,15 +465,22 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
           60_000,
           async () => 1,
         );
-        // Leased: not ready for another process.
-        expect(await ready()).toEqual([otherId]);
+        // Another account is not held by it.
+        other = await sends.withAccountLeaseInternal(
+          otherId,
+          60_000,
+          async () => 4,
+        );
         return 2;
       },
     );
     expect(outer).toEqual({ acquired: true, value: 2 });
     expect(inner).toEqual({ acquired: false });
-    // Released, and served last: the other account comes first now.
-    expect(await ready()).toEqual([otherId, accountId]);
+    expect(other).toEqual({ acquired: true, value: 4 });
+    // Released: taken again.
+    expect(
+      await sends.withAccountLeaseInternal(accountId, 60_000, async () => 5),
+    ).toEqual({ acquired: true, value: 5 });
     // A lease that ran out is taken again.
     await prisma.millionsend_connector_auth.update({
       where: { account_id: otherId },
@@ -538,8 +494,8 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     ).toEqual({ acquired: true, value: 3 });
   });
 
-  it("counts the day's sends up to the daily limit itself (the correlated LIMIT)", async () => {
-    await connect(accountId, { daily_limit: 2 });
+  it("counts the account's sends of the day, the ones in flight too", async () => {
+    await connect(accountId);
     const [a, b, c] = await contacts(3);
     const campaign = await campaigns.create(
       accountId,
@@ -558,28 +514,21 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     const day = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     );
-    const ready = async () =>
-      (await sends.accountsReadyInternal(new Date(), day, 1000)).includes(
-        accountId,
-      );
     const sent = (id: string, at: Date) =>
       prisma.email_campaign_recipient.update({
         where: { id },
         data: { status: "SENT", sent_at: at },
       });
-
-    // Yesterday's sends do not count.
     await sent(rows[0]!.id, new Date(day.getTime() - 1));
-    expect(await ready()).toBe(true);
-    // One of two today: still ready.
+    expect(await sends.countSentSinceInternal(accountId, day)).toBe(0);
     await sent(rows[1]!.id, now);
-    expect(await ready()).toBe(true);
-    // An e-mail in flight today spends the limit too.
+    expect(await sends.countSentSinceInternal(accountId, day)).toBe(1);
     await prisma.email_campaign_recipient.update({
       where: { id: rows[2]!.id },
       data: { status: "SENDING" },
     });
-    expect(await ready()).toBe(false);
+    expect(await sends.countSentSinceInternal(accountId, day)).toBe(2);
+    expect(await sends.countSentSinceInternal(otherId, day)).toBe(0);
   });
 
   it("finds who an unsubscribe link names, suppresses the address and stamps the recipient", async () => {
@@ -722,7 +671,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     ).toEqual([]);
   });
 
-  it("the loop skips a suppressed address and sends the rest", async () => {
+  it("the job skips a suppressed address and sends the rest", async () => {
     await connections.save(accountId, {
       apiKey: "ms_db_spec_key_1234",
       fromName: "Cuidda",
@@ -752,14 +701,14 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     const provider = new FakeEmailCampaignProvider();
     provider.account = { ...provider.account, sentToday: 0, dailyLimit: 30 };
 
-    await new RunEmailSendsUseCase(
+    await new SendAccountEmailsUseCase(
       new PrismaEmailSendsRepository(),
       connections,
       provider,
       new ContactsEmailAudience(new PrismaContactsRepository(), suppressions),
       new HmacUnsubscribeLinks(["db-spec-secret"], "https://api.x"),
       mockLoggerProvider(),
-    ).execute();
+    ).execute(accountId);
 
     expect(provider.sent.map((s) => s.email.to)).toEqual([kept!.email]);
     expect(
@@ -780,7 +729,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     );
   });
 
-  it("two loop runs at once never send twice nor past the quota (AC-3)", async () => {
+  it("two jobs of an account at once never send twice nor past the quota (AC-3)", async () => {
     await connections.save(accountId, {
       apiKey: "ms_db_spec_key_1234",
       fromName: "Cuidda",
@@ -807,7 +756,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       new PrismaEmailSuppressionsRepository(),
     );
     const loop = () =>
-      new RunEmailSendsUseCase(
+      new SendAccountEmailsUseCase(
         new PrismaEmailSendsRepository(),
         connections,
         provider,
@@ -816,8 +765,10 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
         mockLoggerProvider(),
       );
 
-    await Promise.all([loop().execute(), loop().execute()]);
-    await Promise.all([loop().execute(), loop().execute()]);
+    const turn = () =>
+      Promise.all([loop().execute(accountId), loop().execute(accountId)]);
+    await turn();
+    await turn();
 
     const keys = provider.sent
       .filter((s) => s.email.tags["pingo_campaign"])

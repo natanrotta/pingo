@@ -1,18 +1,21 @@
 import { DI_TOKENS } from "@core/container/tokens";
+import {
+  FAILED_JOB_RETRY_MS,
+  type JobHandler,
+  type JobWorkers,
+} from "@core/provider/queue";
 import { FakeDeviceEventsListener } from "@modules/events/test/fake-device-events.listener";
 import {
   DeliverWebhooksUseCase,
   RelayEventsUseCase,
 } from "@modules/webhooks/application/use-case/webhooks";
 import type { DeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
-import { mockWebhookDeliveriesRepository } from "@modules/webhooks/test/mock-webhook-deliveries.repository";
 import {
-  DELIVERY_SLOTS,
-  RELAY_BATCH,
-  RELAY_LEASE_MS,
-  startWebhookLoop,
-  WebhookLoop,
-} from "./webhook.job";
+  WEBHOOK_DELIVER_QUEUE,
+  WEBHOOK_RELAY_QUEUE,
+} from "@modules/webhooks/infrastructure/provider/job-webhook-queue.provider";
+import { mockWebhookDeliveriesRepository } from "@modules/webhooks/test/mock-webhook-deliveries.repository";
+import { CATCH_UP_LIMIT, startWebhookJobs, WebhookJobs } from "./webhook.job";
 
 const registry = vi.hoisted(() => new Map<unknown, unknown>());
 vi.mock("tsyringe", async (importOriginal) => ({
@@ -20,167 +23,185 @@ vi.mock("tsyringe", async (importOriginal) => ({
   container: { resolve: (token: unknown) => registry.get(token) },
 }));
 
-const target = (deviceId: string): DeliveryWork => ({
-  deviceId,
-  hook: "onReceive",
-});
+const target: DeliveryWork = { deviceId: "a", hook: "onReceive" };
+const LATER = new Date("2026-12-04T12:05:00Z");
 
-/** A promise that the test ends. */
-const deferred = () => {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => (resolve = done));
-  return { promise, resolve };
-};
+/** Lets the promises already resolved run their callbacks. */
+const settle = () => new Promise((done) => setTimeout(done, 0));
 
-describe("the webhook loop", () => {
-  const now = new Date("2026-12-04T12:00:00Z");
+describe("the webhook jobs", () => {
   const relay = { execute: vi.fn<(deviceId: string) => Promise<boolean>>() };
   const deliver = {
     execute: vi.fn<(target: DeliveryWork) => Promise<Date | null>>(),
   };
+  const queue = {
+    relay: vi.fn<(deviceId: string, runAt?: Date) => Promise<void>>(),
+    deliver: vi.fn<(target: DeliveryWork, runAt?: Date) => Promise<void>>(),
+  };
   const logger = { error: vi.fn() };
   let deliveries: ReturnType<typeof mockWebhookDeliveriesRepository>;
-  let loop: WebhookLoop;
+  let jobs: WebhookJobs;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    deliveries = mockWebhookDeliveriesRepository();
-    deliveries.claimPendingStreams.mockResolvedValue([]);
-    deliveries.listOverdue.mockResolvedValue([]);
+    queue.relay.mockResolvedValue(undefined);
+    queue.deliver.mockResolvedValue(undefined);
     relay.execute.mockResolvedValue(false);
     deliver.execute.mockResolvedValue(null);
-    loop = new WebhookLoop(deliveries, relay, deliver, logger);
+    deliveries = mockWebhookDeliveriesRepository();
+    jobs = new WebhookJobs(queue, deliveries, relay, deliver, logger);
   });
 
-  it("relays the woken devices and the ones whose lease ended, each once", async () => {
-    deliveries.claimPendingStreams.mockResolvedValueOnce(["b", "c"]);
-    loop.wake("a");
-    loop.wake("b");
-    await loop.run(now);
-    expect(deliveries.claimPendingStreams).toHaveBeenCalledWith(
-      new Date(now.getTime() - RELAY_LEASE_MS),
-      now,
-      RELAY_BATCH,
+  it("an event asks for its device's relay", async () => {
+    jobs.onEvent("a");
+    await settle();
+    expect(queue.relay).toHaveBeenCalledExactlyOnceWith("a");
+  });
+
+  it("events while one ask is on the way make one more ask, not one each", async () => {
+    let answer!: () => void;
+    queue.relay.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    jobs.onEvent("a");
+    jobs.onEvent("a");
+    jobs.onEvent("a");
+    expect(queue.relay).toHaveBeenCalledTimes(1);
+    answer();
+    await settle();
+    expect(queue.relay).toHaveBeenCalledTimes(2);
+  });
+
+  it("an ask that fails is logged, with no content", async () => {
+    queue.relay.mockRejectedValueOnce(new RangeError("db down"));
+    jobs.onEvent("a");
+    await settle();
+    expect(logger.error).toHaveBeenCalledWith(
+      { job: "webhooks", deviceId: "a", error: "RangeError" },
+      expect.any(String),
     );
-    expect(relay.execute.mock.calls).toEqual([["a"], ["b"], ["c"]]);
-    await loop.run(now);
-    expect(relay.execute).toHaveBeenCalledTimes(3);
   });
 
-  it("a device with more events goes on in the next round", async () => {
+  it("a relay with more events asks for itself again; one done does not", async () => {
     relay.execute.mockResolvedValueOnce(true);
-    loop.wake("a");
-    await loop.run(now);
-    await loop.run(now);
-    expect(relay.execute.mock.calls).toEqual([["a"], ["a"]]);
+    await jobs.runRelay({ deviceId: "a" });
+    expect(queue.relay).toHaveBeenCalledExactlyOnceWith("a");
+    await jobs.runRelay({ deviceId: "a" });
+    expect(queue.relay).toHaveBeenCalledOnce();
   });
 
-  it("a device that fails does not stop the others, and says nothing of them", async () => {
-    relay.execute.mockRejectedValueOnce(new TypeError("db down"));
-    loop.wake("a");
-    loop.wake("b");
-    await expect(loop.run(now)).resolves.toBeUndefined();
-    expect(relay.execute).toHaveBeenCalledTimes(2);
+  it("a URL's job asks for itself at its next attempt, or not at all", async () => {
+    deliver.execute.mockResolvedValueOnce(LATER);
+    await jobs.runDeliver(target);
+    expect(queue.deliver).toHaveBeenCalledExactlyOnceWith(target, LATER);
+    await jobs.runDeliver(target);
+    expect(queue.deliver).toHaveBeenCalledOnce();
+  });
+
+  it("a relay that fails asks for the device's pending URLs and itself a minute later, not raised", async () => {
+    const before = Date.now();
+    relay.execute.mockRejectedValueOnce(new TypeError("x"));
+    deliveries.pendingTargets.mockResolvedValueOnce([{ target, dueAt: LATER }]);
+    await expect(jobs.runRelay({ deviceId: "a" })).resolves.toBeUndefined();
+    expect(deliveries.pendingTargets).toHaveBeenCalledWith(CATCH_UP_LIMIT, "a");
+    expect(queue.deliver).toHaveBeenCalledExactlyOnceWith(target, LATER);
+    const [deviceId, runAt] = queue.relay.mock.calls[0]!;
+    expect(deviceId).toBe("a");
+    expect(runAt!.getTime()).toBeGreaterThanOrEqual(
+      before + FAILED_JOB_RETRY_MS,
+    );
     expect(logger.error).toHaveBeenCalledWith(
       { job: "webhooks", deviceId: "a", error: "TypeError" },
       expect.any(String),
     );
   });
 
-  it("delivers the URLs that are due, without waiting for them", async () => {
-    deliveries.listOverdue.mockResolvedValue([target("a"), target("b")]);
-    const slow = deferred();
-    deliver.execute.mockReturnValueOnce(slow.promise.then(() => null));
-    await loop.run(now);
-    expect(deliveries.listOverdue).toHaveBeenCalledWith(now, DELIVERY_SLOTS);
-    expect(deliver.execute.mock.calls).toEqual([[target("a")], [target("b")]]);
-    slow.resolve();
-    await loop.drain();
-  });
-
-  it("never delivers one URL twice at once in a process", async () => {
-    deliveries.listOverdue.mockResolvedValue([target("a")]);
-    const slow = deferred();
-    deliver.execute.mockReturnValueOnce(slow.promise.then(() => null));
-    await loop.run(now);
-    await loop.run(now);
-    expect(deliver.execute).toHaveBeenCalledTimes(1);
-    slow.resolve();
-    await loop.drain();
-    await loop.run(now);
-    expect(deliver.execute).toHaveBeenCalledTimes(2);
-  });
-
-  it("delivers at most its slots at once", async () => {
-    const many = Array.from({ length: DELIVERY_SLOTS + 5 }, (_, i) =>
-      target(`d-${i}`),
+  it("a URL's job that fails asks for itself a minute later, not raised", async () => {
+    const before = Date.now();
+    deliver.execute.mockRejectedValueOnce(new TypeError("y"));
+    await expect(jobs.runDeliver(target)).resolves.toBeUndefined();
+    const [asked, runAt] = queue.deliver.mock.calls[0]!;
+    expect(asked).toEqual(target);
+    expect(runAt!.getTime()).toBeGreaterThanOrEqual(
+      before + FAILED_JOB_RETRY_MS,
     );
-    deliveries.listOverdue.mockResolvedValue(many);
-    const slow = deferred();
-    deliver.execute.mockReturnValue(slow.promise.then(() => null));
-    await loop.run(now);
-    expect(deliver.execute).toHaveBeenCalledTimes(DELIVERY_SLOTS);
-    await loop.run(now);
-    expect(deliveries.listOverdue).toHaveBeenCalledTimes(1);
-    slow.resolve();
-    await loop.drain();
   });
 
-  it("a URL that fails is logged, and frees its slot", async () => {
-    deliveries.listOverdue.mockResolvedValue([target("a")]);
-    deliver.execute.mockRejectedValueOnce(new RangeError("boom"));
-    await loop.run(now);
-    await loop.drain();
-    expect(logger.error).toHaveBeenCalledWith(
-      {
-        job: "webhooks",
-        deviceId: "a",
-        hook: "onReceive",
-        error: "RangeError",
-      },
-      expect.any(String),
+  it("a failure the queue cannot take either is raised: pg-boss retries the job", async () => {
+    relay.execute.mockRejectedValueOnce(new TypeError("x"));
+    queue.relay.mockRejectedValueOnce(new Error("queue down"));
+    await expect(jobs.runRelay({ deviceId: "a" })).rejects.toThrow(
+      "queue down",
     );
-    await loop.run(now);
-    expect(deliver.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("the catch-up asks for every stream and URL with work, each at its time", async () => {
+    deliveries.pendingStreams.mockResolvedValueOnce(["a", "b"]);
+    deliveries.pendingTargets.mockResolvedValueOnce([{ target, dueAt: LATER }]);
+    await jobs.catchUp();
+    expect(deliveries.pendingStreams).toHaveBeenCalledWith(CATCH_UP_LIMIT);
+    expect(deliveries.pendingTargets).toHaveBeenCalledWith(
+      CATCH_UP_LIMIT,
+      undefined,
+    );
+    expect(queue.relay.mock.calls).toEqual([["a"], ["b"]]);
+    expect(queue.deliver).toHaveBeenCalledExactlyOnceWith(target, LATER);
   });
 
   describe("started in a process", () => {
     let listener: FakeDeviceEventsListener;
+    let handlers: Map<string, JobHandler<object>>;
+    let workers: JobWorkers;
 
     beforeEach(() => {
-      vi.useFakeTimers({ now });
       listener = new FakeDeviceEventsListener();
+      handlers = new Map();
+      workers = {
+        work: vi.fn(async (name: string, _options, handler) => {
+          handlers.set(name, handler as JobHandler<object>);
+        }) as JobWorkers["work"],
+        schedule: vi.fn(),
+      };
       registry
+        .set(DI_TOKENS.WebhookQueue, queue)
         .set(DI_TOKENS.WebhookDeliveriesRepository, deliveries)
         .set(DI_TOKENS.DeviceEventsListener, listener)
         .set(RelayEventsUseCase, relay)
         .set(DeliverWebhooksUseCase, deliver);
     });
-    afterEach(() => vi.useRealTimers());
 
-    it("a new event is relayed in the next round", async () => {
-      const stop = startWebhookLoop(logger);
-      await vi.advanceTimersByTimeAsync(0);
+    it("runs both queues, and a new event asks for the relay", async () => {
+      const unsubscribe = await startWebhookJobs(workers, logger);
+      expect([...handlers.keys()]).toEqual([
+        WEBHOOK_RELAY_QUEUE,
+        WEBHOOK_DELIVER_QUEUE,
+      ]);
       listener.emit("a");
-      await vi.advanceTimersByTimeAsync(1_000);
+      await settle();
+      expect(queue.relay).toHaveBeenCalledWith("a");
+      await handlers.get(WEBHOOK_RELAY_QUEUE)!({ deviceId: "a" });
       expect(relay.execute).toHaveBeenCalledWith("a");
-      await stop();
+      unsubscribe();
+      expect(listener.size).toBe(0);
     });
 
-    it("stops listening, then waits for the deliveries in progress", async () => {
-      deliveries.listOverdue.mockResolvedValueOnce([target("a")]);
-      const slow = deferred();
-      deliver.execute.mockReturnValueOnce(slow.promise.then(() => null));
-      const stop = startWebhookLoop(logger);
-      await vi.advanceTimersByTimeAsync(0);
-      let stopped = false;
-      const stopping = stop().then(() => (stopped = true));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(listener.size).toBe(0);
-      expect(stopped).toBe(false);
-      slow.resolve();
-      await stopping;
-      expect(stopped).toBe(true);
+    it("catches up at start and each time the listener listens again", async () => {
+      await startWebhookJobs(workers, logger);
+      await settle();
+      expect(deliveries.pendingStreams).toHaveBeenCalledTimes(1);
+      listener.listen();
+      await settle();
+      expect(deliveries.pendingStreams).toHaveBeenCalledTimes(2);
+    });
+
+    it("a catch-up that fails is logged and does not stop the start", async () => {
+      deliveries.pendingStreams.mockRejectedValueOnce(new RangeError("down"));
+      await expect(startWebhookJobs(workers, logger)).resolves.toBeTypeOf(
+        "function",
+      );
+      await settle();
+      expect(logger.error).toHaveBeenCalledWith(
+        { job: "webhooks", error: "RangeError" },
+        expect.any(String),
+      );
     });
   });
 });

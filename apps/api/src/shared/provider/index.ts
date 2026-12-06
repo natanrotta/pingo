@@ -28,6 +28,7 @@ export {
 export { ExternalDependencyHealth } from "./health.interface";
 export { IMailProvider, SendMailInput } from "./mail-provider.interface";
 export { IContentCipher } from "./content-cipher.interface";
+export { IJobQueue, EnqueueOptions } from "./job-queue.interface";
 export {
   ICiProvider,
   CiRun,

@@ -231,7 +231,7 @@ async function applyToAccount(
   change: AccountChange,
 ): Promise<void> {
   if (change.kind === "quota") {
-    // The send loop waits for it; a later date never moves back.
+    // The send job waits for it; a later date never moves back.
     await tx.millionsend_connector_auth.updateMany({
       where: {
         account_id: accountId,
@@ -260,7 +260,7 @@ async function applyToAccount(
   }
   // A pause older than the last resume ("Testar conexão" after fixing it at
   // MillionSend), or than the alert stored, is history: it pauses nothing.
-  // As a 403 of MillionSend does in the send loop: the connection pauses,
+  // As a 403 of MillionSend does in the send job: the connection pauses,
   // and so do the campaigns being sent.
   const paused = await tx.$executeRaw`
     UPDATE millionsend_connector_auth

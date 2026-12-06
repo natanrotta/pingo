@@ -7,6 +7,8 @@ import type { IHistorySyncsRepository } from "@modules/devices/domain/repository
 import { PrismaHistorySyncsRepository } from "@modules/devices/infrastructure/repository/prisma-history-syncs.repository";
 import { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import type { IDeviceProfilesRepository } from "@modules/devices/domain/repository/device-profiles-repository.interface";
+import type { IDeviceProfileQueue } from "@modules/devices/domain/provider/device-profile-queue.interface";
+import { JobDeviceProfileQueue } from "@modules/devices/infrastructure/provider/job-device-profile-queue.provider";
 import { PrismaDeviceProfilesRepository } from "@modules/devices/infrastructure/repository/prisma-device-profiles.repository";
 
 /** The WhatsApp gateway is bound by the composition root, which picks the
@@ -25,6 +27,10 @@ export function registerDevicesModule(container: DependencyContainer): void {
   );
   // One per process: the "sync now" imports that run in it.
   container.registerSingleton(DI_TOKENS.HistorySyncTracker, HistorySyncTracker);
+  container.registerSingleton<IDeviceProfileQueue>(
+    DI_TOKENS.DeviceProfileQueue,
+    JobDeviceProfileQueue,
+  );
   container.registerSingleton<IDeviceProfilesRepository>(
     DI_TOKENS.DeviceProfilesRepository,
     PrismaDeviceProfilesRepository,

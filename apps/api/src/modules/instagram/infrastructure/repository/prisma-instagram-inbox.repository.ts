@@ -504,7 +504,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     const saved: { id: string; type: InstagramMessagePart["type"] }[] = [];
     for (const part of message.parts) {
       const raw = part.mediaUrl ? JSON.stringify({ url: part.mediaUrl }) : null;
-      // The media loop copies the file from Meta, but the one of a story
+      // The `media-store` job copies the file from Meta, but the one of a story
       // mention, which Meta asks not to keep: that one is read live.
       const mediaStatus =
         raw === null

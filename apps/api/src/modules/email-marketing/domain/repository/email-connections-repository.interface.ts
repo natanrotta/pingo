@@ -81,7 +81,7 @@ export interface IEmailConnectionsRepository {
     registration: EmailWebhookRegistration,
   ): Promise<EmailConnection | null>;
 
-  // System-triggered: the `email-sends` loop, for the account whose
+  // System-triggered: the `email-send` job, for the account whose
   // campaigns it is sending. Never reachable from a request.
   findWithKeyInternal(
     accountId: string,

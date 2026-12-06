@@ -7,85 +7,71 @@ import type {
   IEmailSendsRepository,
   SendCandidate,
   SendSettlement,
+  PendingSends,
   SendingCampaign,
-  StrandedAccount,
   UnsubscribeTarget,
 } from "@modules/email-marketing/domain/repository/email-sends-repository.interface";
 import { countSent } from "./prisma-email-campaigns.repository";
-
-const STRANDED_REASON = {
-  INVALID: "connection_invalid",
-  PAUSED: "connection_paused",
-} as const;
 
 const LEFT = ["QUEUED", "SENDING"] as const;
 
 @injectable()
 export class PrismaEmailSendsRepository implements IEmailSendsRepository {
-  async promoteDueInternal(now: Date, limit: number): Promise<number> {
+  async startDueInternal(
+    campaignId: string,
+    now: Date,
+  ): Promise<string | null> {
     try {
-      // Two processes promoting together each take different rows.
-      return await prisma.$executeRaw`
+      const rows = await prisma.$queryRaw<{ account_id: string }[]>`
         UPDATE email_campaign SET status = 'SENDING', started_at = ${now},
           updated_at = ${now}
-        WHERE id IN (
-          SELECT id FROM email_campaign
-          WHERE status = 'SCHEDULED' AND scheduled_at <= ${now}
-          ORDER BY scheduled_at
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)`;
+        WHERE id = ${campaignId} AND status = 'SCHEDULED'
+          AND scheduled_at <= ${now}
+        RETURNING account_id`;
+      return rows[0]?.account_id ?? null;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async accountsReadyInternal(
+  async pausedUntilInternal(
+    accountId: string,
     now: Date,
-    dayStart: Date,
-    limit: number,
-  ): Promise<string[]> {
+  ): Promise<Date | null> {
     try {
-      // Pingo's count is bounded by the limit itself (it only has to tell
-      // whether it is reached); MillionSend's is read in the round.
-      const rows = await prisma.$queryRaw<{ account_id: string }[]>`
-        SELECT a.account_id FROM millionsend_connector_auth a
-        WHERE a.status = 'ACTIVE'
-          AND (a.quota_resets_at IS NULL OR a.quota_resets_at <= ${now})
-          AND (a.send_retry_at IS NULL OR a.send_retry_at <= ${now})
-          AND (a.send_lease_until IS NULL OR a.send_lease_until <= ${now})
-          AND EXISTS (
-            SELECT 1 FROM email_campaign c
-            WHERE c.account_id = a.account_id AND c.status = 'SENDING')
-          AND (
-            SELECT count(*) FROM (
-              SELECT 1 FROM email_campaign_recipient r
-              WHERE r.account_id = a.account_id
-                AND (r.sent_at >= ${dayStart}
-                  OR (r.status = 'SENDING' AND r.updated_at >= ${dayStart}))
-              LIMIT a.daily_limit) AS spent
-          ) < a.daily_limit
-        ORDER BY a.last_served_at ASC NULLS FIRST, a.account_id
-        LIMIT ${limit}`;
-      return rows.map((row) => row.account_id);
+      const row = await prisma.millionsend_connector_auth.findFirst({
+        where: { account_id: accountId },
+        select: { quota_resets_at: true, send_retry_at: true },
+      });
+      const until = [row?.quota_resets_at, row?.send_retry_at]
+        .filter((at): at is Date => at != null && at > now)
+        .sort((a, b) => b.getTime() - a.getTime());
+      return until[0] ?? null;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async accountsStrandedInternal(limit: number): Promise<StrandedAccount[]> {
+  async pendingInternal(): Promise<PendingSends> {
     try {
-      const rows = await prisma.$queryRaw<
-        { account_id: string; status: "INVALID" | "PAUSED" | null }[]
-      >`
-        SELECT DISTINCT c.account_id, a.status::text AS status
-        FROM email_campaign c
-        LEFT JOIN millionsend_connector_auth a ON a.account_id = c.account_id
-        WHERE c.status = 'SENDING' AND (a.id IS NULL OR a.status <> 'ACTIVE')
-        LIMIT ${limit}`;
-      return rows.map((row) => ({
-        accountId: row.account_id,
-        reason: row.status ? STRANDED_REASON[row.status] : "disconnected",
-      }));
+      const [sending, scheduled] = await Promise.all([
+        prisma.email_campaign.findMany({
+          where: { status: "SENDING" },
+          select: { account_id: true },
+          distinct: ["account_id"],
+        }),
+        prisma.email_campaign.findMany({
+          where: { status: "SCHEDULED", scheduled_at: { not: null } },
+          select: { id: true, scheduled_at: true },
+        }),
+      ]);
+      return {
+        accountIds: sending.map((row) => row.account_id),
+        scheduled: scheduled.map((row) => ({
+          campaignId: row.id,
+          scheduledAt: row.scheduled_at as Date,
+        })),
+      };
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -110,7 +96,6 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
         data: {
           send_lease_id: leaseId,
           send_lease_until: new Date(now.getTime() + leaseMs),
-          last_served_at: now,
         },
       }));
     } catch (error) {

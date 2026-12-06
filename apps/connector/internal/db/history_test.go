@@ -172,3 +172,41 @@ func TestThePairingImportHappensOnceAndACancelSticks(t *testing.T) {
 		t.Error("the next chunk reopened the import")
 	}
 }
+
+func TestAFileOfTheHistoryWakesTheMediaJob(t *testing.T) {
+	d, deviceID := testDB(t)
+	conn, err := d.pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Hijack().Close(context.Background()) }()
+	if _, err := conn.Exec(t.Context(), `LISTEN device_events`); err != nil {
+		t.Fatal(err)
+	}
+	received := func() string {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		notification, err := conn.Conn().WaitForNotification(ctx)
+		if err != nil {
+			return ""
+		}
+		return notification.Payload
+	}
+	text := inbound("T1", "77@lid", "")
+	if err := d.SaveHistory(t.Context(), deviceID, text.Chat, []Message{text}); err != nil {
+		t.Fatal(err)
+	}
+	photo := inbound("P1", "77@lid", "")
+	photo.Type, photo.HasMedia, photo.MediaMime = "image", true, "image/jpeg"
+	if err := d.SaveHistory(t.Context(), deviceID, photo.Chat, []Message{photo}); err != nil {
+		t.Fatal(err)
+	}
+	// The first notice is the photo's: the text woke nothing.
+	if got := received(); got != deviceID {
+		t.Errorf("got %q, want the device", got)
+	}
+	// Still not news: no event behind it.
+	if n := one[int](t, d, `SELECT count(*) FROM device_event WHERE device_id = $1`, deviceID); n != 0 {
+		t.Errorf("%d events", n)
+	}
+}

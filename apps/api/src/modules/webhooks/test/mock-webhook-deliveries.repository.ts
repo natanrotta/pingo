@@ -5,8 +5,9 @@ export const mockWebhookDeliveriesRepository = () => ({
   listDead: vi.fn<IWebhookDeliveriesRepository["listDead"]>(),
   resend: vi.fn<IWebhookDeliveriesRepository["resend"]>(),
   findStream: vi.fn<IWebhookDeliveriesRepository["findStream"]>(),
-  claimPendingStreams:
-    vi.fn<IWebhookDeliveriesRepository["claimPendingStreams"]>(),
+  pendingStreams: vi
+    .fn<IWebhookDeliveriesRepository["pendingStreams"]>()
+    .mockResolvedValue([]),
   fanOut: vi
     .fn<IWebhookDeliveriesRepository["fanOut"]>()
     .mockResolvedValue(true),
@@ -16,7 +17,9 @@ export const mockWebhookDeliveriesRepository = () => ({
   nextAttemptAt: vi
     .fn<IWebhookDeliveriesRepository["nextAttemptAt"]>()
     .mockResolvedValue(null),
-  listOverdue: vi.fn<IWebhookDeliveriesRepository["listOverdue"]>(),
+  pendingTargets: vi
+    .fn<IWebhookDeliveriesRepository["pendingTargets"]>()
+    .mockResolvedValue([]),
   markDelivered: vi
     .fn<IWebhookDeliveriesRepository["markDelivered"]>()
     .mockResolvedValue(undefined),

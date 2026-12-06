@@ -370,33 +370,6 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
     }
   }
 
-  async claimHealthChecksInternal(now: Date, limit: number): Promise<string[]> {
-    try {
-      const rows = await prisma.$queryRaw<{ device_id: string }[]>`
-        UPDATE device_whatsapp_official SET health_checked_at = ${now}
-        WHERE device_id IN (
-          SELECT device_id FROM device_whatsapp_official
-          WHERE health_checked_at IS NULL
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED)
-        RETURNING device_id`;
-      return rows.map((row) => row.device_id);
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async requestHealthChecksInternal(wabaId: string): Promise<void> {
-    try {
-      await prisma.device_whatsapp_official.updateMany({
-        where: { official_account: { waba_id: wabaId } },
-        data: { health_checked_at: null },
-      });
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
   private async findOne(
     where: Prisma.device_whatsapp_officialWhereInput,
   ): Promise<OfficialCredentials | null> {

@@ -5,7 +5,7 @@ import { loadCampaign } from "@modules/email-marketing/application/service/campa
 import { emailCampaignInvalidState } from "@modules/email-marketing/application/service/email-errors";
 import type { IEmailCampaignsRepository } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
 
-/** "Pausar": the loop stops sending it (an e-mail already in flight ends). */
+/** "Pausar": the send job stops sending it (an e-mail already in flight ends). */
 @injectable()
 export class PauseEmailCampaignUseCase {
   constructor(

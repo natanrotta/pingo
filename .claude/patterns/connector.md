@@ -211,10 +211,10 @@ what official devices had stored encrypted.
     of type `unsupported`, with the name of what it was (`poll`, `live_location`, `event`, …).
 15. **The photos are paced too.** `POST /v1/sessions/{id}/avatar` waits its turn, one every 3 s
     per number, and fetches the file only from WhatsApp's own servers. When WhatsApp says a photo
-    changed (`events.Picture`), the chat's `avatar_checked_at` is cleared, and the API's media
-    loop takes it first. The device's own profile (`GET /v1/sessions/{id}/me`: number, push
-    or business name, about) and photo (`GET /v1/sessions/{id}/me/avatar`, the same pace) are read
-    by the API's device-profile loop.
+    changed (`events.Picture`), the chat's `avatar_checked_at` is cleared, and the device's next
+    `media-store` job in the API takes it first. The device's own profile (`GET /v1/sessions/{id}/me`:
+    number, push or business name, about) and photo (`GET /v1/sessions/{id}/me/avatar`, the same
+    pace) are read only when a user asks, by the API's `device-profile` job.
 16. **What the outbox sends:** a text, a file (image, video, audio, document; a sticker only as
     WebP, a GIF only as MP4, by the bytes), a location, 1–10 contacts (the vCards are written
     here), a reaction, and a delete for everyone. Only a text shows "typing…". A delete for

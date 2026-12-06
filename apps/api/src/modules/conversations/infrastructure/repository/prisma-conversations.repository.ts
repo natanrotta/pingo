@@ -842,54 +842,6 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     }
   }
 
-  async failInterruptedSendsInternal(before: Date, now: Date): Promise<number> {
-    try {
-      // The unofficial devices' sends belong to the connector, which settles
-      // its own.
-      const stuck = await prisma.$queryRaw<{ id: string; chat_id: string }[]>`
-        SELECT m.id, m.chat_id FROM message m
-        WHERE m.status = 'PENDING'
-          AND m.type = 'OUTBOUND'
-          AND m.created_at < ${before}
-          AND m.device_id NOT IN (SELECT device_id FROM device_whatsapp)
-        ORDER BY m.created_at
-        LIMIT ${RAW_BATCH}`;
-      let failed = 0;
-      for (const { id, chat_id: chatId } of stuck) {
-        failed += await prisma.$transaction(async (tx) => {
-          // The chat first, as every writer of its messages does.
-          await tx.$executeRaw`SELECT 1 FROM chat WHERE id = ${chatId} FOR UPDATE`;
-          const [row] = await tx.message.updateManyAndReturn({
-            where: { id, status: "PENDING" },
-            data: {
-              status: "FAILED",
-              failed_at: now,
-              error_reason: "interrupted",
-            },
-            select: { device_id: true, content_type: true },
-          });
-          if (!row) return 0;
-          await appendDeviceEvent(tx, row.device_id, "message.status", {
-            outboxId: id,
-            status: "FAILED",
-            reason: "interrupted",
-            error: {
-              reason: "interrupted",
-              code: null,
-              details: null,
-              action: null,
-            },
-            ...carrierStatus(row.content_type),
-          });
-          return 1;
-        });
-      }
-      return failed;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
   async readReceiptTargetInternal(
     chatId: string,
     readAt: Date,

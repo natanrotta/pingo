@@ -254,18 +254,6 @@ describe.skipIf(noTestDatabase)("PrismaOfficialAccountsRepository", () => {
     ).not.toContain(ended);
   });
 
-  it("a device is checked only when Meta's webhook asks, and once", async () => {
-    const deviceId = await register();
-    const claims = async () =>
-      (await sut.claimHealthChecksInternal(new Date(), 10_000)).includes(
-        deviceId,
-      );
-    expect(await claims()).toBe(false);
-    await sut.requestHealthChecksInternal(wabaId);
-    expect(await claims()).toBe(true);
-    expect(await claims()).toBe(false);
-  });
-
   it("finds the device of a number, and the account of a WABA", async () => {
     const id = randomUUID();
     const deviceId = await register({

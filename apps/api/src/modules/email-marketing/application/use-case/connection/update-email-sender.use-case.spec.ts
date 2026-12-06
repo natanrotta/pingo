@@ -4,20 +4,24 @@ import { emailKeyInvalid } from "@modules/email-marketing/application/service/em
 import { makeProviderAccount } from "@modules/email-marketing/test/email-marketing.factory";
 import { FakeEmailCampaignProvider } from "@modules/email-marketing/test/fake-email-campaign-provider";
 import { InMemoryEmailConnectionsRepository } from "@modules/email-marketing/test/in-memory-email-connections.repository";
+import { FakeEmailSendQueue } from "@modules/email-marketing/test/fake-email-send-queue";
 import { UpdateEmailSenderUseCase } from "./update-email-sender.use-case";
 
 describe("UpdateEmailSenderUseCase", () => {
   let connections: InMemoryEmailConnectionsRepository;
   let provider: FakeEmailCampaignProvider;
+  let sendQueue: FakeEmailSendQueue;
   let sut: UpdateEmailSenderUseCase;
 
   beforeEach(() => {
     connections = new InMemoryEmailConnectionsRepository();
     provider = new FakeEmailCampaignProvider();
+    sendQueue = new FakeEmailSendQueue();
     sut = new UpdateEmailSenderUseCase(
       connections,
       provider,
       new FakeEmailWebhookEndpoint(),
+      sendQueue,
     );
     connections.seed({ accountId: "a" });
   });
@@ -102,5 +106,12 @@ describe("UpdateEmailSenderUseCase", () => {
       statusCode: 409,
       code: ErrorCodes.EMAIL_PROVIDER_NOT_CONNECTED,
     });
+  });
+
+  it("asks the queue for the sends only when the daily limit changed", async () => {
+    await sut.execute({ accountId: "a", fromName: "Ana" });
+    expect(sendQueue.sends).toEqual([]);
+    await sut.execute({ accountId: "a", dailyLimit: 50 });
+    expect(sendQueue.sends).toEqual([{ accountId: "a" }]);
   });
 });

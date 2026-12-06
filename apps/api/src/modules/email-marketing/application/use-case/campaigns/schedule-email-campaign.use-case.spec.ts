@@ -14,6 +14,7 @@ const setup = () => {
     world.campaigns,
     world.templates,
     world.connections,
+    world.sendQueue,
   );
   return { ...world, sut };
 };
@@ -91,5 +92,17 @@ describe("ScheduleEmailCampaignUseCase", () => {
     await expect(
       sut.execute(ACCOUNT, first.id, LATER, NOW),
     ).rejects.toMatchObject({ code: "EMAIL_CAMPAIGN_INVALID_STATE" });
+  });
+
+  it("asks the queue to start it at its time, and again at a new one", async () => {
+    const { sut, campaign, audience, sendQueue } = setup();
+    audience.add(1);
+    const draft = await campaign();
+    await sut.execute(ACCOUNT, draft.id, IN_AN_HOUR, NOW);
+    await sut.execute(ACCOUNT, draft.id, LATER, NOW);
+    expect(sendQueue.starts).toEqual([
+      { campaignId: draft.id, scheduledAt: IN_AN_HOUR },
+      { campaignId: draft.id, scheduledAt: LATER },
+    ]);
   });
 });
