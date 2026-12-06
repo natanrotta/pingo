@@ -71,6 +71,7 @@ export function readLiveEvent(data: unknown): LiveEventDTO | null {
     direction,
     historySync,
     campaignId,
+    pipelineId,
   } = data as Record<string, unknown>;
   if (!(LIVE_EVENT_TYPES as readonly unknown[]).includes(type)) return null;
   // An e-mail campaign belongs to the account, not to a device.
@@ -83,6 +84,12 @@ export function readLiveEvent(data: unknown): LiveEventDTO | null {
           messageId: null,
           campaignId,
         }
+      : null;
+  }
+  // So do the deals of an origin.
+  if (type === "deal.updated") {
+    return isId(pipelineId)
+      ? { type, deviceId: null, chatId: null, messageId: null, pipelineId }
       : null;
   }
   if (!isId(deviceId)) return null;

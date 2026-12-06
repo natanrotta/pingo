@@ -222,6 +222,7 @@
       "done_one": "1 deal added",
       "done_other": "{{count}} deals added",
       "none": "No deals added: the contacts are no longer in the base."
-    }
+    },
+    "columnError": "This stage could not be loaded."
   }
 }

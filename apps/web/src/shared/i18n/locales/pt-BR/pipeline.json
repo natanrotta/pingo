@@ -224,6 +224,7 @@
       "done_one": "1 negócio adicionado",
       "done_other": "{{count}} negócios adicionados",
       "none": "Nenhum negócio adicionado: os contatos não estão mais na base."
-    }
+    },
+    "columnError": "Não foi possível carregar esta etapa."
   }
 }

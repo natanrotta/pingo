@@ -14,6 +14,7 @@ import {
   useDeleteDeal,
   useMoveDeal,
   usePipelineBoard,
+  usePipelineLive,
   useUpdateDealStatus,
 } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import type { DropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
@@ -50,6 +51,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   );
   const filters = useBoardFilters(knownTagIds);
   const boardQuery = usePipelineBoard(pipelineId, filters.filter);
+  usePipelineLive(pipelineId);
   const updateStatus = useUpdateDealStatus(pipelineId);
   const deleteDeal = useDeleteDeal(pipelineId);
   const moveDeal = useMoveDeal(pipelineId, filters.filter, filters.sort);

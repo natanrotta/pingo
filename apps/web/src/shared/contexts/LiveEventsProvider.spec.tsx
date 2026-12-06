@@ -144,6 +144,20 @@ describe("LiveEventsProvider", () => {
     });
   });
 
+  it("passes on a change of an origin's deals without a device, and drops one without its origin", () => {
+    const { onEvent } = listen();
+    server().onMessage({ type: "deal.updated", deviceId: null, pipelineId: "p1" });
+    server().onMessage({ type: "deal.updated", deviceId: null });
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: "deal.updated",
+      deviceId: null,
+      chatId: null,
+      messageId: null,
+      pipelineId: "p1",
+    });
+  });
+
   it("passes on which way a new message went, and nothing it does not know", () => {
     const { onEvent } = listen();
     server().onMessage({ ...EVENT, direction: "inbound" });
