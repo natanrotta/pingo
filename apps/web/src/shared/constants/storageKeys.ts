@@ -18,6 +18,9 @@ export const STORAGE_KEYS = {
   textSize: "@pingo-web:text-size",
   /** The history sync widget is shrunk to its pill (`1`). Session-scoped. */
   historySyncMinimized: "@pingo-web:history-sync-minimized",
+  /** The pipeline origin opened last, so `/pipeline` opens it again.
+   *  Session-scoped. */
+  lastPipeline: "@pingo-web:last-pipeline",
 } as const;
 
 /** Prefix shared by every key this app writes to web storage. */

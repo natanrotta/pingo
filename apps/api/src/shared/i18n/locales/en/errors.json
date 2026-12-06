@@ -70,6 +70,8 @@
   "TAG_LABEL_TAKEN": "A tag with this name already exists",
   "PIPELINE_GROUP_NAME_TAKEN": "A group with this name already exists",
   "PIPELINE_GROUP_DEFAULT": "The default group cannot be deleted",
+  "PIPELINE_GROUP_NOT_FOUND": "Group not found",
+  "PIPELINE_NOT_FOUND": "Origin not found",
   "PIPELINE_NAME_TAKEN": "An origin with this name already exists",
   "PIPELINE_STAGE_FIXED": "The Base and Done stages cannot be changed",
   "DEAL_STATUS_STAGE_MISMATCH": "Open deals cannot be in Done, and won or lost deals can only be there",

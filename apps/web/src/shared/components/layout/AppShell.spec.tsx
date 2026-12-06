@@ -66,11 +66,11 @@ describe("AppShell on a wide screen", () => {
     useWideScreen();
     renderShell(ROUTE_PATHS.settings);
 
-    expect(within(nav()).getAllByRole("link")).toHaveLength(6);
+    expect(within(nav()).getAllByRole("link")).toHaveLength(7);
     expect(document.querySelector("[aria-current]")).not.toBeInTheDocument();
   });
 
-  it("lists Conversas, Contatos, E-mail, Dispositivos, Modelos and API e MCP (the Sandbox is a tab of a device), and the account menu", () => {
+  it("lists Conversas, Contatos, Pipeline, E-mail, Dispositivos, Modelos and API e MCP (the Sandbox is a tab of a device), and the account menu", () => {
     useWideScreen();
     renderShell("/inbox");
 
@@ -81,6 +81,7 @@ describe("AppShell on a wide screen", () => {
     ).toEqual([
       "Conversas",
       "Contatos",
+      "Pipeline",
       "E-mail",
       "Dispositivos",
       "Modelos",

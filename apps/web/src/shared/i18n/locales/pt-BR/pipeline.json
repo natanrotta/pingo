@@ -1,0 +1,76 @@
+{
+  "title": "Pipeline",
+  "description": "Seus contatos em etapas, por origem.",
+  "newOrigin": "Nova origem",
+  "editOrigin": "Editar origem",
+  "originActions": "Ações de {{name}}",
+  "board": {
+    "emptyStage": "Nenhum negócio nesta etapa."
+  },
+  "empty": {
+    "title": "Crie sua primeira origem",
+    "description": "Uma origem é um funil: Base, as etapas que você quiser e Concluído. Agrupe as origens como preferir.",
+    "action": "Criar origem"
+  },
+  "error": {
+    "title": "Não foi possível carregar o pipeline",
+    "description": "Verifique sua conexão e tente de novo.",
+    "retry": "Tentar de novo"
+  },
+  "switcher": {
+    "choose": "Escolha uma origem",
+    "search": "Buscar origem ou grupo",
+    "noResults": "Nada encontrado.",
+    "emptyGroup": "Nenhuma origem neste grupo.",
+    "newGroup": "Novo grupo",
+    "newOriginIn": "Nova origem em {{group}}",
+    "editGroup": "Editar o grupo {{group}}",
+    "deleteGroup": "Excluir o grupo {{group}}",
+    "deals_zero": "Nenhum negócio",
+    "deals_one": "{{count}} negócio",
+    "deals_other": "{{count}} negócios"
+  },
+  "groupModal": {
+    "createTitle": "Novo grupo",
+    "editTitle": "Editar grupo",
+    "description": "Os grupos organizam suas origens no seletor.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Marketing",
+    "color": "Cor",
+    "emoji": "Emoji",
+    "preview": "Prévia",
+    "previewEmpty": "Nome do grupo",
+    "create": "Criar grupo",
+    "save": "Salvar"
+  },
+  "originModal": {
+    "createTitle": "Nova origem",
+    "editTitle": "Editar origem",
+    "description": "Ela começa com as etapas Base e Concluído.",
+    "editDescription": "Mude o nome ou leve a origem para outro grupo.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Inbound",
+    "group": "Grupo",
+    "create": "Criar origem",
+    "createIn": "Criar em {{group}}",
+    "save": "Salvar"
+  },
+  "deleteGroup": {
+    "title": "Excluir o grupo {{name}}?",
+    "description": "As origens dele vão para o grupo padrão. Nenhum negócio é perdido.",
+    "confirm": "Excluir grupo",
+    "done": "Grupo excluído"
+  },
+  "deleteOrigin": {
+    "action": "Excluir origem",
+    "title": "Excluir a origem {{name}}?",
+    "description": "As etapas e os negócios dela são excluídos para sempre. Os contatos continuam na sua base.",
+    "confirm": "Excluir origem",
+    "done": "Origem excluída"
+  },
+  "errors": {
+    "nameRequired": "Dê um nome.",
+    "groupNameTaken": "Já existe um grupo com esse nome.",
+    "originNameTaken": "Já existe uma origem com esse nome."
+  }
+}

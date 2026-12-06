@@ -215,6 +215,10 @@ export const ErrorCodes = {
   TAG_LABEL_TAKEN: "TAG_LABEL_TAKEN",
 
   // Pipeline
+  /** No group of the account has this id. */
+  PIPELINE_GROUP_NOT_FOUND: "PIPELINE_GROUP_NOT_FOUND",
+  /** No pipeline (origin) of the account has this id. */
+  PIPELINE_NOT_FOUND: "PIPELINE_NOT_FOUND",
   /** The account already has a group with this name, whatever its case. */
   PIPELINE_GROUP_NAME_TAKEN: "PIPELINE_GROUP_NAME_TAKEN",
   /** The default group is never deleted. */
