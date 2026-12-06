@@ -173,6 +173,11 @@ model account {
   email_campaigns      email_campaign[]
   email_suppressions   email_suppression[]
   email_webhook_events email_webhook_event[]
+  pipeline_groups      pipeline_group[]
+  pipelines            pipeline[]
+  pipeline_stages      pipeline_stage[]
+  deals                deal[]
+  deal_tags            deal_tag[]
 
   @@map("account")
 }
@@ -994,6 +999,7 @@ model contact {
   identities       messaging_identity[]
   chats            chat[]
   email_recipients email_campaign_recipient[]
+  deals            deal[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
@@ -1065,6 +1071,7 @@ model tag {
 
   account  account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
   contacts contact_tag[]
+  deals    deal_tag[]
 
   @@unique([id, account_id])
   @@index([account_id])
@@ -1303,4 +1310,153 @@ model email_campaign_recipient {
   @@index([contact_id])
   @@index([account_id, sent_at])
   @@map("email_campaign_recipient")
+}
+
+// ============================================================
+// PIPELINE (groups, origins, stages and deals)
+// ============================================================
+
+/// ENTRY is the fixed first stage (Base), EXIT the fixed last one (Concluído).
+enum pipeline_stage_kind {
+  ENTRY
+  CUSTOM
+  EXIT
+}
+
+/// OPEN deals are never in the EXIT stage; WON and LOST always are (the use
+/// cases keep it: a CHECK cannot read the stage).
+enum deal_status {
+  OPEN
+  WON
+  LOST
+}
+
+/// A folder of pipelines in the selector. Not modeled by Prisma:
+/// `pipeline_group_default_key` (one default group per account) and
+/// `pipeline_group_name_key` (one name per account, whatever its case).
+model pipeline_group {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  name       String
+  color      tag_color
+  emoji      String
+  is_default Boolean   @default(false)
+  position   Int
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  account   account    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipelines pipeline[]
+
+  @@unique([id, account_id])
+  @@index([account_id, position])
+  @@map("pipeline_group")
+}
+
+/// An origin: one board with its own stages. A group with pipelines is never
+/// deleted (NO ACTION, so an account still cascades): its pipelines go to the
+/// default group first. Not
+/// modeled by Prisma: `pipeline_name_key` (one name per account, whatever its
+/// case).
+model pipeline {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  group_id   String
+  name       String
+  position   Int
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
+
+  account account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  group   pipeline_group   @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
+  stages  pipeline_stage[]
+  deals   deal[]
+
+  @@unique([id, account_id])
+  @@index([group_id])
+  @@map("pipeline")
+}
+
+/// A column of a pipeline. Not modeled by Prisma: `pipeline_stage_entry_key`
+/// and `pipeline_stage_exit_key` (one ENTRY and one EXIT per pipeline). `pipeline_stage_position_key` is
+/// DEFERRABLE so a reorder can swap positions inside one transaction.
+model pipeline_stage {
+  id          String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id  String
+  pipeline_id String
+  name        String
+  color       tag_color
+  kind        pipeline_stage_kind
+  position    Int
+  created_at  DateTime            @default(now())
+  updated_at  DateTime            @default(now()) @updatedAt
+
+  account        account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline       pipeline @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  deals          deal[]   @relation("deal_stage")
+  reopened_deals deal[]   @relation("deal_reopen_stage")
+
+  @@unique([id, pipeline_id, account_id])
+  /// DEFERRABLE INITIALLY DEFERRED in the database (hand-written).
+  @@unique([pipeline_id, position], map: "pipeline_stage_position_key")
+  @@map("pipeline_stage")
+}
+
+/// A contact inside a pipeline. A contact may have many, even in one stage.
+/// `position` is a fractional key (`deal-position`) compared byte by byte:
+/// the column is `COLLATE "C"` (not modeled by Prisma). A stage with deals is
+/// never deleted (NO ACTION): they move first. The trigger `contact_deals`
+/// (hand-written) deletes the deals of a contact deleted for good and moves
+/// those of a merged one to the contact it merged into.
+model deal {
+  id               String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id       String
+  pipeline_id      String
+  stage_id         String
+  contact_id       String
+  status           deal_status @default(OPEN)
+  position         String
+  stage_entered_at DateTime    @default(now())
+  /// The stage it was in when it closed, to reopen there. A single-column FK
+  /// (Prisma can't SET NULL one column of a composite key): only `Deal.close`
+  /// writes it, from the deal's own stage, which the composite FK keeps in the
+  /// account and the pipeline.
+  reopen_stage_id  String?
+  /// Only on LOST deals; `closed_at` only on WON and LOST ones (CHECKs).
+  lost_reason      String?
+  closed_at        DateTime?
+  created_at       DateTime    @default(now())
+  updated_at       DateTime    @default(now()) @updatedAt
+
+  account      account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline     pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage        pipeline_stage  @relation("deal_stage", fields: [stage_id, pipeline_id, account_id], references: [id, pipeline_id, account_id], onDelete: NoAction)
+  reopen_stage pipeline_stage? @relation("deal_reopen_stage", fields: [reopen_stage_id], references: [id], onDelete: SetNull)
+  contact      contact         @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  tags         deal_tag[]
+
+  @@unique([id, account_id])
+  @@unique([stage_id, position])
+  @@index([stage_id, stage_entered_at])
+  @@index([pipeline_id, status])
+  @@index([contact_id])
+  @@index([reopen_stage_id])
+  @@map("deal")
+}
+
+/// The tags of the deal itself; the contact's own tags stay on the contact.
+model deal_tag {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  deal_id    String
+  tag_id     String
+  created_at DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  deal    deal    @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  tag     tag     @relation(fields: [tag_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@unique([deal_id, tag_id])
+  @@index([tag_id])
+  @@map("deal_tag")
 }
