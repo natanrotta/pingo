@@ -12,6 +12,7 @@ import type {
   PipelineGroup,
   PipelineGroupWithPipelines,
   SavePipelineStagesInput,
+  MoveDealInput,
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
@@ -41,6 +42,8 @@ export interface PipelineRepository {
   getDeal(id: string, signal?: AbortSignal): Promise<DealCard>;
   updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard>;
   /** The deal's own tags, all of them. */
+  /** Dropped in a stage between the cards seen there; the server places it. */
+  moveDeal(id: string, input: MoveDealInput): Promise<DealCard>;
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;

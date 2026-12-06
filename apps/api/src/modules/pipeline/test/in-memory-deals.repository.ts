@@ -11,11 +11,16 @@ import type {
   DealColumnPage,
   DealColumnQuery,
   DealFilter,
+  DealPlace,
   DealTagRef,
   IDealsRepository,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
-import { positionBetween } from "@modules/pipeline/domain/value-object/deal-position";
+import {
+  isPositionTooLong,
+  positionBetween,
+  positionsBetween,
+} from "@modules/pipeline/domain/value-object/deal-position";
 import {
   dealContactNotFound,
   dealStatusStageMismatch,
@@ -191,6 +196,51 @@ export class InMemoryDealsRepository implements IDealsRepository {
       now,
     );
     const saved: DealProps = { ...row, ...state, updatedAt: now };
+    this.rows.set(id, saved);
+    return new Deal(saved);
+  }
+
+  async move(
+    accountId: string,
+    id: string,
+    place: DealPlace,
+    now: Date,
+  ): Promise<Deal | null> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return null;
+    const deal = new Deal(row);
+    const stages =
+      (await this.stages?.listByPipeline(accountId, row.pipelineId)) ?? [];
+    const target = stages.find((stage) => stage.id === place.stageId);
+    if (!target) throw pipelineStageNotFound();
+    deal.moveTo(target, deal.position, now);
+    const column = this.inStage(accountId, target.id).filter(
+      (other) => other.id !== id,
+    );
+    const at = (anchorId?: string) =>
+      column.findIndex((other) => other.id === anchorId);
+    const before = at(place.beforeId);
+    const after = at(place.afterId);
+    const index = before >= 0 ? before + 1 : after >= 0 ? after : 0;
+    let position = positionBetween(
+      column[index - 1]?.position ?? null,
+      column[index]?.position ?? null,
+    );
+    if (isPositionTooLong(position)) {
+      const keys = positionsBetween(null, null, column.length + 1);
+      column.forEach((other, i) =>
+        this.rows.set(other.id, {
+          ...other,
+          position: keys[i < index ? i : i + 1] as string,
+        }),
+      );
+      position = keys[index] as string;
+    }
+    const saved: DealProps = {
+      ...row,
+      ...deal.moveTo(target, position, now).state,
+      updatedAt: now,
+    };
     this.rows.set(id, saved);
     return new Deal(saved);
   }

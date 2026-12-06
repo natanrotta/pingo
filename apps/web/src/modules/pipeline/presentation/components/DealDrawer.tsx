@@ -19,6 +19,7 @@ import {
   stageAgeTone,
 } from "@/modules/pipeline/presentation/utils/dealCard";
 import { FiTrash2, FiUser } from "@/shared/components/icons";
+import { SelectField } from "@/shared/components/forms/SelectField";
 import { AppDrawer } from "@/shared/components/ui/AppDrawer";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
@@ -39,6 +40,8 @@ interface DealDrawerProps {
   onReopen: (deal: DealCard) => void;
   onRemove: (deal: DealCard) => void;
   onViewContact: (contactId: string) => void;
+  /** An open deal to the top of another open stage. */
+  onMoveStage: (deal: DealCard, stageId: string) => void;
 }
 
 /** A deal beside the board: its status, its stage and how long it is there,
@@ -54,6 +57,7 @@ export function DealDrawer({
   onReopen,
   onRemove,
   onViewContact,
+  onMoveStage,
 }: DealDrawerProps) {
   const { t } = useTranslation("pipeline");
   const query = useDeal(pipelineId, dealId);
@@ -141,12 +145,25 @@ export function DealDrawer({
           <Text fontSize="xs" color="text.muted">
             {t("deals.drawer.stage")}
           </Text>
-          <Flex align="center" gap="2">
-            {stage ? <TagDot color={stage.color} /> : null}
-            <Text fontSize="sm" fontWeight="medium">
-              {stage?.name ?? ""}
-            </Text>
-          </Flex>
+          {deal.status === "OPEN" ? (
+            <SelectField
+              aria-label={t("deals.drawer.stage")}
+              value={deal.stageId}
+              onChange={(stageId) => {
+                if (stageId !== deal.stageId) onMoveStage(deal, stageId);
+              }}
+              options={stages
+                .filter((item) => item.kind !== "EXIT")
+                .map((item) => ({ value: item.id, label: item.name }))}
+            />
+          ) : (
+            <Flex align="center" gap="2">
+              {stage ? <TagDot color={stage.color} /> : null}
+              <Text fontSize="sm" fontWeight="medium">
+                {stage?.name ?? ""}
+              </Text>
+            </Flex>
+          )}
           <Text fontSize="xs" color={STAGE_AGE_COLORS[stageAgeTone(days)]} data-cy="pipeline-deal-since">
             {t("deals.ageLabel", { count: days })} ·{" "}
             {t("deals.drawer.since", { date: formatDateTime(deal.stageEnteredAt) })}

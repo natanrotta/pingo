@@ -18,6 +18,7 @@ import {
   CreateDealDTOSchema,
   DealFilterDTOSchema,
   ListDealsDTOSchema,
+  MoveDealDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "@modules/pipeline/application/dto/deal.dto";
@@ -111,6 +112,11 @@ pipelineRoutes.patch(
   "/deals/:id/status",
   validateRequest({ params: UuidParamSchema, body: UpdateDealStatusDTOSchema }),
   asyncHandler(deals.updateStatus.bind(deals)),
+);
+pipelineRoutes.patch(
+  "/deals/:id/move",
+  validateRequest({ params: UuidParamSchema, body: MoveDealDTOSchema }),
+  asyncHandler(deals.move.bind(deals)),
 );
 pipelineRoutes.put(
   "/deals/:id/tags",

@@ -7,6 +7,7 @@ import {
   GetPipelineBoardUseCase,
   ListDealsUseCase,
   ListLostReasonsUseCase,
+  MoveDealUseCase,
   SetDealTagsUseCase,
   UpdateDealStatusUseCase,
 } from "@modules/pipeline/application/use-case/deals";
@@ -49,6 +50,14 @@ export class DealsController {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(UpdateDealStatusUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async move(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(MoveDealUseCase)
       .execute({ ...req.body, accountId: req.auth.accountId, id });
     return res.status(200).json({ ok: true, data });
   }

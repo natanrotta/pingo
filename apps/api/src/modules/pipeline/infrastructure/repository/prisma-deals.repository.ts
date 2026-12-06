@@ -15,10 +15,15 @@ import type {
   DealColumnPage,
   DealColumnQuery,
   DealFilter,
+  DealPlace,
   IDealsRepository,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
-import { positionBetween } from "@modules/pipeline/domain/value-object/deal-position";
+import {
+  isPositionTooLong,
+  positionBetween,
+  positionsBetween,
+} from "@modules/pipeline/domain/value-object/deal-position";
 import {
   dealContactNotFound,
   dealStatusStageMismatch,
@@ -108,16 +113,118 @@ async function topOf(
   accountId: string,
   stageId: string,
 ): Promise<string> {
-  await tx.$queryRaw`
-    SELECT 1 FROM pipeline_stage
-    WHERE id = ${stageId} AND account_id = ${accountId}
-    FOR UPDATE`;
+  await lockStage(tx, accountId, stageId);
   const first = await tx.deal.findFirst({
     where: { account_id: accountId, stage_id: stageId },
     orderBy: { position: "asc" },
     select: { position: true },
   });
   return positionBetween(null, first?.position ?? null);
+}
+
+/** The stage row, locked FOR UPDATE: two deals placed in it take turns. */
+async function lockStage(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  stageId: string,
+): Promise<void> {
+  await tx.$queryRaw`
+    SELECT 1 FROM pipeline_stage
+    WHERE id = ${stageId} AND account_id = ${accountId}
+    FOR UPDATE`;
+}
+
+/** The keys around the place a card was dropped, as the column is now (the
+ *  card itself left out): after `beforeId`, else before `afterId`, else (an
+ *  anchor gone from the stage) at the top. */
+async function gapAt(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  id: string,
+  place: DealPlace,
+): Promise<{ before: string | null; after: string | null }> {
+  const inStage = {
+    account_id: accountId,
+    stage_id: place.stageId,
+    NOT: { id },
+  };
+  const anchorOf = (anchorId: string | undefined) =>
+    anchorId && anchorId !== id
+      ? tx.deal.findFirst({
+          where: { ...inStage, id: anchorId },
+          select: { position: true },
+        })
+      : null;
+  const firstAfter = async (position: string | null) =>
+    (
+      await tx.deal.findFirst({
+        where:
+          position === null
+            ? inStage
+            : { ...inStage, position: { gt: position } },
+        orderBy: { position: "asc" },
+        select: { position: true },
+      })
+    )?.position ?? null;
+
+  const before = await anchorOf(place.beforeId);
+  if (before)
+    return {
+      before: before.position,
+      after: await firstAfter(before.position),
+    };
+  const after = await anchorOf(place.afterId);
+  if (after) {
+    const previous = await tx.deal.findFirst({
+      where: { ...inStage, position: { lt: after.position } },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    return { before: previous?.position ?? null, after: after.position };
+  }
+  return { before: null, after: await firstAfter(null) };
+}
+
+/**
+ * Fresh, short keys for the whole stage, the moved deal at the gap: its key
+ * comes back for it to be saved with. The stage's other deals are locked
+ * (in key order, past the usual pipeline → deal → stage order: a rare cycle
+ * with another renumber fails the move, and the board reads it again); one
+ * that left meanwhile is not rewritten. The unique index on `(stage_id,
+ * position)` is checked row by row, so every key first goes out of the way
+ * (`~` sorts after every digit and is never a key); the moved deal keeps its
+ * temporary key until the caller saves it.
+ */
+async function renumber(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  id: string,
+  stageId: string,
+  gapBefore: string | null,
+): Promise<string> {
+  const column = await tx.$queryRaw<{ id: string; position: string }[]>`
+    SELECT id, position FROM deal
+    WHERE account_id = ${accountId} AND stage_id = ${stageId} AND id <> ${id}
+    ORDER BY position, id
+    FOR UPDATE`;
+  const index =
+    gapBefore === null
+      ? 0
+      : column.filter((row) => row.position <= gapBefore).length;
+  const ids = column.map((row) => row.id);
+  ids.splice(index, 0, id);
+  const keys = positionsBetween(null, null, ids.length);
+  await tx.$executeRaw`
+    UPDATE deal SET position = '~' || id
+    WHERE account_id = ${accountId} AND (stage_id = ${stageId} OR id = ${id})`;
+  const others = ids.filter((dealId) => dealId !== id);
+  const otherKeys = keys.filter((_, i) => i !== index);
+  await tx.$executeRaw`
+    UPDATE deal SET position = v.key
+    FROM unnest(${others}::text[], ${otherKeys}::text[]) AS v(id, key)
+    WHERE deal.id = v.id AND deal.account_id = ${accountId}
+      AND deal.stage_id = ${stageId}`;
+  return keys[index] as string;
 }
 
 @injectable()
@@ -413,6 +520,63 @@ export class PrismaDealsRepository implements IDealsRepository {
           position,
           now,
         );
+        return tx.deal.update({
+          where: { id_account_id: { id, account_id: accountId } },
+          data: {
+            stage_id: state.stageId,
+            status: state.status,
+            position: state.position,
+            stage_entered_at: state.stageEnteredAt,
+            reopen_stage_id: state.reopenStageId,
+            lost_reason: state.lostReason,
+            closed_at: state.closedAt,
+          },
+          include,
+        });
+      });
+      return row ? this.toEntity(row) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async move(
+    accountId: string,
+    id: string,
+    place: DealPlace,
+    now: Date,
+  ): Promise<Deal | null> {
+    try {
+      const row = await inTransaction(async (tx) => {
+        const found = await tx.deal.findFirst({
+          where: { id, account_id: accountId },
+          select: { pipeline_id: true },
+        });
+        // The order of every deal write: pipeline, deal, stage.
+        if (!found || !(await lockPipeline(tx, accountId, found.pipeline_id))) {
+          return null;
+        }
+        const locked = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (locked.length === 0) return null;
+        const current = await tx.deal.findFirstOrThrow({
+          where: { id, account_id: accountId },
+          include,
+        });
+        const deal = this.toEntity(current);
+        const stages = await stagesOf(tx, accountId, deal.pipelineId);
+        const target = stages.find((stage) => stage.id === place.stageId);
+        if (!target) throw pipelineStageNotFound();
+        // Refused before anything is locked or renumbered.
+        deal.moveTo(target, deal.position, now);
+        await lockStage(tx, accountId, target.id);
+        const gap = await gapAt(tx, accountId, id, place);
+        let position = positionBetween(gap.before, gap.after);
+        if (isPositionTooLong(position)) {
+          position = await renumber(tx, accountId, id, target.id, gap.before);
+        }
+        const { state } = deal.moveTo(target, position, now);
         return tx.deal.update({
           where: { id_account_id: { id, account_id: accountId } },
           data: {

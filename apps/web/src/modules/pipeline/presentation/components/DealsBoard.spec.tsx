@@ -15,6 +15,7 @@ const repositories = vi.hoisted(() => ({
     getDeal: vi.fn(),
     updateDealStatus: vi.fn(),
     setDealTags: vi.fn(),
+    moveDeal: vi.fn(),
     deleteDeal: vi.fn(),
     listLostReasons: vi.fn(),
   },
@@ -176,5 +177,15 @@ describe("DealsBoard", () => {
     answers[0]!({ ...ana, dealTags: [ana.dealTags[0]!, { id: VIP.id, label: VIP.label, color: VIP.color }] });
     await waitFor(() => expect(pipeline.setDealTags).toHaveBeenCalledTimes(2));
     expect(pipeline.setDealTags).toHaveBeenLastCalledWith("d1", ["t1"]);
+  });
+
+  it("moves an open deal to the top of another stage from the drawer", async () => {
+    pipeline.moveDeal.mockResolvedValue({ ...ana, stageId: "s1" });
+    render();
+    await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
+    const select = await screen.findByRole("combobox", { name: "Etapa" });
+    expect(within(select).queryByRole("option", { name: "Concluído" })).not.toBeInTheDocument();
+    await userEvent.selectOptions(select, "s1");
+    await waitFor(() => expect(pipeline.moveDeal).toHaveBeenCalledWith("d1", { stageId: "s1" }));
   });
 });

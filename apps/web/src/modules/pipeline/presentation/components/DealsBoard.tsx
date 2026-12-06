@@ -12,9 +12,11 @@ import type {
 import { useBoardFilters } from "@/modules/pipeline/presentation/hooks/useBoardFilters";
 import {
   useDeleteDeal,
+  useMoveDeal,
   usePipelineBoard,
   useUpdateDealStatus,
 } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import type { DropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
 import { isBoardFiltered } from "@/modules/pipeline/presentation/utils/boardFilters";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";
@@ -30,7 +32,8 @@ interface DealsBoardProps {
 }
 
 type Creating = { opening: number; stageId?: string };
-type Closing = { deal: DealCard; status: "WON" | "LOST" };
+/** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
+type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 
 /** The deals of an origin: the filters, the columns, the deal beside them
  *  and every action on a deal. */
@@ -48,6 +51,7 @@ export function DealsBoard({ detail }: DealsBoardProps) {
   const boardQuery = usePipelineBoard(pipelineId, filters.filter);
   const updateStatus = useUpdateDealStatus(pipelineId);
   const deleteDeal = useDeleteDeal(pipelineId);
+  const moveDeal = useMoveDeal(pipelineId, filters.filter, filters.sort);
   // Days in a stage are counted from when the board opened.
   const [now] = useState(() => Date.now());
   const [creating, setCreating] = useState<Creating | null>(null);
@@ -80,6 +84,31 @@ export function DealsBoard({ detail }: DealsBoardProps) {
     [updateStatus, showSuccess, t],
   );
   const remove = useCallback((deal: DealCard) => setRemoving(deal), []);
+  const { mutate: move } = moveDeal;
+  const moveTo = useCallback(
+    (deal: DealCard, toStageId: string, place: DropPlace) =>
+      move({ deal, toStageId, place }),
+    [move],
+  );
+  const dropOnExit = useCallback(
+    (deal: DealCard) => setClosing({ deal, status: "WON", dropped: true }),
+    [],
+  );
+  const moveToStage = useCallback(
+    (deal: DealCard, stageId: string) =>
+      move(
+        { deal, toStageId: stageId, place: { index: 0 } },
+        {
+          onSuccess: () =>
+            showSuccess(
+              t("deals.drag.moved", {
+                stage: detail.stages.find((stage) => stage.id === stageId)?.name ?? "",
+              }),
+            ),
+        },
+      ),
+    [move, showSuccess, t, detail.stages],
+  );
 
   const confirmClose = (lostReason: string) => {
     if (!closing) return;
@@ -145,6 +174,8 @@ export function DealsBoard({ detail }: DealsBoardProps) {
         onClose={closeDeal}
         onReopen={reopen}
         onRemove={remove}
+        onMove={moveTo}
+        onDropOnExit={dropOnExit}
       />
       {creating ? (
         <DealCreateModal
@@ -167,16 +198,22 @@ export function DealsBoard({ detail }: DealsBoardProps) {
         onReopen={reopen}
         onRemove={remove}
         onViewContact={setContactId}
+        onMoveStage={moveToStage}
       />
       {closing ? (
         <CloseDealModal
-          key={`${closing.deal.id}-${closing.status}`}
+          key={closing.dropped ? closing.deal.id : `${closing.deal.id}-${closing.status}`}
           isOpen
           onClose={() => setClosing(null)}
           status={closing.status}
           name={closing.deal.contact.name}
           isSaving={updateStatus.isPending}
           onConfirm={confirmClose}
+          onStatusChange={
+            closing.dropped
+              ? (status) => setClosing((current) => current && { ...current, status })
+              : undefined
+          }
         />
       ) : null}
       <ConfirmDialog

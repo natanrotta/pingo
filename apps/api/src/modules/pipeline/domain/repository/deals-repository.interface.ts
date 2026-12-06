@@ -14,6 +14,13 @@ export interface CreateDealData {
   close?: { status: Exclude<DealStatus, "OPEN">; lostReason: string | null };
 }
 
+/** Where a dragged card was dropped, as the client saw the column. */
+export interface DealPlace {
+  stageId: string;
+  beforeId?: string;
+  afterId?: string;
+}
+
 /** The same for every column and for the counts. */
 export interface DealFilter {
   search?: string;
@@ -106,6 +113,18 @@ export interface IDealsRepository {
     accountId: string,
     id: string,
     change: { status: DealStatus; lostReason: string | null },
+    now: Date,
+  ): Promise<Deal | null>;
+  /** To `place.stageId`, after `beforeId` (else before `afterId`) as they
+   *  are now; an anchor no longer in that stage is the top. A stage of
+   *  another pipeline is `PIPELINE_STAGE_NOT_FOUND`; an open deal into
+   *  Concluído is `DEAL_STATUS_STAGE_MISMATCH` (`Deal.moveTo`). A key past
+   *  `MAX_DEAL_POSITION_LENGTH` renumbers the stage. Null when the deal is
+   *  gone. */
+  move(
+    accountId: string,
+    id: string,
+    place: DealPlace,
     now: Date,
   ): Promise<Deal | null>;
   /** The deal's own tags, all of them; false when it is gone. */

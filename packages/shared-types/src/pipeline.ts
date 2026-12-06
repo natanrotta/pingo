@@ -237,6 +237,16 @@ export interface UpdateDealStatusRequestDTO {
   lostReason?: string;
 }
 
+/** `PATCH /pipeline/deals/:id/move` body: where the card was dropped, as the
+ *  client saw it. Never a position: the server reads the neighbours' keys.
+ *  `beforeId` is the card above it, `afterId` the one below; none is the top.
+ *  Answers the `DealCardDTO`. */
+export interface MoveDealRequestDTO {
+  stageId: string;
+  beforeId?: string;
+  afterId?: string;
+}
+
 /** `PUT /pipeline/deals/:id/tags` body: the deal's own tags, all of them.
  *  Answers the `DealCardDTO`. */
 export interface SetDealTagsRequestDTO {
