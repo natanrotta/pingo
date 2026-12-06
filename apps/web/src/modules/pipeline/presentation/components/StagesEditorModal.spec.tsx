@@ -35,7 +35,7 @@ describe("StagesEditorModal", () => {
   it("shows Base and Concluído fixed, and saves the stages moved, renamed and added", async () => {
     const onClose = vi.fn();
     renderWithProviders(<StagesEditorModal isOpen onClose={onClose} detail={detail} />);
-    const dialog = await screen.findByRole("dialog", { name: "Etapas" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar etapas" });
     expect(within(dialog).getByText("Entrada · fixa")).toBeInTheDocument();
     expect(within(dialog).getByText("Saída · fixa")).toBeInTheDocument();
     expect(within(dialog).getByText("4 etapas · 2 fixas · 2 personalizáveis")).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("StagesEditorModal", () => {
 
   it("asks before deleting a stage with deals, saying they go to Base", async () => {
     renderWithProviders(<StagesEditorModal isOpen onClose={vi.fn()} detail={detail} />);
-    const dialog = await screen.findByRole("dialog", { name: "Etapas" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar etapas" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Excluir Proposta" }));
     expect(editors()).toHaveLength(1);
 
@@ -76,7 +76,7 @@ describe("StagesEditorModal", () => {
 
   it("does not save a stage with no name", async () => {
     renderWithProviders(<StagesEditorModal isOpen onClose={vi.fn()} detail={detail} />);
-    const dialog = await screen.findByRole("dialog", { name: "Etapas" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar etapas" });
     await userEvent.clear(within(editors()[0]!).getByLabelText("Nome"));
     expect(within(dialog).getByRole("button", { name: "Salvar etapas" })).toBeDisabled();
   });
@@ -84,7 +84,7 @@ describe("StagesEditorModal", () => {
   it("closes at once when nothing changed, and asks first when something did", async () => {
     const onClose = vi.fn();
     renderWithProviders(<StagesEditorModal isOpen onClose={onClose} detail={detail} />);
-    const dialog = await screen.findByRole("dialog", { name: "Etapas" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar etapas" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(onClose).toHaveBeenCalledTimes(1);
 

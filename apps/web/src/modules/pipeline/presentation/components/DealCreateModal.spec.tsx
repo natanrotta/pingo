@@ -6,7 +6,7 @@ import { makeContact } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
-  pipeline: { createDeal: vi.fn() },
+  pipeline: { createDeal: vi.fn(), pipelineContacts: vi.fn() },
   contacts: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -30,13 +30,14 @@ beforeEach(() => {
   vi.resetAllMocks();
   contacts.list.mockResolvedValue({ contacts: [ana], nextCursor: null, total: 1 });
   pipeline.createDeal.mockResolvedValue({});
+  pipeline.pipelineContacts.mockResolvedValue([]);
 });
 
 describe("DealCreateModal", () => {
   it("asks for a contact before anything is sent", async () => {
     renderWithProviders(<DealCreateModal isOpen onClose={vi.fn()} detail={detail} tags={[]} />);
     const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Adicionar negócio" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Criar negócio" }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Escolha um contato.");
     expect(pipeline.createDeal).not.toHaveBeenCalled();
   });
@@ -47,13 +48,15 @@ describe("DealCreateModal", () => {
       <DealCreateModal isOpen onClose={onClose} detail={detail} initialStageId="s1" tags={[]} />,
     );
     const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Contato" }));
     await userEvent.click(await within(dialog).findByRole("option", { name: /Ana Souza/ }));
+    expect(contacts.list).toHaveBeenCalledWith(expect.objectContaining({ limit: 20 }), expect.anything());
     expect(within(dialog).getByText("Ana Souza")).toBeInTheDocument();
     expect(within(dialog).queryByRole("option", { name: /Concluído/ })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("radio", { name: "Perdido" }));
     await userEvent.type(within(dialog).getByLabelText("Motivo da perda"), "  Preço ");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Adicionar negócio" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Criar negócio" }));
 
     await waitFor(() =>
       expect(pipeline.createDeal).toHaveBeenCalledWith("p1", {

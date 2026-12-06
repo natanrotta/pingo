@@ -159,7 +159,7 @@ describe("PipelinePage", () => {
   it("opens the import from the header", async () => {
     render("/pipeline/p1");
     await userEvent.click(await findCy("pipeline-import"));
-    expect(await screen.findByRole("dialog", { name: "Importar da base" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Adicionar contatos a Inbound" })).toBeInTheDocument();
   });
 
   it("deletes a group after a confirmation that says its origins move", async () => {

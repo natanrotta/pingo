@@ -1,19 +1,24 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Flex, Skeleton, Stack } from "@chakra-ui/react";
 import {
   type Announcements,
   closestCorners,
   DndContext,
+  type Active,
   type DragEndEvent,
+  type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
+  MeasuringStrategy,
+  type Over,
   PointerSensor,
   TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import gsap from "gsap";
 import { useTranslation } from "react-i18next";
 import type {
   DealCard,
@@ -22,8 +27,10 @@ import type {
   PipelineBoard as BoardCounts,
   PipelineStage,
 } from "@/modules/pipeline/domain/entities/Pipeline";
+import { useFillHeight } from "@/modules/pipeline/presentation/hooks/useFillHeight";
 import { type DropPlace, dropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
 import { type DealActions, DealCardView } from "./DealCardView";
+import { DragFeedbackContext, type DropSlot, type Landing } from "./dragFeedback";
 import type { DragData } from "./SortableDealCard";
 import { COLUMN_WIDTH, StageColumn } from "./StageColumn";
 
@@ -44,10 +51,24 @@ interface PipelineBoardProps extends DealActions {
 
 const dataOf = (data: unknown): DragData | undefined => data as DragData | undefined;
 const noop = () => undefined;
+/** Under the panel's foot: the board's own breathing room. */
+const BOARD_GAP_PX = 24;
+/** A move whose card never shows up (it failed, or waits behind another):
+ *  the copy goes after this long. */
+const LANDING_TIMEOUT_MS = 3000;
+
+/** The ids of the column `over` belongs to, as shown. */
+const itemsOf = (over: Over): string[] => {
+  const data = dataOf(over.data.current);
+  if (data?.type === "stage") return data.items;
+  return (over.data.current as { sortable?: { items: string[] } }).sortable?.items ?? [];
+};
 
 /** The stages of an origin side by side, Base first and Concluído last, each
- *  a column of its deals; the board scrolls sideways. A card is dragged to any
- *  place of any column; in a time order, only to another column (its top). */
+ *  a column of its deals; the board fills the screen, scrolls sideways and
+ *  each column scrolls on its own. A card is dragged to any place of any
+ *  column (in a time order, only to another column's top): a line says where
+ *  it goes, and dropped it glides there. */
 export const PipelineBoard = memo(function PipelineBoard({
   stages,
   counts,
@@ -58,6 +79,12 @@ export const PipelineBoard = memo(function PipelineBoard({
 }: PipelineBoardProps) {
   const { t } = useTranslation("pipeline");
   const [active, setActive] = useState<DealCard | null>(null);
+  const [slot, setSlot] = useState<DropSlot | null>(null);
+  const [landing, setLanding] = useState<Landing | null>(null);
+  const [landingDeal, setLandingDeal] = useState<DealCard | null>(null);
+  const fill = useFillHeight<HTMLDivElement>(BOARD_GAP_PX);
+  /** The dragged card's place in its column when picked up. */
+  const dragIndex = useRef(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -94,86 +121,181 @@ export const PipelineBoard = memo(function PipelineBoard({
     };
   }, [t, stageName]);
 
+  /** Where `dragged` goes with `over` under it, or null when nowhere new. */
+  const slotOf = (dragged: Active, over: Over | null): DropSlot | null => {
+    const from = dataOf(dragged.data.current);
+    const to = dataOf(over?.data.current);
+    if (!over || from?.type !== "card" || !to) return null;
+    const { deal } = from;
+    const target = stages.find((stage) => stage.id === to.stageId);
+    if (!target) return null;
+    const sameStage = target.id === deal.stageId;
+    // Concluído asks won or lost first; a time order only takes the top.
+    if (target.kind === "EXIT" && deal.status === "OPEN") return null;
+    if (column.sort !== "manual") return sameStage ? null : { stageId: target.id, index: 0 };
+    const items = itemsOf(over);
+    const rest = items.filter((id) => id !== deal.id);
+    let index = rest.length;
+    if (to.type === "card") {
+      if (over.id === deal.id) return null;
+      const box = dragged.rect.current.translated;
+      const middle = box ? box.top + box.height / 2 : over.rect.top;
+      index = rest.indexOf(String(over.id)) + (middle > over.rect.top + over.rect.height / 2 ? 1 : 0);
+    }
+    if (sameStage && items.indexOf(deal.id) === index) return null;
+    return { stageId: target.id, index };
+  };
+
   const onDragStart = ({ active: dragged }: DragStartEvent) => {
     const data = dataOf(dragged.data.current);
+    dragIndex.current =
+      (dragged.data.current as { sortable?: { index: number } }).sortable?.index ?? 0;
+    setLanding(null);
     setActive(data?.type === "card" ? data.deal : null);
   };
 
-  const onDragEnd = ({ active: dragged, over }: DragEndEvent) => {
-    setActive(null);
-    const from = dataOf(dragged.data.current);
-    const to = dataOf(over?.data.current);
-    if (!over || from?.type !== "card" || !to) return;
-    const { deal } = from;
-    const target = stages.find((stage) => stage.id === to.stageId);
-    if (!target) return;
-    const sameStage = target.id === deal.stageId;
-    if (target.kind === "EXIT" && deal.status === "OPEN") {
-      onDropOnExit(deal);
-      return;
-    }
-    if (column.sort !== "manual") {
-      if (!sameStage) onMove(deal, target.id, { index: 0 });
-      return;
-    }
-    const sortable = (over.data.current as { sortable?: { items: string[]; index: number } })
-      .sortable;
-    const items = to.type === "card" && sortable ? sortable.items : to.type === "stage" ? to.items : [];
-    const overIndex = to.type === "card" && sortable ? sortable.index : null;
-    if (sameStage && over.id === deal.id) return;
-    const place = dropPlace(items, deal.id, overIndex);
-    if (sameStage && items.indexOf(deal.id) === place.index) return;
-    onMove(deal, target.id, place);
+  const onDragMove = ({ active: dragged, over }: DragMoveEvent) => {
+    const next = slotOf(dragged, over);
+    setSlot((current) =>
+      current?.stageId === next?.stageId && current?.index === next?.index ? current : next,
+    );
   };
 
+  const onDragEnd = ({ active: dragged, over }: DragEndEvent) => {
+    const next = slotOf(dragged, over);
+    const from = dataOf(dragged.data.current);
+    const box = dragged.rect.current.translated;
+    setActive(null);
+    setSlot(null);
+    if (from?.type !== "card") return;
+    const { deal } = from;
+    const target = stages.find((stage) => stage.id === dataOf(over?.data.current)?.stageId);
+    if (target?.kind === "EXIT" && deal.status === "OPEN" && target.id !== deal.stageId) {
+      onDropOnExit(deal);
+    }
+    const items = over ? itemsOf(over) : [];
+    if (next) {
+      onMove(deal, next.stageId, dropPlace(items, deal.id, next.index));
+    }
+    // Back to its own place when it goes nowhere new.
+    const home = { stageId: deal.stageId, index: dragIndex.current };
+    if (!box) return;
+    setLandingDeal(deal);
+    setLanding({ id: deal.id, ...(next ?? home), from: { left: box.left, top: box.top } });
+  };
+
+  const onLanded = useCallback(
+    (id: string) => setLanding((current) => (current?.id === id ? null : current)),
+    [],
+  );
+  useEffect(() => {
+    if (!landing) return undefined;
+    const timer = setTimeout(() => onLanded(landing.id), LANDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [landing, onLanded]);
+  const feedback = useMemo(
+    () => ({ draggingId: active?.id ?? null, landing, onLanded }),
+    [active, landing, onLanded],
+  );
+
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCorners}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: { draggable: t("deals.drag.instructions") },
-      }}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => setActive(null)}
-    >
-      <Flex
-        gap="3"
-        overflowX="auto"
-        pb="2"
-        align="stretch"
-        h="calc(100dvh - 220px)"
-        minH="420px"
-        data-cy="pipeline-board"
+    <DragFeedbackContext.Provider value={feedback}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: { draggable: t("deals.drag.instructions") },
+        }}
+        onDragStart={onDragStart}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+        onDragCancel={({ active: dragged }) => onDragEnd({ active: dragged, over: null } as DragEndEvent)}
       >
-        {stages.map((stage) => (
-          <StageColumn
-            key={stage.id}
-            stage={stage}
-            count={counts?.stages.find((item) => item.stageId === stage.id)?.count}
-            onAdd={stage.kind === "EXIT" ? undefined : onAdd}
-            {...column}
-          />
-        ))}
-      </Flex>
-      <DragOverlay>
-        {active ? (
-          <Box w={COLUMN_WIDTH} boxShadow="lg" borderRadius="10px" transform="rotate(2deg)" cursor="grabbing">
-            <DealCardView
-              deal={active}
-              now={column.now}
-              onOpen={noop}
-              onClose={noop}
-              onReopen={noop}
-              onRemove={noop}
+        <Flex
+          ref={fill.ref}
+          gap="3"
+          overflowX="auto"
+          pb="2"
+          align="stretch"
+          h={fill.height ? `${fill.height}px` : "calc(100dvh - 220px)"}
+          data-cy="pipeline-board"
+        >
+          {stages.map((stage) => (
+            <StageColumn
+              key={stage.id}
+              stage={stage}
+              count={counts?.stages.find((item) => item.stageId === stage.id)?.count}
+              onAdd={stage.kind === "EXIT" ? undefined : onAdd}
+              dropSlot={slot?.stageId === stage.id ? slot.index : null}
+              {...column}
             />
-          </Box>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+          ))}
+        </Flex>
+        <DragOverlay dropAnimation={null}>
+          {active ? <LiftedCard deal={active} now={column.now} /> : null}
+        </DragOverlay>
+      </DndContext>
+      {landing && landingDeal && active === null ? (
+        <LandingCopy deal={landingDeal} now={column.now} landing={landing} />
+      ) : null}
+    </DragFeedbackContext.Provider>
   );
 });
+
+/** The card in the hand: lifted off the board as it is picked up. */
+function LiftedCard({ deal, now }: { deal: DealCard; now: number }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    gsap.fromTo(
+      ref.current,
+      { scale: 1, rotate: 0 },
+      {
+        scale: 1.03,
+        rotate: 1.5,
+        duration: 0.2,
+        ease: "power2.out",
+      },
+    );
+  }, []);
+  return (
+    <Box
+      ref={ref}
+      w={COLUMN_WIDTH}
+      borderRadius="xl"
+      boxShadow="lg"
+      cursor="grabbing"
+      data-cy="pipeline-deal-lifted"
+    >
+      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onReopen={noop} onRemove={noop} />
+    </Box>
+  );
+}
+
+/** Where the card was let go, until it shows in its new place: no gap, and
+ *  never a glimpse of it back where it came from. Drawn as the card in the
+ *  hand, so the hand-over does not show. */
+function LandingCopy({ deal, now, landing }: { deal: DealCard; now: number; landing: Landing }) {
+  return (
+    <Box
+      aria-hidden
+      position="fixed"
+      left={`${landing.from.left}px`}
+      top={`${landing.from.top}px`}
+      w={COLUMN_WIDTH}
+      borderRadius="xl"
+      transform="scale(1.03) rotate(1.5deg)"
+      boxShadow="lg"
+      pointerEvents="none"
+      zIndex="overlay"
+      data-cy="pipeline-deal-landing"
+    >
+      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onReopen={noop} onRemove={noop} />
+    </Box>
+  );
+}
 
 /** The board while it loads: four columns of the same width. */
 export function PipelineBoardSkeleton() {

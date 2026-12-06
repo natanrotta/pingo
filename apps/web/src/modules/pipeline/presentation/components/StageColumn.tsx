@@ -10,11 +10,7 @@ import {
   VisuallyHidden,
 } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
-import {
-  SortableContext,
-  type SortingStrategy,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, type SortingStrategy } from "@dnd-kit/sortable";
 import { useTranslation } from "react-i18next";
 import { LoadMoreFooter, TagDot } from "@/modules/contacts";
 import type {
@@ -25,11 +21,12 @@ import type {
 import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import { FiFlag, FiLock, FiPlus } from "@/shared/components/icons";
 import type { DealActions } from "./DealCardView";
+import { dropEdgeOf, useDragFeedback } from "./dragFeedback";
 import { type DragData, SortableDealCard } from "./SortableDealCard";
 
 export const COLUMN_WIDTH = "300px";
 
-/** In a time order a column is not reordered by hand: nothing makes room. */
+/** The cards never shift under a dragged one: the line says where it goes. */
 const keepInPlace: SortingStrategy = () => null;
 
 interface StageColumnProps extends DealActions {
@@ -43,6 +40,8 @@ interface StageColumnProps extends DealActions {
   now: number;
   /** "+" in the header: a new deal here. Not in Concluído. */
   onAdd?: (stage: PipelineStage) => void;
+  /** Where the card being dragged would go here; null when not here. */
+  dropSlot: number | null;
 }
 
 /** One stage of the board: its header (color, name, count, entry or exit),
@@ -57,6 +56,7 @@ export const StageColumn = memo(function StageColumn({
   isFiltered,
   now,
   onAdd,
+  dropSlot,
   ...actions
 }: StageColumnProps) {
   const { t } = useTranslation("pipeline");
@@ -66,6 +66,9 @@ export const StageColumn = memo(function StageColumn({
     [column.data],
   );
   const items = useMemo(() => deals.map((deal) => deal.id), [deals]);
+  const { draggingId } = useDragFeedback();
+  const drop = dropEdgeOf(items, draggingId, dropSlot);
+  const isTarget = dropSlot !== null;
   const { setNodeRef, isOver } = useDroppable({
     id: `stage:${stage.id}`,
     data: { type: "stage", stageId: stage.id, items } satisfies DragData,
@@ -86,11 +89,11 @@ export const StageColumn = memo(function StageColumn({
       gap="1"
       p="2"
       borderRadius="2xl"
-      bg="bg.subtle"
       borderWidth="1px"
-      borderColor={isOver ? "border.focus" : "border.subtle"}
-      transition="border-color 0.15s"
-      maxH="full"
+      borderColor={isOver || isTarget ? "border.focus" : "border.subtle"}
+      bg={isTarget ? "bg.emphasized" : "bg.subtle"}
+      transition="border-color 0.15s, background-color 0.15s"
+      h="full"
       minH={0}
       data-cy="pipeline-stage"
     >
@@ -154,7 +157,7 @@ export const StageColumn = memo(function StageColumn({
       <Stack ref={setNodeRef} gap="2" overflowY="auto" minH={0} flex="1" px="0.5" pb="1">
         <SortableContext
           items={items}
-          strategy={sort === "manual" ? verticalListSortingStrategy : keepInPlace}
+          strategy={keepInPlace}
         >
           {column.isPending ? (
             <>
@@ -186,7 +189,13 @@ export const StageColumn = memo(function StageColumn({
             </Text>
           ) : (
             deals.map((deal) => (
-              <SortableDealCard key={deal.id} deal={deal} now={now} {...actions} />
+              <SortableDealCard
+                key={deal.id}
+                deal={deal}
+                now={now}
+                dropEdge={drop?.id === deal.id ? drop.edge : undefined}
+                {...actions}
+              />
             ))
           )}
         </SortableContext>

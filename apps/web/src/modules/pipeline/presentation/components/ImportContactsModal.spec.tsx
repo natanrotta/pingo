@@ -38,7 +38,7 @@ const open = async (onClose = vi.fn()) => {
   renderWithProviders(
     <ImportContactsModal isOpen onClose={onClose} detail={detail} tags={[]} />,
   );
-  return screen.findByRole("dialog", { name: "Importar da base" });
+  return screen.findByRole("dialog", { name: "Adicionar contatos a Inbound" });
 };
 
 describe("ImportContactsModal", () => {
@@ -47,13 +47,13 @@ describe("ImportContactsModal", () => {
     const dialog = await open(onClose);
     expect(within(dialog).queryByRole("button", { name: /Concluído/ })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Base/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(dialog).getByRole("button", { name: "Importar" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Adicionar" })).toBeDisabled();
     expect(await within(dialog).findByText("Já está nesta origem")).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Proposta" }));
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /Ana Souza/ }));
     expect(within(dialog).getByText("1 contato selecionado")).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Importar 1 contato" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Adicionar 1 contato" }));
 
     await waitFor(() =>
       expect(pipeline.importDeals).toHaveBeenCalledWith("p1", { stageId: "s1", contactIds: ["c1"] }),
@@ -76,9 +76,9 @@ describe("ImportContactsModal", () => {
     await userEvent.click(within(dialog).getByRole("checkbox", { name: "Selecionar todos (2)" }));
     expect(within(dialog).getByRole("checkbox", { name: /Bia Lima/ })).toBeChecked();
     await waitFor(() =>
-      expect(within(dialog).getByRole("button", { name: "Importar 2 contatos" })).toBeEnabled(),
+      expect(within(dialog).getByRole("button", { name: "Adicionar 2 contatos" })).toBeEnabled(),
     );
-    await userEvent.click(within(dialog).getByRole("button", { name: "Importar 2 contatos" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Adicionar 2 contatos" }));
 
     await waitFor(() =>
       expect(pipeline.importDeals).toHaveBeenCalledWith("p1", {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { MAX_CONTACTS_PER_BATCH } from "@pingo/shared-types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,6 +8,7 @@ import {
   LoadMoreFooter,
   NO_CAMPAIGN_FILTER,
   TagChip,
+  TagDot,
   TagsFilterMenu,
   type TagWithCount,
   useContactsList,
@@ -17,13 +18,14 @@ import {
   useImportDeals,
   usePipelineContacts,
 } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
-import { FiUsers } from "@/shared/components/icons";
+import { FiCheck, FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
-import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
+import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { Tag } from "@/shared/components/ui/Tag";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { useNotify } from "@/shared/hooks/useNotify";
+import { ContactLine } from "./ContactLine";
 
 /** The tags a row shows; the rest is a "+N". */
 const ROW_TAGS = 2;
@@ -68,7 +70,7 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
     }),
     [debounced, tagIds],
   );
-  const contacts = useContactsList(filter, isOpen);
+  const contacts = useContactsList(filter, isOpen, CONTACT_PAGE_SIZE);
   const rows = useMemo(
     () => contacts.data?.pages.flatMap((page) => page.contacts) ?? [],
     [contacts.data],
@@ -124,52 +126,114 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
     <AppModal
       isOpen={isOpen}
       onClose={onClose}
-      title={t("deals.import.title")}
-      description={t("deals.import.description", { origin: detail.pipeline.name })}
-      size="lg"
-      scrollBehavior="inside"
+      title={t("deals.import.title", { origin: detail.pipeline.name })}
+      description={t("deals.import.description", {
+        group: detail.group.name,
+        origin: detail.pipeline.name,
+      })}
+      size="xl"
+      height="min(760px, 88dvh)"
+      isBodyFlush
+      isBodyFill
       primaryActionLabel={t("deals.import.submit", { count })}
       primaryActionIcon={<FiUsers aria-hidden />}
       onPrimaryAction={submit}
       isPrimaryLoading={importDeals.isPending}
       isPrimaryDisabled={count === 0 || isSettling}
       footerLeft={
-        <Text fontSize="sm" color="text.muted" data-cy="pipeline-import-count">
+        <Text
+          fontSize="sm"
+          fontWeight={count === 0 ? "medium" : "semibold"}
+          color={count === 0 ? "text.secondary" : "text.primary"}
+          data-cy="pipeline-import-count"
+        >
           {t("deals.import.selected", { count })}
         </Text>
       }
     >
-      <Stack gap="4">
-        <Stack gap="1.5">
-          <Text fontSize="sm" fontWeight="medium" id="pipeline-import-stage">
+      <Stack gap="3" px="6" pt="1" pb="3" borderBottomWidth="1px" borderColor="border.subtle">
+        <Flex
+          align="center"
+          gap="3"
+          p="1.5"
+          ps="3.5"
+          borderRadius="xl"
+          bg="bg.subtle"
+          borderWidth="1px"
+          borderColor="border.subtle"
+          minW={0}
+        >
+          <Text
+            fontSize="sm"
+            fontWeight="semibold"
+            color="text.primary"
+            flexShrink={0}
+            id="pipeline-import-stage"
+          >
             {t("deals.import.stage")}
           </Text>
-          <Flex gap="1.5" wrap="wrap" role="group" aria-labelledby="pipeline-import-stage">
-            {openStages.map((stage) => (
-              <Button
-                key={stage.id}
-                size="xs"
-                variant={stage.id === stageId ? "solid" : "outline"}
-                aria-pressed={stage.id === stageId}
-                onClick={() => setStageId(stage.id)}
-              >
-                {stage.name}
-                {stage.kind === "ENTRY" ? (
-                  <Text as="span" fontWeight="normal" opacity={0.8}>
-                    · {t("deals.entry")}
-                  </Text>
-                ) : null}
-              </Button>
-            ))}
+          <Flex
+            gap="1.5"
+            overflowX="auto"
+            minW={0}
+            py="0.5"
+            role="group"
+            aria-labelledby="pipeline-import-stage"
+            css={{ scrollbarWidth: "none" }}
+          >
+            {openStages.map((stage) => {
+              const isOn = stage.id === stageId;
+              return (
+                <chakra.button
+                  key={stage.id}
+                  type="button"
+                  aria-pressed={isOn}
+                  display="flex"
+                  alignItems="center"
+                  gap="2"
+                  h="9"
+                  px="3"
+                  flexShrink={0}
+                  borderRadius="lg"
+                  borderWidth={isOn ? "2px" : "1px"}
+                  borderColor={isOn ? "text.primary" : "border.subtle"}
+                  bg="bg.surface"
+                  fontSize="sm"
+                  fontWeight={isOn ? "semibold" : "medium"}
+                  color="text.primary"
+                  whiteSpace="nowrap"
+                  transition="border-color 0.15s"
+                  _hover={{ borderColor: isOn ? "text.primary" : "border.strong" }}
+                  _focusVisible={{ outline: "2px solid", outlineColor: "border.focus" }}
+                  onClick={() => setStageId(stage.id)}
+                >
+                  <TagDot color={stage.color} />
+                  {stage.name}
+                  {stage.kind === "ENTRY" ? (
+                    <Text
+                      as="span"
+                      px="1.5"
+                      borderRadius="md"
+                      bg="bg.emphasized"
+                      fontSize="2xs"
+                      fontWeight="medium"
+                      color="text.muted"
+                    >
+                      {t("deals.import.entryBadge")}
+                    </Text>
+                  ) : null}
+                </chakra.button>
+              );
+            })}
           </Flex>
-        </Stack>
-        <Flex gap="2" align="center" wrap="wrap">
-          <Box flex="1 1 220px">
+        </Flex>
+        <Flex gap="2" align="center">
+          <Box flex="1" minW={0}>
             <FilterBar
-              size="sm"
+              size="md"
               searchValue={search}
               onSearchChange={setSearch}
-              searchPlaceholder={t("deals.create.contactSearch")}
+              searchPlaceholder={t("deals.import.search")}
             />
           </Box>
           <TagsFilterMenu
@@ -180,91 +244,125 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
             portalled={false}
           />
         </Flex>
-        <Flex align="center" justify="space-between" gap="2" wrap="wrap">
-          <Checkbox
-            size="sm"
-            colorPalette="brand"
-            checked={everyone}
-            disabled={total === 0}
-            onCheckedChange={() => {
-              setEveryone((value) => !value);
-              setPicked(new Set());
-            }}
-            data-cy="pipeline-import-all"
-          >
-            {t("deals.import.selectAll", { count: total })}
-          </Checkbox>
-          {(everyone && total > MAX_CONTACTS_PER_BATCH) || isFull ? (
-            <Text fontSize="xs" color="text.muted">
-              {t("deals.import.limit", { max: MAX_CONTACTS_PER_BATCH })}
-            </Text>
-          ) : null}
-        </Flex>
-        <Stack
-          as="ul"
-          gap="0.5"
-          listStyleType="none"
-          aria-label={t("deals.import.list")}
-          data-cy="pipeline-import-list"
+      </Stack>
+      <Flex align="center" justify="space-between" gap="2" px="6" pt="3" pb="1.5">
+        <Checkbox
+          size="sm"
+          colorPalette="brand"
+          checked={everyone}
+          disabled={total === 0}
+          onCheckedChange={() => {
+            setEveryone((value) => !value);
+            setPicked(new Set());
+          }}
+          data-cy="pipeline-import-all"
         >
-          {contacts.isPending ? (
-            <Flex justify="center" py="4">
-              <Spinner size="sm" />
-            </Flex>
-          ) : rows.length === 0 ? (
-            <Text fontSize="sm" color="text.muted" py="3" px="1">
+          {t("deals.import.selectAll", { count: total })}
+        </Checkbox>
+        {(everyone && total > MAX_CONTACTS_PER_BATCH) || isFull ? (
+          <Text fontSize="xs" color="text.muted">
+            {t("deals.import.limit", { max: MAX_CONTACTS_PER_BATCH })}
+          </Text>
+        ) : null}
+      </Flex>
+      <Stack
+        as="ul"
+        flex="1"
+        minH={0}
+        overflowY="auto"
+        gap="0"
+        px="3"
+        pb="2"
+        listStyleType="none"
+        aria-label={t("deals.import.list")}
+        data-cy="pipeline-import-list"
+      >
+        {contacts.isPending ? (
+          <Flex justify="center" align="center" flex="1">
+            <Spinner size="sm" color="text.muted" />
+          </Flex>
+        ) : rows.length === 0 ? (
+          <Flex justify="center" align="center" flex="1">
+            <Text fontSize="sm" color="text.muted">
               {t("deals.create.noContacts")}
             </Text>
-          ) : (
-            rows.map((row) => {
-              const checked = everyone || picked.has(row.id);
-              return (
-                <Box as="li" key={row.id}>
-                  <Checkbox
-                    size="sm"
-                    colorPalette="brand"
-                    checked={checked}
-                    // With "everyone", the filter picks: rows are not unchecked one by one.
-                    disabled={everyone || (!checked && isFull)}
-                    onCheckedChange={() => toggle(row.id)}
-                    w="full"
-                    p="1.5"
-                    borderRadius="8px"
-                    _hover={{ bg: "bg.hover" }}
-                  >
-                    <Flex align="center" gap="2" minW={0} flex="1">
-                      <ChatAvatar name={row.name} size="sm" />
-                      <Box flex="1" minW={0}>
-                        <Text fontSize="sm" truncate>
-                          {row.name}
-                        </Text>
-                        <Text fontSize="xs" color="text.muted" truncate>
-                          {row.email ?? row.phone?.e164 ?? ""}
-                        </Text>
-                      </Box>
-                      {inOrigin.has(row.id) ? <Tag>{t("deals.import.already")}</Tag> : null}
-                      {row.tags.slice(0, ROW_TAGS).map((tag) => (
-                        <TagChip key={tag.id} label={tag.label} color={tag.color} />
-                      ))}
-                      {row.tags.length > ROW_TAGS ? (
-                        <Text fontSize="xs" color="text.muted">
-                          +{row.tags.length - ROW_TAGS}
-                        </Text>
-                      ) : null}
-                    </Flex>
-                  </Checkbox>
-                </Box>
-              );
-            })
-          )}
-          {contacts.hasNextPage ? (
-            <LoadMoreFooter
-              isLoading={contacts.isFetchingNextPage}
-              onLoadMore={() => void contacts.fetchNextPage()}
-            />
-          ) : null}
-        </Stack>
+          </Flex>
+        ) : (
+          rows.map((row) => {
+            const checked = everyone || picked.has(row.id);
+            // With "everyone", the filter picks: rows are not unchecked one by one.
+            const isDisabled = everyone || (!checked && isFull);
+            const isIn = inOrigin.has(row.id);
+            return (
+              <Box as="li" key={row.id}>
+                <chakra.button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  aria-label={row.name}
+                  disabled={isDisabled}
+                  display="flex"
+                  alignItems="center"
+                  gap="3"
+                  w="full"
+                  px="3"
+                  py="2.5"
+                  borderRadius="lg"
+                  textAlign="start"
+                  bg={checked ? "bg.subtle" : undefined}
+                  transition="background-color 0.15s"
+                  _hover={{ bg: "bg.subtle" }}
+                  _disabled={{ cursor: "default" }}
+                  _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "-2px" }}
+                  onClick={() => toggle(row.id)}
+                >
+                  <ContactLine contact={row} />
+                  <Flex gap="1" flexShrink={0} align="center">
+                    {isIn ? <Tag>{t("deals.import.already")}</Tag> : null}
+                    {row.tags.slice(0, ROW_TAGS).map((tag) => (
+                      <TagChip key={tag.id} label={tag.label} color={tag.color} />
+                    ))}
+                    {row.tags.length > ROW_TAGS ? (
+                      <Text fontSize="xs" color="text.muted">
+                        +{row.tags.length - ROW_TAGS}
+                      </Text>
+                    ) : null}
+                  </Flex>
+                  <RoundCheck checked={checked} />
+                </chakra.button>
+              </Box>
+            );
+          })
+        )}
+        {contacts.hasNextPage ? (
+          <LoadMoreFooter
+            isLoading={contacts.isFetchingNextPage}
+            onLoadMore={() => void contacts.fetchNextPage()}
+          />
+        ) : null}
       </Stack>
     </AppModal>
+  );
+}
+
+/** The round check at the end of a row. */
+function RoundCheck({ checked }: { checked: boolean }) {
+  return (
+    <Flex
+      aria-hidden
+      align="center"
+      justify="center"
+      flexShrink={0}
+      boxSize="6"
+      ms="1"
+      borderRadius="full"
+      borderWidth="1.5px"
+      borderColor={checked ? "text.primary" : "border.strong"}
+      bg={checked ? "text.primary" : "bg.surface"}
+      color="bg.surface"
+      transition="background-color 0.15s, border-color 0.15s"
+    >
+      {checked ? <FiCheck size={13} strokeWidth={3} /> : null}
+    </Flex>
   );
 }

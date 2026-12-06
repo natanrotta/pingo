@@ -84,8 +84,8 @@
   },
   "stages": {
     "open": "Editar etapas",
-    "title": "Etapas",
-    "description": "Las columnas de {{name}}. Base y Concluido quedan fijas en los extremos.",
+    "title": "Editar etapas",
+    "description": "{{group}} › {{name}} · las etapas por las que pasan los negocios.",
     "save": "Guardar etapas",
     "saved": "Etapas guardadas",
     "entry": "Entrada · fija",
@@ -109,7 +109,9 @@
     "removeConfirm": "Eliminar etapa",
     "discardTitle": "¿Descartar los cambios?",
     "discardDescription": "Los cambios en las etapas aún no se guardaron.",
-    "discardConfirm": "Descartar"
+    "discardConfirm": "Descartar",
+    "position": "Etapa {{n}}",
+    "color": "Color de la etapa {{name}}"
   },
   "deals": {
     "add": "Agregar negocio",
@@ -175,17 +177,32 @@
     },
     "create": {
       "title": "Nuevo negocio",
-      "description": "Un contacto de tu base entra en {{origin}}.",
+      "description": "Un contacto de la base dentro de un origen.",
       "contact": "Contacto",
-      "contactSearch": "Buscar contacto por nombre, e-mail o teléfono",
+      "contactSearch": "Buscar nombre, e-mail o teléfono",
       "noContacts": "Ningún contacto encontrado.",
       "change": "Cambiar contacto",
       "stage": "Etapa",
       "status": "Estado",
-      "tags": "Etiquetas del negocio",
-      "submit": "Agregar negocio",
+      "tags": "Etiquetas",
+      "submit": "Crear negocio",
       "done": "Negocio agregado",
-      "contactRequired": "Elige un contacto."
+      "contactRequired": "Elige un contacto.",
+      "contactPlaceholder": "Elige un contacto de la base",
+      "alreadyIn": "Ya está en {{origin}}",
+      "origin": "Origen",
+      "contactTags": "Del contacto",
+      "tagsHint": "Las etiquetas del contacto vienen con él. Marca otras solo para este negocio.",
+      "statusOption": {
+        "OPEN": "Abierto",
+        "WON": "Ganado",
+        "LOST": "Perdido"
+      },
+      "statusHint": {
+        "OPEN": "El negocio entra en la etapa elegida.",
+        "WON": "El negocio entra directo en Concluido, como ganado.",
+        "LOST": "El negocio entra directo en Concluido, como perdido."
+      }
     },
     "drawer": {
       "title": "Negocio",
@@ -215,8 +232,8 @@
     },
     "import": {
       "open": "Importar de la base",
-      "title": "Importar de la base",
-      "description": "Contactos de tu base entran en {{origin}}, cada uno como un negocio abierto.",
+      "title": "Agregar contactos a {{origin}}",
+      "description": "Cada contacto se vuelve un negocio en {{group}} › {{origin}}.",
       "stage": "Entran en la etapa",
       "list": "Contactos",
       "selectAll": "Seleccionar todos ({{count}})",
@@ -224,11 +241,15 @@
       "already": "Ya está en este origen",
       "selected_one": "1 contacto seleccionado",
       "selected_other": "{{count}} contactos seleccionados",
-      "submit_one": "Importar 1 contacto",
-      "submit_other": "Importar {{count}} contactos",
+      "submit_one": "Agregar 1 contacto",
+      "submit_other": "Agregar {{count}} contactos",
       "done_one": "1 negocio agregado",
       "done_other": "{{count}} negocios agregados",
-      "none": "Ningún negocio agregado: los contactos ya no están en la base."
+      "none": "Ningún negocio agregado: los contactos ya no están en la base.",
+      "entryBadge": "entrada",
+      "search": "Buscar nombre o e-mail",
+      "selected_zero": "Selecciona los contactos",
+      "submit_zero": "Agregar"
     },
     "columnError": "No se pudo cargar esta etapa.",
     "ageShort": {

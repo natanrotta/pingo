@@ -84,8 +84,8 @@
   },
   "stages": {
     "open": "Edit stages",
-    "title": "Stages",
-    "description": "The columns of {{name}}. Base and Done stay fixed at the ends.",
+    "title": "Edit stages",
+    "description": "{{group}} › {{name}} · the stages deals move through.",
     "save": "Save stages",
     "saved": "Stages saved",
     "entry": "Entry · fixed",
@@ -109,7 +109,9 @@
     "removeConfirm": "Delete stage",
     "discardTitle": "Discard your changes?",
     "discardDescription": "Your changes to the stages are not saved yet.",
-    "discardConfirm": "Discard"
+    "discardConfirm": "Discard",
+    "position": "Stage {{n}}",
+    "color": "Color of stage {{name}}"
   },
   "deals": {
     "add": "Add deal",
@@ -175,17 +177,32 @@
     },
     "create": {
       "title": "New deal",
-      "description": "A contact of your base joins {{origin}}.",
+      "description": "A contact of the base in an origin.",
       "contact": "Contact",
-      "contactSearch": "Search contacts by name, e-mail or phone",
+      "contactSearch": "Search name, e-mail or phone",
       "noContacts": "No contacts found.",
       "change": "Change contact",
       "stage": "Stage",
       "status": "Status",
-      "tags": "Deal tags",
-      "submit": "Add deal",
+      "tags": "Tags",
+      "submit": "Create deal",
       "done": "Deal added",
-      "contactRequired": "Pick a contact."
+      "contactRequired": "Pick a contact.",
+      "contactPlaceholder": "Choose a contact from the base",
+      "alreadyIn": "Already in {{origin}}",
+      "origin": "Origin",
+      "contactTags": "From the contact",
+      "tagsHint": "The contact's tags come along. Pick others for this deal only.",
+      "statusOption": {
+        "OPEN": "Open",
+        "WON": "Won",
+        "LOST": "Lost"
+      },
+      "statusHint": {
+        "OPEN": "The deal goes into the chosen stage.",
+        "WON": "The deal goes straight to Done, as won.",
+        "LOST": "The deal goes straight to Done, as lost."
+      }
     },
     "drawer": {
       "title": "Deal",
@@ -215,8 +232,8 @@
     },
     "import": {
       "open": "Import from contacts",
-      "title": "Import from contacts",
-      "description": "Contacts from your base join {{origin}}, each as an open deal.",
+      "title": "Add contacts to {{origin}}",
+      "description": "Each contact becomes a deal in {{group}} › {{origin}}.",
       "stage": "Join the stage",
       "list": "Contacts",
       "selectAll": "Select all ({{count}})",
@@ -224,11 +241,15 @@
       "already": "Already in this origin",
       "selected_one": "1 contact selected",
       "selected_other": "{{count}} contacts selected",
-      "submit_one": "Import 1 contact",
-      "submit_other": "Import {{count}} contacts",
+      "submit_one": "Add 1 contact",
+      "submit_other": "Add {{count}} contacts",
       "done_one": "1 deal added",
       "done_other": "{{count}} deals added",
-      "none": "No deals added: the contacts are no longer in the base."
+      "none": "No deals added: the contacts are no longer in the base.",
+      "entryBadge": "entry",
+      "search": "Search name or e-mail",
+      "selected_zero": "Select the contacts",
+      "submit_zero": "Add"
     },
     "columnError": "This stage could not be loaded.",
     "ageShort": {

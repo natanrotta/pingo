@@ -21,12 +21,16 @@ import type {
 import { batchesOf } from "@/modules/contacts/presentation/utils/batches";
 import { toListQuery } from "@/modules/contacts/presentation/utils/contactFilters";
 
-/** The contacts that match the filter, the newest first, a page at a time. */
-export function useContactsList(filter: ContactFilter, enabled = true) {
+/** The contacts that match the filter, the newest first, a page at a time
+ *  (`limit` a page, the server's own size when not given). */
+export function useContactsList(filter: ContactFilter, enabled = true, limit?: number) {
   return useInfiniteQuery({
-    queryKey: queryKeys.contacts.list(filter),
+    queryKey: limit ? [...queryKeys.contacts.list(filter), limit] : queryKeys.contacts.list(filter),
     queryFn: ({ pageParam, signal }) =>
-      repositories.contacts.list(toListQuery(filter, pageParam), signal),
+      repositories.contacts.list(
+        { ...toListQuery(filter, pageParam), ...(limit ? { limit } : {}) },
+        signal,
+      ),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     enabled,

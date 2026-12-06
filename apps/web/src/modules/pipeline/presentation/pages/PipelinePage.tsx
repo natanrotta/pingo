@@ -283,6 +283,7 @@ export function PipelinePage() {
           isOpen
           onClose={() => setOpened(null)}
           detail={detail}
+          groups={groups ?? []}
           initialStageId={opened.stageId}
           tags={tagsQuery.data ?? []}
         />
