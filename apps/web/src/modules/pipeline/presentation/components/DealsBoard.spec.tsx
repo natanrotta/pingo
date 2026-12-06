@@ -104,6 +104,22 @@ describe("DealsBoard", () => {
     );
   });
 
+  it("says when a column cannot be read, and reads it again on demand", async () => {
+    pipeline.listDeals.mockImplementation((_id: string, input: { stageId: string }) =>
+      input.stageId === "s1"
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve({ deals: input.stageId === "s0" ? [ana] : [], nextCursor: null }),
+    );
+    render();
+    const proposal = await screen.findByRole("region", { name: "Proposta" });
+    const alert = await within(proposal).findByRole("alert");
+    expect(alert).toHaveTextContent("Não foi possível carregar esta etapa.");
+
+    pipeline.listDeals.mockResolvedValue({ deals: [], nextCursor: null });
+    await userEvent.click(within(alert).getByRole("button", { name: "Tentar de novo" }));
+    expect(await within(proposal).findByText("Nenhum negócio nesta etapa.")).toBeInTheDocument();
+  });
+
   it("asks every column and the counts for the status in the address", async () => {
     render("/pipeline/p1?status=WON&sort=longestInStage");
     await waitFor(() =>

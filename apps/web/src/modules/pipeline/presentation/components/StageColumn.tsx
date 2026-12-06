@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Flex, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Button, Flex, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -117,6 +117,15 @@ export const StageColumn = memo(function StageColumn({
               <Skeleton h="20" borderRadius="10px" />
               <Skeleton h="20" borderRadius="10px" />
             </>
+          ) : column.isError && deals.length === 0 ? (
+            <Stack gap="2" align="center" py="6" px="2" role="alert">
+              <Text fontSize="xs" color="text.muted" textAlign="center">
+                {t("deals.columnError")}
+              </Text>
+              <Button size="xs" variant="outline" onClick={() => void column.refetch()}>
+                {t("error.retry")}
+              </Button>
+            </Stack>
           ) : deals.length === 0 ? (
             <Text fontSize="xs" color="text.muted" textAlign="center" py="6" px="2">
               {isFiltered ? t("deals.emptyFiltered") : t("board.emptyStage")}

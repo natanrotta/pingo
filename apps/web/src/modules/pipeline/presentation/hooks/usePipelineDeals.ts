@@ -7,10 +7,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { DEAL_PAGE_SIZE } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
+import { useLiveEvents } from "@/shared/hooks/useLiveEvents";
 import type {
   CreateDealInput,
   DealCard,
@@ -235,6 +237,62 @@ export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSo
       });
       if (pending <= 1) void refresh(pipelineId, deal);
     },
+  });
+}
+
+/** How long the board waits for the deals' notices to stop before it reads
+ *  again: an import or a drag elsewhere is one read. */
+export const LIVE_DEALS_DEBOUNCE_MS = 300;
+
+/**
+ * The open origin follows what other tabs and people do to its deals
+ * (`deal.updated`): its columns, counts and open deal are read again once
+ * the notices stop for `LIVE_DEALS_DEBOUNCE_MS`. A notice of its own drag is
+ * an echo: while a move of this tab waits, the card is already where it goes
+ * and the move reads the board when it ends. Another origin's notice only
+ * changes the selector's counts.
+ */
+export function usePipelineLive(pipelineId: string) {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshDeals();
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
+
+  const later = (key: string, run: () => void) => {
+    clearTimeout(timers.current.get(key));
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key);
+        run();
+      }, LIVE_DEALS_DEBOUNCE_MS),
+    );
+  };
+  const readBoard = () =>
+    later("board", () => {
+      const moving = queryClient.isMutating({
+        predicate: (mutation) => mutation.options.scope?.id === MOVE_SCOPE,
+      });
+      if (moving === 0) void refresh(pipelineId);
+    });
+
+  useLiveEvents({
+    onEvent: (event) => {
+      if (event.type !== "deal.updated") return;
+      if (event.pipelineId === pipelineId) readBoard();
+      else
+        later("groups", () => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() });
+        });
+    },
+    onResync: readBoard,
   });
 }
 
