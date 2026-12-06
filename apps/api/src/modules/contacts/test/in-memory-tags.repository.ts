@@ -6,7 +6,11 @@ import {
   type TagProps,
   type TagWithCount,
 } from "@modules/contacts/domain/entity/tag.entity";
-import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
+import type {
+  ITagsRepository,
+  TagPage,
+  TagPageQuery,
+} from "@modules/contacts/domain/repository/tags-repository.interface";
 
 /** In-memory tags for specs, with the label unique per account whatever its
  *  case. `countOf` stands for the contacts that have each one. */
@@ -44,6 +48,44 @@ export class InMemoryTagsRepository implements ITagsRepository {
         tag: new Tag(row),
         contactCount: this.countOf(row.id),
       }));
+  }
+
+  /** By label, then id (plain code-point order here; the specs use labels
+   *  where it agrees with the database's). */
+  async page(
+    accountId: string,
+    { search, after, limit }: TagPageQuery,
+  ): Promise<TagPage> {
+    const compare = (
+      a: { label: string; id: string },
+      b: { label: string; id: string },
+    ): number =>
+      a.label !== b.label
+        ? a.label < b.label
+          ? -1
+          : 1
+        : a.id === b.id
+          ? 0
+          : a.id < b.id
+            ? -1
+            : 1;
+    const rows = this.ofAccount(accountId)
+      .filter(
+        (row) =>
+          !search || row.label.toLowerCase().includes(search.toLowerCase()),
+      )
+      .filter((row) => !after || compare(row, after) > 0)
+      .sort(compare);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      tags: page.map((row) => ({
+        tag: new Tag(row),
+        contactCount: this.countOf(row.id),
+      })),
+      next:
+        rows.length > limit && last ? { label: last.label, id: last.id } : null,
+    };
   }
 
   async findByIds(accountId: string, ids: string[]): Promise<Tag[]> {

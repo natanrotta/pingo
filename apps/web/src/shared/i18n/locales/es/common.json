@@ -202,5 +202,12 @@
       "cancel": "Cancelar respuesta"
     },
     "deleting": "Eliminando…"
+  },
+  "searchSelect": {
+    "namePlaceholder": "Nombre",
+    "create": "Crear",
+    "createNamed": "Crear “{{label}}”",
+    "loading": "Cargando",
+    "loadMore": "Cargar más"
   }
 }

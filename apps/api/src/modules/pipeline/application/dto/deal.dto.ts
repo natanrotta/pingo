@@ -3,7 +3,6 @@ import {
   DEAL_PAGE_SIZE,
   DEAL_SORTS,
   DEAL_STATUSES,
-  MAX_DEAL_LOST_REASON_LENGTH,
   MAX_CONTACTS_PER_BATCH,
   MAX_DEAL_TAGS,
   TAG_MATCHES,
@@ -16,8 +15,8 @@ const tagIdsField = z
   .max(MAX_DEAL_TAGS)
   .transform(unique);
 const statusField = z.enum(DEAL_STATUSES);
-/** Trimmed; empty is none. */
-const lostReasonField = z.string().trim().max(MAX_DEAL_LOST_REASON_LENGTH);
+/** One of the account's lost reasons; kept only when lost. */
+const lostReasonIdField = z.string().uuid();
 
 const filterFields = {
   search: z.string().trim().max(200).optional(),
@@ -50,7 +49,7 @@ export const CreateDealDTOSchema = z
     contactId: z.string().uuid(),
     stageId: z.string().uuid(),
     status: statusField.default("OPEN"),
-    lostReason: lostReasonField.optional(),
+    lostReasonId: lostReasonIdField.optional(),
     tagIds: tagIdsField.default([]),
   })
   .strict();
@@ -58,7 +57,7 @@ export const CreateDealDTOSchema = z
 export type CreateDealDTO = z.infer<typeof CreateDealDTOSchema>;
 
 export const UpdateDealStatusDTOSchema = z
-  .object({ status: statusField, lostReason: lostReasonField.optional() })
+  .object({ status: statusField, lostReasonId: lostReasonIdField.optional() })
   .strict();
 
 export type UpdateDealStatusDTO = z.infer<typeof UpdateDealStatusDTOSchema>;

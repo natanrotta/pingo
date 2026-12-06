@@ -30,7 +30,7 @@ import type {
 import { useFillHeight } from "@/modules/pipeline/presentation/hooks/useFillHeight";
 import { type DropPlace, dropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
 import { type DealActions, DealCardView } from "./DealCardView";
-import { DragFeedbackContext, type DropSlot, type Landing } from "./dragFeedback";
+import { DragFeedbackContext, type DropSlot, type Landing, slotIndexAt } from "./dragFeedback";
 import type { DragData } from "./SortableDealCard";
 import { COLUMN_WIDTH, StageColumn } from "./StageColumn";
 
@@ -56,6 +56,8 @@ const BOARD_GAP_PX = 24;
 /** A move whose card never shows up (it failed, or waits behind another):
  *  the copy goes after this long. */
 const LANDING_TIMEOUT_MS = 3000;
+/** How long after a drop a click is the drop's own, not a click. */
+const JUST_DRAGGED_MS = 250;
 
 /** The ids of the column `over` belongs to, as shown. */
 const itemsOf = (over: Over): string[] => {
@@ -85,6 +87,9 @@ export const PipelineBoard = memo(function PipelineBoard({
   const fill = useFillHeight<HTMLDivElement>(BOARD_GAP_PX);
   /** The dragged card's place in its column when picked up. */
   const dragIndex = useRef(0);
+  const [dragHeight, setDragHeight] = useState(0);
+  /** When the last drag ended: the click that ends it opens nothing. */
+  const droppedAt = useRef(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -134,20 +139,26 @@ export const PipelineBoard = memo(function PipelineBoard({
     if (target.kind === "EXIT" && deal.status === "OPEN") return null;
     if (column.sort !== "manual") return sameStage ? null : { stageId: target.id, index: 0 };
     const items = itemsOf(over);
-    const rest = items.filter((id) => id !== deal.id);
-    let index = rest.length;
-    if (to.type === "card") {
-      if (over.id === deal.id) return null;
-      const box = dragged.rect.current.translated;
-      const middle = box ? box.top + box.height / 2 : over.rect.top;
-      index = rest.indexOf(String(over.id)) + (middle > over.rect.top + over.rect.height / 2 ? 1 : 0);
-    }
+    // The cards of the column as drawn, without the dragged one: the slot is
+    // after every card whose middle is above the dragged card's.
+    const box = dragged.rect.current.translated;
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>(`[data-stage-list="${target.id}"] [data-deal-id]`),
+    ).filter((element) => element.dataset.dealId !== deal.id);
+    const middles = cards.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    const index = box ? slotIndexAt(middles, box.top + box.height / 2) : middles.length;
     if (sameStage && items.indexOf(deal.id) === index) return null;
     return { stageId: target.id, index };
   };
 
   const onDragStart = ({ active: dragged }: DragStartEvent) => {
     const data = dataOf(dragged.data.current);
+    // dnd-kit measures the card after this event: read it from the page.
+    const card = document.querySelector<HTMLElement>(`[data-deal-id="${String(dragged.id)}"]`);
+    setDragHeight(card?.offsetHeight ?? dragged.rect.current.initial?.height ?? 0);
     dragIndex.current =
       (dragged.data.current as { sortable?: { index: number } }).sortable?.index ?? 0;
     setLanding(null);
@@ -165,6 +176,7 @@ export const PipelineBoard = memo(function PipelineBoard({
     const next = slotOf(dragged, over);
     const from = dataOf(dragged.data.current);
     const box = dragged.rect.current.translated;
+    droppedAt.current = Date.now();
     setActive(null);
     setSlot(null);
     if (from?.type !== "card") return;
@@ -193,9 +205,10 @@ export const PipelineBoard = memo(function PipelineBoard({
     const timer = setTimeout(() => onLanded(landing.id), LANDING_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [landing, onLanded]);
+  const wasJustDragged = useCallback(() => Date.now() - droppedAt.current < JUST_DRAGGED_MS, []);
   const feedback = useMemo(
-    () => ({ draggingId: active?.id ?? null, landing, onLanded }),
-    [active, landing, onLanded],
+    () => ({ draggingId: active?.id ?? null, dragHeight, wasJustDragged, landing, onLanded }),
+    [active, dragHeight, wasJustDragged, landing, onLanded],
   );
 
   return (

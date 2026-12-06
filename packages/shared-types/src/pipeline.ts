@@ -226,15 +226,17 @@ export interface CreateDealRequestDTO {
   contactId: string;
   stageId: string;
   status?: DealStatus;
-  lostReason?: string;
+  /** One of the account's lost reasons (`LostReasonDTO`), only when lost. */
+  lostReasonId?: string;
   tagIds?: string[];
 }
 
 /** `PATCH /pipeline/deals/:id/status` body. Answers the `DealCardDTO`. */
 export interface UpdateDealStatusRequestDTO {
   status: DealStatus;
-  /** Kept only when lost; trimmed, empty is none. */
-  lostReason?: string;
+  /** One of the account's lost reasons, kept only when lost. The deal keeps
+   *  its label as it was then. */
+  lostReasonId?: string;
 }
 
 /** `PATCH /pipeline/deals/:id/move` body: where the card was dropped, as the
@@ -283,8 +285,35 @@ export interface SetDealTagsRequestDTO {
   tagIds: string[];
 }
 
-/** `GET /pipeline/lost-reasons` 200: the account's latest reasons, newest
- *  first, each once. */
-export interface LostReasonsDTO {
-  reasons: string[];
+/** Items of a page of a picker's list (`GET` with `search`, `cursor`,
+ *  `limit`): lost reasons, tags. */
+export const PICKER_PAGE_SIZE = 20;
+
+/** A reason a deal was lost: an option of the account, picked from a list. */
+export interface LostReasonDTO {
+  id: string;
+  label: string;
+}
+
+/** `GET /pipeline/lost-reasons?search&cursor&limit` query: by label (A→Z). */
+export interface ListLostReasonsQueryDTO {
+  /** A piece of the label, any case. */
+  search?: string;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
+  /** 1–100; `PICKER_PAGE_SIZE` when not given. */
+  limit?: number;
+}
+
+/** `GET /pipeline/lost-reasons` 200. */
+export interface LostReasonPageDTO {
+  reasons: LostReasonDTO[];
+  nextCursor: string | null;
+}
+
+/** `POST /pipeline/lost-reasons` body: a new reason (up to
+ *  `MAX_DEAL_LOST_REASON_LENGTH`). One with the same label, any case, is
+ *  answered instead of a second one (200; 201 when made). */
+export interface CreateLostReasonRequestDTO {
+  label: string;
 }

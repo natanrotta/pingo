@@ -5,7 +5,9 @@ import { assertAccountTags } from "@modules/contacts/application/service/contact
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
 import type { CreateDealDTO } from "@modules/pipeline/application/dto/deal.dto";
 import { dealCardDTO } from "@modules/pipeline/application/service/deal-card";
+import { lostReasonLabel } from "@modules/pipeline/application/service/lost-reason-label";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
+import type { ILostReasonsRepository } from "@modules/pipeline/domain/repository/lost-reasons-repository.interface";
 import {
   dealNotFound,
   pipelineNotFound,
@@ -17,7 +19,8 @@ export interface CreateDealInput extends CreateDealDTO {
 }
 
 /** A contact into an origin, at the top of the stage picked; won or lost, at
- *  the top of Concluído, reopening in that stage. */
+ *  the top of Concluído, reopening in that stage. A lost one keeps the label
+ *  of the account's reason picked. */
 @injectable()
 export class CreateDealUseCase {
   constructor(
@@ -25,6 +28,8 @@ export class CreateDealUseCase {
     private readonly deals: IDealsRepository,
     @inject(DI_TOKENS.TagsRepository)
     private readonly tags: ITagsRepository,
+    @inject(DI_TOKENS.LostReasonsRepository)
+    private readonly reasons: ILostReasonsRepository,
   ) {}
 
   async execute({
@@ -33,19 +38,22 @@ export class CreateDealUseCase {
     contactId,
     stageId,
     status,
-    lostReason,
+    lostReasonId,
     tagIds,
   }: CreateDealInput): Promise<DealCardDTO> {
     await assertAccountTags(this.tags, accountId, tagIds);
+    const lostReason = await lostReasonLabel(
+      this.reasons,
+      accountId,
+      status,
+      lostReasonId,
+    );
     const deal = await this.deals.create(accountId, {
       pipelineId,
       stageId,
       contactId,
       tagIds,
-      close:
-        status === "OPEN"
-          ? undefined
-          : { status, lostReason: lostReason ?? null },
+      close: status === "OPEN" ? undefined : { status, lostReason },
     });
     if (!deal) throw pipelineNotFound();
     const card = await this.deals.findCard(accountId, deal.id);

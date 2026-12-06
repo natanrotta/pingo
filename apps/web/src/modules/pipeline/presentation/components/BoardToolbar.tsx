@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { DEAL_SORTS, DEAL_STATUSES } from "@pingo/shared-types";
-import { TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
+import { TagDot, TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
 import type {
   DealSort,
   PipelineBoard,
@@ -25,6 +25,9 @@ interface BoardToolbarProps {
   counts: PipelineBoard | undefined;
 }
 
+/** The dot of each status in the menu: blue open, green won, red lost. */
+const STATUS_DOT = { OPEN: "blue", WON: "green", LOST: "red" } as const;
+
 /** Above the board: the search, the tags, the status, the order and, at the
  *  end, how many deals match, open, won and lost. */
 export const BoardToolbar = memo(function BoardToolbar({
@@ -43,13 +46,18 @@ export const BoardToolbar = memo(function BoardToolbar({
   const { t } = useTranslation("pipeline");
   const statusOptions = useMemo(
     () => [
-      { value: "all" as const, label: t("deals.status.all") },
-      ...DEAL_STATUSES.map((value) => ({ value, label: t(`deals.status.${value}`) })),
+      { value: "all" as const, label: t("deals.status.menu.all") },
+      ...DEAL_STATUSES.map((value) => ({
+        value,
+        label: t(`deals.status.menu.${value}`),
+        icon: <TagDot color={STATUS_DOT[value]} />,
+      })),
     ],
     [t],
   );
   const sortOptions = useMemo(
-    () => DEAL_SORTS.map((value) => ({ value, label: t(`deals.sort.${value}`) })),
+    () =>
+      DEAL_SORTS.map((value) => ({ value, label: t(`deals.sort.${value}`) })),
     [t],
   );
   return (
@@ -118,8 +126,20 @@ function BoardSummary({ counts }: { counts: PipelineBoard }) {
         {t("deals.total", { count: counts.total })}
       </Text>
       {(["open", "won", "lost"] as const).map((key) => (
-        <Flex key={key} as="span" align="center" gap="1.5" color="text.secondary">
-          <Box as="span" aria-hidden boxSize="1.5" borderRadius="full" bg={SUMMARY_DOTS[key]} />
+        <Flex
+          key={key}
+          as="span"
+          align="center"
+          gap="1.5"
+          color="text.secondary"
+        >
+          <Box
+            as="span"
+            aria-hidden
+            boxSize="1.5"
+            borderRadius="full"
+            bg={SUMMARY_DOTS[key]}
+          />
           {t(`deals.${key}`, { count: counts[key] })}
         </Flex>
       ))}

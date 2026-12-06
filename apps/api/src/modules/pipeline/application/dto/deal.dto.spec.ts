@@ -41,7 +41,7 @@ describe("deal DTOs", () => {
     expect(ListDealsDTOSchema.safeParse({}).success).toBe(false);
   });
 
-  it("creates an open deal with no tags by default, and caps the reason at 120", () => {
+  it("creates an open deal with no tags by default, lost with a reason's id", () => {
     expect(
       CreateDealDTOSchema.parse({ contactId: id, stageId: other }),
     ).toEqual({ contactId: id, stageId: other, status: "OPEN", tagIds: [] });
@@ -50,20 +50,24 @@ describe("deal DTOs", () => {
         contactId: id,
         stageId: other,
         status: "LOST",
-        lostReason: "  Preço  ",
-      }).lostReason,
-    ).toBe("Preço");
+        lostReasonId: other,
+      }).lostReasonId,
+    ).toBe(other);
     expect(
       UpdateDealStatusDTOSchema.safeParse({
         status: "LOST",
-        lostReason: "x".repeat(121),
+        lostReasonId: "Preço",
       }).success,
     ).toBe(false);
     expect(
       UpdateDealStatusDTOSchema.safeParse({
         status: "LOST",
-        lostReason: "x".repeat(120),
+        lostReason: "Preço",
       }).success,
+    ).toBe(false);
+    expect(
+      UpdateDealStatusDTOSchema.safeParse({ status: "LOST", lostReasonId: id })
+        .success,
     ).toBe(true);
   });
 

@@ -1,4 +1,9 @@
 import type {
+  ListLostReasonsQueryDTO,
+  LostReasonDTO,
+  LostReasonPageDTO,
+} from "@pingo/shared-types";
+import type {
   CreateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
@@ -54,5 +59,8 @@ export interface PipelineRepository {
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;
   /** The account's latest lost reasons, newest first. */
-  listLostReasons(signal?: AbortSignal): Promise<string[]>;
+  /** The account's lost reasons by label, a page at a time. */
+  listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO>;
+  /** A new reason; the one with the same label when there is one. */
+  createLostReason(label: string): Promise<LostReasonDTO>;
 }

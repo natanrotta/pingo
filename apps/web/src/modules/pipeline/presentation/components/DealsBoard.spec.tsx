@@ -19,7 +19,7 @@ const repositories = vi.hoisted(() => ({
     deleteDeal: vi.fn(),
     listLostReasons: vi.fn(),
   },
-  tags: { list: vi.fn() },
+  tags: { list: vi.fn(), page: vi.fn() },
   contacts: { get: vi.fn(), list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -83,7 +83,14 @@ beforeEach(() => {
     Promise.resolve({ deals: input.stageId === "s0" ? [ana] : [], nextCursor: null }),
   );
   pipeline.getDeal.mockResolvedValue(ana);
-  pipeline.listLostReasons.mockResolvedValue(["Preço", "Sem retorno"]);
+  tags.page.mockResolvedValue({ tags: [VIP, QUENTE], nextCursor: null });
+  pipeline.listLostReasons.mockResolvedValue({
+    reasons: [
+      { id: "r1", label: "Preço" },
+      { id: "r2", label: "Sem retorno" },
+    ],
+    nextCursor: null,
+  });
   pipeline.updateDealStatus.mockImplementation((_id: string, input: { status: DealCard["status"] }) =>
     Promise.resolve({ ...ana, status: input.status, stageId: "s2" }),
   );
@@ -152,14 +159,19 @@ describe("DealsBoard", () => {
     );
   });
 
-  it("marks a deal lost with a recent reason picked from the list", async () => {
+  it("marks a deal lost with a reason of the account picked from its list", async () => {
     render();
     await pickFromMenu("Marcar como perdido");
     const dialog = await screen.findByRole("dialog", { name: "Marcar como perdido" });
-    await userEvent.click(await within(dialog).findByRole("button", { name: "Preço" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Motivo da perda" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Preço" }));
+    expect(pipeline.listLostReasons).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 20 }),
+      expect.anything(),
+    );
     await userEvent.click(within(dialog).getByRole("button", { name: "Marcar como perdido" }));
     await waitFor(() =>
-      expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", { status: "LOST", lostReason: "Preço" }),
+      expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", { status: "LOST", lostReasonId: "r1" }),
     );
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Marcar como perdido" })).not.toBeInTheDocument(),

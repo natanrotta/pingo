@@ -1,28 +1,30 @@
 import { useMemo, useState } from "react";
-import { Box, chakra, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { DEAL_STATUSES, MAX_DEAL_LOST_REASON_LENGTH } from "@pingo/shared-types";
+import { DEAL_STATUSES } from "@pingo/shared-types";
 import {
   type Contact,
   TagChip,
   TagDot,
+  TagPicker,
   type TagWithCount,
   tagColorToken,
   tagTint,
 } from "@/modules/contacts";
 import type {
   DealStatus,
+  LostReason,
   PipelineDetail,
   PipelineGroupWithPipelines,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { usePipelineDetail } from "@/modules/pipeline/presentation/hooks/usePipeline";
 import { useCreateDeal } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
-import { FormField } from "@/shared/components/forms/FormField";
 import { FiCheck, FiPlus } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { ContactPicker } from "./ContactPicker";
+import { LostReasonSelect } from "./LostReasonSelect";
 import { PickerField, PickerOption } from "./PickerField";
 
 /** The dot of each status: blue open, green won, red lost. */
@@ -67,18 +69,13 @@ export function DealCreateModal({
   // A stage of another origin is not offered: its first one then.
   const stage = openStages.find((item) => item.id === chosenStage) ?? openStages[0];
   const [status, setStatus] = useState<DealStatus>("OPEN");
-  const [lostReason, setLostReason] = useState("");
+  const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [showRequired, setShowRequired] = useState(false);
   const [openField, setOpenField] = useState<"origin" | "stage" | null>(null);
   const create = useCreateDeal(originId);
 
-  const contactTagIds = new Set(contact?.tags.map((tag) => tag.id) ?? []);
-  const ownTags = tags.filter((tag) => !contactTagIds.has(tag.id));
-  const toggleTag = (id: string) =>
-    setTagIds((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
+  const contactTagIds = useMemo(() => new Set(contact?.tags.map((tag) => tag.id) ?? []), [contact]);
 
   const submit = () => {
     if (!contact) {
@@ -91,7 +88,7 @@ export function DealCreateModal({
         contactId: contact.id,
         stageId: stage.id,
         status,
-        ...(status === "LOST" && lostReason.trim() ? { lostReason: lostReason.trim() } : {}),
+        ...(status === "LOST" && lostReason ? { lostReasonId: lostReason.id } : {}),
         tagIds: tagIds.filter((id) => !contactTagIds.has(id)),
       },
       {
@@ -250,20 +247,17 @@ export function DealCreateModal({
             {t(`deals.create.statusHint.${status}`)}
           </Text>
         </Stack>
-        {status === "LOST" ? (
-          <FormField
-            label={t("deals.close.reason")}
-            value={lostReason}
-            onChange={setLostReason}
-            placeholder={t("deals.close.reasonPlaceholder")}
-            maxLength={MAX_DEAL_LOST_REASON_LENGTH}
-            autoComplete="off"
-          />
-        ) : null}
+        {status === "LOST" ? <LostReasonSelect value={lostReason} onChange={setLostReason} /> : null}
         <Stack gap="2">
-          <Text fontSize="sm" fontWeight="medium" color="text.secondary">
-            {t("deals.create.tags")}
-          </Text>
+          <TagPicker
+            label={t("deals.create.tags")}
+            placeholder={t("deals.tagsPlaceholder")}
+            value={tagIds}
+            onChange={setTagIds}
+            known={tags}
+            exclude={contactTagIds}
+            data-cy="pipeline-deal-tags"
+          />
           {contact && contact.tags.length > 0 ? (
             <Flex align="center" gap="1.5" wrap="wrap" data-cy="pipeline-deal-contact-tags">
               <Text fontSize="sm" color="text.muted" me="1">
@@ -272,39 +266,6 @@ export function DealCreateModal({
               {contact.tags.map((tag) => (
                 <TagChip key={tag.id} label={tag.label} color={tag.color} />
               ))}
-            </Flex>
-          ) : null}
-          {ownTags.length > 0 ? (
-            <Flex gap="2" wrap="wrap" role="group" aria-label={t("deals.create.tags")}>
-              {ownTags.map((tag) => {
-                const isOn = tagIds.includes(tag.id);
-                return (
-                  <chakra.button
-                    key={tag.id}
-                    type="button"
-                    aria-pressed={isOn}
-                    display="flex"
-                    alignItems="center"
-                    gap="2"
-                    h="9"
-                    px="3.5"
-                    borderRadius="lg"
-                    borderWidth="1px"
-                    borderColor={isOn ? tagColorToken(tag.color) : "border.default"}
-                    bg={isOn ? tagTint(tag.color) : "bg.surface"}
-                    fontSize="sm"
-                    fontWeight="medium"
-                    color="text.primary"
-                    transition="border-color 0.15s, background-color 0.15s"
-                    _hover={{ borderColor: isOn ? tagColorToken(tag.color) : "border.strong" }}
-                    _focusVisible={{ outline: "2px solid", outlineColor: "border.focus" }}
-                    onClick={() => toggleTag(tag.id)}
-                  >
-                    <TagDot color={tag.color} />
-                    {tag.label}
-                  </chakra.button>
-                );
-              })}
             </Flex>
           ) : null}
           <Text fontSize="xs" color="text.muted">

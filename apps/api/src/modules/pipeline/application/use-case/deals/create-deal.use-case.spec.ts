@@ -1,4 +1,5 @@
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
+import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { CreateDealUseCase } from "./create-deal.use-case";
@@ -9,11 +10,15 @@ describe("CreateDealUseCase", () => {
     const tags = new InMemoryTagsRepository();
     const vip = tags.seed({ label: "VIP", color: "pink" });
     world.deals.tags.set(vip.id, { id: vip.id, label: "VIP", color: "pink" });
+    const reasons = new InMemoryLostReasonsRepository();
+    const price = reasons.seed({ label: "Preço" });
     return {
       ...world,
       tags,
       vip,
-      sut: new CreateDealUseCase(world.deals, tags),
+      reasons,
+      price,
+      sut: new CreateDealUseCase(world.deals, tags, reasons),
     };
   };
 
@@ -36,15 +41,15 @@ describe("CreateDealUseCase", () => {
     });
   });
 
-  it("creates it lost in Concluído, with its reason", async () => {
-    const { sut, pipelineId, base, done, deals } = await setup();
+  it("creates it lost in Concluído, with the label of the reason picked", async () => {
+    const { sut, pipelineId, base, done, deals, price } = await setup();
     const card = await sut.execute({
       accountId: "a",
       pipelineId,
       contactId: "c1",
       stageId: base.id,
       status: "LOST",
-      lostReason: "Preço",
+      lostReasonId: price.id,
       tagIds: [],
     });
     expect(card).toMatchObject({
@@ -53,6 +58,45 @@ describe("CreateDealUseCase", () => {
       lostReason: "Preço",
     });
     expect((await deals.findById("a", card.id))?.reopenStageId).toBe(base.id);
+  });
+
+  it("creates it lost with no reason, and ignores one on a won deal", async () => {
+    const { sut, pipelineId, base, price } = await setup();
+    const input = {
+      accountId: "a",
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      tagIds: [],
+    };
+    expect(await sut.execute({ ...input, status: "LOST" })).toMatchObject({
+      status: "LOST",
+      lostReason: null,
+    });
+    expect(
+      await sut.execute({ ...input, status: "WON", lostReasonId: price.id }),
+    ).toMatchObject({ status: "WON", lostReason: null });
+  });
+
+  it("refuses a reason of another account, or a deleted one", async () => {
+    const { sut, pipelineId, base, reasons, deals } = await setup();
+    const input = {
+      accountId: "a",
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "LOST" as const,
+      tagIds: [],
+    };
+    for (const reason of [
+      reasons.seed({ accountId: "b", label: "Prazo" }),
+      reasons.seed({ label: "Velho", deletedAt: new Date() }),
+    ]) {
+      await expect(
+        sut.execute({ ...input, lostReasonId: reason.id }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+    }
+    expect(deals.rows.size).toBe(0);
   });
 
   it("refuses another account's tag, origin or contact", async () => {

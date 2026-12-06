@@ -324,24 +324,6 @@ export class InMemoryDealsRepository implements IDealsRepository {
     return this.rows.delete(id);
   }
 
-  async recentLostReasons(accountId: string, limit: number): Promise<string[]> {
-    const seen = new Set<string>();
-    return [...this.rows.values()]
-      .filter(
-        (row) => row.accountId === accountId && row.lostReason && row.closedAt,
-      )
-      .sort(
-        (a, b) => (b.closedAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? 0),
-      )
-      .flatMap((row) => {
-        const reason = row.lostReason as string;
-        if (seen.has(reason.toLowerCase())) return [];
-        seen.add(reason.toLowerCase());
-        return [reason];
-      })
-      .slice(0, limit);
-  }
-
   private inStage(accountId: string, stageId: string): DealProps[] {
     return [...this.rows.values()]
       .filter((row) => row.accountId === accountId && row.stageId === stageId)

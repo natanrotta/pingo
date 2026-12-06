@@ -1,9 +1,12 @@
 import {
+  keepPreviousData,
   type QueryClient,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { PICKER_PAGE_SIZE } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -19,6 +22,26 @@ export function useTags(enabled = true) {
     queryKey: queryKeys.tags.list(),
     queryFn: ({ signal }) => repositories.tags.list(signal),
     enabled,
+  });
+}
+
+/** The tags a picker lists, by label, searched on the server, 20 at a time. */
+export function useTagPage(search: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.tags.page(search),
+    queryFn: ({ pageParam, signal }) =>
+      repositories.tags.page(
+        {
+          ...(search ? { search } : {}),
+          ...(pageParam ? { cursor: pageParam } : {}),
+          limit: PICKER_PAGE_SIZE,
+        },
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled,
+    placeholderData: keepPreviousData,
   });
 }
 

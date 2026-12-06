@@ -3,6 +3,7 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  LostReasonDTO,
   CreateDealRequestDTO,
   CreatePipelineGroupRequestDTO,
   CreatePipelineRequestDTO,
@@ -62,6 +63,7 @@ export type ListDealsInput = ListDealsRequestDTO;
 export type PipelineBoard = PipelineBoardDTO;
 export type CreateDealInput = CreateDealRequestDTO;
 export type UpdateDealStatusInput = UpdateDealStatusRequestDTO;
+export type LostReason = LostReasonDTO;
 export type MoveDealInput = MoveDealRequestDTO;
 export type ImportDealsInput = ImportDealsRequestDTO;
 export type ImportDealsResult = ImportDealsResultDTO;

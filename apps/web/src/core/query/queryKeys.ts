@@ -81,6 +81,8 @@ export const queryKeys = {
     all: ["tags"] as const,
     /** Every tag of the account, with its count of contacts. */
     list: () => [...queryKeys.tags.all, "list"] as const,
+    /** A picker's pages, by its search. */
+    page: (search: string) => [...queryKeys.tags.all, "page", search] as const,
   },
   pipeline: {
     all: ["pipeline"] as const,
@@ -104,6 +106,9 @@ export const queryKeys = {
     contactsIn: (pipelineId: string, contactIds: readonly string[]) =>
       [...queryKeys.pipeline.deals(pipelineId), "contacts", contactIds] as const,
     lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
+    /** The lost reasons a picker shows, by its search. */
+    lostReasonPage: (search: string) =>
+      [...queryKeys.pipeline.lostReasons(), "page", search] as const,
   },
   emailMarketing: {
     all: ["email-marketing"] as const,

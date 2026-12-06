@@ -9,7 +9,7 @@ import {
   CreateTagDTOSchema,
   UpdateTagDTOSchema,
 } from "@modules/contacts/application/dto/tag.dto";
-import { UuidParamSchema } from "@shared/dto/common.dto";
+import { PickerPageQuerySchema, UuidParamSchema } from "@shared/dto/common.dto";
 import { TagsController } from "../controller/tags.controller";
 
 const tagRoutes = Router();
@@ -18,6 +18,13 @@ const controller = container.resolve(TagsController);
 tagRoutes.use(authMiddleware());
 
 tagRoutes.get("/", asyncHandler(controller.list.bind(controller)));
+
+// Before any `/:id` route.
+tagRoutes.get(
+  "/page",
+  validateRequest({ query: PickerPageQuerySchema }),
+  asyncHandler(controller.page.bind(controller)),
+);
 
 tagRoutes.post(
   "/",

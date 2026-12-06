@@ -497,7 +497,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(await deals.findCard(otherAccountId, joaoDeal.id)).toBeNull();
   });
 
-  it("sets the deal's own tags, and remembers the latest lost reasons once each", async () => {
+  it("sets the deal's own tags", async () => {
     const [a, b] = await Promise.all(
       ["A", "B"].map((label) =>
         prisma.tag.create({
@@ -511,16 +511,6 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       [b!.id],
     );
     expect(await deals.setTags(otherAccountId, deal.id, [])).toBe(false);
-
-    for (const reason of ["Preço", "Prazo", "preço"]) {
-      const lost = await newDeal(base);
-      await setStatus(lost.id, "LOST", reason);
-    }
-    expect(await deals.recentLostReasons(accountId, 10)).toEqual([
-      "preço",
-      "Prazo",
-    ]);
-    expect(await deals.recentLostReasons(otherAccountId, 10)).toEqual([]);
   });
 
   const order = async (stage: PipelineStage) =>

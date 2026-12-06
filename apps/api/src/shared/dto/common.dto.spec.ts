@@ -1,4 +1,4 @@
-import { UuidParamSchema } from "./common.dto";
+import { PickerPageQuerySchema, UuidParamSchema } from "./common.dto";
 
 describe("UuidParamSchema", () => {
   it("accepts a UUID id", () => {
@@ -19,5 +19,31 @@ describe("UuidParamSchema", () => {
 
   it("rejects a missing id", () => {
     expect(UuidParamSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("PickerPageQuerySchema", () => {
+  it("pages 20 at a time, from the query string, blank search as none", () => {
+    expect(PickerPageQuerySchema.parse({})).toEqual({ limit: 20 });
+    expect(
+      PickerPageQuerySchema.parse({
+        search: "  pre ",
+        cursor: "abc",
+        limit: "5",
+      }),
+    ).toEqual({ search: "pre", cursor: "abc", limit: 5 });
+    expect(
+      PickerPageQuerySchema.parse({ search: "   " }).search,
+    ).toBeUndefined();
+  });
+
+  it("refuses a limit outside 1–100, or a field it does not know", () => {
+    for (const limit of ["0", "101", "1.5", "x"]) {
+      expect(PickerPageQuerySchema.safeParse({ limit }).success).toBe(false);
+    }
+    expect(PickerPageQuerySchema.safeParse({ limit: "100" }).success).toBe(
+      true,
+    );
+    expect(PickerPageQuerySchema.safeParse({ page: "1" }).success).toBe(false);
   });
 });

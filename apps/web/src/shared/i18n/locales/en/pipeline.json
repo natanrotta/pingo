@@ -131,7 +131,13 @@
       "all": "All",
       "OPEN": "Open",
       "WON": "Won",
-      "LOST": "Lost"
+      "LOST": "Lost",
+      "menu": {
+        "all": "All statuses",
+        "OPEN": "Open",
+        "WON": "Won",
+        "LOST": "Lost"
+      }
     },
     "sort": {
       "label": "Order",
@@ -168,12 +174,13 @@
       "wonDescription": "{{name}} goes to Done as won.",
       "lostDescription": "{{name}} goes to Done as lost.",
       "reason": "Lost reason",
-      "reasonPlaceholder": "E.g. Price",
-      "reasonHelp": "Optional, up to {{max}} characters.",
-      "suggestions": "Recent reasons",
+      "reasonPlaceholder": "Choose a reason",
       "won": "Deal won",
       "lost": "Deal lost",
-      "reopened": "Deal reopened"
+      "reopened": "Deal reopened",
+      "reasonSearch": "Search reason",
+      "newReason": "New reason",
+      "noReasons": "No reasons yet. Create the first below."
     },
     "create": {
       "title": "New deal",

@@ -1,5 +1,6 @@
-import { memo, useMemo } from "react";
+import { Fragment, memo, useLayoutEffect, useMemo, useRef } from "react";
 import {
+  Box,
   Button,
   Flex,
   Icon,
@@ -11,6 +12,7 @@ import {
 } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, type SortingStrategy } from "@dnd-kit/sortable";
+import gsap from "gsap";
 import { useTranslation } from "react-i18next";
 import { LoadMoreFooter, TagDot } from "@/modules/contacts";
 import type {
@@ -21,12 +23,12 @@ import type {
 import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import { FiFlag, FiLock, FiPlus } from "@/shared/components/icons";
 import type { DealActions } from "./DealCardView";
-import { dropEdgeOf, useDragFeedback } from "./dragFeedback";
+import { useDragFeedback } from "./dragFeedback";
 import { type DragData, SortableDealCard } from "./SortableDealCard";
 
 export const COLUMN_WIDTH = "300px";
 
-/** The cards never shift under a dragged one: the line says where it goes. */
+/** dnd-kit moves nothing: the shadow of the dragged card makes the room. */
 const keepInPlace: SortingStrategy = () => null;
 
 interface StageColumnProps extends DealActions {
@@ -66,9 +68,32 @@ export const StageColumn = memo(function StageColumn({
     [column.data],
   );
   const items = useMemo(() => deals.map((deal) => deal.id), [deals]);
-  const { draggingId } = useDragFeedback();
-  const drop = dropEdgeOf(items, draggingId, dropSlot);
+  const { draggingId, dragHeight } = useDragFeedback();
   const isTarget = dropSlot !== null;
+  // The shadow goes before the card at the slot (the dragged one left out),
+  // or after the last one.
+  const rest = draggingId ? items.filter((id) => id !== draggingId) : items;
+  const shadowBefore = dropSlot !== null ? (rest[dropSlot] ?? null) : null;
+  const shadowAtEnd = dropSlot !== null && shadowBefore === null;
+  const list = useRef<HTMLDivElement | null>(null);
+  const tops = useRef(new Map<string, number>());
+
+  // While a card is dragged, the cards the shadow pushes glide to their new
+  // place instead of jumping (FLIP: from where they were drawn to where they are).
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const isDragging = draggingId !== null;
+    element.querySelectorAll<HTMLElement>("[data-deal-id]").forEach((card) => {
+      const id = card.dataset.dealId ?? "";
+      const top = card.offsetTop;
+      const before = tops.current.get(id);
+      if (isDragging && id !== draggingId && before !== undefined && before !== top) {
+        gsap.fromTo(card, { y: before - top }, { y: 0, duration: 0.22, ease: "power2.out", overwrite: "auto" });
+      }
+      tops.current.set(id, top);
+    });
+  }, [dropSlot, draggingId, deals]);
   const { setNodeRef, isOver } = useDroppable({
     id: `stage:${stage.id}`,
     data: { type: "stage", stageId: stage.id, items } satisfies DragData,
@@ -154,7 +179,20 @@ export const StageColumn = memo(function StageColumn({
           </IconButton>
         ) : null}
       </Flex>
-      <Stack ref={setNodeRef} gap="2" overflowY="auto" minH={0} flex="1" px="0.5" pb="1">
+      <Stack
+        ref={(element: HTMLDivElement | null) => {
+          list.current = element;
+          setNodeRef(element);
+        }}
+        position="relative"
+        gap="2"
+        overflowY="auto"
+        minH={0}
+        flex="1"
+        px="0.5"
+        pb="1"
+        data-stage-list={stage.id}
+      >
         <SortableContext
           items={items}
           strategy={keepInPlace}
@@ -173,6 +211,8 @@ export const StageColumn = memo(function StageColumn({
                 {t("error.retry")}
               </Button>
             </Stack>
+          ) : deals.length === 0 && isTarget ? (
+            <DropShadow height={dragHeight} />
           ) : deals.length === 0 ? (
             <Text
               fontSize="xs"
@@ -188,15 +228,15 @@ export const StageColumn = memo(function StageColumn({
               {isFiltered ? t("deals.emptyFiltered") : t("board.emptyStage")}
             </Text>
           ) : (
-            deals.map((deal) => (
-              <SortableDealCard
-                key={deal.id}
-                deal={deal}
-                now={now}
-                dropEdge={drop?.id === deal.id ? drop.edge : undefined}
-                {...actions}
-              />
-            ))
+            <>
+              {deals.map((deal) => (
+                <Fragment key={deal.id}>
+                  {shadowBefore === deal.id ? <DropShadow height={dragHeight} /> : null}
+                  <SortableDealCard deal={deal} now={now} {...actions} />
+                </Fragment>
+              ))}
+              {shadowAtEnd ? <DropShadow height={dragHeight} /> : null}
+            </>
           )}
         </SortableContext>
         {column.hasNextPage ? (
@@ -224,3 +264,35 @@ export const StageColumn = memo(function StageColumn({
     </Stack>
   );
 });
+
+/** Where the dragged card would land: a hollow of its height that opens
+ *  between the cards (or on top, or at the bottom). */
+function DropShadow({ height }: { height: number }) {
+  const node = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!node.current) return undefined;
+    const tween = gsap.fromTo(
+      node.current,
+      { height: 0, opacity: 0 },
+      { height, opacity: 1, duration: 0.2, ease: "power2.out" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [height]);
+  return (
+    <Box
+      ref={node}
+      aria-hidden
+      flexShrink={0}
+      h={`${height}px`}
+      borderRadius="xl"
+      borderWidth="1.5px"
+      borderStyle="dashed"
+      borderColor="border.strong"
+      bg="bg.emphasized"
+      boxShadow="inset 0 2px 6px {colors.border.subtle}"
+      data-cy="pipeline-drop-shadow"
+    />
+  );
+}

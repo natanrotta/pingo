@@ -131,7 +131,13 @@
       "all": "Todos",
       "OPEN": "Em aberto",
       "WON": "Ganho",
-      "LOST": "Perdido"
+      "LOST": "Perdido",
+      "menu": {
+        "all": "Todos os status",
+        "OPEN": "Em aberto",
+        "WON": "Ganhos",
+        "LOST": "Perdidos"
+      }
     },
     "sort": {
       "label": "Ordem",
@@ -168,12 +174,13 @@
       "wonDescription": "{{name}} vai para Concluído como ganho.",
       "lostDescription": "{{name}} vai para Concluído como perdido.",
       "reason": "Motivo da perda",
-      "reasonPlaceholder": "Ex.: Preço",
-      "reasonHelp": "Opcional, até {{max}} caracteres.",
-      "suggestions": "Motivos recentes",
+      "reasonPlaceholder": "Escolha um motivo",
       "won": "Negócio ganho",
       "lost": "Negócio perdido",
-      "reopened": "Negócio reaberto"
+      "reopened": "Negócio reaberto",
+      "reasonSearch": "Buscar motivo",
+      "newReason": "Novo motivo",
+      "noReasons": "Nenhum motivo ainda. Crie o primeiro abaixo."
     },
     "create": {
       "title": "Novo negócio",

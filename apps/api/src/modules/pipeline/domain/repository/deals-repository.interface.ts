@@ -147,6 +147,4 @@ export interface IDealsRepository {
   /** The deal's own tags, all of them; false when it is gone. */
   setTags(accountId: string, id: string, tagIds: string[]): Promise<boolean>;
   delete(accountId: string, id: string): Promise<boolean>;
-  /** The account's latest lost reasons, newest first, each once. */
-  recentLostReasons(accountId: string, limit: number): Promise<string[]>;
 }

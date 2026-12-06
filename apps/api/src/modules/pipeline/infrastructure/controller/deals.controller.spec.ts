@@ -113,13 +113,11 @@ describe("DealsController", () => {
     expect(status).toHaveBeenLastCalledWith(200);
   });
 
-  it("delete → 204, and lost reasons → 200 for the account", async () => {
+  it("delete → 204", async () => {
     const { req, res, status, send } = mockReqRes();
     await controller.delete(req, res);
     expect(mockExecute).toHaveBeenLastCalledWith("acc-1", "x1");
     expect(status).toHaveBeenLastCalledWith(204);
     expect(send).toHaveBeenCalled();
-    await controller.lostReasons(req, res);
-    expect(mockExecute).toHaveBeenLastCalledWith("acc-1");
   });
 });

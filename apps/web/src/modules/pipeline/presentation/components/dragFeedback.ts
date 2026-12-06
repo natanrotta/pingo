@@ -17,6 +17,10 @@ export interface Landing extends DropSlot {
 export interface DragFeedback {
   /** The card being dragged, folded away in its column. */
   draggingId: string | null;
+  /** Its height: the shadow where it would land is as tall. */
+  dragHeight: number;
+  /** A drag just ended: the click the pointer makes then opens nothing. */
+  wasJustDragged: () => boolean;
   landing: Landing | null;
   /** The card is in its new place: the copy over the board goes. */
   onLanded: (id: string) => void;
@@ -24,22 +28,21 @@ export interface DragFeedback {
 
 export const DragFeedbackContext = createContext<DragFeedback>({
   draggingId: null,
+  dragHeight: 0,
+  wasJustDragged: () => false,
   landing: null,
   onLanded: () => undefined,
 });
 
 export const useDragFeedback = () => useContext(DragFeedbackContext);
 
-/** Where the line goes: before the card at the slot, or after the last one. */
-export function dropEdgeOf(
-  ids: readonly string[],
-  draggingId: string | null,
-  slot: number | null,
-): { id: string; edge: "before" | "after" } | null {
-  if (slot === null) return null;
-  const rest = ids.filter((id) => id !== draggingId);
-  const at = rest[slot];
-  if (at) return { id: at, edge: "before" };
-  const last = rest[rest.length - 1];
-  return last ? { id: last, edge: "after" } : null;
+/** Where a card dragged with its middle at `middleY` goes among a column's
+ *  cards (the dragged one left out): after every card whose middle is above
+ *  it. Read from the cards as drawn, so the shadow opening under the pointer
+ *  never moves the answer (it pushes the cards below it, and their middles,
+ *  down with it). */
+export function slotIndexAt(middles: readonly number[], middleY: number): number {
+  let index = 0;
+  while (index < middles.length && middles[index]! < middleY) index += 1;
+  return index;
 }

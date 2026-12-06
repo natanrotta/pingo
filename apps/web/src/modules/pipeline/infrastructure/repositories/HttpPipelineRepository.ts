@@ -1,6 +1,11 @@
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
-import type { LostReasonsDTO } from "@pingo/shared-types";
+import type {
+  CreateLostReasonRequestDTO,
+  ListLostReasonsQueryDTO,
+  LostReasonDTO,
+  LostReasonPageDTO,
+} from "@pingo/shared-types";
 import type {
   CreateDealInput,
   CreatePipelineGroupInput,
@@ -151,11 +156,16 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.delete<never, void>(`/pipeline/deals/${id}`);
   }
 
-  async listLostReasons(signal?: AbortSignal): Promise<string[]> {
-    const { reasons } = await httpClient.get<never, LostReasonsDTO>(
-      "/pipeline/lost-reasons",
-      { signal },
-    );
-    return reasons;
+  listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO> {
+    return httpClient.get<never, LostReasonPageDTO>("/pipeline/lost-reasons", {
+      params: query,
+      signal,
+    });
+  }
+
+  createLostReason(label: string): Promise<LostReasonDTO> {
+    return httpClient.post<CreateLostReasonRequestDTO, LostReasonDTO>("/pipeline/lost-reasons", {
+      label,
+    });
   }
 }

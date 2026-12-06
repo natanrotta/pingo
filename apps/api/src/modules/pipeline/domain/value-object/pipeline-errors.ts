@@ -67,3 +67,11 @@ export const pipelineNotFound = (): NotFoundError =>
 
 export const dealNotFound = (): NotFoundError =>
   new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);
+
+/** A reason that is not a live one of the account. */
+export const lostReasonNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Lost reason not found",
+    undefined,
+    ErrorCodes.LOST_REASON_NOT_FOUND,
+  );

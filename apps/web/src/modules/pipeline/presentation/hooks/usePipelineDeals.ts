@@ -8,7 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { DEAL_PAGE_SIZE } from "@pingo/shared-types";
+import { DEAL_PAGE_SIZE, PICKER_PAGE_SIZE } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -75,12 +75,35 @@ export function useDeal(pipelineId: string, id: string | null) {
   });
 }
 
-export function useLostReasons(enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.pipeline.lostReasons(),
-    queryFn: ({ signal }) => repositories.pipeline.listLostReasons(signal),
+/** The account's lost reasons a picker lists, by label, searched on the
+ *  server, 20 at a time. */
+export function useLostReasonPage(search: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.pipeline.lostReasonPage(search),
+    queryFn: ({ pageParam, signal }) =>
+      repositories.pipeline.listLostReasons(
+        {
+          ...(search ? { search } : {}),
+          ...(pageParam ? { cursor: pageParam } : {}),
+          limit: PICKER_PAGE_SIZE,
+        },
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
     enabled,
-    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A new lost reason, picked at once; every list of them is read again. */
+export function useCreateLostReason() {
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: (label: string) => repositories.pipeline.createLostReason(label),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.lostReasons() }),
+    onError: (error) => handleError(error),
   });
 }
 

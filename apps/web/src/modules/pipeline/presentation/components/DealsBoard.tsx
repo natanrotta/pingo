@@ -106,13 +106,13 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
     [move, showSuccess, t, detail.stages],
   );
 
-  const confirmClose = (lostReason: string) => {
+  const confirmClose = (lostReasonId: string | undefined) => {
     if (!closing) return;
     const { deal, status } = closing;
     updateStatus.mutate(
       {
         id: deal.id,
-        input: status === "LOST" && lostReason ? { status, lostReason } : { status },
+        input: status === "LOST" && lostReasonId ? { status, lostReasonId } : { status },
       },
       {
         onSuccess: () => {

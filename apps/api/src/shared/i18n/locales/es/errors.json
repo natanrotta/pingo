@@ -77,6 +77,7 @@
   "PIPELINE_STAGE_NOT_FOUND": "Esta etapa no es de este origen",
   "DEAL_STATUS_STAGE_MISMATCH": "Los negocios abiertos no pueden estar en Concluido, y los ganados o perdidos solo pueden estar allí",
   "DEAL_NOT_FOUND": "Negocio no encontrado",
+  "LOST_REASON_NOT_FOUND": "Motivo de pérdida no encontrado",
   "EMAIL_PROVIDER_KEY_INVALID": "MillionSend rechazó esta clave de API",
   "EMAIL_PROVIDER_DOMAIN_NOT_VERIFIED": "El dominio del e-mail del remitente no está verificado para enviar campañas en esta cuenta de MillionSend",
   "EMAIL_PROVIDER_NOT_CONNECTED": "Conecta MillionSend antes de enviar e-mails",

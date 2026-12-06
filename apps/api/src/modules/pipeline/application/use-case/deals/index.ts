@@ -6,6 +6,5 @@ export { GetPipelineBoardUseCase } from "./get-pipeline-board.use-case";
 export { ImportDealsUseCase } from "./import-deals.use-case";
 export { ListDealsUseCase } from "./list-deals.use-case";
 export { MoveDealUseCase } from "./move-deal.use-case";
-export { ListLostReasonsUseCase } from "./list-lost-reasons.use-case";
 export { SetDealTagsUseCase } from "./set-deal-tags.use-case";
 export { UpdateDealStatusUseCase } from "./update-deal-status.use-case";

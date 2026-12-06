@@ -178,6 +178,7 @@ model account {
   pipeline_stages      pipeline_stage[]
   deals                deal[]
   deal_tags            deal_tag[]
+  deal_lost_reasons    deal_lost_reason[]
 
   @@map("account")
 }
@@ -1442,6 +1443,24 @@ model deal {
   @@index([contact_id])
   @@index([reopen_stage_id])
   @@map("deal")
+}
+
+/// A reason a deal was lost: an option of the account, picked from a list. The
+/// deal keeps the label as it was then (`deal.lost_reason`), so renaming or
+/// deleting a reason never changes a closed deal. Not modeled by Prisma:
+/// `deal_lost_reason_label_key`, one live label per account whatever its case.
+model deal_lost_reason {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  label      String    @db.VarChar(120)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+  deleted_at DateTime?
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, label])
+  @@map("deal_lost_reason")
 }
 
 /// The tags of the deal itself; the contact's own tags stay on the contact.

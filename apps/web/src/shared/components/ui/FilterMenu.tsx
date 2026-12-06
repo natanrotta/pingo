@@ -63,14 +63,22 @@ function FilterMenuComponent<T extends string>({
           </Icon>
         </Button>
       </MenuTrigger>
-      <MenuContent minW="200px" portalled={portalled}>
+      <MenuContent minW="220px" p="1.5" borderRadius="xl" portalled={portalled}>
         <MenuRadioItemGroup
           value={value}
           // Only offered values reach here.
           onValueChange={(details) => onChange(details.value as T)}
         >
           {options.map((option) => (
-            <MenuRadioItem key={option.value} value={option.value}>
+            <MenuRadioItem
+              key={option.value}
+              value={option.value}
+              minH="9"
+              px="2.5"
+              gap="2.5"
+              borderRadius="lg"
+              fontSize="sm"
+            >
               {option.icon ? (
                 <chakra.span display="inline-flex" flexShrink={0} aria-hidden>
                   {option.icon}

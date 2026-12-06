@@ -706,21 +706,4 @@ export class PrismaDealsRepository implements IDealsRepository {
       throw mapPrismaError(error);
     }
   }
-
-  async recentLostReasons(accountId: string, limit: number): Promise<string[]> {
-    try {
-      const rows = await prisma.$queryRaw<{ reason: string }[]>`
-        SELECT reason FROM (
-          SELECT DISTINCT ON (lower(lost_reason)) lost_reason AS reason, closed_at
-          FROM deal
-          WHERE account_id = ${accountId} AND lost_reason IS NOT NULL
-          ORDER BY lower(lost_reason), closed_at DESC
-        ) latest
-        ORDER BY closed_at DESC
-        LIMIT ${limit}`;
-      return rows.map(({ reason }) => reason);
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
 }

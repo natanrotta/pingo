@@ -3,7 +3,7 @@ import { Box, Button, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { DEAL_STATUSES } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
-import { TagChip, TagDot, TagSelect, type TagWithCount } from "@/modules/contacts";
+import { TagChip, TagDot, TagPicker, type TagWithCount } from "@/modules/contacts";
 import type {
   DealCard,
   DealStatus,
@@ -185,12 +185,13 @@ export function DealDrawer({
             </Text>
           )}
         </Stack>
-        <TagSelect
-          tags={tags}
+        <TagPicker
+          known={tags}
           value={dealTagIds}
           onChange={changeTags}
           label={t("deals.drawer.dealTags")}
           placeholder={t("deals.tagsPlaceholder")}
+          data-cy="pipeline-drawer-tags"
         />
         <Stack gap="2">
           {deal.contact.email ? (

@@ -8,7 +8,6 @@ import {
   GetPipelineBoardUseCase,
   ImportDealsUseCase,
   ListDealsUseCase,
-  ListLostReasonsUseCase,
   MoveDealUseCase,
   SetDealTagsUseCase,
   UpdateDealStatusUseCase,
@@ -92,12 +91,5 @@ export class DealsController {
     const { id } = req.params as { id: string };
     await container.resolve(DeleteDealUseCase).execute(req.auth.accountId, id);
     return res.status(204).send();
-  }
-
-  async lostReasons(req: Request, res: Response): Promise<Response> {
-    const data = await container
-      .resolve(ListLostReasonsUseCase)
-      .execute(req.auth.accountId);
-    return res.status(200).json({ ok: true, data });
   }
 }

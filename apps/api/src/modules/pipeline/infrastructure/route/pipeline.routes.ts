@@ -24,8 +24,10 @@ import {
   SetDealTagsDTOSchema,
   UpdateDealStatusDTOSchema,
 } from "@modules/pipeline/application/dto/deal.dto";
-import { UuidParamSchema } from "@shared/dto/common.dto";
+import { CreateLostReasonDTOSchema } from "@modules/pipeline/application/dto/lost-reason.dto";
+import { PickerPageQuerySchema, UuidParamSchema } from "@shared/dto/common.dto";
 import { DealsController } from "../controller/deals.controller";
+import { LostReasonsController } from "../controller/lost-reasons.controller";
 import { PipelineGroupsController } from "../controller/pipeline-groups.controller";
 import { PipelinesController } from "../controller/pipelines.controller";
 
@@ -33,6 +35,7 @@ const pipelineRoutes = Router();
 const groups = container.resolve(PipelineGroupsController);
 const pipelines = container.resolve(PipelinesController);
 const deals = container.resolve(DealsController);
+const lostReasons = container.resolve(LostReasonsController);
 
 pipelineRoutes.use(authMiddleware());
 
@@ -113,7 +116,13 @@ pipelineRoutes.post(
 );
 pipelineRoutes.get(
   "/lost-reasons",
-  asyncHandler(deals.lostReasons.bind(deals)),
+  validateRequest({ query: PickerPageQuerySchema }),
+  asyncHandler(lostReasons.list.bind(lostReasons)),
+);
+pipelineRoutes.post(
+  "/lost-reasons",
+  validateRequest({ body: CreateLostReasonDTOSchema }),
+  asyncHandler(lostReasons.create.bind(lostReasons)),
 );
 pipelineRoutes.get(
   "/deals/:id",

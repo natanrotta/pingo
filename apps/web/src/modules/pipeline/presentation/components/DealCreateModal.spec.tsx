@@ -6,8 +6,14 @@ import { makeContact } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
-  pipeline: { createDeal: vi.fn(), pipelineContacts: vi.fn() },
+  pipeline: {
+    createDeal: vi.fn(),
+    pipelineContacts: vi.fn(),
+    listLostReasons: vi.fn(),
+    createLostReason: vi.fn(),
+  },
   contacts: { list: vi.fn() },
+  tags: { page: vi.fn(), create: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -31,6 +37,8 @@ beforeEach(() => {
   contacts.list.mockResolvedValue({ contacts: [ana], nextCursor: null, total: 1 });
   pipeline.createDeal.mockResolvedValue({});
   pipeline.pipelineContacts.mockResolvedValue([]);
+  pipeline.listLostReasons.mockResolvedValue({ reasons: [{ id: "r1", label: "Preço" }], nextCursor: null });
+  pipeline.createLostReason.mockResolvedValue({ id: "r2", label: "Sem retorno" });
 });
 
 describe("DealCreateModal", () => {
@@ -42,7 +50,7 @@ describe("DealCreateModal", () => {
     expect(pipeline.createDeal).not.toHaveBeenCalled();
   });
 
-  it("adds a contact lost in the stage of the column, with its reason", async () => {
+  it("adds a contact lost in the stage of the column, with a reason of the account", async () => {
     const onClose = vi.fn();
     renderWithProviders(
       <DealCreateModal isOpen onClose={onClose} detail={detail} initialStageId="s1" tags={[]} />,
@@ -55,7 +63,8 @@ describe("DealCreateModal", () => {
     expect(within(dialog).queryByRole("option", { name: /Concluído/ })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("radio", { name: "Perdido" }));
-    await userEvent.type(within(dialog).getByLabelText("Motivo da perda"), "  Preço ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Motivo da perda" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Preço" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Criar negócio" }));
 
     await waitFor(() =>
@@ -63,10 +72,25 @@ describe("DealCreateModal", () => {
         contactId: "c1",
         stageId: "s1",
         status: "LOST",
-        lostReason: "Preço",
+        lostReasonId: "r1",
         tagIds: [],
       }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("makes a new reason from the search typed and picks it", async () => {
+    renderWithProviders(
+      <DealCreateModal isOpen onClose={vi.fn()} detail={detail} initialStageId="s1" tags={[]} />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Perdido" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Motivo da perda" }));
+    await userEvent.type(await within(dialog).findByRole("textbox", { name: "Buscar motivo" }), "Sem retorno");
+    await userEvent.click(await within(dialog).findByRole("button", { name: /Criar “Sem retorno”/ }));
+    await waitFor(() => expect(pipeline.createLostReason).toHaveBeenCalledWith("Sem retorno"));
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Motivo da perda" })).toHaveTextContent("Sem retorno"),
+    );
   });
 });

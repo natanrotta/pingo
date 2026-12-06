@@ -1,3 +1,4 @@
+import type { ListTagPageQueryDTO, TagPageDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type { TagRepository } from "@/modules/contacts/domain/repositories/TagRepository";
 import type {
@@ -10,6 +11,10 @@ import type {
 export class HttpTagRepository implements TagRepository {
   list(signal?: AbortSignal): Promise<TagWithCount[]> {
     return httpClient.get<never, TagWithCount[]>("/tags", { signal });
+  }
+
+  page(query: ListTagPageQueryDTO, signal?: AbortSignal): Promise<TagPageDTO> {
+    return httpClient.get<never, TagPageDTO>("/tags/page", { params: query, signal });
   }
 
   create(input: CreateTagInput): Promise<Tag> {

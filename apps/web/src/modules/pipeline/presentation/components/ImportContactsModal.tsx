@@ -195,14 +195,15 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
                   px="3"
                   flexShrink={0}
                   borderRadius="lg"
-                  borderWidth={isOn ? "2px" : "1px"}
+                  borderWidth="1px"
                   borderColor={isOn ? "text.primary" : "border.subtle"}
-                  bg="bg.surface"
+                  bg={isOn ? "text.primary" : "bg.surface"}
                   fontSize="sm"
-                  fontWeight={isOn ? "semibold" : "medium"}
-                  color="text.primary"
+                  fontWeight="medium"
+                  color={isOn ? "bg.surface" : "text.primary"}
                   whiteSpace="nowrap"
-                  transition="border-color 0.15s"
+                  boxShadow={isOn ? "0 0 0 2px {colors.bg.surface}, 0 0 0 3.5px {colors.text.primary}" : undefined}
+                  transition="background-color 0.15s, border-color 0.15s, color 0.15s"
                   _hover={{ borderColor: isOn ? "text.primary" : "border.strong" }}
                   _focusVisible={{ outline: "2px solid", outlineColor: "border.focus" }}
                   onClick={() => setStageId(stage.id)}
@@ -214,14 +215,15 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
                       as="span"
                       px="1.5"
                       borderRadius="md"
-                      bg="bg.emphasized"
+                      bg={isOn ? "color-mix(in srgb, {colors.bg.surface} 22%, transparent)" : "bg.emphasized"}
                       fontSize="2xs"
                       fontWeight="medium"
-                      color="text.muted"
+                      color={isOn ? "bg.surface" : "text.muted"}
                     >
                       {t("deals.import.entryBadge")}
                     </Text>
                   ) : null}
+                  {isOn ? <FiCheck aria-hidden size={14} /> : null}
                 </chakra.button>
               );
             })}

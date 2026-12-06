@@ -32,7 +32,7 @@ describe("CloseDealModal", () => {
     await userEvent.click(within(dialog).getByRole("radio", { name: "Perdido" }));
     expect(onStatusChange).toHaveBeenCalledWith("LOST");
     await userEvent.click(within(dialog).getByRole("button", { name: "Marcar como ganho" }));
-    expect(onConfirm).toHaveBeenCalledWith("");
+    expect(onConfirm).toHaveBeenCalledWith(undefined);
   });
 
   it("shows no choice when the status is already decided", async () => {

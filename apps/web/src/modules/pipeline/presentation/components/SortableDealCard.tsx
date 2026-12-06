@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { type KeyboardEvent, memo, type MouseEvent, useLayoutEffect, useRef } from "react";
 import { Box } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
 import gsap from "gsap";
@@ -14,11 +14,9 @@ export type DragData =
 interface SortableDealCardProps extends DealActions {
   deal: DealCard;
   now: number;
-  /** The line that says the dragged card goes right before or after this one. */
-  dropEdge?: "before" | "after";
 }
 
-/** The space between two cards (the column's gap), where the line sits. */
+/** The space between two cards (the column's gap). */
 const GAP_PX = 8;
 
 /** A card that can be dragged, by pointer, touch or keyboard (focus it, space
@@ -27,16 +25,14 @@ const GAP_PX = 8;
 export const SortableDealCard = memo(function SortableDealCard({
   deal,
   now,
-  dropEdge,
   ...actions
 }: SortableDealCardProps) {
   const { attributes, listeners, setNodeRef, index } = useSortable({
     id: deal.id,
     data: { type: "card", deal, stageId: deal.stageId } satisfies DragData,
   });
-  const { draggingId, landing, onLanded } = useDragFeedback();
+  const { draggingId, landing, onLanded, wasJustDragged } = useDragFeedback();
   const node = useRef<HTMLDivElement | null>(null);
-  const line = useRef<HTMLDivElement | null>(null);
   const isDragging = draggingId === deal.id;
   const isMine = landing?.id === deal.id;
   const hasLanded = isMine && deal.stageId === landing.stageId && index === landing.index;
@@ -99,14 +95,15 @@ export const SortableDealCard = memo(function SortableDealCard({
     onLanded(deal.id);
   }, [hasLanded, landing, onLanded, deal.id]);
 
-  useLayoutEffect(() => {
-    if (!line.current || !dropEdge) return;
-    gsap.fromTo(
-      line.current,
-      { scaleX: 0.4, opacity: 0 },
-      { scaleX: 1, opacity: 1, duration: 0.2, ease: "power2.out" },
-    );
-  }, [dropEdge]);
+
+  // A click anywhere on the card opens the deal; its own buttons (the name,
+  // the menu) and the click that ends a drag do their own thing.
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (wasJustDragged()) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, [role=menu], [role=menuitem]")) return;
+    actions.onOpen(deal);
+  };
 
   // The keys of the buttons inside (the name, the menu) are theirs: only the
   // card itself picks up with the keyboard.
@@ -131,35 +128,10 @@ export const SortableDealCard = memo(function SortableDealCard({
       {...attributes}
       {...listeners}
       onKeyDown={onKeyDown}
+      onClick={onClick}
+      data-deal-id={deal.id}
       data-cy="pipeline-deal-drag"
     >
-      {dropEdge ? (
-        <Box
-          ref={line}
-          aria-hidden
-          position="absolute"
-          insetX="1"
-          h="3px"
-          borderRadius="full"
-          bg="text.primary"
-          pointerEvents="none"
-          zIndex={1}
-          transformOrigin="center"
-          {...(dropEdge === "before" ? { top: `-${GAP_PX / 2 + 2}px` } : { bottom: `-${GAP_PX / 2 + 2}px` })}
-          _before={{
-            content: '""',
-            position: "absolute",
-            left: "-3px",
-            top: "-2.5px",
-            boxSize: "8px",
-            borderRadius: "full",
-            borderWidth: "2px",
-            borderColor: "text.primary",
-            bg: "bg.surface",
-          }}
-          data-cy="pipeline-drop-line"
-        />
-      ) : null}
       <DealCardView deal={deal} now={now} {...actions} />
     </Box>
   );

@@ -1,3 +1,4 @@
+import type { ListTagPageQueryDTO, TagPageDTO } from "@pingo/shared-types";
 import type {
   CreateTagInput,
   Tag,
@@ -8,6 +9,8 @@ import type {
 export interface TagRepository {
   /** Every tag of the account, with how many contacts have it. */
   list(signal?: AbortSignal): Promise<TagWithCount[]>;
+  /** The tags by label, a page at a time, for a picker. */
+  page(query: ListTagPageQueryDTO, signal?: AbortSignal): Promise<TagPageDTO>;
   create(input: CreateTagInput): Promise<Tag>;
   update(id: string, input: UpdateTagInput): Promise<Tag>;
   /** Deletes it for good, taking it off every contact. */
