@@ -86,6 +86,7 @@
   "EMAIL_AB_TEST_FULL": "Esta prueba ya tiene sus 4 variaciones (A a D)",
   "EMAIL_AB_SCHEDULE_MISMATCH": "Otra variación de esta prueba está programada para otra hora. Las variaciones de una prueba salen juntas",
   "EMAIL_CAMPAIGN_LIMIT_REACHED": "La cuenta ya tiene el máximo de campañas abiertas (borrador, programada, enviando o pausada). Termina o cancela una para crear otra",
+  "EMAIL_WEBHOOK_URL_UNUSABLE": "La dirección pública de la API no es una URL https que MillionSend alcance: configura API_PUBLIC_URL para registrar el webhook",
   "BAD_REQUEST": "Solicitud inválida",
   "UNAUTHORIZED": "No autorizado",
   "FORBIDDEN": "Acceso denegado",

@@ -422,7 +422,8 @@ Before creating anything new, check this table.
 | `DeviceEventsListener` | port in `modules/events/domain/provider` | `PgDeviceEventsListener` | `LISTEN`: a device has new events, whoever wrote them |
 | `MetaCloudApi` | port in `modules/whatsapp-official/domain/provider` | `GraphMetaCloudApi` | Meta's Cloud API. Call it through `OfficialMetaService.call`, which saves what an error says about the device |
 | `CredentialsCipher` | `IContentCipher` | `core/provider/cipher` | Seals Meta's tokens, with a key that only the API has |
-| `EmailCampaignProvider` | `IEmailCampaignProvider` | `modules/email-marketing/infrastructure/provider` (MillionSend, plain `fetch`) | Checks the customer's key, quota (`usage`) and sending domains; sends a campaign e-mail with tags and an idempotency key |
+| `EmailCampaignProvider` | `IEmailCampaignProvider` | `modules/email-marketing/infrastructure/provider` (MillionSend, plain `fetch`) | Checks the customer's key, quota (`usage`) and sending domains; sends a campaign e-mail with tags and an idempotency key; registers and deletes Pingo's webhook; reads and turns on the domain's open/click tracking |
+| `EmailWebhookEndpoint` | `IEmailWebhookEndpoint` | `modules/email-marketing/infrastructure/provider` (`PublicEmailWebhookEndpoint`, over `API_PUBLIC_URL`) | The URL MillionSend posts a connection's events to; `null` when the API has no public https URL |
 | `EmailAudience` | `IEmailAudience` | `modules/email-marketing/infrastructure/provider` (`ContactsEmailAudience`, over `IContactsRepository.findAudience`) | A campaign's contacts, by ids or the contacts list's filters, without reading the `contact` table |
 | `LoggerProvider` | `ILoggerProvider` | `core/provider/logger` (Pino) | Structured logging; every line is also a Bugsnag breadcrumb |
 | `MailProvider` | `IMailProvider` | `core/provider/mail` (Resend, or the console without `RESEND_API_KEY`) | Transactional e-mail |

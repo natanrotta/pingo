@@ -1,4 +1,8 @@
-import express, { type RequestHandler, type Response } from "express";
+import express, {
+  type Request,
+  type RequestHandler,
+  type Response,
+} from "express";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -19,39 +23,57 @@ const SIGNATURE = /^sha256=[0-9a-f]{64}$/;
  *  so does an attack: one line tells it as well as a thousand, and neither is
  *  worth a report for each. */
 const WARN_EVERY_MS = 60_000;
-let warnedAt = 0;
+const warnedAt = new Map<string, number>();
 
-export function refuseWebhook(res: Response): Response {
-  if (Date.now() - warnedAt > WARN_EVERY_MS) {
-    warnedAt = Date.now();
-    container
-      .resolve<ILoggerProvider>(DI_TOKENS.LoggerProvider)
-      .warn(
-        {},
-        "refused webhooks: is META_APP_SECRET right, and does the signature header arrive?",
-      );
+const META_HINT =
+  "refused webhooks: is META_APP_SECRET right, and does the signature header arrive?";
+
+/** 401 with no detail; `hint` (once a minute) says what to check. */
+export function refuseWebhook(res: Response, hint = META_HINT): Response {
+  if (Date.now() - (warnedAt.get(hint) ?? 0) > WARN_EVERY_MS) {
+    warnedAt.set(hint, Date.now());
+    container.resolve<ILoggerProvider>(DI_TOKENS.LoggerProvider).warn({}, hint);
   }
   return res.sendStatus(401);
 }
 
+const hasMetaSignature = (req: Request): boolean =>
+  SIGNATURE.test(req.header("x-hub-signature-256") ?? "");
+
+interface ReadWebhookBodyOptions {
+  maxReading?: number;
+  maxPerIp?: number;
+  timeoutMs?: number;
+  /** Largest body; Meta's by default. */
+  limit?: string;
+  /** Whether the request can be the sender's at all (its signature header);
+   *  Meta's by default. */
+  accepts?: (req: Request) => boolean;
+  /** What a refusal's log line says to check. */
+  hint?: string;
+}
+
 /**
- * Reads the raw bytes, which are what Meta signed, for a route that is open to
- * everybody. It refuses at once what cannot be Meta's, and answers without the
- * error handler: refusing strangers is not worth a report. When it is full, Meta
- * gets a 503, and sends it again.
+ * Reads the raw bytes, which are what the sender (Meta by default) signed, for
+ * a route that is open to everybody. It refuses at once what cannot be the
+ * sender's, and answers without the error handler: refusing strangers is not
+ * worth a report. When it is full, the sender gets a 503, and sends it again.
  */
 export function readWebhookBody({
   maxReading = MAX_READING,
   maxPerIp = MAX_READING_PER_IP,
   timeoutMs = READ_TIMEOUT_MS,
-} = {}): RequestHandler {
-  const read = express.raw({ type: () => true, limit: MAX_BODY });
+  limit = MAX_BODY,
+  accepts = hasMetaSignature,
+  hint = META_HINT,
+}: ReadWebhookBodyOptions = {}): RequestHandler {
+  const read = express.raw({ type: () => true, limit });
   let reading = 0;
   const readingByIp = new Map<string, number>();
 
   return (req, res, next) => {
-    if (!SIGNATURE.test(req.header("x-hub-signature-256") ?? "")) {
-      refuseWebhook(res);
+    if (!accepts(req)) {
+      refuseWebhook(res, hint);
       return;
     }
     const ip = req.ip ?? "";

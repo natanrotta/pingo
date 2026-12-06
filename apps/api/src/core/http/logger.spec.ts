@@ -45,6 +45,11 @@ describe("logger redact paths", () => {
       "req.body.onComment",
       "request.body.onMention",
       "req.body.onMention",
+      // MillionSend's webhook: its signature and the secret that signs it.
+      'req.headers["webhook-signature"]',
+      'request.headers["svix-signature"]',
+      "request.body.signing_secret",
+      "request.body.signingSecret",
     ]) {
       expect(redactPaths).toContain(path);
     }

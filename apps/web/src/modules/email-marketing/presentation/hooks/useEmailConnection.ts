@@ -66,3 +66,45 @@ export function useDisconnectEmail() {
     onError: (error) => handleError(error),
   });
 }
+
+/** "Registrar de novo": the connection comes back with the new webhook, or
+ *  is read again to say why it could not. */
+export function useRegisterEmailWebhook() {
+  const queryClient = useQueryClient();
+  const store = useStoreConnection();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: () => repositories.emailConnection.registerWebhook(),
+    onSuccess: store,
+    onError: (error) => {
+      handleError(error);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.emailMarketing.connection(),
+        exact: true,
+      });
+    },
+  });
+}
+
+/** The sending domain's tracking, read from MillionSend ("Verificar" reads
+ *  it again). Only while connected; no retry: the card says the failure. */
+export function useEmailTracking(isConnected: boolean) {
+  return useQuery({
+    queryKey: queryKeys.emailMarketing.tracking(),
+    queryFn: ({ signal }) => repositories.emailConnection.tracking(signal),
+    enabled: isConnected,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useEnableEmailTracking() {
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: () => repositories.emailConnection.enableTracking(),
+    onSuccess: (tracking) =>
+      queryClient.setQueryData(queryKeys.emailMarketing.tracking(), tracking),
+    onError: (error) => handleError(error),
+  });
+}

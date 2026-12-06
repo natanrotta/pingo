@@ -2,6 +2,7 @@ import { inject, injectable } from "tsyringe";
 import { z } from "zod";
 import { DI_TOKENS } from "@core/container/tokens";
 import { env } from "@core/config";
+import { AppError } from "@shared/error";
 import {
   emailKeyInvalid,
   emailProviderRejected,
@@ -11,7 +12,9 @@ import type {
   IEmailCampaignProvider,
   OutgoingEmail,
   ProviderAccount,
+  ProviderDomainTracking,
   ProviderUsage,
+  ProviderWebhookRequest,
 } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 
@@ -50,6 +53,58 @@ const usageSchema = z.object({
 
 const sentSchema = z.object({ id: z.string().min(1) });
 
+const webhookSchema = z.object({ id: z.string().min(1).max(128) });
+
+/** `DELETE` answers the webhook it removed; its body is not needed. */
+const anything = z.unknown();
+
+const domainSchema = z.object({
+  name: z.string(),
+  open_tracking: z.boolean().nullish(),
+  click_tracking: z.boolean().nullish(),
+  tracking_subdomain: z.string().nullish(),
+  records: z
+    .array(
+      z.object({
+        record: z.string(),
+        name: z.string(),
+        type: z.string(),
+        value: z.string(),
+        status: z.string(),
+      }),
+    )
+    .nullish(),
+});
+
+/** The record MillionSend adds for the tracking host. */
+const TRACKING_RECORD = "tracking";
+
+const toTracking = (
+  domain: z.output<typeof domainSchema>,
+): ProviderDomainTracking => {
+  const record = domain.records?.find(
+    (candidate) => candidate.record.toLowerCase() === TRACKING_RECORD,
+  );
+  return {
+    name: domain.name,
+    openTracking: domain.open_tracking === true,
+    clickTracking: domain.click_tracking === true,
+    subdomain: domain.tracking_subdomain || null,
+    trackingRecord: record
+      ? {
+          name: record.name,
+          type: record.type,
+          value: record.value,
+          status: record.status,
+        }
+      : null,
+  };
+};
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof AppError &&
+  (error.details as { status?: unknown } | undefined)?.status === 404;
+
 const errorSchema = z.object({ name: z.string().nullish() });
 
 /** RFC 5322's specials: a display name with one is a quoted string. */
@@ -65,7 +120,7 @@ export function fromHeader(name: string, email: string): string {
 }
 
 interface Call {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   path: string;
   json?: unknown;
   headers?: Record<string, string>;
@@ -172,6 +227,62 @@ export class MillionSendEmailProvider implements IEmailCampaignProvider {
       },
     });
     return { id };
+  }
+
+  async createWebhook(
+    apiKey: string,
+    webhook: ProviderWebhookRequest,
+  ): Promise<{ id: string }> {
+    const { id } = await this.call(webhookSchema, apiKey, {
+      method: "POST",
+      path: "webhooks",
+      json: {
+        endpoint: webhook.endpoint,
+        events: webhook.events,
+        signing_secret: webhook.signingSecret,
+      },
+    });
+    return { id };
+  }
+
+  async deleteWebhook(apiKey: string, id: string): Promise<void> {
+    try {
+      await this.call(anything, apiKey, {
+        method: "DELETE",
+        path: `webhooks/${encodeURIComponent(id)}`,
+      });
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+    }
+  }
+
+  async domainTracking(
+    apiKey: string,
+    domainId: string,
+  ): Promise<ProviderDomainTracking> {
+    return toTracking(
+      await this.call(domainSchema, apiKey, {
+        path: `domains/${encodeURIComponent(domainId)}`,
+      }),
+    );
+  }
+
+  async enableTracking(
+    apiKey: string,
+    domainId: string,
+    subdomain: string,
+  ): Promise<ProviderDomainTracking> {
+    return toTracking(
+      await this.call(domainSchema, apiKey, {
+        method: "PATCH",
+        path: `domains/${encodeURIComponent(domainId)}`,
+        json: {
+          open_tracking: true,
+          click_tracking: true,
+          tracking_subdomain: subdomain,
+        },
+      }),
+    );
   }
 
   private async call<S extends z.ZodTypeAny>(

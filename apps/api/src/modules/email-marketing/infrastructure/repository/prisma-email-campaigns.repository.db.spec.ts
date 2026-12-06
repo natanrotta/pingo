@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import type { Prisma } from "@generated/prisma/client";
 import { AesGcmContentCipher } from "@core/provider/cipher/aes-gcm-content-cipher";
 import { PrismaContactsRepository } from "@modules/contacts/infrastructure/repository/prisma-contacts.repository";
 import { RunEmailSendsUseCase } from "@modules/email-marketing/application/use-case/sends";
@@ -806,4 +807,109 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
       }),
     ).toBe(30);
   }, 30_000);
+
+  it("counts the funnel and the problems of each campaign in one aggregate, scoped to the account (AC-7)", async () => {
+    const audience = await contacts(6);
+    const campaign = await campaigns.create(
+      accountId,
+      base({
+        status: "SENDING",
+        copy,
+        startedAt: new Date(),
+        recipients: audience,
+      }),
+    );
+    const other = await campaigns.create(
+      accountId,
+      base({ name: "Outra", recipients: (await contacts(1)).slice(0, 1) }),
+    );
+    const rows = await prisma.email_campaign_recipient.findMany({
+      where: { campaign_id: campaign.id },
+      orderBy: { id: "asc" },
+    });
+    const t = new Date("2026-12-01T12:00:00Z");
+    const set = (i: number, data: Prisma.email_campaign_recipientUpdateInput) =>
+      prisma.email_campaign_recipient.update({
+        where: { id: rows[i]!.id },
+        data,
+      });
+    // 5 sent: 3 delivered (2 opened, 1 of them clicked), 1 bounced, 1
+    // complained after its delivery; 1 skipped.
+    await set(0, {
+      status: "DELIVERED",
+      sent_at: t,
+      delivered_at: t,
+      opened_at: t,
+      clicked_at: t,
+    });
+    await set(1, {
+      status: "DELIVERED",
+      sent_at: t,
+      delivered_at: t,
+      opened_at: t,
+      unsubscribed_at: t,
+    });
+    await set(2, { status: "DELIVERED", sent_at: t, delivered_at: t });
+    await set(3, { status: "BOUNCED", sent_at: t, bounced_at: t });
+    await set(4, {
+      status: "COMPLAINED",
+      sent_at: t,
+      delivered_at: t,
+      complained_at: t,
+    });
+    await set(5, { status: "SKIPPED" });
+
+    const found = (await campaigns.findById(accountId, campaign.id))!.toJSON();
+    expect(found.counts).toMatchObject({
+      total: 6,
+      DELIVERED: 3,
+      BOUNCED: 1,
+      COMPLAINED: 1,
+      SKIPPED: 1,
+    });
+    expect(found.metrics).toMatchObject({
+      audience: 6,
+      sent: 5,
+      delivered: 4,
+      opened: 2,
+      clicked: 1,
+      bounced: 1,
+      complained: 1,
+      unsubscribed: 1,
+      skipped: 1,
+      rates: {
+        delivered: 4 / 5,
+        opened: 2 / 4,
+        clicked: 1 / 4,
+        clickedOfOpened: 1 / 2,
+      },
+    });
+    expect(found.metrics.lastActivityAt).toEqual(expect.any(String));
+
+    const listed = await campaigns.list(accountId, {}, 10);
+    expect(
+      listed.find((c) => c.id === other.id)?.toJSON().metrics,
+    ).toMatchObject({
+      audience: 1,
+      sent: 0,
+      rates: { delivered: null },
+    });
+    expect(await campaigns.findById(otherId, campaign.id)).toBeNull();
+
+    const opened = await campaigns.listRecipients(accountId, campaign.id, {
+      engaged: "opened",
+      limit: 10,
+    });
+    expect(opened.recipients.map((r) => r.id)).toEqual([
+      rows[0]!.id,
+      rows[1]!.id,
+    ]);
+    const clicked = await campaigns.listRecipients(accountId, campaign.id, {
+      engaged: "clicked",
+      limit: 10,
+    });
+    expect(clicked.recipients.map((r) => r.toDTO(null).clickedAt)).toEqual([
+      t.toISOString(),
+    ]);
+  });
 });

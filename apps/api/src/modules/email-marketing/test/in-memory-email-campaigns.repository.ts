@@ -11,6 +11,7 @@ import {
   emailAbTestFull,
   emailCampaignInvalidState,
 } from "@modules/email-marketing/application/service/email-errors";
+import { emptyCampaignTally } from "@modules/email-marketing/domain/value-object/email-campaign-metrics";
 import {
   EmailCampaign,
   emptyCampaignCounts,
@@ -65,6 +66,9 @@ export interface RecipientRow {
   attempts: number;
   providerEmailId: string | null;
   sentAt: Date | null;
+  deliveredAt: Date | null;
+  openedAt: Date | null;
+  clickedAt: Date | null;
   unsubscribedAt: Date | null;
   /** When it last changed (the database's `updated_at`). */
   updatedAt: Date;
@@ -106,10 +110,19 @@ export class InMemoryEmailCampaignsRepository
 
   private toEntity(row: CampaignRow): EmailCampaign {
     const counts = emptyCampaignCounts();
+    const tally = emptyCampaignTally();
     for (const recipient of this.recipients.values()) {
       if (recipient.campaignId !== row.id) continue;
       counts[recipient.status] += 1;
       counts.total += 1;
+      if (recipient.sentAt) tally.sent += 1;
+      if (recipient.deliveredAt) tally.delivered += 1;
+      if (recipient.openedAt) tally.opened += 1;
+      if (recipient.clickedAt) tally.clicked += 1;
+      if (recipient.unsubscribedAt) tally.unsubscribed += 1;
+      if (!tally.lastActivityAt || recipient.updatedAt > tally.lastActivityAt) {
+        tally.lastActivityAt = recipient.updatedAt;
+      }
     }
     const template = this.templates?.findAnyInternal(row.templateId);
     return new EmailCampaign({
@@ -117,6 +130,7 @@ export class InMemoryEmailCampaignsRepository
       templateName: template?.name ?? "Template",
       templateDeleted: template?.deleted ?? false,
       counts,
+      tally,
     });
   }
 
@@ -154,6 +168,9 @@ export class InMemoryEmailCampaignsRepository
         attempts: 0,
         providerEmailId: null,
         sentAt: null,
+        deliveredAt: null,
+        openedAt: null,
+        clickedAt: null,
         unsubscribedAt: null,
         updatedAt: new Date(),
       });
@@ -341,6 +358,8 @@ export class InMemoryEmailCampaignsRepository
           r.accountId === accountId &&
           r.campaignId === campaignId &&
           (!query.status || r.status === query.status) &&
+          (query.engaged !== "opened" || r.openedAt !== null) &&
+          (query.engaged !== "clicked" || r.clickedAt !== null) &&
           (!query.after || r.id > query.after),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -585,15 +604,22 @@ export class InMemoryEmailCampaignsRepository
   ): Promise<void> {
     const row = this.recipientOf(accountId, recipientId);
     if (!row) return;
-    if (settlement.status !== "SENT" && !LEFT.includes(row.status)) return;
+    if (settlement.status === "SENT") {
+      // As the database: a row a webhook moved on keeps its status.
+      if (LEFT.includes(row.status)) {
+        row.status = "SENT";
+        row.email = settlement.email;
+        row.error = null;
+      }
+      row.providerEmailId ??= settlement.providerEmailId;
+      row.sentAt ??= settlement.at;
+      row.updatedAt = new Date();
+      return;
+    }
+    if (!LEFT.includes(row.status)) return;
     row.status = settlement.status;
     row.updatedAt = new Date();
-    if (settlement.status === "SENT") {
-      row.providerEmailId = settlement.providerEmailId;
-      row.email = settlement.email;
-      row.sentAt = settlement.at;
-      row.error = null;
-    } else if (settlement.status === "QUEUED") {
+    if (settlement.status === "QUEUED") {
       row.attempts = Math.max(0, row.attempts - 1);
     } else {
       row.error = settlement.error;

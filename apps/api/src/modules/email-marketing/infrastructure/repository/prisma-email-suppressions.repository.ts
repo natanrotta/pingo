@@ -1,6 +1,7 @@
 import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
+import type { Prisma } from "@generated/prisma/client";
 import type {
   EmailSuppressionReason,
   IEmailSuppressionsRepository,
@@ -8,6 +9,27 @@ import type {
 
 /** Addresses per read: well under Postgres's bind-parameter limit. */
 const CHUNK = 1000;
+
+/** Adds the address (lower case) to the account's list; the first reason
+ *  stays. Inside the caller's transaction when it passes one (the webhook's
+ *  events). */
+export async function insertSuppression(
+  client: Prisma.TransactionClient | typeof prisma,
+  accountId: string,
+  email: string,
+  reason: EmailSuppressionReason,
+  sourceRecipientId: string | null,
+): Promise<void> {
+  await client.email_suppression.createMany({
+    data: {
+      account_id: accountId,
+      email: email.toLowerCase(),
+      reason,
+      source_recipient_id: sourceRecipientId,
+    },
+    skipDuplicates: true,
+  });
+}
 
 @injectable()
 export class PrismaEmailSuppressionsRepository implements IEmailSuppressionsRepository {
@@ -43,15 +65,13 @@ export class PrismaEmailSuppressionsRepository implements IEmailSuppressionsRepo
   ): Promise<void> {
     try {
       // The first time stays: a second click changes nothing.
-      await prisma.email_suppression.createMany({
-        data: {
-          account_id: accountId,
-          email: email.toLowerCase(),
-          reason,
-          source_recipient_id: sourceRecipientId,
-        },
-        skipDuplicates: true,
-      });
+      await insertSuppression(
+        prisma,
+        accountId,
+        email,
+        reason,
+        sourceRecipientId,
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

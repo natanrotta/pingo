@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { EMAIL_RECIPIENT_ENGAGEMENTS } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -14,12 +15,16 @@ import type {
   EmailAudience,
   EmailAudiencePreviewInput,
   EmailCampaignStatus,
+  EmailRecipientEngagement,
   EmailRecipientStatus,
   UpdateEmailCampaignInput,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import { isCampaignLive } from "@/modules/email-marketing/presentation/utils/campaignMetrics";
 
 /** A campaign being sent moves every minute (the loop's round). */
 const LIVE_MS = 30_000;
+/** A campaign's page while its numbers move (sent, or an event lately). */
+const DETAIL_LIVE_MS = 15_000;
 const RECIPIENTS_PAGE = 50;
 
 export function useEmailQuota() {
@@ -50,23 +55,37 @@ export function useEmailCampaign(id: string | undefined) {
       repositories.emailCampaigns.getById(id as string, signal),
     enabled: Boolean(id),
     refetchInterval: (query) =>
-      query.state.data?.status === "SENDING" ? LIVE_MS : false,
+      query.state.data && isCampaignLive(query.state.data)
+        ? DETAIL_LIVE_MS
+        : false,
   });
 }
+
+/** What the recipients are filtered by: a status, or who opened / clicked. */
+export type EmailRecipientFilter = EmailRecipientStatus | EmailRecipientEngagement;
+
+const isEngagement = (
+  filter: EmailRecipientFilter,
+): filter is EmailRecipientEngagement =>
+  (EMAIL_RECIPIENT_ENGAGEMENTS as readonly string[]).includes(filter);
 
 /** A campaign's recipients, a page at a time (by id). */
 export function useEmailRecipients(
   id: string,
-  status: EmailRecipientStatus | null,
+  filter: EmailRecipientFilter | null,
 ) {
   return useInfiniteQuery({
-    queryKey: queryKeys.emailMarketing.recipients(id, status),
+    queryKey: queryKeys.emailMarketing.recipients(id, filter),
     queryFn: ({ pageParam, signal }) =>
       repositories.emailCampaigns.recipients(
         id,
         {
           limit: RECIPIENTS_PAGE,
-          ...(status ? { status } : {}),
+          ...(filter
+            ? isEngagement(filter)
+              ? { engaged: filter }
+              : { status: filter }
+            : {}),
           ...(pageParam ? { cursor: pageParam } : {}),
         },
         signal,

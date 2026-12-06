@@ -31,8 +31,11 @@ import {
   sentCount,
   sentShare,
 } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
+import { formatRate } from "@/modules/email-marketing/presentation/utils/campaignMetrics";
 
 type Layout = "list" | "byTest";
+/** % entregues (of sent), % abertos and % cliques (of delivered). */
+const RATE_COLUMNS = ["delivered", "opened", "clicked"] as const;
 const ALL = "all" as const;
 const getRowId = (campaign: EmailCampaign) => campaign.id;
 
@@ -101,6 +104,18 @@ export function EmailCampaignsPanel() {
           </Flex>
         ),
       },
+      ...RATE_COLUMNS.map(
+        (rate): DataTableColumn<EmailCampaign> => ({
+          key: rate,
+          header: t(`campaigns.table.${rate}`),
+          width: "92px",
+          render: (campaign) => (
+            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+              {formatRate(campaign.metrics.rates[rate])}
+            </Text>
+          ),
+        }),
+      ),
       {
         key: "status",
         header: t("campaigns.table.status"),
@@ -193,7 +208,7 @@ export function EmailCampaignsPanel() {
               navigate(generatePath(ROUTE_PATHS.emailCampaign, { id: campaign.id }))
             }
             rowHeight="64px"
-            minWidth="640px"
+            minWidth="900px"
             empty={
               <Text px="5" py="6" fontSize="sm" color="text.muted">
                 {isPending ? "" : t("campaigns.noneWithStatus")}

@@ -201,6 +201,13 @@ describe("the other campaign schemas", () => {
       }),
     ).toEqual({ status: "SKIPPED", cursor: ID, limit: 20 });
     expect(
+      ListEmailRecipientsQuerySchema.parse({ engaged: "clicked" }),
+    ).toEqual({ engaged: "clicked", limit: 50 });
+    expect(
+      ListEmailRecipientsQuerySchema.safeParse({ engaged: "unsubscribed" })
+        .success,
+    ).toBe(false);
+    expect(
       ListEmailRecipientsQuerySchema.safeParse({ limit: "101" }).success,
     ).toBe(false);
     expect(

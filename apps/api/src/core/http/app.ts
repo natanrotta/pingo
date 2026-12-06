@@ -19,6 +19,8 @@ import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
 import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/provider/hmac-unsubscribe-links.provider";
 import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
+import { EMAIL_WEBHOOK_PATH } from "@modules/email-marketing/infrastructure/provider/public-email-webhook-endpoint.provider";
+import { emailWebhookRoutes } from "@modules/email-marketing/infrastructure/route/email-webhook.routes";
 import { expressRequestHandler } from "../service/error-reporter";
 import { i18n } from "@shared/i18n";
 import { ErrorCodes } from "@shared/error";
@@ -63,6 +65,9 @@ if (env.WHATSAPP_OFFICIAL_ENABLED) {
 if (env.INSTAGRAM_ENABLED) {
   app.use("/api/webhooks/instagram", instagramWebhookRoutes);
 }
+// MillionSend signs the raw body too (Standard Webhooks), per connection; its
+// own limiter answers 429 with Retry-After, which MillionSend honours.
+app.use(EMAIL_WEBHOOK_PATH, emailWebhookRoutes);
 
 app.use(
   rateLimit({

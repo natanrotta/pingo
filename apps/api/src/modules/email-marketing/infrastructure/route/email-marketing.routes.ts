@@ -33,6 +33,7 @@ import {
   emailCampaignWriteRateLimit,
   emailConnectionRateLimit,
   emailTestSendRateLimit,
+  emailTrackingReadRateLimit,
 } from "../middleware/email-rate-limit.middleware";
 
 /** A template carries up to 512 KB of HTML, escaped in JSON. Parsed here,
@@ -69,6 +70,23 @@ emailMarketingRoutes.post(
   "/connection/test",
   emailConnectionRateLimit,
   asyncHandler(connection.test.bind(connection)),
+);
+emailMarketingRoutes.post(
+  "/connection/webhook",
+  // A new webhook at MillionSend, with the stored key.
+  emailConnectionRateLimit,
+  asyncHandler(connection.registerWebhook.bind(connection)),
+);
+emailMarketingRoutes.get(
+  "/connection/tracking",
+  // Each read asks MillionSend for the domain.
+  emailTrackingReadRateLimit,
+  asyncHandler(connection.tracking.bind(connection)),
+);
+emailMarketingRoutes.post(
+  "/connection/tracking",
+  emailConnectionRateLimit,
+  asyncHandler(connection.enableTracking.bind(connection)),
 );
 emailMarketingRoutes.delete(
   "/connection",

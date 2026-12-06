@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { EMAIL_RECIPIENT_STATUSES } from "@pingo/shared-types";
+import {
+  EMAIL_RECIPIENT_ENGAGEMENTS,
+  EMAIL_RECIPIENT_STATUSES,
+} from "@pingo/shared-types";
 import {
   DataTable,
   type DataTableColumn,
@@ -15,7 +18,10 @@ import type {
   EmailRecipient,
   EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
-import { useEmailRecipients } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
+import {
+  useEmailRecipients,
+  type EmailRecipientFilter,
+} from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
 
 const ALL = "all" as const;
 const TONES: Record<EmailRecipientStatus, StatusTone> = {
@@ -31,11 +37,12 @@ const TONES: Record<EmailRecipientStatus, StatusTone> = {
 };
 const getRowId = (recipient: EmailRecipient) => recipient.id;
 
-/** A campaign's recipients, by status, a page at a time. */
+/** A campaign's recipients, by status or by who opened / clicked, a page at
+ *  a time. */
 export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
   const { t } = useTranslation("emailMarketing");
-  const [status, setStatus] = useState<EmailRecipientStatus | typeof ALL>(ALL);
-  const query = useEmailRecipients(campaignId, status === ALL ? null : status);
+  const [filter, setFilter] = useState<EmailRecipientFilter | typeof ALL>(ALL);
+  const query = useEmailRecipients(campaignId, filter === ALL ? null : filter);
   const rows = useMemo(
     () => query.data?.pages.flatMap((page) => page.recipients) ?? [],
     [query.data],
@@ -79,6 +86,41 @@ export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
         ),
       },
       {
+        key: "engagement",
+        header: t("recipients.engagement"),
+        width: "minmax(170px, 1fr)",
+        render: (recipient) => {
+          const lines = [
+            recipient.clickedAt
+              ? t("recipients.clickedOn", { date: formatDateTime(recipient.clickedAt) })
+              : null,
+            recipient.openedAt
+              ? t("recipients.openedOn", { date: formatDateTime(recipient.openedAt) })
+              : null,
+            !recipient.openedAt && recipient.deliveredAt
+              ? t("recipients.deliveredOn", {
+                  date: formatDateTime(recipient.deliveredAt),
+                })
+              : null,
+          ].filter((line): line is string => line !== null);
+          return (
+            <Flex direction="column" minW={0}>
+              {lines.length === 0 ? (
+                <Text fontSize="sm" color="text.muted">
+                  —
+                </Text>
+              ) : (
+                lines.map((line) => (
+                  <Text key={line} fontSize="xs" color="text.secondary" truncate>
+                    {line}
+                  </Text>
+                ))
+              )}
+            </Flex>
+          );
+        },
+      },
+      {
         key: "sentAt",
         header: t("recipients.sentAt"),
         width: "160px",
@@ -96,12 +138,16 @@ export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
     <Panel
       title={t("recipients.title")}
       actions={
-        <InlineSelect<EmailRecipientStatus | typeof ALL>
-          value={status}
-          onChange={setStatus}
+        <InlineSelect<EmailRecipientFilter | typeof ALL>
+          value={filter}
+          onChange={setFilter}
           ariaLabel={t("recipients.statusFilter")}
           options={[
             { value: ALL, label: t("recipients.all") },
+            ...EMAIL_RECIPIENT_ENGAGEMENTS.map((value) => ({
+              value,
+              label: t(`recipients.engaged.${value}`),
+            })),
             ...EMAIL_RECIPIENT_STATUSES.map((value) => ({
               value,
               label: t(`recipients.statuses.${value}`),
@@ -116,7 +162,7 @@ export function EmailRecipientsTable({ campaignId }: { campaignId: string }) {
           rows={rows}
           getRowId={getRowId}
           ariaLabel={t("recipients.title")}
-          minWidth="560px"
+          minWidth="760px"
           empty={
             <Text px="5" py="6" fontSize="sm" color="text.muted">
               {query.isPending ? "" : t("recipients.none")}

@@ -5,6 +5,7 @@ import type { IEmailVerificationPinRepository } from "@modules/auth/domain/repos
 import type { IPasswordResetTokenRepository } from "@modules/auth/domain/repository/password-reset-token-repository.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { IDeviceEventsRepository } from "@modules/events/domain/repository/device-events-repository.interface";
+import type { IEmailWebhookEventsRepository } from "@modules/email-marketing/domain/repository/email-webhook-events-repository.interface";
 import { ExpireInstagramTokensUseCase } from "@modules/instagram/application/use-case/devices";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import { ExpireOfficialTokensUseCase } from "@modules/whatsapp-official/application/use-case/devices";
@@ -43,6 +44,9 @@ export const RETENTION_DAYS = {
   /** The provider's payload of a message whose file is settled (P15), and
    *  what a settled send sent. */
   rawPayloads: 30,
+  /** The ids of MillionSend's deliveries, which make a redelivery a no-op:
+   *  MillionSend gives up on one after about 18 hours. */
+  emailWebhookEvents: 30,
 } as const;
 
 type Resolve = <T>(token: InjectionToken<T>) => T;
@@ -79,6 +83,10 @@ export function dailyTasks(
       resolve<IConversationsRepository>(
         DI_TOKENS.ConversationsRepository,
       ).clearRawInternal(daysAgo(RETENTION_DAYS.rawPayloads)),
+    emailWebhookEvents: () =>
+      resolve<IEmailWebhookEventsRepository>(
+        DI_TOKENS.EmailWebhookEventsRepository,
+      ).purge(daysAgo(RETENTION_DAYS.emailWebhookEvents)),
     // The devices whose token ended lose access: only a new login renews it.
     officialTokens: () => resolve(ExpireOfficialTokensUseCase).execute(now),
     instagramTokens: () => resolve(ExpireInstagramTokensUseCase).execute(now),

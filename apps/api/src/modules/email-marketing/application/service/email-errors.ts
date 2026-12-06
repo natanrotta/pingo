@@ -151,3 +151,11 @@ export const emailCampaignLimitReached = (max: number): ConflictError =>
     { max } satisfies EmailCampaignLimitDetails,
     ErrorCodes.EMAIL_CAMPAIGN_LIMIT_REACHED,
   );
+
+/** The API's public address is no https URL MillionSend can deliver to. */
+export const emailWebhookUrlUnusable = (): ConflictError =>
+  new ConflictError(
+    "The API's public URL cannot receive MillionSend's webhook",
+    undefined,
+    ErrorCodes.EMAIL_WEBHOOK_URL_UNUSABLE,
+  );

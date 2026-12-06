@@ -3,6 +3,7 @@ import type { EmailConnectionRepository } from "@/modules/email-marketing/domain
 import type {
   EmailConnection,
   EmailConnectionCheck,
+  EmailTracking,
   SaveEmailConnectionInput,
   UpdateEmailSenderInput,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
@@ -27,6 +28,18 @@ export class HttpEmailConnectionRepository implements EmailConnectionRepository 
 
   test(): Promise<EmailConnectionCheck> {
     return httpClient.post<never, EmailConnectionCheck>(`${PATH}/test`);
+  }
+
+  registerWebhook(): Promise<EmailConnection> {
+    return httpClient.post<never, EmailConnection>(`${PATH}/webhook`);
+  }
+
+  tracking(signal?: AbortSignal): Promise<EmailTracking> {
+    return httpClient.get<never, EmailTracking>(`${PATH}/tracking`, { signal });
+  }
+
+  enableTracking(): Promise<EmailTracking> {
+    return httpClient.post<never, EmailTracking>(`${PATH}/tracking`);
   }
 
   disconnect(): Promise<void> {

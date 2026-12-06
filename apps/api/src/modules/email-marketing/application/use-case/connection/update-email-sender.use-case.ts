@@ -8,6 +8,8 @@ import {
   openConnection,
 } from "@modules/email-marketing/application/service/connection-key";
 import { emailNotConnected } from "@modules/email-marketing/application/service/email-errors";
+import { connectionDTO } from "@modules/email-marketing/application/service/email-webhook.service";
+import type { IEmailWebhookEndpoint } from "@modules/email-marketing/domain/provider/email-webhook-endpoint.interface";
 import type { IEmailCampaignProvider } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
 import type {
   EmailSenderChanges,
@@ -28,6 +30,8 @@ export class UpdateEmailSenderUseCase {
     private readonly connections: IEmailConnectionsRepository,
     @inject(DI_TOKENS.EmailCampaignProvider)
     private readonly provider: IEmailCampaignProvider,
+    @inject(DI_TOKENS.EmailWebhookEndpoint)
+    private readonly endpoint: IEmailWebhookEndpoint,
   ) {}
 
   async execute({
@@ -50,6 +54,6 @@ export class UpdateEmailSenderUseCase {
     }
     const connection = await this.connections.updateSender(accountId, update);
     if (!connection) throw emailNotConnected();
-    return connection.toJSON();
+    return connectionDTO(connection, this.endpoint);
   }
 }

@@ -5,6 +5,8 @@ import {
 import type {
   EmailConnectionCheck,
   EmailSenderChanges,
+  EmailWebhookReceiver,
+  EmailWebhookRegistration,
   IEmailConnectionsRepository,
   SaveEmailConnectionData,
 } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
@@ -14,6 +16,9 @@ export interface ConnectionRow extends EmailConnectionProps {
   apiKey: string | null;
   sendRetryAt: Date | null;
   lastServedAt: Date | null;
+  /** Stands for the sealed webhook secret: `null` is none, or one that no
+   *  longer opens. */
+  webhookSecret: string | null;
 }
 
 type Row = ConnectionRow;
@@ -41,6 +46,13 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
       quotaResetsAt: null,
       sendRetryAt: null,
       lastServedAt: null,
+      webhookId: null,
+      webhookSecret: null,
+      webhookRegisteredAt: null,
+      webhookError: null,
+      lastEventAt: null,
+      deliverabilityAlert: null,
+      deliverabilityAlertAt: null,
       createdAt: now,
       updatedAt: now,
       ...overrides,
@@ -67,7 +79,17 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
   ): Promise<EmailConnection> {
     const existing = this.rows.get(accountId);
     return this.seed({
-      ...(existing ? { id: existing.id, createdAt: existing.createdAt } : {}),
+      ...(existing
+        ? {
+            id: existing.id,
+            createdAt: existing.createdAt,
+            webhookId: existing.webhookId,
+            webhookSecret: existing.webhookSecret,
+            webhookRegisteredAt: existing.webhookRegisteredAt,
+            webhookError: existing.webhookError,
+            lastEventAt: existing.lastEventAt,
+          }
+        : {}),
       accountId,
       ...data,
       apiKeyLast4: data.apiKey.slice(-4),
@@ -120,6 +142,32 @@ export class InMemoryEmailConnectionsRepository implements IEmailConnectionsRepo
 
   async delete(accountId: string): Promise<boolean> {
     return this.rows.delete(accountId);
+  }
+
+  async recordWebhook(
+    accountId: string,
+    registration: EmailWebhookRegistration,
+  ): Promise<EmailConnection | null> {
+    const row = this.rows.get(accountId);
+    if (!row) return null;
+    if ("problem" in registration) {
+      row.webhookError = registration.problem;
+    } else {
+      Object.assign(row, {
+        webhookId: registration.id,
+        webhookSecret: registration.secret,
+        webhookRegisteredAt: registration.at,
+        webhookError: null,
+      });
+    }
+    return new EmailConnection(row);
+  }
+
+  async findWebhookReceiverInternal(
+    connectionId: string,
+  ): Promise<EmailWebhookReceiver | null> {
+    const row = [...this.rows.values()].find((r) => r.id === connectionId);
+    return row ? { accountId: row.accountId, secret: row.webhookSecret } : null;
   }
 
   async findWithKeyInternal(accountId: string) {

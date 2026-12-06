@@ -74,7 +74,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
     await connections.recordCheck(accountId, { status: "INVALID" });
     expect((await connections.find(accountId))?.status).toBe("INVALID");
     await connections.recordCheck(accountId, { domainVerified: false });
-    expect((await connections.find(accountId))?.toJSON()).toMatchObject({
+    expect((await connections.find(accountId))?.toDTO(null)).toMatchObject({
       domainVerifiedAt: null,
       status: "INVALID",
     });
@@ -83,7 +83,7 @@ describe.skipIf(noTestDatabase)("Prisma e-mail marketing (Postgres)", () => {
       domainVerified: true,
     });
     expect(
-      (await connections.find(accountId))?.toJSON().domainVerifiedAt,
+      (await connections.find(accountId))?.toDTO(null).domainVerifiedAt,
     ).toEqual(expect.any(String));
     expect(await connections.delete(accountId)).toBe(true);
     expect(await connections.find(accountId)).toBeNull();

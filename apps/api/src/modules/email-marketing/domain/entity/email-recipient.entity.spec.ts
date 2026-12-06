@@ -8,6 +8,9 @@ const recipient = new EmailRecipient({
   status: "SENT",
   error: null,
   sentAt: new Date("2026-01-02T12:00:00Z"),
+  deliveredAt: new Date("2026-01-02T12:00:05Z"),
+  openedAt: new Date("2026-01-02T13:00:00Z"),
+  clickedAt: null,
 });
 
 describe("EmailRecipient", () => {
@@ -20,6 +23,9 @@ describe("EmailRecipient", () => {
       status: "SENT",
       error: null,
       sentAt: "2026-01-02T12:00:00.000Z",
+      deliveredAt: "2026-01-02T12:00:05.000Z",
+      openedAt: "2026-01-02T13:00:00.000Z",
+      clickedAt: null,
     });
   });
 

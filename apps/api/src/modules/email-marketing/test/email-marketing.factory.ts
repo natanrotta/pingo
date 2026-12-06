@@ -3,6 +3,7 @@ import {
   emptyCampaignCounts,
   type EmailCampaignProps,
 } from "@modules/email-marketing/domain/entity/email-campaign.entity";
+import { emptyCampaignTally } from "@modules/email-marketing/domain/value-object/email-campaign-metrics";
 import {
   EmailConnection,
   type EmailConnectionProps,
@@ -30,6 +31,12 @@ export const makeEmailConnection = (
     status: "ACTIVE",
     pausedReason: null,
     quotaResetsAt: null,
+    webhookId: "webhook-1",
+    webhookRegisteredAt: new Date("2026-01-01T12:00:00Z"),
+    webhookError: null,
+    lastEventAt: null,
+    deliverabilityAlert: null,
+    deliverabilityAlertAt: null,
     createdAt: new Date("2026-01-01T12:00:00Z"),
     updatedAt: new Date("2026-01-02T12:00:00Z"),
     ...overrides,
@@ -91,5 +98,6 @@ export const makeEmailCampaign = (
     createdAt: new Date("2026-01-01T12:00:00Z"),
     updatedAt: new Date("2026-01-02T12:00:00Z"),
     counts: emptyCampaignCounts(),
+    tally: emptyCampaignTally(),
     ...overrides,
   });

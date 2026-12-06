@@ -1,7 +1,9 @@
 import { injectable } from "tsyringe";
 import {
   EMAIL_AB_LABELS,
+  EMAIL_RECIPIENT_STATUSES,
   type EmailAbLabel,
+  type EmailCampaignCountsDTO,
   type EmailCampaignPauseReason,
   type EmailCampaignStatus,
 } from "@pingo/shared-types";
@@ -20,6 +22,10 @@ import {
   type EmailCampaignCopy,
 } from "@modules/email-marketing/domain/entity/email-campaign.entity";
 import { EmailRecipient } from "@modules/email-marketing/domain/entity/email-recipient.entity";
+import {
+  emptyCampaignTally,
+  type EmailCampaignTally,
+} from "@modules/email-marketing/domain/value-object/email-campaign-metrics";
 import type {
   AbTaken,
   CreateEmailCampaignData,
@@ -73,6 +79,7 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
   private toEntity(
     row: CampaignRow,
     counts = emptyCampaignCounts(),
+    tally = emptyCampaignTally(),
   ): EmailCampaign {
     return new EmailCampaign({
       id: row.id,
@@ -106,35 +113,27 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       counts,
+      tally,
     });
   }
 
-  /** Each campaign with the count of its recipients by status. */
+  /** Each campaign with the count of its recipients by status and by the
+   *  dates they reached: one aggregate over its rows (`campaign_id, id`). */
   private async withCounts(
     accountId: string,
     rows: CampaignRow[],
   ): Promise<EmailCampaign[]> {
     if (rows.length === 0) return [];
-    const groups = await prisma.email_campaign_recipient.groupBy({
-      by: ["campaign_id", "status"],
-      where: {
-        account_id: accountId,
-        campaign_id: { in: rows.map((r) => r.id) },
-      },
-      _count: { _all: true },
+    const tallies = await campaignTallies(
+      accountId,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => {
+      const tally = tallies.get(row.id);
+      return this.toEntity(row, tally?.counts, tally?.tally);
     });
-    const counts = new Map(rows.map((row) => [row.id, emptyCampaignCounts()]));
-    for (const group of groups) {
-      const count = counts.get(group.campaign_id);
-      if (!count) continue;
-      count[group.status] += group._count._all;
-      count.total += group._count._all;
-    }
-    return rows.map((row) => this.toEntity(row, counts.get(row.id)));
   }
 
-  /** Writes a campaign's audience; a contact another variation of the test
-   *  holds is the 409 of `email_campaign_recipient_ab_key`. */
   private async insertRecipients(
     tx: Prisma.TransactionClient,
     accountId: string,
@@ -519,6 +518,8 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
           account_id: accountId,
           campaign_id: campaignId,
           status: query.status,
+          ...(query.engaged === "opened" ? { opened_at: { not: null } } : {}),
+          ...(query.engaged === "clicked" ? { clicked_at: { not: null } } : {}),
           ...(query.after ? { id: { gt: query.after } } : {}),
         },
         orderBy: { id: "asc" },
@@ -537,6 +538,9 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
               status: row.status,
               error: row.error,
               sentAt: row.sent_at,
+              deliveredAt: row.delivered_at,
+              openedAt: row.opened_at,
+              clickedAt: row.clicked_at,
             }),
         ),
         next: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
@@ -586,4 +590,75 @@ export async function countSent(
   } catch (error) {
     throw mapPrismaError(error);
   }
+}
+
+/** One aggregate row of a campaign's recipients. */
+type TallyRow = {
+  campaign_id: string;
+  total: bigint;
+  sent: bigint;
+  delivered: bigint;
+  opened: bigint;
+  clicked: bigint;
+  unsubscribed: bigint;
+  last_activity_at: Date | null;
+} & Record<`status_${string}`, bigint>;
+
+/** `count(*) FILTER (WHERE status = '<S>') AS "status_<S>"` for each status:
+ *  built from the enum's constants only. */
+const STATUS_COUNTS = Prisma.raw(
+  EMAIL_RECIPIENT_STATUSES.map(
+    (status) =>
+      `count(*) FILTER (WHERE status = '${status}') AS "status_${status}"`,
+  ).join(", "),
+);
+
+/**
+ * The counts and the funnel of each campaign, in ONE statement: by status
+ * (one per row) and by date reached (sent, delivered, opened, clicked,
+ * unsubscribed), plus the newest change. Exported for the DB spec.
+ */
+export async function campaignTallies(
+  accountId: string,
+  campaignIds: string[],
+): Promise<
+  Map<string, { counts: EmailCampaignCountsDTO; tally: EmailCampaignTally }>
+> {
+  const rows = await prisma.$queryRaw<TallyRow[]>`
+    SELECT campaign_id,
+      count(*) AS total,
+      ${STATUS_COUNTS},
+      count(*) FILTER (WHERE sent_at IS NOT NULL) AS sent,
+      count(*) FILTER (WHERE delivered_at IS NOT NULL) AS delivered,
+      count(*) FILTER (WHERE opened_at IS NOT NULL) AS opened,
+      count(*) FILTER (WHERE clicked_at IS NOT NULL) AS clicked,
+      count(*) FILTER (WHERE unsubscribed_at IS NOT NULL) AS unsubscribed,
+      max(updated_at) AS last_activity_at
+    FROM email_campaign_recipient
+    WHERE account_id = ${accountId}
+      AND campaign_id IN (${Prisma.join(campaignIds)})
+    GROUP BY campaign_id`;
+  return new Map(
+    rows.map((row) => {
+      const counts = emptyCampaignCounts();
+      for (const status of EMAIL_RECIPIENT_STATUSES) {
+        counts[status] = Number(row[`status_${status}`] ?? 0);
+      }
+      counts.total = Number(row.total);
+      return [
+        row.campaign_id,
+        {
+          counts,
+          tally: {
+            sent: Number(row.sent),
+            delivered: Number(row.delivered),
+            opened: Number(row.opened),
+            clicked: Number(row.clicked),
+            unsubscribed: Number(row.unsubscribed),
+            lastActivityAt: row.last_activity_at,
+          },
+        },
+      ];
+    }),
+  );
 }

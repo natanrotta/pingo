@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import { renderWithProviders } from "@/test/render";
-import type { EmailConnection } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import type {
+  EmailConnection,
+  EmailTracking,
+} from "@/modules/email-marketing/domain/entities/EmailMarketing";
 
 const repositories = vi.hoisted(() => ({
   emailConnection: {
@@ -13,6 +16,9 @@ const repositories = vi.hoisted(() => ({
     updateSender: vi.fn(),
     test: vi.fn(),
     disconnect: vi.fn(),
+    registerWebhook: vi.fn(),
+    tracking: vi.fn(),
+    enableTracking: vi.fn(),
   },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -32,6 +38,36 @@ const CONNECTION: EmailConnection = {
   pausedReason: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
+  webhook: {
+    url: "https://api.pingo.app/api/webhooks/millionsend/conn-1",
+    registeredAt: "2026-12-01T10:00:00.000Z",
+    lastEventAt: null,
+    problem: null,
+    problemReason: null,
+  },
+  deliverabilityAlert: null,
+};
+
+const TRACKING_OFF: EmailTracking = {
+  domain: "cuidda.digital",
+  openTracking: false,
+  clickTracking: false,
+  subdomain: null,
+  record: null,
+  active: false,
+};
+
+const TRACKING_PENDING: EmailTracking = {
+  ...TRACKING_OFF,
+  openTracking: true,
+  clickTracking: true,
+  subdomain: "links",
+  record: {
+    name: "links.cuidda.digital",
+    type: "CNAME",
+    value: "track.millionsend-dns.com",
+    status: "pending",
+  },
 };
 
 const render = () => renderWithProviders(<EmailConnectionPanel />);
@@ -45,6 +81,7 @@ const fillConnect = async (apiKey: string, fromEmail: string) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  emailConnection.tracking.mockResolvedValue(TRACKING_OFF);
 });
 
 describe("EmailConnectionPanel", () => {
@@ -119,9 +156,12 @@ describe("EmailConnectionPanel", () => {
   it("says a key MillionSend refused, and opens the form to replace it", async () => {
     emailConnection.get.mockResolvedValue({ ...CONNECTION, status: "INVALID" });
     render();
-    expect(await screen.findByText("A MillionSend recusou a chave")).toBeInTheDocument();
+    const title = await screen.findByText("A MillionSend recusou a chave");
+    // The notice's own button (the key's row has another "Trocar").
     await userEvent.click(
-      within(screen.getByRole("status")).getByRole("button", { name: "Trocar" }),
+      within(title.closest<HTMLElement>('[role="status"]')!).getByRole("button", {
+        name: "Trocar",
+      }),
     );
     expect(screen.getByLabelText("Chave de API")).toHaveValue("");
     expect(screen.getByLabelText("E-mail do remetente")).toHaveValue(
@@ -180,5 +220,151 @@ describe("EmailConnectionPanel", () => {
     expect(await screen.findByText("cuidda.digital · não verificado")).toBeInTheDocument();
     expect(screen.getByText("Domínio não verificado")).toBeInTheDocument();
     expect(screen.queryByText(/verificado em/)).not.toBeInTheDocument();
+  });
+
+  describe("webhook", () => {
+    it("shows where MillionSend delivers, the last event and the events it sends", async () => {
+      emailConnection.get.mockResolvedValue({
+        ...CONNECTION,
+        webhook: { ...CONNECTION.webhook, lastEventAt: "2026-12-02T15:30:00.000Z" },
+      });
+      render();
+      await screen.findByText("Eventos da MillionSend");
+      const scope = within(
+        document.querySelector<HTMLElement>('[data-cy="email-webhook-card"]')!,
+      );
+      expect(
+        scope.getByText("https://api.pingo.app/api/webhooks/millionsend/conn-1"),
+      ).toBeInTheDocument();
+      expect(scope.getByText(/^Registrado em/)).toBeInTheDocument();
+      expect(scope.getByText("email.clicked")).toBeInTheDocument();
+      expect(scope.getByText("email.delivery_delayed")).toBeInTheDocument();
+      expect(scope.queryByText("Nenhum evento ainda")).not.toBeInTheDocument();
+    });
+
+    it("says why it is not registered, and registers it again", async () => {
+      emailConnection.get.mockResolvedValue({
+        ...CONNECTION,
+        webhook: {
+          url: null,
+          registeredAt: null,
+          lastEventAt: null,
+          problem: "public_url_unusable",
+          problemReason: null,
+        },
+      });
+      emailConnection.registerWebhook.mockResolvedValue(CONNECTION);
+      render();
+      expect(
+        await screen.findByText(/A API não tem um endereço público HTTPS/),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Não registrado")).toBeInTheDocument();
+      expect(screen.getByText("Sem endereço público")).toBeInTheDocument();
+      expect(screen.getByText("Nenhum evento ainda")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Registrar de novo" }));
+      await waitFor(() => expect(emailConnection.registerWebhook).toHaveBeenCalled());
+      expect(
+        await screen.findByText("https://api.pingo.app/api/webhooks/millionsend/conn-1"),
+      ).toBeInTheDocument();
+    });
+
+    it("says MillionSend's refusal with its reason", async () => {
+      emailConnection.get.mockResolvedValue({
+        ...CONNECTION,
+        webhook: {
+          ...CONNECTION.webhook,
+          registeredAt: null,
+          problem: "provider_rejected",
+          problemReason: "invalid_endpoint",
+        },
+      });
+      render();
+      expect(
+        await screen.findByText("A MillionSend recusou o webhook (invalid_endpoint)."),
+      ).toBeInTheDocument();
+    });
+
+    it("warns about deliverability, and says a pause with its rate", async () => {
+      emailConnection.get.mockResolvedValue({
+        ...CONNECTION,
+        status: "PAUSED",
+        pausedReason: "deliverability_paused",
+        deliverabilityAlert: {
+          kind: "paused",
+          metric: "complaint_rate",
+          rate: 0.002,
+          limit: 0.001,
+          at: "2026-12-02T15:30:00.000Z",
+        },
+      });
+      render();
+      expect(
+        await screen.findByText("A MillionSend pausou os envios da conta"),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Taxa de spam: 0,2% \(limite 0,1%\)/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/taxa de rejeição ou de spam acima do limite/),
+      ).toBeInTheDocument();
+    });
+
+    it("leaves a pause out once the connection is active again", async () => {
+      emailConnection.get.mockResolvedValue({
+        ...CONNECTION,
+        deliverabilityAlert: {
+          kind: "paused",
+          metric: "bounce_rate",
+          rate: 0.06,
+          limit: 0.05,
+          at: "2026-12-02T15:30:00.000Z",
+        },
+      });
+      render();
+      await screen.findByText("ms_••••9f3a");
+      expect(
+        screen.queryByText("A MillionSend pausou os envios da conta"),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("tracking", () => {
+    it("turns tracking on and shows the CNAME to create", async () => {
+      emailConnection.get.mockResolvedValue(CONNECTION);
+      emailConnection.enableTracking.mockResolvedValue(TRACKING_PENDING);
+      render();
+      expect(await screen.findByText("Desativado")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Ativar" }));
+      await waitFor(() => expect(emailConnection.enableTracking).toHaveBeenCalled());
+      expect(await screen.findByText("Aguardando o DNS")).toBeInTheDocument();
+      expect(screen.getByText("links.cuidda.digital")).toBeInTheDocument();
+      expect(screen.getByText("track.millionsend-dns.com")).toBeInTheDocument();
+      expect(screen.getByText("CNAME")).toBeInTheDocument();
+      expect(screen.getByText("Pendente")).toBeInTheDocument();
+    });
+
+    it("verifies the record again with MillionSend", async () => {
+      emailConnection.get.mockResolvedValue(CONNECTION);
+      emailConnection.tracking
+        .mockResolvedValueOnce(TRACKING_PENDING)
+        .mockResolvedValueOnce({
+          ...TRACKING_PENDING,
+          active: true,
+          record: { ...TRACKING_PENDING.record!, status: "verified" },
+        });
+      render();
+      await userEvent.click(await screen.findByRole("button", { name: "Verificar" }));
+      expect(await screen.findByText("Ativo")).toBeInTheDocument();
+      expect(emailConnection.tracking).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole("button", { name: "Verificar" })).not.toBeInTheDocument();
+    });
+
+    it("says when MillionSend cannot be read", async () => {
+      emailConnection.get.mockResolvedValue(CONNECTION);
+      emailConnection.tracking.mockRejectedValue(new Error("down"));
+      render();
+      expect(
+        await screen.findByText("Não foi possível ler o domínio na MillionSend."),
+      ).toBeInTheDocument();
+    });
   });
 });

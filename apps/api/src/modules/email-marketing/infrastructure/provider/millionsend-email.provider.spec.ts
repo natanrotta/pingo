@@ -285,6 +285,111 @@ describe("MillionSendEmailProvider", () => {
     });
   });
 
+  it("registers a webhook with Pingo's endpoint, events and its own secret", async () => {
+    route({
+      "/webhooks": () =>
+        json(200, { object: "webhook", id: "wh_1", signing_secret: "whsec_x" }),
+    });
+    await expect(
+      sut.createWebhook(KEY, {
+        endpoint: "https://api.pingo.app/api/webhooks/millionsend/c-1",
+        events: ["email.sent", "email.delivered"],
+        signingSecret: "whsec_c2VjcmV0",
+      }),
+    ).resolves.toEqual({ id: "wh_1" });
+    const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(url.pathname).toBe("/webhooks");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({
+      endpoint: "https://api.pingo.app/api/webhooks/millionsend/c-1",
+      events: ["email.sent", "email.delivered"],
+      signing_secret: "whsec_c2VjcmV0",
+    });
+    // Nothing logged carries the secret.
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain("whsec_");
+  });
+
+  it("deletes a webhook, one already gone included", async () => {
+    route({
+      "/webhooks/wh_1": () =>
+        json(200, { object: "webhook", id: "wh_1", deleted: true }),
+    });
+    await expect(sut.deleteWebhook(KEY, "wh_1")).resolves.toBeUndefined();
+    expect((fetchMock.mock.calls[0] as [URL, RequestInit])[1].method).toBe(
+      "DELETE",
+    );
+    route({ "/webhooks/wh_1": () => json(404, { name: "not_found" }) });
+    await expect(sut.deleteWebhook(KEY, "wh_1")).resolves.toBeUndefined();
+    route({ "/webhooks/wh_1": () => json(500, {}) });
+    await expect(sut.deleteWebhook(KEY, "wh_1")).rejects.toMatchObject({
+      code: ErrorCodes.EMAIL_PROVIDER_UNAVAILABLE,
+    });
+  });
+
+  it("reads the domain's tracking and its CNAME, and turns it on", async () => {
+    const domain = (on: boolean) => ({
+      object: "domain",
+      id: "d1",
+      name: "cuidda.digital",
+      status: "verified",
+      open_tracking: on,
+      click_tracking: on,
+      tracking_subdomain: on ? "links" : null,
+      records: [
+        {
+          record: "SPF",
+          name: "send",
+          type: "MX",
+          ttl: "Auto",
+          status: "verified",
+          value: "x",
+        },
+        ...(on
+          ? [
+              {
+                record: "Tracking",
+                name: "links.cuidda.digital",
+                type: "CNAME",
+                ttl: "Auto",
+                status: "pending",
+                value: "track.millionsend-dns.com",
+              },
+            ]
+          : []),
+      ],
+    });
+    route({ "/domains/d1": () => json(200, domain(false)) });
+    await expect(sut.domainTracking(KEY, "d1")).resolves.toEqual({
+      name: "cuidda.digital",
+      openTracking: false,
+      clickTracking: false,
+      subdomain: null,
+      trackingRecord: null,
+    });
+
+    route({ "/domains/d1": () => json(200, domain(true)) });
+    await expect(sut.enableTracking(KEY, "d1", "links")).resolves.toEqual({
+      name: "cuidda.digital",
+      openTracking: true,
+      clickTracking: true,
+      subdomain: "links",
+      trackingRecord: {
+        name: "links.cuidda.digital",
+        type: "CNAME",
+        value: "track.millionsend-dns.com",
+        status: "pending",
+      },
+    });
+    const [url, init] = fetchMock.mock.calls[1] as [URL, RequestInit];
+    expect(url.pathname).toBe("/domains/d1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body as string)).toEqual({
+      open_tracking: true,
+      click_tracking: true,
+      tracking_subdomain: "links",
+    });
+  });
+
   it("reads the usage of the day alone, for the sending loop", async () => {
     route({ "/usage": () => json(200, USAGE) });
     await expect(sut.usage(KEY)).resolves.toEqual({

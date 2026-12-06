@@ -246,7 +246,7 @@ describe("RunEmailSendsUseCase", () => {
       await at(NOW);
       expect(connections.rows.get(ACCOUNT)?.status).toBe("INVALID");
       expect(statusOf(sending.id)).toBe("PAUSED");
-      expect((await connections.find(ACCOUNT))?.toJSON().status).toBe(
+      expect((await connections.find(ACCOUNT))?.toDTO(null).status).toBe(
         "INVALID",
       );
     });

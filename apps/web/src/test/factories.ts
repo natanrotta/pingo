@@ -7,6 +7,7 @@ import type {
   InstagramDeviceDTO,
   InstagramInteractionDTO,
   AccountTemplateDTO,
+  EmailCampaignMetricsDTO,
   MessageTemplateDTO,
   HistorySyncDTO,
   OfficialDeviceDTO,
@@ -265,5 +266,25 @@ export const makeContact = (
   source: "MANUAL",
   createdAt: DATE,
   updatedAt: DATE,
+  ...overrides,
+});
+
+/** A campaign's metrics: nothing sent yet, unless said. */
+export const makeEmailMetrics = (
+  overrides: Partial<EmailCampaignMetricsDTO> = {},
+): EmailCampaignMetricsDTO => ({
+  audience: 0,
+  sent: 0,
+  delivered: 0,
+  opened: 0,
+  clicked: 0,
+  bounced: 0,
+  complained: 0,
+  failed: 0,
+  suppressed: 0,
+  unsubscribed: 0,
+  skipped: 0,
+  rates: { delivered: null, opened: null, clicked: null, clickedOfOpened: null },
+  lastActivityAt: null,
   ...overrides,
 });

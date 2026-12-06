@@ -20,6 +20,12 @@ import type {
   EmailConnectionDTO,
   EmailTemplateDTO,
   EmailTestSendDTO,
+  EmailTrackingDTO,
+  EmailRecipientEngagement as EmailRecipientEngagementDTO,
+  EmailAbComparisonRowDTO,
+  EmailCampaignMetricsDTO,
+  EmailWebhookStatusDTO,
+  EmailDeliverabilityAlertDTO,
   SaveEmailConnectionRequestDTO,
   UpdateEmailSenderRequestDTO,
   UpdateEmailTemplateRequestDTO,
@@ -32,6 +38,9 @@ export type {
 } from "@pingo/shared-types";
 
 export type EmailConnection = EmailConnectionDTO;
+export type EmailWebhookStatus = EmailWebhookStatusDTO;
+export type EmailDeliverabilityAlert = EmailDeliverabilityAlertDTO;
+export type EmailTracking = EmailTrackingDTO;
 export type EmailConnectionCheck = EmailConnectionCheckDTO;
 export type SaveEmailConnectionInput = SaveEmailConnectionRequestDTO;
 export type UpdateEmailSenderInput = UpdateEmailSenderRequestDTO;
@@ -48,9 +57,13 @@ export type {
   EmailCampaignPauseReason,
   EmailCampaignStatus,
   EmailRecipientStatus,
+  EmailRecipientEngagement,
+  EmailRate,
 } from "@pingo/shared-types";
 
 export type EmailCampaign = EmailCampaignDTO;
+export type EmailCampaignMetrics = EmailCampaignMetricsDTO;
+export type EmailAbComparisonRow = EmailAbComparisonRowDTO;
 export type EmailCampaignDetail = EmailCampaignDetailDTO;
 export type CreateEmailCampaignInput = CreateEmailCampaignRequestDTO;
 export type UpdateEmailCampaignInput = UpdateEmailCampaignRequestDTO;
@@ -66,7 +79,10 @@ export type EmailAbTaken = EmailAbTakenDTO;
 /** The page and the filter of a campaign's recipients. */
 export interface EmailRecipientQuery {
   status?: EmailRecipientStatusFilter;
+  /** Only who opened, or who clicked. */
+  engaged?: EmailRecipientEngagementFilter;
   cursor?: string;
   limit?: number;
 }
 type EmailRecipientStatusFilter = EmailRecipientDTO["status"];
+type EmailRecipientEngagementFilter = EmailRecipientEngagementDTO;

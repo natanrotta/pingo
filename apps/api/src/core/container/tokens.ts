@@ -30,6 +30,7 @@ export const DI_TOKENS = {
   EmailCampaignsRepository: "EmailCampaignsRepository",
   EmailSendsRepository: "EmailSendsRepository",
   EmailSuppressionsRepository: "EmailSuppressionsRepository",
+  EmailWebhookEventsRepository: "EmailWebhookEventsRepository",
 
   // WhatsApp
   DevicesRepository: "DevicesRepository",
@@ -90,6 +91,7 @@ export const DI_TOKENS = {
   EmailCampaignProvider: "EmailCampaignProvider",
   EmailAudience: "EmailAudience",
   EmailUnsubscribeLinks: "EmailUnsubscribeLinks",
+  EmailWebhookEndpoint: "EmailWebhookEndpoint",
   /** Meta's Cloud API. */
   MetaCloudApi: "MetaCloudApi",
   /** Meta's APIs for Instagram. */

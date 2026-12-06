@@ -252,16 +252,20 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
   ): Promise<void> {
     try {
       if (settlement.status === "SENT") {
-        await prisma.email_campaign_recipient.updateMany({
-          where: { id: recipientId, account_id: accountId },
-          data: {
-            status: "SENT",
-            provider_email_id: settlement.providerEmailId,
-            email: settlement.email,
-            sent_at: settlement.at,
-            error: null,
-          },
-        });
+        // A webhook may have moved the row on already (delivered, bounced):
+        // then only what it lacks is filled, its status and error stay.
+        await prisma.$executeRaw`
+          UPDATE email_campaign_recipient SET
+            status = CASE WHEN status IN ('QUEUED', 'SENDING')
+              THEN 'SENT'::email_recipient_status ELSE status END,
+            error = CASE WHEN status IN ('QUEUED', 'SENDING')
+              THEN NULL ELSE error END,
+            email = CASE WHEN status IN ('QUEUED', 'SENDING')
+              THEN ${settlement.email} ELSE email END,
+            provider_email_id = COALESCE(provider_email_id, ${settlement.providerEmailId}),
+            sent_at = COALESCE(sent_at, ${settlement.at}),
+            updated_at = now()
+          WHERE id = ${recipientId} AND account_id = ${accountId}`;
         return;
       }
       await prisma.email_campaign_recipient.updateMany({

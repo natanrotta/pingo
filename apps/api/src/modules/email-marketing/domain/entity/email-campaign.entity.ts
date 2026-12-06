@@ -6,6 +6,10 @@ import {
   type EmailCampaignPauseReason,
   type EmailCampaignStatus,
 } from "@pingo/shared-types";
+import {
+  campaignMetrics,
+  type EmailCampaignTally,
+} from "../value-object/email-campaign-metrics";
 
 /** What the campaign sends: the template's, copied when it was scheduled or
  *  started. */
@@ -34,6 +38,8 @@ export interface EmailCampaignProps {
   createdAt: Date;
   updatedAt: Date;
   counts: EmailCampaignCountsDTO;
+  /** The dates the recipients reached (sent, delivered, opened...). */
+  tally: EmailCampaignTally;
 }
 
 export const emptyCampaignCounts = (): EmailCampaignCountsDTO => ({
@@ -112,6 +118,7 @@ export class EmailCampaign {
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
       counts: this.props.counts,
+      metrics: campaignMetrics(this.props.counts, this.props.tally),
     };
   }
 }

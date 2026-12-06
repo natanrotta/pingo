@@ -26,7 +26,12 @@ export class ListEmailCampaignRecipientsUseCase {
     const { recipients, next } = await this.campaigns.listRecipients(
       accountId,
       campaignId,
-      { status: query.status, after: query.cursor, limit: query.limit },
+      {
+        status: query.status,
+        engaged: query.engaged,
+        after: query.cursor,
+        limit: query.limit,
+      },
     );
     const contactIds = recipients.map((recipient) => recipient.contactId);
     const names = new Map(

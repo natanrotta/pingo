@@ -79,4 +79,18 @@ describe("EmailConnectionController", () => {
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });
+
+  it.each(["registerWebhook", "tracking", "enableTracking"] as const)(
+    "%s → 200, for the session's account only",
+    async (method) => {
+      const { req, res, status, json } = mockReqRes({ accountId: "x" });
+      await controller[method](req, res);
+      expect(mockExecute).toHaveBeenCalledWith("acc-1");
+      expect(status).toHaveBeenCalledWith(200);
+      expect(json).toHaveBeenCalledWith({
+        ok: true,
+        data: { apiKeyLast4: "3f9a" },
+      });
+    },
+  );
 });
