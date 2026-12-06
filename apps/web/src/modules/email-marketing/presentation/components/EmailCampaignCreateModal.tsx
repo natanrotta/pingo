@@ -126,6 +126,7 @@ export function EmailCampaignCreateModal({
       title={t("newCampaign.title")}
       size="xl"
       scrollBehavior="inside"
+      isBodyFill
       allowOverflow={step === "config"}
       footerLeft={
         <Button
@@ -150,7 +151,7 @@ export function EmailCampaignCreateModal({
       isPrimaryLoading={create.isPending && create.variables?.action !== "draft"}
       isPrimaryDisabled={create.isPending}
     >
-      <Stack gap="5" data-cy="email-campaign-create">
+      <Stack gap="5" flex="1" minH="0" data-cy="email-campaign-create">
         <Stepper
           steps={stepNames}
           current={index}

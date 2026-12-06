@@ -27,6 +27,9 @@ interface PageTabsProps {
   /** Horizontal padding of the strip, to line it up with the page header (a
    *  responsive value too, like the page gutter). */
   px?: TabsListProps["px"];
+  /** The tabs fill their container's height and the panel takes the rest
+   *  under the strip (in a modal, so a panel can pin its footer). */
+  isFill?: boolean;
 }
 
 /**
@@ -41,6 +44,7 @@ export const PageTabs = memo(function PageTabs({
   ariaLabel,
   children,
   px = 6,
+  isFill = false,
 }: PageTabsProps) {
   return (
     <Tabs.Root
@@ -50,6 +54,9 @@ export const PageTabs = memo(function PageTabs({
       activationMode="automatic"
       lazyMount
       unmountOnExit
+      {...(isFill
+        ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" }
+        : {})}
     >
       <Tabs.List
         aria-label={ariaLabel}
@@ -105,7 +112,19 @@ export const PageTabs = memo(function PageTabs({
       </Tabs.List>
       {children !== undefined
         ? items.map((item) => (
-            <Tabs.Content key={item.value} value={item.value} p={0}>
+            <Tabs.Content
+              key={item.value}
+              value={item.value}
+              p={0}
+              {...(isFill
+                ? {
+                    flex: "1",
+                    minH: "0",
+                    display: "flex",
+                    flexDirection: "column",
+                  }
+                : {})}
+            >
               {item.value === value ? children : null}
             </Tabs.Content>
           ))

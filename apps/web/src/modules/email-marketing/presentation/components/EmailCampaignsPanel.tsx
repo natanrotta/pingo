@@ -224,6 +224,10 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
           />
         </Flex>
       }
+      // Fills what the header leaves of the page; the table scrolls inside.
+      flexGrow={1}
+      flexBasis="0px"
+      minH="360px"
     >
       {isPending ? (
         <TableSkeleton rows={5} columns={6} hasAvatar={false} />

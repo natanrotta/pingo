@@ -142,7 +142,9 @@ export function CampaignAudiencePicker({
   const count = selectedCount(selection);
 
   return (
-    <Flex direction="column" gap="3" minH="0" data-cy="email-audience-picker">
+    // The list fills what the modal leaves under the filters and scrolls
+    // inside; the filters, the header and the notes stay in view.
+    <Flex direction="column" gap="3" flex="1" minH="0" data-cy="email-audience-picker">
       <Flex gap="2" wrap="wrap" align="center">
         <Box flex="1" minW="220px">
           <FilterBar
@@ -170,6 +172,10 @@ export function CampaignAudiencePicker({
       </Flex>
 
       <Box
+        display="flex"
+        flexDirection="column"
+        flex="1"
+        minH="160px"
         borderWidth="1px"
         borderColor="border.subtle"
         borderRadius="lg"
@@ -207,7 +213,7 @@ export function CampaignAudiencePicker({
           </Text>
         </Flex>
 
-        <Box maxH="360px" overflowY="auto" data-cy="email-audience-contacts">
+        <Box flex="1" minH="0" overflowY="auto" data-cy="email-audience-contacts">
           {contacts.length === 0 && !list.isPending ? (
             <Text px="4" py="6" fontSize="sm" color="text.muted">
               {t("newCampaign.noContacts")}

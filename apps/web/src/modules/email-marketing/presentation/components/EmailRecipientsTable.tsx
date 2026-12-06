@@ -14,7 +14,10 @@ import {
 } from "@/shared/components/ui/DataTable";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
-import { StatusBadge, type StatusTone } from "@/shared/components/ui/StatusBadge";
+import {
+  StatusBadge,
+  type StatusTone,
+} from "@/shared/components/ui/StatusBadge";
 import { formatTime } from "@/shared/utils/date";
 import type {
   EmailCampaign,
@@ -47,13 +50,24 @@ const getRowId = (recipient: EmailRecipient) => recipient.id;
 
 /** Contatos of a campaign: searched by name or e-mail (on the API), by
  *  status or by who opened / clicked, a page of ten at a time. */
-export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) {
+export function EmailRecipientsTable({
+  campaign,
+}: {
+  campaign: EmailCampaign;
+}) {
   const { t } = useTranslation("emailMarketing");
   const [filter, setFilter] = useState<EmailRecipientFilter | typeof ALL>(ALL);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const term = useDebounce(search.trim().slice(0, EMAIL_CAMPAIGN_LIMITS.search), SEARCH_DEBOUNCE_MS);
-  const query = useEmailRecipients(campaign.id, filter === ALL ? null : filter, term);
+  const term = useDebounce(
+    search.trim().slice(0, EMAIL_CAMPAIGN_LIMITS.search),
+    SEARCH_DEBOUNCE_MS,
+  );
+  const query = useEmailRecipients(
+    campaign.id,
+    filter === ALL ? null : filter,
+    term,
+  );
   const rows = useMemo(
     () => query.data?.pages.flatMap((item) => item.recipients) ?? [],
     [query.data],
@@ -62,8 +76,17 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
   const total = filter === ALL && !term ? campaign.counts.total : rows.length;
   // A live update keeps only the first page loaded: a later page then shows
   // the last one on hand.
-  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
-  const view = pageOf(rows.length, total, current, PAGE_SIZE, Boolean(query.hasNextPage));
+  const current = Math.min(
+    page,
+    Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1),
+  );
+  const view = pageOf(
+    rows.length,
+    total,
+    current,
+    PAGE_SIZE,
+    Boolean(query.hasNextPage),
+  );
   useEffect(() => setPage(0), [filter, term]);
 
   const goNext = async () => {
@@ -116,7 +139,11 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
         header: t("recipients.opened"),
         width: "80px",
         render: (recipient) => (
-          <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+          <Text
+            fontSize="sm"
+            color="text.secondary"
+            fontVariantNumeric="tabular-nums"
+          >
             {recipient.openedAt ? formatTime(recipient.openedAt) : "—"}
           </Text>
         ),
@@ -141,7 +168,11 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
         width: "120px",
         align: "end",
         render: (recipient) => (
-          <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+          <Text
+            fontSize="sm"
+            color="text.secondary"
+            fontVariantNumeric="tabular-nums"
+          >
             {recipient.sentAt ? shortDayTime(recipient.sentAt) : "—"}
           </Text>
         ),
@@ -150,9 +181,11 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
     [t],
   );
 
+  // The list scrolls between the filters and the pages, which stay at the
+  // bottom of the modal whatever the number of rows.
   return (
-    <Flex direction="column">
-      <Flex align="center" gap="3" px="6" py="3" wrap="wrap">
+    <Flex direction="column" flex="1" minH="0">
+      <Flex align="center" gap="3" px="6" py="3" wrap="wrap" flexShrink={0}>
         <Box w={{ base: "full", md: "320px" }}>
           <FilterBar
             size="sm"
@@ -186,23 +219,43 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
           />
         </Box>
       </Flex>
-      <DataTable
-        columns={columns}
-        rows={rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
-        getRowId={getRowId}
-        ariaLabel={t("recipients.title")}
-        rowHeight="60px"
-        minWidth="720px"
-        empty={
-          <Text px="6" py="6" fontSize="sm" color="text.muted">
-            {query.isPending ? "" : t("recipients.none")}
-          </Text>
-        }
-      />
+      <Box flex="1" minH="0" overflowY="auto">
+        <DataTable
+          columns={columns}
+          rows={rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
+          getRowId={getRowId}
+          ariaLabel={t("recipients.title")}
+          rowHeight="60px"
+          minWidth="720px"
+          empty={
+            <Text px="6" py="6" fontSize="sm" color="text.muted">
+              {query.isPending ? "" : t("recipients.none")}
+            </Text>
+          }
+        />
+      </Box>
       {rows.length > 0 ? (
-        <Flex align="center" justify="space-between" px="6" py="3" gap="3">
-          <Text fontSize="sm" color="text.muted" fontVariantNumeric="tabular-nums">
-            {t("recipients.range", { from: view.from, to: view.to, total: view.totalLabel })}
+        <Flex
+          align="center"
+          justify="space-between"
+          px="6"
+          py="3"
+          gap="3"
+          flexShrink={0}
+          borderTopWidth="1px"
+          borderColor="border.subtle"
+          data-cy="email-recipients-pages"
+        >
+          <Text
+            fontSize="sm"
+            color="text.muted"
+            fontVariantNumeric="tabular-nums"
+          >
+            {t("recipients.range", {
+              from: view.from,
+              to: view.to,
+              total: view.totalLabel,
+            })}
           </Text>
           <Flex align="center" gap="2">
             <IconButton
@@ -215,7 +268,11 @@ export function EmailRecipientsTable({ campaign }: { campaign: EmailCampaign }) 
             >
               <FiChevronLeft />
             </IconButton>
-            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+            <Text
+              fontSize="sm"
+              color="text.secondary"
+              fontVariantNumeric="tabular-nums"
+            >
               {view.pages ? `${current + 1} / ${view.pages}` : current + 1}
             </Text>
             <IconButton

@@ -12,6 +12,24 @@ import {
 import type { PropsWithChildren, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+type ModalSize = "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
+
+/** The least height of each size: a modal keeps its size from one step or
+ *  state to the next (loading, empty, a short list), instead of jumping. */
+const MIN_HEIGHT: Record<ModalSize, string> = {
+  xs: "0",
+  sm: "240px",
+  md: "360px",
+  lg: "480px",
+  xl: "560px",
+  cover: "560px",
+  full: "100dvh",
+};
+
+/** The most height of every modal: past it the body scrolls, and the header
+ *  and the footer stay in view. */
+const MAX_HEIGHT = "min(760px, calc(100dvh - 4rem))";
+
 interface AppModalProps extends PropsWithChildren {
   isOpen: boolean;
   onClose: () => void;
@@ -28,13 +46,16 @@ interface AppModalProps extends PropsWithChildren {
   /** The body has no padding of its own: it lays out its own columns or
    *  bands edge to edge. */
   isBodyFlush?: boolean;
+  /** The body is a column its content fills to the bottom: a panel that pins
+   *  its own footer (a list over its pages). */
+  isBodyFill?: boolean;
   /** No footer band: the body itself holds the way forward (a list of
    *  choices that each moves to the next step). */
   hideFooter?: boolean;
   /** v3 dialog sizes. The v2 union also listed "2xl"/"3xl", which v3 has no
    *  recipe for — no call site passed either, so they are dropped rather than
    *  kept as props that silently render at the default size. */
-  size?: "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
+  size?: ModalSize;
   /** A width between the sizes, for a workspace that wants more room than
    *  "xl" and less than "cover" (an editor beside its preview). */
   maxW?: string;
@@ -88,6 +109,7 @@ export function AppModal({
   titleAfter,
   headerActions,
   isBodyFlush = false,
+  isBodyFill = false,
   hideFooter = false,
   size,
   maxW,
@@ -158,12 +180,23 @@ export function AppModal({
         borderRadius={borderRadius}
         maxW={maxW}
         h={height}
+        minH={
+          height ? undefined : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
+        }
+        maxH={height ? undefined : size === "full" ? undefined : MAX_HEIGHT}
         mx={{ base: 3, md: 0 }}
         overflow={allowOverflow ? "visible" : undefined}
       >
         <DialogHeader py={description ? "3" : undefined}>
           {headerActions ? (
-            <Flex align="center" justify="space-between" gap="3" pe="10" w="full" wrap="wrap">
+            <Flex
+              align="center"
+              justify="space-between"
+              gap="3"
+              pe="10"
+              w="full"
+              wrap="wrap"
+            >
               {withIcon}
               <Flex align="center" gap="2" flexShrink={0}>
                 {headerActions}
@@ -177,7 +210,16 @@ export function AppModal({
           aria-label={t("actions.close")}
           disabled={isLocked}
         />
-        <DialogBody p={isBodyFlush ? "0" : undefined} minH={height ? "0" : undefined}>{children}</DialogBody>
+        <DialogBody
+          p={isBodyFlush ? "0" : undefined}
+          flex="1"
+          minH="0"
+          display={isBodyFill ? "flex" : undefined}
+          flexDirection={isBodyFill ? "column" : undefined}
+          overflowY={allowOverflow ? undefined : "auto"}
+        >
+          {children}
+        </DialogBody>
         {hideFooter ? null : (
           <DialogFooter
             flexDirection={{ base: "column-reverse", sm: "row" }}

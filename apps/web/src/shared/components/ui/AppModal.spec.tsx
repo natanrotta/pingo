@@ -245,6 +245,21 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps each size between a least and a most height, the body scrolling past it", async () => {
+    renderWithProviders(
+      <AppModal isOpen onClose={vi.fn()} title="Nova campanha" size="xl">
+        <p>corpo</p>
+      </AppModal>,
+    );
+    const content = await screen.findByRole("dialog");
+    const css = injectedCssFor(content).replace(/\s+/g, "");
+    expect(css).toContain("min-height:min(560px,min(760px,calc(100dvh-4rem)))");
+    expect(css).toContain("max-height:min(760px,calc(100dvh-4rem))");
+    expect(injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement)).toContain(
+      "overflow-y:auto",
+    );
+  });
+
   // The button recipe's `solid` variant ignores `colorPalette`, so the
   // destructive CTA once rendered brand green. jsdom resolves no computed
   // colors, so these read the rules emotion injected for the button's class.

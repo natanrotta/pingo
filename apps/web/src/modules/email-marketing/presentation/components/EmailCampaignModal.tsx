@@ -145,6 +145,7 @@ export function EmailCampaignModal({
       size="xl"
       scrollBehavior="inside"
       isBodyFlush
+      isBodyFill
       hideFooter
     >
       {isPending && shownId ? (
@@ -166,12 +167,15 @@ export function EmailCampaignModal({
           value={tab}
           onChange={(value) => setTab(value as Tab)}
           ariaLabel={t("detail.tabs.label")}
+          isFill
         >
           {tab === "summary" ? (
-            <EmailCampaignSummary
-              campaign={campaign}
-              onOpenTemplate={onOpenTemplate}
-            />
+            <Box flex="1" minH="0" overflowY="auto">
+              <EmailCampaignSummary
+                campaign={campaign}
+                onOpenTemplate={onOpenTemplate}
+              />
+            </Box>
           ) : (
             <EmailRecipientsTable campaign={campaign} />
           )}

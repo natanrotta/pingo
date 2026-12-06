@@ -143,6 +143,10 @@ export function EmailTemplatesPanel({ onOpen, onNew }: EmailTemplatesPanelProps)
           />
         </Box>
       }
+      // Fills what the header leaves of the page; the table scrolls inside.
+      flexGrow={1}
+      flexBasis="0px"
+      minH="360px"
     >
       {isPending ? (
         <TableSkeleton rows={4} columns={3} hasAvatar={false} />

@@ -101,6 +101,8 @@ export function EmailMarketingPage() {
     [setParams],
   );
 
+  const isList = tab !== "connection";
+
   return (
     <>
       <PageHeader
@@ -126,15 +128,27 @@ export function EmailMarketingPage() {
           </Flex>
         }
       />
-      <Box mx={PAGE_GUTTER_X_BLEED} mt={PAGE_GUTTER_TOP_BLEED} pb="10">
+      {/* A list (campaigns, templates) fills the height left and scrolls
+          inside; the connection is a form, as tall as it is. */}
+      <Box
+        mx={PAGE_GUTTER_X_BLEED}
+        mt={PAGE_GUTTER_TOP_BLEED}
+        pb={isList ? undefined : "10"}
+        {...(isList ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" } : {})}
+      >
         <PageTabs
           items={items}
           value={tab}
           onChange={handleTab}
           ariaLabel={t("page.tabs.label")}
           px={PAGE_GUTTER_X}
+          isFill={isList}
         >
-          <Box px={PAGE_GUTTER_X} pt={PAGE_GUTTER_TOP}>
+          <Box
+            px={PAGE_GUTTER_X}
+            pt={PAGE_GUTTER_TOP}
+            {...(isList ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" } : {})}
+          >
             {tab === "campaigns" ? (
               <EmailCampaignsPanel onOpen={openCampaign} onNew={openNewCampaign} />
             ) : tab === "templates" ? (
