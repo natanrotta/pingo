@@ -15,6 +15,7 @@ const CONTACT: Contact = {
   name: "Ana Souza",
   email: "ana@exemplo.com",
   phone: { e164: "+5548991023381", country: "BR", nationalNumber: "48991023381" },
+  instagramUsername: null,
   tags: [{ id: "t1", label: "VIP", color: "pink" }],
   source: "MANUAL",
   createdAt: "2026-11-01T12:00:00.000Z",

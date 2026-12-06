@@ -266,6 +266,12 @@ export function ContactModal({
                 fontSize="xs"
                 color="text.muted"
               >
+                {contact.instagramUsername ? (
+                  <Detail
+                    label={t("form.instagram")}
+                    value={`@${contact.instagramUsername}`}
+                  />
+                ) : null}
                 <Detail
                   label={t("form.source")}
                   value={t(`source.${contact.source}`, {

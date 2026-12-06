@@ -11,6 +11,8 @@ export interface ContactProps {
   /** Lower case. */
   email: string | null;
   phone: Phone | null;
+  /** From the person's Instagram identity; no input sets it. */
+  instagramUsername: string | null;
   tags: TagDTO[];
   source: ContactSource;
   deletedAt: Date | null;
@@ -66,6 +68,7 @@ export class Contact {
             nationalNumber: phone.nationalNumber,
           }
         : null,
+      instagramUsername: this.props.instagramUsername,
       tags: this.props.tags,
       source: this.props.source,
       createdAt: this.props.createdAt.toISOString(),

@@ -1,5 +1,5 @@
 import { memo, useMemo, type ReactNode } from "react";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Contact } from "@/modules/contacts/domain/entities/Contact";
@@ -117,9 +117,21 @@ export const ContactsTable = memo(function ContactsTable({
         render: (contact) => (
           <Flex align="center" gap="3" minW={0}>
             <ChatAvatar name={contact.name} />
-            <Text fontWeight="500" truncate>
-              {contact.name}
-            </Text>
+            <Stack gap="0" minW={0}>
+              <Text fontWeight="500" truncate>
+                {contact.name}
+              </Text>
+              {contact.instagramUsername ? (
+                <Text
+                  data-cy="contact-instagram"
+                  fontSize="xs"
+                  color="text.muted"
+                  truncate
+                >
+                  @{contact.instagramUsername}
+                </Text>
+              ) : null}
+            </Stack>
           </Flex>
         ),
       },

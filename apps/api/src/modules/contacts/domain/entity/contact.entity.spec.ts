@@ -16,6 +16,7 @@ describe("Contact", () => {
         country: "BR",
         nationalNumber: "48991023381",
       },
+      instagramUsername: null,
       tags: [{ id: "t1", label: "Lead", color: "green" }],
       source: "MANUAL",
       createdAt: "2026-01-01T12:00:00.000Z",
@@ -25,6 +26,13 @@ describe("Contact", () => {
 
   it("has no phone when it has none", () => {
     expect(makeContact().toJSON().phone).toBeNull();
+  });
+
+  it("carries the person's Instagram username, without the @", () => {
+    expect(
+      makeContact({ instagramUsername: "natan.rotta" }).toJSON()
+        .instagramUsername,
+    ).toBe("natan.rotta");
   });
 
   it("knows its tags and whether it was deleted", () => {

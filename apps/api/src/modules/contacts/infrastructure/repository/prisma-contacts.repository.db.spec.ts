@@ -160,6 +160,49 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     ).toBe(2);
   });
 
+  it("reads the person's latest Instagram username, and none without one", async () => {
+    const ana = await create("Ana", "ana@x.com");
+    const bia = await create("Bia", "bia@x.com");
+    const identity = (external_id: string, updated_at: Date) =>
+      prisma.messaging_identity.create({
+        data: {
+          account_id: accountId,
+          contact_id: ana.id,
+          channel: "INSTAGRAM",
+          identifier_type: "IG_USERNAME",
+          external_id,
+          updated_at,
+        },
+      });
+    await identity("ana.old", new Date("2026-01-01T00:00:00Z"));
+    await identity("ana.new", new Date("2026-02-01T00:00:00Z"));
+    // Another channel's identity is no username.
+    await prisma.messaging_identity.create({
+      data: {
+        account_id: accountId,
+        contact_id: bia.id,
+        channel: "INSTAGRAM",
+        identifier_type: "IGSID",
+        scope: "device",
+        external_id: "1789",
+      },
+    });
+
+    expect(
+      (await contacts.findById(accountId, ana.id))?.toJSON().instagramUsername,
+    ).toBe("ana.new");
+    const listed = (await contacts.list(accountId, all)).contacts.map((c) => [
+      c.name,
+      c.toJSON().instagramUsername,
+    ]);
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        ["Ana", "ana.new"],
+        ["Bia", null],
+      ]),
+    );
+  });
+
   it("pages by keyset without skipping or repeating", async () => {
     for (const name of ["A", "B", "C", "D", "E"])
       await create(name, `${name.toLowerCase()}@x.com`);

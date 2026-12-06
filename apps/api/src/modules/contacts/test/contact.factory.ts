@@ -12,6 +12,7 @@ export const makeContact = (overrides: Partial<ContactProps> = {}): Contact =>
     nameSource: "USER",
     email: "ana@example.com",
     phone: null,
+    instagramUsername: null,
     tags: [],
     source: "MANUAL",
     deletedAt: null,

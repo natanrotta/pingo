@@ -262,6 +262,7 @@ export const makeContact = (
     country: "BR",
     nationalNumber: "48991023381",
   },
+  instagramUsername: null,
   tags: [],
   source: "MANUAL",
   createdAt: DATE,
