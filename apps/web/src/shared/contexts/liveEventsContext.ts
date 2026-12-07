@@ -1,6 +1,8 @@
 import { createContext } from "react";
 import {
+  CONTACT_IMPORT_STATUSES,
   HISTORY_SYNC_STATUSES,
+  type ContactImportProgressDTO,
   LIVE_EVENT_TYPES,
   type HistorySyncProgressDTO,
   type LiveEventDTO,
@@ -60,6 +62,44 @@ function readHistorySync(value: unknown): HistorySyncProgressDTO | null {
   };
 }
 
+/** The numbers of an import of contacts (`contact_import.progress`). */
+function readContactImport(value: unknown): ContactImportProgressDTO | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { id, status, totalRows, processedRows, counters } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    !isId(id) ||
+    !(CONTACT_IMPORT_STATUSES as readonly unknown[]).includes(status) ||
+    !isCount(totalRows) ||
+    !isCount(processedRows) ||
+    typeof counters !== "object" ||
+    counters === null
+  ) {
+    return null;
+  }
+  const { created, updated, skipped, failed } = counters as Record<
+    string,
+    unknown
+  >;
+  if (
+    !isCount(created) ||
+    !isCount(updated) ||
+    !isCount(skipped) ||
+    !isCount(failed)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    status: status as ContactImportProgressDTO["status"],
+    totalRows,
+    processedRows,
+    counters: { created, updated, skipped, failed },
+  };
+}
+
 /** What the server sent, when it is an event this build knows. */
 export function readLiveEvent(data: unknown): LiveEventDTO | null {
   if (typeof data !== "object" || data === null) return null;
@@ -72,6 +112,7 @@ export function readLiveEvent(data: unknown): LiveEventDTO | null {
     historySync,
     campaignId,
     pipelineId,
+    contactImport,
   } = data as Record<string, unknown>;
   if (!(LIVE_EVENT_TYPES as readonly unknown[]).includes(type)) return null;
   // An e-mail campaign belongs to the account, not to a device.
@@ -83,6 +124,19 @@ export function readLiveEvent(data: unknown): LiveEventDTO | null {
           chatId: null,
           messageId: null,
           campaignId,
+        }
+      : null;
+  }
+  // So do its imports of contacts.
+  if (type === "contact_import.progress") {
+    const progress = readContactImport(contactImport);
+    return progress
+      ? {
+          type,
+          deviceId: null,
+          chatId: null,
+          messageId: null,
+          contactImport: progress,
         }
       : null;
   }

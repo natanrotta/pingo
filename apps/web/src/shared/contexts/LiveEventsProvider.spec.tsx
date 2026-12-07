@@ -158,6 +158,31 @@ describe("LiveEventsProvider", () => {
     });
   });
 
+  it("passes on the progress of an import of contacts, and drops one without its numbers", () => {
+    const { onEvent } = listen();
+    const contactImport = {
+      id: "imp1",
+      status: "PROCESSING",
+      totalRows: 10,
+      processedRows: 4,
+      counters: { created: 2, updated: 1, skipped: 1, failed: 0 },
+    };
+    server().onMessage({ type: "contact_import.progress", deviceId: null, contactImport });
+    server().onMessage({
+      type: "contact_import.progress",
+      deviceId: null,
+      contactImport: { ...contactImport, counters: {} },
+    });
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: "contact_import.progress",
+      deviceId: null,
+      chatId: null,
+      messageId: null,
+      contactImport,
+    });
+  });
+
   it("passes on which way a new message went, and nothing it does not know", () => {
     const { onEvent } = listen();
     server().onMessage({ ...EVENT, direction: "inbound" });

@@ -48,6 +48,8 @@ export const ErrorCodes = {
   // File
   FILE_REQUIRED: "FILE_REQUIRED",
   FILE_INVALID_TYPE: "FILE_INVALID_TYPE",
+  /** Larger than the endpoint takes. */
+  FILE_TOO_LARGE: "FILE_TOO_LARGE",
   FILE_UPLOAD_FAILED: "FILE_UPLOAD_FAILED",
   FILE_DOWNLOAD_FAILED: "FILE_DOWNLOAD_FAILED",
 
@@ -213,6 +215,19 @@ export const ErrorCodes = {
   TAG_NOT_FOUND: "TAG_NOT_FOUND",
   /** The account already has a tag with this label, whatever its case. */
   TAG_LABEL_TAKEN: "TAG_LABEL_TAKEN",
+  /** No import of contacts of the account has this id. */
+  CONTACT_IMPORT_NOT_FOUND: "CONTACT_IMPORT_NOT_FOUND",
+  /** The account already has an import of contacts running. */
+  CONTACT_IMPORT_RUNNING: "CONTACT_IMPORT_RUNNING",
+  /** The import is not waiting to start (it started, ended or was canceled). */
+  CONTACT_IMPORT_NOT_PENDING: "CONTACT_IMPORT_NOT_PENDING",
+  /** The file has no header, or no line after it. */
+  CONTACT_IMPORT_EMPTY: "CONTACT_IMPORT_EMPTY",
+  /** The file has more lines than one import takes. */
+  CONTACT_IMPORT_TOO_MANY_ROWS: "CONTACT_IMPORT_TOO_MANY_ROWS",
+  /** The mapping names a column the file lacks or a field that does not
+   *  exist, or maps no e-mail nor phone. */
+  CONTACT_IMPORT_INVALID_MAPPING: "CONTACT_IMPORT_INVALID_MAPPING",
 
   // Pipeline
   /** No group of the account has this id. */

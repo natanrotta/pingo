@@ -23,6 +23,9 @@ export const DI_TOKENS = {
   // Contacts
   ContactsRepository: "ContactsRepository",
   TagsRepository: "TagsRepository",
+  ContactImportsRepository: "ContactImportsRepository",
+  /** Asks the queue for the next turn of an import of contacts. */
+  ContactImportQueue: "ContactImportQueue",
 
   // Pipeline
   PipelineGroupsRepository: "PipelineGroupsRepository",

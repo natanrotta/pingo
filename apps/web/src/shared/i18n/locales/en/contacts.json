@@ -103,7 +103,8 @@
     "CHANNEL": "Inbox",
     "MANUAL": "Added by hand",
     "MCP": "MCP",
-    "API": "API"
+    "API": "API",
+    "IMPORT": "Import"
   },
   "delete": {
     "title": "Delete {{name}}?",
@@ -206,5 +207,159 @@
     "none": "No campaign sent yet",
     "noResults": "No campaign with this name",
     "max": "At most {{count}} campaigns on each side."
+  },
+  "importButton": "Import",
+  "import": {
+    "modal": {
+      "title": "Import contacts",
+      "steps": {
+        "upload": "Upload file",
+        "mapping": "Map columns",
+        "confirm": "Confirm",
+        "progress": "Progress"
+      },
+      "stepsLabel": "Import steps",
+      "stepProgress": "Step {{current}} of {{total}} · {{label}}",
+      "actions": {
+        "back": "Back",
+        "continue": "Continue",
+        "start": "Start import",
+        "close": "Close",
+        "cancel": "Cancel import"
+      }
+    },
+    "hub": {
+      "subtitle": "What do you want to do?",
+      "new": {
+        "title": "Import new",
+        "body": "Upload a CSV and map its columns to import contacts."
+      },
+      "history": {
+        "title": "View imports",
+        "body": "See past imports and manage their records."
+      }
+    },
+    "history": {
+      "subtitle": "Past imports",
+      "columns": {
+        "file": "File",
+        "status": "Status",
+        "result": "Result",
+        "date": "Date",
+        "actions": "Actions"
+      },
+      "status": {
+        "PENDING": "Waiting",
+        "PROCESSING": "In progress",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed",
+        "CANCELED": "Canceled"
+      },
+      "empty": {
+        "title": "No imports yet",
+        "body": "When you import contacts, the history shows up here.",
+        "action": "Import new"
+      },
+      "delete": {
+        "action": "Delete",
+        "title": "Delete this record?",
+        "body": "The record \"{{file}}\" will be removed from the history. Contacts already imported are not affected. This can't be undone.",
+        "confirm": "Delete",
+        "keep": "Cancel"
+      }
+    },
+    "cancelDialog": {
+      "title": "Cancel import?",
+      "body": "Contacts already processed stay in the system. The remaining lines won't be imported.",
+      "confirm": "Yes, cancel",
+      "keep": "Keep importing"
+    },
+    "upload": {
+      "dragHere": "Drag your CSV here",
+      "orClick": "or click to select",
+      "fileLimit": "CSV of up to {{limit}} contacts",
+      "downloadTemplate": "Download CSV template",
+      "uploading": "Uploading... {{percent}}%",
+      "parsing": "Reading headers...",
+      "progressLabel": "File upload",
+      "templateFile": "contacts-template.csv",
+      "errors": {
+        "invalidExtension": "Only .csv files are accepted",
+        "tooLarge": "The file is over 5 MB",
+        "uploadFailed": "Upload failed. Please try again."
+      }
+    },
+    "mapping": {
+      "subtitle": "Match each column of your CSV with a contact field.",
+      "csvColumn": "CSV column",
+      "field": "Contact field",
+      "ignore": "Don't import",
+      "identifierHint": "Identifier",
+      "previewTitle": "Preview",
+      "previewEmpty": "Map at least one column to see the preview.",
+      "fieldFor": "Field for column {{column}}"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "tags": "Tags"
+    },
+    "confirm": {
+      "summary_one": "We'll import <strong>1</strong> line.",
+      "summary_other": "We'll import <strong>{{rows}}</strong> lines.",
+      "dedupeTitle": "How we handle duplicates",
+      "dedupeIntro": "We detect duplicate contacts automatically by comparing:",
+      "dedupeBody": "If any of these matches an existing contact, it is updated instead of creating a duplicate. Lines with none of these aren't imported.",
+      "noIdentifierTitle": "Map an identifier",
+      "noIdentifierBody": "To detect duplicates, map at least one email or phone column before importing.",
+      "rowLimitTitle": "File over the limit",
+      "rowLimitBody": "Your file has {{rows}} lines. The limit is {{limit}} contacts per import. Shorten the file and upload it again.",
+      "showMapping": "Show mapping",
+      "hideMapping": "Hide mapping",
+      "ignoredColumnsTitle": "Won't be imported"
+    },
+    "progress": {
+      "running": "Importing contacts...",
+      "rowsDone": "{{done}} of {{total}} lines",
+      "barLabel": "Import progress",
+      "counters": {
+        "created": "Imported",
+        "updated": "Duplicates",
+        "skipped": "Skipped",
+        "failed": "With errors"
+      },
+      "completed": "Import completed",
+      "failed": "Import failed",
+      "cancelled": "Import canceled",
+      "cancelling": "Canceling...",
+      "closeHint": "You can close this window — the import keeps running in the background.",
+      "errors": {
+        "CONTACT_IMPORT_EMPTY": "The file had no lines to import.",
+        "default": "Something went wrong while importing. Please try again."
+      }
+    },
+    "summary": {
+      "imported_one": "{{count}} imported",
+      "imported_other": "{{count}} imported",
+      "duplicates_one": "{{count}} duplicate",
+      "duplicates_other": "{{count}} duplicates",
+      "ignored_one": "{{count}} skipped",
+      "ignored_other": "{{count}} skipped",
+      "errors_one": "{{count}} with errors",
+      "errors_other": "{{count}} with errors"
+    },
+    "widget": {
+      "region": "Contact import",
+      "running": "Importing contacts",
+      "completedTitle": "Import completed",
+      "failedTitle": "Import failed",
+      "cancelledTitle": "Import canceled",
+      "cancelledSummary": "Records already processed were kept.",
+      "tryAgain": "Try again",
+      "dismiss": "Close",
+      "cancel": "Cancel",
+      "openDetails": "Show import details"
+    }
   }
 }

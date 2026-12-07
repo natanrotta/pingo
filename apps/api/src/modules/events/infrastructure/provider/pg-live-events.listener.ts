@@ -1,5 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import {
+  CONTACT_IMPORT_STATUSES,
+  type ContactImportProgressDTO,
   HISTORY_SYNC_STATUSES,
   type HistorySyncProgressDTO,
   LIVE_EVENT_TYPES,
@@ -54,11 +56,51 @@ function parseHistorySync(value: unknown): HistorySyncProgressDTO | null {
   };
 }
 
+/** The numbers of an import of contacts (`i`), from
+ *  `PrismaContactImportsRepository`. */
+function parseContactImport(value: unknown): ContactImportProgressDTO | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { id, status, totalRows, processedRows, counters } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    !isId(id) ||
+    !(CONTACT_IMPORT_STATUSES as readonly unknown[]).includes(status) ||
+    !isCount(totalRows) ||
+    !isCount(processedRows) ||
+    typeof counters !== "object" ||
+    counters === null
+  ) {
+    return null;
+  }
+  const { created, updated, skipped, failed } = counters as Record<
+    string,
+    unknown
+  >;
+  if (
+    !isCount(created) ||
+    !isCount(updated) ||
+    !isCount(skipped) ||
+    !isCount(failed)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    status: status as ContactImportProgressDTO["status"],
+    totalRows,
+    processedRows,
+    counters: { created, updated, skipped, failed },
+  };
+}
+
 /** `r` of `message.created` (migration `20261212100000_device_profile_and_live_direction`). */
 const DIRECTIONS = { in: "inbound", out: "outbound" } as const;
 
 /** The notice of a trigger (`{a, t, d, c?, m?, r?, s?}`, or `{a, t, e}` for
- *  `email_campaign.updated` and `{a, t, p}` for `deal.updated`, which belong
+ *  `email_campaign.updated`, `{a, t, p}` for `deal.updated` and `{a, t, i}`
+ *  for `contact_import.progress`, which belong
  *  to the account and carry the campaign `e` or the origin `p` instead of a
  *  device), or null when it is not one. `s` only
  *  comes with `history_sync.progress`, which needs it; `r` with
@@ -73,8 +115,22 @@ export function parseLiveNotice(
     return null;
   }
   if (typeof notice !== "object" || notice === null) return null;
-  const { a, t, d, c, m, r, s, e, p } = notice as Record<string, unknown>;
+  const { a, t, d, c, m, r, s, e, p, i } = notice as Record<string, unknown>;
   if (!isId(a) || !isLiveEventType(t)) return null;
+  if (t === "contact_import.progress") {
+    const contactImport = parseContactImport(i);
+    if (!contactImport) return null;
+    return {
+      accountId: a,
+      event: {
+        type: t,
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        contactImport,
+      },
+    };
+  }
   if (t === "deal.updated") {
     if (!isId(p)) return null;
     return {

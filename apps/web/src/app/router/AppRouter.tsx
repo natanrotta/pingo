@@ -16,6 +16,8 @@ import {
   useInboxSummary,
 } from "@/modules/conversations";
 import { HistorySyncWidget, type Device } from "@/modules/devices";
+import { ContactImportWidget } from "@/modules/contacts";
+import { CornerStack } from "@/shared/components/layout/CornerStack";
 
 // Lazy-loaded pages — each becomes a separate chunk
 const RegisterPage = lazyWithRetry(() =>
@@ -155,8 +157,12 @@ function ShellWithInbox({ children }: PropsWithChildren) {
   return (
     <AppShell hasUnread={hasUnread}>
       {children}
-      {/* The imports of WhatsApp Web history, over every page. */}
-      <HistorySyncWidget />
+      {/* The background work over every page: the imports of WhatsApp Web
+          history and of contacts. */}
+      <CornerStack>
+        <ContactImportWidget />
+        <HistorySyncWidget />
+      </CornerStack>
     </AppShell>
   );
 }

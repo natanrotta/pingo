@@ -2,6 +2,7 @@ import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { logger } from "@core/http/logger";
 import { PgBossJobQueue } from "@core/provider/queue";
+import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
 import type { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
@@ -31,6 +32,7 @@ export function startBackgroundJobs(): () => Promise<void> {
     stopListening.push(await startMediaJobs(queue, logger));
     await startDeviceProfileJobs(queue, logger);
     await startReplyJobs(queue);
+    await startContactImportJobs(queue, logger);
   })();
   // Unhandled on purpose: the graceful shutdown takes it as fatal.
   void started.then(() => undefined);

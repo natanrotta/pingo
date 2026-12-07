@@ -18,7 +18,13 @@ export const TAG_COLORS = [
 
 export type TagColor = (typeof TAG_COLORS)[number];
 
-export const CONTACT_SOURCES = ["CHANNEL", "MANUAL", "MCP", "API"] as const;
+export const CONTACT_SOURCES = [
+  "CHANNEL",
+  "MANUAL",
+  "MCP",
+  "API",
+  "IMPORT",
+] as const;
 
 export type ContactSource = (typeof CONTACT_SOURCES)[number];
 
@@ -218,4 +224,101 @@ export interface ImportContactsResultDTO {
   /** New labels past `MAX_NEW_TAGS_PER_IMPORT`, not created nor applied (the
    *  first 100). Labels past 50 on one line are not read at all. */
   ignoredTags: string[];
+}
+
+// ------------------------------------------------------------------
+// Contact imports — a CSV file, read in the background (`/contacts/imports`).
+// ------------------------------------------------------------------
+
+export const CONTACT_IMPORT_STATUSES = [
+  /** Uploaded, waiting for its mapping and the start. */
+  "PENDING",
+  "PROCESSING",
+  "COMPLETED",
+  "FAILED",
+  "CANCELED",
+] as const;
+
+export type ContactImportStatus = (typeof CONTACT_IMPORT_STATUSES)[number];
+
+/** The fields a column of the file can fill. */
+export const CONTACT_IMPORT_FIELDS = ["name", "email", "phone", "tags"] as const;
+
+export type ContactImportField = (typeof CONTACT_IMPORT_FIELDS)[number];
+
+/** A contact is found by these: at least one of them must be mapped. */
+export const CONTACT_IMPORT_IDENTIFIER_FIELDS = [
+  "email",
+  "phone",
+] as const satisfies readonly ContactImportField[];
+
+/** The most lines (after the header) one file takes. */
+export const CONTACT_IMPORT_MAX_ROWS = 10_000;
+
+/** The largest file one import takes. */
+export const CONTACT_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** How the lines went. Their sum is `processedRows`. */
+export interface ContactImportCountersDTO {
+  /** New contacts. */
+  created: number;
+  /** Lines that matched a contact already saved (or repeated another line of
+   *  the file): it was completed with what it lacked. */
+  updated: number;
+  /** Lines with no e-mail nor phone. */
+  skipped: number;
+  /** Lines with an invalid e-mail or phone, or whose e-mail or phone belongs
+   *  to another contact. */
+  failed: number;
+}
+
+/** A column of the file → the field it fills. A column left out is not
+ *  imported. */
+export type ContactImportMappingDTO = Record<string, ContactImportField>;
+
+export interface ContactImportDTO {
+  id: string;
+  status: ContactImportStatus;
+  fileName: string;
+  /** Lines after the header. */
+  totalRows: number;
+  processedRows: number;
+  counters: ContactImportCountersDTO;
+  mapping: ContactImportMappingDTO;
+  /** Why it failed (an `ErrorCode`), only when FAILED. */
+  errorCode: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+/** `POST /contacts/imports` (multipart, `file`) 201: the import waits, with
+ *  what the screen needs to map its columns. */
+export interface ContactImportPreviewDTO {
+  import: ContactImportDTO;
+  headers: string[];
+  /** The first lines, cell by cell in the order of `headers`. */
+  previewRows: string[][];
+  /** A guess of each column, by its name. */
+  detectedMapping: ContactImportMappingDTO;
+}
+
+/** `POST /contacts/imports/:id/start` body. */
+export interface StartContactImportRequestDTO {
+  mapping: ContactImportMappingDTO;
+}
+
+/** `GET /contacts/imports?cursor&limit` 200: the most recent first. */
+export interface ContactImportPageDTO {
+  imports: ContactImportDTO[];
+  nextCursor: string | null;
+}
+
+/** What `contact_import.progress` of the live stream carries. */
+export interface ContactImportProgressDTO {
+  id: string;
+  status: ContactImportStatus;
+  totalRows: number;
+  processedRows: number;
+  counters: ContactImportCountersDTO;
 }
