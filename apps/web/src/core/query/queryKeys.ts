@@ -77,6 +77,14 @@ export const queryKeys = {
      *  this read of the campaigns: their id, name and status only). */
     campaignOptions: () => [...queryKeys.contacts.all, "campaign-options"] as const,
   },
+  contactImports: {
+    all: ["contact-imports"] as const,
+    /** The import the widget follows: the one running, or the one that just
+     *  ended while it watched. */
+    current: () => [...queryKeys.contactImports.all, "current"] as const,
+    /** The history, a page at a time. */
+    history: () => [...queryKeys.contactImports.all, "history"] as const,
+  },
   tags: {
     all: ["tags"] as const,
     /** Every tag of the account, with its count of contacts. */

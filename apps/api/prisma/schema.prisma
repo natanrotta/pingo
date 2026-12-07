@@ -173,6 +173,7 @@ model account {
   email_campaigns      email_campaign[]
   email_suppressions   email_suppression[]
   email_webhook_events email_webhook_event[]
+  contact_imports      contact_import[]
   pipeline_groups      pipeline_group[]
   pipelines            pipeline[]
   pipeline_stages      pipeline_stage[]
@@ -908,6 +909,7 @@ enum contact_source {
   MANUAL
   MCP
   API
+  IMPORT
 }
 
 enum contact_merge_kind {
@@ -1005,6 +1007,52 @@ model contact {
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
   @@map("contact")
+}
+
+/// A CSV file of contacts, read in the background a batch of lines at a time
+/// (the `contact-import` job). Hand-written in its migration: one PROCESSING
+/// per account (`contact_import_one_processing_uq`), counters never negative
+/// nor past the lines read, nor these past the file's
+/// (`contact_import_counts_chk`), and the file at most 5 MB
+/// (`contact_import_file_size_chk`).
+model contact_import {
+  id             String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id     String
+  status         contact_import_status @default(PENDING)
+  file_name      String
+  /// The file as uploaded; cleared when the import ends.
+  file           Bytes?
+  /// A column of the file → the field it fills (`ContactImportMappingDTO`).
+  mapping        Json                  @default("{}")
+  total_rows     Int                   @default(0)
+  /// Lines read so far: where the next batch starts.
+  processed_rows Int                   @default(0)
+  created_count  Int                   @default(0)
+  updated_count  Int                   @default(0)
+  skipped_count  Int                   @default(0)
+  failed_count   Int                   @default(0)
+  /// Why it failed (an `ErrorCode`).
+  error_code     String?
+  started_at     DateTime?
+  completed_at   DateTime?
+  /// Removed from the history (or a PENDING one left behind).
+  deleted_at     DateTime?
+  created_at     DateTime              @default(now())
+  updated_at     DateTime              @default(now()) @updatedAt
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
+  @@index([status])
+  @@map("contact_import")
+}
+
+enum contact_import_status {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELED
 }
 
 /// How a channel reaches a contact. A deleted contact keeps its identities

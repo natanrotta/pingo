@@ -12,6 +12,7 @@ import type {
   HistorySyncDTO,
   OfficialDeviceDTO,
   WhatsAppDeviceDTO,
+  ContactImportDTO,
 } from "@pingo/shared-types";
 
 /** What the API answers, for the specs. */
@@ -287,5 +288,22 @@ export const makeEmailMetrics = (
   skipped: 0,
   rates: { delivered: null, opened: null, clicked: null, clickedOfOpened: null },
   lastActivityAt: null,
+  ...overrides,
+});
+
+export const makeContactImport = (
+  overrides: Partial<ContactImportDTO> = {},
+): ContactImportDTO => ({
+  id: "imp1",
+  status: "PROCESSING",
+  fileName: "contatos.csv",
+  totalRows: 10,
+  processedRows: 4,
+  counters: { created: 2, updated: 1, skipped: 1, failed: 0 },
+  mapping: { Nome: "name", Email: "email" },
+  errorCode: null,
+  startedAt: DATE,
+  completedAt: null,
+  createdAt: DATE,
   ...overrides,
 });

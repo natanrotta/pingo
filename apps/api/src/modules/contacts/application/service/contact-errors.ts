@@ -45,3 +45,48 @@ export const contactNeedsEmailOrPhone = (): ValidationError =>
     undefined,
     ErrorCodes.CONTACT_NEEDS_EMAIL_OR_PHONE,
   );
+
+export const contactImportNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Import not found",
+    undefined,
+    ErrorCodes.CONTACT_IMPORT_NOT_FOUND,
+  );
+
+export const contactImportRunning = (): ConflictError =>
+  new ConflictError(
+    "Another import of contacts is running",
+    undefined,
+    ErrorCodes.CONTACT_IMPORT_RUNNING,
+  );
+
+export const contactImportNotPending = (): ConflictError =>
+  new ConflictError(
+    "The import is not waiting to start",
+    undefined,
+    ErrorCodes.CONTACT_IMPORT_NOT_PENDING,
+  );
+
+export const contactImportEmpty = (): ValidationError =>
+  new ValidationError(
+    "The file has no lines to import",
+    undefined,
+    ErrorCodes.CONTACT_IMPORT_EMPTY,
+  );
+
+export const contactImportTooManyRows = (
+  rows: number,
+  limit: number,
+): ValidationError =>
+  new ValidationError(
+    `The file has more than ${limit} lines`,
+    { rows, limit },
+    ErrorCodes.CONTACT_IMPORT_TOO_MANY_ROWS,
+  );
+
+export const contactImportInvalidMapping = (reason: string): ValidationError =>
+  new ValidationError(
+    reason,
+    undefined,
+    ErrorCodes.CONTACT_IMPORT_INVALID_MAPPING,
+  );

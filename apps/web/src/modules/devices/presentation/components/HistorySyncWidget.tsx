@@ -7,7 +7,6 @@ import {
   IconButton,
   Stack,
   Text,
-  useMediaQuery,
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,7 +18,6 @@ import {
 } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { ProgressBar } from "@/shared/components/ui/ProgressBar";
-import { WIDE_SHELL_QUERY } from "@/shared/constants/layout";
 import { useConfirm } from "@/shared/hooks/useConfirm";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { HistorySync } from "@/modules/devices/domain/entities/Device";
@@ -39,7 +37,8 @@ const ratioOf = (sync: HistorySync) =>
 const percentOf = (sync: HistorySync) => Math.round(ratioOf(sync) * 100);
 
 /**
- * The imports of WhatsApp Web history, at the corner of every screen: each
+ * The imports of WhatsApp Web history, in the corner of every screen
+ * (`CornerStack`): each
  * with its progress and Cancelar while it moves, its end once it is over. It
  * shrinks to a pill (kept across a reload); a finished one leaves by itself,
  * a failed one stays until it is closed.
@@ -51,7 +50,6 @@ export function HistorySyncWidget() {
   const [isMinimized, setMinimized] = useHistorySyncMinimized();
   const cancelSync = useCancelHistorySync();
   const cancelConfirm = useConfirm();
-  const [isWide] = useMediaQuery([WIDE_SHELL_QUERY], { ssr: false });
 
   // A finished or canceled import leaves after a moment; one timer each.
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -95,11 +93,6 @@ export function HistorySyncWidget() {
     <Box
       as="section"
       aria-label={t("historySync.region")}
-      position="fixed"
-      zIndex="sticky"
-      right={isWide ? 6 : 3}
-      // Over the bottom navigation of a narrow screen.
-      bottom={isWide ? 6 : "calc(env(safe-area-inset-bottom) + 76px)"}
       data-cy="history-sync-widget"
     >
       {isMinimized ? (

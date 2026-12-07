@@ -81,6 +81,30 @@ describe("parseLiveNotice", () => {
     });
   });
 
+  it("reads the progress of an import of contacts, which has no device", () => {
+    const progress = {
+      id: "imp",
+      status: "PROCESSING",
+      totalRows: 10,
+      processedRows: 4,
+      counters: { created: 2, updated: 1, skipped: 1, failed: 0 },
+    };
+    expect(
+      parseLiveNotice(
+        JSON.stringify({ a: "acc", t: "contact_import.progress", i: progress }),
+      ),
+    ).toEqual({
+      accountId: "acc",
+      event: {
+        type: "contact_import.progress",
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        contactImport: progress,
+      },
+    });
+  });
+
   it("leaves out the ids the notice does not have", () => {
     expect(
       parseLiveNotice('{"a":"acc","t":"device.updated","d":"dev"}')?.event,
@@ -139,6 +163,10 @@ describe("parseLiveNotice", () => {
       '{"a":"acc","t":"email_campaign.updated"}',
     ],
     ["a deal event without its origin", '{"a":"acc","t":"deal.updated"}'],
+    [
+      "an import event without its numbers",
+      '{"a":"acc","t":"contact_import.progress","i":{"id":"imp","status":"PROCESSING","totalRows":1,"processedRows":0}}',
+    ],
   ])("refuses %s", (_case, payload) => {
     expect(parseLiveNotice(payload)).toBeNull();
   });

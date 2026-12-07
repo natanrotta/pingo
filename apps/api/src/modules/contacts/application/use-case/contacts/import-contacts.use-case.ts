@@ -33,7 +33,7 @@ import { ErrorCodes } from "@shared/error/error-codes";
 export interface ImportContactsInput {
   accountId: string;
   rows: ImportContactRowDTO[];
-  source: "MCP" | "API";
+  source: "MCP" | "API" | "IMPORT";
 }
 
 /** A tag an import names and the account does not have yet. */
