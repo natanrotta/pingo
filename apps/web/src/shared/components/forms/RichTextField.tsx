@@ -1,15 +1,14 @@
-import {
-  type ClipboardEvent,
-  type ComponentType,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentType, useEffect, useId, useRef } from "react";
 import { Box, chakra, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
+import Placeholder from "@tiptap/extension-placeholder";
+import {
+  type Editor,
+  EditorContent,
+  useEditor,
+  useEditorState,
+} from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import {
   FiBold,
   FiItalic,
@@ -20,25 +19,44 @@ import {
 } from "@/shared/components/icons";
 import { richTextValue, sanitizeRichText } from "@/shared/utils/richText";
 
-type Command =
-  | "bold"
-  | "italic"
-  | "underline"
-  | "strikeThrough"
-  | "insertUnorderedList"
-  | "insertOrderedList";
+type Mark =
+  "bold" | "italic" | "underline" | "strike" | "bulletList" | "orderedList";
 
 const TOOLS: ReadonlyArray<{
-  command: Command;
+  mark: Mark;
   icon: ComponentType;
-  key: string;
+  run: (editor: Editor) => void;
 }> = [
-  { command: "bold", icon: FiBold, key: "bold" },
-  { command: "italic", icon: FiItalic, key: "italic" },
-  { command: "underline", icon: FiUnderline, key: "underline" },
-  { command: "strikeThrough", icon: FiStrikethrough, key: "strike" },
-  { command: "insertUnorderedList", icon: FiList, key: "bulletList" },
-  { command: "insertOrderedList", icon: FiListOrdered, key: "orderedList" },
+  {
+    mark: "bold",
+    icon: FiBold,
+    run: (editor) => editor.chain().focus().toggleBold().run(),
+  },
+  {
+    mark: "italic",
+    icon: FiItalic,
+    run: (editor) => editor.chain().focus().toggleItalic().run(),
+  },
+  {
+    mark: "underline",
+    icon: FiUnderline,
+    run: (editor) => editor.chain().focus().toggleUnderline().run(),
+  },
+  {
+    mark: "strike",
+    icon: FiStrikethrough,
+    run: (editor) => editor.chain().focus().toggleStrike().run(),
+  },
+  {
+    mark: "bulletList",
+    icon: FiList,
+    run: (editor) => editor.chain().focus().toggleBulletList().run(),
+  },
+  {
+    mark: "orderedList",
+    icon: FiListOrdered,
+    run: (editor) => editor.chain().focus().toggleOrderedList().run(),
+  },
 ];
 
 interface RichTextFieldProps {
@@ -56,9 +74,10 @@ interface RichTextFieldProps {
 }
 
 /**
- * Text with a few marks (bold, italic, underline, strike, lists): a toolbar
- * over the text, the usual shortcuts (⌘B, ⌘I, ⌘U) and a paste that keeps the
- * words only. What it holds is always cut to those marks (`sanitizeRichText`).
+ * Text with a few marks (bold, italic, underline, strike, lists, links typed
+ * or pasted), on Tiptap: a toolbar over the text and the usual shortcuts
+ * (⌘B, ⌘I, ⌘U). Its schema holds only those marks, so what it reads, what
+ * a paste brings and what it sends are always that small subset.
  */
 export function RichTextField({
   label,
@@ -72,76 +91,71 @@ export function RichTextField({
 }: RichTextFieldProps) {
   const { t } = useTranslation("common");
   const labelId = useId();
-  const node = useRef<HTMLDivElement | null>(null);
   /** The HTML the editor last sent: an echo of it is not written back. */
-  const sent = useRef<string | null | undefined>(undefined);
-  const [active, setActive] = useState<ReadonlySet<Command>>(new Set());
-  const [isEmpty, setEmpty] = useState(!value);
+  const sent = useRef<string | null>(value);
+  const changed = useRef(onChange);
+  const left = useRef(onBlur);
+  useEffect(() => {
+    changed.current = onChange;
+    left.current = onBlur;
+  }, [onChange, onBlur]);
   const isTooLong = maxLength !== undefined && (value?.length ?? 0) > maxLength;
 
-  // A value from outside (another deal, a save that came back) is drawn;
-  // the one being typed is left alone, so the caret stays where it is.
-  useLayoutEffect(() => {
-    const element = node.current;
-    if (!element || value === sent.current) return;
-    sent.current = value;
-    element.innerHTML = value ? sanitizeRichText(value) : "";
-    setEmpty(!value);
-  }, [value]);
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: false,
+        blockquote: false,
+        code: false,
+        codeBlock: false,
+        horizontalRule: false,
+        link: {
+          openOnClick: false,
+          autolink: true,
+          protocols: ["http", "https", "mailto"],
+          HTMLAttributes: {
+            target: "_blank",
+            rel: "noopener noreferrer nofollow",
+          },
+        },
+      }),
+      Placeholder.configure({ placeholder: placeholder ?? "" }),
+    ],
+    content: value ? sanitizeRichText(value) : "",
+    editorProps: {
+      attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-labelledby": labelId,
+      },
+    },
+    onUpdate: ({ editor: current }) => {
+      const next = richTextValue(current.getHTML());
+      sent.current = next;
+      changed.current(next);
+    },
+    onBlur: () => left.current?.(),
+  });
 
-  const readMarks = useCallback(() => {
-    const element = node.current;
-    const selection = document.getSelection();
-    if (
-      !element ||
-      !selection?.anchorNode ||
-      !element.contains(selection.anchorNode)
-    )
-      return;
-    setActive(
-      new Set(
-        TOOLS.filter(({ command }) => {
-          try {
-            return document.queryCommandState(command);
-          } catch {
-            return false;
-          }
-        }).map(({ command }) => command),
-      ),
-    );
-  }, []);
-
+  // A value from outside (another deal, a save that came back) is drawn; the
+  // one being typed is left alone, so the caret stays where it is.
   useEffect(() => {
-    document.addEventListener("selectionchange", readMarks);
-    return () => document.removeEventListener("selectionchange", readMarks);
-  }, [readMarks]);
+    if (!editor || value === sent.current) return;
+    sent.current = value;
+    editor.commands.setContent(value ? sanitizeRichText(value) : "", {
+      emitUpdate: false,
+    });
+  }, [editor, value]);
 
-  const emit = () => {
-    const element = node.current;
-    if (!element) return;
-    const next = richTextValue(element.innerHTML);
-    setEmpty(next === null);
-    sent.current = next;
-    onChange(next);
-  };
-
-  const run = (command: Command) => {
-    node.current?.focus();
-    // `execCommand` is old but every browser still keeps it for editable
-    // text; it is what puts the mark where the caret is.
-    document.execCommand(command);
-    emit();
-    readMarks();
-  };
-
-  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    document.execCommand(
-      "insertText",
-      false,
-      event.clipboardData.getData("text/plain"),
-    );
-  };
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      new Set<Mark>(
+        TOOLS.map(({ mark }) => mark).filter((mark) => current?.isActive(mark)),
+      ),
+    equalityFn: (a, b) =>
+      a.size === b?.size && [...a].every((mark) => b.has(mark)),
+  });
 
   return (
     <Stack gap="1.5" minW={0}>
@@ -177,15 +191,15 @@ export function RichTextField({
           borderColor="border.subtle"
           bg="bg.subtle"
         >
-          {TOOLS.map(({ command, icon: Glyph, key }) => {
-            const isOn = active.has(command);
+          {TOOLS.map(({ mark, icon: Glyph, run }) => {
+            const isOn = active?.has(mark) ?? false;
             return (
               <chakra.button
-                key={command}
+                key={mark}
                 type="button"
-                aria-label={t(`richText.${key}`)}
+                aria-label={t(`richText.${mark}`)}
                 aria-pressed={isOn}
-                title={t(`richText.${key}`)}
+                title={t(`richText.${mark}`)}
                 display="inline-flex"
                 alignItems="center"
                 justifyContent="center"
@@ -198,52 +212,51 @@ export function RichTextField({
                   outline: "2px solid",
                   outlineColor: "border.focus",
                 }}
-                // Keeps the text's selection: the mark goes on it.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => run(command)}
+                disabled={!editor}
+                onClick={() => {
+                  if (editor) run(editor);
+                }}
               >
                 <Glyph aria-hidden />
               </chakra.button>
             );
           })}
         </Flex>
-        <Box position="relative">
-          {isEmpty && placeholder ? (
-            <Text
-              aria-hidden
-              position="absolute"
-              top="2.5"
-              insetInline="3.5"
-              fontSize="sm"
-              color="text.muted"
-              pointerEvents="none"
-              truncate
-            >
-              {placeholder}
-            </Text>
-          ) : null}
-          <Box
-            ref={node}
-            role="textbox"
-            aria-multiline="true"
-            aria-labelledby={labelId}
-            aria-invalid={isTooLong || undefined}
-            contentEditable
-            suppressContentEditableWarning
-            minH={minH}
-            maxH="72"
-            overflowY="auto"
-            px="3.5"
-            py="2.5"
-            fontSize="sm"
-            lineHeight="1.6"
-            color="text.primary"
-            outline="none"
-            onInput={emit}
-            onPaste={onPaste}
-            onBlur={onBlur}
-            css={RICH_TEXT_CSS}
-          />
+        <Box
+          css={{
+            "& .tiptap": {
+              minHeight: minH,
+              maxHeight: "72",
+              overflowY: "auto",
+              paddingInline: "3.5",
+              paddingBlock: "2.5",
+              fontSize: "sm",
+              lineHeight: 1.6,
+              color: "text.primary",
+              outline: "none",
+            },
+            "& .tiptap p": { margin: 0 },
+            "& .tiptap p + p": { marginTop: "0.5em" },
+            "& .tiptap ul, & .tiptap ol": {
+              paddingInlineStart: "1.4em",
+              margin: "0.25em 0",
+            },
+            "& .tiptap ul": { listStyleType: "disc" },
+            "& .tiptap ol": { listStyleType: "decimal" },
+            "& .tiptap a": {
+              textDecoration: "underline",
+              textUnderlineOffset: "2px",
+            },
+            "& .tiptap p.is-editor-empty:first-of-type::before": {
+              content: "attr(data-placeholder)",
+              color: "text.muted",
+              float: "left",
+              height: 0,
+              pointerEvents: "none",
+            },
+          }}
+        >
+          <EditorContent editor={editor} />
         </Box>
       </Box>
       {isTooLong ? (
@@ -254,13 +267,3 @@ export function RichTextField({
     </Stack>
   );
 }
-
-/** How the marks read, here and wherever the text is shown. */
-const RICH_TEXT_CSS = {
-  "& p": { margin: 0 },
-  "& p + p": { marginTop: "0.5em" },
-  "& ul, & ol": { paddingInlineStart: "1.4em", margin: "0.25em 0" },
-  "& ul": { listStyleType: "disc" },
-  "& ol": { listStyleType: "decimal" },
-  "& a": { color: "text.primary", textDecoration: "underline" },
-} as const;

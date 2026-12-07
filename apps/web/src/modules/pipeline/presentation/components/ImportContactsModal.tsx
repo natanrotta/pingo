@@ -14,9 +14,7 @@ import {
   useContactsList,
 } from "@/modules/contacts";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
-import {
-  useImportDeals,
-} from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useImportDeals } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import { FiCheck, FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";
@@ -42,7 +40,12 @@ interface ImportContactsModalProps {
  * stage picked: the ones checked, or every contact the search and tags match
  * (up to `MAX_CONTACTS_PER_BATCH`, the oldest first, picked on the server).
  */
-export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportContactsModalProps) {
+export function ImportContactsModal({
+  isOpen,
+  onClose,
+  detail,
+  tags,
+}: ImportContactsModalProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess, showInfo, showError } = useNotify();
   const openStages = useMemo(
@@ -77,7 +80,9 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
   const total = contacts.data?.pages[0]?.total ?? 0;
   const importDeals = useImportDeals(detail.pipeline.id);
 
-  const count = everyone ? Math.min(total, MAX_CONTACTS_PER_BATCH) : picked.size;
+  const count = everyone
+    ? Math.min(total, MAX_CONTACTS_PER_BATCH)
+    : picked.size;
   const isFull = !everyone && picked.size >= MAX_CONTACTS_PER_BATCH;
   // "Everyone" is the search as the list shows it: never one still typed.
   const isSettling = everyone && search.trim() !== debounced;
@@ -90,7 +95,9 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
   };
   const toggleTag = (tagId: string) =>
     setTagIds((current) =>
-      current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
+      current.includes(tagId)
+        ? current.filter((id) => id !== tagId)
+        : [...current, tagId],
     );
 
   const submit = () => {
@@ -145,13 +152,27 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
         </Text>
       }
     >
-      <Stack gap="4" px="6" pt="4" pb="4" borderBottomWidth="1px" borderColor="border.subtle">
+      <Stack
+        gap="4"
+        px="6"
+        pt="4"
+        pb="4"
+        borderBottomWidth="1px"
+        borderColor="border.subtle"
+      >
         <Stack gap="1.5" minW={0}>
           <Text fontSize="sm" fontWeight="medium" color="text.secondary">
             {t("deals.import.stage")}
           </Text>
           {/* The stages as the status of a new deal: one track, many by scroll. */}
-          <Box overflowX="auto" minW={0} css={{ scrollbarWidth: "none" }}>
+          <Box
+            overflowX="auto"
+            minW={0}
+            // Room for the focus ring: the scroll would clip it.
+            p="1"
+            m="-1"
+            css={{ scrollbarWidth: "none" }}
+          >
             <SegmentedControl<string>
               value={stageId}
               onChange={setStageId}
@@ -250,13 +271,21 @@ export function ImportContactsModal({ isOpen, onClose, detail, tags }: ImportCon
                   transition="background-color 0.15s"
                   _hover={{ bg: "bg.subtle" }}
                   _disabled={{ cursor: "default" }}
-                  _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "-2px" }}
+                  _focusVisible={{
+                    outline: "2px solid",
+                    outlineColor: "border.focus",
+                    outlineOffset: "-2px",
+                  }}
                   onClick={() => toggle(row.id)}
                 >
                   <ContactLine contact={row} />
                   <Flex gap="1" flexShrink={0} align="center">
                     {row.tags.slice(0, ROW_TAGS).map((tag) => (
-                      <TagChip key={tag.id} label={tag.label} color={tag.color} />
+                      <TagChip
+                        key={tag.id}
+                        label={tag.label}
+                        color={tag.color}
+                      />
                     ))}
                     {row.tags.length > ROW_TAGS ? (
                       <Text fontSize="xs" color="text.muted">

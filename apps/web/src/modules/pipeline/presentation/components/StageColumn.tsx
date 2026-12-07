@@ -88,8 +88,17 @@ export const StageColumn = memo(function StageColumn({
       const id = card.dataset.dealId ?? "";
       const top = card.offsetTop;
       const before = tops.current.get(id);
-      if (isDragging && id !== draggingId && before !== undefined && before !== top) {
-        gsap.fromTo(card, { y: before - top }, { y: 0, duration: 0.22, ease: "power2.out", overwrite: "auto" });
+      if (
+        isDragging &&
+        id !== draggingId &&
+        before !== undefined &&
+        before !== top
+      ) {
+        gsap.fromTo(
+          card,
+          { y: before - top },
+          { y: 0, duration: 0.22, ease: "power2.out", overwrite: "auto" },
+        );
       }
       tops.current.set(id, top);
     });
@@ -124,7 +133,13 @@ export const StageColumn = memo(function StageColumn({
     >
       <Flex align="center" gap="2" ps="2" pe="1" minH="10">
         <TagDot color={stage.color} />
-        <Text minW={0} fontSize="sm" fontWeight="semibold" color="text.primary" truncate>
+        <Text
+          minW={0}
+          fontSize="sm"
+          fontWeight="semibold"
+          color="text.primary"
+          truncate
+        >
           {stage.name}
         </Text>
         <Flex
@@ -144,7 +159,9 @@ export const StageColumn = memo(function StageColumn({
           data-cy="pipeline-stage-count"
         >
           <span aria-hidden>{count ?? 0}</span>
-          <VisuallyHidden>{t("deals.total", { count: count ?? 0 })}</VisuallyHidden>
+          <VisuallyHidden>
+            {t("deals.total", { count: count ?? 0 })}
+          </VisuallyHidden>
         </Flex>
         {fixed && FixedIcon ? (
           <Flex
@@ -193,10 +210,7 @@ export const StageColumn = memo(function StageColumn({
         pb="1"
         data-stage-list={stage.id}
       >
-        <SortableContext
-          items={items}
-          strategy={keepInPlace}
-        >
+        <SortableContext items={items} strategy={keepInPlace}>
           {column.isPending ? (
             <>
               <Skeleton h="20" borderRadius="10px" />
@@ -207,7 +221,11 @@ export const StageColumn = memo(function StageColumn({
               <Text fontSize="xs" color="text.muted" textAlign="center">
                 {t("deals.columnError")}
               </Text>
-              <Button size="xs" variant="outline" onClick={() => void column.refetch()}>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void column.refetch()}
+              >
                 {t("error.retry")}
               </Button>
             </Stack>
@@ -231,7 +249,9 @@ export const StageColumn = memo(function StageColumn({
             <>
               {deals.map((deal) => (
                 <Fragment key={deal.id}>
-                  {shadowBefore === deal.id ? <DropShadow height={dragHeight} /> : null}
+                  {shadowBefore === deal.id ? (
+                    <DropShadow height={dragHeight} />
+                  ) : null}
                   <SortableDealCard deal={deal} now={now} {...actions} />
                 </Fragment>
               ))}
@@ -253,6 +273,12 @@ export const StageColumn = memo(function StageColumn({
             fontWeight="normal"
             flexShrink={0}
             _hover={{ bg: "bg.emphasized", color: "text.primary" }}
+            // The list scrolls and clips: the ring is drawn inside the button.
+            _focusVisible={{
+              outline: "2px solid",
+              outlineColor: "border.focus",
+              outlineOffset: "-2px",
+            }}
             onClick={() => onAdd(stage)}
             data-cy="pipeline-stage-add-bottom"
           >

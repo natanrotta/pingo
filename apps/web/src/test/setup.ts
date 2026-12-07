@@ -112,3 +112,30 @@ if (typeof window !== "undefined") {
     globalRef.PointerEvent = StubPointerEvent;
   }
 }
+
+// ProseMirror (the rich text editor) measures the caret: jsdom has no layout,
+// so these answer an empty box.
+const emptyRect = () => ({
+  x: 0,
+  y: 0,
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  width: 0,
+  height: 0,
+  toJSON: () => ({}),
+});
+if (!Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+}
+if (!Range.prototype.getBoundingClientRect) {
+  Range.prototype.getBoundingClientRect = () => emptyRect() as DOMRect;
+}
+const textNode = Text.prototype as unknown as {
+  getClientRects?: () => DOMRectList;
+};
+textNode.getClientRects ??= () => [] as unknown as DOMRectList;
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}

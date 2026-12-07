@@ -124,7 +124,7 @@ export const SortableDealCard = memo(function SortableDealCard({
       borderRadius="xl"
       touchAction="manipulation"
       cursor={isDragging ? "grabbing" : "grab"}
-      _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "2px" }}
+      _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "-2px" }}
       {...attributes}
       {...listeners}
       onKeyDown={onKeyDown}
