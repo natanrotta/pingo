@@ -21,7 +21,7 @@ const deal = (overrides: Partial<DealCard> = {}): DealCard => ({
   closedAt: null,
   valueCents: null,
   description: null,
-  contact: { id: "c1", name: "Ana", email: null, phone: null },
+  contact: { id: "c1", name: "Ana", email: null, phone: null, avatarRef: "avatar-01" },
   contactTags: [],
   dealTags: [],
   createdAt: "2026-12-01T12:00:00.000Z",
@@ -71,10 +71,10 @@ describe("deal card", () => {
 
   it("puts the e-mail under the name, or else the phone", () => {
     expect(
-      contactLineOf(deal({ contact: { id: "c1", name: "Ana", email: "ana@x.com", phone: "+5548991023381" } })),
+      contactLineOf(deal({ contact: { id: "c1", name: "Ana", email: "ana@x.com", phone: "+5548991023381", avatarRef: "avatar-01" } })),
     ).toBe("ana@x.com");
     expect(
-      contactLineOf(deal({ contact: { id: "c1", name: "Ana", email: null, phone: "+5548991023381" } })),
+      contactLineOf(deal({ contact: { id: "c1", name: "Ana", email: null, phone: "+5548991023381", avatarRef: "avatar-01" } })),
     ).toMatch(/99102/);
     expect(contactLineOf(deal())).toBeNull();
   });

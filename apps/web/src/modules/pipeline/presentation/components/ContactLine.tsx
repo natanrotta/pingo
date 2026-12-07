@@ -18,7 +18,7 @@ export const ContactLine = memo(function ContactLine({ contact, note, size = "md
   const detail = note ?? contactDetailOf(contact);
   return (
     <>
-      <ContactAvatar name={contact.name} size={size} />
+      <ContactAvatar name={contact.name} avatarRef={contact.avatarRef} size={size} />
       <Box flex="1" minW={0}>
         <Text fontSize="sm" fontWeight="semibold" color="text.primary" lineHeight="1.35" truncate>
           {contact.name}

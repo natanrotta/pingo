@@ -52,7 +52,13 @@ const ana: DealCard = {
   closedAt: null,
   valueCents: null,
   description: null,
-  contact: { id: "c1", name: "Ana Souza", email: "ana@exemplo.com", phone: null },
+  contact: {
+    id: "c1",
+    name: "Ana Souza",
+    email: "ana@exemplo.com",
+    phone: null,
+    avatarRef: "avatar-07",
+  },
   contactTags: [{ id: VIP.id, label: VIP.label, color: VIP.color }],
   dealTags: [{ id: QUENTE.id, label: QUENTE.label, color: QUENTE.color }],
   createdAt: new Date().toISOString(),
@@ -110,6 +116,10 @@ describe("DealsBoard", () => {
     expect(within(deal).getByText("VIP")).toBeInTheDocument();
     expect(within(deal).getByText("Quente")).toBeInTheDocument();
     expect(within(deal).getByText("8d")).toBeInTheDocument();
+    // The contact's illustration, not its initials.
+    expect(
+      deal.querySelector('[data-cy="contact-avatar-illustration"] img'),
+    ).toHaveAttribute("src", expect.stringContaining("avatar-07"));
     // Base is the fixed entry and Concluído the fixed exit; every column
     // says how many deals it holds, zero included.
     expect(screen.getByTitle("Etapa de entrada, fixa")).toHaveTextContent("Entrada");

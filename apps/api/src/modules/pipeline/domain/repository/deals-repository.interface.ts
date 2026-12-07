@@ -1,4 +1,9 @@
-import type { DealSort, DealStatus, TagColor } from "@pingo/shared-types";
+import type {
+  AvatarRef,
+  DealSort,
+  DealStatus,
+  TagColor,
+} from "@pingo/shared-types";
 import type { Deal } from "../entity/deal.entity";
 import type { DealPagePosition } from "../value-object/deal-cursor";
 
@@ -62,6 +67,7 @@ export interface DealCard {
     name: string;
     email: string | null;
     phone: string | null;
+    avatarRef: AvatarRef;
   };
   contactTags: DealTagRef[];
   dealTags: DealTagRef[];
