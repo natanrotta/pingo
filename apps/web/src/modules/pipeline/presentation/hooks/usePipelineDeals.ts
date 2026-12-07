@@ -66,7 +66,7 @@ export function useDealColumn(
   });
 }
 
-/** One deal of the origin, for the drawer; none read with no id. */
+/** One deal of the origin, for its modal; none read with no id. */
 export function useDeal(pipelineId: string, id: string | null) {
   return useQuery({
     queryKey: queryKeys.pipeline.deal(pipelineId, id ?? ""),
@@ -319,7 +319,7 @@ export function useSetDealTags(pipelineId: string) {
   });
 }
 
-/** The deal's value or description, saved as the drawer's field is left. */
+/** The deal's value or description, saved from the deal modal. */
 export function useUpdateDeal(pipelineId: string) {
   const refresh = useRefreshDeals();
   const { handleError } = useErrorHandler();

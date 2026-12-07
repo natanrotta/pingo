@@ -63,7 +63,7 @@ export function CloseDealModal({
             value={status}
             onChange={onStatusChange}
             options={CLOSED_STATUSES.map((value) => ({ value, label: t(`deals.status.${value}`) }))}
-            ariaLabel={t("deals.drawer.status")}
+            ariaLabel={t("deals.modal.status")}
             isFitted
           />
         ) : null}

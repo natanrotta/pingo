@@ -210,8 +210,8 @@
         "LOST": "El negocio entra directo en Concluido, como perdido."
       }
     },
-    "drawer": {
-      "title": "Negocio",
+    "modal": {
+      "title": "Editar negocio",
       "since": "desde {{date}}",
       "stage": "Etapa",
       "status": "Estado",
@@ -224,7 +224,12 @@
       "viewContact": "Ver contacto",
       "remove": "Quitar del pipeline",
       "notFound": "Este negocio ya no existe.",
-      "loadError": "No se pudo cargar este negocio."
+      "loadError": "No se pudo cargar este negocio.",
+      "description": "Negocio de {{name}}.",
+      "save": "Guardar",
+      "saved": "Negocio guardado",
+      "contact": "Contacto",
+      "inStage": "En la etapa"
     },
     "drag": {
       "instructions": "Para mover un negocio, enfoca su tarjeta y pulsa espacio. Usa las flechas para elegir el lugar, espacio para soltar y Esc para cancelar.",

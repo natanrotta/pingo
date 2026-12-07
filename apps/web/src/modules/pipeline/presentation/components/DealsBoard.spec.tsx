@@ -192,64 +192,69 @@ describe("DealsBoard", () => {
     );
   });
 
-  it("opens the deal beside the board, with the contact's tags and its status", async () => {
-    render();
+  const openModal = async () => {
     await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
-    const drawer = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>('[data-cy="pipeline-deal-drawer"]');
-      if (!element) throw new Error("no drawer");
-      return element;
+    const dialog = await screen.findByRole("dialog", { name: "Editar negócio" });
+    await waitFor(() => {
+      if (!dialog.querySelector('[data-cy="pipeline-deal-modal"]')) throw new Error("loading");
     });
-    expect(within(drawer).getByText("VIP")).toBeInTheDocument();
-    expect(within(drawer).getByText("ana@exemplo.com")).toBeInTheDocument();
-    expect(within(drawer).getByText("Base")).toBeInTheDocument();
-    expect(within(drawer).getByText(/Há 8 dias nesta etapa/)).toBeInTheDocument();
+    return dialog;
+  };
 
-    await userEvent.click(within(drawer).getByRole("radio", { name: "Ganho" }));
-    const dialog = await screen.findByRole("dialog", { name: "Marcar como ganho" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Marcar como ganho" }));
-    await waitFor(() => expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", { status: "WON" }));
-  });
-
-  it("sends two quick tag changes one after the other, the second from the first", async () => {
-    const answers: Array<(card: DealCard) => void> = [];
-    pipeline.setDealTags.mockImplementation(
-      () => new Promise<DealCard>((resolve) => answers.push(resolve)),
-    );
+  it("opens the deal in a modal and confirms a won status on saving", async () => {
     render();
-    await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Tags do negócio" }));
-    const list = await screen.findByRole("listbox", { name: "Tags do negócio" });
-    await userEvent.click(within(list).getByRole("option", { name: "VIP" }));
-    await userEvent.click(within(list).getByRole("option", { name: "Quente" }));
+    const dialog = await openModal();
+    expect(within(dialog).getByText("VIP")).toBeInTheDocument();
+    expect(within(dialog).getByText("ana@exemplo.com")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Há 8 dias nesta etapa/)).toBeInTheDocument();
+    const save = within(dialog).getByRole("button", { name: "Salvar" });
+    expect(save).toBeDisabled();
 
-    await waitFor(() => expect(pipeline.setDealTags).toHaveBeenCalledTimes(1));
-    expect(pipeline.setDealTags).toHaveBeenLastCalledWith("d1", ["t2", "t1"]);
-    answers[0]!({ ...ana, dealTags: [ana.dealTags[0]!, { id: VIP.id, label: VIP.label, color: VIP.color }] });
-    await waitFor(() => expect(pipeline.setDealTags).toHaveBeenCalledTimes(2));
-    expect(pipeline.setDealTags).toHaveBeenLastCalledWith("d1", ["t1"]);
+    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Status" }), "WON");
+    expect(within(dialog).getByRole("combobox", { name: "Etapa" })).toBeDisabled();
+    await userEvent.click(save);
+    const confirm = await screen.findByRole("dialog", { name: "Marcar como ganho" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Marcar como ganho" }));
+    await waitFor(() => expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", { status: "WON" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar negócio" })).not.toBeInTheDocument(),
+    );
   });
 
-  it("moves an open deal to the top of another stage from the drawer", async () => {
+  it("sends the deal's tags once, as chosen, on saving", async () => {
+    pipeline.setDealTags.mockResolvedValue({ ...ana, dealTags: [] });
+    render();
+    const dialog = await openModal();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tags do negócio" }));
+    const list = await screen.findByRole("listbox", { name: "Tags do negócio" });
+    await userEvent.click(within(list).getByRole("option", { name: /VIP/ }));
+    await userEvent.click(within(list).getByRole("option", { name: /Quente/ }));
+    expect(pipeline.setDealTags).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(pipeline.setDealTags).toHaveBeenCalledTimes(1));
+    expect(pipeline.setDealTags).toHaveBeenCalledWith("d1", ["t1"]);
+  });
+
+  it("moves an open deal to the top of another stage on saving", async () => {
     pipeline.moveDeal.mockResolvedValue({ ...ana, stageId: "s1" });
     render();
-    await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
-    const select = await screen.findByRole("combobox", { name: "Etapa" });
+    const dialog = await openModal();
+    const select = within(dialog).getByRole("combobox", { name: "Etapa" });
     expect(within(select).queryByRole("option", { name: "Concluído" })).not.toBeInTheDocument();
     await userEvent.selectOptions(select, "s1");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(pipeline.moveDeal).toHaveBeenCalledWith("d1", { stageId: "s1" }));
   });
 
-  it("saves the value of the deal as its field is left, only when it changed", async () => {
+  it("saves only the value that changed", async () => {
     pipeline.updateDeal.mockResolvedValue({ ...ana, valueCents: 990 });
     render();
-    await userEvent.click(within(await card()).getByRole("button", { name: "Ana Souza" }));
-    const value = await screen.findByRole("textbox", { name: "Valor" });
-    await userEvent.click(value);
-    await userEvent.tab();
-    expect(pipeline.updateDeal).not.toHaveBeenCalled();
-    await userEvent.type(value, "990");
-    await userEvent.tab();
+    const dialog = await openModal();
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Valor" }), "990");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(pipeline.updateDeal).toHaveBeenCalledWith("d1", { valueCents: 990 }));
+    expect(pipeline.setDealTags).not.toHaveBeenCalled();
+    expect(pipeline.moveDeal).not.toHaveBeenCalled();
   });
 });

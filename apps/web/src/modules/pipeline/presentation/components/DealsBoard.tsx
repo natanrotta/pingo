@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { BoardToolbar } from "./BoardToolbar";
 import { CloseDealModal } from "./CloseDealModal";
-import { DealDrawer } from "./DealDrawer";
+import { DealModal } from "./DealModal";
 import { PipelineBoard } from "./PipelineBoard";
 
 interface DealsBoardProps {
@@ -118,6 +118,8 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         onSuccess: () => {
           showSuccess(t(status === "WON" ? "deals.close.won" : "deals.close.lost"));
           setClosing(null);
+          // Closed from its modal: the modal goes with it.
+          setOpenDealId((open) => (open === deal.id ? null : open));
         },
       },
     );
@@ -172,7 +174,7 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         onMove={moveTo}
         onDropOnExit={dropOnExit}
       />
-      <DealDrawer
+      <DealModal
         dealId={openDealId}
         pipelineId={pipelineId}
         stages={detail.stages}
