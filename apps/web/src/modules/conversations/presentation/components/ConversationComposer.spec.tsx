@@ -158,13 +158,34 @@ describe("ConversationComposer", () => {
 
   it("closes an Instagram chat that only has comments and mentions", () => {
     renderComposer({
-      chat: makeChat({ type: "INSTAGRAM", lastInboundAt: null }),
+      chat: makeChat({
+        type: "INSTAGRAM",
+        lastInboundAt: null,
+        hasPostMessages: true,
+      }),
       device: makeInstagramDevice(),
       messagingWindow: { ...CLOSED, state: "never" },
     });
     expect(
       screen.getByText(/só tem comentários e menções/),
     ).toBeInTheDocument();
+  });
+
+  it("waits for the Direct in an Instagram chat with only our messages", () => {
+    renderComposer({
+      chat: makeChat({
+        type: "INSTAGRAM",
+        lastInboundAt: null,
+        hasPostMessages: false,
+      }),
+      device: makeInstagramDevice(),
+      messagingWindow: { ...CLOSED, state: "never" },
+    });
+    expect(
+      screen.getByText(/ainda não escreveu no Direct/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/só tem comentários e menções/)).toBeNull();
+    expect(field()).toBeDisabled();
   });
 
   describe("answering a message", () => {

@@ -167,6 +167,7 @@
     "never": "This person has not written to this number yet. Send a template to start.",
     "chooseTemplate": "Choose template",
     "instagram": "The 24 h window has closed. It opens again when the person writes in Direct.",
+    "instagramNever": "This person has not written in the Direct yet. The conversation takes messages once they write.",
     "publicOnly": "This conversation only has comments and mentions. Reply from each one's menu; once the person writes in the Direct, the conversation takes messages."
   },
   "details": {

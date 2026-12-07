@@ -167,6 +167,7 @@
     "never": "Esta pessoa ainda não escreveu para este número. Envie um modelo para começar.",
     "chooseTemplate": "Escolher modelo",
     "instagram": "A janela de 24 h fechou. Ela abre de novo quando a pessoa escrever no Direct.",
+    "instagramNever": "Esta pessoa ainda não escreveu no Direct. A conversa passa a aceitar mensagens quando ela escrever.",
     "publicOnly": "Esta conversa só tem comentários e menções. Responda pelo menu de cada um; quando a pessoa escrever no Direct, a conversa passa a aceitar mensagens."
   },
   "details": {
