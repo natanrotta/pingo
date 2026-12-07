@@ -78,4 +78,47 @@ describe("upload.middleware", () => {
       expect(multerCalls[0]!.limits.fileSize).toBe(5 * 1024 * 1024);
     });
   });
+
+  describe("csvFilter (uploadCsv)", () => {
+    it("accepts a .csv declared as CSV, also Excel's type and an unknown one", async () => {
+      for (const type of [
+        "text/csv",
+        "application/vnd.ms-excel",
+        "application/octet-stream",
+        "",
+      ]) {
+        const { error, accepted } = await callFilter(
+          multerCalls[1]!.fileFilter,
+          type,
+          "Contatos.CSV",
+        );
+        expect(error).toBeNull();
+        expect(accepted).toBe(true);
+      }
+    });
+
+    it("rejects text/plain and a CSV type with another extension", async () => {
+      for (const [type, name] of [
+        ["text/plain", "contatos.csv"],
+        ["text/csv", "contatos.xlsx"],
+        ["application/octet-stream", "contatos.xlsx"],
+      ] as const) {
+        const { error } = await callFilter(
+          multerCalls[1]!.fileFilter,
+          type,
+          name,
+        );
+        expect((error as BadRequestError).code).toBe(
+          ErrorCodes.FILE_INVALID_TYPE,
+        );
+      }
+    });
+
+    it("takes one file of 5MB at most", () => {
+      expect(multerCalls[1]!.limits).toEqual({
+        fileSize: 5 * 1024 * 1024,
+        files: 1,
+      });
+    });
+  });
 });

@@ -3,6 +3,7 @@
 // The connector writes most of it; the webhooks are derived from it.
 // ------------------------------------------------------------------
 
+import type { ContactImportProgressDTO } from "./contacts.js";
 import type { ChatMessageDTO, StoredMessageType } from "./conversations.js";
 import type { DeviceStatus, HistorySyncStatus } from "./devices.js";
 import type { MessageErrorDTO } from "./meta-errors.js";
@@ -186,6 +187,9 @@ export const LIVE_EVENT_TYPES = [
    *  contact deleted or merged included): `pipelineId` says which origin;
    *  `deviceId` is null. One per origin per database statement. */
   "deal.updated",
+  /** An import of contacts of the account moved or ended: `contactImport`
+   *  has its numbers; `deviceId` is null. One per batch of lines. */
+  "contact_import.progress",
 ] as const;
 
 export type LiveEventType = (typeof LIVE_EVENT_TYPES)[number];
@@ -196,8 +200,8 @@ export type MessageDirection = "inbound" | "outbound";
 /** The `data` of an unnamed event of the live stream. */
 export interface LiveEventDTO {
   type: LiveEventType;
-  /** `null` only in `email_campaign.updated` and `deal.updated`, which
-   *  belong to the account. */
+  /** `null` only in `email_campaign.updated`, `deal.updated` and
+   *  `contact_import.progress`, which belong to the account. */
   deviceId: string | null;
   chatId: string | null;
   messageId: string | null;
@@ -210,6 +214,8 @@ export interface LiveEventDTO {
   campaignId?: string;
   /** Only in `deal.updated`: the origin whose deals changed. */
   pipelineId?: string;
+  /** Only in `contact_import.progress`: where the import is. */
+  contactImport?: ContactImportProgressDTO;
 }
 
 /** The numbers of an import, as `history_sync.progress` carries them. */

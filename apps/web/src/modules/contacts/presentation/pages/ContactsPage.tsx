@@ -21,7 +21,14 @@ import {
 } from "@/modules/contacts/presentation/hooks/useContacts";
 import { useTags } from "@/modules/contacts/presentation/hooks/useTags";
 import { CONTACT_EMAIL_FILTERS } from "@pingo/shared-types";
-import { FiPlus, FiSearch, FiTag, FiUsers } from "@/shared/components/icons";
+import {
+  FiPlus,
+  FiSearch,
+  FiTag,
+  FiUploadCloud,
+  FiUsers,
+} from "@/shared/components/icons";
+import { openContactImportModal } from "@/modules/contacts/presentation/hooks/useContactImportModal";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
@@ -293,6 +300,17 @@ export function ContactsPage() {
                 <FiTag />
               </Icon>
               {t("tags.open")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={openContactImportModal}
+              data-cy="contacts-import"
+            >
+              <Icon boxSize={3.5} aria-hidden>
+                <FiUploadCloud />
+              </Icon>
+              {t("importButton")}
             </Button>
             <Button size="sm" onClick={openNew} data-cy="contacts-new">
               <Icon boxSize={3.5} aria-hidden>

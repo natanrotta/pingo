@@ -7,6 +7,11 @@
 //   drift → build linux/amd64 das duas imagens → BOOT-SMOKE prod-like →
 //   push no GHCR (vX.Y + latest) → git tag vX.Y.
 //
+// `SCHEMA_RESET=1 yarn make-tag`: a release que recomeça o banco do zero (as
+// migrations viram um baseline novo e produção é zerada antes do deploy,
+// infra/RUNBOOK.md › D). Só ela pula a trava append-only, e o smoke sobe sobre
+// um banco vazio: o schema da anterior não é mais o ponto de partida.
+//
 // A tela mostra só o progresso (✔ por etapa). A saída dos comandos vai para um
 // arquivo de log; se uma etapa quebra, o script mostra qual, o motivo e o final
 // da saída dela. Antes da publicação, uma falha não deixa imagem nem tag.
@@ -85,6 +90,8 @@ function requireGhcrScope() {
 }
 
 /** Etapas do build. Cada `run` devolve o detalhe exibido ao lado do ✔. */
+const SCHEMA_RESET = process.env.SCHEMA_RESET === "1";
+
 function buildSteps({ target, sha, latest, images }) {
   const api = `${images.api}:${target}`;
   const connector = `${images.connector}:${target}`;
@@ -170,6 +177,7 @@ function buildSteps({ target, sha, latest, images }) {
       title: "Migrations append-only",
       run: async (ctx) => {
         if (!latest) return "sem release anterior";
+        if (SCHEMA_RESET) return `reset do schema: recomeça do zero (SCHEMA_RESET=1)`;
         const { out } = await ctx.must("git diff das migrations falhou.", "git", [
           "diff",
           "--name-status",
@@ -293,7 +301,7 @@ function buildSteps({ target, sha, latest, images }) {
           }
 
           let base = "banco vazio";
-          if (latest) {
+          if (latest && !SCHEMA_RESET) {
             await ctx.must(`Não consegui baixar ${prev}, a release anterior.`, "docker", [
               "pull",
               "--platform",
@@ -415,6 +423,11 @@ async function main() {
   info(
     `Em produção: ${running ? c.cyan(running) : c.dim("desconhecida")} · último tag: ${latest ? c.cyan(latest) : c.dim("nenhum")}`
   );
+  if (SCHEMA_RESET) {
+    warn(
+      "SCHEMA_RESET=1: release que recomeça o banco. Zere produção ANTES do deploy (infra/RUNBOOK.md › D)."
+    );
+  }
   hr();
 
   const choices = [

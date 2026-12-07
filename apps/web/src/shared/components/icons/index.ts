@@ -98,6 +98,10 @@ import {
   User,
   Users,
   X,
+  ChevronUp,
+  CircleX,
+  Phone,
+  Shield,
 } from "lucide-react";
 
 /**
@@ -151,6 +155,10 @@ export const FiCheck = lucide(Check, "FiCheck");
 export const FiCheckCheck = lucide(CheckCheck, "FiCheckCheck");
 export const FiCheckCircle = lucide(CircleCheck, "FiCheckCircle");
 export const FiChevronDown = lucide(ChevronDown, "FiChevronDown");
+export const FiChevronUp = lucide(ChevronUp, "FiChevronUp");
+export const FiXCircle = lucide(CircleX, "FiXCircle");
+export const FiPhone = lucide(Phone, "FiPhone");
+export const FiShield = lucide(Shield, "FiShield");
 export const FiChevronLeft = lucide(ChevronLeft, "FiChevronLeft");
 export const FiChevronRight = lucide(ChevronRight, "FiChevronRight");
 export const FiClock = lucide(Clock, "FiClock");

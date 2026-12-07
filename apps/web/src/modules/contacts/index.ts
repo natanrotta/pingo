@@ -26,3 +26,4 @@ export { canHaveRecipients } from "@/modules/contacts/presentation/utils/campaig
 export { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
 export { TagDot } from "@/modules/contacts/presentation/components/TagDot";
 export { tagColorToken, tagTint } from "@/modules/contacts/presentation/utils/tagColors";
+export { ContactImportWidget } from "@/modules/contacts/presentation/components/ContactImportWidget";

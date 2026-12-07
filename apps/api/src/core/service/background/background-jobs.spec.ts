@@ -3,6 +3,7 @@ import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
+import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { startBackgroundJobs } from "./background-jobs";
 
@@ -51,6 +52,9 @@ vi.mock("@modules/devices/infrastructure/job/device-profile.job", () => ({
 vi.mock("@modules/replies/infrastructure/job/replies.job", () => ({
   startReplyJobs: vi.fn(async () => undefined),
 }));
+vi.mock("@modules/contacts/infrastructure/job/contact-imports.job", () => ({
+  startContactImportJobs: vi.fn(async () => undefined),
+}));
 
 describe("startBackgroundJobs", () => {
   beforeEach(() => {
@@ -66,12 +70,11 @@ describe("startBackgroundJobs", () => {
       startMediaJobs,
       startDeviceProfileJobs,
       startReplyJobs,
+      startContactImportJobs,
     ]) {
       expect(start).toHaveBeenCalledExactlyOnceWith(
         queue,
-        ...(start === startReplyJobs
-          ? []
-          : [expect.anything()]),
+        ...(start === startReplyJobs ? [] : [expect.anything()]),
       );
     }
     expect(PgBossJobQueue).toBeDefined();

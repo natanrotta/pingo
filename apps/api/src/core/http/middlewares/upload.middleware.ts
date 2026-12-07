@@ -1,6 +1,9 @@
 import multer from "multer";
 import { RequestHandler } from "express";
-import { MAX_IMAGE_UPLOAD_BYTES } from "@pingo/shared-types";
+import {
+  CONTACT_IMPORT_MAX_BYTES,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from "@pingo/shared-types";
 import { BadRequestError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { isAllowedImageMimeType } from "@shared/constant/image-upload";
@@ -38,3 +41,63 @@ export const uploadImage: RequestHandler = multer({
   fileFilter: imageFilter,
   limits: { fileSize: MAX_IMAGE_UPLOAD_BYTES },
 }).single("file") as unknown as RequestHandler;
+
+/** What a browser or a spreadsheet calls a CSV, and what some systems send
+ *  when they do not know the type (nothing, or bytes). `text/plain` is left
+ *  out: it is what a renamed file of anything says. */
+const CSV_MIME_TYPES = new Set([
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "application/octet-stream",
+  "",
+]);
+
+/** A `.csv` declared as a CSV. The bytes are only ever read as text, so a lie
+ *  here is a file with no lines to import, never something that runs. */
+export const isAllowedCsv = (file: {
+  mimetype: string;
+  originalname: string;
+}): boolean =>
+  CSV_MIME_TYPES.has(file.mimetype) &&
+  file.originalname.toLowerCase().endsWith(".csv");
+
+const csvFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
+  if (isAllowedCsv(file)) {
+    cb(null, true);
+  } else {
+    cb(
+      new BadRequestError(
+        "Only .csv files are allowed",
+        undefined,
+        ErrorCodes.FILE_INVALID_TYPE,
+      ),
+    );
+  }
+};
+
+const readCsv = multer({
+  storage,
+  fileFilter: csvFilter,
+  limits: { fileSize: CONTACT_IMPORT_MAX_BYTES, files: 1 },
+}).single("file") as unknown as RequestHandler;
+
+// One CSV of an import of contacts, in memory: the size ceiling
+// (`CONTACT_IMPORT_MAX_BYTES`) is the memory guard too. Past it, a 400
+// `FILE_TOO_LARGE`, not multer's own error (a 500).
+export const uploadCsv: RequestHandler = (req, res, next) =>
+  readCsv(req, res, (error?: unknown) => {
+    if (error instanceof multer.MulterError) {
+      next(
+        new BadRequestError(
+          "File too large",
+          undefined,
+          error.code === "LIMIT_FILE_SIZE"
+            ? ErrorCodes.FILE_TOO_LARGE
+            : ErrorCodes.FILE_INVALID_TYPE,
+        ),
+      );
+      return;
+    }
+    next(error);
+  });

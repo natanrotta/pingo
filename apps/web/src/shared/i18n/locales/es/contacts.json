@@ -103,7 +103,8 @@
     "CHANNEL": "Bandeja",
     "MANUAL": "Alta manual",
     "MCP": "MCP",
-    "API": "API"
+    "API": "API",
+    "IMPORT": "Importación"
   },
   "delete": {
     "title": "¿Eliminar a {{name}}?",
@@ -206,5 +207,159 @@
     "none": "Todavía no se envió ninguna campaña",
     "noResults": "Ninguna campaña con este nombre",
     "max": "Como máximo {{count}} campañas de cada lado."
+  },
+  "importButton": "Importar",
+  "import": {
+    "modal": {
+      "title": "Importar contactos",
+      "steps": {
+        "upload": "Enviar archivo",
+        "mapping": "Mapear columnas",
+        "confirm": "Confirmar",
+        "progress": "Progreso"
+      },
+      "stepsLabel": "Etapas de la importación",
+      "stepProgress": "Paso {{current}} de {{total}} · {{label}}",
+      "actions": {
+        "back": "Volver",
+        "continue": "Continuar",
+        "start": "Iniciar importación",
+        "close": "Cerrar",
+        "cancel": "Cancelar importación"
+      }
+    },
+    "hub": {
+      "subtitle": "¿Qué quieres hacer?",
+      "new": {
+        "title": "Importar nuevo",
+        "body": "Envía un CSV y mapea las columnas para importar contactos."
+      },
+      "history": {
+        "title": "Ver importaciones",
+        "body": "Consulta las importaciones hechas y gestiona los registros."
+      }
+    },
+    "history": {
+      "subtitle": "Importaciones hechas",
+      "columns": {
+        "file": "Archivo",
+        "status": "Estado",
+        "result": "Resultado",
+        "date": "Fecha",
+        "actions": "Acciones"
+      },
+      "status": {
+        "PENDING": "Esperando",
+        "PROCESSING": "En curso",
+        "COMPLETED": "Completado",
+        "FAILED": "Falló",
+        "CANCELED": "Cancelado"
+      },
+      "empty": {
+        "title": "Aún no hay importaciones",
+        "body": "Cuando importes contactos, el historial aparecerá aquí.",
+        "action": "Importar nuevo"
+      },
+      "delete": {
+        "action": "Eliminar",
+        "title": "¿Eliminar este registro?",
+        "body": "El registro \"{{file}}\" se quitará del historial. Los contactos ya importados no se ven afectados. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar",
+        "keep": "Cancelar"
+      }
+    },
+    "cancelDialog": {
+      "title": "¿Cancelar importación?",
+      "body": "Los contactos ya procesados siguen en el sistema. Las líneas restantes no se importarán.",
+      "confirm": "Sí, cancelar",
+      "keep": "Seguir importando"
+    },
+    "upload": {
+      "dragHere": "Arrastra tu CSV aquí",
+      "orClick": "o haz clic para seleccionar",
+      "fileLimit": "CSV de hasta {{limit}} contactos",
+      "downloadTemplate": "Descargar plantilla CSV",
+      "uploading": "Enviando... {{percent}}%",
+      "parsing": "Leyendo encabezados...",
+      "progressLabel": "Envío del archivo",
+      "templateFile": "plantilla-contactos.csv",
+      "errors": {
+        "invalidExtension": "Solo se aceptan archivos .csv",
+        "tooLarge": "El archivo supera los 5 MB",
+        "uploadFailed": "Falló el envío. Inténtalo de nuevo."
+      }
+    },
+    "mapping": {
+      "subtitle": "Relaciona cada columna de tu CSV con un campo de contacto.",
+      "csvColumn": "Columna del CSV",
+      "field": "Campo de contacto",
+      "ignore": "No importar",
+      "identifierHint": "Identificador",
+      "previewTitle": "Vista previa",
+      "previewEmpty": "Mapea al menos una columna para ver la vista previa.",
+      "fieldFor": "Campo de la columna {{column}}"
+    },
+    "fields": {
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "tags": "Etiquetas"
+    },
+    "confirm": {
+      "summary_one": "Vamos a importar <strong>1</strong> línea.",
+      "summary_other": "Vamos a importar <strong>{{rows}}</strong> líneas.",
+      "dedupeTitle": "Cómo tratamos los duplicados",
+      "dedupeIntro": "Detectamos contactos duplicados automáticamente comparando:",
+      "dedupeBody": "Si alguno de estos datos coincide con un contacto ya registrado, se actualiza en lugar de crear un duplicado. Las líneas sin ninguno de estos datos no se importan.",
+      "noIdentifierTitle": "Mapea un identificador",
+      "noIdentifierBody": "Para detectar duplicados, mapea al menos una columna de correo o teléfono antes de importar.",
+      "rowLimitTitle": "Archivo por encima del límite",
+      "rowLimitBody": "Tu archivo tiene {{rows}} líneas. El límite es de {{limit}} contactos por importación. Reduce el archivo y envíalo de nuevo.",
+      "showMapping": "Ver mapeo",
+      "hideMapping": "Ocultar mapeo",
+      "ignoredColumnsTitle": "No se importarán"
+    },
+    "progress": {
+      "running": "Importando contactos...",
+      "rowsDone": "{{done}} de {{total}} líneas",
+      "barLabel": "Progreso de la importación",
+      "counters": {
+        "created": "Importados",
+        "updated": "Duplicados",
+        "skipped": "Ignorados",
+        "failed": "Con error"
+      },
+      "completed": "Importación completada",
+      "failed": "La importación falló",
+      "cancelled": "Importación cancelada",
+      "cancelling": "Cancelando...",
+      "closeHint": "Puedes cerrar esta ventana: la importación sigue en segundo plano.",
+      "errors": {
+        "CONTACT_IMPORT_EMPTY": "El archivo no tenía líneas para importar.",
+        "default": "Algo salió mal al importar. Inténtalo de nuevo."
+      }
+    },
+    "summary": {
+      "imported_one": "{{count}} importado",
+      "imported_other": "{{count}} importados",
+      "duplicates_one": "{{count}} duplicado",
+      "duplicates_other": "{{count}} duplicados",
+      "ignored_one": "{{count}} ignorado",
+      "ignored_other": "{{count}} ignorados",
+      "errors_one": "{{count}} con error",
+      "errors_other": "{{count}} con error"
+    },
+    "widget": {
+      "region": "Importación de contactos",
+      "running": "Importando contactos",
+      "completedTitle": "Importación completada",
+      "failedTitle": "La importación falló",
+      "cancelledTitle": "Importación cancelada",
+      "cancelledSummary": "Los registros ya procesados se mantuvieron.",
+      "tryAgain": "Intentar de nuevo",
+      "dismiss": "Cerrar",
+      "cancel": "Cancelar",
+      "openDetails": "Ver detalles de la importación"
+    }
   }
 }
