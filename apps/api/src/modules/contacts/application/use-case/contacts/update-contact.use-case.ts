@@ -36,6 +36,7 @@ export class UpdateContactUseCase {
     email,
     phone,
     tagIds,
+    avatarRef,
   }: UpdateContactInput): Promise<ContactDTO> {
     const current = await this.contacts.findById(accountId, id);
     if (!current) throw contactNotFound();
@@ -51,6 +52,7 @@ export class UpdateContactUseCase {
       email,
       phone: read,
       tagIds,
+      avatarRef,
     });
     // Deleted between the two statements.
     if (!updated) throw contactNotFound();

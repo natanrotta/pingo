@@ -83,6 +83,8 @@ export const ChatListRow = memo(function ChatListRow({
       <ChatAvatar
         name={chat.isGroup ? null : chat.name}
         src={chat.avatarUrl}
+        avatarRef={chat.avatarRef}
+        groupSeed={chat.id}
         isGroup={chat.isGroup}
         channel={chat.type}
         channelLabel={

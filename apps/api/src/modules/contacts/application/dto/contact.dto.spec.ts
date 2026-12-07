@@ -128,6 +128,15 @@ describe("UpdateContactDTOSchema", () => {
     });
   });
 
+  it("takes only an illustration of the catalog", () => {
+    expect(UpdateContactDTOSchema.parse({ avatarRef: "avatar-32" })).toEqual({
+      avatarRef: "avatar-32",
+    });
+    expect(
+      UpdateContactDTOSchema.safeParse({ avatarRef: "avatar-33" }).success,
+    ).toBe(false);
+  });
+
   it("accepts exactly the body the shared contract declares", () => {
     expectTypeOf<
       z.input<typeof UpdateContactDTOSchema>

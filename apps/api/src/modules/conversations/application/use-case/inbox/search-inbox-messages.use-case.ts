@@ -65,6 +65,7 @@ export class SearchInboxMessagesUseCase {
                   username: chat.username,
                   isGroup: chat.isGroup,
                   avatarUrl: chat.avatarUrl,
+                  avatarRef: chat.avatarRef,
                 },
               },
             ]

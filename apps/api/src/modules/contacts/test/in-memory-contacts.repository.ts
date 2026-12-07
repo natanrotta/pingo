@@ -208,6 +208,7 @@ export class InMemoryContactsRepository implements IContactsRepository {
       email: data.email,
       phone: data.phone,
       instagramUsername: null,
+      avatarRef: "avatar-01",
       tagIds: [...data.tagIds],
       source: data.source,
       deletedAt: null,
@@ -235,6 +236,7 @@ export class InMemoryContactsRepository implements IContactsRepository {
       nameSource: changes.nameSource ?? current.nameSource,
       email: changes.email === undefined ? current.email : changes.email,
       phone: changes.phone === undefined ? current.phone : changes.phone,
+      avatarRef: changes.avatarRef ?? current.avatarRef,
       tagIds: [
         ...new Set([
           ...(changes.tagIds ?? current.tagIds),

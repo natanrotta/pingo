@@ -9,6 +9,7 @@ import {
   useDisclosure,
 } from "@chakra-ui/react";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
+import { AvatarGalleryModal } from "@/shared/components/ui/AvatarGalleryModal";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmojiPicker } from "@/shared/components/ui/EmojiPicker";
@@ -146,9 +147,10 @@ function HeaderFilters() {
   const [search, setSearch] = useState("");
   const [channel, setChannel] = useState("all");
   const [status, setStatus] = useState("off");
-  const [days, setDays] = useState<{ from: string | null; to: string | null }>(
-    { from: null, to: null },
-  );
+  const [days, setDays] = useState<{ from: string | null; to: string | null }>({
+    from: null,
+    to: null,
+  });
   return (
     <Stack gap={3}>
       <StyleguideLabel>Filtros do cabeçalho</StyleguideLabel>
@@ -196,7 +198,9 @@ function HeaderFilters() {
           label="Enviado em"
           from={days.from}
           to={days.to}
-          onChange={(from, to) => setDays({ from: from || null, to: to || null })}
+          onChange={(from, to) =>
+            setDays({ from: from || null, to: to || null })
+          }
           onClear={() => setDays({ from: null, to: null })}
           dataCy="styleguide-day-range"
         />
@@ -212,7 +216,9 @@ function HeaderFilters() {
         <DayRangeCalendar
           from={days.from}
           to={days.to}
-          onChange={(from, to) => setDays({ from: from || null, to: to || null })}
+          onChange={(from, to) =>
+            setDays({ from: from || null, to: to || null })
+          }
           ariaLabel="Período"
         />
       </Box>
@@ -272,11 +278,47 @@ function ChatAvatars() {
         <ChatAvatar name="Ana Souza" size="sm" />
         <ChatAvatar name="Família" isGroup size="sm" />
         <ChatAvatar name="Ana Souza" size="lg" channel="INSTAGRAM" />
+        <ChatAvatar name="Ana Souza" avatarRef="avatar-09" channel="WHATSAPP" />
+        <ChatAvatar
+          name="Clara"
+          avatarRef="avatar-14"
+          size="lg"
+          channel="WHATSAPP_OFFICIAL"
+        />
+        <ChatAvatar
+          name="Família"
+          isGroup
+          groupSeed="grupo-familia"
+          channel="WHATSAPP"
+        />
+        <ChatAvatar name="Vendas" isGroup groupSeed="grupo-vendas" size="lg" />
+        <ChatAvatar name="Vendas" isGroup groupSeed="grupo-vendas" size="sm" />
       </Flex>
+      <AvatarGalleryPreview />
       <Panel title="Carregando conversas">
         <ChatListSkeleton rows={3} />
       </Panel>
     </Stack>
+  );
+}
+
+/** The gallery a contact's illustration is picked from. */
+function AvatarGalleryPreview() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [avatarRef, setAvatarRef] = useState<string>("avatar-09");
+  return (
+    <Flex gap={3} align="center">
+      <ChatAvatar name="Ana Souza" avatarRef={avatarRef} />
+      <Button size="sm" variant="outline" onClick={() => setIsOpen(true)}>
+        Escolher avatar
+      </Button>
+      <AvatarGalleryModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        selectedRef={avatarRef}
+        onSelect={setAvatarRef}
+      />
+    </Flex>
   );
 }
 
@@ -479,10 +521,18 @@ function Progress() {
         onStepClick={setStep}
       />
       <Flex gap={2}>
-        <Button size="xs" variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))}>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+        >
           Voltar
         </Button>
-        <Button size="xs" variant="outline" onClick={() => setStep((s) => Math.min(2, s + 1))}>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => setStep((s) => Math.min(2, s + 1))}
+        >
           Continuar
         </Button>
       </Flex>
@@ -491,12 +541,19 @@ function Progress() {
 }
 
 function Code() {
-  const [html, setHtml] = useState("<table>\n  <tr>\n    <td>Oi!</td>\n  </tr>\n</table>");
+  const [html, setHtml] = useState(
+    "<table>\n  <tr>\n    <td>Oi!</td>\n  </tr>\n</table>",
+  );
   return (
     <Stack gap={3}>
       <StyleguideLabel>Código com numeração de linhas</StyleguideLabel>
       <Box maxW="560px">
-        <CodeView value={html} onChange={setHtml} ariaLabel="HTML" minH="160px" />
+        <CodeView
+          value={html}
+          onChange={setHtml}
+          ariaLabel="HTML"
+          minH="160px"
+        />
       </Box>
     </Stack>
   );

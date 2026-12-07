@@ -69,6 +69,8 @@ export function ConversationHeader({
         size="sm"
         name={chat.isGroup ? null : chat.name}
         src={chat.avatarUrl}
+        avatarRef={chat.avatarRef}
+        groupSeed={chat.id}
         isGroup={chat.isGroup}
       />
       {/* The heading holds the button: a button may not hold a heading. */}

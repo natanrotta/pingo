@@ -1,4 +1,9 @@
-import type { ContactDTO, ContactSource, TagDTO } from "@pingo/shared-types";
+import type {
+  AvatarRef,
+  ContactDTO,
+  ContactSource,
+  TagDTO,
+} from "@pingo/shared-types";
 import type { Phone } from "../value-object/phone";
 
 export type ContactNameSource = "CHANNEL" | "USER";
@@ -13,6 +18,8 @@ export interface ContactProps {
   phone: Phone | null;
   /** From the person's Instagram identity; no input sets it. */
   instagramUsername: string | null;
+  /** The illustration shown without a photo. */
+  avatarRef: AvatarRef;
   tags: TagDTO[];
   source: ContactSource;
   deletedAt: Date | null;
@@ -69,6 +76,7 @@ export class Contact {
           }
         : null,
       instagramUsername: this.props.instagramUsername,
+      avatarRef: this.props.avatarRef,
       tags: this.props.tags,
       source: this.props.source,
       createdAt: this.props.createdAt.toISOString(),

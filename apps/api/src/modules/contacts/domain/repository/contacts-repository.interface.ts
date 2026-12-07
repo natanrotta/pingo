@@ -1,4 +1,5 @@
 import type {
+  AvatarRef,
   ContactEmailFilter,
   ContactSource,
   TagMatch,
@@ -52,6 +53,7 @@ export interface ContactChanges {
   tagIds?: string[];
   /** Added to the ones it has. */
   addTagIds?: string[];
+  avatarRef?: AvatarRef;
 }
 
 export type ContactBulkTagAction = "addTag" | "removeTag";

@@ -984,6 +984,11 @@ model contact {
   phone_id          String?             @unique
   avatar_key        String?
   avatar_checked_at DateTime?
+  /// The illustration shown without a photo (`AVATAR_REFS` of shared-types,
+  /// the files of `apps/web/src/assets/avatars`). Drawn at random on insert,
+  /// by whoever inserts; the CHECK `contact_avatar_ref_chk` (hand-written)
+  /// keeps it in the range.
+  avatar_ref        String              @default(dbgenerated("('avatar-'::text || lpad((((floor((random() * (32)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   source            contact_source
   /// Set with `deleted_at` when a channel showed it is the same person as
   /// another contact (`merge_contacts`, SQL). No FK guards it.

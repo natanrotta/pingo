@@ -1,4 +1,5 @@
 import type {
+  AvatarRef,
   ChatPreviewDTO,
   LastMessageDTO,
   StoredContent,
@@ -54,6 +55,8 @@ export class ChatPreview {
     /** Of the person, or of the group; null without a photo. */
     private readonly avatarKey: string | null = null,
     private readonly inbox: InboxState = NO_STATE,
+    /** The contact's illustration, shown without a photo. */
+    private readonly avatarRef: AvatarRef | null = null,
   ) {}
 
   get id(): string {
@@ -79,6 +82,7 @@ export class ChatPreview {
       ...this.chat.toJSON(),
       deviceId: this.chat.deviceId,
       avatarUrl: this.avatarUrl,
+      avatarRef: this.avatarRef,
       waitingSince: this.inbox.waitingSince?.toISOString() ?? null,
       hasPostMessages: this.inbox.hasPostMessages,
       lastMessage: last && {

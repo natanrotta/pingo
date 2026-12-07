@@ -24,6 +24,7 @@ const contact = (
   name: "Ana",
   avatar_key: "avatars/ana",
   avatar_checked_at: NOW,
+  avatar_ref: "avatar-07",
   identities,
   ...overrides,
 });
@@ -46,6 +47,7 @@ describe("personOf", () => {
       bsuid: null,
       avatarKey: "avatars/chat",
       avatarCheckedAt: NOW,
+      avatarRef: null,
     });
   });
 
@@ -59,6 +61,7 @@ describe("personOf", () => {
       bsuid: null,
       avatarKey: null,
       avatarCheckedAt: null,
+      avatarRef: null,
     });
   });
 
@@ -78,6 +81,7 @@ describe("personOf", () => {
       name: "Ana",
       phone: "5511900000002",
       avatarKey: "avatars/ana",
+      avatarRef: "avatar-07",
     });
   });
 

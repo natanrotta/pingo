@@ -14,8 +14,13 @@ const CONTACT: Contact = {
   id: "c1",
   name: "Ana Souza",
   email: "ana@exemplo.com",
-  phone: { e164: "+5548991023381", country: "BR", nationalNumber: "48991023381" },
+  phone: {
+    e164: "+5548991023381",
+    country: "BR",
+    nationalNumber: "48991023381",
+  },
   instagramUsername: null,
+  avatarRef: "avatar-01",
   tags: [{ id: "t1", label: "VIP", color: "pink" }],
   source: "MANUAL",
   createdAt: "2026-11-01T12:00:00.000Z",
@@ -30,12 +35,17 @@ describe("contactForm", () => {
       phone: "(48) 99102-3381",
       country: "BR",
       tagIds: ["t1"],
+      avatarRef: "avatar-01",
     });
     expect(
       contactFormOf({
         ...CONTACT,
         email: null,
-        phone: { e164: "+12125550123", country: "US", nationalNumber: "2125550123" },
+        phone: {
+          e164: "+12125550123",
+          country: "US",
+          nationalNumber: "2125550123",
+        },
       }),
     ).toMatchObject({ email: "", phone: "2125550123", country: "US" });
   });
@@ -46,10 +56,18 @@ describe("contactForm", () => {
       form: "form.errors.needsEmailOrPhone",
     });
     expect(
-      validateContactForm({ ...emptyContactForm(), name: "Ana", phone: "48 9" }),
+      validateContactForm({
+        ...emptyContactForm(),
+        name: "Ana",
+        phone: "48 9",
+      }),
     ).toEqual({});
     expect(
-      validateContactForm({ ...emptyContactForm(), name: "Ana", email: "ana@" }),
+      validateContactForm({
+        ...emptyContactForm(),
+        name: "Ana",
+        email: "ana@",
+      }),
     ).toEqual({ email: "form.errors.emailInvalid" });
   });
 
@@ -78,6 +96,9 @@ describe("contactForm", () => {
     const initial = contactFormOf(CONTACT);
     expect(toUpdateInput(initial, initial)).toEqual({});
     expect(
+      toUpdateInput(initial, { ...initial, avatarRef: "avatar-20" }),
+    ).toEqual({ avatarRef: "avatar-20" });
+    expect(
       toUpdateInput(initial, { ...initial, tagIds: [...initial.tagIds] }),
     ).toEqual({});
     expect(
@@ -92,16 +113,20 @@ describe("contactForm", () => {
       phone: { number: "(48) 99102-3381", country: "PT" },
       tagIds: ["t2"],
     });
-    expect(toUpdateInput(initial, { ...initial, phone: " ", name: "Bia" })).toEqual(
-      { name: "Bia", phone: null },
-    );
+    expect(
+      toUpdateInput(initial, { ...initial, phone: " ", name: "Bia" }),
+    ).toEqual({ name: "Bia", phone: null });
   });
 
   it("does not touch an empty phone when only its country changes", () => {
     const noPhone = contactFormOf({ ...CONTACT, phone: null });
     expect(toUpdateInput(noPhone, { ...noPhone, country: "US" })).toEqual({});
     expect(
-      toUpdateInput(noPhone, { ...noPhone, country: "US", phone: "212 555 0123" }),
+      toUpdateInput(noPhone, {
+        ...noPhone,
+        country: "US",
+        phone: "212 555 0123",
+      }),
     ).toEqual({ phone: { number: "212 555 0123", country: "US" } });
   });
 

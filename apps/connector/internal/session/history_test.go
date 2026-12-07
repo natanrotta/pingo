@@ -82,13 +82,16 @@ func (h *harness) count(sql string) (n int) {
 	return
 }
 
-func TestWithoutTheFlagThePairingHistoryOnlySeedsTheChats(t *testing.T) {
+func TestWithoutTheFlagThePairingHistoryWritesNothing(t *testing.T) {
 	h := newHarness(t).paired()
 	if !h.onEvent(h.client, historyEvent(waHistorySync.HistorySync_INITIAL_BOOTSTRAP, 40)) {
 		t.Fatal("not acknowledged")
 	}
-	if n := h.count(`SELECT count(*) FROM chat WHERE device_id = $1`); n != 1 {
-		t.Errorf("%d chats", n)
+	if n := h.count(`SELECT count(*) FROM chat WHERE device_id = $1`); n != 0 {
+		t.Errorf("%d chats seeded without the flag", n)
+	}
+	if n := h.count(`SELECT count(*) FROM contact c JOIN device d ON d.account_id = c.account_id WHERE d.id = $1`); n != 0 {
+		t.Errorf("%d contacts created without the flag", n)
 	}
 	if n := h.count(`SELECT count(*) FROM message WHERE device_id = $1`); n != 0 {
 		t.Errorf("%d messages stored without the flag", n)

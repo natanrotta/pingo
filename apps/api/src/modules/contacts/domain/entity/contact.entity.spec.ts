@@ -17,6 +17,7 @@ describe("Contact", () => {
         nationalNumber: "48991023381",
       },
       instagramUsername: null,
+      avatarRef: "avatar-01",
       tags: [{ id: "t1", label: "Lead", color: "green" }],
       source: "MANUAL",
       createdAt: "2026-01-01T12:00:00.000Z",

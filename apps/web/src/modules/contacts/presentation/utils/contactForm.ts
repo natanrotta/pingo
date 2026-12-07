@@ -1,4 +1,4 @@
-import { ErrorCodes } from "@pingo/shared-types";
+import { ErrorCodes, type AvatarRef } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import type {
   Contact,
@@ -19,6 +19,9 @@ export interface ContactFormValues extends Record<string, unknown> {
   /** ISO 3166 region the phone is read in. */
   country: string;
   tagIds: string[];
+  /** The illustration of a saved contact; empty for a new one, which gets
+   *  one drawn by the API. */
+  avatarRef: string;
 }
 
 export type ContactField = "name" | "email" | "phone";
@@ -37,6 +40,7 @@ export function emptyContactForm(): ContactFormValues {
     phone: "",
     country: DEFAULT_COUNTRY,
     tagIds: [],
+    avatarRef: "",
   };
 }
 
@@ -53,6 +57,7 @@ export function contactFormOf(contact: Contact): ContactFormValues {
       : "",
     country: phone?.country ?? DEFAULT_COUNTRY,
     tagIds: contact.tags.map(({ id }) => id),
+    avatarRef: contact.avatarRef,
   };
 }
 
@@ -105,6 +110,9 @@ export function toUpdateInput(
     input.phone = null;
   }
   if (!sameTagIds(initial.tagIds, values.tagIds)) input.tagIds = values.tagIds;
+  if (values.avatarRef && values.avatarRef !== initial.avatarRef) {
+    input.avatarRef = values.avatarRef as AvatarRef;
+  }
   return input;
 }
 

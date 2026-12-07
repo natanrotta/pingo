@@ -91,6 +91,10 @@ export function useContactForm({
     (tagIds: string[]) => setField("tagIds", tagIds),
     [setField],
   );
+  const changeAvatar = useCallback(
+    (avatarRef: string) => setField("avatarRef", avatarRef),
+    [setField],
+  );
 
   const failed = useCallback(
     (error: unknown) => {
@@ -136,6 +140,7 @@ export function useContactForm({
     change,
     changePhone,
     changeTags,
+    changeAvatar,
     save,
   };
 }
