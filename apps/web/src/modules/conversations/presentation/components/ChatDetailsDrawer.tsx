@@ -179,6 +179,8 @@ export function ChatDetailsDrawer({
               size="lg"
               name={chat.isGroup ? null : chat.name}
               src={chat.avatarUrl}
+              avatarRef={chat.avatarRef}
+              groupSeed={chat.id}
               isGroup={chat.isGroup}
               channel={chat.type}
               channelLabel={channel}

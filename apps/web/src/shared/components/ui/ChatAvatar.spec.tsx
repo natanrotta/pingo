@@ -53,4 +53,28 @@ describe("ChatAvatar", () => {
       "https://api.test/media/avatars/c1",
     );
   });
+
+  it("shows the contact's illustration when there is no photo", () => {
+    renderWithProviders(<ChatAvatar name="Ana Souza" avatarRef="avatar-05" />);
+    expect(avatar()).not.toHaveTextContent("AS");
+    expect(
+      avatar().querySelector("[data-cy='chat-avatar-illustration']"),
+    ).toHaveAttribute("src", expect.stringContaining("avatar-05"));
+  });
+
+  it("prefers the photo to the illustration", () => {
+    renderWithProviders(
+      <ChatAvatar name="Ana" src="/media/avatars/c1" avatarRef="avatar-05" />,
+    );
+    expect(
+      avatar().querySelector("[data-cy='chat-avatar-illustration']"),
+    ).toBeNull();
+  });
+
+  it("stacks three illustrations for a group without a photo", () => {
+    renderWithProviders(<ChatAvatar name="Família" isGroup groupSeed="g1" />);
+    expect(
+      avatar().querySelectorAll("[data-cy='chat-avatar-illustration']"),
+    ).toHaveLength(3);
+  });
 });

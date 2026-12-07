@@ -69,25 +69,29 @@ export function WhatsappTile(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** WhatsApp app tile with the official-API seal at the corner, full color. */
+/** WhatsApp app tile with the official-API seal at the corner, full color.
+ *  The seal is big on purpose: the tile is drawn at 14–18 px in the lists,
+ *  where a small one reads as a dot. The tile shrinks to leave it room. */
 export function WhatsappOfficialTile(props: SVGProps<SVGSVGElement>) {
   const id = useSvgId("wao-tile");
   return (
-    <svg viewBox="0 0 66 66" {...SVG_BASE} {...props}>
-      <WhatsappTileBody id={id} />
-      <circle cx="52" cy="52" r="12.6" fill="#fff" />
+    <svg viewBox="0 0 72 72" {...SVG_BASE} {...props}>
+      <g transform="scale(0.875)">
+        <WhatsappTileBody id={id} />
+      </g>
+      <circle cx="52" cy="52" r="20" fill="#fff" />
       <polygon
-        points="52,41.5 54.33,43.31 57.25,42.91 58.36,45.64 61.09,46.75 60.69,49.67 62.5,52 60.69,54.33 61.09,57.25 58.36,58.36 57.25,61.09 54.33,60.69 52,62.5 49.67,60.69 46.75,61.09 45.64,58.36 42.91,57.25 43.31,54.33 41.5,52 43.31,49.67 42.91,46.75 45.64,45.64 46.75,42.91 49.67,43.31"
+        points="52.00,34.00 55.93,37.32 61.00,36.41 62.75,41.25 67.59,43.00 66.68,48.07 70.00,52.00 66.68,55.93 67.59,61.00 62.75,62.75 61.00,67.59 55.93,66.68 52.00,70.00 48.07,66.68 43.00,67.59 41.25,62.75 36.41,61.00 37.32,55.93 34.00,52.00 37.32,48.07 36.41,43.00 41.25,41.25 43.00,36.41 48.07,37.32"
         fill={SEAL_BLUE}
         stroke={SEAL_BLUE}
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
       <path
-        d="M47.6 52.2l3 3 5.6-6"
+        d="M45 52.4l4.8 4.8 9-9.6"
         fill="none"
         stroke="#fff"
-        strokeWidth="2.6"
+        strokeWidth="4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

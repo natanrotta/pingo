@@ -168,11 +168,7 @@ export function ConversationComposer({
       )}
     </ClosedWindowBar>
   ) : isInstagramClosed ? (
-    <ClosedWindowBar>
-      {t(
-        chat.lastInboundAt === null ? "closed.publicOnly" : "closed.instagram",
-      )}
-    </ClosedWindowBar>
+    <ClosedWindowBar>{t(instagramClosedKey(chat))}</ClosedWindowBar>
   ) : null;
 
   const placeholder = t(
@@ -230,4 +226,12 @@ export function ConversationComposer({
       ) : null}
     </Stack>
   );
+}
+
+/** Why an Instagram chat takes no message in the Direct. A person who never
+ *  wrote there is reached only by the comments and mentions they left, when
+ *  there are some; with none, the chat only has what we sent first. */
+function instagramClosedKey(chat: Chat) {
+  if (chat.lastInboundAt !== null) return "closed.instagram";
+  return chat.hasPostMessages ? "closed.publicOnly" : "closed.instagramNever";
 }

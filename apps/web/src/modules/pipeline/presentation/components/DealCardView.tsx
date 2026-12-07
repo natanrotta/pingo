@@ -87,7 +87,7 @@ export const DealCardView = memo(function DealCardView({
       data-cy="pipeline-deal"
     >
       <Flex align="center" gap="2.5" minW={0}>
-        <ContactAvatar name={deal.contact.name} />
+        <ContactAvatar name={deal.contact.name} avatarRef={deal.contact.avatarRef} />
         <Box flex="1" minW={0}>
           <chakra.button
             type="button"

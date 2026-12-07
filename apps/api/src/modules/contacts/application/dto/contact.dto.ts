@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  AVATAR_REFS,
   CONTACT_BULK_ACTIONS,
   CONTACT_EMAIL_FILTERS,
   MAX_CONTACT_CAMPAIGN_FILTERS,
@@ -85,6 +86,7 @@ export const UpdateContactDTOSchema = z
     email: emailField.nullable().optional(),
     phone: phoneField.nullable().optional(),
     tagIds: tagIdsField.optional(),
+    avatarRef: z.enum(AVATAR_REFS).optional(),
   })
   .strict();
 

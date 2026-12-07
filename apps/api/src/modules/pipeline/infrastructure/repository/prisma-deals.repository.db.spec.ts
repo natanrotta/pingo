@@ -491,6 +491,8 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       contactTags: [{ id: vip.id, label: "VIP", color: "pink" }],
       dealTags: [],
     });
+    // Drawn by the database when the contact was created.
+    expect(card?.contact.avatarRef).toMatch(/^avatar-(0[1-9]|[12]\d|3[0-2])$/);
     expect((await deals.findCard(accountId, mariaDeal.id))?.contact.phone).toBe(
       "+5548991023381",
     );

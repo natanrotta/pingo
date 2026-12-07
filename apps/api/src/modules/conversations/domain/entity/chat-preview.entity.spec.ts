@@ -50,6 +50,15 @@ describe("ChatPreview", () => {
     ).toBe(`/media/avatars/${chat.id}?v=v1`);
   });
 
+  it("gives the contact's illustration, none by default", () => {
+    const chat = makeChat();
+    expect(new ChatPreview(chat, null).toJSON().avatarRef).toBeNull();
+    expect(
+      new ChatPreview(chat, null, null, undefined, "avatar-05").toJSON()
+        .avatarRef,
+    ).toBe("avatar-05");
+  });
+
   it("has a short text, and no contact card", () => {
     expect(
       lastMessage({

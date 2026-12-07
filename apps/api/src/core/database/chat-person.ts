@@ -1,4 +1,4 @@
-import type { DeviceType } from "@pingo/shared-types";
+import type { AvatarRef, DeviceType } from "@pingo/shared-types";
 import type { Prisma } from "@generated/prisma/client";
 
 type Db = Prisma.TransactionClient;
@@ -30,6 +30,7 @@ export const CHAT_PERSON = {
       name: true,
       avatar_key: true,
       avatar_checked_at: true,
+      avatar_ref: true,
       identities: {
         where: {
           identifier_type: { in: ["PHONE", "IG_USERNAME", "IGSID", "BSUID"] },
@@ -69,6 +70,8 @@ export interface ChatPerson {
   /** Of the person's contact, or of the group. */
   avatarKey: string | null;
   avatarCheckedAt: Date | null;
+  /** The contact's illustration; null for a group and without a contact. */
+  avatarRef: AvatarRef | null;
 }
 
 export function personOf(row: ChatPersonRow): ChatPerson {
@@ -82,6 +85,7 @@ export function personOf(row: ChatPersonRow): ChatPerson {
       bsuid: null,
       avatarKey: row.avatar_key,
       avatarCheckedAt: row.avatar_checked_at,
+      avatarRef: null,
     };
   }
   const contact = row.contact;
@@ -104,6 +108,8 @@ export function personOf(row: ChatPersonRow): ChatPerson {
     bsuid: officialAccount === null ? null : identity("BSUID", officialAccount),
     avatarKey: contact?.avatar_key ?? null,
     avatarCheckedAt: contact?.avatar_checked_at ?? null,
+    // The CHECK keeps it in the range.
+    avatarRef: (contact?.avatar_ref as AvatarRef | undefined) ?? null,
   };
 }
 

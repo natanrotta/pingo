@@ -271,10 +271,12 @@ func (s *Session) fetchGroupName(client *whatsmeow.Client, jid types.JID) {
 	}()
 }
 
-// onHistory learns who already talks to this number: without the dates and
-// names, answering an old contact would look like a first contact. The
-// messages themselves are stored only when they were asked for: by a "sync
-// now" (ON_DEMAND), or at pairing by a device created with `sync_history`.
+// onHistory stores what the phone sends only when it was asked for: by a "sync
+// now" (ON_DEMAND), or at pairing by a device created with `sync_history`. Then
+// the chats come with their dates, so answering an old contact is not a first
+// contact. Otherwise nothing is written, not even the chats: the user chose not
+// to bring the phone's conversations, and an old contact counts as a first
+// contact until it writes again.
 func (s *Session) onHistory(client *whatsmeow.Client, e *events.HistorySync) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -287,6 +289,9 @@ func (s *Session) onHistory(client *whatsmeow.Client, e *events.HistorySync) boo
 			return false
 		}
 		keep = syncs
+	}
+	if !keep {
+		return true
 	}
 
 	var chats []db.KnownChat
@@ -316,9 +321,6 @@ func (s *Session) onHistory(client *whatsmeow.Client, e *events.HistorySync) boo
 		if !known.LastMessageAt.IsZero() {
 			chats = append(chats, known)
 		}
-		if !keep {
-			continue
-		}
 		rows := historyRows(client, jid, chat, messages)
 		if err := s.deps.db.SaveHistory(ctx, s.id, chat, rows); err != nil {
 			if db.IsPermanent(err) {
@@ -342,7 +344,7 @@ func (s *Session) onHistory(client *whatsmeow.Client, e *events.HistorySync) boo
 	if stored > 0 {
 		s.log.Info("stored messages from the history", "count", stored, "type", syncType.String())
 	}
-	if keep && isPairingSync(syncType) {
+	if isPairingSync(syncType) {
 		if err := s.deps.db.HistoryProgress(ctx, s.id, e.Data.GetProgress()); err != nil {
 			s.log.Warn("could not save the progress of the history", "error", err)
 		}

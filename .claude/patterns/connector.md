@@ -232,7 +232,9 @@ what official devices had stored encrypted.
     (`POST /v1/sessions/{id}/history`, an ON_DEMAND answer). Then `onHistory` stores the messages
     with the parsing of live ones (`rowOf`), through `db.SaveHistory`: a received one is already
     read, no event is appended (no webhook), and the dashboard hears once per chat
-    (`pingo.history_import`). Otherwise the history only seeds the chats. The pairing import
+    (`pingo.history_import`), and the chats come with their dates (`SeedChats`), so answering
+    an old contact is not a first contact. Otherwise nothing is written, not even the chats: an
+    old contact counts as a first contact until it writes again. The pairing import
     keeps the phone's percent in `device_whatsapp.history_progress` and tells it live
     (`history_sync.progress`, whose id is the device's); 100 closes it (`sync_history` off), as do
     a cancel and a "sync now" from the API, and a closed one never reopens. The API drives a
