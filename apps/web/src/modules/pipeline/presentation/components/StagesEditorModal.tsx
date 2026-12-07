@@ -34,7 +34,7 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { useNotify } from "@/shared/hooks/useNotify";
 
-const COLUMN_WIDTH = "272px";
+const COLUMN_WIDTH = "236px";
 const NEW_STAGE_COLOR: TagColor = "blue";
 
 interface StagesEditorModalProps {
@@ -105,8 +105,8 @@ export function StagesEditorModal({ isOpen, onClose, detail }: StagesEditorModal
         })}
         titleIcon={<PageIconTile icon={FiKanban} accent="teal" />}
         size="cover"
-        maxW="min(1360px, 94vw)"
-        height="min(780px, 86dvh)"
+        maxW="min(1180px, 94vw)"
+        height="min(560px, 84dvh)"
         isBodyFill
         primaryActionLabel={t("stages.save")}
         primaryActionIcon={<FiCheck aria-hidden />}
@@ -128,7 +128,7 @@ export function StagesEditorModal({ isOpen, onClose, detail }: StagesEditorModal
         <Flex
           flex="1"
           minH={0}
-          p="4"
+          p="3"
           gap="0"
           overflowX="auto"
           align="stretch"
