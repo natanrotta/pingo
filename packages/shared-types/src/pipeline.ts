@@ -3,6 +3,7 @@
 // that put a contact in one of them.
 // ------------------------------------------------------------------
 
+import type { AvatarRef } from "./avatars.js";
 import type { TagColor, TagDTO, TagMatch } from "./contacts.js";
 
 /** ENTRY is Base (fixed, first), EXIT is Concluído (fixed, last). */
@@ -200,6 +201,8 @@ export interface DealContactDTO {
   email: string | null;
   /** `+5548991023381`. */
   phone: string | null;
+  /** The contact's illustration, shown in place of the initials. */
+  avatarRef: AvatarRef;
 }
 
 /** A deal on the board and in the drawer. */

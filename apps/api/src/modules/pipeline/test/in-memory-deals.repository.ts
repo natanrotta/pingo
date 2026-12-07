@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AvatarRef } from "@pingo/shared-types";
 import {
   Deal,
   type DealProps,
@@ -35,6 +36,7 @@ export interface InMemoryContact {
   name: string;
   email: string | null;
   phone: string | null;
+  avatarRef?: AvatarRef;
   tags: DealTagRef[];
   deleted?: boolean;
 }
@@ -394,6 +396,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
         name: contact?.name ?? "",
         email: contact?.email ?? null,
         phone: contact?.phone ?? null,
+        avatarRef: contact?.avatarRef ?? "avatar-01",
       },
       contactTags: contact?.tags ?? [],
       dealTags: row.tagIds.flatMap((tagId) => this.tags.get(tagId) ?? []),

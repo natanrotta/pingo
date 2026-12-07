@@ -1,4 +1,5 @@
 import { injectable } from "tsyringe";
+import type { AvatarRef } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -48,6 +49,7 @@ const cardInclude = {
       name: true,
       email: true,
       phone: { select: { e164: true } },
+      avatar_ref: true,
       tags: tagSelect,
     },
   },
@@ -279,6 +281,8 @@ export class PrismaDealsRepository implements IDealsRepository {
         name: row.contact.name,
         email: row.contact.email,
         phone: row.contact.phone?.e164 ?? null,
+        // The CHECK keeps it in the range.
+        avatarRef: row.contact.avatar_ref as AvatarRef,
       },
       contactTags: row.contact.tags.map(({ tag }) => tag).sort(byLabel),
       dealTags: row.tags.map(({ tag }) => tag).sort(byLabel),
