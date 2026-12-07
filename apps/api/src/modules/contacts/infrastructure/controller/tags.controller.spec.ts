@@ -37,6 +37,20 @@ describe("TagsController", () => {
     expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "t1" } });
   });
 
+  it("page → 200 with the query, always for the session's account", async () => {
+    const { req, res, status, json } = mockReqRes({
+      query: { search: "vi", limit: 20, accountId: "x" } as never,
+    });
+    await controller.page(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      search: "vi",
+      limit: 20,
+      accountId: "acc-1",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "t1" } });
+  });
+
   it("create → 201, always for the session's account", async () => {
     const { req, res, status } = mockReqRes({
       body: { label: "Lead", color: "blue", accountId: "x" },

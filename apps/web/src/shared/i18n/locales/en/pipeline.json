@@ -1,0 +1,278 @@
+{
+  "title": "Pipeline",
+  "description": "Your contacts in stages, by origin.",
+  "board": {
+    "emptyStage": "No deals in this stage."
+  },
+  "empty": {
+    "title": "Create your first origin",
+    "description": "An origin is a funnel: Base, the stages you want and Done. Group your origins however you like.",
+    "action": "Create origin"
+  },
+  "error": {
+    "title": "Couldn't load the pipeline",
+    "description": "Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "switcher": {
+    "choose": "Choose an origin",
+    "search": "Search origin or group",
+    "noResults": "Nothing found.",
+    "emptyGroup": "No origins in this group.",
+    "newGroup": "New group",
+    "newOriginIn": "New origin in {{group}}",
+    "editGroup": "Edit group {{group}}",
+    "deleteGroup": "Delete group {{group}}",
+    "deals_zero": "No deals",
+    "deals_one": "{{count}} deal",
+    "deals_other": "{{count}} deals",
+    "title": "Origins",
+    "origins_one": "{{count}} origin",
+    "origins_other": "{{count}} origins",
+    "groups_one": "{{count}} group",
+    "groups_other": "{{count}} groups",
+    "default": "Default",
+    "stages_one": "{{count}} stage",
+    "stages_other": "{{count}} stages",
+    "editOrigin": "Edit the origin {{origin}}",
+    "deleteOrigin": "Delete the origin {{origin}}",
+    "newOrigin": "New origin",
+    "current": "Origin: {{group}} › {{origin}}",
+    "origins_zero": "No origins"
+  },
+  "groupModal": {
+    "createTitle": "New group",
+    "editTitle": "Edit group",
+    "description": "Groups organize your origins in the selector.",
+    "name": "Name",
+    "namePlaceholder": "E.g. Marketing",
+    "color": "Color",
+    "emoji": "Emoji",
+    "preview": "Preview",
+    "previewEmpty": "Group name",
+    "create": "Create group",
+    "save": "Save"
+  },
+  "originModal": {
+    "createTitle": "New origin",
+    "editTitle": "Edit origin",
+    "description": "It starts with the Base and Done stages.",
+    "editDescription": "Rename the origin or move it to another group.",
+    "name": "Name",
+    "namePlaceholder": "E.g. Inbound",
+    "group": "Group",
+    "create": "Create origin",
+    "createIn": "Create in {{group}}",
+    "save": "Save"
+  },
+  "deleteGroup": {
+    "title": "Delete group {{name}}?",
+    "description": "Its origins move to the default group. No deal is lost.",
+    "confirm": "Delete group",
+    "done": "Group deleted"
+  },
+  "deleteOrigin": {
+    "title": "Delete origin {{name}}?",
+    "description": "Its stages and deals are deleted for good. The contacts stay in your base.",
+    "confirm": "Delete origin",
+    "done": "Origin deleted"
+  },
+  "errors": {
+    "nameRequired": "Give it a name.",
+    "groupNameTaken": "A group with this name already exists.",
+    "originNameTaken": "An origin with this name already exists."
+  },
+  "stages": {
+    "open": "Edit stages",
+    "title": "Edit stages",
+    "description": "{{group}} › {{name}} · the stages deals move through.",
+    "save": "Save stages",
+    "saved": "Stages saved",
+    "entry": "Entry · fixed",
+    "exit": "Exit · fixed",
+    "name": "Name",
+    "newName": "New stage",
+    "unnamed": "Unnamed stage",
+    "addHere": "Add a stage here",
+    "moveLeft": "Move {{name}} left",
+    "moveRight": "Move {{name}} right",
+    "remove": "Delete {{name}}",
+    "deals_zero": "No deals",
+    "deals_one": "{{count}} deal",
+    "deals_other": "{{count}} deals",
+    "summary_one": "{{count}} stage · 2 fixed · {{custom}} custom",
+    "summary_other": "{{count}} stages · 2 fixed · {{custom}} custom",
+    "full": "Up to {{max}} stages, Base and Done included.",
+    "removeTitle": "Delete stage {{name}}?",
+    "removeDescription_one": "Its deal goes back to Base when you save.",
+    "removeDescription_other": "Its {{count}} deals go back to Base when you save.",
+    "removeConfirm": "Delete stage",
+    "discardTitle": "Discard your changes?",
+    "discardDescription": "Your changes to the stages are not saved yet.",
+    "discardConfirm": "Discard",
+    "position": "Stage {{n}}",
+    "color": "Color of stage {{name}}"
+  },
+  "deals": {
+    "add": "Add deal",
+    "addTo": "Add deal to {{stage}}",
+    "total_zero": "No deals",
+    "total_one": "{{count}} deal",
+    "total_other": "{{count}} deals",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "won_one": "{{count}} won",
+    "won_other": "{{count}} won",
+    "lost_one": "{{count}} lost",
+    "lost_other": "{{count}} lost",
+    "search": "Search by name, e-mail or phone",
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "OPEN": "Open",
+      "WON": "Won",
+      "LOST": "Lost",
+      "menu": {
+        "all": "All statuses",
+        "OPEN": "Open",
+        "WON": "Won",
+        "LOST": "Lost"
+      }
+    },
+    "sort": {
+      "label": "Order",
+      "manual": "Manual",
+      "longestInStage": "Longest in stage",
+      "shortestInStage": "Shortest in stage",
+      "idle": "Manual order"
+    },
+    "entry": "Entry",
+    "exit": "Exit",
+    "emptyFiltered": "No deals match these filters.",
+    "ageLabel_zero": "Entered this stage today",
+    "ageLabel_one": "{{count}} day in this stage",
+    "ageLabel_other": "{{count}} days in this stage",
+    "moreTags": "+{{count}}",
+    "tagsPlaceholder": "Select tags for the deal",
+    "menu": {
+      "label": "Actions for {{name}}",
+      "open": "Open",
+      "won": "Mark as won",
+      "lost": "Mark as lost",
+      "reopen": "Reopen",
+      "remove": "Remove from pipeline"
+    },
+    "remove": {
+      "title": "Remove {{name}} from the pipeline?",
+      "description": "The deal leaves this origin for good. The contact stays in your base.",
+      "confirm": "Remove",
+      "done": "Deal removed"
+    },
+    "close": {
+      "wonTitle": "Mark as won",
+      "lostTitle": "Mark as lost",
+      "wonDescription": "{{name}} goes to Done as won.",
+      "lostDescription": "{{name}} goes to Done as lost.",
+      "reason": "Lost reason",
+      "reasonPlaceholder": "Choose a reason",
+      "won": "Deal won",
+      "lost": "Deal lost",
+      "reopened": "Deal reopened",
+      "reasonSearch": "Search reason",
+      "newReason": "New reason",
+      "noReasons": "No reasons yet. Create the first below."
+    },
+    "create": {
+      "title": "New deal",
+      "description": "A contact of the base in an origin.",
+      "contact": "Contact",
+      "contactSearch": "Search name, e-mail or phone",
+      "noContacts": "No contacts found.",
+      "change": "Change contact",
+      "stage": "Stage",
+      "status": "Status",
+      "tags": "Tags",
+      "submit": "Create deal",
+      "done": "Deal added",
+      "contactRequired": "Pick a contact.",
+      "contactPlaceholder": "Choose a contact from the base",
+      "origin": "Origin",
+      "contactTags": "From the contact",
+      "tagsHint": "The contact's tags come along. Pick others for this deal only.",
+      "statusOption": {
+        "OPEN": "Open",
+        "WON": "Won",
+        "LOST": "Lost"
+      },
+      "statusHint": {
+        "OPEN": "The deal goes into the chosen stage.",
+        "WON": "The deal goes straight to Done, as won.",
+        "LOST": "The deal goes straight to Done, as lost."
+      }
+    },
+    "modal": {
+      "title": "Edit deal",
+      "since": "since {{date}}",
+      "stage": "Stage",
+      "status": "Status",
+      "dealTags": "Deal tags",
+      "lostReason": "Lost reason",
+      "remove": "Remove from pipeline",
+      "notFound": "This deal no longer exists.",
+      "loadError": "This deal could not be loaded.",
+      "description": "Deal of {{name}}.",
+      "save": "Save",
+      "saved": "Deal saved",
+      "inStage": "In stage",
+      "tabs": {
+        "label": "Deal and contact",
+        "deal": "Deal",
+        "contact": "Contact",
+        "contactError": "The contact has an error"
+      }
+    },
+    "drag": {
+      "instructions": "To move a deal, focus its card and press space. Use the arrow keys to choose the place, space to drop and Esc to cancel.",
+      "pickedUp": "You picked up {{name}}.",
+      "over": "{{name}} over {{stage}}.",
+      "dropped": "{{name}} dropped in {{stage}}.",
+      "cancelled": "Moving {{name}} was cancelled.",
+      "moved": "Deal moved to {{stage}}",
+      "closeTitle": "Close deal",
+      "closeDescription": "{{name}} goes to Done. Won or lost?"
+    },
+    "import": {
+      "open": "Import from contacts",
+      "title": "Add contacts to {{origin}}",
+      "description": "Each contact becomes a deal in {{group}} › {{origin}}.",
+      "stage": "Join the stage",
+      "list": "Contacts",
+      "selectAll": "Select all ({{count}})",
+      "limit": "Up to {{max}} per import, oldest first.",
+      "selected_one": "1 contact selected",
+      "selected_other": "{{count}} contacts selected",
+      "submit_one": "Add 1 contact",
+      "submit_other": "Add {{count}} contacts",
+      "done_one": "1 deal added",
+      "done_other": "{{count}} deals added",
+      "none": "No deals added: the contacts are no longer in the base.",
+      "search": "Search name or e-mail",
+      "selected_zero": "Select the contacts",
+      "submit_zero": "Add"
+    },
+    "columnError": "This stage could not be loaded.",
+    "ageShort": {
+      "now": "now",
+      "hours": "{{count}}h",
+      "days": "{{count}}d",
+      "weeks": "{{count}}w"
+    },
+    "entryLocked": "Entry stage, fixed",
+    "exitLocked": "Exit stage, fixed",
+    "fields": {
+      "value": "Value",
+      "description": "Description",
+      "descriptionPlaceholder": "Context, next steps, agreements…"
+    }
+  }
+}

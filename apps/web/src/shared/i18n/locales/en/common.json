@@ -21,6 +21,7 @@
     "api": "API & MCP",
     "inbox": "Inbox",
     "contacts": "Contacts",
+    "pipeline": "Pipeline",
     "emailMarketing": "E-mail",
     "templates": "Templates",
     "withUnread": "{{label}}, with unread messages"
@@ -201,5 +202,22 @@
       "cancel": "Cancel reply"
     },
     "deleting": "Deleting…"
+  },
+  "searchSelect": {
+    "namePlaceholder": "Name",
+    "create": "Create",
+    "createNamed": "Create “{{label}}”",
+    "loading": "Loading",
+    "loadMore": "Load more"
+  },
+  "richText": {
+    "toolbar": "Formatting",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "tooLong": "The text is too long."
   }
 }

@@ -66,6 +66,21 @@ describe("parseLiveNotice", () => {
     });
   });
 
+  it("reads the deals of an origin, which have no device", () => {
+    expect(
+      parseLiveNotice('{"a":"acc","t":"deal.updated","p":"pipe"}'),
+    ).toEqual({
+      accountId: "acc",
+      event: {
+        type: "deal.updated",
+        deviceId: null,
+        chatId: null,
+        messageId: null,
+        pipelineId: "pipe",
+      },
+    });
+  });
+
   it("leaves out the ids the notice does not have", () => {
     expect(
       parseLiveNotice('{"a":"acc","t":"device.updated","d":"dev"}')?.event,
@@ -123,6 +138,7 @@ describe("parseLiveNotice", () => {
       "a campaign event without its campaign",
       '{"a":"acc","t":"email_campaign.updated"}',
     ],
+    ["a deal event without its origin", '{"a":"acc","t":"deal.updated"}'],
   ])("refuses %s", (_case, payload) => {
     expect(parseLiveNotice(payload)).toBeNull();
   });

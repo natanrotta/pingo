@@ -64,6 +64,23 @@ export interface TagWithCountDTO extends TagDTO {
   contactCount: number;
 }
 
+/** `GET /tags/page?search&cursor&limit` query: by label (A→Z), a page at a
+ *  time, for a picker. */
+export interface ListTagPageQueryDTO {
+  /** A piece of the label, any case. */
+  search?: string;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
+  /** 1–100; 20 when not given. */
+  limit?: number;
+}
+
+/** `GET /tags/page` 200. */
+export interface TagPageDTO {
+  tags: TagWithCountDTO[];
+  nextCursor: string | null;
+}
+
 export interface ContactPhoneDTO {
   /** `+5548991023381`. */
   e164: string;

@@ -11,6 +11,8 @@ export const ROUTE_PATHS = {
   templates: "/templates",
   contacts: "/contacts",
   emailMarketing: "/email-marketing",
+  /** The board of an origin; with no id, the last one opened. */
+  pipeline: "/pipeline/:pipelineId?",
   api: "/api",
   settings: "/settings",
 

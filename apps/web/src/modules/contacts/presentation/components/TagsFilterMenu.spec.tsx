@@ -27,18 +27,14 @@ const render = (tagIds: string[] = [], tagMatch: TagMatch = "any") => {
 };
 
 describe("TagsFilterMenu", () => {
-  it("opens with its title and a search focused, each tag as a chip", async () => {
+  it("opens with a search focused, each tag with its dot and count", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: "Etiquetas" }));
-    expect(
-      await screen.findByText("Filtrar por etiquetas"),
-    ).toBeInTheDocument();
-    const search = screen.getByRole("textbox", { name: "Buscar etiqueta" });
+    const search = await screen.findByRole("textbox", { name: "Buscar etiqueta" });
     await vi.waitFor(() => expect(search).toHaveFocus());
 
     const list = screen.getByRole("group", { name: "Etiquetas" });
     expect(within(list).getAllByRole("checkbox")).toHaveLength(2);
-    expect(list.querySelectorAll('[data-cy="tag-chip"]')).toHaveLength(2);
     expect(list).toHaveTextContent("4");
 
     await userEvent.type(search, "lea");

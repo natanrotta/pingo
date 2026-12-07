@@ -60,7 +60,7 @@ export const MenuRadioItem = React.forwardRef<
   return (
     <ChakraMenu.RadioItem ref={ref} color="text.primary" {...rest}>
       {children}
-      <ChakraMenu.ItemIndicator ms="auto">
+      <ChakraMenu.ItemIndicator position="static" ms="auto" flexShrink={0}>
         <FiCheck />
       </ChakraMenu.ItemIndicator>
     </ChakraMenu.RadioItem>
@@ -76,7 +76,7 @@ export const MenuCheckboxItem = React.forwardRef<
   return (
     <ChakraMenu.CheckboxItem ref={ref} color="text.primary" {...rest}>
       {children}
-      <ChakraMenu.ItemIndicator ms="auto">
+      <ChakraMenu.ItemIndicator position="static" ms="auto" flexShrink={0}>
         <FiCheck />
       </ChakraMenu.ItemIndicator>
     </ChakraMenu.CheckboxItem>

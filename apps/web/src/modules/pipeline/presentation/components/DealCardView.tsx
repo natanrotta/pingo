@@ -1,0 +1,206 @@
+import { memo } from "react";
+import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import { TagChip } from "@/modules/contacts";
+import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
+import {
+  contactLineOf,
+  daysInStage,
+  STAGE_AGE_COLORS,
+  stageAge,
+  stageAgeTone,
+  visibleTags,
+} from "@/modules/pipeline/presentation/utils/dealCard";
+import {
+  FiCheck,
+  FiClock,
+  FiCornerUpLeft,
+  FiExternalLink,
+  FiTrash2,
+  FiX,
+} from "@/shared/components/icons";
+import { ActionMenu, type ActionMenuItem } from "@/shared/components/ui/ActionMenu";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+import { formatCents, formatCentsCompact } from "@/shared/utils/money";
+import { ContactAvatar } from "./ContactAvatar";
+
+export interface DealActions {
+  onOpen: (deal: DealCard) => void;
+  onClose: (deal: DealCard, status: "WON" | "LOST") => void;
+  onReopen: (deal: DealCard) => void;
+  onRemove: (deal: DealCard) => void;
+}
+
+interface DealCardViewProps extends DealActions {
+  deal: DealCard;
+  /** "Now", the same for every card of the board. */
+  now: number;
+}
+
+/** A deal in its column: the contact on a tinted avatar, its e-mail or phone,
+ *  up to two tags and, under a hairline, won or lost and the time in the
+ *  stage. The ⋮ menu shows on hover or focus. */
+export const DealCardView = memo(function DealCardView({
+  deal,
+  now,
+  onOpen,
+  onClose,
+  onReopen,
+  onRemove,
+}: DealCardViewProps) {
+  const { t } = useTranslation("pipeline");
+  const { shown, hidden } = visibleTags(deal);
+  const line = contactLineOf(deal);
+  const days = daysInStage(deal.stageEnteredAt, now);
+  const age = stageAge(deal.stageEnteredAt, now);
+  const ageColor = STAGE_AGE_COLORS[stageAgeTone(days)];
+  const isOpen = deal.status === "OPEN";
+  const items: ActionMenuItem[] = [
+    { label: t("deals.menu.open"), icon: FiExternalLink, onClick: () => onOpen(deal) },
+    ...(isOpen
+      ? [
+          { label: t("deals.menu.won"), icon: FiCheck, onClick: () => onClose(deal, "WON") },
+          { label: t("deals.menu.lost"), icon: FiX, onClick: () => onClose(deal, "LOST") },
+        ]
+      : [{ label: t("deals.menu.reopen"), icon: FiCornerUpLeft, onClick: () => onReopen(deal) }]),
+    { label: t("deals.menu.remove"), icon: FiTrash2, isDanger: true, onClick: () => onRemove(deal) },
+  ];
+
+  return (
+    <Stack
+      as="article"
+      aria-label={deal.contact.name}
+      data-deal-card
+      gap="2.5"
+      p="3.5"
+      pb="2.5"
+      borderRadius="xl"
+      borderWidth="1px"
+      borderColor="border.subtle"
+      bg="bg.surface"
+      boxShadow="xs"
+      transition="border-color 0.15s, box-shadow 0.15s"
+      _hover={{
+        borderColor: "border.default",
+        boxShadow: "sm",
+      }}
+      data-cy="pipeline-deal"
+    >
+      <Flex align="center" gap="2.5" minW={0}>
+        <ContactAvatar name={deal.contact.name} />
+        <Box flex="1" minW={0}>
+          <chakra.button
+            type="button"
+            display="block"
+            maxW="full"
+            textAlign="start"
+            fontSize="sm"
+            fontWeight="semibold"
+            color="text.primary"
+            lineHeight="1.35"
+            truncate
+            onClick={() => onOpen(deal)}
+            _hover={{ textDecoration: "underline", textUnderlineOffset: "2px" }}
+            data-cy="pipeline-deal-open"
+          >
+            {deal.contact.name}
+          </chakra.button>
+          {line ? (
+            <Text fontSize="xs" color="text.muted" lineHeight="1.4" truncate>
+              {line}
+            </Text>
+          ) : null}
+        </Box>
+        <Box
+          css={{
+            "& button": { opacity: 0, transition: "opacity 0.15s" },
+            "[data-deal-card]:hover & button, & button:focus-visible, & button[aria-expanded=true]":
+              { opacity: 1 },
+            "@media (hover: none)": { "& button": { opacity: 1 } },
+          }}
+        >
+          <ActionMenu
+            items={items}
+            triggerLabel={t("deals.menu.label", { name: deal.contact.name })}
+          />
+        </Box>
+      </Flex>
+      {shown.length > 0 ? (
+        <Flex gap="1" wrap="wrap" minW={0}>
+          {shown.map((tag) => (
+            <TagChip key={tag.id} label={tag.label} color={tag.color} />
+          ))}
+          {hidden > 0 ? (
+            <Flex
+              as="span"
+              align="center"
+              h="5"
+              px="1.5"
+              borderRadius="full"
+              bg="bg.muted"
+              fontSize="2xs"
+              fontWeight="medium"
+              color="text.secondary"
+            >
+              {t("deals.moreTags", { count: hidden })}
+            </Flex>
+          ) : null}
+        </Flex>
+      ) : null}
+      <Flex
+        align="center"
+        justify="space-between"
+        gap="2"
+        minW={0}
+        pt="2"
+        borderTopWidth="1px"
+        borderColor="border.subtle"
+      >
+        {isOpen ? (
+          deal.valueCents !== null ? (
+            <Text
+              fontSize="sm"
+              fontWeight="semibold"
+              color="text.primary"
+              textStyle="numeric"
+              truncate
+              title={formatCents(deal.valueCents)}
+              data-cy="pipeline-deal-value"
+            >
+              {formatCentsCompact(deal.valueCents)}
+            </Text>
+          ) : (
+            <span />
+          )
+        ) : (
+          <Flex align="center" gap="2" minW={0}>
+            <StatusBadge
+              status={deal.status === "WON" ? "success" : "error"}
+              label={t(`deals.status.${deal.status}`)}
+            />
+            {deal.lostReason ? (
+              <Text fontSize="xs" color="text.muted" truncate>
+                {deal.lostReason}
+              </Text>
+            ) : null}
+          </Flex>
+        )}
+        <Flex
+          align="center"
+          gap="1"
+          flexShrink={0}
+          color={ageColor}
+          title={t("deals.ageLabel", { count: days })}
+          data-cy="pipeline-deal-age"
+        >
+          <Icon boxSize="3" aria-hidden>
+            <FiClock />
+          </Icon>
+          <Text fontSize="xs" fontWeight="medium" fontVariantNumeric="tabular-nums">
+            {t(`deals.ageShort.${age.unit}`, { count: age.count })}
+          </Text>
+        </Flex>
+      </Flex>
+    </Stack>
+  );
+});

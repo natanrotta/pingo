@@ -1,0 +1,148 @@
+import { memo, useMemo } from "react";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import { DEAL_SORTS, DEAL_STATUSES } from "@pingo/shared-types";
+import { TagDot, TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
+import type {
+  DealSort,
+  PipelineBoard,
+} from "@/modules/pipeline/domain/entities/Pipeline";
+import type { StatusFilter } from "@/modules/pipeline/presentation/utils/boardFilters";
+import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { FilterMenu } from "@/shared/components/ui/FilterMenu";
+
+interface BoardToolbarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+  tags: TagWithCount[];
+  tagIds: readonly string[];
+  onToggleTag: (tagId: string) => void;
+  onClearTags: () => void;
+  status: StatusFilter;
+  onStatusChange: (status: StatusFilter) => void;
+  sort: DealSort;
+  onSortChange: (sort: DealSort) => void;
+  counts: PipelineBoard | undefined;
+}
+
+/** The dot of each status in the menu: blue open, green won, red lost. */
+const STATUS_DOT = { OPEN: "blue", WON: "green", LOST: "red" } as const;
+
+/** Above the board: the search, the tags, the status, the order and, at the
+ *  end, how many deals match, open, won and lost. */
+export const BoardToolbar = memo(function BoardToolbar({
+  search,
+  onSearchChange,
+  tags,
+  tagIds,
+  onToggleTag,
+  onClearTags,
+  status,
+  onStatusChange,
+  sort,
+  onSortChange,
+  counts,
+}: BoardToolbarProps) {
+  const { t } = useTranslation("pipeline");
+  const statusOptions = useMemo(
+    () => [
+      { value: "all" as const, label: t("deals.status.menu.all") },
+      ...DEAL_STATUSES.map((value) => ({
+        value,
+        label: t(`deals.status.menu.${value}`),
+        icon: <TagDot color={STATUS_DOT[value]} />,
+      })),
+    ],
+    [t],
+  );
+  const sortOptions = useMemo(
+    () =>
+      DEAL_SORTS.map((value) => ({ value, label: t(`deals.sort.${value}`) })),
+    [t],
+  );
+  return (
+    <Flex gap="2" align="center" wrap="wrap" data-cy="pipeline-toolbar">
+      <Box flex="1 1 240px" maxW="380px">
+        <FilterBar
+          size="sm"
+          searchValue={search}
+          onSearchChange={onSearchChange}
+          searchPlaceholder={t("deals.search")}
+        />
+      </Box>
+      <TagsFilterMenu
+        tags={tags}
+        tagIds={tagIds}
+        onToggle={onToggleTag}
+        onClear={onClearTags}
+      />
+      <FilterMenu<StatusFilter>
+        label={t("deals.status.label")}
+        value={status}
+        allValue="all"
+        options={statusOptions}
+        onChange={onStatusChange}
+        dataCy="pipeline-status-filter"
+      />
+      <FilterMenu<DealSort>
+        label={t("deals.sort.idle")}
+        value={sort}
+        allValue="manual"
+        options={sortOptions}
+        onChange={onSortChange}
+        dataCy="pipeline-sort"
+      />
+      <Box flex="1" />
+      {counts ? <BoardSummary counts={counts} /> : null}
+    </Flex>
+  );
+});
+
+const SUMMARY_DOTS = {
+  open: "status.info.fg",
+  won: "status.success.fg",
+  lost: "status.error.fg",
+} as const;
+
+/** "12 negócios · • 9 em aberto · • 1 ganho · • 2 perdidos", in a pill. */
+function BoardSummary({ counts }: { counts: PipelineBoard }) {
+  const { t } = useTranslation("pipeline");
+  return (
+    <Flex
+      align="center"
+      gap="3"
+      h="9"
+      px="3.5"
+      borderRadius="lg"
+      borderWidth="1px"
+      borderColor="border.subtle"
+      bg="bg.surface"
+      fontSize="sm"
+      whiteSpace="nowrap"
+      fontVariantNumeric="tabular-nums"
+      data-cy="pipeline-summary"
+    >
+      <Text as="span" fontWeight="semibold" color="text.primary">
+        {t("deals.total", { count: counts.total })}
+      </Text>
+      {(["open", "won", "lost"] as const).map((key) => (
+        <Flex
+          key={key}
+          as="span"
+          align="center"
+          gap="1.5"
+          color="text.secondary"
+        >
+          <Box
+            as="span"
+            aria-hidden
+            boxSize="1.5"
+            borderRadius="full"
+            bg={SUMMARY_DOTS[key]}
+          />
+          {t(`deals.${key}`, { count: counts[key] })}
+        </Flex>
+      ))}
+    </Flex>
+  );
+}

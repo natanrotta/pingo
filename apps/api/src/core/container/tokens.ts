@@ -24,6 +24,13 @@ export const DI_TOKENS = {
   ContactsRepository: "ContactsRepository",
   TagsRepository: "TagsRepository",
 
+  // Pipeline
+  PipelineGroupsRepository: "PipelineGroupsRepository",
+  PipelinesRepository: "PipelinesRepository",
+  PipelineStagesRepository: "PipelineStagesRepository",
+  DealsRepository: "DealsRepository",
+  LostReasonsRepository: "LostReasonsRepository",
+
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",
   EmailTemplatesRepository: "EmailTemplatesRepository",

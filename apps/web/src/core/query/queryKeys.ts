@@ -81,6 +81,31 @@ export const queryKeys = {
     all: ["tags"] as const,
     /** Every tag of the account, with its count of contacts. */
     list: () => [...queryKeys.tags.all, "list"] as const,
+    /** A picker's pages, by its search. */
+    page: (search: string) => [...queryKeys.tags.all, "page", search] as const,
+  },
+  pipeline: {
+    all: ["pipeline"] as const,
+    /** The groups with their origins and counts (the selector). */
+    groups: () => [...queryKeys.pipeline.all, "groups"] as const,
+    details: () => [...queryKeys.pipeline.all, "detail"] as const,
+    /** One origin with its group and stages. */
+    detail: (id: string) => [...queryKeys.pipeline.details(), id] as const,
+    /** Everything about an origin's deals: its board counts and columns. */
+    deals: (pipelineId: string) =>
+      [...queryKeys.pipeline.all, "deals", pipelineId] as const,
+    board: (pipelineId: string, filter: object) =>
+      [...queryKeys.pipeline.deals(pipelineId), "board", filter] as const,
+    column: (pipelineId: string, stageId: string, filter: object, sort: string) =>
+      [...queryKeys.pipeline.deals(pipelineId), "column", stageId, filter, sort] as const,
+    /** One deal, for the drawer: under its origin, so whatever refreshes the
+     *  board refreshes it too. */
+    deal: (pipelineId: string, id: string) =>
+      [...queryKeys.pipeline.deals(pipelineId), "deal", id] as const,
+    lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
+    /** The lost reasons a picker shows, by its search. */
+    lostReasonPage: (search: string) =>
+      [...queryKeys.pipeline.lostReasons(), "page", search] as const,
   },
   emailMarketing: {
     all: ["email-marketing"] as const,

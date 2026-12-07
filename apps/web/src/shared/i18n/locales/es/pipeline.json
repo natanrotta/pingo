@@ -1,0 +1,278 @@
+{
+  "title": "Pipeline",
+  "description": "Tus contactos en etapas, por origen.",
+  "board": {
+    "emptyStage": "Ningún negocio en esta etapa."
+  },
+  "empty": {
+    "title": "Crea tu primer origen",
+    "description": "Un origen es un embudo: Base, las etapas que quieras y Concluido. Agrupa tus orígenes como prefieras.",
+    "action": "Crear origen"
+  },
+  "error": {
+    "title": "No se pudo cargar el pipeline",
+    "description": "Revisa tu conexión e inténtalo de nuevo.",
+    "retry": "Intentar de nuevo"
+  },
+  "switcher": {
+    "choose": "Elige un origen",
+    "search": "Buscar origen o grupo",
+    "noResults": "No se encontró nada.",
+    "emptyGroup": "Ningún origen en este grupo.",
+    "newGroup": "Nuevo grupo",
+    "newOriginIn": "Nuevo origen en {{group}}",
+    "editGroup": "Editar el grupo {{group}}",
+    "deleteGroup": "Eliminar el grupo {{group}}",
+    "deals_zero": "Ningún negocio",
+    "deals_one": "{{count}} negocio",
+    "deals_other": "{{count}} negocios",
+    "title": "Orígenes",
+    "origins_one": "{{count}} origen",
+    "origins_other": "{{count}} orígenes",
+    "groups_one": "{{count}} grupo",
+    "groups_other": "{{count}} grupos",
+    "default": "Predeterminado",
+    "stages_one": "{{count}} etapa",
+    "stages_other": "{{count}} etapas",
+    "editOrigin": "Editar el origen {{origin}}",
+    "deleteOrigin": "Eliminar el origen {{origin}}",
+    "newOrigin": "Nuevo origen",
+    "current": "Origen: {{group}} › {{origin}}",
+    "origins_zero": "Ningún origen"
+  },
+  "groupModal": {
+    "createTitle": "Nuevo grupo",
+    "editTitle": "Editar grupo",
+    "description": "Los grupos organizan tus orígenes en el selector.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Marketing",
+    "color": "Color",
+    "emoji": "Emoji",
+    "preview": "Vista previa",
+    "previewEmpty": "Nombre del grupo",
+    "create": "Crear grupo",
+    "save": "Guardar"
+  },
+  "originModal": {
+    "createTitle": "Nuevo origen",
+    "editTitle": "Editar origen",
+    "description": "Empieza con las etapas Base y Concluido.",
+    "editDescription": "Cambia el nombre o lleva el origen a otro grupo.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: Inbound",
+    "group": "Grupo",
+    "create": "Crear origen",
+    "createIn": "Crear en {{group}}",
+    "save": "Guardar"
+  },
+  "deleteGroup": {
+    "title": "¿Eliminar el grupo {{name}}?",
+    "description": "Sus orígenes pasan al grupo predeterminado. No se pierde ningún negocio.",
+    "confirm": "Eliminar grupo",
+    "done": "Grupo eliminado"
+  },
+  "deleteOrigin": {
+    "title": "¿Eliminar el origen {{name}}?",
+    "description": "Sus etapas y negocios se eliminan para siempre. Los contactos siguen en tu base.",
+    "confirm": "Eliminar origen",
+    "done": "Origen eliminado"
+  },
+  "errors": {
+    "nameRequired": "Ponle un nombre.",
+    "groupNameTaken": "Ya existe un grupo con ese nombre.",
+    "originNameTaken": "Ya existe un origen con ese nombre."
+  },
+  "stages": {
+    "open": "Editar etapas",
+    "title": "Editar etapas",
+    "description": "{{group}} › {{name}} · las etapas por las que pasan los negocios.",
+    "save": "Guardar etapas",
+    "saved": "Etapas guardadas",
+    "entry": "Entrada · fija",
+    "exit": "Salida · fija",
+    "name": "Nombre",
+    "newName": "Nueva etapa",
+    "unnamed": "Etapa sin nombre",
+    "addHere": "Agregar etapa aquí",
+    "moveLeft": "Mover {{name}} a la izquierda",
+    "moveRight": "Mover {{name}} a la derecha",
+    "remove": "Eliminar {{name}}",
+    "deals_zero": "Ningún negocio",
+    "deals_one": "{{count}} negocio",
+    "deals_other": "{{count}} negocios",
+    "summary_one": "{{count}} etapa · 2 fijas · {{custom}} personalizables",
+    "summary_other": "{{count}} etapas · 2 fijas · {{custom}} personalizables",
+    "full": "Hasta {{max}} etapas, Base y Concluido incluidas.",
+    "removeTitle": "¿Eliminar la etapa {{name}}?",
+    "removeDescription_one": "Su negocio vuelve a Base cuando guardes.",
+    "removeDescription_other": "Sus {{count}} negocios vuelven a Base cuando guardes.",
+    "removeConfirm": "Eliminar etapa",
+    "discardTitle": "¿Descartar los cambios?",
+    "discardDescription": "Los cambios en las etapas aún no se guardaron.",
+    "discardConfirm": "Descartar",
+    "position": "Etapa {{n}}",
+    "color": "Color de la etapa {{name}}"
+  },
+  "deals": {
+    "add": "Agregar negocio",
+    "addTo": "Agregar negocio en {{stage}}",
+    "total_zero": "Ningún negocio",
+    "total_one": "{{count}} negocio",
+    "total_other": "{{count}} negocios",
+    "open_one": "{{count}} abierto",
+    "open_other": "{{count}} abiertos",
+    "won_one": "{{count}} ganado",
+    "won_other": "{{count}} ganados",
+    "lost_one": "{{count}} perdido",
+    "lost_other": "{{count}} perdidos",
+    "search": "Buscar por nombre, e-mail o teléfono",
+    "status": {
+      "label": "Estado",
+      "all": "Todos",
+      "OPEN": "Abierto",
+      "WON": "Ganado",
+      "LOST": "Perdido",
+      "menu": {
+        "all": "Todos los estados",
+        "OPEN": "Abiertos",
+        "WON": "Ganados",
+        "LOST": "Perdidos"
+      }
+    },
+    "sort": {
+      "label": "Orden",
+      "manual": "Manual",
+      "longestInStage": "Más tiempo en la etapa",
+      "shortestInStage": "Menos tiempo en la etapa",
+      "idle": "Orden manual"
+    },
+    "entry": "Entrada",
+    "exit": "Salida",
+    "emptyFiltered": "Ningún negocio con estos filtros.",
+    "ageLabel_zero": "Entró hoy en esta etapa",
+    "ageLabel_one": "Hace {{count}} día en esta etapa",
+    "ageLabel_other": "Hace {{count}} días en esta etapa",
+    "moreTags": "+{{count}}",
+    "tagsPlaceholder": "Selecciona etiquetas para el negocio",
+    "menu": {
+      "label": "Acciones de {{name}}",
+      "open": "Abrir",
+      "won": "Marcar como ganado",
+      "lost": "Marcar como perdido",
+      "reopen": "Reabrir",
+      "remove": "Quitar del pipeline"
+    },
+    "remove": {
+      "title": "¿Quitar a {{name}} del pipeline?",
+      "description": "El negocio sale de este origen para siempre. El contacto sigue en tu base.",
+      "confirm": "Quitar",
+      "done": "Negocio quitado"
+    },
+    "close": {
+      "wonTitle": "Marcar como ganado",
+      "lostTitle": "Marcar como perdido",
+      "wonDescription": "{{name}} va a Concluido como ganado.",
+      "lostDescription": "{{name}} va a Concluido como perdido.",
+      "reason": "Motivo de la pérdida",
+      "reasonPlaceholder": "Elige un motivo",
+      "won": "Negocio ganado",
+      "lost": "Negocio perdido",
+      "reopened": "Negocio reabierto",
+      "reasonSearch": "Buscar motivo",
+      "newReason": "Nuevo motivo",
+      "noReasons": "Aún no hay motivos. Crea el primero abajo."
+    },
+    "create": {
+      "title": "Nuevo negocio",
+      "description": "Un contacto de la base dentro de un origen.",
+      "contact": "Contacto",
+      "contactSearch": "Buscar nombre, e-mail o teléfono",
+      "noContacts": "Ningún contacto encontrado.",
+      "change": "Cambiar contacto",
+      "stage": "Etapa",
+      "status": "Estado",
+      "tags": "Etiquetas",
+      "submit": "Crear negocio",
+      "done": "Negocio agregado",
+      "contactRequired": "Elige un contacto.",
+      "contactPlaceholder": "Elige un contacto de la base",
+      "origin": "Origen",
+      "contactTags": "Del contacto",
+      "tagsHint": "Las etiquetas del contacto vienen con él. Marca otras solo para este negocio.",
+      "statusOption": {
+        "OPEN": "Abierto",
+        "WON": "Ganado",
+        "LOST": "Perdido"
+      },
+      "statusHint": {
+        "OPEN": "El negocio entra en la etapa elegida.",
+        "WON": "El negocio entra directo en Concluido, como ganado.",
+        "LOST": "El negocio entra directo en Concluido, como perdido."
+      }
+    },
+    "modal": {
+      "title": "Editar negocio",
+      "since": "desde {{date}}",
+      "stage": "Etapa",
+      "status": "Estado",
+      "dealTags": "Etiquetas del negocio",
+      "lostReason": "Motivo de la pérdida",
+      "remove": "Quitar del pipeline",
+      "notFound": "Este negocio ya no existe.",
+      "loadError": "No se pudo cargar este negocio.",
+      "description": "Negocio de {{name}}.",
+      "save": "Guardar",
+      "saved": "Negocio guardado",
+      "inStage": "En la etapa",
+      "tabs": {
+        "label": "Negocio y contacto",
+        "deal": "Negocio",
+        "contact": "Contacto",
+        "contactError": "El contacto tiene un error"
+      }
+    },
+    "drag": {
+      "instructions": "Para mover un negocio, enfoca su tarjeta y pulsa espacio. Usa las flechas para elegir el lugar, espacio para soltar y Esc para cancelar.",
+      "pickedUp": "Tomaste {{name}}.",
+      "over": "{{name}} sobre {{stage}}.",
+      "dropped": "{{name}} soltado en {{stage}}.",
+      "cancelled": "Se canceló el movimiento de {{name}}.",
+      "moved": "Negocio movido a {{stage}}",
+      "closeTitle": "Cerrar negocio",
+      "closeDescription": "{{name}} va a Concluido. ¿Ganado o perdido?"
+    },
+    "import": {
+      "open": "Importar de la base",
+      "title": "Agregar contactos a {{origin}}",
+      "description": "Cada contacto se vuelve un negocio en {{group}} › {{origin}}.",
+      "stage": "Entran en la etapa",
+      "list": "Contactos",
+      "selectAll": "Seleccionar todos ({{count}})",
+      "limit": "Hasta {{max}} por importación, los más antiguos primero.",
+      "selected_one": "1 contacto seleccionado",
+      "selected_other": "{{count}} contactos seleccionados",
+      "submit_one": "Agregar 1 contacto",
+      "submit_other": "Agregar {{count}} contactos",
+      "done_one": "1 negocio agregado",
+      "done_other": "{{count}} negocios agregados",
+      "none": "Ningún negocio agregado: los contactos ya no están en la base.",
+      "search": "Buscar nombre o e-mail",
+      "selected_zero": "Selecciona los contactos",
+      "submit_zero": "Agregar"
+    },
+    "columnError": "No se pudo cargar esta etapa.",
+    "ageShort": {
+      "now": "ahora",
+      "hours": "{{count}}h",
+      "days": "{{count}}d",
+      "weeks": "{{count}} sem"
+    },
+    "entryLocked": "Etapa de entrada, fija",
+    "exitLocked": "Etapa de salida, fija",
+    "fields": {
+      "value": "Valor",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Contexto, próximos pasos, acuerdos…"
+    }
+  }
+}

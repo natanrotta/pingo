@@ -3,9 +3,11 @@ import { container } from "tsyringe";
 import {
   CreateTagUseCase,
   DeleteTagUseCase,
+  ListTagPageUseCase,
   ListTagsUseCase,
   UpdateTagUseCase,
 } from "@modules/contacts/application/use-case/tags";
+import type { PickerPageQuery } from "@shared/dto/common.dto";
 
 /** The account's tags, to put on contacts. */
 export class TagsController {
@@ -13,6 +15,15 @@ export class TagsController {
     const data = await container
       .resolve(ListTagsUseCase)
       .execute(req.auth.accountId);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  /** A page by label, for a picker. */
+  async page(req: Request, res: Response): Promise<Response> {
+    const data = await container.resolve(ListTagPageUseCase).execute({
+      ...(req.query as unknown as PickerPageQuery),
+      accountId: req.auth.accountId,
+    });
     return res.status(200).json({ ok: true, data });
   }
 

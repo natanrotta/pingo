@@ -1,0 +1,38 @@
+import type { Pipeline } from "../entity/pipeline.entity";
+import type { PipelineStage } from "../entity/pipeline-stage.entity";
+
+export interface CreatePipelineData {
+  groupId: string;
+  name: string;
+}
+
+/** A pipeline in the selector. */
+export interface PipelineSummary {
+  pipeline: Pipeline;
+  dealCount: number;
+  stageCount: number;
+}
+
+/** A name is one pipeline's per account, whatever its case (409
+ *  `PIPELINE_NAME_TAKEN`). The group is the caller's to check is the
+ *  account's. */
+export interface IPipelinesRepository {
+  findById(accountId: string, id: string): Promise<Pipeline | null>;
+  /** Every pipeline of the account by position, with its counts. */
+  listSummaries(accountId: string): Promise<PipelineSummary[]>;
+  /** After the group's last pipeline, born with `Pipeline.initialStages()`,
+   *  in one transaction. */
+  create(
+    accountId: string,
+    data: CreatePipelineData,
+  ): Promise<{ pipeline: Pipeline; stages: PipelineStage[] }>;
+  /** A pipeline moved to another group goes after its last one. Null when it
+   *  is not the account's. */
+  update(
+    accountId: string,
+    id: string,
+    changes: Partial<CreatePipelineData>,
+  ): Promise<Pipeline | null>;
+  /** With its stages and deals; false when it is not the account's. */
+  delete(accountId: string, id: string): Promise<boolean>;
+}

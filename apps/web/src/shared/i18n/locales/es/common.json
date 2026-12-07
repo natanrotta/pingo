@@ -21,6 +21,7 @@
     "api": "API y MCP",
     "inbox": "Conversaciones",
     "contacts": "Contactos",
+    "pipeline": "Pipeline",
     "emailMarketing": "E-mail",
     "templates": "Plantillas",
     "withUnread": "{{label}}, con mensajes no leídos"
@@ -201,5 +202,22 @@
       "cancel": "Cancelar respuesta"
     },
     "deleting": "Eliminando…"
+  },
+  "searchSelect": {
+    "namePlaceholder": "Nombre",
+    "create": "Crear",
+    "createNamed": "Crear “{{label}}”",
+    "loading": "Cargando",
+    "loadMore": "Cargar más"
+  },
+  "richText": {
+    "toolbar": "Formato",
+    "bold": "Negrita",
+    "italic": "Cursiva",
+    "underline": "Subrayado",
+    "strike": "Tachado",
+    "bulletList": "Lista",
+    "orderedList": "Lista numerada",
+    "tooLong": "El texto es demasiado largo."
   }
 }

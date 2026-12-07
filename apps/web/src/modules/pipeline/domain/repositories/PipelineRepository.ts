@@ -1,0 +1,67 @@
+import type {
+  ListLostReasonsQueryDTO,
+  LostReasonDTO,
+  LostReasonPageDTO,
+} from "@pingo/shared-types";
+import type {
+  CreateDealInput,
+  UpdateDealInput,
+  CreatePipelineGroupInput,
+  CreatePipelineInput,
+  DealCard,
+  DealFilter,
+  DealPage,
+  ListDealsInput,
+  Pipeline,
+  PipelineBoard,
+  PipelineDetail,
+  PipelineGroup,
+  PipelineGroupWithPipelines,
+  SavePipelineStagesInput,
+  ImportDealsInput,
+  ImportDealsResult,
+  MoveDealInput,
+  UpdateDealStatusInput,
+  UpdatePipelineGroupInput,
+  UpdatePipelineInput,
+} from "@/modules/pipeline/domain/entities/Pipeline";
+
+export interface PipelineRepository {
+  /** Every group, the default first, each with its origins. */
+  listGroups(signal?: AbortSignal): Promise<PipelineGroupWithPipelines[]>;
+  createGroup(input: CreatePipelineGroupInput): Promise<PipelineGroup>;
+  updateGroup(id: string, input: UpdatePipelineGroupInput): Promise<PipelineGroup>;
+  /** Its origins move to the default group. */
+  deleteGroup(id: string): Promise<void>;
+  getPipeline(id: string, signal?: AbortSignal): Promise<PipelineDetail>;
+  createPipeline(input: CreatePipelineInput): Promise<PipelineDetail>;
+  updatePipeline(id: string, input: UpdatePipelineInput): Promise<Pipeline>;
+  /** Every stage between Base and Concluído, in order; a deleted stage's
+   *  deals go to Base. */
+  savePipelineStages(id: string, input: SavePipelineStagesInput): Promise<PipelineDetail>;
+  /** For good, with its stages and deals. */
+  deletePipeline(id: string): Promise<void>;
+  /** How many deals match the filter, per stage and per status. */
+  getBoard(pipelineId: string, filter: DealFilter, signal?: AbortSignal): Promise<PipelineBoard>;
+  /** One page of one column. */
+  listDeals(pipelineId: string, input: ListDealsInput, signal?: AbortSignal): Promise<DealPage>;
+  /** At the top of the stage; won or lost, at the top of Concluído. */
+  createDeal(pipelineId: string, input: CreateDealInput): Promise<DealCard>;
+  getDeal(id: string, signal?: AbortSignal): Promise<DealCard>;
+  updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard>;
+  /** Dropped in a stage between the cards seen there; the server places it. */
+  moveDeal(id: string, input: MoveDealInput): Promise<DealCard>;
+  /** Contacts of the base into the origin, picked or by a filter. */
+  importDeals(pipelineId: string, input: ImportDealsInput): Promise<ImportDealsResult>;
+  /** The deal's own tags, all of them. */
+  setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
+  /** The deal's own fields: its value, its description. */
+  updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
+  /** Out of the origin; the contact stays. */
+  deleteDeal(id: string): Promise<void>;
+  /** The account's latest lost reasons, newest first. */
+  /** The account's lost reasons by label, a page at a time. */
+  listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO>;
+  /** A new reason; the one with the same label when there is one. */
+  createLostReason(label: string): Promise<LostReasonDTO>;
+}

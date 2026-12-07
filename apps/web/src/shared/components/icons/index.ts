@@ -56,7 +56,13 @@ import {
   KeyRound,
   Info,
   Link,
+  Lock,
   List,
+  ListOrdered,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
   LogOut,
   Mail,
   MapPin,
@@ -65,6 +71,12 @@ import {
   Monitor,
   Moon,
   PanelRight,
+  SquareKanban,
+  Columns3,
+  Flag,
+  Folder,
+  FolderPlus,
+  GripVertical,
   Paperclip,
   Pause,
   Pencil,
@@ -165,8 +177,20 @@ export const FiInbox = lucide(Inbox, "FiInbox");
 export const FiInfo = lucide(Info, "FiInfo");
 export const FiKey = lucide(KeyRound, "FiKey");
 export const FiSidebar = lucide(PanelRight, "FiSidebar");
+export const FiKanban = lucide(SquareKanban, "FiKanban");
+export const FiColumns = lucide(Columns3, "FiColumns");
+export const FiFolder = lucide(Folder, "FiFolder");
+export const FiFolderPlus = lucide(FolderPlus, "FiFolderPlus");
+export const FiFlag = lucide(Flag, "FiFlag");
+export const FiLock = lucide(Lock, "FiLock");
+export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");
 export const FiList = lucide(List, "FiList");
+export const FiListOrdered = lucide(ListOrdered, "FiListOrdered");
+export const FiBold = lucide(Bold, "FiBold");
+export const FiItalic = lucide(Italic, "FiItalic");
+export const FiUnderline = lucide(Underline, "FiUnderline");
+export const FiStrikethrough = lucide(Strikethrough, "FiStrikethrough");
 export const FiLogOut = lucide(LogOut, "FiLogOut");
 export const FiMail = lucide(Mail, "FiMail");
 export const FiMapPin = lucide(MapPin, "FiMapPin");

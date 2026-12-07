@@ -8,10 +8,22 @@ import {
   Tag,
   type TagWithCount,
 } from "@modules/contacts/domain/entity/tag.entity";
-import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
+import type {
+  ITagsRepository,
+  TagPage,
+  TagPageQuery,
+} from "@modules/contacts/domain/repository/tags-repository.interface";
+import { likeLiteral } from "@shared/util/search-terms";
 
 const isPrismaCode = (error: unknown, code: string): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+
+/** How many live contacts have each tag. */
+const LIVE_CONTACT_COUNT = {
+  _count: {
+    select: { contacts: { where: { contact: { deleted_at: null } } } },
+  },
+} as const satisfies Prisma.tagInclude;
 
 @injectable()
 export class PrismaTagsRepository implements ITagsRepository {
@@ -29,16 +41,55 @@ export class PrismaTagsRepository implements ITagsRepository {
       const rows = await prisma.tag.findMany({
         where: { account_id: accountId },
         orderBy: { label: "asc" },
-        include: {
-          _count: {
-            select: { contacts: { where: { contact: { deleted_at: null } } } },
-          },
-        },
+        include: LIVE_CONTACT_COUNT,
       });
       return rows.map((row) => ({
         tag: this.toEntity(row),
         contactCount: row._count.contacts,
       }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async page(
+    accountId: string,
+    { search, after, limit }: TagPageQuery,
+  ): Promise<TagPage> {
+    try {
+      // The order and the keyset compare with the same collation, so a page
+      // never skips or repeats a tag.
+      const rows = await prisma.tag.findMany({
+        where: {
+          account_id: accountId,
+          ...(search
+            ? { label: { contains: likeLiteral(search), mode: "insensitive" } }
+            : {}),
+          ...(after
+            ? {
+                OR: [
+                  { label: { gt: after.label } },
+                  { label: after.label, id: { gt: after.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ label: "asc" }, { id: "asc" }],
+        take: limit + 1,
+        include: LIVE_CONTACT_COUNT,
+      });
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      return {
+        tags: page.map((row) => ({
+          tag: this.toEntity(row),
+          contactCount: row._count.contacts,
+        })),
+        next:
+          rows.length > limit && last
+            ? { label: last.label, id: last.id }
+            : null,
+      };
     } catch (error) {
       throw mapPrismaError(error);
     }

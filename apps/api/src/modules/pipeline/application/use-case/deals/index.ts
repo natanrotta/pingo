@@ -1,0 +1,10 @@
+export { CreateDealUseCase } from "./create-deal.use-case";
+export { DeleteDealUseCase } from "./delete-deal.use-case";
+export { GetDealUseCase } from "./get-deal.use-case";
+export { GetPipelineBoardUseCase } from "./get-pipeline-board.use-case";
+export { ImportDealsUseCase } from "./import-deals.use-case";
+export { ListDealsUseCase } from "./list-deals.use-case";
+export { MoveDealUseCase } from "./move-deal.use-case";
+export { SetDealTagsUseCase } from "./set-deal-tags.use-case";
+export { UpdateDealUseCase } from "./update-deal.use-case";
+export { UpdateDealStatusUseCase } from "./update-deal-status.use-case";
