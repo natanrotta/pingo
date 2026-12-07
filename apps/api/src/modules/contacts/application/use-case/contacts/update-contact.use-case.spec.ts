@@ -33,6 +33,19 @@ describe("UpdateContactUseCase", () => {
     });
   });
 
+  it("changes the illustration and keeps the rest", async () => {
+    const contact = await sut.execute({
+      accountId: "a",
+      id,
+      avatarRef: "avatar-12",
+    });
+    expect(contact).toMatchObject({
+      avatarRef: "avatar-12",
+      name: "Ana",
+      email: "ana@example.com",
+    });
+  });
+
   it("keeps the channel's name when the name did not change", async () => {
     await sut.execute({ accountId: "a", id, name: "Ana" });
     expect(contacts.rows.get(id)?.nameSource).toBe("CHANNEL");

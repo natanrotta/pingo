@@ -14,6 +14,7 @@ export * from "./conversations.js";
 export * from "./events.js";
 export * from "./webhooks.js";
 export * from "./account.js";
+export * from "./avatars.js";
 export * from "./contacts.js";
 export * from "./pipeline.js";
 export * from "./email-marketing.js";

@@ -1,4 +1,5 @@
 import { injectable } from "tsyringe";
+import type { AvatarRef } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -88,6 +89,8 @@ export class PrismaContactsRepository implements IContactsRepository {
       email: row.email,
       phone: row.phone ? phoneFromE164(row.phone.e164) : null,
       instagramUsername: row.identities[0]?.external_id ?? null,
+      // The CHECK keeps it in the range.
+      avatarRef: row.avatar_ref as AvatarRef,
       tags: row.tags
         .map(({ tag }) => ({ id: tag.id, label: tag.label, color: tag.color }))
         .sort((a, b) => a.label.localeCompare(b.label)),
@@ -376,6 +379,7 @@ export class PrismaContactsRepository implements IContactsRepository {
             name_source: changes.nameSource,
             email: changes.email,
             phone_id: phoneId,
+            avatar_ref: changes.avatarRef,
           },
         });
         // A number nobody has any more is not kept.

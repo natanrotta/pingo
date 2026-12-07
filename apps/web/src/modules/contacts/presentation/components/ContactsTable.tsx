@@ -116,7 +116,7 @@ export const ContactsTable = memo(function ContactsTable({
         width: "minmax(180px, 1.6fr)",
         render: (contact) => (
           <Flex align="center" gap="3" minW={0}>
-            <ChatAvatar name={contact.name} />
+            <ChatAvatar name={contact.name} avatarRef={contact.avatarRef} />
             <Stack gap="0" minW={0}>
               <Text fontWeight="500" truncate>
                 {contact.name}

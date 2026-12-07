@@ -4,6 +4,7 @@
 // instruction.
 // ------------------------------------------------------------------
 
+import type { AvatarRef } from "./avatars.js";
 import type { DeviceType } from "./devices.js";
 import type { InstagramContext, InstagramPostRef } from "./instagram.js";
 import type { MessageErrorDTO } from "./meta-errors.js";
@@ -301,6 +302,9 @@ export interface ChatPreviewDTO extends ChatDTO {
   /** The photo of the person or of the group, a path of the API that changes
    *  with the photo. `null` when there is none: show the initials. */
   avatarUrl: string | null;
+  /** The contact's illustration, shown when there is no photo. `null` for a
+   *  group and for a person not linked to a contact yet. */
+  avatarRef: AvatarRef | null;
   /** `null` when no message of the chat is stored. */
   lastMessage: LastMessageDTO | null;
   /** When the first message we did not answer was sent. `null`: nobody
@@ -377,6 +381,7 @@ export interface MessageSearchHitDTO {
     | "username"
     | "isGroup"
     | "avatarUrl"
+    | "avatarRef"
   >;
 }
 

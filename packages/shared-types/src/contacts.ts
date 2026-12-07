@@ -2,6 +2,7 @@
 // Contacts — the people of the account, with e-mail, phone and tags.
 // ------------------------------------------------------------------
 
+import type { AvatarRef } from "./avatars.js";
 import type { ErrorCode } from "./error-codes.js";
 
 /** The keys of the tag palette: the web picks the shade for each theme. */
@@ -104,6 +105,9 @@ export interface ContactDTO {
   /** The person's Instagram username, without the `@`, when a conversation
    *  on Instagram made it known. Read only. */
   instagramUsername: string | null;
+  /** The illustration shown when there is no photo. Drawn at random when the
+   *  contact is created; the user may pick another one. */
+  avatarRef: AvatarRef;
   tags: TagDTO[];
   source: ContactSource;
   createdAt: string;
@@ -157,6 +161,7 @@ export interface UpdateContactRequestDTO {
   phone?: ContactPhoneInputDTO | null;
   /** The whole set: the tags it does not name are taken off. */
   tagIds?: string[];
+  avatarRef?: AvatarRef;
 }
 
 /** `POST /contacts/bulk` body. */
@@ -242,7 +247,12 @@ export const CONTACT_IMPORT_STATUSES = [
 export type ContactImportStatus = (typeof CONTACT_IMPORT_STATUSES)[number];
 
 /** The fields a column of the file can fill. */
-export const CONTACT_IMPORT_FIELDS = ["name", "email", "phone", "tags"] as const;
+export const CONTACT_IMPORT_FIELDS = [
+  "name",
+  "email",
+  "phone",
+  "tags",
+] as const;
 
 export type ContactImportField = (typeof CONTACT_IMPORT_FIELDS)[number];
 

@@ -529,18 +529,19 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         select: PREVIEW,
         where: { account_id: accountId, id: { in: chatIds }, deleted_at: null },
       });
-      return inOrderOf(chatIds, rows).map(
-        (row) =>
-          new ChatPreview(
-            this.toChat(row),
-            this.toLastMessage(row),
-            personOf(row).avatarKey,
-            {
-              waitingSince: row.waiting_since,
-              hasPostMessages: row.has_post_messages,
-            },
-          ),
-      );
+      return inOrderOf(chatIds, rows).map((row) => {
+        const person = personOf(row);
+        return new ChatPreview(
+          this.toChat(row),
+          this.toLastMessage(row),
+          person.avatarKey,
+          {
+            waitingSince: row.waiting_since,
+            hasPostMessages: row.has_post_messages,
+          },
+          person.avatarRef,
+        );
+      });
     } catch (error) {
       throw mapPrismaError(error);
     }

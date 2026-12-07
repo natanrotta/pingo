@@ -1,9 +1,10 @@
-import { chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
   Contact,
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
+import { ContactAvatarPicker } from "@/modules/contacts/presentation/components/ContactAvatarPicker";
 import { PhoneInput } from "@/modules/contacts/presentation/components/PhoneInput";
 import { TagSelect } from "@/modules/contacts/presentation/components/TagSelect";
 import type { ContactFormState } from "@/modules/contacts/presentation/hooks/useContactForm";
@@ -29,9 +30,31 @@ export function ContactFormFields({
   autoFocus = false,
 }: ContactFormFieldsProps) {
   const { t } = useTranslation("contacts");
-  const { formData, errors, formError, change, changePhone, changeTags } = form;
+  const {
+    formData,
+    errors,
+    formError,
+    change,
+    changePhone,
+    changeTags,
+    changeAvatar,
+  } = form;
   const errorText = (field: ContactField) =>
     errors[field] ? t(errors[field]) : undefined;
+
+  const nameField = (
+    <FormField
+      label={t("form.name")}
+      placeholder={t("form.namePlaceholder")}
+      required
+      value={formData.name}
+      onChange={(value) => change("name", value)}
+      error={errorText("name")}
+      autoComplete="off"
+      maxLength={120}
+      autoFocus={autoFocus}
+    />
+  );
 
   return (
     <Stack gap="4">
@@ -40,17 +63,20 @@ export function ContactFormFields({
           {t(formError)}
         </Text>
       ) : null}
-      <FormField
-        label={t("form.name")}
-        placeholder={t("form.namePlaceholder")}
-        required
-        value={formData.name}
-        onChange={(value) => change("name", value)}
-        error={errorText("name")}
-        autoComplete="off"
-        maxLength={120}
-        autoFocus={autoFocus}
-      />
+      {contact ? (
+        <Flex gap="4" align="flex-start">
+          <ContactAvatarPicker
+            name={formData.name || contact.name}
+            avatarRef={formData.avatarRef}
+            onChange={changeAvatar}
+          />
+          <Box flex="1" minW={0}>
+            {nameField}
+          </Box>
+        </Flex>
+      ) : (
+        nameField
+      )}
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="4">
         <PhoneInput
           label={t("form.phone")}

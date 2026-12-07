@@ -69,7 +69,9 @@ export async function addPersonChat(
  *  the phone, the channel's ids or the name the way the API does. */
 export async function withPerson<T extends { id: string }>(
   chats: T[],
-): Promise<(T & Omit<ChatPerson, "avatarKey" | "avatarCheckedAt">)[]> {
+): Promise<
+  (T & Omit<ChatPerson, "avatarKey" | "avatarCheckedAt" | "avatarRef">)[]
+> {
   return Promise.all(
     chats.map(async (chat) => {
       const person = await findChatPerson(prisma, chat.id);

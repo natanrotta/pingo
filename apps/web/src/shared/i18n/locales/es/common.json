@@ -219,5 +219,11 @@
     "bulletList": "Lista",
     "orderedList": "Lista numerada",
     "tooLong": "El texto es demasiado largo."
+  },
+  "avatar": {
+    "chooseTitle": "Elegir avatar",
+    "chooseDescription": "Aparece en lugar de la foto.",
+    "option": "Avatar {{number}}",
+    "change": "Cambiar avatar"
   }
 }
