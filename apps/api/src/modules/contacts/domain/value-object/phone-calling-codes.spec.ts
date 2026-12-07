@@ -2,18 +2,18 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import metadata from "libphonenumber-js/metadata.min.json";
 
-/** The codes `phone_calling_code` (migration `chat_contact`) knows. */
+/** The codes `phone_calling_code` (the baseline migration) knows. */
 const migrationCodes = (): string[] => {
   const sql = readFileSync(
     path.resolve(
       __dirname,
-      "../../../../../prisma/migrations/20261223100000_chat_contact/migration.sql",
+      "../../../../../prisma/migrations/20270109000000_baseline/migration.sql",
     ),
     "utf8",
   );
   const body = sql.slice(
-    sql.indexOf("CREATE FUNCTION phone_calling_code"),
-    sql.indexOf("CREATE FUNCTION kept_chat"),
+    sql.indexOf("CREATE FUNCTION public.phone_calling_code"),
+    sql.indexOf("CREATE FUNCTION public.release_deleted_chats"),
   );
   const list = body.slice(body.indexOf("ARRAY["), body.indexOf("]) AS code"));
   return [...list.matchAll(/'(\d+)'/g)].map(([, code]) => code!);

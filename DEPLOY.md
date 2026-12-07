@@ -23,7 +23,7 @@ Nothing builds or ships the API on push — cutting and shipping a version is al
 
 Nothing here needs GitHub Actions. The variants that use it are `yarn make-tag:actions`, `yarn deploy:actions` and `yarn rollback:actions` (they need the runner, `infra/RUNBOOK.md`). They do not send the compose file: run `make sync-compose` before them.
 
-> ⚠️ **The first deploy of the rebuild starts on empty databases.** Never ship it with a plain `yarn deploy`: follow
+> ⚠️ **The first deploy of the rebuild, and of any schema reset (`SCHEMA_RESET=1 yarn make-tag`), starts on empty databases.** Never ship it with a plain `yarn deploy`: follow
 > "D) The rebuild: start on empty databases" in `infra/RUNBOOK.md` (wipe, `prisma migrate deploy`, then the API and
 > the connector, in this order). Its release notes are in "Release notes that change how to deploy".
 
@@ -61,7 +61,7 @@ Nothing here needs GitHub Actions. The variants that use it are `yarn make-tag:a
   Banco     servidor 203.0.113.20 · via SSH
   ● NO AR
      status      aceitando conexões
-     migração    20261130000000_baseline  1 aplicadas · 0 pendentes
+     migração    20270109000000_baseline  1 aplicadas · 0 pendentes
      versão      PostgreSQL 15.8
 
   App       app.your-domain.tld

@@ -317,7 +317,7 @@ A new model belongs to exactly one module, and goes in that module's block of
 `schema.prisma`.
 
 **Migrations.** An applied migration is never edited or regenerated, and that includes
-the baseline (`20261130000000_baseline`). `prisma migrate deploy` runs on every local start
+the baseline (`20270109000000_baseline`). `prisma migrate deploy` runs on every local start
 (`yarn db:prepare`) and on every production boot, and it never re-runs a file it has
 already applied. An edited one would leave existing databases silently out of date. Every
 schema change is a new migration (`yarn db:migrate --name <name>`). A rule Prisma cannot

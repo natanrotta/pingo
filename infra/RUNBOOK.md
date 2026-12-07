@@ -90,7 +90,8 @@ server: `make app-status` shows it.
 
 ### Release notes that change how to deploy
 
-**The rebuild (the first release with the migrations `20261130000000_baseline` onward).** It cannot upgrade the
+**A schema reset (the first release with the migrations `20270109000000_baseline` onward, cut with
+`SCHEMA_RESET=1 yarn make-tag`).** The migrations were squashed into a new baseline. It cannot upgrade the
 databases of an older version: follow **D) The rebuild: start on empty databases** before its first `yarn deploy`.
 What changes for whoever runs or uses Pingo:
 
@@ -234,6 +235,10 @@ fight each other.
 ---
 
 ## D) The rebuild: start on empty databases (once)
+
+The same steps serve every **schema reset**: a release whose migrations were squashed into a new baseline (the
+latest, `20270109000000_baseline`). Cut it with `SCHEMA_RESET=1 yarn make-tag`: the append-only check is skipped and
+its boot-smoke starts from an empty database.
 
 The rebuild starts from empty databases. It cannot upgrade an older one: on it, `prisma migrate deploy` fails at once,
 the new API does not start, and your data stays as it was. Still, **do the reset before its first deploy**: see
