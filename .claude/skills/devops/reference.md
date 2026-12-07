@@ -56,7 +56,7 @@ real data** → `yarn monitor-status`, `make restore-drill`. Step by step: `infr
 ## Runbook — when to run what
 - **New env var:** add it to the schema + `apps/api/.env.example` + `infra/.env.prod.example` (the spec fails otherwise) → set it in the server's `.env.prod` → `make apply-env`. A new secret is yours to create: `setup-host.sh` never changes an existing file.
 - **New migration:** ship it in a release — `yarn deploy` applies it before it replaces the API.
-- **The rebuild's first deploy:** empty databases, then API → connector (`infra/RUNBOOK.md` › D). The DB user owns the database (`pg_trgm`, `btree_gin`); the `whatsmeow` schema is the connector's.
+- **The rebuild's first deploy, or a schema reset** (migrations squashed into a new baseline, cut with `SCHEMA_RESET=1 yarn make-tag`): empty databases, then API → connector (`infra/RUNBOOK.md` › D). The DB user owns the database (`pg_trgm`, `btree_gin`); the `whatsmeow` schema is the connector's.
 - **Changed `infra/` (other than the API's compose):** commit it and run `make host-setup`. It recreates Caddy. Keep it additive: `yarn rollback` does not revert schema, and the running connector must keep working on the new one.
 - **Release:** merge `develop → main` → `git checkout main && git pull` → `yarn make-tag` → `yarn deploy` → `yarn monitor-status`. Replace the connector only when the version changes `apps/connector`.
 - **A number is offline:** see "WhatsApp connector" in `infra/RUNBOOK.md`.
