@@ -5,7 +5,7 @@ import type {
   DealCard,
   PipelineDetail,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import { makeTag } from "@/test/factories";
+import { makeContact, makeTag } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
@@ -21,12 +21,12 @@ const repositories = vi.hoisted(() => ({
     listLostReasons: vi.fn(),
   },
   tags: { list: vi.fn(), page: vi.fn() },
-  contacts: { get: vi.fn(), list: vi.fn() },
+  contacts: { get: vi.fn(), list: vi.fn(), update: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
 const { DealsBoard } = await import("./DealsBoard");
-const { pipeline, tags } = repositories;
+const { pipeline, tags, contacts } = repositories;
 
 const DAY = 86_400_000;
 const VIP = makeTag({ id: "t1", label: "VIP" });
@@ -86,6 +86,8 @@ beforeEach(() => {
     Promise.resolve({ deals: input.stageId === "s0" ? [ana] : [], nextCursor: null }),
   );
   pipeline.getDeal.mockResolvedValue(ana);
+  contacts.get.mockResolvedValue(makeContact({ tags: [VIP] }));
+  contacts.update.mockResolvedValue(makeContact({ name: "Ana Lima", tags: [VIP] }));
   tags.page.mockResolvedValue({ tags: [VIP, QUENTE], nextCursor: null });
   pipeline.listLostReasons.mockResolvedValue({
     reasons: [
@@ -204,8 +206,7 @@ describe("DealsBoard", () => {
   it("opens the deal in a modal and confirms a won status on saving", async () => {
     render();
     const dialog = await openModal();
-    expect(within(dialog).getByText("VIP")).toBeInTheDocument();
-    expect(within(dialog).getByText("ana@exemplo.com")).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: "Negócio" })).toHaveAttribute("aria-selected", "true");
     expect(within(dialog).getByText(/Há 8 dias nesta etapa/)).toBeInTheDocument();
     const save = within(dialog).getByRole("button", { name: "Salvar" });
     expect(save).toBeDisabled();
@@ -256,5 +257,34 @@ describe("DealsBoard", () => {
     await waitFor(() => expect(pipeline.updateDeal).toHaveBeenCalledWith("d1", { valueCents: 990 }));
     expect(pipeline.setDealTags).not.toHaveBeenCalled();
     expect(pipeline.moveDeal).not.toHaveBeenCalled();
+  });
+
+  it("edits the contact in its tab and saves it with the deal", async () => {
+    render();
+    const dialog = await openModal();
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Contato" }));
+    const name = await within(dialog).findByRole("textbox", { name: /Nome/ });
+    expect(name).toHaveValue("Ana Souza");
+    expect(within(dialog).getByText("VIP")).toBeInTheDocument();
+    await userEvent.clear(name);
+    await userEvent.type(name, "Ana Lima");
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Negócio" }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Valor" }), "990");
+    pipeline.updateDeal.mockResolvedValue({ ...ana, valueCents: 990 });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(contacts.update).toHaveBeenCalledWith("c1", { name: "Ana Lima" }));
+    await waitFor(() => expect(pipeline.updateDeal).toHaveBeenCalledWith("d1", { valueCents: 990 }));
+  });
+
+  it("goes back to the contact tab when the contact is not valid, saving nothing", async () => {
+    render();
+    const dialog = await openModal();
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Contato" }));
+    await userEvent.clear(await within(dialog).findByRole("textbox", { name: /Nome/ }));
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Negócio" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    expect(await within(dialog).findByText("Informe o nome")).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: /Contato/ })).toHaveAttribute("aria-selected", "true");
+    expect(contacts.update).not.toHaveBeenCalled();
   });
 });

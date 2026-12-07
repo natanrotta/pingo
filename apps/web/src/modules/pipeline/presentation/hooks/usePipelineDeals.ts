@@ -332,6 +332,16 @@ export function useUpdateDeal(pipelineId: string) {
   });
 }
 
+/** The deal's contact was saved: its card and the deal read it again. */
+export function useRefreshDealContact(pipelineId: string) {
+  const queryClient = useQueryClient();
+  return (dealId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deals(pipelineId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deal(pipelineId, dealId) }),
+    ]);
+}
+
 /** Read again on a failure too: the deal may be gone already. */
 export function useDeleteDeal(pipelineId: string) {
   const refresh = useRefreshDeals();

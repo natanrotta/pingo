@@ -5,6 +5,8 @@ export {
   useContactsList,
 } from "@/modules/contacts/presentation/hooks/useContacts";
 export { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
+export { ContactFormFields } from "@/modules/contacts/presentation/components/ContactFormFields";
+export { useContactForm } from "@/modules/contacts/presentation/hooks/useContactForm";
 export { TagSelect } from "@/modules/contacts/presentation/components/TagSelect";
 export { useCreateTag, useTagPage, useTags } from "@/modules/contacts/presentation/hooks/useTags";
 export type {

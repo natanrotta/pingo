@@ -215,21 +215,21 @@
       "since": "since {{date}}",
       "stage": "Stage",
       "status": "Status",
-      "contactTags": "Contact tags",
       "dealTags": "Deal tags",
-      "none": "None.",
-      "email": "E-mail",
-      "phone": "Phone",
       "lostReason": "Lost reason",
-      "viewContact": "View contact",
       "remove": "Remove from pipeline",
       "notFound": "This deal no longer exists.",
       "loadError": "This deal could not be loaded.",
       "description": "Deal of {{name}}.",
       "save": "Save",
       "saved": "Deal saved",
-      "contact": "Contact",
-      "inStage": "In stage"
+      "inStage": "In stage",
+      "tabs": {
+        "label": "Deal and contact",
+        "deal": "Deal",
+        "contact": "Contact",
+        "contactError": "The contact has an error"
+      }
     },
     "drag": {
       "instructions": "To move a deal, focus its card and press space. Use the arrow keys to choose the place, space to drop and Esc to cancel.",

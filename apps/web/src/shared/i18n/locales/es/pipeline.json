@@ -215,21 +215,21 @@
       "since": "desde {{date}}",
       "stage": "Etapa",
       "status": "Estado",
-      "contactTags": "Etiquetas del contacto",
       "dealTags": "Etiquetas del negocio",
-      "none": "Ninguna.",
-      "email": "E-mail",
-      "phone": "Teléfono",
       "lostReason": "Motivo de la pérdida",
-      "viewContact": "Ver contacto",
       "remove": "Quitar del pipeline",
       "notFound": "Este negocio ya no existe.",
       "loadError": "No se pudo cargar este negocio.",
       "description": "Negocio de {{name}}.",
       "save": "Guardar",
       "saved": "Negocio guardado",
-      "contact": "Contacto",
-      "inStage": "En la etapa"
+      "inStage": "En la etapa",
+      "tabs": {
+        "label": "Negocio y contacto",
+        "deal": "Negocio",
+        "contact": "Contacto",
+        "contactError": "El contacto tiene un error"
+      }
     },
     "drag": {
       "instructions": "Para mover un negocio, enfoca su tarjeta y pulsa espacio. Usa las flechas para elegir el lugar, espacio para soltar y Esc para cancelar.",

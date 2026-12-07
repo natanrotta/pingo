@@ -1,9 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Stack } from "@chakra-ui/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { queryKeys } from "@/core/query/queryKeys";
-import { ContactModal, useContact, useTags } from "@/modules/contacts";
+import { useTags } from "@/modules/contacts";
 import type {
   DealCard,
   PipelineDetail,
@@ -41,7 +39,6 @@ type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
-  const queryClient = useQueryClient();
   const pipelineId = detail.pipeline.id;
   const tagsQuery = useTags();
   const knownTagIds = useMemo(
@@ -59,8 +56,6 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   const [openDealId, setOpenDealId] = useState<string | null>(null);
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
-  const [contactId, setContactId] = useState<string | null>(null);
-  const contactQuery = useContact(contactId);
 
   const tags = tagsQuery.data ?? [];
   const isFiltered = isBoardFiltered(filters.filter);
@@ -137,12 +132,6 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
     });
   };
 
-  const closeContact = () => {
-    setContactId(null);
-    // A name, an e-mail or a tag changed there shows on the cards.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deals(pipelineId) });
-  };
-
   return (
     <Stack gap="4">
       <BoardToolbar
@@ -179,12 +168,12 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         pipelineId={pipelineId}
         stages={detail.stages}
         tags={tags}
+        areTagsLoaded={tagsQuery.isSuccess}
         now={now}
         onClose={() => setOpenDealId(null)}
         onCloseDeal={closeDeal}
         onReopen={reopen}
         onRemove={remove}
-        onViewContact={setContactId}
         onMoveStage={moveToStage}
       />
       {closing ? (
@@ -213,16 +202,6 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         description={t("deals.remove.description")}
         confirmLabel={t("deals.remove.confirm")}
       />
-      {contactId && contactQuery.data ? (
-        <ContactModal
-          key={contactId}
-          isOpen
-          onClose={closeContact}
-          contact={contactQuery.data}
-          tags={tags}
-          areTagsLoaded={tagsQuery.isSuccess}
-        />
-      ) : null}
     </Stack>
   );
 }
