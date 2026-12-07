@@ -3310,6 +3310,12 @@ CREATE TRIGGER message_live_updated AFTER UPDATE OF status, content, content_typ
 CREATE TRIGGER message_sync_chat AFTER INSERT OR DELETE OR UPDATE OF status, chat_id, read_at, content, error_code, error_reason, deleted_scope, occurred_at ON public.message FOR EACH ROW EXECUTE FUNCTION public.message_sync_chat();
 
 --
+-- The foreign keys go in the order the old migrations created them: on a
+-- cascade (deleting an account) Postgres follows them in that order, and the
+-- triggers of chat and contact count on it.
+--
+
+--
 -- Name: api_token api_token_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3317,123 +3323,25 @@ ALTER TABLE ONLY public.api_token
     ADD CONSTRAINT api_token_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: chat chat_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user user_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.chat
-    ADD CONSTRAINT chat_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE;
+ALTER TABLE ONLY public."user"
+    ADD CONSTRAINT user_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: chat chat_device_id_type_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: password_reset_token password_reset_token_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.chat
-    ADD CONSTRAINT chat_device_id_type_account_id_fkey FOREIGN KEY (device_id, type, account_id) REFERENCES public.device(id, type, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.password_reset_token
+    ADD CONSTRAINT password_reset_token_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: contact contact_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: email_verification_pin email_verification_pin_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.contact
-    ADD CONSTRAINT contact_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: contact_import contact_import_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.contact_import
-    ADD CONSTRAINT contact_import_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: contact_merge contact_merge_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.contact_merge
-    ADD CONSTRAINT contact_merge_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: contact contact_phone_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.contact
-    ADD CONSTRAINT contact_phone_id_fkey FOREIGN KEY (phone_id) REFERENCES public.phone(id) ON UPDATE CASCADE ON DELETE SET NULL;
-
---
--- Name: contact_tag contact_tag_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.contact_tag
-    ADD CONSTRAINT contact_tag_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: contact_tag contact_tag_tag_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.contact_tag
-    ADD CONSTRAINT contact_tag_tag_id_account_id_fkey FOREIGN KEY (tag_id, account_id) REFERENCES public.tag(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal deal_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal
-    ADD CONSTRAINT deal_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal deal_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal
-    ADD CONSTRAINT deal_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal_lost_reason deal_lost_reason_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal_lost_reason
-    ADD CONSTRAINT deal_lost_reason_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal deal_pipeline_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal
-    ADD CONSTRAINT deal_pipeline_id_account_id_fkey FOREIGN KEY (pipeline_id, account_id) REFERENCES public.pipeline(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal deal_reopen_stage_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal
-    ADD CONSTRAINT deal_reopen_stage_id_fkey FOREIGN KEY (reopen_stage_id) REFERENCES public.pipeline_stage(id) ON UPDATE CASCADE ON DELETE SET NULL;
-
---
--- Name: deal deal_stage_id_pipeline_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal
-    ADD CONSTRAINT deal_stage_id_pipeline_id_account_id_fkey FOREIGN KEY (stage_id, pipeline_id, account_id) REFERENCES public.pipeline_stage(id, pipeline_id, account_id) ON UPDATE CASCADE;
-
---
--- Name: deal_tag deal_tag_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal_tag
-    ADD CONSTRAINT deal_tag_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal_tag deal_tag_deal_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal_tag
-    ADD CONSTRAINT deal_tag_deal_id_account_id_fkey FOREIGN KEY (deal_id, account_id) REFERENCES public.deal(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: deal_tag deal_tag_tag_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deal_tag
-    ADD CONSTRAINT deal_tag_tag_id_account_id_fkey FOREIGN KEY (tag_id, account_id) REFERENCES public.tag(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.email_verification_pin
+    ADD CONSTRAINT email_verification_pin_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: device device_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3443,25 +3351,11 @@ ALTER TABLE ONLY public.device
     ADD CONSTRAINT device_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: device_event device_event_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: device_whatsapp device_whatsapp_device_id_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.device_event
-    ADD CONSTRAINT device_event_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: device_event_stream device_event_stream_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.device_event_stream
-    ADD CONSTRAINT device_event_stream_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: device_instagram device_instagram_device_id_type_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.device_instagram
-    ADD CONSTRAINT device_instagram_device_id_type_account_id_fkey FOREIGN KEY (device_id, type, account_id) REFERENCES public.device(id, type, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.device_whatsapp
+    ADD CONSTRAINT device_whatsapp_device_id_type_fkey FOREIGN KEY (device_id, type) REFERENCES public.device(id, type) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: device_webhook device_webhook_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3471,11 +3365,56 @@ ALTER TABLE ONLY public.device_webhook
     ADD CONSTRAINT device_webhook_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: device_whatsapp device_whatsapp_device_id_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: device_event_stream device_event_stream_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.device_whatsapp
-    ADD CONSTRAINT device_whatsapp_device_id_type_fkey FOREIGN KEY (device_id, type) REFERENCES public.device(id, type) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.device_event_stream
+    ADD CONSTRAINT device_event_stream_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: device_event device_event_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_event
+    ADD CONSTRAINT device_event_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: webhook_delivery webhook_delivery_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_delivery
+    ADD CONSTRAINT webhook_delivery_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: whatsapp_official_account whatsapp_official_account_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_official_account
+    ADD CONSTRAINT whatsapp_official_account_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+--
+
+--
+-- Name: message_template message_template_official_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_template
+    ADD CONSTRAINT message_template_official_account_id_fkey FOREIGN KEY (official_account_id) REFERENCES public.whatsapp_official_account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: chat chat_device_id_type_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat
+    ADD CONSTRAINT chat_device_id_type_account_id_fkey FOREIGN KEY (device_id, type, account_id) REFERENCES public.device(id, type, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: message message_chat_id_device_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message
+    ADD CONSTRAINT message_chat_id_device_id_account_id_fkey FOREIGN KEY (chat_id, device_id, account_id) REFERENCES public.chat(id, device_id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: device_whatsapp_official device_whatsapp_official_device_id_type_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3492,11 +3431,102 @@ ALTER TABLE ONLY public.device_whatsapp_official
     ADD CONSTRAINT device_whatsapp_official_official_account_id_account_id_fkey FOREIGN KEY (official_account_id, account_id) REFERENCES public.whatsapp_official_account(id, account_id) ON UPDATE CASCADE;
 
 --
+-- Name: device_instagram device_instagram_device_id_type_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_instagram
+    ADD CONSTRAINT device_instagram_device_id_type_account_id_fkey FOREIGN KEY (device_id, type, account_id) REFERENCES public.device(id, type, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: phone phone_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.phone
+    ADD CONSTRAINT phone_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: contact contact_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact
+    ADD CONSTRAINT contact_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: contact contact_phone_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact
+    ADD CONSTRAINT contact_phone_id_fkey FOREIGN KEY (phone_id) REFERENCES public.phone(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+--
+-- Name: messaging_identity messaging_identity_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messaging_identity
+    ADD CONSTRAINT messaging_identity_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: tag tag_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag
+    ADD CONSTRAINT tag_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: contact_tag contact_tag_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_tag
+    ADD CONSTRAINT contact_tag_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: contact_tag contact_tag_tag_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_tag
+    ADD CONSTRAINT contact_tag_tag_id_account_id_fkey FOREIGN KEY (tag_id, account_id) REFERENCES public.tag(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: chat chat_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat
+    ADD CONSTRAINT chat_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE;
+
+--
+-- Name: contact_merge contact_merge_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_merge
+    ADD CONSTRAINT contact_merge_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: millionsend_connector_auth millionsend_connector_auth_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.millionsend_connector_auth
+    ADD CONSTRAINT millionsend_connector_auth_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: email_template email_template_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_template
+    ADD CONSTRAINT email_template_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
 -- Name: email_campaign email_campaign_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.email_campaign
     ADD CONSTRAINT email_campaign_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: email_campaign email_campaign_template_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_campaign
+    ADD CONSTRAINT email_campaign_template_id_account_id_fkey FOREIGN KEY (template_id, account_id) REFERENCES public.email_template(id, account_id) ON UPDATE CASCADE;
 
 --
 -- Name: email_campaign_recipient email_campaign_recipient_campaign_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3513,32 +3543,11 @@ ALTER TABLE ONLY public.email_campaign_recipient
     ADD CONSTRAINT email_campaign_recipient_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: email_campaign email_campaign_template_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.email_campaign
-    ADD CONSTRAINT email_campaign_template_id_account_id_fkey FOREIGN KEY (template_id, account_id) REFERENCES public.email_template(id, account_id) ON UPDATE CASCADE;
-
---
 -- Name: email_suppression email_suppression_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.email_suppression
     ADD CONSTRAINT email_suppression_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: email_template email_template_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.email_template
-    ADD CONSTRAINT email_template_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: email_verification_pin email_verification_pin_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.email_verification_pin
-    ADD CONSTRAINT email_verification_pin_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: email_webhook_event email_webhook_event_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3548,46 +3557,11 @@ ALTER TABLE ONLY public.email_webhook_event
     ADD CONSTRAINT email_webhook_event_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: message message_chat_id_device_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: pipeline_group pipeline_group_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.message
-    ADD CONSTRAINT message_chat_id_device_id_account_id_fkey FOREIGN KEY (chat_id, device_id, account_id) REFERENCES public.chat(id, device_id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: message_template message_template_official_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.message_template
-    ADD CONSTRAINT message_template_official_account_id_fkey FOREIGN KEY (official_account_id) REFERENCES public.whatsapp_official_account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: messaging_identity messaging_identity_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_identity
-    ADD CONSTRAINT messaging_identity_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: millionsend_connector_auth millionsend_connector_auth_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.millionsend_connector_auth
-    ADD CONSTRAINT millionsend_connector_auth_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: password_reset_token password_reset_token_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_reset_token
-    ADD CONSTRAINT password_reset_token_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: phone phone_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.phone
-    ADD CONSTRAINT phone_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.pipeline_group
+    ADD CONSTRAINT pipeline_group_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: pipeline pipeline_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3595,13 +3569,6 @@ ALTER TABLE ONLY public.phone
 
 ALTER TABLE ONLY public.pipeline
     ADD CONSTRAINT pipeline_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
---
--- Name: pipeline_group pipeline_group_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.pipeline_group
-    ADD CONSTRAINT pipeline_group_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- Name: pipeline pipeline_group_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3625,33 +3592,72 @@ ALTER TABLE ONLY public.pipeline_stage
     ADD CONSTRAINT pipeline_stage_pipeline_id_account_id_fkey FOREIGN KEY (pipeline_id, account_id) REFERENCES public.pipeline(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: tag tag_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: deal deal_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.tag
-    ADD CONSTRAINT tag_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.deal
+    ADD CONSTRAINT deal_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: user user_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: deal deal_pipeline_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public."user"
-    ADD CONSTRAINT user_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.deal
+    ADD CONSTRAINT deal_pipeline_id_account_id_fkey FOREIGN KEY (pipeline_id, account_id) REFERENCES public.pipeline(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
--- Name: webhook_delivery webhook_delivery_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: deal deal_stage_id_pipeline_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.webhook_delivery
-    ADD CONSTRAINT webhook_delivery_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.deal
+    ADD CONSTRAINT deal_stage_id_pipeline_id_account_id_fkey FOREIGN KEY (stage_id, pipeline_id, account_id) REFERENCES public.pipeline_stage(id, pipeline_id, account_id) ON UPDATE CASCADE;
 
 --
--- Name: whatsapp_official_account whatsapp_official_account_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: deal deal_reopen_stage_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.whatsapp_official_account
-    ADD CONSTRAINT whatsapp_official_account_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY public.deal
+    ADD CONSTRAINT deal_reopen_stage_id_fkey FOREIGN KEY (reopen_stage_id) REFERENCES public.pipeline_stage(id) ON UPDATE CASCADE ON DELETE SET NULL;
 
 --
+-- Name: deal deal_contact_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
+
+ALTER TABLE ONLY public.deal
+    ADD CONSTRAINT deal_contact_id_account_id_fkey FOREIGN KEY (contact_id, account_id) REFERENCES public.contact(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: deal_tag deal_tag_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_tag
+    ADD CONSTRAINT deal_tag_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: deal_tag deal_tag_deal_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_tag
+    ADD CONSTRAINT deal_tag_deal_id_account_id_fkey FOREIGN KEY (deal_id, account_id) REFERENCES public.deal(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: deal_tag deal_tag_tag_id_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_tag
+    ADD CONSTRAINT deal_tag_tag_id_account_id_fkey FOREIGN KEY (tag_id, account_id) REFERENCES public.tag(id, account_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: deal_lost_reason deal_lost_reason_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_lost_reason
+    ADD CONSTRAINT deal_lost_reason_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: contact_import contact_import_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_import
+    ADD CONSTRAINT contact_import_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.account(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
