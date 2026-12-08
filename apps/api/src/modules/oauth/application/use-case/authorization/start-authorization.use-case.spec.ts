@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@shared/error/error-codes";
 import {
   CHALLENGE,
   makeOAuthHarness,
@@ -62,47 +63,29 @@ describe("StartAuthorizationUseCase", () => {
   );
 
   it.each([
-    [
-      "the implicit grant",
-      { response_type: "token" },
-      "unsupported_response_type",
-    ],
-    ["no PKCE", { code_challenge: undefined }, "invalid_request"],
-    [
-      "the plain PKCE method",
-      { code_challenge_method: "plain" },
-      "invalid_request",
-    ],
-    [
-      "no PKCE method (plain by default)",
-      { code_challenge_method: undefined },
-      "invalid_request",
-    ],
-    [
-      "a challenge that is no SHA-256",
-      { code_challenge: "abc" },
-      "invalid_request",
-    ],
-    ["no resource", { resource: undefined }, "invalid_target"],
+    ["the implicit grant", { response_type: "token" }],
+    ["no PKCE", { code_challenge: undefined }],
+    ["the plain PKCE method", { code_challenge_method: "plain" }],
+    ["no PKCE method (plain by default)", { code_challenge_method: undefined }],
+    ["a challenge that is no SHA-256", { code_challenge: "abc" }],
+    ["no resource", { resource: undefined }],
     [
       "a resource that is another server",
       { resource: "https://evil.example/api/mcp" },
-      "invalid_target",
     ],
-    [
-      "the REST API as resource",
-      { resource: "https://api.test/api/v1" },
-      "invalid_target",
-    ],
+    ["the REST API as resource", { resource: "https://api.test/api/v1" }],
   ])(
-    "tells a known client about %s at its own redirect URI",
-    async (_, overrides, error) => {
+    "shows %s on the consent screen, and never sends the browser to the client's address",
+    async (_, overrides) => {
+      // A client anyone registered must not turn this origin into a redirect.
       const target = await start(overrides);
-      expect(`${target.origin}${target.pathname}`).toBe(REDIRECT_URI);
-      expect(target.searchParams.get("error")).toBe(error);
-      expect(target.searchParams.get("state")).toBe("xyz");
-      expect(target.searchParams.get("iss")).toBe("https://api.test");
-      expect(target.searchParams.has("code")).toBe(false);
+      expect(`${target.origin}${target.pathname}`).toBe(
+        "https://app.test/oauth/consent",
+      );
+      expect(target.searchParams.get("error")).toBe(
+        ErrorCodes.OAUTH_REQUEST_INVALID,
+      );
+      expect(target.searchParams.has("redirect_uri")).toBe(false);
     },
   );
 });

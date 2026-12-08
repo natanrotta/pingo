@@ -125,6 +125,22 @@ describe("ExchangeCodeUseCase", () => {
     );
   });
 
+  it("a used code shown again without its verifier revokes nothing", async () => {
+    const tokens = await exchange();
+    // Whoever saw the code in a log has no verifier.
+    await expect(
+      exchange({ code_verifier: "x".repeat(VERIFIER.length) }),
+    ).rejects.toMatchObject(invalidGrant);
+
+    await expect(
+      harness.authenticate.execute({
+        token: tokens.access_token,
+        resource: { url: MCP_URL, agentKey: null },
+      }),
+    ).resolves.toMatchObject({ agent: { id: agentId } });
+    expect(harness.logger.warn).not.toHaveBeenCalled();
+  });
+
   it("of two exchanges at the same moment, one wins and the grant of the winner is revoked", async () => {
     const real = harness.grants.findCode.bind(harness.grants);
     // Both read the code before either used it.

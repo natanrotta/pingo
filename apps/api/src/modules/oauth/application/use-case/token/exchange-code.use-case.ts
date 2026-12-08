@@ -49,6 +49,10 @@ export class ExchangeCodeUseCase {
   async execute(input: ExchangeCodeInput): Promise<OAuthTokenResponse> {
     const code = await this.grants.findCode(hashOAuthSecret(input.code));
     if (!code || code.clientId !== input.client_id) throw invalidGrant();
+    // Before the replay: a code seen in a log revokes nothing by itself.
+    if (!verifiesChallenge(input.code_verifier, code.codeChallenge)) {
+      throw invalidGrant();
+    }
     if (code.consumedAt) {
       await this.revokeReplayed(code.grantId);
       throw invalidGrant();
@@ -59,9 +63,6 @@ export class ExchangeCodeUseCase {
       input.redirect_uri !== undefined &&
       input.redirect_uri !== code.redirectUri
     ) {
-      throw invalidGrant();
-    }
-    if (!verifiesChallenge(input.code_verifier, code.codeChallenge)) {
       throw invalidGrant();
     }
     if (
