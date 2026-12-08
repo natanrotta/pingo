@@ -38,6 +38,22 @@ describe("OpenHandoffUseCase", () => {
     );
   });
 
+  it("keeps one handoff when the same call runs twice at once", async () => {
+    const { handoff, actions, noticed } = setupActions();
+    const first = await handoff.execute(agentHandoff());
+    // The second call read before the first one wrote, and the database
+    // refused its row.
+    vi.spyOn(actions, "findOpenHandoffs").mockResolvedValueOnce([]);
+    vi.spyOn(actions, "create").mockResolvedValueOnce(null);
+
+    expect(await handoff.execute(agentHandoff())).toMatchObject({
+      actionId: first.actionId,
+      duplicate: true,
+    });
+    expect(actions.rows).toHaveLength(1);
+    expect(noticed).toHaveBeenCalledOnce();
+  });
+
   it("refuses to pass on a chat that is not the agent's", async () => {
     const { handoff, actions, work } = setupActions();
     work.chats.set("chat-1", { type: "agent", agentId: "agent-2" });

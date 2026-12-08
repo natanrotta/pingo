@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type {
   AiActionBodyDTO,
   AiActionDetailDTO,
@@ -52,11 +53,14 @@ export interface AiActionEvent {
 /** The letters and digits of a notice's code: none that reads as another. */
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** The four characters a WhatsApp notice quotes. `random` gives [0, 1). */
-export function newActionCode(random: () => number = Math.random): string {
+/** The four characters a WhatsApp notice quotes. `pick` gives an index
+ *  under its argument, and nobody can tell the next one. */
+export function newActionCode(
+  pick: (max: number) => number = randomInt,
+): string {
   return Array.from(
     { length: 4 },
-    () => CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)],
+    () => CODE_ALPHABET[pick(CODE_ALPHABET.length)],
   ).join("");
 }
 

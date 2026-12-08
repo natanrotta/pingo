@@ -15,6 +15,7 @@ import { mockAppConfig, mockLoggerProvider } from "@test/mocks";
 import { makeAgent } from "./agent.factory";
 import { FakeNoticeChannel } from "./fake-notice.channel";
 import { FakeAgentWorkGateway } from "./fake-agent-work.gateway";
+import { InMemoryAgentsRepository } from "./in-memory-agents.repository";
 import { InMemoryAiActionsRepository } from "./in-memory-ai-actions.repository";
 
 export const ACCOUNT = "account-1";
@@ -30,8 +31,12 @@ export const setupActions = () => {
   const notices = { notify: noticed } as unknown as ActionNoticeService;
   const channel = new FakeNoticeChannel();
   const builder = new NoticeMessageBuilder(mockAppConfig());
+  // The agent every call here comes from (`makeAgent()`).
+  const agents = new InMemoryAgentsRepository();
+  agents.seed({ id: makeAgent().id, accountId: ACCOUNT });
   return {
     actions,
+    agents,
     work,
     noticed,
     notices,

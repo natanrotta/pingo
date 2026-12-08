@@ -33,6 +33,7 @@ export class UpdateAgentUseCase {
   constructor(
     @inject(DI_TOKENS.AgentsRepository)
     private readonly agents: IAgentsRepository,
+    @inject(AgentStatsService)
     private readonly stats: AgentStatsService,
     @inject(DI_TOKENS.SecretCipher)
     private readonly cipher: IContentCipher,

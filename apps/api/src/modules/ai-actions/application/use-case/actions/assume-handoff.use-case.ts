@@ -29,6 +29,7 @@ export class AssumeHandoffUseCase {
     private readonly actions: IAiActionsRepository,
     @inject(DI_TOKENS.AgentWorkGateway)
     private readonly work: IAgentWorkGateway,
+    @inject(CloseHandoffsUseCase)
     private readonly closeHandoffs: CloseHandoffsUseCase,
   ) {}
 

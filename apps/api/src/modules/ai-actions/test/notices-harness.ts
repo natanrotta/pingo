@@ -62,6 +62,7 @@ export const setupNotices = async () => {
       notify: vi.fn(async () => undefined),
     } as unknown as ActionDecidedNotifier,
     base.notices,
+    base.agents,
   );
   const read = new GetNoticeSettingsUseCase(
     settings,

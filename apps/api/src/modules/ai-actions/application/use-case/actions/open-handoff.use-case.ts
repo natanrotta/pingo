@@ -8,6 +8,8 @@ import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agen
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
 import { agentOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { ConflictError } from "@shared/error";
+import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 
 export interface OpenHandoffInput {
@@ -52,12 +54,17 @@ export class OpenHandoffUseCase {
     if (dealId) await this.work.claimDeal(accountId, dealId, agent.id);
 
     const target = chatId ? { chatId } : { dealId: dealId as string };
-    const open = (await this.actions.findOpenHandoffs(accountId, target)).find(
-      (action) => action.agentId === agent.id,
-    );
-    if (open) {
-      return { actionId: open.id, code: open.toJSON().code, duplicate: true };
-    }
+    const findOpen = async () =>
+      (await this.actions.findOpenHandoffs(accountId, target)).find(
+        (action) => action.agentId === agent.id,
+      );
+    const same = (open: NonNullable<Awaited<ReturnType<typeof findOpen>>>) => ({
+      actionId: open.id,
+      code: open.toJSON().code,
+      duplicate: true,
+    });
+    const open = await findOpen();
+    if (open) return same(open);
 
     const created = await this.actions.create({
       accountId,
@@ -79,8 +86,17 @@ export class OpenHandoffUseCase {
       body: description.body ?? null,
       code: newActionCode(),
     });
-    // No dedupe hash was sent, so a row always comes back.
-    const action = created!;
+    if (!created) {
+      // The same call ran twice at once: the other one made the row.
+      const other = await findOpen();
+      if (other) return same(other);
+      throw new ConflictError(
+        "The handoff is already open",
+        undefined,
+        ErrorCodes.AI_ACTION_NOT_PENDING,
+      );
+    }
+    const action = created;
     if (dealId) {
       await this.work.recordDealEvent(accountId, dealId, {
         type: "action_required",

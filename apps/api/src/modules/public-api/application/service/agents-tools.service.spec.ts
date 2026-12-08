@@ -205,6 +205,8 @@ describe("AGENTS_TOOLS", () => {
         status: "pending",
         events: [expect.objectContaining({ type: "requested" })],
       });
+      // What the user answers the WhatsApp notice with is not the agent's.
+      expect(action).not.toHaveProperty("code");
 
       await expect(
         mine("actions_get", { actionId: asked.actionId }, other),

@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
  * The boundary is random on every call: a message cannot contain it, so it
  * cannot pretend to end the block early. This lowers the risk of prompt
  * injection but does not remove it. What really limits an agent is the server:
- * the token's scopes and recipients and the first-contact limit.
+ * the policy of each action, the approvals, and working only on what is its.
  *
  * Texts longer than `maxText` are cut.
  */

@@ -101,6 +101,6 @@ describe("newActionCode", () => {
   it("has four characters that do not read as another", () => {
     expect(newActionCode()).toMatch(/^[A-HJ-NP-Z2-9]{4}$/u);
     expect(newActionCode(() => 0)).toBe("AAAA");
-    expect(newActionCode(() => 0.999)).toBe("9999");
+    expect(newActionCode((max) => max - 1)).toBe("9999");
   });
 });

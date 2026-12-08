@@ -27,6 +27,7 @@ const setup = async (
     mockLoggerProvider(),
     { notify } as unknown as ActionDecidedNotifier,
     base.notices,
+    base.agents,
   );
   const asked = await base.run.execute(
     agentCall({
@@ -45,6 +46,26 @@ const setup = async (
 };
 
 describe("DecideAiActionUseCase", () => {
+  it("a yes days later fails when the agent was turned off or the chat is someone else's", async () => {
+    const off = await setup();
+    await off.agents.update(ACCOUNT, "agent-1", { active: false });
+    const first = await off.decide.execute({
+      ...off.who,
+      decision: "approved",
+    });
+    expect(first.status).toBe("failed");
+    expect(off.runApproved).not.toHaveBeenCalled();
+
+    const taken = await setup();
+    taken.work.chats.set("chat-1", { type: "user", userId: "user-1" });
+    const second = await taken.decide.execute({
+      ...taken.who,
+      decision: "approved",
+    });
+    expect(second.status).toBe("failed");
+    expect(taken.runApproved).not.toHaveBeenCalled();
+  });
+
   it("a yes runs exactly what was asked, as the agent", async () => {
     const { decide, runApproved, who, work } = await setup();
     const detail = await decide.execute({ ...who, decision: "approved" });

@@ -35,6 +35,7 @@ import {
   type ChannelFeature,
   requireDevice,
 } from "../middleware/require-device.middleware";
+import { requireAccountToken } from "../middleware/require-account-token.middleware";
 
 const publicApiRoutes = Router();
 const api = new PublicApiController();
@@ -56,6 +57,8 @@ interface DeviceRoute {
   /** Refused, before anything runs, on a channel without it. */
   feature?: ChannelFeature;
   handler: RequestHandler;
+  /** It changes something: only a token of the whole account does it. */
+  write?: boolean;
 }
 
 /** A route of one device: any type, unless it needs a feature. */
@@ -66,10 +69,12 @@ const device = ({
   body,
   query,
   feature,
+  write = false,
   handler,
 }: DeviceRoute): void => {
   publicApiRoutes[method](
     `/devices/:deviceId${path}`,
+    ...(write ? [requireAccountToken()] : []),
     validateRequest({ params, body, query }),
     requireDevice(feature),
     handler,
@@ -79,6 +84,7 @@ const device = ({
 // The account's contacts: they name no device.
 publicApiRoutes.post(
   "/contacts/import",
+  requireAccountToken(),
   validateRequest({ body: ImportContactsDTOSchema }),
   asyncHandler(contacts.import.bind(contacts)),
 );
@@ -89,6 +95,7 @@ publicApiRoutes.post(
 );
 publicApiRoutes.post(
   "/contacts/tag",
+  requireAccountToken(),
   validateRequest({ body: TagContactsDTOSchema }),
   asyncHandler(contacts.tag.bind(contacts)),
 );
@@ -135,6 +142,7 @@ device({
 device({
   method: "post",
   path: "/chats/read",
+  write: true,
   body: MarkChatReadPublicDTOSchema,
   feature: "markRead",
   handler: asyncHandler(api.markRead.bind(api)),
@@ -144,6 +152,7 @@ device({
 device({
   method: "post",
   path: "/messages",
+  write: true,
   body: SendPublicMessageDTOSchema,
   handler: asyncHandler(api.send.bind(api)),
 });
@@ -156,6 +165,7 @@ device({
 device({
   method: "delete",
   path: "/messages/:messageId",
+  write: true,
   params: PublicMessageParamSchema,
   query: DeleteMessageQuerySchema,
   handler: asyncHandler(api.deleteMessage.bind(api)),
@@ -164,12 +174,14 @@ device({
 device({
   method: "post",
   path: "/messages/:messageId/resend",
+  write: true,
   params: PublicMessageParamSchema,
   handler: asyncHandler(api.resend.bind(api)),
 });
 device({
   method: "post",
   path: "/messages/:messageId/reactions",
+  write: true,
   params: PublicMessageParamSchema,
   body: ReactPublicDTOSchema,
   feature: "react",
@@ -207,6 +219,7 @@ device({
 device({
   method: "post",
   path: "/interactions/:interactionId/reply",
+  write: true,
   params: PublicInteractionParamSchema,
   body: ReplyInstagramInteractionDTOSchema,
   feature: "comments",
@@ -214,6 +227,10 @@ device({
 });
 
 // One upload for every channel of the account: no device in the path.
-publicApiRoutes.post("/media", asyncHandler(media.upload.bind(media)));
+publicApiRoutes.post(
+  "/media",
+  requireAccountToken(),
+  asyncHandler(media.upload.bind(media)),
+);
 
 export { publicApiRoutes };

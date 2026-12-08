@@ -1136,6 +1136,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         WHERE c.account_id = ${accountId}
           AND c.deleted_at IS NULL
           AND c.waiting_since IS NOT NULL
+          ${notOfNotifier("c")}
           ${deviceId ? Prisma.sql`AND c.device_id = ${deviceId}` : Prisma.empty}
           ${includeGroups ? Prisma.empty : Prisma.sql`AND NOT c.is_group`}
           ${since?.from ? Prisma.sql`AND c.waiting_since >= ${since.from}::timestamp` : Prisma.empty}

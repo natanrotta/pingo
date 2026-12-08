@@ -10,12 +10,13 @@ import { ActionDecidedNotifier } from "@modules/ai-actions/application/service/a
 import type { AiAction } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { IAgentActionCatalog } from "@modules/ai-actions/domain/provider/agent-action-catalog.interface";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
+import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import {
   agentOrigin,
   userOrigin,
 } from "@modules/ai-actions/domain/value-object/actor";
-import { ConflictError } from "@shared/error";
+import { ConflictError, ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import { aiActionNotFound } from "./assume-handoff.use-case";
@@ -57,6 +58,8 @@ export class DecideAiActionUseCase {
     private readonly notifier: ActionDecidedNotifier,
     @inject(ActionNoticeService)
     private readonly notices: ActionNoticeService,
+    @inject(DI_TOKENS.AgentsRepository)
+    private readonly agents: IAgentsRepository,
   ) {}
 
   async execute({
@@ -112,6 +115,22 @@ export class DecideAiActionUseCase {
     const { accountId, id, agentId } = action;
     const origin = { ...agentOrigin(agentId), aiActionId: id };
     try {
+      // Days may have passed since it was asked (P8): the agent still
+      // exists and is on, and the chat or the deal is still its own.
+      const agent = await this.agents.findById(accountId, agentId);
+      if (!agent?.active) {
+        throw new ForbiddenError(
+          "This agent is turned off",
+          undefined,
+          ErrorCodes.AGENT_INACTIVE,
+        );
+      }
+      if (action.chatId) {
+        await this.work.claimChat(accountId, action.chatId, agentId);
+      }
+      if (action.dealId) {
+        await this.work.claimDeal(accountId, action.dealId, agentId);
+      }
       const result = await this.catalog.runApproved({
         accountId,
         agentId,

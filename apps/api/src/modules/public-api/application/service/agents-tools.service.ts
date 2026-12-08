@@ -129,6 +129,20 @@ const dealsOf = async (accountId: string, agentId: string) => {
  * reads it once and gives each agent only the tools of the actions that are
  * not `blocked`.
  */
+/**
+ * An action as its agent reads it. The code is what the user answers a
+ * WhatsApp notice with, and a device's webhook addresses are settings of the
+ * account: neither is the agent's to read.
+ */
+const forAgent = <Row extends { code?: unknown; body?: unknown }>(
+  row: Row,
+): Omit<Row, "code"> => {
+  const rest: Omit<Row, "code"> & { code?: unknown } = { ...row };
+  delete rest.code;
+  const body = rest.body as { kind?: unknown } | null | undefined;
+  return body?.kind === "webhooks" ? { ...rest, body: null } : rest;
+};
+
 export const AGENTS_TOOLS: WhatsAppTool[] = [
   {
     name: "agents_list",
@@ -201,9 +215,11 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       const { id } = agentOf(agent);
       const { actionId } = GetActionArgsSchema.parse(raw ?? {});
       return untrusted(
-        await container
-          .resolve(GetAiActionUseCase)
-          .execute({ accountId: access.accountId, actionId, agentId: id }),
+        forAgent(
+          await container
+            .resolve(GetAiActionUseCase)
+            .execute({ accountId: access.accountId, actionId, agentId: id }),
+        ),
       );
     },
   },
@@ -242,14 +258,15 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     run: async (raw, { access, agent }) => {
       const { id } = agentOf(agent);
       const { open, ...filter } = ListActionsArgsSchema.parse(raw ?? {});
-      return untrusted(
-        await container.resolve(ListAiActionsUseCase).execute({
+      const { items, nextCursor } = await container
+        .resolve(ListAiActionsUseCase)
+        .execute({
           accountId: access.accountId,
           tab: open ? "pending" : "history",
           agentIds: [id],
           ...filter,
-        }),
-      );
+        });
+      return untrusted({ items: items.map(forAgent), nextCursor });
     },
   },
   {
@@ -280,7 +297,10 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       return untrusted({
         chats,
         deals,
-        pending: { items: pending.items, hasMore: pending.nextCursor !== null },
+        pending: {
+          items: pending.items.map(forAgent),
+          hasMore: pending.nextCursor !== null,
+        },
       });
     },
   },

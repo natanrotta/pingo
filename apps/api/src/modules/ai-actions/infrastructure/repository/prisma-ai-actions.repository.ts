@@ -151,8 +151,9 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
       });
       return this.toEntity(row, new Map());
     } catch (error) {
+      // One pending request per dedupe hash, one open handoff per target.
       if (
-        data.dedupeHash &&
+        (data.dedupeHash || data.status === "handoff_open") &&
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {

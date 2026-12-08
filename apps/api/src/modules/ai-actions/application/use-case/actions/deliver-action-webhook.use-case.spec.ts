@@ -60,6 +60,7 @@ const setup = async ({
     mockLoggerProvider(),
     { notify: async () => undefined } as unknown as ActionDecidedNotifier,
     base.notices,
+    agents,
   );
   const asked = await base.run.execute(agentCall({ agent }));
   const job = { accountId: ACCOUNT, actionId: asked.actionId, failures: 0 };

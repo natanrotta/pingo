@@ -9,6 +9,7 @@ export class ListAgentsUseCase {
   constructor(
     @inject(DI_TOKENS.AgentsRepository)
     private readonly agents: IAgentsRepository,
+    @inject(AgentStatsService)
     private readonly stats: AgentStatsService,
   ) {}
 
