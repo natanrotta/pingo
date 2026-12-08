@@ -3,7 +3,10 @@ export { AiActionsPage } from "@/modules/ai-actions/presentation/pages/AiActions
 export { useAgentsList } from "@/modules/ai-actions/presentation/hooks/useAgents";
 export { useAiSummary } from "@/modules/ai-actions/presentation/hooks/useAiActions";
 export { AiActionModal } from "@/modules/ai-actions/presentation/components/AiActionModal";
-export { useAiAction } from "@/modules/ai-actions/presentation/hooks/useAiActions";
+export {
+  useAiAction,
+  useOpenHandoff,
+} from "@/modules/ai-actions/presentation/hooks/useAiActions";
 export type {
   AiNoticeSettings,
   AiNoticeType,

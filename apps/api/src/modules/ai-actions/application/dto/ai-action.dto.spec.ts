@@ -22,6 +22,20 @@ describe("ListAiActionsDTOSchema", () => {
     expect(parsed.kinds).toEqual(["handoff", "send_message"]);
   });
 
+  it("takes the chat or the deal the requests are about", () => {
+    const dealId = "7b1f0c1e-3f58-4b7e-9c55-0d2c5c3c9a11";
+    expect(
+      ListAiActionsDTOSchema.parse({
+        tab: "pending",
+        chatId: "chat-1",
+        dealId,
+      }),
+    ).toMatchObject({ chatId: "chat-1", dealId });
+    expect(
+      ListAiActionsDTOSchema.safeParse({ tab: "pending", dealId: "x" }).success,
+    ).toBe(false);
+  });
+
   it.each([
     [{ tab: "other" }],
     [{ tab: "history", kinds: ["nope"] }],

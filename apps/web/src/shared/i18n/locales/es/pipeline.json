@@ -282,6 +282,8 @@
       "attending": "{{name}} se ocupa de este negocio",
       "attendingHint": "Lo que pide aprobación va para ti.",
       "takeOver": "Asumir",
+      "handedOff": "{{name}} te pasó este negocio",
+      "handedOffHint": "El agente espera a una persona para seguir.",
       "filter": {
         "all": "Todos los responsables",
         "user": "Conmigo"

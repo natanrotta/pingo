@@ -238,6 +238,8 @@
     "attending": "{{name}} está atendendo este chat",
     "attendingHint": "Se você enviar uma mensagem, assume a conversa e o agente para de responder aqui.",
     "takeOver": "Assumir agora",
+    "handedOff": "{{name}} passou este chat para você",
+    "handedOffHint": "O agente parou de responder aqui e espera uma pessoa.",
     "attendedBy": "{{name}} está atendendo",
     "sentBy": "Enviada por {{name}}"
   }

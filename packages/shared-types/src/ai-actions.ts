@@ -328,6 +328,9 @@ export interface ListAiActionsRequestDTO {
   targetTypes?: AiActionTargetType[];
   contactId?: string;
   pipelineId?: string;
+  /** The requests about one chat, or one deal. */
+  chatId?: string;
+  dealId?: string;
   /** A piece of the title, the summary or the target. */
   search?: string;
   /** ISO 8601 instants: from `from` on, and before `to`. */

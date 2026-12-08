@@ -64,6 +64,34 @@ describe("ListAiActionsUseCase", () => {
     ).toHaveLength(0);
   });
 
+  it("lists the requests about one chat, or one deal", async () => {
+    const { run, handoff, list } = setupActions();
+    await handoff.execute(agentHandoff());
+    await run.execute(
+      agentCall({
+        kind: "move_deal",
+        describe: async () => ({ title: "Mover negócio", dealId: "deal-1" }),
+      }),
+    );
+    const pending = { accountId: ACCOUNT, tab: "pending" as const, limit: 30 };
+    const history = { ...pending, tab: "history" as const };
+
+    expect(
+      (await list.execute({ ...pending, chatId: "chat-1" })).items.map(
+        (item) => item.status,
+      ),
+    ).toEqual(["handoff_open"]);
+    expect(
+      (await list.execute({ ...pending, chatId: "chat-2" })).items,
+    ).toHaveLength(0);
+    expect(
+      (await list.execute({ ...history, dealId: "deal-1" })).items,
+    ).toHaveLength(1);
+    expect(
+      (await list.execute({ ...history, dealId: "deal-2" })).items,
+    ).toHaveLength(0);
+  });
+
   it("refuses a cursor it did not give", async () => {
     const { list } = setupActions();
 

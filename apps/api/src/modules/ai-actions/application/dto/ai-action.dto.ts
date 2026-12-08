@@ -24,6 +24,8 @@ export const ListAiActionsDTOSchema = z
     targetTypes: z.array(z.enum(AI_ACTION_TARGET_TYPES)).max(8).optional(),
     contactId: z.string().uuid().optional(),
     pipelineId: z.string().uuid().optional(),
+    chatId: z.string().min(1).max(200).optional(),
+    dealId: z.string().uuid().optional(),
     search: z
       .string()
       .trim()

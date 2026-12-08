@@ -400,6 +400,13 @@ export function useSetDealAssignee(pipelineId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.aiActions.agents(),
       });
+      // A handoff that waited here is closed when a person takes it.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.aiActions.actionLists(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.aiActions.summary(),
+      });
     },
     onError: (error) => handleError(error),
     onSettled: () => refresh(pipelineId),

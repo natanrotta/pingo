@@ -47,6 +47,28 @@ export function useAiActionsList(
   });
 }
 
+/**
+ * The handoff that waits on a chat or on a deal, if any: what its banner
+ * says. Read again with the lists, so an answer anywhere takes it away.
+ */
+export function useOpenHandoff(
+  target: { chatId: string } | { dealId: string },
+  enabled = true,
+) {
+  const filter: AiActionListFilter = { ...target, kinds: ["handoff"] };
+  const { data } = useQuery({
+    queryKey: queryKeys.aiActions.actions("pending", filter),
+    queryFn: ({ signal }) =>
+      repositories.aiActions.list(
+        { tab: "pending", ...filter, limit: 1 },
+        signal,
+      ),
+    enabled,
+    refetchInterval: AI_ACTIONS_POLL_MS,
+  });
+  return data?.items[0] ?? null;
+}
+
 /** An action with its body and what happened to it. */
 export function useAiAction(id: string | null) {
   return useQuery({

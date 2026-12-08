@@ -65,6 +65,17 @@ describe("NoticeMessageBuilder", () => {
     expect(failure).toContain("http://localhost:3000/ai-actions?tab=history");
   });
 
+  it("the link opens the request itself, when there is one", async () => {
+    const { builder } = await setupNotices();
+    expect(builder.link("handoff", "a-1")).toBe(
+      "http://localhost:3000/ai-actions?action=a-1",
+    );
+    expect(builder.link("failure", "a-1")).toBe(
+      "http://localhost:3000/ai-actions?tab=history&action=a-1",
+    );
+    expect(builder.link("approval")).toBe("http://localhost:3000/ai-actions");
+  });
+
   it("follows the language of the account", async () => {
     const { builder } = await setupNotices();
     expect(builder.words(DEFAULT, "en")).toEqual({ yes: "YES", no: "NO" });

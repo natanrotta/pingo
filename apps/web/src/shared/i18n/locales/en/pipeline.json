@@ -282,6 +282,8 @@
       "attending": "{{name}} is handling this deal",
       "attendingHint": "What needs approval goes to you.",
       "takeOver": "Take over",
+      "handedOff": "{{name}} handed this deal to you",
+      "handedOffHint": "The agent waits for a person to go on.",
       "filter": {
         "all": "All assignees",
         "user": "Mine"

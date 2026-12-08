@@ -24,6 +24,8 @@ export interface NoticeSubject {
   reason: string | null;
   error: string | null;
   code: string;
+  /** The request itself: the link opens it. None in a preview. */
+  actionId?: string;
 }
 
 /** The message and the two answers an account uses; what it did not set is
@@ -34,7 +36,7 @@ export interface NoticeWording {
   noWord: string | null;
 }
 
-const HISTORY_TAB = "?tab=history";
+const HISTORY_TAB = "tab=history";
 
 /**
  * Writes the three WhatsApp notices (approval, handoff, failure) from the same
@@ -80,9 +82,13 @@ export class NoticeMessageBuilder {
   }
 
   /** Where the user answers in the dashboard. */
-  link(type: AiNoticeType): string {
+  link(type: AiNoticeType, actionId?: string): string {
     const base = `${this.config.FRONTEND_URL.replace(/\/$/, "")}/ai-actions`;
-    return type === "failure" ? `${base}${HISTORY_TAB}` : base;
+    const query = [
+      type === "failure" && HISTORY_TAB,
+      actionId && `action=${encodeURIComponent(actionId)}`,
+    ].filter(Boolean);
+    return query.length ? `${base}?${query.join("&")}` : base;
   }
 
   private context(subject: NoticeSubject): string {
@@ -118,7 +124,7 @@ export class NoticeMessageBuilder {
           : this.effectOf(subject.kind, language),
       sim: words.yes,
       nao: words.no,
-      link: this.link(type),
+      link: this.link(type, subject.actionId),
     };
     if (type !== "approval") {
       return renderNotice(this.text(`${type}.body`, language), values);

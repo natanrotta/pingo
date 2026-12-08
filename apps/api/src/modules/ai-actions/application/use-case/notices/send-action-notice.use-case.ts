@@ -79,6 +79,7 @@ export class SendActionNoticeUseCase {
       type,
       {
         agentName: action.agentName,
+        actionId: action.id,
         kind: action.kind,
         title: action.title,
         summary: action.summary,

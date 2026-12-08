@@ -13,12 +13,13 @@ import type {
 const repositories = vi.hoisted(() => ({
   conversations: { setAssignee: vi.fn(), findInboxChats: vi.fn() },
   agents: { list: vi.fn() },
+  aiActions: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
 const { ChatAgentBanner } = await import("./ChatAgentBanner");
 const { ChatAssigneeMenu } = await import("./ChatAssigneeMenu");
-const { conversations, agents } = repositories;
+const { conversations, agents, aiActions } = repositories;
 
 const SDR = makeAgent({ id: "a1", name: "SDR Bot", color: 2 });
 const OFF = makeAgent({ id: "a2", name: "Desligado", active: false });
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   stored = makeChat({ id: "c1" });
   agents.list.mockResolvedValue([SDR, OFF]);
+  aiActions.list.mockResolvedValue({ items: [], nextCursor: null });
   conversations.findInboxChats.mockResolvedValue([]);
   conversations.setAssignee.mockImplementation(
     (_chatId: string, target: ChatAssigneeTarget) => {
@@ -62,6 +64,32 @@ beforeEach(() => {
 });
 
 describe("the assignee of an open chat", () => {
+  it("says the agent passed the chat on, with its reason, and takes it", async () => {
+    aiActions.list.mockResolvedValue({
+      items: [{ id: "h1", agent: SDR, reason: "Cliente pediu um desconto" }],
+      nextCursor: null,
+    });
+    renderWithProviders(<OpenChat />);
+
+    expect(
+      await screen.findByText("SDR Bot passou este chat para você"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Cliente pediu um desconto")).toBeInTheDocument();
+    expect(aiActions.list).toHaveBeenCalledWith(
+      { tab: "pending", chatId: "c1", kinds: ["handoff"], limit: 1 },
+      expect.anything(),
+    );
+
+    aiActions.list.mockResolvedValue({ items: [], nextCursor: null });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Assumir agora" }),
+    );
+    await waitFor(() => expect(banner()).toBeNull());
+    expect(conversations.setAssignee).toHaveBeenCalledWith("c1", {
+      type: "user",
+    });
+  });
+
   it("hands the chat to an active agent from the header, and says who answers it", async () => {
     renderWithProviders(<OpenChat />);
     await userEvent.click(
