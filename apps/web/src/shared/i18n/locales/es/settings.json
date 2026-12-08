@@ -271,5 +271,56 @@
     "agent": "Agente",
     "noAgents": "Aún no hay agentes. Cambia el ejemplo por el ID que quieras: con un token de todos los agentes, se crea en la primera conexión.",
     "agentPlaceholder": "mi-agente"
+  },
+  "oauthConsent": {
+    "title": "{{name}} quiere conectarse",
+    "subtitle": "Al autorizar, esta aplicación lee y actúa en Pingo como el agente elegido, dentro de lo que permite su aprobación.",
+    "unverified": "No verificado",
+    "returnsTo": "Después de responder, vuelves a",
+    "unverifiedHint": "El nombre lo informó la propia aplicación y Pingo no confirma quién está detrás. Comprueba que la dirección de retorno sea la que esperas.",
+    "agent": {
+      "label": "Conectar como",
+      "hint": "La conexión es de un solo agente. Puedes revocarla en API y MCP.",
+      "locked": "Esta dirección de conexión es de este agente. Puedes revocarla en API y MCP.",
+      "missing": "Ningún agente tiene la clave {{key}}. Crea el agente en Acciones de la IA y conecta de nuevo.",
+      "none": "Aún no hay agentes. Crea uno en Acciones de la IA y conecta de nuevo.",
+      "off": "Apagado"
+    },
+    "approve": "Autorizar",
+    "deny": "Denegar",
+    "badRedirect": "La respuesta se registró, pero la dirección de retorno no es válida. Vuelve a la aplicación e inténtalo de nuevo.",
+    "refused": {
+      "title": "No se pudo conectar",
+      "hint": "Vuelve a la aplicación y empieza la conexión de nuevo. No se autorizó nada.",
+      "generic": "La solicitud de acceso es inválida o está incompleta.",
+      "OAUTH_CLIENT_INVALID": "No reconocemos la aplicación que pidió acceso.",
+      "OAUTH_REDIRECT_URI_INVALID": "La dirección de retorno no pertenece a esta aplicación.",
+      "OAUTH_REQUEST_INVALID": "La solicitud de acceso es inválida o está incompleta."
+    }
+  },
+  "oauthGrant": {
+    "title": "Aplicaciones conectadas",
+    "description": "Quién se conectó al MCP con tu autorización, sin token. Cada conexión es de un agente.",
+    "unverified": "Nombre informado por la aplicación",
+    "columns": {
+      "client": "Aplicación",
+      "agent": "Agente",
+      "usage": "Uso"
+    },
+    "agentDeleted": "Agente eliminado: no funciona",
+    "agentOff": "Agente apagado: no funciona",
+    "empty": {
+      "title": "Ninguna aplicación conectada",
+      "description": "Cuando una aplicación se conecte al MCP pidiendo tu autorización, aparece aquí."
+    },
+    "error": {
+      "title": "No se pudieron cargar las aplicaciones",
+      "description": "Siguen funcionando. Inténtalo de nuevo en un momento."
+    },
+    "revoked": "Acceso revocado",
+    "revokeConfirm": {
+      "title": "Revocar acceso",
+      "description": "{{name}} pierde el acceso al instante y tiene que pedir autorización de nuevo. No se puede deshacer."
+    }
   }
 }

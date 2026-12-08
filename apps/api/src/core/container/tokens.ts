@@ -20,6 +20,14 @@ export const DI_TOKENS = {
   // Account (tenancy + public-API credential)
   ApiTokenRepository: "ApiTokenRepository",
 
+  // OAuth (the authorization server of the MCP connections)
+  OAuthClientsRepository: "OAuthClientsRepository",
+  OAuthGrantsRepository: "OAuthGrantsRepository",
+  /** Reads a client's metadata document from the URL it gave. */
+  ClientMetadataFetcher: "ClientMetadataFetcher",
+  OAuthClientResolver: "OAuthClientResolver",
+  AuthorizationRequestService: "AuthorizationRequestService",
+
   // Ações da IA
   AgentsRepository: "AgentsRepository",
   AiActionsRepository: "AiActionsRepository",

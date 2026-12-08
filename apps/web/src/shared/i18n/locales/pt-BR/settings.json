@@ -271,5 +271,56 @@
     "agent": "Agente",
     "noAgents": "Nenhum agente ainda. Troque o exemplo pelo ID que quiser: com um token de todos os agentes, ele é criado na primeira conexão.",
     "agentPlaceholder": "meu-agente"
+  },
+  "oauthConsent": {
+    "title": "{{name}} quer se conectar",
+    "subtitle": "Ao autorizar, este aplicativo passa a ler e agir no Pingo como o agente escolhido, dentro do que a aprovação dele permite.",
+    "unverified": "Não verificado",
+    "returnsTo": "Depois de responder, você volta para",
+    "unverifiedHint": "O nome foi informado pelo próprio aplicativo e o Pingo não confirma quem está por trás dele. Confira se o endereço de retorno é o que você espera.",
+    "agent": {
+      "label": "Conectar como",
+      "hint": "A conexão é de um agente só. Você pode revogá-la em API e MCP.",
+      "locked": "Este endereço de conexão é deste agente. Você pode revogá-la em API e MCP.",
+      "missing": "Nenhum agente tem a chave {{key}}. Crie o agente em Ações da IA e conecte de novo.",
+      "none": "Nenhum agente ainda. Crie um em Ações da IA e conecte de novo.",
+      "off": "Desligado"
+    },
+    "approve": "Autorizar",
+    "deny": "Negar",
+    "badRedirect": "A resposta foi registrada, mas o endereço de retorno não é válido. Volte ao aplicativo e tente de novo.",
+    "refused": {
+      "title": "Não foi possível conectar",
+      "hint": "Volte ao aplicativo e comece a conexão de novo. Nada foi autorizado.",
+      "generic": "O pedido de acesso é inválido ou está incompleto.",
+      "OAUTH_CLIENT_INVALID": "Não reconhecemos o aplicativo que pediu acesso.",
+      "OAUTH_REDIRECT_URI_INVALID": "O endereço de retorno não pertence a este aplicativo.",
+      "OAUTH_REQUEST_INVALID": "O pedido de acesso é inválido ou está incompleto."
+    }
+  },
+  "oauthGrant": {
+    "title": "Aplicativos conectados",
+    "description": "Quem se conectou ao MCP com a sua autorização, sem token. Cada conexão é de um agente.",
+    "unverified": "Nome informado pelo aplicativo",
+    "columns": {
+      "client": "Aplicativo",
+      "agent": "Agente",
+      "usage": "Uso"
+    },
+    "agentDeleted": "Agente excluído: não funciona",
+    "agentOff": "Agente desligado: não funciona",
+    "empty": {
+      "title": "Nenhum aplicativo conectado",
+      "description": "Quando um aplicativo se conectar ao MCP pedindo a sua autorização, ele aparece aqui."
+    },
+    "error": {
+      "title": "Não foi possível carregar os aplicativos",
+      "description": "Eles continuam funcionando. Tente de novo em instantes."
+    },
+    "revoked": "Acesso revogado",
+    "revokeConfirm": {
+      "title": "Revogar acesso",
+      "description": "{{name}} perde o acesso na hora e precisa pedir autorização de novo. Não dá para desfazer."
+    }
   }
 }

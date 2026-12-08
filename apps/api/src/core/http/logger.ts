@@ -45,6 +45,9 @@ const SENSITIVE_BODY_FIELDS = [
   // carry a token.
   ...DEVICE_WEBHOOK_HOOKS,
   "refreshToken",
+  // The token endpoint of OAuth (`/oauth/token`), in the protocol's own names.
+  "refresh_token",
+  "code_verifier",
   "credential",
   "access_token",
   "accessToken",

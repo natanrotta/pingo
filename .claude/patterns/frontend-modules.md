@@ -124,7 +124,7 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
 `conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
-name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` is `account`, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
+name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` and `/oauth/consent` are `account`: the tokens and the OAuth authorizations are the two ways a system connects, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
 ### 2.4 `modules/development` (never ships)

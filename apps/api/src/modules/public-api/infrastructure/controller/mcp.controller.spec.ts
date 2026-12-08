@@ -103,6 +103,36 @@ describe("McpController", () => {
     expect(options?.authInfo?.extra).toEqual({ identity: { access, agent } });
   });
 
+  it.each([{}, { agentKey: "sdr-bot" }])(
+    "an OAuth authorization is its own agent, whatever the URL %j says",
+    async (params) => {
+      const agent = makeAgent({ accountId: "a" });
+      handle.mockResolvedValue(answer());
+
+      const headers: Record<string, string> = {};
+      const req = {
+        method: "POST",
+        body: {},
+        params,
+        header: (name: string) => headers[name],
+        apiAuth: access,
+      } as unknown as Request;
+      const res = new Writable({ write: (_c, _e, done) => done() });
+      Object.assign(res, {
+        status: vi.fn(),
+        setHeader: vi.fn(),
+        locals: { mcpBoundAgent: agent },
+      });
+      await controller.handle(req, res as unknown as ExpressResponse);
+
+      // The guard already checked the agent against the token and the URL.
+      expect(resolveAgent).not.toHaveBeenCalled();
+      expect(handle.mock.calls[0]![1]?.authInfo?.extra).toEqual({
+        identity: { access, agent },
+      });
+    },
+  );
+
   it("ends the request when the agent of the URL cannot be used", async () => {
     resolveAgent.mockRejectedValue(
       new ForbiddenError("x", undefined, ErrorCodes.AGENT_REQUIRED),

@@ -16,6 +16,8 @@ export const ROUTE_PATHS = {
   aiActions: "/ai-actions",
   api: "/api",
   settings: "/settings",
+  /** The consent of an OAuth connection to the MCP server: outside the shell. */
+  oauthConsent: "/oauth/consent",
 
   notFound: "/404",
 

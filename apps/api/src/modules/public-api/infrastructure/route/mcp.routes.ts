@@ -2,7 +2,7 @@ import { Router } from "express";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { asyncHandler } from "@core/http/middlewares";
-import { apiTokenAuthMiddleware } from "../middleware/api-token-auth.middleware";
+import { mcpAuthMiddleware } from "../middleware/mcp-auth.middleware";
 import { apiTokenRateLimit } from "../middleware/api-token-rate-limit.middleware";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import { McpController } from "../controller/mcp.controller";
@@ -15,9 +15,10 @@ const controller = new McpController(
   ),
 );
 
-// The same credential and limit as `/api/v1`. Every method is authenticated: the
-// handler itself answers 405 to the ones it does not serve.
-mcpRoutes.use(apiTokenAuthMiddleware());
+// The credential and limit of `/api/v1`, or an OAuth access token issued for
+// this URL. Every method is authenticated: the handler itself answers 405 to
+// the ones it does not serve.
+mcpRoutes.use(mcpAuthMiddleware());
 mcpRoutes.use(apiTokenRateLimit);
 mcpRoutes.all("/", asyncHandler(controller.handle.bind(controller)));
 // The agent's own URL: what the user copies from Ações da IA › Agentes.

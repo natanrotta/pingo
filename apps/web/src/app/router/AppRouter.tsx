@@ -63,6 +63,13 @@ const loadApiPage = () =>
 const ApiPage = lazyWithRetry(() =>
   loadApiPage().then((m) => ({ default: m.ApiPage })),
 );
+// Outside the shell: the user comes from another application to answer one
+// question and goes back to it.
+const OAuthConsentPage = lazyWithRetry(() =>
+  import("@/modules/account/presentation/pages/OAuthConsentPage").then((m) => ({
+    default: m.OAuthConsentPage,
+  })),
+);
 const loadDevicesListPage = () =>
   import("@/modules/devices/presentation/pages/DevicesListPage");
 const DevicesListPage = lazyWithRetry(() =>
@@ -241,6 +248,16 @@ export function AppRouter() {
         <Route
           path={ROUTE_PATHS.resetPassword}
           element={<ResetPasswordPage />}
+        />
+        {/* The consent of an OAuth connection: with a session, and with no
+            shell. Without one, sign-in brings the user back to this URL. */}
+        <Route
+          path={ROUTE_PATHS.oauthConsent}
+          element={
+            <ProtectedRoute>
+              <OAuthConsentPage />
+            </ProtectedRoute>
+          }
         />
       </Route>
 

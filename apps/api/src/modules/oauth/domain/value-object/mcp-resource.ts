@@ -1,3 +1,4 @@
+import { OAUTH_SCOPE } from "@pingo/shared-types";
 import { isAgentKey } from "@modules/ai-actions/domain/value-object/agent-key";
 import {
   MAX_URI_LENGTH,
@@ -61,4 +62,22 @@ export function parseMcpResource(
 export function resourceMetadataUrl(resource: McpResource): string {
   const url = new URL(resource.url);
   return `${url.origin}${OAUTH_PATHS.resourceMetadata}${url.pathname}`;
+}
+
+/**
+ * The `WWW-Authenticate` of a 401 from the MCP server (RFC 6750 §3, RFC 9728
+ * §5.1): it tells a client that came with no token, or a wrong one, where the
+ * metadata of this resource is, and from there who issues its tokens.
+ */
+export function bearerChallenge(
+  resource: McpResource,
+  description: string,
+): string {
+  const quoted = description.replace(/[\\"]/g, "");
+  return [
+    'Bearer error="invalid_token"',
+    `error_description="${quoted}"`,
+    `scope="${OAUTH_SCOPE}"`,
+    `resource_metadata="${resourceMetadataUrl(resource)}"`,
+  ].join(", ");
 }

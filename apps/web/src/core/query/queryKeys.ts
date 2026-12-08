@@ -75,7 +75,8 @@ export const queryKeys = {
       ] as const,
     /** The e-mail campaigns a contact can be filtered by (`contacts` owns
      *  this read of the campaigns: their id, name and status only). */
-    campaignOptions: () => [...queryKeys.contacts.all, "campaign-options"] as const,
+    campaignOptions: () =>
+      [...queryKeys.contacts.all, "campaign-options"] as const,
   },
   contactImports: {
     all: ["contact-imports"] as const,
@@ -104,8 +105,19 @@ export const queryKeys = {
       [...queryKeys.pipeline.all, "deals", pipelineId] as const,
     board: (pipelineId: string, filter: object) =>
       [...queryKeys.pipeline.deals(pipelineId), "board", filter] as const,
-    column: (pipelineId: string, stageId: string, filter: object, sort: string) =>
-      [...queryKeys.pipeline.deals(pipelineId), "column", stageId, filter, sort] as const,
+    column: (
+      pipelineId: string,
+      stageId: string,
+      filter: object,
+      sort: string,
+    ) =>
+      [
+        ...queryKeys.pipeline.deals(pipelineId),
+        "column",
+        stageId,
+        filter,
+        sort,
+      ] as const,
     /** One deal, for the drawer: under its origin, so whatever refreshes the
      *  board refreshes it too. */
     deal: (pipelineId: string, id: string) =>
@@ -124,7 +136,8 @@ export const queryKeys = {
     /** The account's MillionSend connection (`null` when none). */
     connection: () => [...queryKeys.emailMarketing.all, "connection"] as const,
     /** The sending domain's tracking, read from MillionSend. */
-    tracking: () => [...queryKeys.emailMarketing.connection(), "tracking"] as const,
+    tracking: () =>
+      [...queryKeys.emailMarketing.connection(), "tracking"] as const,
     templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
     template: (id: string) =>
       [...queryKeys.emailMarketing.templates(), id] as const,
@@ -139,7 +152,11 @@ export const queryKeys = {
     campaignRecipients: (id: string) =>
       [...queryKeys.emailMarketing.campaigns(), "recipients", id] as const,
     recipients: (id: string, filter: string | null, search = "") =>
-      [...queryKeys.emailMarketing.campaignRecipients(id), filter, search] as const,
+      [
+        ...queryKeys.emailMarketing.campaignRecipients(id),
+        filter,
+        search,
+      ] as const,
     audience: (input: unknown) =>
       [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
   },
@@ -147,6 +164,11 @@ export const queryKeys = {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,
     apiHealth: () => [...queryKeys.account.all, "api-health"] as const,
+    /** The applications connected by OAuth. */
+    oauthGrants: () => [...queryKeys.account.all, "oauth-grants"] as const,
+    /** The consent screen of one authorization request. */
+    oauthConsent: (request: string) =>
+      [...queryKeys.account.all, "oauth-consent", request] as const,
   },
   aiActions: {
     all: ["ai-actions"] as const,
@@ -157,8 +179,7 @@ export const queryKeys = {
     /** One list (Pendentes or Histórico), a page at a time. */
     actions: (tab: string, filters: unknown) =>
       [...queryKeys.aiActions.actionLists(), tab, filters] as const,
-    action: (id: string) =>
-      [...queryKeys.aiActions.all, "action", id] as const,
+    action: (id: string) => [...queryKeys.aiActions.all, "action", id] as const,
     /** How many requests wait: the badge of the menu and of Pendentes. */
     summary: () => [...queryKeys.aiActions.all, "summary"] as const,
     /** The WhatsApp notices: the notifier, the user's number, the message. */

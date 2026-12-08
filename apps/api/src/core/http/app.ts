@@ -14,6 +14,7 @@ import { createRateLimitStore } from "./middlewares/rate-limit-store";
 import { isEmailTemplateWrite } from "./email-template-body";
 import { router } from "./routes";
 import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
+import { oauthProtocolRoutes } from "@modules/oauth/infrastructure/route/oauth.routes";
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
 import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/instagram-webhook.routes";
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
@@ -93,6 +94,14 @@ app.use(
     validate: { ip: false, keyGeneratorIpFallback: false },
   }),
 );
+
+// OAuth's protocol endpoints (`/.well-known/oauth-*`, `/oauth/*`), which agent
+// platforms call from anywhere: before the CORS allowlist, the body parsers
+// and the CSRF check, because each route brings its own (see the router). They
+// never read a cookie. Logged like every route: the query string, where the
+// parameters of an authorization request travel, never reaches a log.
+app.use(["/.well-known", "/oauth"], httpLogger);
+app.use(oauthProtocolRoutes);
 
 const allowedOrigins = env.ALLOWED_ORIGIN.split(",").map((o) => o.trim());
 

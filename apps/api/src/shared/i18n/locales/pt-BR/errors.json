@@ -154,5 +154,10 @@
   "WINDOW_CLOSED": "A janela de 24 horas fechou. Só é possível enviar um modelo",
   "TEMPLATE_NOT_FOUND": "Modelo não encontrado",
   "TEMPLATE_NOT_SENDABLE": "Este modelo não pode ser enviado",
-  "TEMPLATE_VARIABLES_INVALID": "Os dados preenchidos não combinam com o modelo"
+  "TEMPLATE_VARIABLES_INVALID": "Os dados preenchidos não combinam com o modelo",
+  "OAUTH_CLIENT_INVALID": "Não reconhecemos o aplicativo que pediu acesso",
+  "OAUTH_REDIRECT_URI_INVALID": "O endereço de retorno não pertence a este aplicativo",
+  "OAUTH_REQUEST_INVALID": "O pedido de acesso é inválido ou está incompleto",
+  "OAUTH_AGENT_UNAVAILABLE": "Este agente não pode ser usado nesta autorização",
+  "OAUTH_GRANT_NOT_FOUND": "Autorização não encontrada"
 }

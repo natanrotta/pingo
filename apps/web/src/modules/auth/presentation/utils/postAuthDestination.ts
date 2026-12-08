@@ -18,17 +18,28 @@ export function getPostAuthDestination(user: AuthUser | null): string {
 
 /**
  * Where a successful sign-in goes: back to the protected page that bounced the
- * user to /sign-in (`ProtectedRoute` stores it in `location.state.from`), or
- * the standard post-auth destination.
+ * user to /sign-in (`ProtectedRoute` stores it in `location.state.from`), with
+ * its query string (the OAuth consent lives in it), or the standard post-auth
+ * destination. Only a path of this app: `from` is never a full URL.
  */
 export function resolveSignInRedirect(
   state: unknown,
   user: AuthUser | null,
 ): string {
   if (state && typeof state === "object" && "from" in state) {
-    const from = (state as { from?: { pathname?: string } }).from;
-    if (from?.pathname && from.pathname !== ROUTE_PATHS.signIn) {
-      return from.pathname;
+    const from = (state as { from?: { pathname?: unknown; search?: unknown } })
+      .from;
+    const pathname = from?.pathname;
+    if (
+      typeof pathname === "string" &&
+      pathname.startsWith("/") &&
+      !pathname.startsWith("//") &&
+      pathname !== ROUTE_PATHS.signIn
+    ) {
+      const search = from?.search;
+      return typeof search === "string" && search.startsWith("?")
+        ? `${pathname}${search}`
+        : pathname;
     }
   }
   return getPostAuthDestination(user);

@@ -154,5 +154,10 @@
   "WINDOW_CLOSED": "The 24-hour window is closed. Only a template can be sent",
   "TEMPLATE_NOT_FOUND": "Template not found",
   "TEMPLATE_NOT_SENDABLE": "This template cannot be sent",
-  "TEMPLATE_VARIABLES_INVALID": "The values do not match the template"
+  "TEMPLATE_VARIABLES_INVALID": "The values do not match the template",
+  "OAUTH_CLIENT_INVALID": "We do not recognize the application asking for access",
+  "OAUTH_REDIRECT_URI_INVALID": "The return address does not belong to this application",
+  "OAUTH_REQUEST_INVALID": "The access request is invalid or incomplete",
+  "OAUTH_AGENT_UNAVAILABLE": "This agent cannot be used in this authorization",
+  "OAUTH_GRANT_NOT_FOUND": "Authorization not found"
 }

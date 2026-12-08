@@ -25,6 +25,10 @@ export function generateApiToken(): GeneratedApiToken {
   return { token, tokenHash, tokenPrefix };
 }
 
+/** Whether a Bearer credential is one of these tokens, by its prefix alone. */
+export const isApiToken = (token: string): boolean =>
+  token.startsWith(TOKEN_PREFIX);
+
 /** The only form in which a token is stored, cached or compared (R22). */
 export const hashApiToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");

@@ -8,6 +8,7 @@ import { downloadJson } from "@/shared/utils/download";
 import { useAgentsList } from "@/modules/ai-actions";
 import { ApiStatusCard } from "@/modules/account/presentation/components/ApiStatusCard";
 import { ApiTokensPanel } from "@/modules/account/presentation/components/ApiTokensPanel";
+import { OAuthGrantsPanel } from "@/modules/account/presentation/components/OAuthGrantsPanel";
 import { ConnectPanel } from "@/modules/account/presentation/components/ConnectPanel";
 import {
   CreateApiTokenModal,
@@ -18,8 +19,9 @@ import { resolveApiEndpoints } from "@/modules/account/presentation/utils/apiUrl
 import { buildPostmanCollection } from "@/modules/account/presentation/utils/postmanCollection";
 
 /**
- * API e MCP: whether the API answers, the account's tokens, and how a system
- * connects with one: by MCP at the URL of an agent, or by REST.
+ * API e MCP: whether the API answers, the account's tokens, the applications
+ * connected by OAuth, and how a system connects: by MCP at the URL of an
+ * agent, or by REST.
  */
 export function ApiPage() {
   const { t } = useTranslation("settings");
@@ -96,6 +98,7 @@ export function ApiPage() {
             onCreate={createModal.onOpen}
             onRevoked={handleRevoked}
           />
+          <OAuthGrantsPanel />
         </Flex>
         <ConnectPanel
           restUrl={endpoints.rest}

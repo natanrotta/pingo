@@ -11,6 +11,8 @@ const repositories = vi.hoisted(() => ({
     createApiToken: vi.fn(),
     revokeApiToken: vi.fn(),
     checkHealth: vi.fn(),
+    listOAuthGrants: vi.fn(),
+    revokeOAuthGrant: vi.fn(),
   },
   agents: { list: vi.fn() },
 }));
@@ -68,6 +70,7 @@ beforeEach(() => {
     makeAgent({ id: "a2", key: "recepcao", name: "Recepção", color: 1 }),
   ]);
   account.checkHealth.mockResolvedValue(undefined);
+  account.listOAuthGrants.mockResolvedValue([]);
   account.listApiTokens.mockResolvedValue([
     token(),
     token({
@@ -109,6 +112,30 @@ describe("ApiPage", () => {
     expect(all).toHaveTextContent("Todos os agentes");
     expect(all).toHaveTextContent("Em uso");
     expect(rowOf("Leitor")).toHaveTextContent("Sem uso");
+  });
+
+  it("lists the applications connected by OAuth next to the tokens", async () => {
+    account.listOAuthGrants.mockResolvedValue([
+      {
+        id: "g1",
+        client: { name: "Assistente", kind: "registered", uri: null },
+        agent: {
+          id: "a1",
+          name: "SDR Bot",
+          color: 0,
+          active: true,
+          deleted: false,
+        },
+        createdAt: "2026-12-01T10:00:00.000Z",
+        lastUsedAt: null,
+      },
+    ]);
+    renderWithProviders(<ApiPage />);
+    const table = await screen.findByRole("table", {
+      name: "Aplicativos conectados",
+    });
+    expect(table).toHaveTextContent("Assistente");
+    expect(table).toHaveTextContent("SDR Bot");
   });
 
   it("says so when the agents of a token were all deleted", async () => {

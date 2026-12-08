@@ -154,5 +154,10 @@
   "WINDOW_CLOSED": "La ventana de 24 horas se cerró. Solo se puede enviar una plantilla",
   "TEMPLATE_NOT_FOUND": "Plantilla no encontrada",
   "TEMPLATE_NOT_SENDABLE": "Esta plantilla no se puede enviar",
-  "TEMPLATE_VARIABLES_INVALID": "Los datos no coinciden con la plantilla"
+  "TEMPLATE_VARIABLES_INVALID": "Los datos no coinciden con la plantilla",
+  "OAUTH_CLIENT_INVALID": "No reconocemos la aplicación que pidió acceso",
+  "OAUTH_REDIRECT_URI_INVALID": "La dirección de retorno no pertenece a esta aplicación",
+  "OAUTH_REQUEST_INVALID": "La solicitud de acceso es inválida o está incompleta",
+  "OAUTH_AGENT_UNAVAILABLE": "Este agente no se puede usar en esta autorización",
+  "OAUTH_GRANT_NOT_FOUND": "Autorización no encontrada"
 }

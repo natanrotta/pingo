@@ -12,4 +12,7 @@ export {
   useChangeLanguage,
   type LanguageOption,
 } from "@/modules/auth/presentation/hooks/useChangeLanguage";
-export { getPostAuthDestination } from "@/modules/auth/presentation/utils/postAuthDestination";
+export {
+  getPostAuthDestination,
+  resolveSignInRedirect,
+} from "@/modules/auth/presentation/utils/postAuthDestination";

@@ -271,5 +271,56 @@
     "agent": "Agent",
     "noAgents": "No agents yet. Replace the example with the ID you want: with a token of all agents, it is created on the first connection.",
     "agentPlaceholder": "my-agent"
+  },
+  "oauthConsent": {
+    "title": "{{name}} wants to connect",
+    "subtitle": "If you authorize, this application reads and acts in Pingo as the agent you choose, within what that agent's approval allows.",
+    "unverified": "Not verified",
+    "returnsTo": "After you answer, you go back to",
+    "unverifiedHint": "The name was given by the application itself and Pingo does not confirm who is behind it. Check that the return address is the one you expect.",
+    "agent": {
+      "label": "Connect as",
+      "hint": "The connection is of one agent only. You can revoke it in API and MCP.",
+      "locked": "This connection address belongs to this agent. You can revoke it in API and MCP.",
+      "missing": "No agent has the key {{key}}. Create the agent in AI actions and connect again.",
+      "none": "No agent yet. Create one in AI actions and connect again.",
+      "off": "Turned off"
+    },
+    "approve": "Authorize",
+    "deny": "Deny",
+    "badRedirect": "Your answer was recorded, but the return address is not valid. Go back to the application and try again.",
+    "refused": {
+      "title": "Could not connect",
+      "hint": "Go back to the application and start the connection again. Nothing was authorized.",
+      "generic": "The access request is invalid or incomplete.",
+      "OAUTH_CLIENT_INVALID": "We do not recognize the application asking for access.",
+      "OAUTH_REDIRECT_URI_INVALID": "The return address does not belong to this application.",
+      "OAUTH_REQUEST_INVALID": "The access request is invalid or incomplete."
+    }
+  },
+  "oauthGrant": {
+    "title": "Connected applications",
+    "description": "Who connected to the MCP with your authorization, with no token. Each connection is of one agent.",
+    "unverified": "Name given by the application",
+    "columns": {
+      "client": "Application",
+      "agent": "Agent",
+      "usage": "Usage"
+    },
+    "agentDeleted": "Agent deleted: it does not work",
+    "agentOff": "Agent turned off: it does not work",
+    "empty": {
+      "title": "No connected application",
+      "description": "When an application connects to the MCP asking for your authorization, it shows up here."
+    },
+    "error": {
+      "title": "Could not load the applications",
+      "description": "They keep working. Try again in a moment."
+    },
+    "revoked": "Access revoked",
+    "revokeConfirm": {
+      "title": "Revoke access",
+      "description": "{{name}} loses access at once and has to ask for authorization again. This cannot be undone."
+    }
   }
 }

@@ -54,12 +54,22 @@ const cleanName = (value: unknown): string => {
   if (typeof value !== "string") return DEFAULT_CLIENT_NAME;
   const name = value
     // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ")
+    .replace(/[\p{Cc}\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_CLIENT_NAME_LENGTH);
   return name === "" ? DEFAULT_CLIENT_NAME : name;
 };
+
+/** The fields of RFC 7591 §2 this server reads; the rest is ignored. */
+interface RawClientMetadata {
+  redirect_uris?: unknown;
+  token_endpoint_auth_method?: unknown;
+  grant_types?: unknown;
+  response_types?: unknown;
+  client_name?: unknown;
+  client_uri?: unknown;
+}
 
 export type ClientMetadataRefusal =
   "invalid_redirect_uri" | "invalid_client_metadata";
@@ -75,7 +85,7 @@ export function readClientMetadata(
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return "invalid_client_metadata";
   }
-  const data = raw as Record<string, unknown>;
+  const data = raw as RawClientMetadata;
 
   const redirectUris = data.redirect_uris;
   if (

@@ -6,6 +6,7 @@ import type { McpHttpHandler } from "@modelcontextprotocol/server";
 import { ResolveAgentUseCase } from "@modules/ai-actions/application/use-case/agents";
 import type { McpIdentity } from "../provider/mcp-handler";
 import { requireAccess } from "../middleware/api-token-auth.middleware";
+import { boundAgent } from "../middleware/mcp-auth.middleware";
 
 // What the MCP protocol reads. Nothing else is passed on, and above all not the
 // Authorization header: the token was already checked.
@@ -21,7 +22,8 @@ const FORWARDED_HEADERS = [
 /**
  * Connects Express to the MCP handler, which speaks web `Request`/`Response`.
  * `/a/:agentKey` says which agent the connection is; a key the token may not
- * use, or of an agent that is turned off, ends the request here.
+ * use, or of an agent that is turned off, ends the request here. An OAuth
+ * authorization is one agent already, whatever the URL: the guard checked it.
  */
 export class McpController {
   constructor(private readonly handler: McpHttpHandler) {}
@@ -32,11 +34,12 @@ export class McpController {
     const identity: McpIdentity = {
       access,
       agent:
-        agentKey === undefined
+        boundAgent(res) ??
+        (agentKey === undefined
           ? null
           : await container
               .resolve(ResolveAgentUseCase)
-              .execute(access, agentKey),
+              .execute(access, agentKey)),
     };
     const gone = new AbortController();
     res.on("close", () => gone.abort());

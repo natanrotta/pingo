@@ -1686,8 +1686,10 @@ enum ai_action_via {
 /// what it is about have no foreign key, so the history outlives its targets.
 /// `code` is what a WhatsApp notice quotes. Not modeled (hand-written):
 /// `ai_action_pending_dedupe` (unique, partial: one PENDING row per agent and
-/// `dedupe_hash`) and `ai_action_decided_chk` (a decision has its channel and
-/// its time together).
+/// `dedupe_hash`), `ai_action_open_handoff_chat` and
+/// `ai_action_open_handoff_deal` (unique, partial: one HANDOFF_OPEN row per
+/// agent and chat, or deal) and `ai_action_decided_chk` (a decision has its
+/// channel and its time together).
 model ai_action {
   id                 String           @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id         String

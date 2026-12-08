@@ -3,3 +3,4 @@ export type {
   CreatedApiToken,
 } from "@/modules/account/domain/entities/ApiToken";
 export { ApiPage } from "@/modules/account/presentation/pages/ApiPage";
+export { OAuthConsentPage } from "@/modules/account/presentation/pages/OAuthConsentPage";
