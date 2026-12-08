@@ -22,6 +22,9 @@ function mockReqRes(overrides: Partial<Request> = {}) {
   return { req, res, status, json, send };
 }
 
+/** Every change of the dashboard is the session's user's. */
+const byUser = { actor: { type: "user", userId: "u-1" }, source: "dashboard" };
+
 describe("DealsController", () => {
   const controller = new DealsController();
 
@@ -57,6 +60,7 @@ describe("DealsController", () => {
       stageId: "s1",
       accountId: "acc-1",
       pipelineId: "x1",
+      origin: byUser,
     });
     expect(status).toHaveBeenLastCalledWith(201);
   });
@@ -71,6 +75,7 @@ describe("DealsController", () => {
       contactIds: ["c1"],
       accountId: "acc-1",
       pipelineId: "x1",
+      origin: { ...byUser, source: "import" },
     });
     expect(status).toHaveBeenLastCalledWith(200);
   });
@@ -99,6 +104,7 @@ describe("DealsController", () => {
       status: "WON",
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     await controller.setTags(
       { ...req, body: { tagIds: ["t1"] } } as unknown as Request,
@@ -118,6 +124,7 @@ describe("DealsController", () => {
       beforeId: "x2",
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     expect(status).toHaveBeenCalledTimes(4);
     expect(status).toHaveBeenLastCalledWith(200);
@@ -126,8 +133,67 @@ describe("DealsController", () => {
   it("delete → 204", async () => {
     const { req, res, status, send } = mockReqRes();
     await controller.delete(req, res);
-    expect(mockExecute).toHaveBeenLastCalledWith("acc-1", "x1");
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      id: "x1",
+      origin: byUser,
+    });
     expect(status).toHaveBeenLastCalledWith(204);
     expect(send).toHaveBeenCalled();
+  });
+
+  it("setAssignee → 200 with who it is with; `user` is the session's user", async () => {
+    const assignee = { type: "user", id: "u-1", name: "Ana" };
+    mockExecute.mockResolvedValue(assignee);
+    const { req, res, status, json } = mockReqRes({
+      body: { assignee: { type: "user" } },
+    });
+    await controller.setAssignee(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      dealId: "x1",
+      assignee: { type: "user", userId: "u-1" },
+      origin: byUser,
+    });
+    expect(status).toHaveBeenLastCalledWith(200);
+    expect(json).toHaveBeenLastCalledWith({ ok: true, data: { assignee } });
+  });
+
+  it("setAssignee → an agent by its id, or nobody", async () => {
+    mockExecute.mockResolvedValue(null);
+    const { req, res, json } = mockReqRes();
+    await controller.setAssignee(
+      {
+        ...req,
+        body: { assignee: { type: "agent", agentId: "ag-1" } },
+      } as unknown as Request,
+      res,
+    );
+    expect(mockExecute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ assignee: { type: "agent", agentId: "ag-1" } }),
+    );
+    await controller.setAssignee(
+      { ...req, body: { assignee: null } } as unknown as Request,
+      res,
+    );
+    expect(mockExecute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ assignee: null, origin: byUser }),
+    );
+    expect(json).toHaveBeenLastCalledWith({
+      ok: true,
+      data: { assignee: null },
+    });
+  });
+
+  it("history → 200 for the deal of the path, the session's account", async () => {
+    mockExecute.mockResolvedValue({ events: [] });
+    const { req, res, status, json } = mockReqRes();
+    await controller.history(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      dealId: "x1",
+    });
+    expect(status).toHaveBeenLastCalledWith(200);
+    expect(json).toHaveBeenLastCalledWith({ ok: true, data: { events: [] } });
   });
 });

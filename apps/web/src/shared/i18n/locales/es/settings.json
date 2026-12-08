@@ -6,6 +6,7 @@
       "label": "Secciones de la configuración",
       "profile": "Perfil",
       "preferences": "Preferencias",
+      "approvals": "Aprobaciones",
       "security": "Seguridad"
     }
   },
@@ -65,6 +66,103 @@
     "linkError": "No se pudo enviar el enlace. Inténtalo de nuevo en unos instantes.",
     "googleOnly": "Entras con Google, así que tu cuenta no tiene contraseña en Pingo. Para cambiar el acceso, usa tu cuenta de Google."
   },
+  "approvals": {
+    "title": "Aprobaciones",
+    "description": "Recibe los pedidos de los agentes en WhatsApp y respóndelos allí.",
+    "cancel": "Cancelar",
+    "loadError": {
+      "title": "No se pudieron cargar las aprobaciones",
+      "description": "Inténtalo de nuevo en un momento.",
+      "retry": "Intentar de nuevo"
+    },
+    "notifier": {
+      "title": "WhatsApp de avisos",
+      "description": "Un número solo para enviar los pedidos de los agentes. No aparece en Dispositivos ni atiende conversaciones.",
+      "none": "Ninguno conectado. Los pedidos quedan solo en el panel.",
+      "connect": "Conectar",
+      "reconnect": "Reconectar",
+      "disconnect": "Desconectar",
+      "connected": "Conectado",
+      "disconnected": "Desconectado",
+      "since": "Conectado desde {{date}}",
+      "disconnectedHint": "Los pedidos quedan solo en el panel hasta reconectar.",
+      "pairTitle": "Léelo con el celular del número de avisos",
+      "pairHint": "Usa un número que no esté en Dispositivos.",
+      "scanned": "Ya leí el código",
+      "connectedToast": "WhatsApp de avisos conectado",
+      "removedToast": "WhatsApp de avisos desconectado. Los pedidos quedan solo en el panel.",
+      "confirmTitle": "¿Desconectar el WhatsApp de avisos?",
+      "confirmDescription": "Los pedidos de los agentes dejan de llegar por WhatsApp y quedan solo en el panel. Para volver, hay que leer el código QR de nuevo."
+    },
+    "phone": {
+      "title": "Tu número",
+      "description": "Recibe los pedidos y responde con las palabras de aprobar o rechazar.",
+      "verified": "Verificado",
+      "receivesFrom": "Recibe de {{number}}, el WhatsApp de avisos.",
+      "noNotifier": "Sin WhatsApp de avisos conectado: aquí no llega nada.",
+      "change": "Cambiar",
+      "numberLabel": "Número con código de área",
+      "numberPlaceholder": "(54) 99999-0000",
+      "sendCode": "Enviar código",
+      "resendCode": "Reenviar código",
+      "codeSent": "Código enviado por el WhatsApp de avisos",
+      "needsNotifier": "Conecta antes el WhatsApp de avisos. Es el que envía el código.",
+      "codeLabel": "Código recibido",
+      "codeHelper": "Enviado por el WhatsApp de avisos.",
+      "confirm": "Confirmar",
+      "verifiedToast": "Número verificado"
+    },
+    "toggles": {
+      "title": "Qué llega",
+      "description": "Elige qué merece un aviso por WhatsApp.",
+      "needsPhone": "Verifica tu número para elegir qué llega por WhatsApp.",
+      "approvalsOn": {
+        "label": "Pedidos de aprobación",
+        "description": "Lo que los agentes quieren hacer y necesita tu visto bueno."
+      },
+      "handoffsOn": {
+        "label": "Traspasos",
+        "description": "Cuando un agente te pasa un chat o un negocio."
+      }
+    },
+    "message": {
+      "title": "Mensaje de aprobación",
+      "description": "El agente no escribe este mensaje. Pingo lo arma con los datos de la acción y lo envía por el WhatsApp de avisos.",
+      "restore": "Restaurar el predeterminado",
+      "restored": "Mensaje predeterminado restaurado",
+      "saved": "Mensaje guardado",
+      "bodyLabel": "Mensaje",
+      "bodyHelper": "Toca una variable para ponerla al final del texto. Usa *asteriscos* para negrita.",
+      "missing": "Sin {{variables}} en el mensaje, la persona no sabe qué se pide ni qué responder.",
+      "variablesLabel": "Variables del mensaje",
+      "variables": {
+        "agente": "El nombre del agente que pide",
+        "contexto": "Lo que el agente quiere hacer y con quién",
+        "motivo": "El motivo que dio el agente",
+        "resultado": "Lo que pasa si apruebas",
+        "sim": "La palabra que aprueba",
+        "nao": "La palabra que rechaza",
+        "link": "El enlace del pedido en el panel"
+      },
+      "yesLabel": "Respuesta para aprobar",
+      "noLabel": "Respuesta para rechazar",
+      "wordsHelper": "Pingo acepta mayúsculas, minúsculas y sin acento. Cualquier otra respuesta no decide nada."
+    },
+    "preview": {
+      "title": "Vista previa",
+      "label": "Vista previa del mensaje en WhatsApp",
+      "typeLabel": "Tipo de aviso de la vista previa",
+      "types": {
+        "approval": "Aprobación",
+        "handoff": "Traspaso",
+        "failure": "Fallo"
+      },
+      "sender": "Pingo · Avisos",
+      "replyNote": "El pedido se aprueba en cuanto llega esta respuesta.",
+      "incomplete": "La vista previa vuelve cuando el mensaje tenga las variables que faltan.",
+      "error": "No se pudo armar la vista previa"
+    }
+  },
   "apiPage": {
     "title": "API y MCP",
     "description": "Tokens de acceso y cómo conectar tu sistema a Pingo.",
@@ -86,7 +184,7 @@
   },
   "apiToken": {
     "title": "Tokens de acceso",
-    "description": "Cada token sirve para un dispositivo y solo hace lo que sus permisos dejan.",
+    "description": "Cada token conecta como un agente. Lo que el agente puede hacer es su aprobación.",
     "new": "Nuevo",
     "empty": {
       "title": "Aún no hay tokens",
@@ -99,39 +197,14 @@
     },
     "columns": {
       "name": "Token",
-      "device": "Dispositivo",
+      "agents": "Agentes",
       "usage": "Uso",
       "actions": "Acciones"
     },
-    "scope": {
-      "read": "Leer",
-      "send": "Enviar",
-      "contacts": "Contactos"
-    },
-    "scopeHelper": {
-      "read": "Chats, mensajes y novedades del dispositivo.",
-      "send": "Mensajes, reacciones y chats marcados como leídos.",
-      "contacts": "Importar, listar y etiquetar los contactos y las etiquetas de toda la cuenta, sin los límites de dispositivo y destinatarios."
-    },
-    "rule": {
-      "anyone": "Cualquier persona",
-      "known": "Solo quien ya escribió"
-    },
-    "ruleHelper": {
-      "anyone": "Puede escribir primero a cualquier número.",
-      "known": "Rechaza a quien nunca escribió al dispositivo."
-    },
-    "ruleTag": {
-      "anyone": "Envía a cualquier persona",
-      "known": "Envía solo a quien ya escribió"
-    },
-    "mediaUrls": "Envía archivos de enlaces",
     "inUse": "En uso",
     "unused": "Sin uso",
     "createdAt": "Creado {{date}}",
     "lastUsedAt": "Usado {{date}}",
-    "allDevices": "Todos los dispositivos",
-    "unknownDevice": "Dispositivo eliminado",
     "revoke": "Revocar",
     "revokeLabel": "Revocar {{name}}",
     "revoked": "Token revocado",
@@ -145,17 +218,13 @@
       "submit": "Crear token",
       "name": "Nombre",
       "namePlaceholder": "Ej.: Integración producción",
-      "scopes": "Permisos",
-      "device": "Dispositivo",
-      "noDevices": "Crea un dispositivo antes: cada token sirve para uno.",
-      "rule": "Puede enviar a",
-      "mediaUrls": "Enviar archivos de cualquier enlace",
-      "mediaUrlsHelper": "Déjalo sin marcar si tu sistema no lo necesita. Un mensaje malintencionado puede hacer que un agente use un enlace para sacar datos.",
       "errors": {
         "nameRequired": "Escribe un nombre.",
-        "scopeRequired": "Elige al menos un permiso.",
-        "deviceRequired": "Elige un dispositivo."
-      }
+        "agentRequired": "Elige al menos un agente."
+      },
+      "access": "Conecta como",
+      "agents": "Agentes",
+      "noAgents": "Aún no hay agentes. Crea uno en Acciones de la IA o usa un token de todos los agentes."
     },
     "created": {
       "title": "Token creado",
@@ -163,6 +232,18 @@
       "label": "Token",
       "copy": "Copiar token",
       "done": "Listo"
+    },
+    "allAgents": "Todos los agentes",
+    "noAgents": "Agentes eliminados",
+    "agentsCount_one": "{{count}} agente",
+    "agentsCount_other": "{{count}} agentes",
+    "access": {
+      "all": "Todos los agentes",
+      "selected": "Solo los elegidos"
+    },
+    "accessHelper": {
+      "all": "Conecta como cualquier agente de la cuenta. Un agente que aún no existe se crea en la primera conexión.",
+      "selected": "Conecta solo como los agentes marcados y nunca crea un agente."
     }
   },
   "connect": {
@@ -185,6 +266,10 @@
     "restCollection": "La collection tiene todos los endpoints con ejemplos.",
     "copyCommand": "Copiar comando",
     "reveal": "Mostrar token",
-    "hide": "Ocultar token"
+    "hide": "Ocultar token",
+    "mcpAgent": "Elige el agente que se va a conectar:",
+    "agent": "Agente",
+    "noAgents": "Aún no hay agentes. Cambia el ejemplo por el ID que quieras: con un token de todos los agentes, se crea en la primera conexión.",
+    "agentPlaceholder": "mi-agente"
   }
 }

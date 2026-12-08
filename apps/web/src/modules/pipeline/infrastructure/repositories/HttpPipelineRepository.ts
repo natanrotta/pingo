@@ -1,18 +1,23 @@
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
+  AssigneeResponseDTO,
   CreateLostReasonRequestDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
   LostReasonPageDTO,
+  SetAssigneeRequestDTO,
 } from "@pingo/shared-types";
 import type {
   CreateDealInput,
   UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealAssignee,
+  DealAssigneeTarget,
   DealCard,
   DealFilter,
+  DealHistory,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -141,6 +146,23 @@ export class HttpPipelineRepository implements PipelineRepository {
   setDealTags(id: string, tagIds: string[]): Promise<DealCard> {
     return httpClient.put<{ tagIds: string[] }, DealCard>(`/pipeline/deals/${id}/tags`, {
       tagIds,
+    });
+  }
+
+  async setDealAssignee(
+    id: string,
+    assignee: DealAssigneeTarget,
+  ): Promise<DealAssignee | null> {
+    const answer = await httpClient.put<SetAssigneeRequestDTO, AssigneeResponseDTO>(
+      `/pipeline/deals/${id}/assignee`,
+      { assignee },
+    );
+    return answer.assignee;
+  }
+
+  getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory> {
+    return httpClient.get<never, DealHistory>(`/pipeline/deals/${id}/history`, {
+      signal,
     });
   }
 

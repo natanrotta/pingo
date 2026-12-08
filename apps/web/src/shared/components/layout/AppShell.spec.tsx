@@ -41,6 +41,7 @@ function renderShell(path: string, hasUnread = false) {
 }
 
 const DOT = '[data-cy="nav-unread-dot"]';
+const COUNT = '[data-cy="nav-count"]';
 const nav = () =>
   screen.getByRole("navigation", { name: "Navegação principal" });
 const link = (name: RegExp) => within(nav()).getByRole("link", { name });
@@ -66,11 +67,11 @@ describe("AppShell on a wide screen", () => {
     useWideScreen();
     renderShell(ROUTE_PATHS.settings);
 
-    expect(within(nav()).getAllByRole("link")).toHaveLength(7);
+    expect(within(nav()).getAllByRole("link")).toHaveLength(8);
     expect(document.querySelector("[aria-current]")).not.toBeInTheDocument();
   });
 
-  it("lists Conversas, Contatos, Pipeline, E-mail, Dispositivos, Modelos and API e MCP (the Sandbox is a tab of a device), and the account menu", () => {
+  it("lists Conversas, Contatos, Pipeline, E-mail, Dispositivos, Modelos, Ações da IA and API e MCP (the Sandbox is a tab of a device), and the account menu", () => {
     useWideScreen();
     renderShell("/inbox");
 
@@ -85,6 +86,7 @@ describe("AppShell on a wide screen", () => {
       "E-mail",
       "Dispositivos",
       "Modelos",
+      "Ações da IA",
       "API e MCP",
     ]);
     expect(screen.getByRole("button", { name: "Sua conta" })).toBeVisible();
@@ -127,6 +129,44 @@ describe("AppShell on a wide screen", () => {
     expect(link(/^Conversas$/)).toBeInTheDocument();
   });
 
+  it("counts what waits behind an item, and draws nothing at zero", () => {
+    useWideScreen();
+    const { rerender } = renderWithProviders(
+      <AppShell counts={{ aiActions: 3 }}>
+        <p>page</p>
+      </AppShell>,
+      { initialEntries: ["/devices"] },
+    );
+
+    const item = link(/^Ações da IA, 3 pedidos esperando você$/);
+    expect(item.querySelector(COUNT)).toHaveTextContent("3");
+    expect(document.querySelectorAll(COUNT)).toHaveLength(1);
+
+    rerender(
+      <AppShell counts={{ aiActions: 120 }}>
+        <p>page</p>
+      </AppShell>,
+    );
+    expect(document.querySelector(COUNT)).toHaveTextContent("99+");
+
+    rerender(
+      <AppShell counts={{ aiActions: 1 }}>
+        <p>page</p>
+      </AppShell>,
+    );
+    expect(
+      link(/^Ações da IA, 1 pedido esperando você$/),
+    ).toBeInTheDocument();
+
+    rerender(
+      <AppShell counts={{ aiActions: 0 }}>
+        <p>page</p>
+      </AppShell>,
+    );
+    expect(document.querySelector(COUNT)).not.toBeInTheDocument();
+    expect(link(/^Ações da IA$/)).toBeInTheDocument();
+  });
+
   it("is exactly the screen, with one scroll root for the page", () => {
     useWideScreen();
     const { container } = renderShell("/inbox");
@@ -157,8 +197,21 @@ describe("AppShell on a narrow screen", () => {
 
     link(/^Modelos$/).focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(link(/^API e MCP$/)).toHaveFocus();
+    expect(link(/^Ações da IA$/)).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(link(/^Dispositivos$/)).toHaveFocus();
+  });
+
+  it("counts what waits on the bottom navigation too", () => {
+    renderWithProviders(
+      <AppShell counts={{ aiActions: 2 }}>
+        <p>page</p>
+      </AppShell>,
+      { initialEntries: ["/templates"] },
+    );
+
+    expect(
+      link(/^Ações da IA, 2 pedidos esperando você$/).querySelector(COUNT),
+    ).toHaveTextContent("2");
   });
 });

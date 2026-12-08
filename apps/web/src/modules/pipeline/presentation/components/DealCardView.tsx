@@ -19,7 +19,11 @@ import {
   FiTrash2,
   FiX,
 } from "@/shared/components/icons";
-import { ActionMenu, type ActionMenuItem } from "@/shared/components/ui/ActionMenu";
+import {
+  ActionMenu,
+  type ActionMenuItem,
+} from "@/shared/components/ui/ActionMenu";
+import { AssigneeAvatar } from "@/shared/components/ui/AssigneeAvatar";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatCents, formatCentsCompact } from "@/shared/utils/money";
 import { ContactAvatar } from "./ContactAvatar";
@@ -38,8 +42,8 @@ interface DealCardViewProps extends DealActions {
 }
 
 /** A deal in its column: the contact on a tinted avatar, its e-mail or phone,
- *  up to two tags and, under a hairline, won or lost and the time in the
- *  stage. The ⋮ menu shows on hover or focus. */
+ *  up to two tags and, under a hairline, won or lost, who it is with and the
+ *  time in the stage. The ⋮ menu shows on hover or focus. */
 export const DealCardView = memo(function DealCardView({
   deal,
   now,
@@ -49,21 +53,51 @@ export const DealCardView = memo(function DealCardView({
   onRemove,
 }: DealCardViewProps) {
   const { t } = useTranslation("pipeline");
+  const { t: tc } = useTranslation("common");
   const { shown, hidden } = visibleTags(deal);
+  const { assignee } = deal;
+  const assigneeLabel = assignee
+    ? tc("assignee.current", {
+        name: assignee.type === "user" ? tc("assignee.you") : assignee.name,
+      })
+    : null;
   const line = contactLineOf(deal);
   const days = daysInStage(deal.stageEnteredAt, now);
   const age = stageAge(deal.stageEnteredAt, now);
   const ageColor = STAGE_AGE_COLORS[stageAgeTone(days)];
   const isOpen = deal.status === "OPEN";
   const items: ActionMenuItem[] = [
-    { label: t("deals.menu.open"), icon: FiExternalLink, onClick: () => onOpen(deal) },
+    {
+      label: t("deals.menu.open"),
+      icon: FiExternalLink,
+      onClick: () => onOpen(deal),
+    },
     ...(isOpen
       ? [
-          { label: t("deals.menu.won"), icon: FiCheck, onClick: () => onClose(deal, "WON") },
-          { label: t("deals.menu.lost"), icon: FiX, onClick: () => onClose(deal, "LOST") },
+          {
+            label: t("deals.menu.won"),
+            icon: FiCheck,
+            onClick: () => onClose(deal, "WON"),
+          },
+          {
+            label: t("deals.menu.lost"),
+            icon: FiX,
+            onClick: () => onClose(deal, "LOST"),
+          },
         ]
-      : [{ label: t("deals.menu.reopen"), icon: FiCornerUpLeft, onClick: () => onReopen(deal) }]),
-    { label: t("deals.menu.remove"), icon: FiTrash2, isDanger: true, onClick: () => onRemove(deal) },
+      : [
+          {
+            label: t("deals.menu.reopen"),
+            icon: FiCornerUpLeft,
+            onClick: () => onReopen(deal),
+          },
+        ]),
+    {
+      label: t("deals.menu.remove"),
+      icon: FiTrash2,
+      isDanger: true,
+      onClick: () => onRemove(deal),
+    },
   ];
 
   return (
@@ -87,7 +121,10 @@ export const DealCardView = memo(function DealCardView({
       data-cy="pipeline-deal"
     >
       <Flex align="center" gap="2.5" minW={0}>
-        <ContactAvatar name={deal.contact.name} avatarRef={deal.contact.avatarRef} />
+        <ContactAvatar
+          name={deal.contact.name}
+          avatarRef={deal.contact.avatarRef}
+        />
         <Box flex="1" minW={0}>
           <chakra.button
             type="button"
@@ -185,20 +222,38 @@ export const DealCardView = memo(function DealCardView({
             ) : null}
           </Flex>
         )}
-        <Flex
-          align="center"
-          gap="1"
-          flexShrink={0}
-          color={ageColor}
-          title={t("deals.ageLabel", { count: days })}
-          data-cy="pipeline-deal-age"
-        >
-          <Icon boxSize="3" aria-hidden>
-            <FiClock />
-          </Icon>
-          <Text fontSize="xs" fontWeight="medium" fontVariantNumeric="tabular-nums">
-            {t(`deals.ageShort.${age.unit}`, { count: age.count })}
-          </Text>
+        <Flex align="center" gap="2" flexShrink={0}>
+          {assignee && assigneeLabel ? (
+            <chakra.span
+              display="inline-flex"
+              title={assigneeLabel}
+              data-cy="pipeline-deal-assignee-avatar"
+            >
+              <AssigneeAvatar
+                assignee={assignee}
+                name={assigneeLabel}
+                size={20}
+              />
+            </chakra.span>
+          ) : null}
+          <Flex
+            align="center"
+            gap="1"
+            color={ageColor}
+            title={t("deals.ageLabel", { count: days })}
+            data-cy="pipeline-deal-age"
+          >
+            <Icon boxSize="3" aria-hidden>
+              <FiClock />
+            </Icon>
+            <Text
+              fontSize="xs"
+              fontWeight="medium"
+              fontVariantNumeric="tabular-nums"
+            >
+              {t(`deals.ageShort.${age.unit}`, { count: age.count })}
+            </Text>
+          </Flex>
         </Flex>
       </Flex>
     </Stack>

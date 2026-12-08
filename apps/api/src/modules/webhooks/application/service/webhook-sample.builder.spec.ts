@@ -50,6 +50,14 @@ describe("buildSampleWebhookEvent", () => {
     expect(event.eventId).toMatch(/^evt_test_/);
   });
 
+  it.each(["onReceive", "onSend"] as const)(
+    "%s says its sample chat is with nobody",
+    (hook) => {
+      const event = buildSampleWebhookEvent(devices.WHATSAPP, hook, NOW);
+      expect(event.data).toMatchObject({ assignee: null });
+    },
+  );
+
   it("gives every sample its own eventId", () => {
     const device = devices.WHATSAPP;
     const first = buildSampleWebhookEvent(device, "onReceive", NOW);

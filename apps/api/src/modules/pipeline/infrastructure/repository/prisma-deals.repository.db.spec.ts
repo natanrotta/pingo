@@ -700,8 +700,11 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       stranger,
     ]);
 
-    expect(created).toBe(500);
+    expect(created).toHaveLength(500);
+    // In the order given, each with its contact.
+    expect(created?.map((deal) => deal.contactId)).toEqual(ids);
     const all = await order(base);
+    expect(created?.[0]?.id).toBe(all[0]);
     expect(all).toHaveLength(501);
     expect(all[500]).toBe(old.id);
     const first = await deals.findById(accountId, all[0]!);
@@ -709,7 +712,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     // A contact with deals in the origin already gets one more.
     expect(
       await deals.importMany(accountId, pipelineId, base.id, [contactId]),
-    ).toBe(1);
+    ).toHaveLength(1);
     expect(
       await prisma.deal.count({
         where: { pipeline_id: pipelineId, contact_id: contactId },
@@ -775,5 +778,234 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     ]);
     const counts = await stages.countDeals(accountId, pipelineId);
     expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("lists a whole pipeline, one contact's deals and the ones that stopped", async () => {
+    const other = await newContact(accountId, { name: "Bia" });
+    const mine = await newDeal(base);
+    const theirs = await newDeal(base, other);
+    const won = await newDeal(base);
+    await setStatus(won.id, "WON");
+    const longAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await prisma.deal.update({
+      where: { id: mine.id },
+      data: { stage_entered_at: longAgo },
+    });
+    const whole = (rest: Partial<DealColumnQuery> = {}) =>
+      deals.listColumn(accountId, {
+        pipelineId,
+        filter: {},
+        sort: "longestInStage",
+        limit: 30,
+        ...rest,
+      });
+    const idsOf = async (rest: Partial<DealColumnQuery> = {}) =>
+      (await whole(rest)).cards.map(({ id }) => id);
+
+    // Base and Concluído in one list, the longest in its stage first.
+    const all = await idsOf();
+    expect(all).toHaveLength(3);
+    expect(all[0]).toBe(mine.id);
+    expect((await idsOf({ filter: { contactId: other } })).sort()).toEqual([
+      theirs.id,
+    ]);
+    expect(
+      await idsOf({
+        filter: { enteredBefore: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      }),
+    ).toEqual([mine.id]);
+
+    // The cursor of one page starts the next, across the stages.
+    const first = await whole({ limit: 2 });
+    const second = await whole({ limit: 2, after: first.next! });
+    expect(
+      [...first.cards, ...second.cards].map(({ id }) => id).sort(),
+    ).toEqual([...all].sort());
+    expect(second.next).toBeNull();
+
+    const ofContact = await deals.listByContact(accountId, contactId, 10);
+    expect(ofContact.map(({ id }) => id).sort()).toEqual(
+      [mine.id, won.id].sort(),
+    );
+    expect(await deals.listByContact(accountId, contactId, 1)).toHaveLength(1);
+    expect(await deals.listByContact(otherAccountId, contactId, 10)).toEqual(
+      [],
+    );
+  });
+
+  describe("assignee", () => {
+    const newUser = async (account = accountId, name = "Ana") =>
+      (
+        await prisma.user.create({
+          data: {
+            account_id: account,
+            name,
+            email: `${crypto.randomUUID()}@db.spec`,
+          },
+        })
+      ).id;
+    const newAgent = async (name = "SDR", account = accountId) =>
+      (
+        await prisma.agent.create({
+          data: {
+            account_id: account,
+            key: crypto.randomUUID(),
+            name,
+            color: 3,
+            source: "DASHBOARD",
+          },
+        })
+      ).id;
+
+    it("gives a deal to a user, to an agent and to nobody, saying who had it", async () => {
+      const deal = await newDeal(base);
+      expect(deal.assignee).toBeNull();
+      const userId = await newUser();
+      const agentId = await newAgent();
+      const user = { type: "user", id: userId, name: "Ana" };
+      const agent = { type: "agent", id: agentId, name: "SDR", color: 3 };
+
+      const first = await deals.assign(accountId, deal.id, {
+        type: "user",
+        userId,
+      });
+      expect(first).toMatchObject({ from: null, changed: true });
+      expect(first?.deal.assignee).toEqual(user);
+      const same = await deals.assign(accountId, deal.id, {
+        type: "user",
+        userId,
+      });
+      expect(same).toMatchObject({ from: user, changed: false });
+
+      const second = await deals.assign(accountId, deal.id, {
+        type: "agent",
+        agentId,
+      });
+      expect(second).toMatchObject({ from: user, changed: true });
+      expect((await deals.findById(accountId, deal.id))?.assignee).toEqual(
+        agent,
+      );
+      // A deleted agent still has its name.
+      await prisma.agent.update({
+        where: { id: agentId },
+        data: { deleted_at: new Date() },
+      });
+      expect((await deals.findById(accountId, deal.id))?.assignee).toEqual(
+        agent,
+      );
+
+      const third = await deals.assign(accountId, deal.id, null);
+      expect(third).toMatchObject({ from: agent, changed: true });
+      expect(third?.deal.assignee).toBeNull();
+      expect(await deals.assign(otherAccountId, deal.id, null)).toBeNull();
+    });
+
+    it("refuses a user of another account or a deleted one", async () => {
+      const deal = await newDeal(base);
+      const stranger = await newUser(otherAccountId);
+      const gone = await newUser();
+      await prisma.user.update({
+        where: { id: gone },
+        data: { deleted_at: new Date() },
+      });
+      for (const userId of [stranger, gone, crypto.randomUUID()]) {
+        await expect(
+          deals.assign(accountId, deal.id, { type: "user", userId }),
+        ).rejects.toMatchObject({ code: ErrorCodes.USER_NOT_FOUND });
+      }
+      expect((await deals.findById(accountId, deal.id))?.assignee).toBeNull();
+    });
+
+    it("lets one of two agents asking at once take a deal with nobody", async () => {
+      const deal = await newDeal(base);
+      const [a, b] = [await newAgent("A"), await newAgent("B")];
+      const results = await Promise.all([
+        deals.claimForAgent(accountId, deal.id, a),
+        deals.claimForAgent(accountId, deal.id, b),
+      ]);
+      expect(results.filter((result) => result?.claimed)).toHaveLength(1);
+      const owner = (await deals.findById(accountId, deal.id))?.assignee;
+      expect(owner?.type).toBe("agent");
+      // Its own deal: nothing is written.
+      expect(
+        await deals.claimForAgent(accountId, deal.id, owner!.id),
+      ).toMatchObject({ claimed: false, deal: { assignee: owner } });
+      expect(await deals.claimForAgent(otherAccountId, deal.id, a)).toBeNull();
+
+      const withUser = await newDeal(base);
+      const userId = await newUser();
+      await deals.assign(accountId, withUser.id, { type: "user", userId });
+      expect(
+        await deals.claimForAgent(accountId, withUser.id, a),
+      ).toMatchObject({ claimed: false, deal: { assignee: { id: userId } } });
+    });
+
+    it("filters the board and a column by who the deals are with, and counts by agent", async () => {
+      const [mine, theirs, free] = [
+        await newDeal(base),
+        await newDeal(base),
+        await newDeal(base),
+      ];
+      const userId = await newUser();
+      const agentId = await newAgent();
+      const other = await newAgent("Outro");
+      await deals.assign(accountId, mine.id, { type: "user", userId });
+      await deals.assign(accountId, theirs.id, { type: "agent", agentId });
+
+      const idsOf = async (assignee: "user" | "none" | { agentId: string }) => {
+        const filter = { assignee };
+        const counts = await deals.board(accountId, pipelineId, filter);
+        const page = await column(base, { filter });
+        expect(counts.open).toBe(page.cards.length);
+        return page.cards.map((card) => card.id);
+      };
+      expect(await idsOf("user")).toEqual([mine.id]);
+      expect(await idsOf("none")).toEqual([free.id]);
+      expect(await idsOf({ agentId })).toEqual([theirs.id]);
+      expect(await idsOf({ agentId: other })).toEqual([]);
+
+      expect(await deals.countDealsByAgent(accountId)).toEqual(
+        new Map([[agentId, 1]]),
+      );
+      expect(await deals.countDealsByAgent(otherAccountId)).toEqual(new Map());
+    });
+
+    it("hands every deal of an agent to a user of the account, and to nobody else", async () => {
+      const [one, two, kept] = [
+        await newDeal(base),
+        await newDeal(base),
+        await newDeal(base),
+      ];
+      const agentId = await newAgent();
+      const other = await newAgent("Outro");
+      const userId = await newUser();
+      const stranger = await newUser(otherAccountId);
+      for (const deal of [one, two]) {
+        await deals.assign(accountId, deal.id, { type: "agent", agentId });
+      }
+      await deals.assign(accountId, kept.id, { type: "agent", agentId: other });
+
+      expect(await deals.reassignAgentDeals(accountId, agentId, stranger)).toBe(
+        0,
+      );
+      expect(
+        await deals.reassignAgentDeals(otherAccountId, agentId, stranger),
+      ).toBe(0);
+      expect(await deals.reassignAgentDeals(accountId, agentId, userId)).toBe(
+        2,
+      );
+      for (const deal of [one, two]) {
+        expect((await deals.findById(accountId, deal.id))?.assignee).toEqual({
+          type: "user",
+          id: userId,
+          name: "Ana",
+        });
+      }
+      expect(
+        (await deals.findById(accountId, kept.id))?.assignee,
+      ).toMatchObject({
+        id: other,
+      });
+    });
   });
 });

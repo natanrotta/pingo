@@ -48,6 +48,13 @@ const descriptionField = z
     value === undefined ? undefined : value && textOf(value) ? value : null,
   );
 
+/** With any user, with nobody, or with one agent. */
+const assigneeFilterField = z.union([
+  z.literal("user"),
+  z.literal("none"),
+  z.object({ agentId: z.string().uuid() }).strict(),
+]);
+
 const filterFields = {
   search: z.string().trim().max(200).optional(),
   tagIds: tagIdsField.optional(),
@@ -56,6 +63,7 @@ const filterFields = {
     .max(DEAL_STATUSES.length)
     .transform(unique)
     .optional(),
+  assignee: assigneeFilterField.optional(),
 };
 
 export const DealFilterDTOSchema = z.object(filterFields).strict();
@@ -113,6 +121,22 @@ export const MoveDealDTOSchema = z
   .strict();
 
 export type MoveDealDTO = z.infer<typeof MoveDealDTOSchema>;
+
+/** `user` is the user of the session; null leaves it with nobody. */
+export const SetDealAssigneeDTOSchema = z
+  .object({
+    assignee: z
+      .union([
+        z.object({ type: z.literal("user") }).strict(),
+        z
+          .object({ type: z.literal("agent"), agentId: z.string().uuid() })
+          .strict(),
+      ])
+      .nullable(),
+  })
+  .strict();
+
+export type SetDealAssigneeDTO = z.infer<typeof SetDealAssigneeDTOSchema>;
 
 export const SetDealTagsDTOSchema = z.object({ tagIds: tagIdsField }).strict();
 

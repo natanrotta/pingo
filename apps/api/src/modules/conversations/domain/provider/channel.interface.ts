@@ -111,6 +111,8 @@ export interface ChannelSendInput {
   lastMessageId?: string;
   /** Who sent it from the dashboard, for the audit; a token has no user. */
   userId?: string;
+  /** The agent that sent it: its message says so. */
+  sentByAgentId?: string;
 }
 
 export interface ChannelDeleteInput {
@@ -135,6 +137,7 @@ export interface ChannelResendInput {
   source: MessageSource;
   allowedRecipients: string[];
   userId?: string;
+  sentByAgentId?: string;
 }
 
 /** The answer of a send: queued, not delivered. `recipient` is who WhatsApp

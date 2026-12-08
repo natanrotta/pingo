@@ -1,8 +1,10 @@
 import {
+  type AssigneeResponseDTO,
   type ChatPreviewDTO,
   ErrorCodes,
   type InboxPageDTO,
   type InboxQueryDTO,
+  type SetAssigneeRequestDTO,
   type StartChatDTO,
 } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
@@ -11,6 +13,8 @@ import { httpClient } from "@/core/http/httpClient";
 import type { ConversationRepository } from "@/modules/conversations/domain/repositories/ConversationRepository";
 import type {
   Chat,
+  ChatAssignee,
+  ChatAssigneeTarget,
   ChatMessage,
   ChatMessagesPage,
   ChatRef,
@@ -107,6 +111,18 @@ export class HttpConversationRepository implements ConversationRepository {
 
   async deleteChat(chatId: string): Promise<void> {
     await httpClient.delete(`/chats/${chatId}`);
+  }
+
+  async setAssignee(
+    chatId: string,
+    assignee: ChatAssigneeTarget,
+  ): Promise<ChatAssignee | null> {
+    const answer = await httpClient.put<
+      never,
+      AssigneeResponseDTO,
+      SetAssigneeRequestDTO
+    >(`/chats/${chatId}/assignee`, { assignee });
+    return answer.assignee;
   }
 
   getSummary(signal?: AbortSignal): Promise<InboxSummary> {

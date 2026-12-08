@@ -225,10 +225,11 @@
       "saved": "Negócio salvo",
       "inStage": "Na etapa",
       "tabs": {
-        "label": "Negócio e contato",
+        "label": "Negócio, contato e histórico",
         "deal": "Negócio",
         "contact": "Contato",
-        "contactError": "O contato tem um erro"
+        "contactError": "O contato tem um erro",
+        "history": "Histórico"
       }
     },
     "drag": {
@@ -273,6 +274,65 @@
       "value": "Valor",
       "description": "Descrição",
       "descriptionPlaceholder": "Contexto, próximos passos, combinados…"
+    },
+    "assignee": {
+      "changed": "Responsável: {{name}}",
+      "unassigned": "Negócio sem responsável",
+      "taken": "Você assumiu este negócio",
+      "attending": "{{name}} cuida deste negócio",
+      "attendingHint": "O que pede aprovação vai para você.",
+      "takeOver": "Assumir",
+      "filter": {
+        "all": "Todos os responsáveis",
+        "user": "Comigo"
+      }
+    },
+    "history": {
+      "loadError": "Não foi possível carregar o histórico.",
+      "empty": {
+        "title": "Sem histórico ainda",
+        "description": "O que acontecer com este negócio aparece aqui."
+      },
+      "viewAction": "Ver ação",
+      "actionError": "Não foi possível abrir esta ação.",
+      "actor": {
+        "pingo": "Pingo",
+        "contact": "Contato"
+      },
+      "nobody": "ninguém",
+      "via": {
+        "dashboard": "pelo painel",
+        "whatsapp": "pelo WhatsApp"
+      },
+      "events": {
+        "deal_created": "Negócio criado em {{pipeline}}, na etapa {{stage}}",
+        "assigned": "{{to}} assumiu o negócio",
+        "assignedFrom": "{{to}} assumiu o negócio, que estava com {{from}}",
+        "passed_on": "Passado para {{to}}",
+        "passed_on_none": "Ficou sem responsável",
+        "chat_started": {
+          "contact": "O contato iniciou um chat · {{channel}}",
+          "user": "Chat iniciado pelo usuário · {{channel}}",
+          "agent": "Chat iniciado por um agente · {{channel}}",
+          "device": "Chat iniciado pelo dispositivo · {{channel}}"
+        },
+        "stage_moved": "Movido de {{from}} para {{to}}",
+        "won": "Marcado como ganho",
+        "lost": "Marcado como perdido",
+        "lostReason": "Marcado como perdido: {{reason}}",
+        "reopened": "Reaberto na etapa {{stage}}",
+        "action_required": {
+          "approval": "Pediu aprovação: {{title}}",
+          "handoff": "Passou para uma pessoa: {{title}}"
+        },
+        "action_resolved": {
+          "approved": "Pedido aprovado {{via}}",
+          "refused": "Pedido recusado {{via}}",
+          "assumed": "Repasse assumido {{via}}"
+        },
+        "action_failed": "A ação falhou: {{title}}",
+        "removed": "Removido de {{pipeline}} (etapa {{stage}})"
+      }
     }
   }
 }

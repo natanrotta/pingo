@@ -72,6 +72,7 @@ import {
   Moon,
   PanelRight,
   SquareKanban,
+  Sparkles,
   Columns3,
   Flag,
   Folder,
@@ -218,6 +219,7 @@ export const FiRefreshCw = lucide(RefreshCw, "FiRefreshCw");
 export const FiSearch = lucide(Search, "FiSearch");
 export const FiSend = lucide(Send, "FiSend");
 export const FiSettings = lucide(Settings, "FiSettings");
+export const FiSparkles = lucide(Sparkles, "FiSparkles");
 export const FiSmartphone = lucide(Smartphone, "FiSmartphone");
 export const FiSlash = lucide(Ban, "FiSlash");
 export const FiSmile = lucide(Smile, "FiSmile");

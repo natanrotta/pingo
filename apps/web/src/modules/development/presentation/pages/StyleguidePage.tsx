@@ -51,6 +51,7 @@ import { EntityCardSkeleton } from "@/shared/components/skeletons/EntityCardSkel
 import { SectionCardSkeleton } from "@/shared/components/skeletons/SectionCardSkeleton";
 import { FilterBarSkeleton } from "@/shared/components/skeletons/FilterBarSkeleton";
 import { useNotify } from "@/shared/hooks/useNotify";
+import { AgentsSection } from "../components/styleguide/AgentsSection";
 import { BubblesSection } from "../components/styleguide/BubblesSection";
 import { ComponentsSection } from "../components/styleguide/ComponentsSection";
 import { StyleguideLabel } from "../components/styleguide/StyleguideLabel";
@@ -553,6 +554,7 @@ export function StyleguidePage() {
       <StateSection />
       <ControlSection />
       <ComponentsSection />
+      <AgentsSection />
       <OverlaySection />
       <BubblesSection />
     </Stack>

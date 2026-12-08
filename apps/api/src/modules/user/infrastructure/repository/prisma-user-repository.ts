@@ -259,4 +259,30 @@ export class PrismaUserRepository implements IUserRepository {
       throw mapPrismaError(error);
     }
   }
+
+  async findAccountLanguage(accountId: string): Promise<string | null> {
+    try {
+      const user = await prisma.user.findFirst({
+        where: { account_id: accountId, deleted_at: null },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { language: true },
+      });
+      return user?.language ?? null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findAccountUserId(accountId: string): Promise<string | null> {
+    try {
+      const user = await prisma.user.findFirst({
+        where: { account_id: accountId, deleted_at: null },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { id: true },
+      });
+      return user?.id ?? null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
 }

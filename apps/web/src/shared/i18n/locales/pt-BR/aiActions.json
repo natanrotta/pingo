@@ -1,0 +1,452 @@
+{
+  "page": {
+    "title": "Ações da IA",
+    "description": "O que os agentes fazem pelo MCP e o que espera você.",
+    "tabs": {
+      "label": "Seções de Ações da IA",
+      "agents": "Agentes",
+      "pending": "Pendentes",
+      "history": "Histórico"
+    }
+  },
+  "groups": {
+    "conversations": "Conversas",
+    "contacts": "Contatos",
+    "deals": "Negócios",
+    "email": "E-mail",
+    "channels": "Canais e integrações"
+  },
+  "modes": {
+    "direct": "Direto",
+    "approval": "Aprovação",
+    "blocked": "Não pode"
+  },
+  "policy": {
+    "search": "Buscar ação",
+    "count": "{{shown}} de {{total}}",
+    "empty": "Nenhuma ação com essa busca.",
+    "neverDirect": "Sempre pede aprovação."
+  },
+  "agents": {
+    "title": "Agentes",
+    "search": "Buscar agente ou ID",
+    "new": "Novo agente",
+    "columns": {
+      "agent": "Agente",
+      "status": "Status",
+      "policy": "Aprovação",
+      "actions": "Ações",
+      "pending": "Pendentes",
+      "attending": "Atendendo"
+    },
+    "source": {
+      "mcp": "Criado pelo MCP",
+      "dashboard": "Criado aqui"
+    },
+    "on": "Ativo",
+    "off": "Desligado",
+    "policy": {
+      "allDirect": "Tudo direto",
+      "approval_one": "{{count}} com aprovação",
+      "approval_other": "{{count}} com aprovação",
+      "blocked_one": "{{count}} não pode",
+      "blocked_other": "{{count}} não pode"
+    },
+    "actionsOf": "Ações de {{name}}",
+    "edit": "Editar",
+    "copyUrl": "Copiar URL do agente",
+    "urlCopied": "URL do agente copiada",
+    "urlCopyFailed": "Não foi possível copiar a URL.",
+    "turnOn": "Ligar agente",
+    "turnOff": "Desligar agente",
+    "turnedOn": "{{name}} ligado",
+    "turnedOff": "{{name}} desligado",
+    "empty": {
+      "title": "Nenhum agente ainda",
+      "description": "Crie um agente e conecte seu sistema pela URL dele. Um agente novo também aparece aqui sozinho na primeira conexão."
+    },
+    "noMatch": "Nenhum agente com essa busca.",
+    "autoCreated": "Se o MCP usar um agente que não existe, ele aparece aqui sozinho.",
+    "error": {
+      "title": "Não foi possível carregar os agentes",
+      "description": "Eles continuam funcionando. Tente de novo em instantes."
+    },
+    "viewHistory": "Ver histórico"
+  },
+  "agent": {
+    "newTitle": "Novo agente",
+    "editTitle": "Editar agente",
+    "newName": "Novo agente",
+    "notSaved": "Ainda não salvo",
+    "save": "Salvar",
+    "saved": "Agente salvo",
+    "created": "Agente criado",
+    "deleted": "Agente excluído",
+    "tabs": {
+      "label": "Seções do agente",
+      "data": "Dados",
+      "policy": "Aprovação"
+    },
+    "origin": {
+      "mcp": "Criado pelo MCP em {{date}}",
+      "dashboard": "Criado aqui em {{date}}"
+    },
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Agendador",
+    "color": "Cor",
+    "colors": {
+      "0": "Azul",
+      "1": "Roxo",
+      "2": "Rosa",
+      "3": "Vermelho",
+      "4": "Verde",
+      "5": "Turquesa",
+      "6": "Índigo",
+      "7": "Preto",
+      "8": "Cinza"
+    },
+    "url": "URL do agente",
+    "copyUrl": "Copiar a URL do agente",
+    "urlHelp": "Copie a URL do agente e use como endereço do servidor MCP. É por ela que o Pingo sabe quem está agindo.",
+    "urlAfterSave": "A URL do agente aparece aqui depois de salvar.",
+    "webhook": "Webhook de resposta",
+    "webhookHelp": "Opcional. Recebe a decisão de cada pedido de aprovação deste agente. Ao salvar uma URL nova, o segredo aparece uma vez.",
+    "active": "Agente ligado",
+    "activeOn": "Pode agir e abrir pedidos.",
+    "activeOff": "Tudo o que ele tentar é recusado. Os chats dele passam para você.",
+    "errors": {
+      "name": "Informe um nome.",
+      "webhook": "Use uma URL que comece com https://."
+    },
+    "delete": "Excluir",
+    "deleteConfirm": {
+      "title": "Excluir agente",
+      "description": "{{name}} para de funcionar na hora. Os chats e negócios dele passam para você e o histórico continua.",
+      "confirm": "Excluir agente"
+    },
+    "secret": {
+      "title": "Segredo do webhook",
+      "description": "Copie agora. Por segurança, ele não aparece de novo. Use para conferir a assinatura de cada resposta.",
+      "label": "Segredo",
+      "copy": "Copiar segredo",
+      "done": "Concluir"
+    }
+  },
+  "kinds": {
+    "send_message": {
+      "label": "Responder no chat",
+      "description": "Só em chats que estão com o agente."
+    },
+    "react": {
+      "label": "Reagir a mensagem",
+      "description": "Emoji em uma mensagem do contato."
+    },
+    "send_wa_template": {
+      "label": "Enviar modelo do WhatsApp",
+      "description": "Abre conversa fora da janela de 24h na API oficial."
+    },
+    "delete_message": {
+      "label": "Apagar mensagem enviada",
+      "description": "Some para o contato também."
+    },
+    "chat_owner": {
+      "label": "Passar o chat",
+      "description": "Para uma pessoa ou outro agente."
+    },
+    "start_chat": {
+      "label": "Iniciar conversa",
+      "description": "Primeira mensagem para quem ainda não escreveu."
+    },
+    "send_group_message": {
+      "label": "Enviar mensagem em grupo",
+      "description": "Todos os participantes do grupo recebem."
+    },
+    "instagram_reply": {
+      "label": "Responder comentário ou menção",
+      "description": "No Instagram, em público ou por mensagem."
+    },
+    "mark_read": {
+      "label": "Marcar chat como lido",
+      "description": "O contato vê que a mensagem foi lida."
+    },
+    "dismiss_waiting": {
+      "label": "Tirar chat da espera",
+      "description": "Sai da fila de quem aguarda resposta."
+    },
+    "create_contact": {
+      "label": "Criar contato",
+      "description": "Com nome, telefone ou e-mail."
+    },
+    "edit_contact": {
+      "label": "Editar contato",
+      "description": "Dados do cadastro."
+    },
+    "import_contacts": {
+      "label": "Importar contatos",
+      "description": "De um arquivo para a base."
+    },
+    "apply_tag": {
+      "label": "Aplicar ou tirar tag",
+      "description": "Em um ou vários contatos."
+    },
+    "manage_tags": {
+      "label": "Criar, renomear ou excluir tag",
+      "description": "Muda a tag para toda a conta."
+    },
+    "delete_contacts": {
+      "label": "Excluir contatos",
+      "description": "Saem da base junto com o histórico."
+    },
+    "create_deal": {
+      "label": "Criar negócio",
+      "description": "Contato da base numa origem."
+    },
+    "import_deals": {
+      "label": "Trazer contatos da base",
+      "description": "Vários negócios de uma vez numa etapa."
+    },
+    "move_deal": {
+      "label": "Mover negócio de etapa",
+      "description": "Entre as etapas abertas da origem."
+    },
+    "win_deal": {
+      "label": "Marcar negócio como ganho",
+      "description": "Leva para Concluído como ganho."
+    },
+    "lose_deal": {
+      "label": "Marcar negócio como perdido",
+      "description": "Leva para Concluído com o motivo da perda."
+    },
+    "reopen_deal": {
+      "label": "Reabrir negócio",
+      "description": "Volta de Concluído para Base."
+    },
+    "remove_deal": {
+      "label": "Remover da pipeline",
+      "description": "O contato continua na base."
+    },
+    "deal_owner": {
+      "label": "Trocar responsável do negócio",
+      "description": "Para uma pessoa ou outro agente."
+    },
+    "edit_deal": {
+      "label": "Editar negócio",
+      "description": "Valor e dados do negócio."
+    },
+    "edit_stages": {
+      "label": "Editar etapas",
+      "description": "Criar, renomear e reordenar etapas de uma origem."
+    },
+    "create_pipe": {
+      "label": "Criar origem ou grupo",
+      "description": "Novas origens aparecem para toda a conta."
+    },
+    "create_campaign": {
+      "label": "Criar campanha",
+      "description": "Fica como rascunho até alguém enviar."
+    },
+    "send_campaign": {
+      "label": "Enviar ou agendar campanha",
+      "description": "Dispara para todo o público da campanha."
+    },
+    "pause_campaign": {
+      "label": "Pausar ou retomar campanha",
+      "description": "O envio continua de onde parou."
+    },
+    "cancel_campaign": {
+      "label": "Cancelar campanha",
+      "description": "Não dá para retomar depois."
+    },
+    "send_test": {
+      "label": "Enviar e-mail de teste",
+      "description": "Só para o e-mail de quem está na conta."
+    },
+    "create_template": {
+      "label": "Criar ou editar template de e-mail",
+      "description": "O template só entra em campanha depois do aval."
+    },
+    "delete_template": {
+      "label": "Excluir template de e-mail",
+      "description": "Campanhas já iniciadas mantêm a cópia."
+    },
+    "sync_wa_templates": {
+      "label": "Sincronizar modelos do WhatsApp",
+      "description": "Busca os modelos aprovados na Meta."
+    },
+    "disconnect_device": {
+      "label": "Desconectar dispositivo",
+      "description": "Para de receber e enviar mensagens por ele."
+    },
+    "webhooks": {
+      "label": "Alterar webhooks",
+      "description": "URLs que recebem os eventos do Pingo."
+    }
+  },
+  "filters": {
+    "search": "Buscar ação",
+    "agent": "Agente",
+    "allAgents": "Todos os agentes",
+    "type": "Tipo",
+    "allTypes": "Tudo",
+    "status": "Status",
+    "allStatuses": "Todos os status",
+    "period": "Período",
+    "periods": {
+      "today": "Hoje",
+      "7d": "7 dias",
+      "30d": "30 dias",
+      "all": "Tudo"
+    },
+    "clear": "Limpar filtros"
+  },
+  "targets": {
+    "chat": "Chat",
+    "deal": "Negócio",
+    "contact": "Contatos",
+    "campaign": "Campanha",
+    "template": "Template",
+    "pipeline": "Pipeline",
+    "device": "Dispositivo",
+    "tag": "Tag"
+  },
+  "statuses": {
+    "executed": "Executada",
+    "pending": "Aguardando",
+    "handoff_open": "Repasse",
+    "approved": "Aprovada",
+    "refused": "Recusada",
+    "failed": "Falhou",
+    "blocked": "Não pode",
+    "handoff_assumed": "Assumida"
+  },
+  "types": {
+    "direct": "Direto",
+    "approval": "Aprovação",
+    "handoff": "Repasse"
+  },
+  "context": {
+    "chat": "Chat",
+    "campaign": "Campanha de e-mail",
+    "template": "Template de e-mail"
+  },
+  "decision": {
+    "by": {
+      "dashboard": "{{name}} · Painel",
+      "whatsapp": "{{name}} · WhatsApp"
+    },
+    "policy": "Política",
+    "direct": "Direto",
+    "waiting": "Esperando você",
+    "none": "Sem decisão"
+  },
+  "time": {
+    "now": "agora"
+  },
+  "list": {
+    "loadMore": "Carregar mais"
+  },
+  "pending": {
+    "title": "Pendentes",
+    "columns": {
+      "request": "Pedido",
+      "type": "Tipo",
+      "context": "Contexto",
+      "when": "Quando"
+    },
+    "layout": {
+      "label": "Organização da lista",
+      "list": "Lista",
+      "byType": "Por tipo"
+    },
+    "groups": {
+      "approvals": "Aprovações",
+      "handoffs": "Repasses"
+    },
+    "approve": "Aprovar",
+    "refuse": "Recusar",
+    "assume": "Assumir",
+    "empty": {
+      "title": "Nada esperando você",
+      "description": "Pedidos e repasses dos agentes aparecem aqui e no seu WhatsApp."
+    },
+    "noMatch": {
+      "title": "Nada com esses filtros",
+      "description": "Ajuste os filtros para ver outros pedidos."
+    },
+    "error": {
+      "title": "Não foi possível carregar os pedidos",
+      "description": "Eles continuam esperando. Tente de novo em instantes."
+    }
+  },
+  "history": {
+    "title": "Histórico",
+    "columns": {
+      "action": "Ação",
+      "context": "Contexto",
+      "status": "Status",
+      "decision": "Decisão",
+      "when": "Quando"
+    },
+    "empty": "Nenhuma ação com esses filtros.",
+    "count_one": "{{count}} ação",
+    "count_other": "{{count}} ações",
+    "error": {
+      "title": "Não foi possível carregar o histórico",
+      "description": "Tente de novo em instantes."
+    }
+  },
+  "action": {
+    "reason": "Motivo",
+    "error": "O que deu errado",
+    "openChat": "Abrir conversa",
+    "openDeal": "Abrir negócio",
+    "timeline": "Andamento",
+    "refuseHint": {
+      "chat": "Ao recusar, o chat passa para você.",
+      "deal": "Ao recusar, o negócio passa para você."
+    },
+    "assumeHint": "Ao assumir, você vira o responsável e o agente para de agir aqui.",
+    "loadError": {
+      "title": "Não foi possível abrir a ação",
+      "description": "Feche e tente de novo em instantes."
+    },
+    "approvalEffect": "Se você aprovar"
+  },
+  "timeline": {
+    "requested": "Pedido de {{agent}}",
+    "approved": {
+      "dashboard": "Aprovado por {{name}} no painel",
+      "whatsapp": "Aprovado por {{name}} no WhatsApp",
+      "anonymous": "Aprovado"
+    },
+    "refused": {
+      "dashboard": "Recusado por {{name}} no painel",
+      "whatsapp": "Recusado por {{name}} no WhatsApp",
+      "anonymous": "Recusado"
+    },
+    "assumed": {
+      "dashboard": "Assumido por {{name}} no painel",
+      "whatsapp": "Assumido por {{name}} no WhatsApp",
+      "anonymous": "Assumido"
+    },
+    "executed": "Executado",
+    "failed": "Falhou ao executar",
+    "noticeSent": "Aviso enviado no WhatsApp",
+    "noticeFailed": "O aviso no WhatsApp não foi entregue",
+    "webhookSent": "Webhook de resposta enviado",
+    "webhookFailed": "O webhook de resposta falhou",
+    "waitingDecision": "Esperando decisão",
+    "waitingAssume": "Esperando alguém assumir",
+    "other": "Atualização"
+  },
+  "toasts": {
+    "approved": "Aprovado. {{agent}} segue com a ação.",
+    "approvedFailed": "Aprovado, mas a ação falhou ao executar.",
+    "refused": {
+      "chat": "Recusado. O chat passou para você.",
+      "deal": "Recusado. O negócio passou para você.",
+      "none": "Recusado."
+    },
+    "assumed": "Você assumiu. {{agent}} parou de agir aqui."
+  }
+}

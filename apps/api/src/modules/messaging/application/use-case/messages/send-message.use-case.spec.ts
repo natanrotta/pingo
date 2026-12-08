@@ -85,6 +85,15 @@ describe("SendMessageUseCase", () => {
     ]);
   });
 
+  it("says which agent sent it, and none otherwise", async () => {
+    await send({ source: "mcp", sentByAgentId: "agent-1" });
+    await send();
+    expect(outbox.all()).toMatchObject([
+      { source: "mcp", sentByAgentId: "agent-1", sentByUserId: null },
+      { source: "mcp", sentByAgentId: null },
+    ]);
+  });
+
   it("never sends through an official device", async () => {
     const official = devices.seedOfficial({ accountId: "a" });
     await expect(send({ deviceId: official.id })).rejects.toMatchObject({
@@ -584,6 +593,20 @@ describe("SendMessageUseCase", () => {
         userId: "user-1",
         ...overrides,
       });
+
+    it("says which agent asked for it again", async () => {
+      const failedId = await failOne();
+      await resend(failedId, {
+        source: "mcp",
+        userId: undefined,
+        sentByAgentId: "agent-1",
+      });
+      expect(outbox.all().at(-1)).toMatchObject({
+        source: "mcp",
+        sentByAgentId: "agent-1",
+        sentByUserId: null,
+      });
+    });
 
     it("queues a new message with what the old one carried, to the same chat", async () => {
       const failedId = await failOne({ message: text("de novo") });

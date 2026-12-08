@@ -309,6 +309,20 @@ export const semanticTokens = defineSemanticTokens({
         },
       },
     },
+    // The avatar of an AI agent, by the index the API stores (0 to 8). The
+    // colour is the agent's identity, so it is the same in both modes; only
+    // the black one lifts off the dark canvas.
+    agent: {
+      "0": { value: { _light: "#2f6bff", _dark: "#2f6bff" } },
+      "1": { value: { _light: "#8b3dff", _dark: "#8b3dff" } },
+      "2": { value: { _light: "#e8358f", _dark: "#e8358f" } },
+      "3": { value: { _light: "#e5322d", _dark: "#e5322d" } },
+      "4": { value: { _light: "#1fb25a", _dark: "#1fb25a" } },
+      "5": { value: { _light: "#13b0a5", _dark: "#13b0a5" } },
+      "6": { value: { _light: "#4b4fe0", _dark: "#4b4fe0" } },
+      "7": { value: { _light: "#111113", _dark: "#4a4a55" } },
+      "8": { value: { _light: "#8a8a94", _dark: "#8a8a94" } },
+    },
     // colorPalette slots: without them, `colorPalette="brand"` renders nothing.
     brand: {
       solid: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },

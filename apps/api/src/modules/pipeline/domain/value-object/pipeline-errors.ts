@@ -65,6 +65,10 @@ export const pipelineNotFound = (): NotFoundError =>
     ErrorCodes.PIPELINE_NOT_FOUND,
   );
 
+/** A deal is only given to a live user of the account. */
+export const assigneeUserNotFound = (): NotFoundError =>
+  new NotFoundError("User not found", undefined, ErrorCodes.USER_NOT_FOUND);
+
 export const dealNotFound = (): NotFoundError =>
   new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);
 

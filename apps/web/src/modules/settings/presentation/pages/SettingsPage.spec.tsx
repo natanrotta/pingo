@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
+import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
+
+const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
+vi.mock("@/core/di/repositories", () => ({ repositories: { aiNotices } }));
 
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
@@ -62,6 +66,25 @@ describe("SettingsPage", () => {
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=preferences");
     expect(
       screen.getByRole("radiogroup", { name: "Tamanho do texto" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens Aprovações from its link, between Preferências and Segurança", async () => {
+    aiNotices.get.mockResolvedValue(makeAiNoticeSettings());
+    aiNotices.preview.mockResolvedValue({ text: "Prévia" });
+    renderWithProviders(<SettingsPage />, {
+      initialEntries: ["/settings?tab=approvals"],
+    });
+
+    expect(
+      screen.getAllByRole("tab").map((tab) => tab.textContent),
+    ).toEqual(["Perfil", "Preferências", "Aprovações", "Segurança"]);
+    expect(screen.getByRole("tab", { name: "Aprovações" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      await screen.findByRole("heading", { name: "WhatsApp de avisos" }),
     ).toBeInTheDocument();
   });
 

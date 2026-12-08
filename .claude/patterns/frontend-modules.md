@@ -112,7 +112,8 @@ Optional, each only when its trigger happens:
 | `presentation/utils/` | a pure helper has a business name | `account`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates` |
 
 A module may have **only `presentation/`** when it owns no data and has no repository: `settings`
-(the Configurações screen, over the session that `auth` owns). If it starts to own data, it gets `domain/`
+(the Configurações screen, over the session that `auth` owns and the WhatsApp notices that
+`ai-actions` owns). If it starts to own data, it gets `domain/`
 and `infrastructure/` first.
 
 Folders are plural, as above. No module `routes.tsx` (routes live in `app/router/AppRouter.tsx`), no
@@ -122,8 +123,8 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 ### 2.3 Names
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
-`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
-name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` is `account`, `/settings` is `settings`); `ROUTE_PATHS` is the
+`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
+name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` is `account`, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
 ### 2.4 `modules/development` (never ships)
@@ -164,7 +165,22 @@ quick login of the sign-in page. Three rules keep it out of production:
   another module's repository from `core/di` when it is the only owner of that query key (`templates`
   reads `repositories.official`; the Sandbox sends a template through `repositories.official`).
 - **The modules of the devices go one way**: `official` ← `devices` ← `instagram` ← `templates` ← `messaging` ←
-  `conversations` (each one may use any of the ones before it), and `account` → `devices`.
+  `conversations` (each one may use any of the ones before it), and `account` → `ai-actions` (a token chooses its agents with `useAgentsList`).
+- **`conversations` → `ai-actions`** and **`pipeline` → `ai-actions`**: a chat and a deal are handed to
+  one of the account's agents, read with `useAgentsList` (the chat's header; the board's filter and the
+  deal modal), and a line of a deal's history opens the agent's action it came from (`useAiAction`,
+  `AiActionModal`). `ai-actions` imports no module.
+- **An action has a link**: `/ai-actions?action=<id>` opens its modal over the tab of the URL
+  (`AiActionsPage` puts the id there when a line opens it and takes it out when the modal closes; an
+  id that cannot be read is said in a toast and leaves the URL). A screen that already draws
+  `AiActionModal` over itself (the deal's history) keeps doing so; one that cannot links there.
+- **`settings` → `ai-actions` → `devices`**: the Aprovações tab of Configurações (`ApprovalsPanel`) is
+  drawn by `settings` over the notices' hooks of the `ai-actions` barrel (`useAiNoticeSettings` and
+  its mutations, `useAiNotifierPairing`, `useAiNoticePreview`): the data is of `/ai/notifications`, so
+  its entity, repository and hooks live in `ai-actions`. The notifier is no device, but it is paired
+  like one: `ai-actions` gives its own connect and QR routes to the devices' `useQrPairingSession`
+  (a `QrPairingSource`), and `settings` draws the devices' `QrPairingStep`. Neither `devices` nor
+  `ai-actions` imports `settings`, and `devices` never imports `ai-actions`.
 - **`email-marketing` → `contacts`**: the campaign wizard picks its audience with the contacts
   list's own hooks (`useContactsList`, `useTags` from the `contacts` barrel); `contacts` never
   imports `email-marketing`.

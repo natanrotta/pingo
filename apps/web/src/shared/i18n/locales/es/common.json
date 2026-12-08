@@ -16,6 +16,7 @@
     "copyFailed": "No se pudo copiar"
   },
   "nav": {
+    "aiActions": "Acciones de la IA",
     "devices": "Dispositivos",
     "settings": "Configuración",
     "api": "API y MCP",
@@ -24,7 +25,9 @@
     "pipeline": "Pipeline",
     "emailMarketing": "E-mail",
     "templates": "Plantillas",
-    "withUnread": "{{label}}, con mensajes no leídos"
+    "withUnread": "{{label}}, con mensajes no leídos",
+    "withPending_one": "{{label}}, {{count}} solicitud esperándote",
+    "withPending_other": "{{label}}, {{count}} solicitudes esperándote"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -225,5 +228,13 @@
     "chooseDescription": "Aparece en lugar de la foto.",
     "option": "Avatar {{number}}",
     "change": "Cambiar avatar"
+  },
+  "assignee": {
+    "label": "Responsable",
+    "current": "Responsable: {{name}}",
+    "you": "Tú",
+    "nobody": "Sin responsable",
+    "nobodyShort": "Nadie",
+    "agents": "Agentes"
   }
 }

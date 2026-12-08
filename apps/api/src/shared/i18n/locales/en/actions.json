@@ -1,0 +1,353 @@
+{
+  "pending": {
+    "answer": "Waiting for the user's approval. Nothing was done yet. Do not repeat the call: read actions_get with this id or wait for the action.decided webhook."
+  },
+  "conversations": {
+    "titles": {
+      "send_message": "Reply in the chat",
+      "send_group_message": "Send a message to the group",
+      "start_chat": "Start a conversation",
+      "react": "React to a message",
+      "mark_read": "Mark as read",
+      "dismiss_waiting": "Dismiss from the waiting queue",
+      "instagram_reply": "Reply to an Instagram comment",
+      "chat_owner": "Pass the chat to {{agent}}",
+      "handoff": "Chat handoff",
+      "send_wa_template": "Send a WhatsApp template",
+      "delete_message": "Delete a sent message"
+    },
+    "types": {
+      "text": "Text",
+      "image": "Image",
+      "audio": "Audio",
+      "video": "Video",
+      "document": "Document",
+      "sticker": "Sticker",
+      "gif": "GIF",
+      "location": "Location",
+      "contacts": "Contacts",
+      "buttons": "Buttons",
+      "list": "List of options",
+      "cta_url": "Link button",
+      "reaction": "Reaction",
+      "heart": "Heart",
+      "template": "WhatsApp template"
+    },
+    "fields": {
+      "type": "Type",
+      "file": "File",
+      "reaction": "Reaction",
+      "template": "Template"
+    },
+    "reactionRemoved": "Reaction removed",
+    "instagram": {
+      "PUBLIC": "Public reply under the comment",
+      "PRIVATE": "Private message to who commented",
+      "someone": "Instagram comment"
+    },
+    "handoffAnswer": "Handoff opened: the user was told. The chat stays yours until they take it; read actions_get with this id."
+  },
+  "contacts": {
+    "count_one": "{{count}} contact",
+    "count_other": "{{count}} contacts",
+    "more": "and {{count}} more",
+    "create": {
+      "title": "Create contact"
+    },
+    "update": {
+      "title": "Edit contact"
+    },
+    "import": {
+      "title": "Import contacts"
+    },
+    "tag": {
+      "title": "Apply tag",
+      "summary": "Tag {{tag}} on {{contacts}}"
+    },
+    "untag": {
+      "title": "Remove tag",
+      "summary": "Tag {{tag}} off {{contacts}}"
+    },
+    "tagCreate": {
+      "title": "Create tag"
+    },
+    "tagUpdate": {
+      "title": "Edit tag"
+    },
+    "tagDelete": {
+      "title": "Delete tag",
+      "summary": "{{tag}}, used on {{contacts}}",
+      "warning": "Deleting is final: every contact and deal loses the tag."
+    },
+    "delete": {
+      "title": "Delete contacts",
+      "warning": "Deleting is final: the chats and the deals of these contacts are deleted with them."
+    },
+    "field": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "tags": "Tags",
+      "tag": "Tag",
+      "color": "Color",
+      "lines": "Lines",
+      "contacts": "Contacts",
+      "empty": "(empty)"
+    }
+  },
+  "deals": {
+    "count_one": "{{count}} deal",
+    "count_other": "{{count}} deals",
+    "create": {
+      "title": "Create deal"
+    },
+    "import": {
+      "title": "Bring contacts from the base",
+      "summary": "{{contacts}} into {{pipeline}} › {{stage}}"
+    },
+    "move": {
+      "title": "Move to another stage"
+    },
+    "win": {
+      "title": "Mark as won"
+    },
+    "lose": {
+      "title": "Mark as lost",
+      "summary": "Reason: {{reason}}"
+    },
+    "reopen": {
+      "title": "Reopen deal"
+    },
+    "delete": {
+      "title": "Remove from the pipeline",
+      "warning": "The deal leaves the pipeline for good. The contact and its chats stay."
+    },
+    "assign": {
+      "title": "Change the assignee",
+      "toAgent": "To the agent {{agent}}",
+      "toUser": "To the user",
+      "toNobody": "Unassigned",
+      "nobody": "Nobody",
+      "handoffAnswer": "Handoff opened: the user was told. The deal stays yours until they take it; read actions_get with this id."
+    },
+    "update": {
+      "title": "Edit deal"
+    },
+    "stages": {
+      "title": "Edit stages",
+      "after": "Stages after the change:",
+      "removed": "Deleted stages (their deals go back to the first stage):"
+    },
+    "pipelineCreate": {
+      "title": "Create pipeline"
+    },
+    "groupCreate": {
+      "title": "Create group"
+    },
+    "status": {
+      "OPEN": "Open",
+      "WON": "Won",
+      "LOST": "Lost"
+    },
+    "field": {
+      "contact": "Contact",
+      "contacts": "Contacts",
+      "pipeline": "Pipeline",
+      "stage": "Stage",
+      "status": "Status",
+      "value": "Value",
+      "description": "Description",
+      "tags": "Tags",
+      "lostReason": "Lost reason",
+      "from": "From",
+      "to": "To",
+      "name": "Name",
+      "group": "Group",
+      "color": "Color",
+      "emoji": "Emoji",
+      "search": "Search"
+    }
+  },
+  "email": {
+    "title": {
+      "create": "Create e-mail campaign (draft)",
+      "start": "Send e-mail campaign",
+      "schedule": "Schedule e-mail campaign",
+      "pause": "Pause e-mail campaign",
+      "resume": "Resume e-mail campaign",
+      "cancel": "Cancel e-mail campaign",
+      "sendTest": "Send test e-mail",
+      "createTemplate": "Create e-mail template",
+      "updateTemplate": "Edit e-mail template",
+      "deleteTemplate": "Delete e-mail template"
+    },
+    "summary": {
+      "create": "{{name}} · {{recipients}}",
+      "send": "{{name}} · {{recipients}} · {{when}}"
+    },
+    "field": {
+      "campaign": "Campaign",
+      "template": "Template",
+      "subject": "Subject",
+      "status": "Status",
+      "recipients": "Recipients",
+      "audience": "Audience",
+      "leftOut": "Left out",
+      "when": "When",
+      "estimate": "Sending time",
+      "sent": "Already sent",
+      "notSent": "Not sent yet",
+      "content": "Content",
+      "usedBy": "Used in"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "SCHEDULED": "Scheduled",
+      "SENDING": "Sending",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "CANCELED": "Canceled"
+    },
+    "recipients_one": "{{count}} recipient",
+    "recipients_other": "{{count}} recipients",
+    "days_one": "about {{count}} day, within the daily quota",
+    "days_other": "about {{count}} days, within the daily quota",
+    "campaigns_one": "{{count}} campaign",
+    "campaigns_other": "{{count}} campaigns",
+    "now": "Now",
+    "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+    "audience": {
+      "picked_one": "{{count}} contact picked",
+      "picked_other": "{{count}} contacts picked",
+      "search": "search for \"{{search}}\"",
+      "tags": {
+        "any": "with one of the tags: {{tags}}",
+        "all": "with every tag: {{tags}}"
+      },
+      "campaigns": "filter by earlier campaigns",
+      "everyone": "Every contact"
+    },
+    "leftOut": "{{withoutEmail}} without an e-mail, {{unsubscribed}} unsubscribed",
+    "testNote": "The test goes only to the e-mail of the account's user.",
+    "contentReplaced": "The whole e-mail is replaced"
+  },
+  "channels": {
+    "title": {
+      "syncTemplates": "Sync WhatsApp templates",
+      "disconnect": "Disconnect device",
+      "webhooks": "Change webhooks"
+    },
+    "everyOfficial": "Every official device",
+    "field": {
+      "device": "Device",
+      "number": "Number",
+      "status": "Status"
+    },
+    "noUrl": "(no URL)",
+    "hook": {
+      "onConnect": "On connect",
+      "onDisconnect": "On disconnect",
+      "onReceive": "On message received",
+      "onMessageStatus": "On message status change",
+      "onSend": "On message sent",
+      "onWaiting": "Chats waiting for an answer",
+      "onComment": "On comment received",
+      "onMention": "On mention received"
+    },
+    "waiting": {
+      "maxChats": "Notify from (chats)",
+      "maxWaitMinutes": "Notify after (minutes)",
+      "messagesPerChat": "Messages per chat"
+    }
+  },
+  "notices": {
+    "defaults": {
+      "body": "*{agente}* needs your approval\n\n{contexto}\n\n*Why it needs you*\n{motivo}\n\n*If you approve*\n{resultado}\n\n*{sim}* to approve\n*{nao}* to refuse",
+      "yes": "YES",
+      "no": "NO"
+    },
+    "handoff": {
+      "body": "*{agente}* passed a conversation on to you\n\n{contexto}\n\n*Why*\n{motivo}\n\nTake it over at {link}"
+    },
+    "failure": {
+      "body": "An action of *{agente}* failed\n\n{contexto}\n\n*What went wrong*\n{resultado}\n\nSee it at {link}"
+    },
+    "noReason": "The agent gave no reason.",
+    "unknownError": "No error was given.",
+    "reference": "Request {{code}}",
+    "handoffResult": "You become the assignee and the agent stops acting there.",
+    "code": "Your Pingo code is {{code}}. It is valid for 10 minutes. Do not share this code with anyone.",
+    "reply": {
+      "approved": "Approved: {{title}}",
+      "approvedFailed": "Approved, but the action failed: {{title}}",
+      "refused": "Refused: {{title}}",
+      "alreadyDecided": "This request was already decided in the dashboard: {{title}}",
+      "nonePending": "No request is waiting for your answer.",
+      "notFound": "I found no waiting request with the code {{code}}.",
+      "which": "{{count}} requests are waiting. Answer with the code of the request:",
+      "whichLine": "{{yes}} {{code}} or {{no}} {{code}}: {{title}}",
+      "whichMore": "And {{count}} more in the dashboard: {{link}}",
+      "failed": "I could not record your answer. Decide in the dashboard: {{link}}"
+    },
+    "sample": {
+      "agent": "SDR Bot",
+      "approval": {
+        "title": "Mark Odonto Prime as lost",
+        "summary": "Reason: Price",
+        "target": "Odonto Prime · Inbound",
+        "reason": "The contact answered that they signed with another supplier because of the price."
+      },
+      "handoff": {
+        "title": "Chat handoff",
+        "summary": "Helena Costa asked for a discount on the annual plan",
+        "target": "Helena Costa · WhatsApp",
+        "reason": "She wants to close today if the annual plan gets a better deal."
+      },
+      "failure": {
+        "title": "Send the campaign \"Re-engagement · clinics\"",
+        "summary": "240 contacts with the tag Clinic",
+        "target": "Re-engagement · clinics",
+        "error": "The e-mail connection is invalid."
+      }
+    },
+    "results": {
+      "send_message": "The message is sent in the chat.",
+      "react": "The reaction shows on the contact's message.",
+      "send_wa_template": "The WhatsApp template is sent to the contact.",
+      "delete_message": "The message is deleted for you and for the contact.",
+      "chat_owner": "The chat goes to the new assignee.",
+      "start_chat": "The first message is sent and the conversation starts.",
+      "send_group_message": "The message is sent to everyone in the group.",
+      "instagram_reply": "The reply is posted on Instagram.",
+      "mark_read": "The chat is marked as read.",
+      "dismiss_waiting": "The chat leaves the waiting queue.",
+      "create_contact": "The contact is created.",
+      "edit_contact": "The contact's details are changed.",
+      "import_contacts": "The contacts in the file are added.",
+      "apply_tag": "The tag is applied to or removed from the contacts.",
+      "manage_tags": "The tag changes for the whole account.",
+      "delete_contacts": "The contacts are deleted, with their history.",
+      "create_deal": "The deal is created in the pipeline.",
+      "import_deals": "The contacts enter the stage as deals.",
+      "move_deal": "The deal moves to the other stage.",
+      "win_deal": "The deal goes to Done as won.",
+      "lose_deal": "The deal goes to Done as lost, with the given reason.",
+      "reopen_deal": "The deal goes back from Done to Base.",
+      "remove_deal": "The deal leaves the pipeline; the contact stays.",
+      "deal_owner": "The deal goes to the new assignee.",
+      "edit_deal": "The deal's details are changed.",
+      "edit_stages": "The stages of the pipeline are changed.",
+      "create_pipe": "The pipeline or group is created for the whole account.",
+      "create_campaign": "The campaign is created as a draft.",
+      "send_campaign": "The campaign is sent, or scheduled, to its whole audience.",
+      "pause_campaign": "The campaign is paused or resumed.",
+      "cancel_campaign": "The campaign is cancelled and cannot be resumed.",
+      "send_test": "The test e-mail is sent.",
+      "create_template": "The template is saved and can be used in campaigns.",
+      "delete_template": "The e-mail template is deleted.",
+      "sync_wa_templates": "The WhatsApp templates are synced with Meta.",
+      "disconnect_device": "The device is disconnected and stops sending and receiving.",
+      "webhooks": "The device's webhooks are changed."
+    }
+  }
+}

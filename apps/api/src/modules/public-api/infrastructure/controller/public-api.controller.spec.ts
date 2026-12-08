@@ -18,11 +18,8 @@ vi.mock("@core/http/helpers/file-transfer", () => ({
 const access = {
   tokenId: "t1",
   accountId: "acc-1",
-  scopes: ["read", "send"],
-  deviceIds: ["d1"],
-  allowedRecipients: ["5511999990000"],
-  recipientRule: "known",
-  allowMediaUrls: false,
+  agentAccess: "all",
+  agentIds: [],
 };
 
 function mockReqRes(
@@ -56,7 +53,7 @@ describe("PublicApiController", () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it("lists only the token's devices, with what each can do and no settings", async () => {
+  it("lists every device of the account, with what each can do and no settings", async () => {
     useCase.execute.mockResolvedValue([
       {
         id: "d1",
@@ -74,7 +71,7 @@ describe("PublicApiController", () => {
     const { data } = json.mock.calls[0]![0] as {
       data: Record<string, unknown>[];
     };
-    expect(data.map((device) => device["id"])).toEqual(["d1"]);
+    expect(data.map((device) => device["id"])).toEqual(["d1", "d2"]);
     expect(data[0]).not.toHaveProperty("webhooks");
     expect(data[0]).not.toHaveProperty("outreachPausedUntil");
     expect(data[0]!["capabilities"]).toEqual(
@@ -97,7 +94,7 @@ describe("PublicApiController", () => {
     );
   });
 
-  it("marks a chat as read within the token's recipients and rule", async () => {
+  it("marks a chat as read with no recipient limit", async () => {
     useCase.execute.mockResolvedValue({ read: 2 });
     const { req, res, json } = mockReqRes({ body: { chatJid: "ana@lid" } });
 
@@ -107,7 +104,7 @@ describe("PublicApiController", () => {
       "acc-1",
       "d1",
       { chatJid: "ana@lid" },
-      { allowedRecipients: ["5511999990000"], recipientRule: "known" },
+      { allowedRecipients: [], recipientRule: "anyone" },
     );
     expect(json).toHaveBeenCalledWith({ ok: true, data: { read: 2 } });
   });
@@ -119,7 +116,7 @@ describe("PublicApiController", () => {
       replyToMessageId: "q-1",
     };
 
-    it("queues through the channel with the token's limits, as 202", async () => {
+    it("queues through the channel with no limit of its own, as 202", async () => {
       useCase.execute.mockResolvedValue({
         messageId: "m-1",
         status: "PENDING",
@@ -140,9 +137,9 @@ describe("PublicApiController", () => {
         lastMessageId: undefined,
         idempotencyKey: "key-1",
         source: "api",
-        allowedRecipients: ["5511999990000"],
-        recipientRule: "known",
-        allowMediaUrls: false,
+        allowedRecipients: [],
+        recipientRule: "anyone",
+        allowMediaUrls: true,
       });
       expect(status).toHaveBeenCalledWith(202);
       expect(json).toHaveBeenCalledWith({
@@ -172,7 +169,7 @@ describe("PublicApiController", () => {
   describe("resend", () => {
     const params = { deviceId: "d1", messageId: "failed-1" };
 
-    it("sends it again with the token's limits, as 202", async () => {
+    it("sends it again with no recipient limit, as 202", async () => {
       useCase.execute.mockResolvedValue({
         messageId: "m-2",
         status: "PENDING",
@@ -191,8 +188,8 @@ describe("PublicApiController", () => {
         messageId: "failed-1",
         idempotencyKey: "again-1",
         source: "api",
-        allowedRecipients: ["5511999990000"],
-        recipientRule: "known",
+        allowedRecipients: [],
+        recipientRule: "anyone",
       });
       expect(status).toHaveBeenCalledWith(202);
       expect(json).toHaveBeenCalledWith({
@@ -240,8 +237,8 @@ describe("PublicApiController", () => {
       deviceId: "d1",
       messageId: "m-1",
       scope: "me",
-      allowedRecipients: ["5511999990000"],
-      recipientRule: "known",
+      allowedRecipients: [],
+      recipientRule: "anyone",
       source: "api",
       idempotencyKey: expect.any(String),
     });
@@ -282,8 +279,8 @@ describe("PublicApiController", () => {
       emoji: "👍",
       idempotencyKey: "key-1",
       source: "api",
-      allowedRecipients: ["5511999990000"],
-      recipientRule: "known",
+      allowedRecipients: [],
+      recipientRule: "anyone",
     });
     expect(status).toHaveBeenCalledWith(202);
   });

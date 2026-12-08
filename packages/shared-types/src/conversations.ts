@@ -4,6 +4,7 @@
 // instruction.
 // ------------------------------------------------------------------
 
+import type { AgentRefDTO, AssigneeDTO } from "./assignee.js";
 import type { AvatarRef } from "./avatars.js";
 import type { DeviceType } from "./devices.js";
 import type { InstagramContext, InstagramPostRef } from "./instagram.js";
@@ -268,6 +269,8 @@ export interface ChatMessageDTO {
   reactions: MessageReactionDTO[];
   /** `null` when it has no file. */
   media: MessageMediaDTO | null;
+  /** The AI agent that sent it; `null` for a person's or a contact's. */
+  sentByAgent: AgentRefDTO | null;
 }
 
 /** A reaction to a message. A person has at most one per message. */
@@ -312,6 +315,8 @@ export interface ChatPreviewDTO extends ChatDTO {
   waitingSince: string | null;
   /** It has an Instagram comment or mention: the row marks it. */
   hasPostMessages: boolean;
+  /** Who answers it: the user, an agent, or nobody (`null`). */
+  assignee: AssigneeDTO | null;
 }
 
 /** The tabs of the inbox. `waiting`: the last message came in and nobody

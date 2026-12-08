@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
+import type { AssigneeResponseDTO } from "@pingo/shared-types";
+import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import type { SetChatAssigneeDTO } from "@modules/conversations/application/dto/conversation.dto";
 import {
   DeleteMessageUseCase,
   type DeleteScope,
@@ -8,6 +11,7 @@ import {
 } from "@modules/conversations/application/use-case/channel-messages";
 import type { ChannelSendResult } from "@modules/conversations/domain/provider/channel.interface";
 import {
+  AssignChatUseCase,
   DeleteChatUseCase,
   ListMessagesUseCase,
   MarkChatReadUseCase,
@@ -51,6 +55,26 @@ export class ConversationController {
     const { id } = req.params as { id: string };
     await container.resolve(DeleteChatUseCase).execute(req.auth.accountId, id);
     return res.status(204).send();
+  }
+
+  /** Who answers the chat. `user` is always the person of the session. */
+  async setAssignee(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const { accountId, userId } = req.auth;
+    const asked = (req.body as SetChatAssigneeDTO).assignee;
+    const assignee = await container.resolve(AssignChatUseCase).execute({
+      accountId,
+      chatId: id,
+      assignee:
+        asked === null
+          ? null
+          : asked.type === "user"
+            ? { type: "user", userId }
+            : { type: "agent", agentId: asked.agentId },
+      origin: userOrigin(userId),
+    });
+    const data: AssigneeResponseDTO = { assignee };
+    return res.status(200).json({ ok: true, data });
   }
 
   async summary(req: Request, res: Response): Promise<Response> {

@@ -230,5 +230,15 @@
     "description": "Deleting is final, and in Pingo only; the person is not told. Their new messages are discarded, and only a conversation you start brings them back, as a new chat.",
     "confirm": "Delete chat",
     "done": "Chat deleted"
+  },
+  "assignee": {
+    "changed": "Assignee: {{name}}",
+    "unassigned": "Chat with no assignee",
+    "taken": "You took over this chat",
+    "attending": "{{name}} is answering this chat",
+    "attendingHint": "If you send a message, you take over the conversation and the agent stops replying here.",
+    "takeOver": "Take over now",
+    "attendedBy": "{{name}} is answering",
+    "sentBy": "Sent by {{name}}"
   }
 }

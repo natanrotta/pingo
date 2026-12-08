@@ -13,6 +13,7 @@ import {
   MarkChatReadDTOSchema,
   ReactChatMessageDTOSchema,
   SearchInboxMessagesDTOSchema,
+  SetChatAssigneeDTOSchema,
   StartChatDTOSchema,
 } from "@modules/conversations/application/dto/conversation.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
@@ -60,6 +61,13 @@ conversationRoutes.delete(
   guard,
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(controller.deleteChat.bind(controller)),
+);
+
+conversationRoutes.put(
+  "/chats/:id/assignee",
+  guard,
+  validateRequest({ params: UuidParamSchema, body: SetChatAssigneeDTOSchema }),
+  asyncHandler(controller.setAssignee.bind(controller)),
 );
 
 conversationRoutes.post(

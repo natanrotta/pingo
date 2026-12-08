@@ -110,6 +110,10 @@ export const queryKeys = {
      *  board refreshes it too. */
     deal: (pipelineId: string, id: string) =>
       [...queryKeys.pipeline.deals(pipelineId), "deal", id] as const,
+    /** A deal's history: under its origin too, so a move, a status or a
+     *  hand-over reads it again with the board. */
+    dealHistory: (pipelineId: string, id: string) =>
+      [...queryKeys.pipeline.deals(pipelineId), "history", id] as const,
     lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
     /** The lost reasons a picker shows, by its search. */
     lostReasonPage: (search: string) =>
@@ -143,6 +147,40 @@ export const queryKeys = {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,
     apiHealth: () => [...queryKeys.account.all, "api-health"] as const,
+  },
+  aiActions: {
+    all: ["ai-actions"] as const,
+    /** The account's agents, with their policies. */
+    agents: () => [...queryKeys.aiActions.all, "agents"] as const,
+    /** Every list of actions, whatever its tab and its filter. */
+    actionLists: () => [...queryKeys.aiActions.all, "actions"] as const,
+    /** One list (Pendentes or Histórico), a page at a time. */
+    actions: (tab: string, filters: unknown) =>
+      [...queryKeys.aiActions.actionLists(), tab, filters] as const,
+    action: (id: string) =>
+      [...queryKeys.aiActions.all, "action", id] as const,
+    /** How many requests wait: the badge of the menu and of Pendentes. */
+    summary: () => [...queryKeys.aiActions.all, "summary"] as const,
+    /** The WhatsApp notices: the notifier, the user's number, the message. */
+    notices: () => [...queryKeys.aiActions.all, "notices"] as const,
+    /** The notifier's pairing. Each try to connect has its own. */
+    notifierQr: (attempt: number) =>
+      [...queryKeys.aiActions.all, "notifier-qr", attempt] as const,
+    /** A notice as it would arrive, for what is on the form. */
+    noticePreview: (input: {
+      type: string;
+      body?: string;
+      yesWord?: string;
+      noWord?: string;
+    }) =>
+      [
+        ...queryKeys.aiActions.all,
+        "notice-preview",
+        input.type,
+        input.body ?? null,
+        input.yesWord ?? null,
+        input.noWord ?? null,
+      ] as const,
   },
   messaging: {
     all: ["messaging"] as const,

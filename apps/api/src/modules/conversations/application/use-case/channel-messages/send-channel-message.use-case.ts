@@ -1,3 +1,4 @@
+import { CloseHandoffsUseCase } from "@modules/ai-actions/application/use-case/actions";
 import { createHash } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { ApiTokenRecipientRule, MessageSource } from "@pingo/shared-types";
@@ -8,6 +9,7 @@ import {
   chatKeyOf,
 } from "@modules/conversations/application/service/chat-target";
 import { assertKnownRecipient } from "@modules/conversations/application/service/known-recipient";
+import { takeChatOnDashboardSend } from "@modules/conversations/application/service/take-chat";
 import type {
   ChannelFileType,
   ChannelMediaSource,
@@ -82,6 +84,8 @@ export interface SendChannelMessageInput {
   allowMediaUrls: boolean;
   /** Who sent it from the dashboard; the API and the MCP have none. */
   userId?: string | undefined;
+  /** The agent that sends it, when one does. */
+  sentByAgentId?: string | undefined;
 }
 
 /**
@@ -110,6 +114,8 @@ export class SendChannelMessageUseCase {
     private readonly config: AppConfig,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
+    @inject(CloseHandoffsUseCase)
+    private readonly handoffs: CloseHandoffsUseCase,
   ) {}
 
   async execute(
@@ -137,8 +143,9 @@ export class SendChannelMessageUseCase {
       { accountId: input.accountId, device, key: to },
     );
     const message = await this.message(input, now);
+    let sent: ChannelSendResult;
     try {
-      return await this.channels.send(device.type, {
+      sent = await this.channels.send(device.type, {
         accountId: input.accountId,
         deviceId: device.id,
         to,
@@ -152,11 +159,22 @@ export class SendChannelMessageUseCase {
         allowMediaUrls: input.allowMediaUrls,
         lastMessageId: input.lastMessageId,
         ...(input.userId && { userId: input.userId }),
+        ...(input.sentByAgentId && { sentByAgentId: input.sentByAgentId }),
       });
     } catch (error) {
       await this.dropUnusedCopy(input.accountId, message);
       throw error;
     }
+    // A reaction is no message of the chat.
+    if (message.type !== "reaction") {
+      await takeChatOnDashboardSend(
+        this.conversations,
+        this.handoffs,
+        input,
+        sent,
+      );
+    }
+    return sent;
   }
 
   /** A send that was refused before it had a message leaves the copy of its

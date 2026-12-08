@@ -5,10 +5,12 @@ import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AccountMenu } from "@/shared/components/layout/AccountMenu";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
+import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
   navigationItems,
+  type NavigationCounts,
   type NavigationItem,
 } from "@/shared/components/layout/navigation";
 import { RAIL_WIDTH } from "@/shared/constants/layout";
@@ -21,6 +23,7 @@ const ITEM_STEP = 52;
 
 interface AppRailProps {
   hasUnread: boolean;
+  counts: NavigationCounts;
 }
 
 /**
@@ -29,7 +32,7 @@ interface AppRailProps {
  * jumping (it jumps under reduced motion). The arrows move between the items;
  * the account menu sits at the bottom.
  */
-export function AppRail({ hasUnread }: AppRailProps) {
+export function AppRail({ hasUnread, counts }: AppRailProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
   const activeIndex = activeNavigationIndex(pathname);
@@ -77,6 +80,7 @@ export function AppRail({ hasUnread }: AppRailProps) {
             item={item}
             isActive={index === activeIndex}
             hasDot={Boolean(item.showsUnread) && hasUnread}
+            count={counts[item.id] ?? 0}
           />
         ))}
       </Flex>
@@ -93,12 +97,15 @@ interface RailItemProps {
   item: NavigationItem;
   isActive: boolean;
   hasDot: boolean;
+  /** What waits behind the item; nothing is drawn at zero. */
+  count: number;
 }
 
 const RailItem = memo(function RailItem({
   item,
   isActive,
   hasDot,
+  count,
 }: RailItemProps) {
   const { t } = useTranslation("common");
   const ItemIcon = item.icon;
@@ -114,7 +121,13 @@ const RailItem = memo(function RailItem({
       <RailLink
         to={item.to}
         aria-current={isActive ? "page" : undefined}
-        aria-label={hasDot ? t("nav.withUnread", { label }) : label}
+        aria-label={
+          hasDot
+            ? t("nav.withUnread", { label })
+            : count > 0
+              ? t("nav.withPending", { label, count })
+              : label
+        }
         data-cy={`nav-${item.id}`}
         position="relative"
         zIndex={1}
@@ -140,6 +153,7 @@ const RailItem = memo(function RailItem({
           <ItemIcon />
         </Icon>
         {hasDot && <UnreadDot />}
+        {count > 0 && <NavCount count={count} />}
       </RailLink>
     </Tooltip>
   );

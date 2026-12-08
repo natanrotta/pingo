@@ -87,5 +87,6 @@ export function pendingMessage(
     deletedScope: null,
     reactions: [],
     media: null,
+    sentByAgent: null,
   };
 }

@@ -13,6 +13,9 @@ import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/r
 import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
 import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
+import type { AgentRepository } from "@/modules/ai-actions/domain/repositories/AgentRepository";
+import type { AiActionRepository } from "@/modules/ai-actions/domain/repositories/AiActionRepository";
+import type { AiNoticeRepository } from "@/modules/ai-actions/domain/repositories/AiNoticeRepository";
 
 import { HttpAuthRepository } from "@/modules/auth/infrastructure/repositories/HttpAuthRepository";
 import { HttpDeviceRepository } from "@/modules/devices/infrastructure/repositories/HttpDeviceRepository";
@@ -29,6 +32,9 @@ import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastru
 import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
 import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
 import { HttpPipelineRepository } from "@/modules/pipeline/infrastructure/repositories/HttpPipelineRepository";
+import { HttpAgentRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAgentRepository";
+import { HttpAiActionRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiActionRepository";
+import { HttpAiNoticeRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiNoticeRepository";
 
 export const repositories = {
   auth: new HttpAuthRepository() as AuthRepository,
@@ -46,4 +52,7 @@ export const repositories = {
   emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
   emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
   pipeline: new HttpPipelineRepository() as PipelineRepository,
+  agents: new HttpAgentRepository() as AgentRepository,
+  aiActions: new HttpAiActionRepository() as AiActionRepository,
+  aiNotices: new HttpAiNoticeRepository() as AiNoticeRepository,
 } as const;

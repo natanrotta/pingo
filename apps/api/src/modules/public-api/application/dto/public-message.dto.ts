@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGENT_KEY_PATTERN } from "@pingo/shared-types";
 import {
   chatJidField,
   DeleteChatMessageQuerySchema,
@@ -13,6 +14,10 @@ import {
 } from "@modules/messaging/application/dto/message.dto";
 
 const chatId = z.string().uuid();
+
+export const PublicAgentKeyParamSchema = z
+  .object({ key: z.string().regex(AGENT_KEY_PATTERN) })
+  .strict();
 
 /** A chat of the device, by Pingo's id or, on WhatsApp, by its jid. */
 const chatTarget = z.union([

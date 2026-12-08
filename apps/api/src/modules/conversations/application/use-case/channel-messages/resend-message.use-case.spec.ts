@@ -1,8 +1,10 @@
+import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
 import { ChannelRegistry } from "@modules/conversations/application/service/channel-registry.service";
 import type {
   ChannelResendInput,
   IChannel,
 } from "@modules/conversations/domain/provider/channel.interface";
+import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -14,6 +16,8 @@ import {
 describe("ResendMessageUseCase", () => {
   let conversations: InMemoryConversationsRepository;
   let resent: { type: string; request: ChannelResendInput }[];
+  /** The chat the channel says the new send is in, when it says one. */
+  let sentIn: string | undefined;
   let useCase: ResendMessageUseCase;
 
   const input = (
@@ -33,7 +37,11 @@ describe("ResendMessageUseCase", () => {
       type,
       resend: (request: ChannelResendInput) => {
         resent.push({ type, request });
-        return Promise.resolve({ messageId: "new-1", status: "PENDING" });
+        return Promise.resolve({
+          messageId: "new-1",
+          status: "PENDING",
+          ...(sentIn && { chatId: sentIn }),
+        });
       },
     }) as unknown as IChannel;
 
@@ -67,10 +75,12 @@ describe("ResendMessageUseCase", () => {
       fromMe: true,
     });
     resent = [];
+    sentIn = undefined;
     useCase = new ResendMessageUseCase(
       devices,
       conversations,
       new ChannelRegistry([channel("WHATSAPP"), channel("WHATSAPP_OFFICIAL")]),
+      noHandoffs(),
     );
   });
 
@@ -92,6 +102,26 @@ describe("ResendMessageUseCase", () => {
         },
       },
     ]);
+  });
+
+  it("names the agent that asks, when one does", async () => {
+    await useCase.execute(input({ source: "mcp", sentByAgentId: "agent-1" }));
+    expect(resent[0]!.request).toMatchObject({ sentByAgentId: "agent-1" });
+  });
+
+  it("from the dashboard, takes the chat for the user; from a token, never", async () => {
+    sentIn = chatIdOf("ana@lid");
+    conversations.addUser("user-1", "Ana");
+
+    await useCase.execute(input());
+    expect(conversations.assigneeOf(sentIn)).toBeNull();
+
+    await useCase.execute(input({ source: "dashboard", userId: "user-1" }));
+    expect(conversations.assigneeOf(sentIn)).toEqual({
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+    });
   });
 
   it("goes through the channel of each type, with the token's people", async () => {

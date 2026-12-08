@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Box, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/shared/components/ui/SegmentedControl";
 import { TEXT_SIZES, type TextSize } from "@/shared/utils/textSize";
 import { useChangeLanguage } from "@/modules/auth";
+import { SettingsSection } from "@/modules/settings/presentation/components/SettingsSection";
 import { ThemePreview } from "@/modules/settings/presentation/components/ThemePreview";
 import { useTextSize } from "@/modules/settings/presentation/hooks/useTextSize";
 
@@ -76,7 +77,7 @@ export function PreferencesPanel() {
       title={t("preferences.title")}
       description={t("preferences.description")}
     >
-      <Section
+      <SettingsSection
         title={t("preferences.theme.title")}
         description={t("preferences.theme.description")}
       >
@@ -87,8 +88,8 @@ export function PreferencesPanel() {
           onChange={setPreference}
           options={themeOptions}
         />
-      </Section>
-      <Section
+      </SettingsSection>
+      <SettingsSection
         title={t("preferences.textSize.title")}
         description={t("preferences.textSize.description")}
       >
@@ -99,8 +100,8 @@ export function PreferencesPanel() {
           onChange={changeTextSize}
           options={sizeOptions}
         />
-      </Section>
-      <Section
+      </SettingsSection>
+      <SettingsSection
         title={t("preferences.language.title")}
         description={t("preferences.language.description")}
         isLast
@@ -114,42 +115,7 @@ export function PreferencesPanel() {
             data-cy="settings-language"
           />
         </Box>
-      </Section>
+      </SettingsSection>
     </Panel>
-  );
-}
-
-interface SectionProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-  isLast?: boolean;
-}
-
-function Section({
-  title,
-  description,
-  children,
-  isLast = false,
-}: SectionProps) {
-  return (
-    <Box
-      as="section"
-      px="5"
-      pt="18px"
-      pb="22px"
-      borderBottomWidth={isLast ? 0 : "1px"}
-      borderColor="border.subtle"
-    >
-      <Box mb="3.5">
-        <Text as="h3" textStyle="sectionTitle" color="text.primary">
-          {title}
-        </Text>
-        <Text fontSize="xs" color="text.muted" mt="0.5">
-          {description}
-        </Text>
-      </Box>
-      {children}
-    </Box>
   );
 }

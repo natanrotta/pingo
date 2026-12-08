@@ -12,6 +12,8 @@ type MockOf<T> = {
 export function mockUserRepository(): MockOf<IUserRepository> {
   return {
     findById: vi.fn(),
+    findAccountLanguage: vi.fn(),
+    findAccountUserId: vi.fn(),
     findByEmail: vi.fn(),
     findByGoogleId: vi.fn(),
     findByRefreshTokenHash: vi.fn(),

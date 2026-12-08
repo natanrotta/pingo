@@ -192,8 +192,46 @@ export const ErrorCodes = {
   API_TOKEN_INVALID: "API_TOKEN_INVALID",
   /** Revoking a token that does not exist or was already revoked. */
   API_TOKEN_NOT_FOUND: "API_TOKEN_NOT_FOUND",
-  /** The token does not have the scope the operation needs. */
-  API_TOKEN_SCOPE_REQUIRED: "API_TOKEN_SCOPE_REQUIRED",
+
+  // Agents (Ações da IA)
+  AGENT_NOT_FOUND: "AGENT_NOT_FOUND",
+  /** Another agent of the account already has this id. */
+  AGENT_KEY_TAKEN: "AGENT_KEY_TAKEN",
+  /** The agent id of the MCP URL is not a valid one. */
+  AGENT_KEY_INVALID: "AGENT_KEY_INVALID",
+  /** The agent is turned off: nothing it asks for is done. */
+  AGENT_INACTIVE: "AGENT_INACTIVE",
+  /** The token may not connect as this agent. */
+  AGENT_NOT_ALLOWED: "AGENT_NOT_ALLOWED",
+  AGENT_LIMIT_REACHED: "AGENT_LIMIT_REACHED",
+  /** A write came through the MCP URL that names no agent. */
+  AGENT_REQUIRED: "AGENT_REQUIRED",
+  /** An action that always needs an approval was set to direct. */
+  AGENT_POLICY_DIRECT_NOT_ALLOWED: "AGENT_POLICY_DIRECT_NOT_ALLOWED",
+  /** The chat or the deal is with the user or with another agent. */
+  AGENT_NOT_ASSIGNEE: "AGENT_NOT_ASSIGNEE",
+  /** The agent's policy does not allow the action. */
+  AGENT_ACTION_BLOCKED: "AGENT_ACTION_BLOCKED",
+  /** No such action in the account. */
+  AI_ACTION_NOT_FOUND: "AI_ACTION_NOT_FOUND",
+  /** The action was already decided. */
+  AI_ACTION_NOT_PENDING: "AI_ACTION_NOT_PENDING",
+  /** The WhatsApp of notices is not connected: nothing can be sent from it. */
+  AI_NOTIFIER_NOT_CONNECTED: "AI_NOTIFIER_NOT_CONNECTED",
+  /** The number typed is the notifier's own. */
+  AI_NOTICE_PHONE_IS_NOTIFIER: "AI_NOTICE_PHONE_IS_NOTIFIER",
+  /** The code is wrong, expired, or none was asked for. */
+  AI_NOTICE_CODE_INVALID: "AI_NOTICE_CODE_INVALID",
+  /** Too many wrong codes: a new one must be asked for. */
+  AI_NOTICE_CODE_ATTEMPTS: "AI_NOTICE_CODE_ATTEMPTS",
+  /** A code was sent a moment ago. */
+  AI_NOTICE_CODE_TOO_SOON: "AI_NOTICE_CODE_TOO_SOON",
+  /** The approval message misses a variable, or has one that does not exist. */
+  AI_NOTICE_BODY_INVALID: "AI_NOTICE_BODY_INVALID",
+  /** The two answers read the same, or are not one word each. */
+  AI_NOTICE_WORDS_INVALID: "AI_NOTICE_WORDS_INVALID",
+  /** The chat or the deal is already with who it is given to. */
+  ASSIGNEE_UNCHANGED: "ASSIGNEE_UNCHANGED",
   /** The token may not send to this recipient. */
   RECIPIENT_NOT_ALLOWED: "RECIPIENT_NOT_ALLOWED",
   /** The token sends only to who already wrote to the device (its recipient
@@ -288,6 +326,20 @@ export const ErrorCodes = {
   /** 409: the API's public URL (`API_PUBLIC_URL`) is not a public https URL,
    *  so MillionSend cannot deliver the webhook there. */
   EMAIL_WEBHOOK_URL_UNUSABLE: "EMAIL_WEBHOOK_URL_UNUSABLE",
+
+  // OAuth (the authorization server of the MCP connections)
+  /** 400: no such client, or its metadata document could not be read or is
+   *  not valid. */
+  OAUTH_CLIENT_INVALID: "OAUTH_CLIENT_INVALID",
+  /** 400: the redirect URI is not one the client registered. */
+  OAUTH_REDIRECT_URI_INVALID: "OAUTH_REDIRECT_URI_INVALID",
+  /** 400: the authorization request breaks the protocol (no PKCE S256, another
+   *  response type, a resource that is not this MCP server). */
+  OAUTH_REQUEST_INVALID: "OAUTH_REQUEST_INVALID",
+  /** 409: the agent chosen for the connection does not exist, is turned off,
+   *  or is not the one the MCP URL names. */
+  OAUTH_AGENT_UNAVAILABLE: "OAUTH_AGENT_UNAVAILABLE",
+  OAUTH_GRANT_NOT_FOUND: "OAUTH_GRANT_NOT_FOUND",
 
   // Transport-level (HTTP status defaults). Used by AppError subclasses and by
   // middleware that responds outside of a thrown AppError (rate-limit, 404

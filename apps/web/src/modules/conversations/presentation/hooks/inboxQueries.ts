@@ -17,6 +17,7 @@ import {
 } from "@/modules/conversations/presentation/utils/inboxCache";
 import type {
   Chat,
+  ChatAssignee,
   InboxFilter,
   InboxPage,
 } from "@/modules/conversations/domain/entities/Conversation";
@@ -165,6 +166,38 @@ export function clearInboxUnread(
   queryClient.setQueryData<Chat | null>(
     queryKeys.conversations.chat(chatId),
     (chat) => chat && clear(chat),
+  );
+}
+
+/**
+ * A chat that was handed over shows who it is with at once, in every list
+ * that has it and in the chat read by its id; the read again that follows
+ * (`refreshInboxChats`) confirms it.
+ */
+export function setInboxAssignee(
+  queryClient: QueryClient,
+  chatId: string,
+  assignee: ChatAssignee | null,
+): void {
+  const assign = (chat: Chat): Chat =>
+    chat.id === chatId ? { ...chat, assignee } : chat;
+  for (const { query } of activeLists(queryClient)) {
+    queryClient.setQueryData<InboxCache<InboxListPage>>(
+      query.queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) =>
+            page.chats.some((chat) => chat.id === chatId)
+              ? { ...page, chats: page.chats.map(assign) }
+              : page,
+          ),
+        },
+    );
+  }
+  queryClient.setQueryData<Chat | null>(
+    queryKeys.conversations.chat(chatId),
+    (chat) => chat && assign(chat),
   );
 }
 

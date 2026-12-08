@@ -3,6 +3,7 @@ import { Box, Button, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiCode, FiDownload, FiEye, FiEyeOff } from "@/shared/components/icons";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { SelectField } from "@/shared/components/forms/SelectField";
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
@@ -17,6 +18,8 @@ const maskToken = (token: string): string =>
 interface ConnectPanelProps {
   restUrl: string;
   mcpUrl: string;
+  /** The account's agents: the MCP connects at the URL of one of them. */
+  agents: { id: string; key: string; name: string }[];
   /** The token created on this screen, while it is still shown; otherwise an
    *  example to replace. */
   token: string | null;
@@ -66,12 +69,14 @@ function Step({
 
 /**
  * "Conectar": how a system uses a token, by MCP or by REST, with the values of
- * this deployment ready to copy. It names only the API and the MCP, never a
+ * this deployment ready to copy. The MCP connects as an agent: its key is in
+ * the URL. It names only the API and the MCP, never a
  * tool that uses them.
  */
 export const ConnectPanel = memo(function ConnectPanel({
   restUrl,
   mcpUrl,
+  agents,
   token,
   onDownloadCollection,
 }: ConnectPanelProps) {
@@ -85,9 +90,14 @@ export const ConnectPanel = memo(function ConnectPanel({
   const curlOf = (bearerValue: string) =>
     `curl ${restUrl}/devices -H "Authorization: Bearer ${bearerValue}"`;
   const curl = curlOf(value);
+  // The first agent until another is chosen; with none, an example key: a
+  // token of every agent creates the agent on its first connection.
+  const [agentKey, setAgentKey] = useState("");
+  const chosen = agents.find(({ key }) => key === agentKey) ?? agents[0];
+  const agentUrl = `${mcpUrl}/a/${chosen?.key ?? t("connect.agentPlaceholder")}`;
 
   const fields = [
-    { key: "url", value: mcpUrl, shown: mcpUrl },
+    { key: "url", value: agentUrl, shown: agentUrl },
     { key: "header", value: "Authorization", shown: "Authorization" },
     { key: "value", value: `Bearer ${value}`, shown: `Bearer ${shown}` },
   ];
@@ -131,7 +141,24 @@ export const ConnectPanel = memo(function ConnectPanel({
         {tab === "mcp" ? (
           <>
             <Step number={1} isLast={false} text={t("connect.mcpClient")} />
-            <Step number={2} isLast text={t("connect.mcpValues")}>
+            <Step number={2} isLast={false} text={t("connect.mcpAgent")}>
+              {agents.length > 0 ? (
+                <SelectField
+                  aria-label={t("connect.agent")}
+                  value={chosen?.key ?? ""}
+                  onChange={setAgentKey}
+                  options={agents.map(({ key, name }) => ({
+                    value: key,
+                    label: name,
+                  }))}
+                />
+              ) : (
+                <Text fontSize="xs" color="text.muted">
+                  {t("connect.noAgents")}
+                </Text>
+              )}
+            </Step>
+            <Step number={3} isLast text={t("connect.mcpValues")}>
               {fields.map((field) => (
                 <CopyField
                   key={field.key}

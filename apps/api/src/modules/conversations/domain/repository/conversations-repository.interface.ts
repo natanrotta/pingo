@@ -1,4 +1,5 @@
-import type { DeviceType, InboxTab } from "@pingo/shared-types";
+import type { AssigneeFilter, DeviceType, InboxTab } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import type { ReadReceiptTarget } from "../provider/channel.interface";
 import { Chat } from "../entity/chat.entity";
 import { ChatMessage } from "../entity/chat-message.entity";
@@ -10,6 +11,60 @@ import type { PagePosition } from "@shared/util/page-cursor";
 export interface MessagePosition {
   sentAt: Date;
   id: string;
+}
+
+/** The period of a report: `from` counts, `to` does not. */
+export interface ReportPeriod {
+  from: Date;
+  to: Date;
+}
+
+/** How long people waited for the first answer. */
+export interface ResponseTimeStats {
+  /** Waits that began in the period and were answered, at any time since. */
+  answered: number;
+  /** Waits that began in the period and have no answer yet. */
+  waiting: number;
+  averageSeconds: number | null;
+  medianSeconds: number | null;
+}
+
+export interface ResponseTimes {
+  total: ResponseTimeStats;
+  /** Only the devices with a wait in the period. */
+  byDevice: (ResponseTimeStats & { deviceId: string })[];
+}
+
+export interface UnansweredFilter {
+  deviceId?: string | undefined;
+  /** Only the chats that wait since a moment of this period. */
+  since?: Partial<ReportPeriod> | undefined;
+  includeGroups: boolean;
+  limit: number;
+}
+
+export interface UnansweredChats {
+  /** Every chat that matches, not only the ones returned. */
+  total: number;
+  /** The longest wait first. */
+  chats: ChatPreview[];
+}
+
+export interface DailyActivityQuery extends ReportPeriod {
+  /** An IANA name: where each day begins. */
+  timeZone: string;
+  deviceId?: string | undefined;
+}
+
+/** One day of one device. A day with no message has no row. */
+export interface DailyActivity {
+  deviceId: string;
+  /** `YYYY-MM-DD`, in the time zone asked. */
+  day: string;
+  /** Chats with at least one message that day. */
+  chats: number;
+  inbound: number;
+  outbound: number;
 }
 
 export interface ListChatsFilter {
@@ -45,6 +100,8 @@ export interface InboxFilter {
    *  id, a chat with no message yet ("Nova conversa") is found too; no list
    *  has it until its first message. */
   chatIds?: string[] | undefined;
+  /** Only the chats of the user, of one agent, or with nobody. */
+  assignee?: AssigneeFilter | undefined;
   /** Only chats after this one in the list. */
   after?: PagePosition | undefined;
   limit: number;
@@ -67,6 +124,13 @@ export interface SearchMessagesFilter {
   before?: MessagePosition | undefined;
   limit: number;
 }
+
+/** `assignee_not_found`: a user that is not the account's. */
+export type SetAssigneeResult = "set" | "chat_not_found" | "assignee_not_found";
+
+/** `own`: it was already this agent's. `taken`: it is with the user or with
+ *  another agent. */
+export type ChatClaim = "claimed" | "own" | "taken" | "chat_not_found";
 
 /**
  * The inbox of every type of device. The connector, `whatsapp-official` and
@@ -98,6 +162,13 @@ export interface IConversationsRepository {
     accountId: string,
     deviceId: string,
     ids: string[],
+  ): Promise<Chat[]>;
+  /** The live chats of a person, in every device of the account, the one
+   *  with the newest message first, at most `limit`. */
+  listChatsByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
   ): Promise<Chat[]>;
   /** `phone` is digits only. */
   findChatByPhone(
@@ -182,6 +253,64 @@ export interface IConversationsRepository {
     accountId: string,
     filter: SearchMessagesFilter,
   ): Promise<ChatMessage[]>;
+  /**
+   * Gives a live chat of the account to the user, to an agent or to nobody
+   * (`null`). It writes, and tells the dashboard (`chat.updated`), only when
+   * that changes who the chat is with. A user is checked to be the account's
+   * here; an agent is the caller's to check (the database only refuses one of
+   * another account).
+   */
+  setAssignee(
+    accountId: string,
+    chatId: string,
+    assignee: AssigneeTarget,
+  ): Promise<SetAssigneeResult>;
+  /**
+   * An agent is about to write in the chat: one with nobody becomes its own,
+   * decided under the lock of the chat, so two agents never both take it.
+   * Nothing changes in any other case.
+   */
+  claimChatForAgent(
+    accountId: string,
+    chatId: string,
+    agentId: string,
+  ): Promise<ChatClaim>;
+  /** Every chat of the agent, the deleted ones too, goes to the account's
+   *  user, or to nobody with `null` (an agent that is deleted leaves none behind). Returns how many. */
+  reassignAgentChats(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number>;
+  /** How many live chats each agent of the account has; one with none is
+   *  absent. */
+  countChatsByAgent(accountId: string): Promise<Map<string, number>>;
+
+  /**
+   * The time to the first answer, in the chats with a person (no group, no
+   * deleted chat). A wait begins at the first message a person sends after
+   * one of ours, or with none before it in the period, and ends at our next
+   * message, sent by anyone (dashboard, agent, phone) and not failed. A
+   * reaction, a system notice and a comment or a mention of a post neither
+   * wait nor answer. Only what was stored since `from` is read: a wait that
+   * began before the period counts from its first message inside it.
+   */
+  responseTimes(
+    accountId: string,
+    query: ReportPeriod & { deviceId?: string | undefined },
+  ): Promise<ResponseTimes>;
+  /** The live chats where a person waits for an answer (`chat.waiting_since`,
+   *  as the "waiting" tab of the inbox), the longest wait first. */
+  listUnanswered(
+    accountId: string,
+    filter: UnansweredFilter,
+  ): Promise<UnansweredChats>;
+  /** Chats and messages per device and day, in live chats: no reaction, no
+   *  system notice, no send that failed. By day, then by device. */
+  dailyActivity(
+    accountId: string,
+    query: DailyActivityQuery,
+  ): Promise<DailyActivity[]>;
 
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   /** Empties `raw` of the messages of every account created before `before`

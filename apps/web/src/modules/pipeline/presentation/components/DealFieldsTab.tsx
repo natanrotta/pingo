@@ -1,0 +1,152 @@
+import type { ReactNode } from "react";
+import { chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import {
+  DEAL_STATUSES,
+  MAX_DEAL_DESCRIPTION_LENGTH,
+  MAX_DEAL_VALUE_CENTS,
+  type AgentRefDTO,
+} from "@pingo/shared-types";
+import { TagSelect, type TagWithCount } from "@/modules/contacts";
+import type {
+  DealCard,
+  DealStatus,
+} from "@/modules/pipeline/domain/entities/Pipeline";
+import { DealAgentBanner } from "@/modules/pipeline/presentation/components/DealAgentBanner";
+import { DealAssigneeField } from "@/modules/pipeline/presentation/components/DealAssigneeField";
+import {
+  daysInStage,
+  STAGE_AGE_COLORS,
+  stageAgeTone,
+} from "@/modules/pipeline/presentation/utils/dealCard";
+import type { DealDraft } from "@/modules/pipeline/presentation/utils/dealDraft";
+import { MoneyField } from "@/shared/components/forms/MoneyField";
+import { RichTextField } from "@/shared/components/forms/RichTextField";
+import { SelectField } from "@/shared/components/forms/SelectField";
+import { formatDateTime } from "@/shared/utils/date";
+
+interface DealFieldsTabProps {
+  deal: DealCard;
+  pipelineId: string;
+  form: DealDraft;
+  onChange: <K extends keyof DealDraft>(field: K, value: DealDraft[K]) => void;
+  /** The stages the deal may go to from where it is. */
+  stageOptions: { value: string; label: string }[];
+  tags: TagWithCount[];
+  /** The agents a deal can go to (the active ones). */
+  agents: readonly AgentRefDTO[];
+  now: number;
+}
+
+/**
+ * The deal's own tab: status and stage, value and assignee two by two (and
+ * the agent that holds it, when one does), then the tags, the description
+ * and the read-only facts.
+ */
+export function DealFieldsTab({
+  deal,
+  pipelineId,
+  form,
+  onChange,
+  stageOptions,
+  tags,
+  agents,
+  now,
+}: DealFieldsTabProps) {
+  const { t } = useTranslation("pipeline");
+  const isOpenStatus = form.status === "OPEN";
+  const days = daysInStage(deal.stageEnteredAt, now);
+
+  return (
+    <Stack gap="4">
+      <SimpleGrid columns={{ base: 1, md: 2 }} gap="4">
+        <SelectField
+          label={t("deals.modal.status")}
+          value={form.status}
+          onChange={(status) => onChange("status", status as DealStatus)}
+          options={DEAL_STATUSES.map((value) => ({
+            value,
+            label: t(`deals.status.${value}`),
+          }))}
+          data-cy="pipeline-deal-status"
+        />
+        <SelectField
+          label={t("deals.modal.stage")}
+          value={
+            deal.status === "OPEN" && isOpenStatus ? form.stageId : deal.stageId
+          }
+          onChange={(stageId) => onChange("stageId", stageId)}
+          options={stageOptions}
+          isDisabled={deal.status !== "OPEN" || !isOpenStatus}
+          data-cy="pipeline-deal-stage"
+        />
+        <MoneyField
+          label={t("deals.fields.value")}
+          value={form.valueCents}
+          onChange={(cents) => onChange("valueCents", cents)}
+          max={MAX_DEAL_VALUE_CENTS}
+          data-cy="pipeline-deal-value"
+        />
+        <DealAssigneeField
+          deal={deal}
+          pipelineId={pipelineId}
+          agents={agents}
+        />
+      </SimpleGrid>
+      <DealAgentBanner deal={deal} pipelineId={pipelineId} />
+      <TagSelect
+        tags={tags}
+        value={form.tagIds}
+        onChange={(tagIds) => onChange("tagIds", tagIds)}
+        label={t("deals.modal.dealTags")}
+        placeholder={t("deals.tagsPlaceholder")}
+      />
+      <RichTextField
+        label={t("deals.fields.description")}
+        placeholder={t("deals.fields.descriptionPlaceholder")}
+        value={form.description}
+        onChange={(description) => onChange("description", description)}
+        maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
+        data-cy="pipeline-deal-description"
+      />
+      <Flex
+        data-cy="pipeline-deal-details"
+        columnGap="4"
+        rowGap="1"
+        wrap="wrap"
+        pt="3"
+        borderTopWidth="1px"
+        borderColor="border.subtle"
+        fontSize="xs"
+        color="text.muted"
+      >
+        <Detail label={t("deals.modal.inStage")}>
+          <chakra.span
+            color={STAGE_AGE_COLORS[stageAgeTone(days)]}
+            data-cy="pipeline-deal-since"
+          >
+            {t("deals.ageLabel", { count: days })} ·{" "}
+            {t("deals.modal.since", {
+              date: formatDateTime(deal.stageEnteredAt),
+            })}
+          </chakra.span>
+        </Detail>
+        {deal.status === "LOST" && deal.lostReason ? (
+          <Detail label={t("deals.modal.lostReason")}>{deal.lostReason}</Detail>
+        ) : null}
+      </Flex>
+    </Stack>
+  );
+}
+
+/** One read-only fact of the deal, on the line under the form. */
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Text as="span">
+      {label}:{" "}
+      <chakra.span color="text.secondary" fontWeight="500">
+        {children}
+      </chakra.span>
+    </Text>
+  );
+}

@@ -44,7 +44,8 @@ function sampleOf(
   const chatJid =
     device.type === "WHATSAPP" ? `${SAMPLE_PHONE}@s.whatsapp.net` : null;
   const phone = device.type === "INSTAGRAM" ? null : SAMPLE_PHONE;
-  const ref = { chatId: SAMPLE_ID, messageId: SAMPLE_ID };
+  // A sample chat is with nobody.
+  const ref = { chatId: SAMPLE_ID, messageId: SAMPLE_ID, assignee: null };
   switch (hook) {
     case "onConnect":
       return {
@@ -77,6 +78,7 @@ function sampleOf(
           phone,
           messageType: "text",
           origin: "pingo",
+          assignee: null,
         },
       };
     case "onMessageStatus":

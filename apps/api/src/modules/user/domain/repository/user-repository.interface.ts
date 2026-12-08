@@ -65,6 +65,12 @@ export interface SetTokenData {
  */
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
+  /** The language the account reads in: its oldest user's. Only the
+   *  language leaves, so this lists nobody. Null for an account with no user. */
+  findAccountLanguage(accountId: string): Promise<string | null>;
+  /** Who answers for the account: its oldest user. Only the id leaves, so
+   *  this lists nobody. Null for an account with no user. */
+  findAccountUserId(accountId: string): Promise<string | null>;
   findByEmail(email: string): Promise<User | null>;
   findByGoogleId(googleId: string): Promise<User | null>;
   findByRefreshTokenHash(hash: string): Promise<User | null>;

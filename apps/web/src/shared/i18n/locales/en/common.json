@@ -16,6 +16,7 @@
     "copyFailed": "Could not copy"
   },
   "nav": {
+    "aiActions": "AI actions",
     "devices": "Devices",
     "settings": "Settings",
     "api": "API & MCP",
@@ -24,7 +25,9 @@
     "pipeline": "Pipeline",
     "emailMarketing": "E-mail",
     "templates": "Templates",
-    "withUnread": "{{label}}, with unread messages"
+    "withUnread": "{{label}}, with unread messages",
+    "withPending_one": "{{label}}, {{count}} request waiting for you",
+    "withPending_other": "{{label}}, {{count}} requests waiting for you"
   },
   "notFound": {
     "title": "Page not found",
@@ -225,5 +228,13 @@
     "chooseDescription": "It shows in place of the photo.",
     "option": "Avatar {{number}}",
     "change": "Change avatar"
+  },
+  "assignee": {
+    "label": "Assignee",
+    "current": "Assignee: {{name}}",
+    "you": "You",
+    "nobody": "No assignee",
+    "nobodyShort": "Nobody",
+    "agents": "Agents"
   }
 }

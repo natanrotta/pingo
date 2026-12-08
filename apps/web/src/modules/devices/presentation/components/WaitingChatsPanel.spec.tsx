@@ -213,7 +213,7 @@ describe("WaitingChatsPanel", () => {
       screen.getByRole("region", { name: "Regras do aviso" }),
     );
     expect(rules.getByText(/avisa só uma vez/)).toBeInTheDocument();
-    expect(rules.getByText("whatsapp_waiting_chats")).toBeInTheDocument();
+    expect(rules.getByText("chats_waiting")).toBeInTheDocument();
     expect(rules.getByText(/conversas e os grupos/)).toBeInTheDocument();
     expect(rules.queryByText(/24 horas/)).toBeNull();
 

@@ -225,10 +225,11 @@
       "saved": "Deal saved",
       "inStage": "In stage",
       "tabs": {
-        "label": "Deal and contact",
+        "label": "Deal, contact and history",
         "deal": "Deal",
         "contact": "Contact",
-        "contactError": "The contact has an error"
+        "contactError": "The contact has an error",
+        "history": "History"
       }
     },
     "drag": {
@@ -273,6 +274,65 @@
       "value": "Value",
       "description": "Description",
       "descriptionPlaceholder": "Context, next steps, agreements…"
+    },
+    "assignee": {
+      "changed": "Assignee: {{name}}",
+      "unassigned": "Deal with no assignee",
+      "taken": "You took over this deal",
+      "attending": "{{name}} is handling this deal",
+      "attendingHint": "What needs approval goes to you.",
+      "takeOver": "Take over",
+      "filter": {
+        "all": "All assignees",
+        "user": "Mine"
+      }
+    },
+    "history": {
+      "loadError": "The history could not be loaded.",
+      "empty": {
+        "title": "No history yet",
+        "description": "What happens to this deal shows up here."
+      },
+      "viewAction": "View action",
+      "actionError": "This action could not be opened.",
+      "actor": {
+        "pingo": "Pingo",
+        "contact": "Contact"
+      },
+      "nobody": "nobody",
+      "via": {
+        "dashboard": "in the dashboard",
+        "whatsapp": "on WhatsApp"
+      },
+      "events": {
+        "deal_created": "Deal created in {{pipeline}}, in the {{stage}} stage",
+        "assigned": "{{to}} took the deal",
+        "assignedFrom": "{{to}} took the deal, which was with {{from}}",
+        "passed_on": "Passed on to {{to}}",
+        "passed_on_none": "Left with no assignee",
+        "chat_started": {
+          "contact": "The contact started a chat · {{channel}}",
+          "user": "Chat started by the user · {{channel}}",
+          "agent": "Chat started by an agent · {{channel}}",
+          "device": "Chat started by the device · {{channel}}"
+        },
+        "stage_moved": "Moved from {{from}} to {{to}}",
+        "won": "Marked as won",
+        "lost": "Marked as lost",
+        "lostReason": "Marked as lost: {{reason}}",
+        "reopened": "Reopened in the {{stage}} stage",
+        "action_required": {
+          "approval": "Asked for approval: {{title}}",
+          "handoff": "Handed off to a person: {{title}}"
+        },
+        "action_resolved": {
+          "approved": "Request approved {{via}}",
+          "refused": "Request refused {{via}}",
+          "assumed": "Handoff taken {{via}}"
+        },
+        "action_failed": "The action failed: {{title}}",
+        "removed": "Removed from {{pipeline}} ({{stage}} stage)"
+      }
     }
   }
 }

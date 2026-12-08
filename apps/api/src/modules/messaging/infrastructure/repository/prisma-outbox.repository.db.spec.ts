@@ -235,6 +235,20 @@ describe.skipIf(noTestDatabase)("PrismaOutboxRepository (Postgres)", () => {
     expect(await sent({})).toEqual({ source: "mcp", sent_by_user_id: null });
   });
 
+  it("saves which agent sent it, and none by default", async () => {
+    const agentOf = async (overrides: Partial<EnqueueData>) => {
+      const { id } = await created(overrides);
+      const row = await prisma.message.findUniqueOrThrow({
+        where: { id },
+        select: { sent_by_agent_id: true },
+      });
+      return row.sent_by_agent_id;
+    };
+    // No foreign key: the message keeps the id of an agent that is gone.
+    expect(await agentOf({ sentByAgentId: "agent-1" })).toBe("agent-1");
+    expect(await agentOf({})).toBeNull();
+  });
+
   describe("finding a send", () => {
     it("by its id, only in its account", async () => {
       const { id } = await created();

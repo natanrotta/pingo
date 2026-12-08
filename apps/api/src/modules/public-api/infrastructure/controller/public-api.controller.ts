@@ -6,7 +6,6 @@ import {
   type SentMessageResponseDTO,
 } from "@pingo/shared-types";
 import { streamDownload } from "@core/http/helpers/file-transfer";
-import { canUseDevice } from "@modules/account/domain/entity/api-token.entity";
 import {
   DeleteMessageUseCase,
   type DeleteScope,
@@ -47,22 +46,20 @@ export class PublicApiController {
       .resolve(ListDevicesUseCase)
       .execute(access.accountId);
     // No webhook config or internal settings.
-    const data = devices
-      .filter((device) => canUseDevice(access, device.id))
-      .map((device) => ({
-        id: device.id,
-        type: device.type,
-        name: device.name,
-        identifier: device.identifier,
-        status: device.status,
-        statusReason: device.statusReason,
-        capabilities: CHANNEL_CAPABILITIES[device.type],
-        ...(device.type === "WHATSAPP" && {
-          outreachPausedUntil: device.outreachPausedUntil,
-          lastConnectedAt: device.lastConnectedAt,
-        }),
-        createdAt: device.createdAt,
-      }));
+    const data = devices.map((device) => ({
+      id: device.id,
+      type: device.type,
+      name: device.name,
+      identifier: device.identifier,
+      status: device.status,
+      statusReason: device.statusReason,
+      capabilities: CHANNEL_CAPABILITIES[device.type],
+      ...(device.type === "WHATSAPP" && {
+        outreachPausedUntil: device.outreachPausedUntil,
+        lastConnectedAt: device.lastConnectedAt,
+      }),
+      createdAt: device.createdAt,
+    }));
     return res.status(200).json({ ok: true, data });
   }
 
@@ -105,14 +102,14 @@ export class PublicApiController {
     return res.status(200).json({ ok: true, data });
   }
 
-  /** The other side sees the ticks: the token's limits apply. */
+  /** The other side sees the ticks. */
   async markRead(req: Request, res: Response): Promise<Response> {
-    const { accountId, allowedRecipients, recipientRule } = requireAccess(req);
+    const { accountId } = requireAccess(req);
     const data = await container
       .resolve(MarkChannelChatReadUseCase)
       .execute(accountId, deviceOf(res).id, req.body, {
-        allowedRecipients,
-        recipientRule,
+        allowedRecipients: [],
+        recipientRule: "anyone",
       });
     return res.status(200).json({ ok: true, data });
   }
@@ -130,9 +127,9 @@ export class PublicApiController {
       lastMessageId: body.lastMessageId,
       idempotencyKey: idempotencyKeyOf(req),
       source: "api",
-      allowedRecipients: access.allowedRecipients,
-      recipientRule: access.recipientRule,
-      allowMediaUrls: access.allowMediaUrls,
+      allowedRecipients: [],
+      recipientRule: "anyone",
+      allowMediaUrls: true,
     });
     const data: SentMessageResponseDTO = {
       messageId: sent.messageId,
@@ -153,8 +150,8 @@ export class PublicApiController {
       messageId,
       idempotencyKey: idempotencyKeyOf(req),
       source: "api",
-      allowedRecipients: access.allowedRecipients,
-      recipientRule: access.recipientRule,
+      allowedRecipients: [],
+      recipientRule: "anyone",
     });
     const data: SentMessageResponseDTO = {
       messageId: sent.messageId,
@@ -174,7 +171,7 @@ export class PublicApiController {
   }
 
   async deleteMessage(req: Request, res: Response): Promise<Response> {
-    const { accountId, allowedRecipients, recipientRule } = requireAccess(req);
+    const { accountId } = requireAccess(req);
     const { messageId } = req.params as { messageId: string };
     const scope = (req.query as { for: DeleteScope }).for;
     const sent = await container.resolve(DeleteMessageUseCase).execute({
@@ -182,8 +179,8 @@ export class PublicApiController {
       deviceId: deviceOf(res).id,
       messageId,
       scope,
-      allowedRecipients,
-      recipientRule,
+      allowedRecipients: [],
+      recipientRule: "anyone",
       source: "api",
       idempotencyKey: idempotencyKeyOf(req),
     });
@@ -208,8 +205,8 @@ export class PublicApiController {
       emoji: (req.body as { emoji: string }).emoji,
       idempotencyKey: idempotencyKeyOf(req),
       source: "api",
-      allowedRecipients: access.allowedRecipients,
-      recipientRule: access.recipientRule,
+      allowedRecipients: [],
+      recipientRule: "anyone",
     });
     const data: SentMessageResponseDTO = {
       messageId: sent.messageId,

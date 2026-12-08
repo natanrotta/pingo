@@ -87,6 +87,336 @@ describe.skipIf(noTestDatabase)(
     });
     afterEach(() => Promise.all([device.remove(), other.remove()]));
 
+    describe("who a chat is with", () => {
+      const addUser = ({ accountId }: SeededDevice, name = "Ana") =>
+        prisma.user.create({
+          data: {
+            account_id: accountId,
+            name,
+            email: `${randomUUID()}@example.com`,
+          },
+        });
+      const addAgent = (
+        { accountId }: SeededDevice,
+        data: { name?: string; color?: number; deleted_at?: Date } = {},
+      ) =>
+        prisma.agent.create({
+          data: {
+            account_id: accountId,
+            key: randomUUID(),
+            name: "Vendas",
+            source: "DASHBOARD",
+            ...data,
+          },
+        });
+      const assigneeOf = async ({ id }: { id: string }) => {
+        const { assignee_user_id: user, assignee_agent_id: agent } =
+          await chatRow({ id });
+        return { user, agent };
+      };
+      const shown = async (
+        { id }: { id: string },
+        accountId = device.accountId,
+      ) => (await sut.findChatPreviews(accountId, [id]))[0]?.toJSON().assignee;
+
+      it("is nobody until somebody is given it", async () => {
+        const chat = await addChat(device, "ana@lid");
+        expect(await shown(chat)).toBeNull();
+        const found = await sut.findChatById(
+          device.accountId,
+          device.deviceId,
+          chat.id,
+        );
+        expect(found?.assignee).toBeNull();
+      });
+
+      it("gives it to the user, to an agent and to nobody, one at a time", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const user = await addUser(device);
+        const agent = await addAgent(device, { color: 4 });
+
+        await expect(
+          sut.setAssignee(device.accountId, chat.id, {
+            type: "user",
+            userId: user.id,
+          }),
+        ).resolves.toBe("set");
+        expect(await assigneeOf(chat)).toEqual({ user: user.id, agent: null });
+        expect(await shown(chat)).toEqual({
+          type: "user",
+          id: user.id,
+          name: "Ana",
+        });
+
+        await sut.setAssignee(device.accountId, chat.id, {
+          type: "agent",
+          agentId: agent.id,
+        });
+        expect(await assigneeOf(chat)).toEqual({ user: null, agent: agent.id });
+        expect(await shown(chat)).toEqual({
+          type: "agent",
+          id: agent.id,
+          name: "Vendas",
+          color: 4,
+        });
+        const [found] = await sut.findChatsById(
+          device.accountId,
+          device.deviceId,
+          [chat.id],
+        );
+        expect(found?.assignee).toEqual({
+          type: "agent",
+          id: agent.id,
+          key: agent.key,
+          name: "Vendas",
+          color: 4,
+        });
+
+        await sut.setAssignee(device.accountId, chat.id, null);
+        expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
+      });
+
+      it("keeps the name and the colour of an agent that was deleted", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const agent = await addAgent(device, { name: "Antigo", color: 7 });
+        await sut.setAssignee(device.accountId, chat.id, {
+          type: "agent",
+          agentId: agent.id,
+        });
+        await prisma.agent.update({
+          where: { id: agent.id },
+          data: { deleted_at: new Date() },
+        });
+        expect(await shown(chat)).toMatchObject({ name: "Antigo", color: 7 });
+      });
+
+      it("lists the inbox of the user, of one agent, or of nobody", async () => {
+        const [withUser, withAgent, withNobody] = await Promise.all([
+          addChat(device, "ana@lid", 1),
+          addChat(device, "bia@lid", 2),
+          addChat(device, "caio@lid", 3),
+        ]);
+        const user = await addUser(device);
+        const agent = await addAgent(device);
+        await sut.setAssignee(device.accountId, withUser.id, {
+          type: "user",
+          userId: user.id,
+        });
+        await sut.setAssignee(device.accountId, withAgent.id, {
+          type: "agent",
+          agentId: agent.id,
+        });
+        const inbox = async (
+          assignee: "user" | "none" | { agentId: string },
+          accountId = device.accountId,
+        ) =>
+          (
+            await sut.listInbox(accountId, { tab: "all", assignee, limit: 50 })
+          ).chats.map(({ id }) => id);
+
+        expect(await inbox("user")).toEqual([withUser.id]);
+        expect(await inbox({ agentId: agent.id })).toEqual([withAgent.id]);
+        expect(await inbox("none")).toEqual([withNobody.id]);
+        // Never another account's, even by the id of its agent.
+        expect(await inbox({ agentId: agent.id }, other.accountId)).toEqual([]);
+      });
+
+      it("writes nothing when the chat is already with who is asked", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const user = await addUser(device);
+        const toUser = { type: "user", userId: user.id } as const;
+        await sut.setAssignee(device.accountId, chat.id, toUser);
+        const before = (await chatRow(chat)).updated_at;
+
+        await expect(
+          sut.setAssignee(device.accountId, chat.id, toUser),
+        ).resolves.toBe("set");
+        expect((await chatRow(chat)).updated_at).toEqual(before);
+      });
+
+      it("never gives a chat of another account, a deleted one, or to a user of another account", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const user = await addUser(device);
+        const stranger = await addUser(other);
+        const toUser = { type: "user", userId: user.id } as const;
+
+        await expect(
+          sut.setAssignee(other.accountId, chat.id, {
+            type: "user",
+            userId: stranger.id,
+          }),
+        ).resolves.toBe("chat_not_found");
+        await expect(
+          sut.setAssignee(device.accountId, chat.id, {
+            type: "user",
+            userId: stranger.id,
+          }),
+        ).resolves.toBe("assignee_not_found");
+        await expect(
+          sut.setAssignee(device.accountId, randomUUID(), toUser),
+        ).resolves.toBe("chat_not_found");
+        expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
+
+        await sut.deleteChat(device.accountId, chat.id, new Date());
+        await expect(
+          sut.setAssignee(device.accountId, chat.id, toUser),
+        ).resolves.toBe("chat_not_found");
+      });
+
+      it("an agent takes a chat that is with nobody, and only that one", async () => {
+        const [free, mine, users, theirs] = await Promise.all(
+          ["a@lid", "b@lid", "c@lid", "d@lid"].map((jid) =>
+            addChat(device, jid),
+          ),
+        );
+        const user = await addUser(device);
+        const [agent, another] = [
+          await addAgent(device),
+          await addAgent(device),
+        ];
+        const claim = (chat: { id: string }, accountId = device.accountId) =>
+          sut.claimChatForAgent(accountId, chat.id, agent.id);
+        await sut.setAssignee(device.accountId, mine!.id, {
+          type: "agent",
+          agentId: agent.id,
+        });
+        await sut.setAssignee(device.accountId, users!.id, {
+          type: "user",
+          userId: user.id,
+        });
+        await sut.setAssignee(device.accountId, theirs!.id, {
+          type: "agent",
+          agentId: another.id,
+        });
+
+        await expect(claim(free!)).resolves.toBe("claimed");
+        await expect(claim(mine!)).resolves.toBe("own");
+        await expect(claim(users!)).resolves.toBe("taken");
+        await expect(claim(theirs!)).resolves.toBe("taken");
+        await expect(claim(free!, other.accountId)).resolves.toBe(
+          "chat_not_found",
+        );
+
+        expect(await assigneeOf(free!)).toEqual({
+          user: null,
+          agent: agent.id,
+        });
+        expect(await assigneeOf(users!)).toEqual({
+          user: user.id,
+          agent: null,
+        });
+        expect(await assigneeOf(theirs!)).toEqual({
+          user: null,
+          agent: another.id,
+        });
+      });
+
+      it("only one of two agents that ask at once takes the chat", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const agents = await Promise.all([addAgent(device), addAgent(device)]);
+
+        const claims = await Promise.all(
+          agents.map(({ id }) =>
+            sut.claimChatForAgent(device.accountId, chat.id, id),
+          ),
+        );
+
+        expect([...claims].sort()).toEqual(["claimed", "taken"]);
+      });
+
+      it("counts the live chats of each agent, and hands them all to the user", async () => {
+        const chats = await Promise.all(
+          ["a@lid", "b@lid", "c@lid", "d@lid"].map((jid) =>
+            addChat(device, jid),
+          ),
+        );
+        const [first, second, deleted, others] = chats;
+        const user = await addUser(device);
+        const stranger = await addUser(other);
+        const [agent, another] = [
+          await addAgent(device),
+          await addAgent(device),
+        ];
+        for (const chat of [first!, second!, deleted!]) {
+          await sut.claimChatForAgent(device.accountId, chat.id, agent.id);
+        }
+        await sut.claimChatForAgent(device.accountId, others!.id, another.id);
+        await sut.deleteChat(device.accountId, deleted!.id, new Date());
+
+        expect(await sut.countChatsByAgent(device.accountId)).toEqual(
+          new Map([
+            [agent.id, 2],
+            [another.id, 1],
+          ]),
+        );
+        expect(await sut.countChatsByAgent(other.accountId)).toEqual(new Map());
+
+        // Neither another account's agent nor to another account's user.
+        await expect(
+          sut.reassignAgentChats(other.accountId, agent.id, stranger.id),
+        ).resolves.toBe(0);
+        await expect(
+          sut.reassignAgentChats(device.accountId, agent.id, stranger.id),
+        ).resolves.toBe(0);
+        // The deleted one goes too.
+        await expect(
+          sut.reassignAgentChats(device.accountId, agent.id, user.id),
+        ).resolves.toBe(3);
+
+        for (const chat of [first!, second!, deleted!]) {
+          expect(await assigneeOf(chat)).toEqual({
+            user: user.id,
+            agent: null,
+          });
+        }
+        expect(await assigneeOf(others!)).toEqual({
+          user: null,
+          agent: another.id,
+        });
+        expect(await sut.countChatsByAgent(device.accountId)).toEqual(
+          new Map([[another.id, 1]]),
+        );
+      });
+
+      it("a message says which agent sent it, even one deleted since", async () => {
+        const chat = await addChat(device, "ana@lid");
+        const agent = await addAgent(device, { name: "Vendas", color: 2 });
+        const foreign = await addAgent(other);
+        const sent = (data: MessageData) =>
+          add(chat, "oi", 1, {
+            type: "OUTBOUND",
+            status: "SERVER_ACK",
+            ...data,
+          });
+        const [byAgent, byNobody, byForeign] = [
+          await sent({ sent_by_agent_id: agent.id }),
+          await sent({}),
+          // An id of another account's agent names nobody here.
+          await sent({ sent_by_agent_id: foreign.id }),
+        ];
+        await prisma.agent.update({
+          where: { id: agent.id },
+          data: { deleted_at: new Date() },
+        });
+
+        const messages = await sut.findMessages(
+          device.accountId,
+          device.deviceId,
+          [byAgent.id, byNobody.id, byForeign.id],
+        );
+        const agentOf = (id: string) =>
+          messages.find((message) => message.id === id)?.toJSON().sentByAgent;
+
+        expect(agentOf(byAgent.id)).toEqual({
+          id: agent.id,
+          name: "Vendas",
+          color: 2,
+        });
+        expect(agentOf(byNobody.id)).toBeNull();
+        expect(agentOf(byForeign.id)).toBeNull();
+      });
+    });
+
     const previews = async (
       deviceIds: string[],
       search?: string,

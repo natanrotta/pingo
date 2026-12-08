@@ -1,3 +1,4 @@
+import { ChatTaker } from "@modules/conversations/application/service/chat-taker.service";
 import type { Request, Response } from "express";
 import { container } from "tsyringe";
 import { streamDownload } from "@core/http/helpers/file-transfer";
@@ -137,6 +138,10 @@ export class InstagramController {
         source: "dashboard",
         userId,
       });
+    // A private answer is a message of the chat; a public one is not.
+    if (req.body.kind === "PRIVATE") {
+      await container.resolve(ChatTaker).byUser(accountId, userId, data.chatId);
+    }
     return res.status(200).json({ ok: true, data });
   }
 }

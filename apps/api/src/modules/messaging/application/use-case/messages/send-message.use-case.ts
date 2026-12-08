@@ -58,6 +58,8 @@ export interface SendMessageInput {
   source: MessageSource;
   /** Who sends it from the dashboard. */
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   /** Limits of the API token: phones (digits) or chat JIDs. Empty or absent
    *  means anyone. */
   allowedRecipients?: string[] | undefined;
@@ -77,6 +79,8 @@ export interface ResendMessageInput {
   idempotencyKey: string;
   source: MessageSource;
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   allowedRecipients?: string[] | undefined;
 }
 
@@ -168,6 +172,7 @@ export class SendMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       toJid: recipient.jid,
       phone: recipient.phone,
       type: input.message.type,
@@ -289,6 +294,7 @@ export class SendMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       toJid: message.toJid,
       phone: recipient.phone,
       type: message.type,

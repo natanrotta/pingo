@@ -8,8 +8,11 @@ import type {
   UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealAssignee,
+  DealAssigneeTarget,
   DealCard,
   DealFilter,
+  DealHistory,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -57,9 +60,12 @@ export interface PipelineRepository {
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
   /** The deal's own fields: its value, its description. */
   updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
+  /** Hands the deal over; answers who it is with now (`null`: nobody). */
+  setDealAssignee(id: string, assignee: DealAssigneeTarget): Promise<DealAssignee | null>;
+  /** What happened to the deal, the newest first. */
+  getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;
-  /** The account's latest lost reasons, newest first. */
   /** The account's lost reasons by label, a page at a time. */
   listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO>;
   /** A new reason; the one with the same label when there is one. */

@@ -20,6 +20,7 @@ import {
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
+  SetDealAssigneeDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealDTOSchema,
   UpdateDealStatusDTOSchema,
@@ -143,6 +144,16 @@ pipelineRoutes.put(
   "/deals/:id/tags",
   validateRequest({ params: UuidParamSchema, body: SetDealTagsDTOSchema }),
   asyncHandler(deals.setTags.bind(deals)),
+);
+pipelineRoutes.put(
+  "/deals/:id/assignee",
+  validateRequest({ params: UuidParamSchema, body: SetDealAssigneeDTOSchema }),
+  asyncHandler(deals.setAssignee.bind(deals)),
+);
+pipelineRoutes.get(
+  "/deals/:id/history",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deals.history.bind(deals)),
 );
 pipelineRoutes.delete(
   "/deals/:id",

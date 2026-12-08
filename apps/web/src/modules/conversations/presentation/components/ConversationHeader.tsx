@@ -5,6 +5,7 @@ import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { ChatContact } from "@/modules/contacts";
 import type { Device } from "@/modules/devices";
+import { ChatAssigneeMenu } from "@/modules/conversations/presentation/components/ChatAssigneeMenu";
 import { WindowIndicator } from "@/modules/conversations/presentation/components/WindowIndicator";
 import type { MessagingWindow } from "@/modules/conversations/presentation/hooks/useMessagingWindow";
 import { chatTitle } from "@/modules/conversations/presentation/utils/chatTitle";
@@ -24,8 +25,9 @@ interface ConversationHeaderProps {
 
 /**
  * The top of a conversation (`.hdr`): who it is with, from which device, the
- * person's contact (its tags, and its drawer), the 24 h window when the
- * channel has one, and the details. The name opens the details too.
+ * chat's assignee (and the menu that hands it over), the person's contact
+ * (its tags, and its drawer), the 24 h window when the channel has one, and
+ * the details. The name opens the details too.
  */
 export function ConversationHeader({
   chat,
@@ -118,6 +120,7 @@ export function ConversationHeader({
         </chakra.button>
       </chakra.h2>
       <chakra.span flex="1" />
+      <ChatAssigneeMenu chat={chat} />
       {chat.contactId ? <ChatContact contactId={chat.contactId} /> : null}
       {messagingWindow ? <WindowIndicator window={messagingWindow} /> : null}
       <IconButton

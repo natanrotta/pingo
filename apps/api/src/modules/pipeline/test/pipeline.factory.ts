@@ -77,6 +77,7 @@ export const makeDeal = (overrides: Partial<DealProps> = {}): Deal =>
     valueCents: null,
     description: null,
     tagIds: [],
+    assignee: null,
     createdAt: CREATED,
     updatedAt: CREATED,
     ...overrides,

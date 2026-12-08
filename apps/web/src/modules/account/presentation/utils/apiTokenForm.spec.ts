@@ -12,49 +12,33 @@ const form = (overrides: Partial<ApiTokenForm>): ApiTokenForm => ({
 });
 
 describe("apiTokenForm", () => {
-  it("starts as the safest token: it reads, and would send only to who wrote", () => {
-    expect(INITIAL_API_TOKEN_FORM.scopes).toEqual(["read"]);
-    expect(INITIAL_API_TOKEN_FORM.recipientRule).toBe("known");
-    expect(INITIAL_API_TOKEN_FORM.allowMediaUrls).toBe(false);
+  it("starts as a token of every agent", () => {
+    expect(INITIAL_API_TOKEN_FORM.agentAccess).toBe("all");
+    expect(INITIAL_API_TOKEN_FORM.agentIds).toEqual([]);
   });
 
-  it("needs a name, a scope and a device", () => {
+  it("needs a name, and an agent only when it chooses them", () => {
     expect(apiTokenValidators.name!(" ", form({}))).toBe("required");
-    expect(apiTokenValidators.scopes!([], form({}))).toBe("required");
-    expect(apiTokenValidators.deviceId!("", form({}))).toBe("required");
-    expect(apiTokenValidators.deviceId!("d1", form({}))).toBeNull();
+    expect(apiTokenValidators.agentIds!([], form({}))).toBeNull();
+    expect(
+      apiTokenValidators.agentIds!([], form({ agentAccess: "selected" })),
+    ).toBe("required");
+    expect(
+      apiTokenValidators.agentIds!(["a1"], form({ agentAccess: "selected" })),
+    ).toBeNull();
   });
 
-  it("builds the body for one device, with the trimmed name", () => {
+  it("builds the body with the trimmed name and no agents for every agent", () => {
     expect(
-      buildApiTokenInput(
-        form({
-          name: " Agente ",
-          scopes: ["read", "send"],
-          deviceId: "d1",
-          recipientRule: "anyone",
-          allowMediaUrls: true,
-        }),
-      ),
-    ).toEqual({
-      name: "Agente",
-      scopes: ["read", "send"],
-      deviceIds: ["d1"],
-      recipientRule: "anyone",
-      allowMediaUrls: true,
-    });
+      buildApiTokenInput(form({ name: " Agente ", agentIds: ["a1"] })),
+    ).toEqual({ name: "Agente", agentAccess: "all" });
   });
 
-  it("ignores the send settings of a token that cannot send", () => {
+  it("sends the chosen agents", () => {
     expect(
       buildApiTokenInput(
-        form({
-          name: "Leitor",
-          deviceId: "d1",
-          recipientRule: "anyone",
-          allowMediaUrls: true,
-        }),
+        form({ name: "SDR", agentAccess: "selected", agentIds: ["a1", "a2"] }),
       ),
-    ).toMatchObject({ recipientRule: "known", allowMediaUrls: false });
+    ).toEqual({ name: "SDR", agentAccess: "selected", agentIds: ["a1", "a2"] });
   });
 });

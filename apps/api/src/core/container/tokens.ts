@@ -20,6 +20,15 @@ export const DI_TOKENS = {
   // Account (tenancy + public-API credential)
   ApiTokenRepository: "ApiTokenRepository",
 
+  // Ações da IA
+  AgentsRepository: "AgentsRepository",
+  AiActionsRepository: "AiActionsRepository",
+  AgentWorkGateway: "AgentWorkGateway",
+  AgentActionCatalog: "AgentActionCatalog",
+  ActionWebhookSender: "ActionWebhookSender",
+  NoticeSettingsRepository: "NoticeSettingsRepository",
+  NoticeChannel: "NoticeChannel",
+
   // Contacts
   ContactsRepository: "ContactsRepository",
   TagsRepository: "TagsRepository",
@@ -32,6 +41,9 @@ export const DI_TOKENS = {
   PipelinesRepository: "PipelinesRepository",
   PipelineStagesRepository: "PipelineStagesRepository",
   DealsRepository: "DealsRepository",
+  CrmEventsRepository: "CrmEventsRepository",
+  /** Writes the history of the deals: one `crm-event` job per event. */
+  CrmEventRecorder: "CrmEventRecorder",
   LostReasonsRepository: "LostReasonsRepository",
 
   // E-mail marketing

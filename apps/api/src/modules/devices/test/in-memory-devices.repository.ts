@@ -36,6 +36,9 @@ export class InMemoryDevicesRepository implements IDevicesRepository {
   private readonly devices = new Map<string, DeviceProps>();
   private readonly officials = new Map<string, OfficialDeviceProps>();
   private readonly instagrams = new Map<string, InstagramDeviceProps>();
+  /** By account. Apart from the devices, as in the database's reads: nothing
+   *  that finds or lists a device sees one. */
+  private readonly notifiers = new Map<string, DeviceProps>();
 
   /** Adds a device with any state, and returns it. */
   seed(overrides: Partial<DeviceProps> = {}): Device {
@@ -263,6 +266,53 @@ export class InMemoryDevicesRepository implements IDevicesRepository {
     }
     this.owned(accountId, id);
     this.devices.delete(id);
+  }
+
+  /** Plays the connector on the notifier (pairing, status). */
+  patchNotifier(accountId: string, changes: Partial<DeviceProps>): void {
+    const props = this.notifiers.get(accountId);
+    if (props) this.notifiers.set(accountId, { ...props, ...changes });
+  }
+
+  async findNotifier(accountId: string): Promise<Device | null> {
+    const props = this.notifiers.get(accountId);
+    return props ? new Device(props) : null;
+  }
+
+  async ensureNotifier(accountId: string): Promise<Device> {
+    const existing = this.notifiers.get(accountId);
+    if (existing) return new Device(existing);
+    const device = makeDevice({
+      id: `notifier-${accountId}`,
+      accountId,
+      name: "pingo-notifier",
+      status: "DISCONNECTED",
+      identifier: null,
+    });
+    this.notifiers.set(accountId, {
+      ...(device as unknown as { props: DeviceProps }).props,
+    });
+    return device;
+  }
+
+  async deleteNotifier(accountId: string): Promise<void> {
+    this.notifiers.delete(accountId);
+  }
+
+  async listNotifiersInternal(): Promise<
+    { deviceId: string; accountId: string }[]
+  > {
+    return [...this.notifiers.values()].map(({ id, accountId }) => ({
+      deviceId: id,
+      accountId,
+    }));
+  }
+
+  async findNotifierAccountInternal(deviceId: string): Promise<string | null> {
+    return (
+      [...this.notifiers.values()].find(({ id }) => id === deviceId)
+        ?.accountId ?? null
+    );
   }
 
   private wrongType(): ConflictError {

@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { QueryKey } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { ErrorCodes } from "@pingo/shared-types";
+import { repositories } from "@/core/di/repositories";
 import { AppError } from "@/core/errors/AppError";
-import type { DeviceStatus } from "@/modules/devices/domain/entities/Device";
+import { queryKeys } from "@/core/query/queryKeys";
+import type {
+  DeviceQr,
+  DeviceStatus,
+} from "@/modules/devices/domain/entities/Device";
 import {
   useConnectDevice,
-  useDeviceQr,
+  useQrPoll,
   useRefreshDevice,
 } from "@/modules/devices/presentation/hooks/useDevices";
 
@@ -32,16 +38,50 @@ export type QrPairingState =
   | "failed"
   | "gatewayDisabled";
 
+/** Whose session is paired: how it starts, where its QR is read and what to
+ *  refresh once it ends. Every member must keep its identity between renders. */
+export interface QrPairingSource {
+  /** Asks the API to start the session. Its own `onError` already toasts. */
+  connect: (callbacks: {
+    onSuccess: () => void;
+    onError: (error: unknown) => void;
+  }) => void;
+  /** Each attempt reads under its own key. */
+  qrKey: (attempt: number) => QueryKey;
+  fetchQr: (signal: AbortSignal) => Promise<DeviceQr>;
+  /** The session connected or stopped: the screens behind show the result. */
+  onSettled: () => void;
+}
+
 /**
- * Connects a WhatsApp session while `isActive`: fires `connect` once, then
- * polls its status and QR (every 3 s, `useDeviceQr`) and draws the QR. Each
- * activation starts a new attempt, which never sees the answers of the one
- * before. The device's caches are refreshed when it connects or stops.
+ * Connects a device's WhatsApp session while `isActive` (`useQrPairingSession`
+ * over the device's connect, QR and caches).
  */
 export function useQrPairing(deviceId: string, isActive: boolean) {
   const refreshDevice = useRefreshDevice();
   const { mutate: connectMutate } = useConnectDevice();
+  const source = useMemo<QrPairingSource>(
+    () => ({
+      connect: (callbacks) => connectMutate(deviceId, callbacks),
+      qrKey: (attempt) => queryKeys.devices.qr(deviceId, attempt),
+      fetchQr: (signal) => repositories.devices.getQr(deviceId, signal),
+      onSettled: () => refreshDevice(deviceId),
+    }),
+    [connectMutate, deviceId, refreshDevice],
+  );
+  return useQrPairingSession(source, isActive);
+}
 
+/**
+ * Pairs a WhatsApp session while `isActive`: fires `connect` once, then polls
+ * its status and QR (every 3 s, `useQrPoll`) and draws the QR. Each activation
+ * starts a new attempt, which never sees the answers of the one before. The
+ * source's caches are refreshed when it connects or stops.
+ */
+export function useQrPairingSession(
+  { connect, qrKey, fetchQr, onSettled }: QrPairingSource,
+  isActive: boolean,
+) {
   // `started` only after the API accepted the connect: before it, the status is
   // still the old one and would look like a pairing that ended.
   const [phase, setPhase] = useState<
@@ -54,10 +94,10 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
    *  the poll stops and a later status never brings the QR back. */
   const [hasConnected, setHasConnected] = useState(false);
 
-  const qrQuery = useDeviceQr(
-    deviceId,
+  const qrQuery = useQrPoll(
+    qrKey(attempt),
+    fetchQr,
     isActive && phase === "started" && !hasConnected,
-    attempt,
   );
   const status = phase === "started" ? qrQuery.data?.status : undefined;
   const hasStopped = status !== undefined && !IN_PROGRESS.has(status);
@@ -67,7 +107,7 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
     setHasConnected(false);
     setAttempt((current) => current + 1);
     connectStartedRef.current = true;
-    connectMutate(deviceId, {
+    connect({
       onSuccess: () => setPhase("started"),
       // The mutation's onError already toasts.
       onError: (error) => {
@@ -77,7 +117,7 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
         setPhase(gatewayDisabled ? "gatewayDisabled" : "failed");
       },
     });
-  }, [connectMutate, deviceId]);
+  }, [connect]);
 
   // Connect exactly once per activation; forget everything when it ends.
   useEffect(() => {
@@ -94,14 +134,14 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
 
   // Whatever happened here, the screens behind show the result.
   useEffect(() => {
-    if (hasStopped) refreshDevice(deviceId);
-  }, [hasStopped, deviceId, refreshDevice]);
+    if (hasStopped) onSettled();
+  }, [hasStopped, onSettled]);
 
   useEffect(() => {
     if (status !== "CONNECTED" || hasConnected) return;
     setHasConnected(true);
-    refreshDevice(deviceId);
-  }, [status, hasConnected, deviceId, refreshDevice]);
+    onSettled();
+  }, [status, hasConnected, onSettled]);
 
   // Draw the live QR string whenever it rotates.
   const qr = qrQuery.data?.qr ?? null;

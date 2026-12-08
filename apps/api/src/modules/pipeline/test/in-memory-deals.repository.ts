@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { AvatarRef } from "@pingo/shared-types";
+import type { AssigneeDTO, AvatarRef } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Deal,
   type DealProps,
@@ -7,14 +8,17 @@ import {
 } from "@modules/pipeline/domain/entity/deal.entity";
 import type {
   CreateDealData,
+  DealAssignment,
   DealBoardCounts,
   DealCard,
   DealColumnPage,
   DealColumnQuery,
   DealFilter,
   DealPlace,
+  DealsReport,
   DealTagRef,
   IDealsRepository,
+  ImportedDeal,
   UpdateDealData,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
@@ -24,6 +28,7 @@ import {
   positionsBetween,
 } from "@modules/pipeline/domain/value-object/deal-position";
 import {
+  assigneeUserNotFound,
   dealContactNotFound,
   dealStatusStageMismatch,
   pipelineStageNotFound,
@@ -44,13 +49,30 @@ export interface InMemoryContact {
 const fold = (value: string): string =>
   value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
+const isAssignedTo = (
+  assignee: AssigneeDTO | null,
+  target: AssigneeTarget,
+): boolean =>
+  target === null
+    ? assignee === null
+    : assignee?.type === target.type &&
+      assignee.id === (target.type === "user" ? target.userId : target.agentId);
+
+const zeroTotals = () => ({ deals: 0, valueCents: 0 });
+
 /** In-memory deals for specs, sorted like the `COLLATE "C"` column. With
  *  `stages` (`pipelineWorld`), deals go to the top of a stage like the
- *  database; `contacts` and `tags` fill the cards and the filters. */
+ *  database; `contacts` and `tags` fill the cards and the filters; `users`
+ *  and `agents` are who a deal can be given to (by account). */
 export class InMemoryDealsRepository implements IDealsRepository {
   readonly rows = new Map<string, DealProps>();
   readonly contacts = new Map<string, InMemoryContact>();
   readonly tags = new Map<string, DealTagRef>();
+  readonly users = new Map<string, { accountId: string; name: string }>();
+  readonly agents = new Map<
+    string,
+    { accountId: string; name: string; color: number }
+  >();
   stages?: InMemoryPipelineStagesRepository;
 
   addContact(contact: Partial<InMemoryContact> & { id: string }): void {
@@ -76,6 +98,24 @@ export class InMemoryDealsRepository implements IDealsRepository {
 
   async listByStage(accountId: string, stageId: string): Promise<Deal[]> {
     return this.inStage(accountId, stageId).map((row) => new Deal(row));
+  }
+
+  async listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<Deal[]> {
+    return [...this.rows.values()]
+      .filter(
+        (row) => row.accountId === accountId && row.contactId === contactId,
+      )
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          (a.id < b.id ? 1 : -1),
+      )
+      .slice(0, limit)
+      .map((row) => new Deal(row));
   }
 
   async listColumn(
@@ -105,7 +145,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
         ? [after.position, after.id]
         : [after.at.getTime(), after.id];
     const rows = this.matching(accountId, query.pipelineId, query.filter)
-      .filter((row) => row.stageId === query.stageId)
+      .filter((row) => !query.stageId || row.stageId === query.stageId)
       .sort((a, b) => compare(key(a), key(b)))
       .filter((row) => !from || compare(key(row), from) > 0);
     const page = rows.slice(0, limit);
@@ -166,6 +206,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
       contactId: data.contactId,
       position: this.topOf(accountId, target.id),
       tagIds: data.tagIds,
+      assignee: null,
       status: close?.status ?? "OPEN",
       stageEnteredAt: now,
       reopenStageId: close ? stage.id : null,
@@ -185,7 +226,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
     pipelineId: string,
     stageId: string,
     contactIds: string[],
-  ): Promise<number | null> {
+  ): Promise<ImportedDeal[] | null> {
     const stages =
       (await this.stages?.listByPipeline(accountId, pipelineId)) ?? [];
     if (stages.length === 0) return null;
@@ -202,7 +243,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
       picked.length,
     );
     const now = new Date();
-    picked.forEach((contactId, i) => {
+    return picked.map((contactId, i) => {
       const id = randomUUID();
       this.rows.set(id, {
         id,
@@ -212,6 +253,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
         contactId,
         position: keys[i] as string,
         tagIds: [],
+        assignee: null,
         status: "OPEN",
         stageEnteredAt: now,
         reopenStageId: null,
@@ -222,8 +264,8 @@ export class InMemoryDealsRepository implements IDealsRepository {
         createdAt: now,
         updatedAt: now,
       });
+      return { id, contactId };
     });
-    return picked.length;
   }
 
   async changeStatus(
@@ -327,6 +369,85 @@ export class InMemoryDealsRepository implements IDealsRepository {
     return this.rows.delete(id);
   }
 
+  async assign(
+    accountId: string,
+    id: string,
+    target: AssigneeTarget,
+  ): Promise<DealAssignment | null> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return null;
+    const from = row.assignee;
+    if (isAssignedTo(from, target)) {
+      return { deal: new Deal(row), from, changed: false };
+    }
+    let assignee: AssigneeDTO | null = null;
+    if (target?.type === "user") {
+      const user = this.users.get(target.userId);
+      if (user?.accountId !== accountId) throw assigneeUserNotFound();
+      assignee = { type: "user", id: target.userId, name: user.name };
+    } else if (target) {
+      assignee = this.agentRef(target.agentId);
+    }
+    const saved: DealProps = { ...row, assignee };
+    this.rows.set(id, saved);
+    return { deal: new Deal(saved), from, changed: true };
+  }
+
+  async claimForAgent(
+    accountId: string,
+    id: string,
+    agentId: string,
+  ): Promise<{ deal: Deal; claimed: boolean } | null> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return null;
+    if (row.assignee) return { deal: new Deal(row), claimed: false };
+    const saved: DealProps = { ...row, assignee: this.agentRef(agentId) };
+    this.rows.set(id, saved);
+    return { deal: new Deal(saved), claimed: true };
+  }
+
+  async reassignAgentDeals(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number> {
+    const user = userId === null ? null : this.users.get(userId);
+    if (userId !== null && user?.accountId !== accountId) return 0;
+    let moved = 0;
+    for (const row of this.rows.values()) {
+      if (row.accountId !== accountId) continue;
+      if (row.assignee?.type !== "agent" || row.assignee.id !== agentId) {
+        continue;
+      }
+      this.rows.set(row.id, {
+        ...row,
+        assignee:
+          user && userId ? { type: "user", id: userId, name: user.name } : null,
+      });
+      moved++;
+    }
+    return moved;
+  }
+
+  async countDealsByAgent(accountId: string): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    for (const { accountId: owner, assignee } of this.rows.values()) {
+      if (owner !== accountId || assignee?.type !== "agent") continue;
+      counts.set(assignee.id, (counts.get(assignee.id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  private agentRef(agentId: string): AssigneeDTO {
+    const agent = this.agents.get(agentId);
+    return {
+      type: "agent",
+      id: agentId,
+      name: agent?.name ?? "Agent",
+      color: agent?.color ?? 0,
+    };
+  }
+
   private inStage(accountId: string, stageId: string): DealProps[] {
     return [...this.rows.values()]
       .filter((row) => row.accountId === accountId && row.stageId === stageId)
@@ -361,6 +482,19 @@ export class InMemoryDealsRepository implements IDealsRepository {
       if (row.accountId !== accountId || row.pipelineId !== pipelineId)
         return false;
       if (statuses.size > 0 && !statuses.has(row.status)) return false;
+      if (filter.contactId && row.contactId !== filter.contactId) return false;
+      if (filter.enteredBefore && row.stageEnteredAt > filter.enteredBefore) {
+        return false;
+      }
+      const { assignee } = filter;
+      if (assignee === "user" && row.assignee?.type !== "user") return false;
+      if (assignee === "none" && row.assignee) return false;
+      if (
+        typeof assignee === "object" &&
+        (row.assignee?.type !== "agent" || row.assignee.id !== assignee.agentId)
+      ) {
+        return false;
+      }
       const contact = this.contacts.get(row.contactId);
       if (tagIds.size > 0) {
         const own = row.tagIds.some((tagId) => tagIds.has(tagId));
@@ -400,6 +534,54 @@ export class InMemoryDealsRepository implements IDealsRepository {
       },
       contactTags: contact?.tags ?? [],
       dealTags: row.tagIds.flatMap((tagId) => this.tags.get(tagId) ?? []),
+      assignee: row.assignee,
     };
+  }
+
+  async report(
+    accountId: string,
+    { from, to }: { from: Date; to: Date },
+  ): Promise<DealsReport> {
+    const within = (at: Date | null): boolean =>
+      at !== null && at >= from && at < to;
+    const report: DealsReport = { open: [], closed: [], created: [] };
+    /** The row of `key` in `rows`, added with `zero` when it is not there. */
+    const rowOf = <Row extends object>(
+      rows: Row[],
+      key: Partial<Row>,
+      zero: Omit<Row, keyof typeof key>,
+    ): Row => {
+      const found = rows.find((row) =>
+        Object.entries(key).every(
+          ([name, value]) => row[name as keyof Row] === value,
+        ),
+      );
+      if (found) return found;
+      const row = { ...key, ...zero } as Row;
+      rows.push(row);
+      return row;
+    };
+    for (const deal of this.rows.values()) {
+      if (deal.accountId !== accountId) continue;
+      const { pipelineId, stageId, status, lostReason } = deal;
+      const totals =
+        status === "OPEN"
+          ? rowOf(report.open, { pipelineId, stageId }, zeroTotals())
+          : within(deal.closedAt)
+            ? rowOf(
+                report.closed,
+                { pipelineId, status, lostReason },
+                zeroTotals(),
+              )
+            : null;
+      if (totals) {
+        totals.deals += 1;
+        totals.valueCents += deal.valueCents ?? 0;
+      }
+      if (within(deal.createdAt)) {
+        rowOf(report.created, { pipelineId }, { deals: 0 }).deals += 1;
+      }
+    }
+    return report;
   }
 }

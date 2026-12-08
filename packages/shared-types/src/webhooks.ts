@@ -42,3 +42,13 @@ export interface TestWebhookResponseDTO {
   /** Only when it was delivered. */
   latencyMs: number | null;
 }
+
+/**
+ * `assignee` of a webhook event that names a chat: who answers that chat when
+ * the event is relayed, so an orchestrator does not wake an agent in a chat
+ * that is with a person. `null`: nobody, or the chat is not known.
+ */
+export type WebhookAssigneeDTO =
+  | { type: "user"; id: string }
+  | { type: "agent"; id: string; key: string; name: string }
+  | null;

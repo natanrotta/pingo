@@ -1,8 +1,20 @@
 import { Request, Response } from "express";
 import { container } from "tsyringe";
+import type {
+  ApiSuccessResponse,
+  AssigneeResponseDTO,
+  DealHistoryDTO,
+} from "@pingo/shared-types";
 import {
+  type AssigneeTarget,
+  userOrigin,
+} from "@modules/ai-actions/domain/value-object/actor";
+import type { SetDealAssigneeDTO } from "@modules/pipeline/application/dto/deal.dto";
+import {
+  AssignDealUseCase,
   CreateDealUseCase,
   DeleteDealUseCase,
+  GetDealHistoryUseCase,
   GetDealUseCase,
   GetPipelineBoardUseCase,
   ImportDealsUseCase,
@@ -33,17 +45,23 @@ export class DealsController {
 
   async create(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(CreateDealUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
+    const data = await container.resolve(CreateDealUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      pipelineId: id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(201).json({ ok: true, data });
   }
 
   async import(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(ImportDealsUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, pipelineId: id });
+    const data = await container.resolve(ImportDealsUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      pipelineId: id,
+      origin: userOrigin(req.auth.userId, "import"),
+    });
     return res.status(200).json({ ok: true, data });
   }
 
@@ -65,17 +83,23 @@ export class DealsController {
 
   async updateStatus(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(UpdateDealStatusUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    const data = await container.resolve(UpdateDealStatusUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(200).json({ ok: true, data });
   }
 
   async move(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(MoveDealUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    const data = await container.resolve(MoveDealUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(200).json({ ok: true, data });
   }
 
@@ -89,7 +113,44 @@ export class DealsController {
 
   async delete(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    await container.resolve(DeleteDealUseCase).execute(req.auth.accountId, id);
+    await container.resolve(DeleteDealUseCase).execute({
+      accountId: req.auth.accountId,
+      id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(204).send();
+  }
+
+  async setAssignee(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const { userId, accountId } = req.auth;
+    const { assignee: wanted } = req.body as SetDealAssigneeDTO;
+    const target: AssigneeTarget =
+      wanted === null
+        ? null
+        : wanted.type === "user"
+          ? { type: "user", userId }
+          : { type: "agent", agentId: wanted.agentId };
+    const assignee = await container.resolve(AssignDealUseCase).execute({
+      accountId,
+      dealId: id,
+      assignee: target,
+      origin: userOrigin(userId),
+    });
+    return res.status(200).json({
+      ok: true,
+      data: { assignee },
+    } satisfies ApiSuccessResponse<AssigneeResponseDTO>);
+  }
+
+  async history(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(GetDealHistoryUseCase)
+      .execute({ accountId: req.auth.accountId, dealId: id });
+    return res.status(200).json({
+      ok: true,
+      data,
+    } satisfies ApiSuccessResponse<DealHistoryDTO>);
   }
 }

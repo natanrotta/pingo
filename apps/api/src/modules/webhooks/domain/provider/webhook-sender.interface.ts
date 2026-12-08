@@ -7,7 +7,8 @@ export interface WebhookRequest {
   /** A `whsec_` secret created by the receiver. With it, the request is also
    *  signed as Standard Webhooks. */
   receiverSecret: string | null;
-  event: WebhookEvent;
+  /** A device's event, or another signed body that has an id. */
+  event: WebhookEvent | ({ eventId: string } & Record<string, unknown>);
 }
 
 export type WebhookResult =

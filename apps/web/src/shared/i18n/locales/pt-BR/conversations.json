@@ -230,5 +230,15 @@
     "description": "Apagar é definitivo e vale só no Pingo; a pessoa não é avisada. As novas mensagens dela são descartadas, e só uma conversa que você iniciar a traz de novo, como uma conversa nova.",
     "confirm": "Apagar conversa",
     "done": "Conversa apagada"
+  },
+  "assignee": {
+    "changed": "Responsável: {{name}}",
+    "unassigned": "Chat sem responsável",
+    "taken": "Você assumiu este chat",
+    "attending": "{{name}} está atendendo este chat",
+    "attendingHint": "Se você enviar uma mensagem, assume a conversa e o agente para de responder aqui.",
+    "takeOver": "Assumir agora",
+    "attendedBy": "{{name}} está atendendo",
+    "sentBy": "Enviada por {{name}}"
   }
 }

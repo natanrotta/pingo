@@ -133,6 +133,24 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
     }
   }
 
+  async listStartedBetween(
+    accountId: string,
+    { from, to }: { from: Date; to: Date },
+    limit: number,
+  ): Promise<EmailCampaign[]> {
+    try {
+      const rows = await prisma.email_campaign.findMany({
+        where: { account_id: accountId, started_at: { gte: from, lt: to } },
+        orderBy: [{ started_at: "desc" }, { id: "desc" }],
+        take: limit,
+        include,
+      });
+      return await this.withCounts(accountId, rows);
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async findById(accountId: string, id: string): Promise<EmailCampaign | null> {
     try {
       const row = await prisma.email_campaign.findFirst({

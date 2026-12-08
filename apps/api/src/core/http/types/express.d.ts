@@ -1,5 +1,5 @@
 import { Logger } from "pino";
-import type { ApiTokenScope } from "@pingo/shared-types";
+import type { ApiTokenAgentAccess } from "@pingo/shared-types";
 
 declare global {
   namespace Express {
@@ -30,17 +30,14 @@ declare global {
       };
       /**
        * API token context, set by `apiTokenAuthMiddleware()` on `/api/v1` and
-       * `/api/mcp`: the account (every query scopes by it) and what the token
-       * may do (`ApiAccess` in the `account` module). Present only there.
+       * `/api/mcp`: the account (every query scopes by it) and which agents
+       * the token may connect as (`ApiAccess` in the `account` module). Present only there.
        */
       apiAuth?: {
         accountId: string;
         tokenId: string;
-        scopes: ApiTokenScope[];
-        deviceIds: string[];
-        allowedRecipients: string[];
-        recipientRule: "anyone" | "known";
-        allowMediaUrls: boolean;
+        agentAccess: ApiTokenAgentAccess;
+        agentIds: string[];
       };
     }
   }

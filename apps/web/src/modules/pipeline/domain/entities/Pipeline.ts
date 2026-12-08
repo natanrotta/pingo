@@ -3,7 +3,12 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  AssigneeDTO,
+  AssigneeFilter,
+  DealEventDTO,
+  DealHistoryDTO,
   LostReasonDTO,
+  SetAssigneeRequestDTO,
   CreateDealRequestDTO,
   CreatePipelineGroupRequestDTO,
   CreatePipelineRequestDTO,
@@ -69,3 +74,13 @@ export type LostReason = LostReasonDTO;
 export type MoveDealInput = MoveDealRequestDTO;
 export type ImportDealsInput = ImportDealsRequestDTO;
 export type ImportDealsResult = ImportDealsResultDTO;
+/** Who a deal is with: the account's user or an agent. */
+export type DealAssignee = AssigneeDTO;
+/** Who a deal is handed to: the user of the session, an agent, or nobody
+ *  (`null`). */
+export type DealAssigneeTarget = SetAssigneeRequestDTO["assignee"];
+/** The board's filter by assignee: the user's, nobody's, or one agent's. */
+export type DealAssigneeFilter = AssigneeFilter;
+/** One line of a deal's history. */
+export type DealEvent = DealEventDTO;
+export type DealHistory = DealHistoryDTO;

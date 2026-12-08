@@ -24,6 +24,7 @@ const deal = (overrides: Partial<DealCard> = {}): DealCard => ({
   contact: { id: "c1", name: "Ana", email: null, phone: null, avatarRef: "avatar-01" },
   contactTags: [],
   dealTags: [],
+  assignee: null,
   createdAt: "2026-12-01T12:00:00.000Z",
   ...overrides,
 });

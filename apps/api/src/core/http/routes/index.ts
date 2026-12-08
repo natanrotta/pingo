@@ -3,6 +3,7 @@ import { env } from "@core/config";
 import { authRoutes } from "@modules/auth/infrastructure/route/auth.routes";
 import { devRoutes } from "@modules/auth/infrastructure/route/dev.routes";
 import { accountRoutes } from "@modules/account/infrastructure/route/account.routes";
+import { aiActionsRoutes } from "@modules/ai-actions/infrastructure/route/ai-actions.routes";
 import { contactImportRoutes } from "@modules/contacts/infrastructure/route/contact-imports.routes";
 import { contactRoutes } from "@modules/contacts/infrastructure/route/contacts.routes";
 import { tagRoutes } from "@modules/contacts/infrastructure/route/tags.routes";
@@ -57,6 +58,7 @@ router.use(userRateLimit);
 
 // Account settings (API-token generation) — auth-guarded inside account.routes.
 router.use("/account", accountRoutes);
+router.use("/ai", aiActionsRoutes);
 router.use("/contacts/imports", contactImportRoutes);
 router.use("/contacts", contactRoutes);
 router.use("/tags", tagRoutes);

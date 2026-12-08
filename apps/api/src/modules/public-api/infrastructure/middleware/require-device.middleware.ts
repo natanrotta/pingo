@@ -26,8 +26,7 @@ export interface PublicDevice {
 /**
  * Loads the device of the path, of the token's account, of any type
  * (`DEVICE_NOT_FOUND` otherwise). With a feature, a channel without it is
- * refused (`CHANNEL_NOT_SUPPORTED`) before any use case runs. Runs after
- * `requireApiScope`, which already refused a device the token cannot use.
+ * refused (`CHANNEL_NOT_SUPPORTED`) before any use case runs.
  */
 export function requireDevice(feature?: ChannelFeature) {
   return async (

@@ -1,4 +1,4 @@
-import type { DealDTO, DealStatus } from "@pingo/shared-types";
+import type { AssigneeDTO, DealDTO, DealStatus } from "@pingo/shared-types";
 import { InternalError } from "@shared/error";
 import { dealStatusStageMismatch } from "../value-object/pipeline-errors";
 import type { PipelineStage } from "./pipeline-stage.entity";
@@ -21,6 +21,8 @@ export interface DealProps {
   /** Rich text as HTML; null when empty. */
   description: string | null;
   tagIds: string[];
+  /** Who owns it, with the name it has now; null is nobody. */
+  assignee: AssigneeDTO | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -102,6 +104,10 @@ export class Deal {
 
   get description(): string | null {
     return this.props.description;
+  }
+
+  get assignee(): AssigneeDTO | null {
+    return this.props.assignee;
   }
 
   get isOpen(): boolean {
@@ -236,6 +242,7 @@ export class Deal {
       lostReason: this.props.lostReason,
       closedAt: this.props.closedAt?.toISOString() ?? null,
       tagIds: this.props.tagIds,
+      assignee: this.props.assignee,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };

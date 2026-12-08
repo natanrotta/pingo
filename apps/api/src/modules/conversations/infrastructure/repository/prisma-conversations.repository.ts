@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import {
+  type AgentRefDTO,
   type DeviceType,
   type MediaStatus,
   type MessageDeletedScope,
@@ -25,7 +26,11 @@ import { reactionEmojiOf } from "@core/database/save-message-reaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import type { message as PrismaMessage } from "@generated/prisma/client";
-import { Chat } from "@modules/conversations/domain/entity/chat.entity";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import {
+  Chat,
+  type ChatAssignee,
+} from "@modules/conversations/domain/entity/chat.entity";
 import {
   ChatMessage,
   type MessageReaction,
@@ -35,12 +40,21 @@ import {
   type LastMessageProps,
 } from "@modules/conversations/domain/entity/chat-preview.entity";
 import type {
+  ChatClaim,
+  DailyActivity,
+  DailyActivityQuery,
+  ReportPeriod,
+  ResponseTimes,
+  ResponseTimeStats,
+  UnansweredChats,
+  UnansweredFilter,
   IConversationsRepository,
   InboxFilter,
   InboxPage,
   ListChatsFilter,
   ListMessagesFilter,
   SearchMessagesFilter,
+  SetAssigneeResult,
 } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { ReadReceiptTarget } from "@modules/conversations/domain/provider/channel.interface";
 import { readMessageError } from "@modules/conversations/domain/value-object/message-error";
@@ -58,6 +72,9 @@ const CHAT = {
   last_inbound_at: true,
   unread_count: true,
   close_window_at: true,
+  // Who answers it, by the chat's own keys: an agent that was deleted too.
+  assignee_user: { select: { id: true, name: true } },
+  assignee_agent: { select: { id: true, key: true, name: true, color: true } },
   ...CHAT_PERSON,
 } as const satisfies Prisma.chatSelect;
 /** Only the list with previews reads these. */
@@ -92,6 +109,12 @@ interface StoredLastMessage {
   deletedScope?: "EVERYONE" | "ME" | null;
 }
 
+const assigneeOf = ({
+  assignee_user: user,
+  assignee_agent: agent,
+}: Pick<ChatRow, "assignee_user" | "assignee_agent">): ChatAssignee | null =>
+  user ? { type: "user", ...user } : agent ? { type: "agent", ...agent } : null;
+
 const deletedScopeOf = (
   scope: "EVERYONE" | "ME" | null | undefined,
 ): MessageDeletedScope | null =>
@@ -100,6 +123,14 @@ const deletedScopeOf = (
 /** Each tab is a literal predicate, so the planner can use its partial index
  *  (`chat_unread_idx`, `chat_waiting_idx`, `chat_groups_idx`, each also
  *  without the deleted chats); a parameter would hide it. */
+/** The chats of the notifier of Ações da IA are no conversation of the
+ *  account: its device is found by no device read, so only the reads that
+ *  span every device of the account need to leave them out. */
+const notOfNotifier = (chat: string): Prisma.Sql =>
+  Prisma.sql`AND NOT EXISTS (
+    SELECT 1 FROM device nd
+    WHERE nd.id = ${Prisma.raw(chat)}.device_id AND nd.is_notifier)`;
+
 const TAB_FILTER: Record<InboxFilter["tab"], Prisma.Sql> = {
   all: Prisma.empty,
   unread: Prisma.sql`AND c.unread_count > 0`,
@@ -178,6 +209,44 @@ function chatSearch(accountId: string, search: string): Prisma.Sql {
           ${number ? Prisma.sql`OR i.external_id LIKE ${number}` : Prisma.empty})))`;
 }
 
+/** What a report counts as a message of the conversation: not a reaction or
+ *  a delete (carriers), not a system notice, not a comment or a mention of a
+ *  post, and not a send that failed. As `core/database/chat-activity.ts`,
+ *  except for the failed send, which reached nobody. */
+const countsInReports = (alias: string): Prisma.Sql => Prisma.sql`
+  ${notACarrier(alias)}
+  AND ${Prisma.raw(alias)}.content_type <> 'system'
+  AND COALESCE(${Prisma.raw(alias)}.wa_message_id, '') NOT LIKE 'comment:%'
+  AND COALESCE(${Prisma.raw(alias)}.wa_message_id, '') NOT LIKE 'mention:%'
+  AND (${Prisma.raw(alias)}.type = 'INBOUND'
+    OR ${Prisma.raw(alias)}.status IS DISTINCT FROM 'FAILED')`;
+
+/** The devices a report reads, by the account: `message` is read through its
+ *  index `(device_id, occurred_at, id)`. */
+const reportDevices = (
+  accountId: string,
+  deviceId: string | undefined,
+): Prisma.Sql =>
+  deviceId
+    ? Prisma.sql`(SELECT id FROM device WHERE account_id = ${accountId} AND id = ${deviceId})`
+    : Prisma.sql`(SELECT id FROM device WHERE account_id = ${accountId})`;
+
+interface ResponseTimeRow {
+  device_id: string | null;
+  is_total: boolean;
+  answered: number;
+  waiting: number;
+  average: number | null;
+  median: number | null;
+}
+
+const statsOf = (row: ResponseTimeRow | undefined): ResponseTimeStats => ({
+  answered: row?.answered ?? 0,
+  waiting: row?.waiting ?? 0,
+  averageSeconds: row?.average ?? null,
+  medianSeconds: row?.median ?? null,
+});
+
 @injectable()
 export class PrismaConversationsRepository implements IConversationsRepository {
   private toChat(row: ChatRow): Chat {
@@ -197,6 +266,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
       lastInboundAt: row.last_inbound_at,
       unreadCount: row.unread_count,
       windowClosesAt: row.close_window_at,
+      assignee: assigneeOf(row),
     });
   }
 
@@ -220,6 +290,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
   private toMessage(
     row: MessageRow,
     reactions: Map<string, MessageReaction[]>,
+    agents: Map<string, AgentRefDTO>,
   ): ChatMessage {
     return new ChatMessage({
       id: row.id,
@@ -255,7 +326,25 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           ? "unavailable"
           : row.media_status.toLowerCase()) as MediaStatus,
       },
+      sentByAgent:
+        (row.sent_by_agent_id !== null && agents.get(row.sent_by_agent_id)) ||
+        null,
     });
+  }
+
+  /** The agents that sent these messages, in one read. A deleted one too: its
+   *  message keeps its name and colour. */
+  private async sendingAgents(
+    accountId: string,
+    rows: MessageRow[],
+  ): Promise<Map<string, AgentRefDTO>> {
+    const ids = [...new Set(rows.flatMap((row) => row.sent_by_agent_id ?? []))];
+    if (ids.length === 0) return new Map();
+    const agents = await prisma.agent.findMany({
+      where: { account_id: accountId, id: { in: ids } },
+      select: { id: true, name: true, color: true },
+    });
+    return new Map(agents.map((agent) => [agent.id, agent]));
   }
 
   /**
@@ -267,7 +356,10 @@ export class PrismaConversationsRepository implements IConversationsRepository {
    * once the channel took it. As `shownReaction`
    * (`core/database/save-message-reaction`) and the connector decide.
    */
-  private async toMessages(rows: MessageRow[]): Promise<ChatMessage[]> {
+  private async toMessages(
+    accountId: string,
+    rows: MessageRow[],
+  ): Promise<ChatMessage[]> {
     const targets = rows.flatMap((row) =>
       row.wa_message_id === null ? [] : [row.wa_message_id],
     );
@@ -336,7 +428,8 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         [...ofMessage.values()].filter(({ emoji }) => emoji !== ""),
       );
     }
-    return rows.map((row) => this.toMessage(row, reactions));
+    const agents = await this.sendingAgents(accountId, rows);
+    return rows.map((row) => this.toMessage(row, reactions, agents));
   }
 
   async findChat(
@@ -432,6 +525,32 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     }
   }
 
+  async listChatsByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<Chat[]> {
+    try {
+      const rows = await prisma.chat.findMany({
+        select: CHAT,
+        where: {
+          account_id: accountId,
+          contact_id: contactId,
+          deleted_at: null,
+          device: { is_notifier: false },
+        },
+        orderBy: [
+          { last_message_at: { sort: "desc", nulls: "last" } },
+          { id: "desc" },
+        ],
+        take: limit,
+      });
+      return rows.map((row) => this.toChat(row));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listChats(
     accountId: string,
     deviceId: string,
@@ -467,6 +586,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
       from,
       to,
       chatIds,
+      assignee,
       after,
       limit,
     }: InboxFilter,
@@ -487,10 +607,20 @@ export class PrismaConversationsRepository implements IConversationsRepository {
               : Prisma.sql`AND c.last_message_at IS NOT NULL`
           }
           AND c.deleted_at IS NULL
+          ${notOfNotifier("c")}
           ${deviceIds ? Prisma.sql`AND c.device_id = ANY(${deviceIds}::text[])` : Prisma.empty}
           ${types ? Prisma.sql`AND c.type::text = ANY(${types}::text[])` : Prisma.empty}
           ${chatIds ? Prisma.sql`AND c.id = ANY(${chatIds}::text[])` : Prisma.empty}
           ${TAB_FILTER[tab]}
+          ${
+            assignee === undefined
+              ? Prisma.empty
+              : assignee === "user"
+                ? Prisma.sql`AND c.assignee_user_id IS NOT NULL`
+                : assignee === "none"
+                  ? Prisma.sql`AND c.assignee_user_id IS NULL AND c.assignee_agent_id IS NULL`
+                  : Prisma.sql`AND c.assignee_agent_id = ${assignee.agentId}`
+          }
           ${from ? Prisma.sql`AND c.last_message_at >= ${from}` : Prisma.empty}
           ${to ? Prisma.sql`AND c.last_message_at <= ${to}` : Prisma.empty}
           ${matches}
@@ -527,7 +657,12 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     try {
       const rows = await prisma.chat.findMany({
         select: PREVIEW,
-        where: { account_id: accountId, id: { in: chatIds }, deleted_at: null },
+        where: {
+          account_id: accountId,
+          id: { in: chatIds },
+          deleted_at: null,
+          device: { is_notifier: false },
+        },
       });
       return inOrderOf(chatIds, rows).map((row) => {
         const person = personOf(row);
@@ -552,7 +687,8 @@ export class PrismaConversationsRepository implements IConversationsRepository {
       const [row] = await prisma.$queryRaw<[{ count: number }]>`
         SELECT count(*)::int AS count FROM chat
         WHERE account_id = ${accountId} AND unread_count > 0
-          AND deleted_at IS NULL`;
+          AND deleted_at IS NULL
+          ${notOfNotifier("chat")}`;
       return row.count;
     } catch (error) {
       throw mapPrismaError(error);
@@ -645,7 +781,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           ...(liveOnly ? { chat: { deleted_at: null } } : {}),
         },
       });
-      return await this.toMessages(rows);
+      return await this.toMessages(accountId, rows);
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -692,7 +828,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         take: limit,
       });
       if (after) rows.reverse();
-      return await this.toMessages(rows);
+      return await this.toMessages(accountId, rows);
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -780,6 +916,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           AND NOT EXISTS (
             SELECT 1 FROM chat c
             WHERE c.id = m.chat_id AND c.deleted_at IS NOT NULL)
+          ${notOfNotifier("m")}
           ${deviceIds ? Prisma.sql`AND m.device_id = ANY(${deviceIds}::text[])` : Prisma.empty}
           ${chatId ? Prisma.sql`AND m.chat_id = ${chatId}` : Prisma.empty}
           ${
@@ -797,7 +934,255 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         include: WITH_JID,
         where: { account_id: accountId, id: { in: ids }, ...NOT_A_CARRIER },
       });
-      return await this.toMessages(inOrderOf(ids, rows));
+      return await this.toMessages(accountId, inOrderOf(ids, rows));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async setAssignee(
+    accountId: string,
+    chatId: string,
+    assignee: AssigneeTarget,
+  ): Promise<SetAssigneeResult> {
+    const userId = assignee?.type === "user" ? assignee.userId : null;
+    const agentId = assignee?.type === "agent" ? assignee.agentId : null;
+    try {
+      if (userId !== null) {
+        const users = await prisma.user.count({
+          where: { id: userId, account_id: accountId, deleted_at: null },
+        });
+        if (users === 0) return "assignee_not_found";
+      }
+      const changed = await prisma.$transaction(async (tx) => {
+        const [chat] = await tx.$queryRaw<{ device_id: string }[]>`
+          UPDATE chat SET
+            assignee_user_id = ${userId}, assignee_agent_id = ${agentId},
+            updated_at = now()
+          WHERE id = ${chatId} AND account_id = ${accountId}
+            AND deleted_at IS NULL
+            AND (assignee_user_id IS DISTINCT FROM ${userId}
+              OR assignee_agent_id IS DISTINCT FROM ${agentId})
+          RETURNING device_id`;
+        if (!chat) return false;
+        // `chat_live` does not watch these columns: the open inbox is told here.
+        await tx.$executeRaw`
+          SELECT live_event(${accountId}, 'chat.updated', ${chat.device_id}, ${chatId}, NULL)`;
+        return true;
+      });
+      if (changed) return "set";
+      // Nothing written: it was already so, or there is no such chat.
+      const chats = await prisma.chat.count({
+        where: { id: chatId, account_id: accountId, deleted_at: null },
+      });
+      return chats > 0 ? "set" : "chat_not_found";
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async claimChatForAgent(
+    accountId: string,
+    chatId: string,
+    agentId: string,
+  ): Promise<ChatClaim> {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const [chat] = await tx.$queryRaw<
+          {
+            device_id: string;
+            assignee_user_id: string | null;
+            assignee_agent_id: string | null;
+          }[]
+        >`
+          SELECT device_id, assignee_user_id, assignee_agent_id FROM chat
+          WHERE id = ${chatId} AND account_id = ${accountId}
+            AND deleted_at IS NULL
+          FOR UPDATE`;
+        if (!chat) return "chat_not_found";
+        if (chat.assignee_agent_id === agentId) return "own";
+        if (chat.assignee_user_id !== null || chat.assignee_agent_id !== null) {
+          return "taken";
+        }
+        await tx.$executeRaw`
+          UPDATE chat SET assignee_agent_id = ${agentId}, updated_at = now()
+          WHERE id = ${chatId}`;
+        await tx.$executeRaw`
+          SELECT live_event(${accountId}, 'chat.updated', ${chat.device_id}, ${chatId}, NULL)`;
+        return "claimed";
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async reassignAgentChats(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number> {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const moved = await tx.$queryRaw<
+          { id: string; device_id: string; deleted: boolean }[]
+        >`
+          UPDATE chat SET
+            assignee_agent_id = NULL, assignee_user_id = ${userId},
+            updated_at = now()
+          WHERE account_id = ${accountId} AND assignee_agent_id = ${agentId}
+            AND (${userId}::text IS NULL OR EXISTS (
+              SELECT 1 FROM "user" u
+              WHERE u.id = ${userId} AND u.account_id = ${accountId}
+                AND u.deleted_at IS NULL))
+          RETURNING id, device_id, deleted_at IS NOT NULL AS deleted`;
+        const live = moved.filter((chat) => !chat.deleted);
+        if (live.length > 0) {
+          await tx.$executeRaw`
+            SELECT live_event(${accountId}, 'chat.updated', t.device_id, t.id, NULL)
+            FROM unnest(
+              ${live.map((chat) => chat.device_id)}::text[],
+              ${live.map((chat) => chat.id)}::text[]) AS t(device_id, id)`;
+        }
+        return moved.length;
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async countChatsByAgent(accountId: string): Promise<Map<string, number>> {
+    try {
+      const rows = await prisma.$queryRaw<
+        { agent_id: string; chats: number }[]
+      >`
+        SELECT assignee_agent_id AS agent_id, count(*)::int AS chats FROM chat
+        WHERE account_id = ${accountId} AND assignee_agent_id IS NOT NULL
+          AND deleted_at IS NULL
+        GROUP BY assignee_agent_id`;
+      return new Map(rows.map((row) => [row.agent_id, row.chats]));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async responseTimes(
+    accountId: string,
+    { from, to, deviceId }: ReportPeriod & { deviceId?: string | undefined },
+  ): Promise<ResponseTimes> {
+    try {
+      // A turn is a run of messages of one side; the start of the next turn
+      // of a chat is the answer to this one.
+      const rows = await bounded(
+        (tx) => tx.$queryRaw<ResponseTimeRow[]>`
+        WITH counted AS (
+          SELECT m.id, m.chat_id, m.device_id, m.type, m.occurred_at,
+                 lag(m.type) OVER turn AS previous
+          FROM message m
+          JOIN chat c ON c.id = m.chat_id
+          WHERE m.account_id = ${accountId}
+            AND m.device_id IN ${reportDevices(accountId, deviceId)}
+            AND m.occurred_at >= ${from}::timestamp
+            AND c.account_id = ${accountId}
+            AND c.deleted_at IS NULL
+            AND NOT c.is_group
+            AND ${countsInReports("m")}
+          WINDOW turn AS (PARTITION BY m.chat_id ORDER BY m.occurred_at, m.id)
+        ),
+        turns AS (
+          SELECT device_id, type, occurred_at,
+                 lead(occurred_at) OVER (
+                   PARTITION BY chat_id ORDER BY occurred_at, id) AS answered_at
+          FROM counted
+          WHERE previous IS DISTINCT FROM type
+        ),
+        waits AS (
+          SELECT device_id,
+                 EXTRACT(EPOCH FROM answered_at - occurred_at)::float8 AS seconds
+          FROM turns
+          WHERE type = 'INBOUND' AND occurred_at < ${to}::timestamp
+        )
+        SELECT device_id,
+               (GROUPING(device_id) = 1) AS is_total,
+               count(seconds)::int AS answered,
+               (count(*) - count(seconds))::int AS waiting,
+               avg(seconds)::float8 AS average,
+               (percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds))::float8 AS median
+        FROM waits
+        GROUP BY GROUPING SETS ((device_id), ())
+        ORDER BY device_id`,
+      );
+      return {
+        total: statsOf(rows.find((row) => row.is_total)),
+        byDevice: rows.flatMap((row) =>
+          row.is_total || row.device_id === null
+            ? []
+            : [{ deviceId: row.device_id, ...statsOf(row) }],
+        ),
+      };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async listUnanswered(
+    accountId: string,
+    { deviceId, since, includeGroups, limit }: UnansweredFilter,
+  ): Promise<UnansweredChats> {
+    try {
+      // The literal predicate of the "waiting" tab, for `chat_waiting_idx`.
+      const rows = await bounded(
+        (tx) => tx.$queryRaw<{ id: string; total: number }[]>`
+        SELECT c.id, count(*) OVER ()::int AS total FROM chat c
+        WHERE c.account_id = ${accountId}
+          AND c.deleted_at IS NULL
+          AND c.waiting_since IS NOT NULL
+          ${deviceId ? Prisma.sql`AND c.device_id = ${deviceId}` : Prisma.empty}
+          ${includeGroups ? Prisma.empty : Prisma.sql`AND NOT c.is_group`}
+          ${since?.from ? Prisma.sql`AND c.waiting_since >= ${since.from}::timestamp` : Prisma.empty}
+          ${since?.to ? Prisma.sql`AND c.waiting_since < ${since.to}::timestamp` : Prisma.empty}
+        ORDER BY c.waiting_since, c.id
+        LIMIT ${limit}`,
+      );
+      return {
+        total: rows[0]?.total ?? 0,
+        chats: await this.findChatPreviews(
+          accountId,
+          rows.map(({ id }) => id),
+        ),
+      };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async dailyActivity(
+    accountId: string,
+    { from, to, timeZone, deviceId }: DailyActivityQuery,
+  ): Promise<DailyActivity[]> {
+    try {
+      // `occurred_at` is UTC without a zone. Grouped by position: the day's
+      // expression carries a parameter, which Postgres would not match twice.
+      return await bounded(
+        (tx) => tx.$queryRaw<DailyActivity[]>`
+        SELECT m.device_id AS "deviceId",
+               to_char(
+                 m.occurred_at AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone},
+                 'YYYY-MM-DD') AS day,
+               count(DISTINCT m.chat_id)::int AS chats,
+               (count(*) FILTER (WHERE m.type = 'INBOUND'))::int AS inbound,
+               (count(*) FILTER (WHERE m.type = 'OUTBOUND'))::int AS outbound
+        FROM message m
+        JOIN chat c ON c.id = m.chat_id
+        WHERE m.account_id = ${accountId}
+          AND m.device_id IN ${reportDevices(accountId, deviceId)}
+          AND m.occurred_at >= ${from}::timestamp
+          AND m.occurred_at < ${to}::timestamp
+          AND c.account_id = ${accountId}
+          AND c.deleted_at IS NULL
+          AND ${countsInReports("m")}
+        GROUP BY 1, 2
+        ORDER BY 2, 1`,
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

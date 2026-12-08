@@ -183,6 +183,14 @@ export class CachedUserRepository implements IUserRepository {
     return user;
   }
 
+  findAccountLanguage(accountId: string): Promise<string | null> {
+    return this.inner.findAccountLanguage(accountId);
+  }
+
+  findAccountUserId(accountId: string): Promise<string | null> {
+    return this.inner.findAccountUserId(accountId);
+  }
+
   async linkGoogleId(
     id: string,
     googleId: string,

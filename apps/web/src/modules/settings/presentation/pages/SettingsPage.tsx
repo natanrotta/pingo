@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { Box } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FiKey, FiSettings, FiUser } from "@/shared/components/icons";
+import { FiKey, FiSettings, FiSparkles, FiUser } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { PageTabs, type PageTabItem } from "@/shared/components/ui/PageTabs";
 import {
@@ -12,17 +12,18 @@ import {
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { useAuth } from "@/modules/auth";
+import { ApprovalsPanel } from "@/modules/settings/presentation/components/ApprovalsPanel";
 import { PreferencesPanel } from "@/modules/settings/presentation/components/PreferencesPanel";
 import { ProfilePanel } from "@/modules/settings/presentation/components/ProfilePanel";
 import { SecurityPanel } from "@/modules/settings/presentation/components/SecurityPanel";
 
-const TABS = ["profile", "preferences", "security"] as const;
+const TABS = ["profile", "preferences", "approvals", "security"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 const isTab = (value: string | null): value is SettingsTab =>
   TABS.includes(value as SettingsTab);
 
-/** Configurações: Perfil, Preferências and Segurança. The tab is in the URL
+/** Configurações: Perfil, Preferências, Aprovações and Segurança. The tab is in the URL
  *  (`?tab=`), so a link can open one of them. */
 export function SettingsPage() {
   const { t } = useTranslation("settings");
@@ -38,6 +39,11 @@ export function SettingsPage() {
         value: "preferences",
         label: t("page.tabs.preferences"),
         icon: <FiSettings />,
+      },
+      {
+        value: "approvals",
+        label: t("page.tabs.approvals"),
+        icon: <FiSparkles />,
       },
       { value: "security", label: t("page.tabs.security"), icon: <FiKey /> },
     ],
@@ -82,6 +88,8 @@ export function SettingsPage() {
               <ProfilePanel user={user} />
             ) : tab === "preferences" ? (
               <PreferencesPanel />
+            ) : tab === "approvals" ? (
+              <ApprovalsPanel />
             ) : (
               <SecurityPanel user={user} />
             )}

@@ -55,6 +55,34 @@ const input = (
 });
 
 describe("ReplyInstagramInteractionUseCase", () => {
+  it("an answer of an agent is stamped with it, and of nobody else", async () => {
+    const { sut, interactions, interaction } = setup();
+    await sut.execute(
+      input(interaction.id, {
+        source: "mcp",
+        userId: undefined,
+        sentByAgentId: "agent-1",
+      }),
+    );
+    expect(interactions.startReply).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        source: "mcp",
+        sentByUserId: null,
+        sentByAgentId: "agent-1",
+      }),
+    );
+  });
+
+  it("an answer of a person has no agent", async () => {
+    const { sut, interactions, interaction } = setup();
+    await sut.execute(input(interaction.id));
+    expect(interactions.startReply).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sentByUserId: "user-1", sentByAgentId: null }),
+    );
+  });
+
   it("answers a comment under it, and keeps Meta's id", async () => {
     const { sut, graph, interactions, interaction } = setup();
     await sut.execute(input(interaction.id));

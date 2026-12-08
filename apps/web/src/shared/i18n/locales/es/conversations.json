@@ -230,5 +230,15 @@
     "description": "Eliminar es definitivo y solo en Pingo; la persona no recibe aviso. Sus mensajes nuevos se descartan, y solo una conversación que inicies la trae de vuelta, como una conversación nueva.",
     "confirm": "Eliminar conversación",
     "done": "Conversación eliminada"
+  },
+  "assignee": {
+    "changed": "Responsable: {{name}}",
+    "unassigned": "Chat sin responsable",
+    "taken": "Asumiste este chat",
+    "attending": "{{name}} está atendiendo este chat",
+    "attendingHint": "Si envías un mensaje, asumes la conversación y el agente deja de responder aquí.",
+    "takeOver": "Asumir ahora",
+    "attendedBy": "{{name}} está atendiendo",
+    "sentBy": "Enviado por {{name}}"
   }
 }

@@ -1,5 +1,9 @@
 import { inject, injectable } from "tsyringe";
-import type { DeviceStatus, DeviceWebhookHook } from "@pingo/shared-types";
+import type {
+  DeviceStatus,
+  DeviceWebhookHook,
+  WebhookAssigneeDTO,
+} from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { Chat } from "@modules/conversations/domain/entity/chat.entity";
@@ -167,6 +171,12 @@ export class RelayEventsUseCase {
       } else if (event.type === "message.reaction") {
         const hook = event.payload.fromMe ? "onSend" : "onReceive";
         if (device.webhooks[hook]) chatIds.add(event.payload.chatId);
+      } else if (event.type === "message.updated") {
+        if (device.webhooks.onReceive) chatIds.add(event.payload.chatId);
+      } else if (event.type === "interaction.received") {
+        const { kind, chatId } = event.payload;
+        const hook = kind === "MENTION" ? "onMention" : "onComment";
+        if (chatId && device.webhooks[hook]) chatIds.add(chatId);
       }
     }
     const [chats, messages] = await Promise.all([
@@ -209,7 +219,11 @@ export class RelayEventsUseCase {
 
       case "message.updated": {
         const { messageId, chatId, change } = event.payload;
-        return { type: "message.updated", data: { messageId, chatId, change } };
+        const assignee = assigneeOf(chats.get(chatId));
+        return {
+          type: "message.updated",
+          data: { messageId, chatId, change, assignee },
+        };
       }
 
       case "interaction.received": {
@@ -217,14 +231,24 @@ export class RelayEventsUseCase {
         // Events saved before the comments entered the chats have no chat.
         const chatId = event.payload.chatId ?? null;
         const messageId = event.payload.messageId ?? null;
+        const assignee = assigneeOf(
+          chatId === null ? undefined : chats.get(chatId),
+        );
         return kind === "MENTION"
           ? {
               type: "mention.received",
-              data: { interactionId, mediaId, chatId, messageId },
+              data: { interactionId, mediaId, chatId, messageId, assignee },
             }
           : {
               type: "comment.received",
-              data: { interactionId, kind, mediaId, chatId, messageId },
+              data: {
+                interactionId,
+                kind,
+                mediaId,
+                chatId,
+                messageId,
+                assignee,
+              },
             };
       }
 
@@ -261,6 +285,7 @@ export class RelayEventsUseCase {
             phone: chats.get(chatId)?.phone ?? null,
             messageType,
             origin,
+            assignee: assigneeOf(chats.get(chatId)),
           },
         };
       }
@@ -273,6 +298,7 @@ export class RelayEventsUseCase {
             ...reaction,
             phone: chats.get(reaction.chatId)?.phone ?? null,
             outboxId,
+            assignee: assigneeOf(chats.get(reaction.chatId)),
           },
         };
       }
@@ -292,6 +318,7 @@ export class RelayEventsUseCase {
             senderName,
             messageType,
             preview: preview(content?.text),
+            assignee: assigneeOf(chats.get(chatId)),
           },
         };
       }
@@ -301,6 +328,17 @@ export class RelayEventsUseCase {
     return null;
   }
 }
+
+/** Who answers the chat now, as the receiver needs it: ids, and the agent's
+ *  key and name. Never the user's name. */
+const assigneeOf = (chat: Chat | undefined): WebhookAssigneeDTO => {
+  const assignee = chat?.assignee;
+  if (!assignee) return null;
+  const { id } = assignee;
+  return assignee.type === "user"
+    ? { type: "user", id }
+    : { type: "agent", id, key: assignee.key, name: assignee.name };
+};
 
 /** A reaction goes where the messages of its side go. */
 const hookOf = (content: Content): DeviceWebhookHook =>

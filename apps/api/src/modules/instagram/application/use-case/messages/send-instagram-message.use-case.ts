@@ -58,6 +58,8 @@ export interface SendInstagramMessageInput extends SendInstagramMessageDTO {
   source: MessageSource;
   /** Who sends it from the dashboard. */
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   /** Limits of the API token: chat ids. Empty or absent means anyone. */
   allowedRecipients?: string[] | undefined;
   /** Whether the API token may send a file from a URL. The dashboard always
@@ -88,6 +90,8 @@ export interface ResendInstagramMessageInput {
   idempotencyKey: string;
   source: MessageSource;
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   allowedRecipients?: string[] | undefined;
 }
 
@@ -188,6 +192,7 @@ export class SendInstagramMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       now,
     });
   }
@@ -268,6 +273,7 @@ export class SendInstagramMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       now,
     });
   }

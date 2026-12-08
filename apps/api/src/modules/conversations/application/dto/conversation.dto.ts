@@ -148,6 +148,21 @@ export const StartChatDTOSchema = z
   })
   .strict();
 
+/** `PUT /chats/:id/assignee`: `user` is the session's user; `null` leaves the
+ *  chat with nobody. */
+export const SetChatAssigneeDTOSchema = z
+  .object({
+    assignee: z
+      .discriminatedUnion("type", [
+        z.object({ type: z.literal("user") }).strict(),
+        z
+          .object({ type: z.literal("agent"), agentId: z.string().uuid() })
+          .strict(),
+      ])
+      .nullable(),
+  })
+  .strict();
+
 export type ListChatsDTO = z.infer<typeof ListChatsDTOSchema>;
 export type ListChatPreviewsDTO = z.infer<typeof ListChatPreviewsDTOSchema>;
 export type ListMessagesDTO =
@@ -162,3 +177,4 @@ export type SearchOfficialMessagesDTO = Omit<SearchMessagesDTO, "chatJid"> & {
   chatId?: string | undefined;
 };
 export type StartChatDTO = z.infer<typeof StartChatDTOSchema>;
+export type SetChatAssigneeDTO = z.infer<typeof SetChatAssigneeDTOSchema>;

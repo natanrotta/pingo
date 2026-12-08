@@ -20,5 +20,7 @@ const controller = new McpController(
 mcpRoutes.use(apiTokenAuthMiddleware());
 mcpRoutes.use(apiTokenRateLimit);
 mcpRoutes.all("/", asyncHandler(controller.handle.bind(controller)));
+// The agent's own URL: what the user copies from Ações da IA › Agentes.
+mcpRoutes.all("/a/:agentKey", asyncHandler(controller.handle.bind(controller)));
 
 export { mcpRoutes };

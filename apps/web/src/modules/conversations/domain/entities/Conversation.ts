@@ -4,6 +4,7 @@
  * render it as text only.
  */
 import type {
+  AssigneeDTO,
   ChatPreviewDTO,
   ChatMessageDTO,
   ChatMessagesPageDTO,
@@ -14,6 +15,7 @@ import type {
   MarkChatReadResponseDTO,
   MessageDeletedScope,
   SentMessageResponseDTO,
+  SetAssigneeRequestDTO,
 } from "@pingo/shared-types";
 
 export type { InboxTab } from "@pingo/shared-types";
@@ -23,6 +25,11 @@ export type Chat = ChatPreviewDTO;
 /** Enough to know which route acts on it. */
 export type ChatRef = Pick<Chat, "id" | "deviceId" | "type" | "jid">;
 export type ChatMessage = ChatMessageDTO;
+/** Who answers a chat: the account's user or an agent. */
+export type ChatAssignee = AssigneeDTO;
+/** Who a chat is handed to: the user of the session, an agent, or nobody
+ *  (`null`). */
+export type ChatAssigneeTarget = SetAssigneeRequestDTO["assignee"];
 export type ChatMessagesPage = ChatMessagesPageDTO;
 export type MarkChatReadResult = MarkChatReadResponseDTO;
 /** How many chats of the account have a message not read. */

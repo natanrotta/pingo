@@ -10,6 +10,7 @@ import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import type { Device } from "@/modules/devices";
 import type { InstagramInteraction, ReplyKind } from "@/modules/instagram";
 import type { PreviewContent } from "@/modules/messaging";
+import { ChatAgentBanner } from "@/modules/conversations/presentation/components/ChatAgentBanner";
 import { ChatDetailsDrawer } from "@/modules/conversations/presentation/components/ChatDetailsDrawer";
 import { ChatGone } from "@/modules/conversations/presentation/components/ChatGone";
 import {
@@ -461,6 +462,7 @@ export function ChatConversation({
       <Box display="flex" flexDirection="column" flex="1" minH={0}>
         {renderMessages()}
       </Box>
+      <ChatAgentBanner chat={chat} />
       <ConversationComposer
         chat={chat}
         device={device}

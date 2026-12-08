@@ -25,11 +25,13 @@ const repositories = vi.hoisted(() => ({
     react: vi.fn(),
     deleteMessage: vi.fn(),
     deleteChat: vi.fn(),
+    setAssignee: vi.fn(),
   },
   messaging: { send: vi.fn(), getSent: vi.fn(), uploadMedia: vi.fn() },
   official: { send: vi.fn() },
   contacts: { get: vi.fn() },
   tags: { list: vi.fn() },
+  agents: { list: vi.fn() },
   instagram: {
     getInteractions: vi.fn(),
     reply: vi.fn(),
@@ -76,6 +78,7 @@ const field = () => screen.getByRole("textbox", { name: "Mensagem" });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repositories.agents.list.mockResolvedValue([]);
   conversations.markRead.mockResolvedValue({ read: 1 });
   conversations.findInboxChats.mockResolvedValue([]);
   conversations.listMessages.mockResolvedValue(
@@ -845,6 +848,83 @@ describe("ChatConversation", () => {
 
       expect(conversations.deleteChat).not.toHaveBeenCalled();
       expect(onBack).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a chat an agent answers", () => {
+    const AGENT = {
+      type: "agent",
+      id: "a1",
+      name: "SDR Bot",
+      color: 2,
+    } as const;
+
+    it('says who answers it above the composer, names it in the header and on its messages, and is taken over with "Assumir agora"', async () => {
+      conversations.listMessages.mockResolvedValue(
+        page([
+          makeMessage({
+            id: "m2",
+            fromMe: true,
+            status: "READ",
+            content: { text: "Posso ajudar?" },
+            sentByAgent: { id: "a1", name: "SDR Bot", color: 2 },
+          }),
+          makeMessage({ id: "m1", content: { text: "Olá" } }),
+        ]),
+      );
+      conversations.setAssignee.mockResolvedValue({
+        type: "user",
+        id: "u1",
+        name: "Natan",
+      });
+      renderConversation(
+        <ChatConversation
+          device={makeWhatsAppDevice({ id: "d1" })}
+          chat={makeChat({ id: "c1", deviceId: "d1", assignee: AGENT })}
+          {...props}
+        />,
+      );
+      await screen.findByText("Posso ajudar?");
+      expect(
+        await screen.findByRole("img", {
+          name: "Enviada por SDR Bot",
+          hidden: true,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Responsável: SDR Bot" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("SDR Bot está atendendo este chat"),
+      ).toBeInTheDocument();
+      // The composer stays: writing takes the chat over on the server.
+      expect(field()).toBeEnabled();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Assumir agora" }),
+      );
+      await waitFor(() =>
+        expect(conversations.setAssignee).toHaveBeenCalledWith("c1", {
+          type: "user",
+        }),
+      );
+    });
+
+    it("shows no banner while a person or nobody answers it", async () => {
+      renderConversation(
+        <ChatConversation
+          device={makeWhatsAppDevice({ id: "d1" })}
+          chat={makeChat({ id: "c1", deviceId: "d1" })}
+          {...props}
+        />,
+      );
+      await screen.findByText("Olá");
+      expect(
+        screen.getByRole("button", { name: "Responsável: Sem responsável" }),
+      ).toBeInTheDocument();
+      expect(
+        document.querySelector('[data-cy="chat-agent-banner"]'),
+      ).toBeNull();
     });
   });
 });

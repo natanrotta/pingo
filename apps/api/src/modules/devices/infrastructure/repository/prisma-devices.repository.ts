@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import { DEVICE_WEBHOOK_HOOKS, type DeviceType } from "@pingo/shared-types";
 import {
@@ -33,6 +34,11 @@ const WITH_DETAILS = {
 } as const satisfies Prisma.deviceInclude;
 
 type DeviceRow = Prisma.deviceGetPayload<{ include: typeof WITH_DETAILS }>;
+
+/** The notifier of Ações da IA is a row of `device` that no device read or
+ *  write may see: every tenant-scoped query of this file carries this. */
+const NOT_NOTIFIER = { is_notifier: false } as const;
+const NOTIFIER_NAME = "pingo-notifier";
 
 const notFound = (): NotFoundError =>
   new NotFoundError("Device not found", undefined, ErrorCodes.DEVICE_NOT_FOUND);
@@ -194,13 +200,13 @@ export class PrismaDevicesRepository implements IDevicesRepository {
   async findAny(accountId: string, id: string): Promise<AnyDevice | null> {
     // Scoped by account (R1): a cross-account id resolves to null → the use
     // case raises DEVICE_NOT_FOUND (never 403 — R3).
-    return this.findOne({ id, account_id: accountId });
+    return this.findOne({ id, account_id: accountId, ...NOT_NOTIFIER });
   }
 
   async findRef(accountId: string, id: string): Promise<DeviceRef | null> {
     const row = await prisma.device
       .findFirst({
-        where: { id, account_id: accountId },
+        where: { id, account_id: accountId, ...NOT_NOTIFIER },
         select: { id: true, account_id: true, type: true },
       })
       .catch((error: unknown) => {
@@ -210,11 +216,14 @@ export class PrismaDevicesRepository implements IDevicesRepository {
   }
 
   async findByName(accountId: string, name: string): Promise<AnyDevice | null> {
-    return this.findOne({ name, account_id: accountId });
+    return this.findOne({ name, account_id: accountId, ...NOT_NOTIFIER });
   }
 
   async list(accountId: string): Promise<AnyDevice[]> {
-    const rows = await this.findMany({ account_id: accountId });
+    const rows = await this.findMany({
+      account_id: accountId,
+      ...NOT_NOTIFIER,
+    });
     return rows.map((row) => this.toEntity(row));
   }
 
@@ -226,6 +235,7 @@ export class PrismaDevicesRepository implements IDevicesRepository {
 
   async listWaitingInternal(connectedBefore: Date): Promise<AnyDevice[]> {
     const rows = await this.findMany({
+      ...NOT_NOTIFIER,
       OR: [
         {
           whatsapp: {
@@ -300,7 +310,7 @@ export class PrismaDevicesRepository implements IDevicesRepository {
         // The scope (R1) and the lock: whatever follows is about a device that
         // this account owns, and that nobody is deleting.
         const { count } = await tx.device.updateMany({
-          where: { id, account_id: accountId },
+          where: { id, account_id: accountId, ...NOT_NOTIFIER },
           data: { updated_at: new Date() },
         });
         if (count === 0) throw notFound();
@@ -372,7 +382,7 @@ export class PrismaDevicesRepository implements IDevicesRepository {
     try {
       // Scoped (R1): another account's id changes nothing and is a 404.
       const { count } = await prisma.device.updateMany({
-        where: { id, account_id: accountId },
+        where: { id, account_id: accountId, ...NOT_NOTIFIER },
         data: { name },
       });
       if (count === 0) throw notFound();
@@ -382,7 +392,7 @@ export class PrismaDevicesRepository implements IDevicesRepository {
       if (this.isPrismaCode(error, "P2002")) throw nameTaken();
       throw mapPrismaError(error);
     }
-    const device = await this.findOne({ id, account_id: accountId });
+    const device = await this.findAny(accountId, id);
     // Deleted between the two statements.
     if (!device) throw notFound();
     return device;
@@ -393,11 +403,92 @@ export class PrismaDevicesRepository implements IDevicesRepository {
       // Scoped delete (R1): deleteMany with the account filter, then assert a
       // row was actually removed — a cross-account id deletes nothing → 404.
       const result = await prisma.device.deleteMany({
-        where: { id, account_id: accountId },
+        where: { id, account_id: accountId, ...NOT_NOTIFIER },
       });
       if (result.count === 0) throw notFound();
     } catch (error) {
       if (error instanceof NotFoundError) throw error;
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findNotifier(accountId: string): Promise<Device | null> {
+    const row = await prisma.device
+      .findFirst({
+        where: { account_id: accountId, is_notifier: true },
+        include: WITH_DETAILS,
+      })
+      .catch((error: unknown) => {
+        throw mapPrismaError(error);
+      });
+    return row && this.toDevice(row);
+  }
+
+  async ensureNotifier(
+    accountId: string,
+    webhookSecret: string,
+  ): Promise<Device> {
+    const existing = await this.findNotifier(accountId);
+    if (existing) return existing;
+    try {
+      const row = await prisma.device.create({
+        data: {
+          account_id: accountId,
+          type: "WHATSAPP",
+          is_notifier: true,
+          // No person can type this name: a device's name has no line break.
+          name: `${NOTIFIER_NAME}\n${randomUUID()}`,
+          whatsapp: { create: { sync_history: false } },
+          signing_secret: webhookSecret,
+        },
+        include: WITH_DETAILS,
+      });
+      return this.toDevice(row);
+    } catch (error) {
+      // `device_notifier_key`: two requests at once, and the other one won.
+      if (this.isPrismaCode(error, "P2002")) {
+        const winner = await this.findNotifier(accountId);
+        if (winner) return winner;
+      }
+      throw mapPrismaError(error);
+    }
+  }
+
+  async deleteNotifier(accountId: string): Promise<void> {
+    try {
+      await prisma.device.deleteMany({
+        where: { account_id: accountId, is_notifier: true },
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async listNotifiersInternal(): Promise<
+    { deviceId: string; accountId: string }[]
+  > {
+    try {
+      const rows = await prisma.device.findMany({
+        where: { is_notifier: true },
+        select: { id: true, account_id: true },
+      });
+      return rows.map((row) => ({
+        deviceId: row.id,
+        accountId: row.account_id,
+      }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findNotifierAccountInternal(deviceId: string): Promise<string | null> {
+    try {
+      const row = await prisma.device.findFirst({
+        where: { id: deviceId, is_notifier: true },
+        select: { account_id: true },
+      });
+      return row?.account_id ?? null;
+    } catch (error) {
       throw mapPrismaError(error);
     }
   }

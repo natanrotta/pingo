@@ -4,10 +4,12 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AccountMenu } from "@/shared/components/layout/AccountMenu";
 import { SlidingHighlight } from "@/shared/components/layout/SlidingHighlight";
+import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
   navigationItems,
+  type NavigationCounts,
   type NavigationItem,
 } from "@/shared/components/layout/navigation";
 import { useArrowKeyFocus } from "@/shared/hooks/useArrowKeyFocus";
@@ -19,12 +21,14 @@ const HIGHLIGHT_ID = "mobile-bottom-nav-highlight";
 
 interface MobileBottomNavProps {
   hasUnread: boolean;
+  counts: NavigationCounts;
 }
 
 /** The rail of a narrow screen, under the panel: the same items (icons only,
  *  the names stay for screen readers) and the account menu at the end. */
 export const MobileBottomNav = memo(function MobileBottomNav({
   hasUnread,
+  counts,
 }: MobileBottomNavProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
@@ -53,6 +57,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
             item={item}
             isActive={index === activeIndex}
             hasDot={Boolean(item.showsUnread) && hasUnread}
+            count={counts[item.id] ?? 0}
           />
         ))}
       </Flex>
@@ -65,12 +70,15 @@ interface NavItemProps {
   item: NavigationItem;
   isActive: boolean;
   hasDot: boolean;
+  /** What waits behind the item; nothing is drawn at zero. */
+  count: number;
 }
 
 const NavItem = memo(function NavItem({
   item,
   isActive,
   hasDot,
+  count,
 }: NavItemProps) {
   const { t } = useTranslation("common");
   const ItemIcon = item.icon;
@@ -80,7 +88,13 @@ const NavItem = memo(function NavItem({
     <NavItemLink
       to={item.to}
       aria-current={isActive ? "page" : undefined}
-      aria-label={hasDot ? t("nav.withUnread", { label }) : label}
+      aria-label={
+          hasDot
+            ? t("nav.withUnread", { label })
+            : count > 0
+              ? t("nav.withPending", { label, count })
+              : label
+        }
       data-cy={`nav-${item.id}`}
       flex="1"
       minW={0}
@@ -117,6 +131,7 @@ const NavItem = memo(function NavItem({
           <ItemIcon />
         </Icon>
         {hasDot && <UnreadDot />}
+        {count > 0 && <NavCount count={count} />}
       </Flex>
     </NavItemLink>
   );

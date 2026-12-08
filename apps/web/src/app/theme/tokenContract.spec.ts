@@ -16,8 +16,8 @@ import { system } from "@/app/theme";
  *  2. No value falls in the yellow/orange/amber range (hard project rule;
  *     attention is violet).
  *  3. The interface is black and gray: color only marks a state (`status.*`),
- *     draws the conversation (`chat.*`), the dot of a contact tag (`tag.*`)
- *     or a connected device's pulse.
+ *     draws the conversation (`chat.*`), the dot of a contact tag (`tag.*`),
+ *     the avatar of an AI agent (`agent.*`) or a connected device's pulse.
  *  4. The pairs of text and surface that carry the UI reach WCAG AA (4.5:1)
  *     in both modes; the focus ring, the marks that carry meaning (ticks,
  *     status dots) and the rail icons reach 3:1.
@@ -72,6 +72,15 @@ const SAME_IN_BOTH_MODES = new Set<string>([
   "colors.border.rail",
   "colors.border.rail-strong",
   "colors.border.rail-active",
+  // An agent's colour is its identity: the same in both modes.
+  "colors.agent.0",
+  "colors.agent.1",
+  "colors.agent.2",
+  "colors.agent.3",
+  "colors.agent.4",
+  "colors.agent.5",
+  "colors.agent.6",
+  "colors.agent.8",
 ]);
 
 function rawStrings(value: unknown): string[] {
@@ -134,7 +143,7 @@ function isWarm(r: number, g: number, b: number): boolean {
 
 /** Where color is allowed. Error rings are part of the error state. */
 const COLORED_TOKEN =
-  /^colors\.(status|chat|tag)\.|^shadows\.(shadow\.live(Low|High)|input-error)$/;
+  /^colors\.(status|chat|tag|agent)\.|^shadows\.(shadow\.live(Low|High)|input-error)$/;
 const COLORED_PALETTE_REF =
   /\{colors\.(red|pink|purple|cyan|blue|teal|green)\./;
 

@@ -33,7 +33,7 @@ export class PublicInteractionController {
   }
 
   async reply(req: Request, res: Response): Promise<Response> {
-    const { accountId, allowedRecipients } = requireAccess(req);
+    const { accountId } = requireAccess(req);
     const { interactionId } = req.params as { interactionId: string };
     // A public answer cannot be undone: without a key, a retry posts twice.
     const idempotencyKey = req.header("idempotency-key")?.trim();
@@ -49,7 +49,7 @@ export class PublicInteractionController {
         reply: req.body,
         idempotencyKey,
         source: "api",
-        allowedRecipients,
+        allowedRecipients: [],
       });
     return res.status(200).json({ ok: true, data });
   }

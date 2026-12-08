@@ -13,6 +13,7 @@ export const ROUTE_PATHS = {
   emailMarketing: "/email-marketing",
   /** The board of an origin; with no id, the last one opened. */
   pipeline: "/pipeline/:pipelineId?",
+  aiActions: "/ai-actions",
   api: "/api",
   settings: "/settings",
 
