@@ -287,10 +287,11 @@ model user {
   /// `true` (the provider already vouches for the address).
   email_verified           Boolean     @default(false)
   avatar_url               String?
-  /// The illustration the user shows (`AVATAR_REFS` of shared-types, the
-  /// files of `apps/web/src/assets/avatars`). Drawn at random on insert; the
-  /// CHECK `user_avatar_ref_chk` (hand-written) keeps it in the range.
-  avatar_ref               String      @default(dbgenerated("('avatar-'::text || lpad((((floor((random() * (32)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
+  /// The avatar the user shows (`USER_AVATAR_REFS` of shared-types, drawn by
+  /// the web's `UserAvatar`; never a contact's illustration). Drawn at random
+  /// on insert; the CHECK `user_avatar_ref_chk` (hand-written) keeps it in
+  /// the range.
+  avatar_ref               String      @default(dbgenerated("('user-'::text || lpad((((floor((random() * (30)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   language                 String      @default("pt-BR")
   token_version            Int         @default(0)
   token_expires_at         DateTime?

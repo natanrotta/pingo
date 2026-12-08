@@ -36,7 +36,7 @@ describe("ListContactDealsUseCase", () => {
     deals.users.set("u-1", {
       accountId: "a",
       name: "Ana",
-      avatarRef: "avatar-12",
+      avatarRef: "user-12",
     });
     await deals.assign("a", first.id, { type: "user", userId: "u-1" });
 
@@ -62,7 +62,7 @@ describe("ListContactDealsUseCase", () => {
           type: "user",
           id: "u-1",
           name: "Ana",
-          avatarRef: "avatar-12",
+          avatarRef: "user-12",
         },
         createdAt: expect.any(String),
       },

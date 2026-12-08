@@ -13,7 +13,6 @@
   "profile": {
     "avatar": {
       "change": "Change avatar",
-      "description": "It is how you show in the dashboard, in chats and in deals.",
       "error": "Could not change the avatar."
     },
     "personalData": "Personal details",

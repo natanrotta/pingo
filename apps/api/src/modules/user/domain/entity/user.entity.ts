@@ -1,4 +1,4 @@
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { type UserStatus } from "../value-object/user-status";
 
 export interface UserProps {
@@ -16,9 +16,9 @@ export interface UserProps {
    *  Google signups start `true`. */
   emailVerified: boolean;
   avatarUrl: string | null;
-  /** The illustration the user shows: one of `AVATAR_REFS`, which the CHECK
+  /** The illustration the user shows: one of `USER_AVATAR_REFS`, which the CHECK
    *  `user_avatar_ref_chk` keeps. */
-  avatarRef: AvatarRef;
+  avatarRef: UserAvatarRef;
   language: string;
   tokenVersion: number;
   tokenExpiresAt: Date | null;
@@ -79,7 +79,7 @@ export class User {
     return this.props.avatarUrl;
   }
 
-  get avatarRef(): AvatarRef {
+  get avatarRef(): UserAvatarRef {
     return this.props.avatarRef;
   }
 

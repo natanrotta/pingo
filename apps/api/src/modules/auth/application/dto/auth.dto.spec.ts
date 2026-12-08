@@ -169,12 +169,12 @@ describe("UpdateProfileDTOSchema", () => {
   });
 
   it("should accept an illustration of the gallery, alone", () => {
-    const result = UpdateProfileDTOSchema.safeParse({ avatarRef: "avatar-32" });
+    const result = UpdateProfileDTOSchema.safeParse({ avatarRef: "user-30" });
     expect(result.success).toBe(true);
-    expect(result.data).toEqual({ avatarRef: "avatar-32" });
+    expect(result.data).toEqual({ avatarRef: "user-30" });
   });
 
-  it.each(["avatar-33", "avatar-00", "avatar-1", "", null, 7])(
+  it.each(["user-31", "user-00", "user-1", "avatar-01", "", null, 7])(
     "should reject the illustration %j, which is not in the gallery",
     (avatarRef) => {
       const result = UpdateProfileDTOSchema.safeParse({ avatarRef });

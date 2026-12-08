@@ -1,5 +1,5 @@
 import { injectable } from "tsyringe";
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
   IUserRepository,
@@ -32,7 +32,7 @@ export class PrismaUserRepository implements IUserRepository {
       emailVerified: data.email_verified,
       avatarUrl: data.avatar_url,
       // `user_avatar_ref_chk` keeps it in the list.
-      avatarRef: data.avatar_ref as AvatarRef,
+      avatarRef: data.avatar_ref as UserAvatarRef,
       language: data.language,
       tokenVersion: data.token_version,
       tokenExpiresAt: data.token_expires_at,

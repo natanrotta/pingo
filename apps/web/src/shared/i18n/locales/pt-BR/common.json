@@ -227,7 +227,8 @@
     "chooseTitle": "Escolher avatar",
     "chooseDescription": "Ele aparece no lugar da foto.",
     "option": "Avatar {{number}}",
-    "change": "Trocar avatar"
+    "change": "Trocar avatar",
+    "changeDescription": "É como você aparece no painel, nas conversas e nos negócios."
   },
   "assignee": {
     "label": "Responsável",

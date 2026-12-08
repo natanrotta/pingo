@@ -1,7 +1,7 @@
 import { injectable } from "tsyringe";
 import {
   type AgentRefDTO,
-  type AvatarRef,
+  type UserAvatarRef,
   type DeviceType,
   type MediaStatus,
   type MessageDeletedScope,
@@ -120,7 +120,7 @@ const assigneeOf = ({
         id: user.id,
         name: user.name,
         // `user_avatar_ref_chk` keeps it in the list.
-        avatarRef: user.avatar_ref as AvatarRef,
+        avatarRef: user.avatar_ref as UserAvatarRef,
       }
     : agent
       ? { type: "agent", ...agent }

@@ -15,7 +15,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
       name: "Ana Teste",
       email: "ana@teste.com",
       avatarUrl: "",
-      avatarRef: "avatar-07",
+      avatarRef: "user-07",
     },
     isSubmitting: false,
     ...auth,
@@ -59,11 +59,11 @@ describe("AccountMenu", () => {
     renderMenu();
     const drawn = (within: Element) =>
       within
-        .querySelector('[data-cy="user-avatar-illustration"]')
-        ?.getAttribute("src");
+        .querySelector('[data-cy="user-avatar"][data-avatar-ref]')
+        ?.getAttribute("data-avatar-ref");
 
-    expect(drawn(trigger())).toContain("avatar-07");
-    expect(drawn(await openMenu())).toContain("avatar-07");
+    expect(drawn(trigger())).toContain("user-07");
+    expect(drawn(await openMenu())).toContain("user-07");
   });
 
   it("shows who is signed in, the build version, and no help or contact", async () => {

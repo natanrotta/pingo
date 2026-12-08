@@ -3,8 +3,8 @@ import { chakra, Icon, Spinner } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { AuthUser } from "@/modules/auth";
 import { FiRefreshCw } from "@/shared/components/icons";
-import { AvatarGalleryModal } from "@/shared/components/ui/AvatarGalleryModal";
 import { UserAvatar } from "@/shared/components/ui/UserAvatar";
+import { UserAvatarGalleryModal } from "@/shared/components/ui/UserAvatarGalleryModal";
 import { useSaveAvatar } from "@/modules/settings/presentation/hooks/useProfile";
 
 interface ProfileAvatarProps {
@@ -12,7 +12,7 @@ interface ProfileAvatarProps {
 }
 
 /**
- * The user's illustration, with a round button on its edge that opens the
+ * The user's avatar, with a round button on its edge that opens the
  * gallery ("Trocar avatar"). A pick is saved at once, apart from the panel's
  * Save; the button stays in place and focused while it saves.
  */
@@ -64,12 +64,10 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
           </Icon>
         )}
       </chakra.button>
-      <AvatarGalleryModal
+      <UserAvatarGalleryModal
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         selectedRef={user.avatarRef}
-        title={t("profile.avatar.change")}
-        description={t("profile.avatar.description")}
         onSelect={save.mutate}
       />
     </chakra.span>

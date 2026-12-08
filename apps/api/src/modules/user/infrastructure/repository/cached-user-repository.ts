@@ -1,5 +1,5 @@
 import { inject, injectable } from "tsyringe";
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
@@ -30,7 +30,7 @@ interface SerializedUser {
   status: UserStatus;
   emailVerified: boolean;
   avatarUrl: string | null;
-  avatarRef: AvatarRef;
+  avatarRef: UserAvatarRef;
   language: string;
   tokenVersion: number;
   tokenExpiresAt: string | null;

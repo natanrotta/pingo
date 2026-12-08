@@ -23,7 +23,7 @@ const setup = async () => {
   deals.users.set("u-1", {
     accountId: "a",
     name: "Ana",
-    avatarRef: "avatar-12",
+    avatarRef: "user-12",
   });
   deals.users.set("u-9", { accountId: "b", name: "Outra" });
   const deal = (await deals.create("a", {
@@ -56,7 +56,7 @@ const setup = async () => {
 /** As the history keeps the user: the name of the moment, no illustration. */
 const ana = { type: "user", id: "u-1", name: "Ana" };
 /** As a read of the deal shows the user. */
-const anaNow = { ...ana, avatarRef: "avatar-12" };
+const anaNow = { ...ana, avatarRef: "user-12" };
 
 describe("AssignDealUseCase", () => {
   it("the user takes a deal for itself: assigned, from nobody", async () => {

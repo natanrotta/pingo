@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { AssigneeDTO, AvatarRef } from "@pingo/shared-types";
+import type {
+  AssigneeDTO,
+  AvatarRef,
+  UserAvatarRef,
+} from "@pingo/shared-types";
 import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Deal,
@@ -60,12 +64,12 @@ const isAssignedTo = (
 
 const userAssignee = (
   id: string,
-  user: { name: string; avatarRef?: AvatarRef },
+  user: { name: string; avatarRef?: UserAvatarRef },
 ): AssigneeDTO => ({
   type: "user",
   id,
   name: user.name,
-  avatarRef: user.avatarRef ?? "avatar-01",
+  avatarRef: user.avatarRef ?? "user-01",
 });
 
 const zeroTotals = () => ({ deals: 0, valueCents: 0 });
@@ -81,7 +85,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
   /** Without `avatarRef`, the user shows the first illustration. */
   readonly users = new Map<
     string,
-    { accountId: string; name: string; avatarRef?: AvatarRef }
+    { accountId: string; name: string; avatarRef?: UserAvatarRef }
   >();
   readonly agents = new Map<
     string,

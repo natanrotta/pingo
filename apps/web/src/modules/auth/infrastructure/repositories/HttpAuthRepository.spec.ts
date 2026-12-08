@@ -21,7 +21,7 @@ const ME = {
   emailVerified: true,
   hasPassword: true,
   avatarUrl: null,
-  avatarRef: "avatar-05",
+  avatarRef: "user-05",
   language: "pt-BR",
 };
 
@@ -44,7 +44,7 @@ describe("HttpAuthRepository.getCurrentUser", () => {
     expect(user).toMatchObject({
       id: "u1",
       email: "demo@example.com",
-      avatarRef: "avatar-05",
+      avatarRef: "user-05",
     });
     expect(getMock).toHaveBeenCalledWith("/auth/me", {
       skipSessionExpiredRedirect: true,
@@ -127,13 +127,13 @@ describe("HttpAuthRepository.updateProfile", () => {
   const repository = new HttpAuthRepository();
 
   it("saves the illustration alone and returns the user with it", async () => {
-    putMock.mockResolvedValueOnce({ ...ME, avatarRef: "avatar-21" });
+    putMock.mockResolvedValueOnce({ ...ME, avatarRef: "user-21" });
 
-    const user = await repository.updateProfile({ avatarRef: "avatar-21" });
+    const user = await repository.updateProfile({ avatarRef: "user-21" });
 
     expect(putMock).toHaveBeenCalledWith("/auth/profile", {
-      avatarRef: "avatar-21",
+      avatarRef: "user-21",
     });
-    expect(user).toMatchObject({ id: "u1", avatarRef: "avatar-21" });
+    expect(user).toMatchObject({ id: "u1", avatarRef: "user-21" });
   });
 });

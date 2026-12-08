@@ -30,16 +30,14 @@ const USER: AuthUser = {
   emailVerified: true,
   hasPassword: true,
   avatarUrl: "",
-  avatarRef: "avatar-03",
+  avatarRef: "user-03",
   language: "pt-BR",
 };
 
 const changeButton = () =>
   screen.getByRole("button", { name: "Trocar avatar" });
 const illustration = () =>
-  document.querySelector<HTMLImageElement>(
-    '[data-cy="user-avatar-illustration"]',
-  );
+  document.querySelector('[data-cy="user-avatar"][data-avatar-ref]');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,7 +89,9 @@ describe("ProfilePanel", () => {
       <ProfilePanel user={{ ...USER, avatarUrl: "https://cdn/me.png" }} />,
     );
 
-    expect(illustration()?.getAttribute("src")).toContain("avatar-03");
+    expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
+      "user-03",
+    );
     expect(document.querySelector('img[src="https://cdn/me.png"]')).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
@@ -104,7 +104,7 @@ describe("ProfilePanel", () => {
     const dialog = await screen.findByRole("dialog", { name: "Trocar avatar" });
     expect(
       within(dialog).getAllByRole("button", { name: /^Avatar \d+$/ }),
-    ).toHaveLength(32);
+    ).toHaveLength(30);
     expect(
       within(dialog).getByRole("button", { name: "Avatar 3" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -125,7 +125,7 @@ describe("ProfilePanel", () => {
 
     await waitFor(() =>
       expect(auth.updateProfile).toHaveBeenCalledWith({
-        avatarRef: "avatar-10",
+        avatarRef: "user-10",
       }),
     );
     expect(auth.updateProfile).toHaveBeenCalledTimes(1);
@@ -174,7 +174,9 @@ describe("ProfilePanel", () => {
         "Não foi possível trocar o avatar.",
       ),
     );
-    expect(illustration()?.getAttribute("src")).toContain("avatar-03");
+    expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
+      "user-03",
+    );
   });
 
   it("keeps the button in place, never disabled, while an illustration saves", async () => {

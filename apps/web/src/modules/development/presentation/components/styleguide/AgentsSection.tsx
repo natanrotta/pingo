@@ -24,7 +24,7 @@ const AGENTS: AgentRefDTO[] = [
 const AGENT_COLORS = Array.from({ length: AGENT_COLOR_COUNT }, (_, i) => i);
 const NAV_COUNTS = [1, 12, 120];
 const noop = () => undefined;
-const USER_AVATAR = "avatar-14";
+const USER_AVATAR = "user-14";
 
 const assigneeOf = (target: AssigneeTarget): AssigneeDTO | null => {
   if (target === null) return null;

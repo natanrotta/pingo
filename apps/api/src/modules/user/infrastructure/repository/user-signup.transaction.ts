@@ -1,4 +1,4 @@
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import type {
   SignUpTransactionData,
   SignUpTransactionResult,
@@ -71,7 +71,7 @@ export async function executeSignUpTransaction(
       emailVerified: user.email_verified,
       avatarUrl: user.avatar_url,
       // Drawn by the column's default; `user_avatar_ref_chk` keeps it in the list.
-      avatarRef: user.avatar_ref as AvatarRef,
+      avatarRef: user.avatar_ref as UserAvatarRef,
       language: user.language,
       tokenVersion: user.token_version,
       tokenExpiresAt: user.token_expires_at,

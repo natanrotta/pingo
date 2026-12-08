@@ -841,7 +841,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
             account_id: account,
             name,
             email: `${crypto.randomUUID()}@db.spec`,
-            avatar_ref: "avatar-12",
+            avatar_ref: "user-12",
           },
         })
       ).id;
@@ -867,7 +867,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
         type: "user",
         id: userId,
         name: "Ana",
-        avatarRef: "avatar-12",
+        avatarRef: "user-12",
       };
       const agent = { type: "agent", id: agentId, name: "SDR", color: 3 };
 
@@ -1005,7 +1005,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
           type: "user",
           id: userId,
           name: "Ana",
-          avatarRef: "avatar-12",
+          avatarRef: "user-12",
         });
       }
       expect(

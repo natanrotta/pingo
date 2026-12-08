@@ -8,29 +8,21 @@ import { avatarIllustrationUrl } from "@/shared/utils/avatarIllustration";
 interface AvatarGalleryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The one in use now: marked as pressed, with a ring. */
+  /** The one the contact has now: marked as pressed. */
   selectedRef?: string | null;
-  /** "Escolher avatar" by default. */
-  title?: string;
-  /** What the choice does; the contact's ("in place of the photo") by
-   *  default. `null` shows none. */
-  description?: string | null;
   /** Called with a different one; picking the current one only closes. */
   onSelect: (avatarRef: AvatarRef) => void;
 }
 
-/** The gallery of illustrations, of a contact (in place of its photo) or of
- *  the account's user: one click picks it and closes. */
+/** The illustrations a contact can show in place of a photo: one click
+ *  picks it and closes. */
 export function AvatarGalleryModal({
   isOpen,
   onClose,
   selectedRef,
-  title,
-  description,
   onSelect,
 }: AvatarGalleryModalProps) {
   const { t } = useTranslation("common");
-  const heading = title ?? t("avatar.chooseTitle");
 
   const choose = (avatarRef: AvatarRef) => {
     onClose();
@@ -41,18 +33,14 @@ export function AvatarGalleryModal({
     <AppModal
       isOpen={isOpen}
       onClose={onClose}
-      title={heading}
-      description={
-        description === undefined
-          ? t("avatar.chooseDescription")
-          : (description ?? undefined)
-      }
+      title={t("avatar.chooseTitle")}
+      description={t("avatar.chooseDescription")}
       size="lg"
       cancelActionIcon={<FiX aria-hidden />}
     >
       <Grid
         role="group"
-        aria-label={heading}
+        aria-label={t("avatar.chooseTitle")}
         templateColumns={{ base: "repeat(6, 1fr)", sm: "repeat(8, 1fr)" }}
         gap="1"
         data-cy="avatar-gallery"

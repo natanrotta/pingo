@@ -323,6 +323,62 @@ export const semanticTokens = defineSemanticTokens({
       "7": { value: { _light: "#111113", _dark: "#4a4a55" } },
       "8": { value: { _light: "#8a8a94", _dark: "#8a8a94" } },
     },
+    // The avatar of the account's user: twelve pairs of a ground and the ink
+    // of its pattern, by the index `userAvatarArt` picks. They are a person's
+    // identity, so the same in both modes; none is an agent's colour, and none
+    // is yellow, orange or amber.
+    userAvatar: {
+      "0": {
+        ground: { value: { _light: "#b4f03c", _dark: "#b4f03c" } },
+        ink: { value: { _light: "#1e4d2b", _dark: "#1e4d2b" } },
+      },
+      "1": {
+        ground: { value: { _light: "#7ce3b5", _dark: "#7ce3b5" } },
+        ink: { value: { _light: "#0f5b45", _dark: "#0f5b45" } },
+      },
+      "2": {
+        ground: { value: { _light: "#4fc3ff", _dark: "#4fc3ff" } },
+        ink: { value: { _light: "#1b3a8c", _dark: "#1b3a8c" } },
+      },
+      "3": {
+        ground: { value: { _light: "#b9a6ff", _dark: "#b9a6ff" } },
+        ink: { value: { _light: "#2f2a6b", _dark: "#2f2a6b" } },
+      },
+      "4": {
+        ground: { value: { _light: "#ffb3d1", _dark: "#ffb3d1" } },
+        ink: { value: { _light: "#8a1f4b", _dark: "#8a1f4b" } },
+      },
+      "5": {
+        ground: { value: { _light: "#1e4d2b", _dark: "#1e4d2b" } },
+        ink: { value: { _light: "#7ce38b", _dark: "#7ce38b" } },
+      },
+      "6": {
+        ground: { value: { _light: "#5b1e63", _dark: "#5b1e63" } },
+        ink: { value: { _light: "#ff9bea", _dark: "#ff9bea" } },
+      },
+      "7": {
+        ground: { value: { _light: "#16224f", _dark: "#16224f" } },
+        ink: { value: { _light: "#4fc3ff", _dark: "#4fc3ff" } },
+      },
+      "8": {
+        ground: { value: { _light: "#ff6b6b", _dark: "#ff6b6b" } },
+        ink: { value: { _light: "#fff0f3", _dark: "#fff0f3" } },
+      },
+      "9": {
+        ground: { value: { _light: "#a8f0ef", _dark: "#a8f0ef" } },
+        ink: { value: { _light: "#0b6b78", _dark: "#0b6b78" } },
+      },
+      "10": {
+        ground: { value: { _light: "#d63ad6", _dark: "#d63ad6" } },
+        ink: { value: { _light: "#ffffff", _dark: "#ffffff" } },
+      },
+      "11": {
+        ground: { value: { _light: "#dfe6ff", _dark: "#dfe6ff" } },
+        ink: { value: { _light: "#5a2ca0", _dark: "#5a2ca0" } },
+      },
+      eye: { value: { _light: "#ffffff", _dark: "#ffffff" } },
+      pupil: { value: { _light: "#111113", _dark: "#111113" } },
+    },
     // colorPalette slots: without them, `colorPalette="brand"` renders nothing.
     brand: {
       solid: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },

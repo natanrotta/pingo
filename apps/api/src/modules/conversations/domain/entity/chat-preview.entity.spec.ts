@@ -65,7 +65,7 @@ describe("ChatPreview", () => {
       type: "user",
       id: "user-1",
       name: "Ana",
-      avatarRef: "avatar-09",
+      avatarRef: "user-09",
     } as const;
     const withUser = new ChatPreview(makeChat({ assignee: user }), null);
     expect(withUser.assignee).toEqual(user);

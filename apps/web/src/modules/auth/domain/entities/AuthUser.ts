@@ -1,4 +1,4 @@
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 
 /**
  * Single-user auth model for the boilerplate. There are no accounts,
@@ -17,7 +17,7 @@ export interface AuthUser {
   hasPassword: boolean;
   avatarUrl: string;
   /** The illustration the user shows, picked in the profile. */
-  avatarRef: AvatarRef;
+  avatarRef: UserAvatarRef;
   language: string;
 }
 
@@ -70,5 +70,5 @@ export interface UpdateProfileInput {
   name?: string;
   email?: string;
   language?: string;
-  avatarRef?: AvatarRef;
+  avatarRef?: UserAvatarRef;
 }

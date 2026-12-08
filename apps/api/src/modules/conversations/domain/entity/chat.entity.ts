@@ -1,6 +1,6 @@
 import type {
   AssigneeDTO,
-  AvatarRef,
+  UserAvatarRef,
   ChatDTO,
   DeviceType,
 } from "@pingo/shared-types";
@@ -8,7 +8,7 @@ import type {
 /** Who answers a chat: the account's user (with its illustration) or an
  *  agent. An agent that was deleted keeps its name and colour here. */
 export type ChatAssignee =
-  | { type: "user"; id: string; name: string; avatarRef: AvatarRef }
+  | { type: "user"; id: string; name: string; avatarRef: UserAvatarRef }
   | { type: "agent"; id: string; key: string; name: string; color: number };
 
 export const toAssigneeDTO = (

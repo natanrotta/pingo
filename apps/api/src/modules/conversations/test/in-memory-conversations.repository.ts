@@ -1,4 +1,4 @@
-import type { AvatarRef, DeviceType } from "@pingo/shared-types";
+import type { UserAvatarRef, DeviceType } from "@pingo/shared-types";
 import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Chat,
@@ -99,7 +99,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
   private readonly senders = new Map<string, string>();
   private readonly users = new Map<
     string,
-    { accountId: string; name: string; avatarRef: AvatarRef }
+    { accountId: string; name: string; avatarRef: UserAvatarRef }
   >();
   private readonly agents = new Map<
     string,
@@ -576,7 +576,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     id: string,
     name = "Ana",
     accountId = this.defaultAccountId,
-    avatarRef: AvatarRef = "avatar-01",
+    avatarRef: UserAvatarRef = "user-01",
   ): void {
     this.users.set(id, { accountId, name, avatarRef });
   }
@@ -627,7 +627,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
               type: "user",
               id: assignee.userId,
               name: user?.name ?? "",
-              avatarRef: user?.avatarRef ?? "avatar-01",
+              avatarRef: user?.avatarRef ?? "user-01",
             };
     const current = chat.assignee ?? null;
     if (current?.type === next?.type && current?.id === next?.id) return "set";

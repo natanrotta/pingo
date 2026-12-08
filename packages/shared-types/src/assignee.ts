@@ -1,4 +1,4 @@
-import type { AvatarRef } from "./avatars.js";
+import type { UserAvatarRef } from "./avatars.js";
 
 /**
  * Who a chat or a deal is with: the account's user, an AI agent or nobody.
@@ -11,7 +11,7 @@ export interface UserAssigneeDTO {
   name: string;
   /** The user's illustration of now. Absent in the copy a deal's history
    *  keeps of who it was with (`assigned`, `passed_on`). */
-  avatarRef?: AvatarRef;
+  avatarRef?: UserAvatarRef;
 }
 
 export interface AgentAssigneeDTO {

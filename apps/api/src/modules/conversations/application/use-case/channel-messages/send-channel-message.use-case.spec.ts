@@ -137,7 +137,7 @@ describe("SendChannelMessageUseCase", () => {
         type: "user",
         id: "u-1",
         name: "Ana",
-        avatarRef: "avatar-01",
+        avatarRef: "user-01",
       });
 
       await conversations.setAssignee("account-1", chatId, {

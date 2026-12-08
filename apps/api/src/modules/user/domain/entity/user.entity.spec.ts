@@ -12,7 +12,7 @@ describe("User", () => {
     expect(user.status).toBe("ACTIVE");
     expect(user.emailVerified).toBe(true);
     expect(user.avatarUrl).toBeNull();
-    expect(user.avatarRef).toBe("avatar-01");
+    expect(user.avatarRef).toBe("user-01");
     expect(user.language).toBe("pt-BR");
     expect(user.tokenVersion).toBe(0);
     expect(user.tokenExpiresAt).toBeNull();
@@ -50,7 +50,7 @@ describe("User", () => {
       status: user.status,
       emailVerified: user.emailVerified,
       avatarUrl: user.avatarUrl,
-      avatarRef: "avatar-01",
+      avatarRef: "user-01",
       language: user.language,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),

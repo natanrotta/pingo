@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { useAuth } from "@/modules/auth";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -30,7 +30,7 @@ export function useSaveAvatar() {
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: (avatarRef: AvatarRef) => updateProfile({ avatarRef }),
+    mutationFn: (avatarRef: UserAvatarRef) => updateProfile({ avatarRef }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({

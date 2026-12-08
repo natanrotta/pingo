@@ -13,7 +13,6 @@
   "profile": {
     "avatar": {
       "change": "Trocar avatar",
-      "description": "É como você aparece no painel, nas conversas e nos negócios.",
       "error": "Não foi possível trocar o avatar."
     },
     "personalData": "Dados pessoais",

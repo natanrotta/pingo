@@ -227,7 +227,8 @@
     "chooseTitle": "Choose avatar",
     "chooseDescription": "It shows in place of the photo.",
     "option": "Avatar {{number}}",
-    "change": "Change avatar"
+    "change": "Change avatar",
+    "changeDescription": "It is how you show in the dashboard, in chats and in deals."
   },
   "assignee": {
     "label": "Assignee",

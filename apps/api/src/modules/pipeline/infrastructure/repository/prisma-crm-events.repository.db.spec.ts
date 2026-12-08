@@ -63,7 +63,7 @@ describe.skipIf(noTestDatabase)("crm events repository (Postgres)", () => {
         account_id: accountId,
         name: "Ana",
         email: `${randomUUID()}@db.spec`,
-        avatar_ref: "avatar-12",
+        avatar_ref: "user-12",
       },
     });
     const agent = await prisma.agent.create({
@@ -122,7 +122,7 @@ describe.skipIf(noTestDatabase)("crm events repository (Postgres)", () => {
       ["chat_started", null, "system"],
       [
         "deal_created",
-        { type: "user", id: user.id, name: "Ana", avatarRef: "avatar-12" },
+        { type: "user", id: user.id, name: "Ana", avatarRef: "user-12" },
         "dashboard",
       ],
     ]);

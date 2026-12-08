@@ -59,7 +59,7 @@ describe("Chat", () => {
       type: "user",
       id: "user-1",
       name: "Ana",
-      avatarRef: "avatar-09",
+      avatarRef: "user-09",
     } as const;
     expect(makeChat({ assignee }).assignee).toEqual(assignee);
   });
@@ -70,13 +70,13 @@ describe("Chat", () => {
         type: "user",
         id: "user-1",
         name: "Ana",
-        avatarRef: "avatar-09",
+        avatarRef: "user-09",
       }),
     ).toEqual({
       type: "user",
       id: "user-1",
       name: "Ana",
-      avatarRef: "avatar-09",
+      avatarRef: "user-09",
     });
   });
 

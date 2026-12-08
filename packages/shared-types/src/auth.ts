@@ -1,4 +1,4 @@
-import type { AvatarRef } from "./avatars.js";
+import type { UserAvatarRef } from "./avatars.js";
 
 /**
  * JWT capability scope on the short-lived token issued at e-mail+password
@@ -39,7 +39,7 @@ export interface MeResponseDTO {
   hasPassword: boolean;
   avatarUrl: string | null;
   /** The illustration the user shows, picked in the profile. */
-  avatarRef: AvatarRef;
+  avatarRef: UserAvatarRef;
   /** The language of the interface and of the e-mails Pingo sends. */
   language: string;
   status: UserStatus;
@@ -105,7 +105,7 @@ export interface DevUserListItemDTO {
   accountId: string;
   accountName: string;
   avatarUrl: string | null;
-  avatarRef: AvatarRef;
+  avatarRef: UserAvatarRef;
 }
 
 /** `POST /dev/impersonate` response: the same body as a real sign-in. */

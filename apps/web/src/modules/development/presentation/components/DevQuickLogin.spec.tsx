@@ -21,7 +21,7 @@ const demoUser = {
   accountId: "account-1",
   accountName: "Demo Account",
   avatarUrl: null,
-  avatarRef: "avatar-01",
+  avatarRef: "user-01",
 };
 
 async function openPanel() {

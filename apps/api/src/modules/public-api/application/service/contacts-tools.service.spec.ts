@@ -100,7 +100,7 @@ describe("CONTACTS_TOOLS", () => {
         type: "user",
         id: "u-1",
         name: "Dono",
-        avatarRef: "avatar-01",
+        avatarRef: "user-01",
       },
     });
     world.conversations.addChat({

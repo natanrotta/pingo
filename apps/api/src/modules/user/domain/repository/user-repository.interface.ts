@@ -1,4 +1,4 @@
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { User } from "../entity/user.entity";
 
 export interface CreateUserData {
@@ -14,7 +14,7 @@ export interface UpdateUserData {
   password?: string;
   status?: string;
   language?: string;
-  avatarRef?: AvatarRef;
+  avatarRef?: UserAvatarRef;
 }
 
 /**

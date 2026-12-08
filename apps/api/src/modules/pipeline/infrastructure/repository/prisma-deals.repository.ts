@@ -1,5 +1,9 @@
 import { injectable } from "tsyringe";
-import type { AssigneeDTO, AvatarRef } from "@pingo/shared-types";
+import type {
+  AssigneeDTO,
+  AvatarRef,
+  UserAvatarRef,
+} from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -82,7 +86,7 @@ const assigneeOf = (
           id: row.assignee_user.id,
           name: row.assignee_user.name,
           // `user_avatar_ref_chk` keeps it in the list.
-          avatarRef: row.assignee_user.avatar_ref as AvatarRef,
+          avatarRef: row.assignee_user.avatar_ref as UserAvatarRef,
         }
       : null;
 

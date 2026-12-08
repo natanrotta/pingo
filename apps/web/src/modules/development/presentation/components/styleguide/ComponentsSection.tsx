@@ -12,6 +12,7 @@ import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { AvatarGalleryModal } from "@/shared/components/ui/AvatarGalleryModal";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { UserAvatar } from "@/shared/components/ui/UserAvatar";
+import { UserAvatarGalleryModal } from "@/shared/components/ui/UserAvatarGalleryModal";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmojiPicker } from "@/shared/components/ui/EmojiPicker";
 import { AppDrawer } from "@/shared/components/ui/AppDrawer";
@@ -303,12 +304,12 @@ function ChatAvatars() {
   );
 }
 
-/** The gallery of illustrations: a contact's, and the user's own, which
- *  only changes the title and the description. */
+/** The gallery of a contact's illustrations, and the user's own avatars:
+ *  another style, so a person never looks like a contact or an agent. */
 function AvatarGalleryPreview() {
   const [open, setOpen] = useState<"contact" | "user" | null>(null);
   const [contactRef, setContactRef] = useState<string>("avatar-09");
-  const [userRef, setUserRef] = useState<string>("avatar-14");
+  const [userRef, setUserRef] = useState<string>("user-14");
   const close = () => setOpen(null);
   return (
     <Flex gap={3} align="center" wrap="wrap">
@@ -323,16 +324,15 @@ function AvatarGalleryPreview() {
         onSelect={setContactRef}
       />
       <UserAvatar avatarRef={userRef} size={36} />
+      <UserAvatar avatarRef="user-03" size={24} />
       <UserAvatar size={36} />
       <Button size="sm" variant="outline" onClick={() => setOpen("user")}>
         Trocar avatar (usuário)
       </Button>
-      <AvatarGalleryModal
+      <UserAvatarGalleryModal
         isOpen={open === "user"}
         onClose={close}
         selectedRef={userRef}
-        title="Trocar avatar"
-        description="É como você aparece no painel, nas conversas e nos negócios."
         onSelect={setUserRef}
       />
     </Flex>

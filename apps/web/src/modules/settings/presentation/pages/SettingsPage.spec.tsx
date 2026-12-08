@@ -17,7 +17,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
       emailVerified: true,
       hasPassword: true,
       avatarUrl: "",
-      avatarRef: "avatar-01",
+      avatarRef: "user-01",
       language: "pt-BR",
     },
     isSubmitting: false,

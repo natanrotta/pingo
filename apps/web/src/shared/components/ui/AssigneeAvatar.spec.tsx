@@ -4,24 +4,24 @@ import { renderWithProviders } from "@/test/render";
 import { AssigneeAvatar } from "./AssigneeAvatar";
 
 const illustration = () =>
-  document.querySelector<HTMLImageElement>(
-    '[data-cy="user-avatar-illustration"]',
-  );
+  document.querySelector('[data-cy="user-avatar"][data-avatar-ref]');
 
 describe("AssigneeAvatar", () => {
   it("draws the user with its illustration, named when a name is given", () => {
     renderWithProviders(
       <AssigneeAvatar
-        assignee={{ type: "user", avatarRef: "avatar-11" }}
+        assignee={{ type: "user", avatarRef: "user-11" }}
         name="Você"
       />,
     );
 
     expect(screen.getByRole("img", { name: "Você" })).toBeInTheDocument();
-    expect(illustration()?.getAttribute("src")).toContain("avatar-11");
+    expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
+      "user-11",
+    );
   });
 
-  it.each([undefined, null, "avatar-99"])(
+  it.each([undefined, null, "avatar-11"])(
     "falls back to the person on a circle for the illustration %j",
     (avatarRef) => {
       renderWithProviders(

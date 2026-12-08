@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AVATAR_REFS } from "@pingo/shared-types";
+import { isUserAvatarRef, type UserAvatarRef } from "@pingo/shared-types";
 import type {
   GoogleSignInResponseDTO,
   MeResponseDTO,
@@ -83,8 +83,10 @@ export const UpdateProfileDTOSchema = z.object({
     .email("Invalid email format")
     .optional(),
   language: z.enum(["en", "pt-BR", "es"]).optional(),
-  /** The illustration the user shows: one of the gallery's. */
-  avatarRef: z.enum(AVATAR_REFS).optional(),
+  /** The avatar the user shows: one of `USER_AVATAR_REFS`. */
+  avatarRef: z
+    .custom<UserAvatarRef>(isUserAvatarRef, "Invalid avatar")
+    .optional(),
 });
 
 export type UpdateProfileDTO = z.infer<typeof UpdateProfileDTOSchema>;

@@ -33,7 +33,7 @@ describe("AssignChatUseCase", () => {
     handoffs = noHandoffs();
     conversations = new InMemoryConversationsRepository();
     conversations.addChat({ deviceId: "d1", jid: "ana@lid" });
-    conversations.addUser("user-1", "Ana", undefined, "avatar-12");
+    conversations.addUser("user-1", "Ana", undefined, "user-12");
     agents = new InMemoryAgentsRepository();
     useCase = new AssignChatUseCase(
       conversations,
@@ -48,7 +48,7 @@ describe("AssignChatUseCase", () => {
       type: "user",
       id: "user-1",
       name: "Ana",
-      avatarRef: "avatar-12",
+      avatarRef: "user-12",
     });
     expect(conversations.assigneeOf(chatId)).toMatchObject({ id: "user-1" });
     expect(handoffs.execute).toHaveBeenCalledWith(

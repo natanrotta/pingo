@@ -121,7 +121,7 @@ describe("ResendMessageUseCase", () => {
       type: "user",
       id: "user-1",
       name: "Ana",
-      avatarRef: "avatar-01",
+      avatarRef: "user-01",
     });
   });
 

@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import type { AvatarRef } from "@pingo/shared-types";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { AuthContext } from "@/modules/auth/presentation/context/authContextValue";
 
 /**
@@ -9,6 +9,6 @@ import { AuthContext } from "@/modules/auth/presentation/context/authContextValu
  * `useAuth`, it does not need the provider, so a part that only draws it can
  * be rendered alone.
  */
-export function useUserAvatarRef(): AvatarRef | null {
+export function useUserAvatarRef(): UserAvatarRef | null {
   return useContext(AuthContext)?.user?.avatarRef ?? null;
 }

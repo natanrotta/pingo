@@ -1,7 +1,7 @@
 import { injectable } from "tsyringe";
 import type {
   AssigneeDTO,
-  AvatarRef,
+  UserAvatarRef,
   CrmEventSource,
   DealEventType,
 } from "@pingo/shared-types";
@@ -60,7 +60,7 @@ const authorOf = (row: CrmEventRow): AssigneeDTO | null => {
       name: row.user_name,
       // The user's illustration of now; `user_avatar_ref_chk` keeps it in the list.
       ...(row.user_avatar_ref !== null && {
-        avatarRef: row.user_avatar_ref as AvatarRef,
+        avatarRef: row.user_avatar_ref as UserAvatarRef,
       }),
     };
   }
