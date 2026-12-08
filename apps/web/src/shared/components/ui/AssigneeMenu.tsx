@@ -25,6 +25,9 @@ interface AssigneeMenuProps {
   value: AssigneeDTO | null;
   /** The agents offered (the active ones). */
   agents: readonly AgentRefDTO[];
+  /** The illustration of the session's user, which "you" shows: in the list
+   *  and, being the newest, over the one `value` carries. */
+  userAvatarRef?: string | null;
   /** Only told a choice other than the current one. */
   onChange: (target: AssigneeTarget) => void;
   /** A change is being saved. */
@@ -63,6 +66,7 @@ const ITEM = {
 export const AssigneeMenu = memo(function AssigneeMenu({
   value,
   agents,
+  userAvatarRef,
   onChange,
   isBusy = false,
   variant = "compact",
@@ -87,6 +91,12 @@ export const AssigneeMenu = memo(function AssigneeMenu({
         : value.name;
   const shortName = value === null ? t("assignee.nobodyShort") : name;
   const isField = variant === "field";
+  // The account has one user: whoever `value` names is the session's.
+  const user = {
+    type: "user",
+    avatarRef:
+      userAvatarRef ?? (value?.type === "user" ? value.avatarRef : null),
+  } as const;
 
   const choose = (key: string) => {
     if (key === current) return;
@@ -117,7 +127,10 @@ export const AssigneeMenu = memo(function AssigneeMenu({
           aria-label={t("assignee.current", { name })}
           data-cy={dataCy}
         >
-          <AssigneeAvatar assignee={value} size={isField ? 24 : 22} />
+          <AssigneeAvatar
+            assignee={value?.type === "user" ? user : value}
+            size={isField ? 24 : 22}
+          />
           <chakra.span
             truncate
             flex={isField ? "1" : undefined}
@@ -143,7 +156,7 @@ export const AssigneeMenu = memo(function AssigneeMenu({
           onValueChange={(details) => choose(details.value)}
         >
           <MenuRadioItem value={USER} {...ITEM}>
-            <AssigneeAvatar assignee={{ type: "user" }} size={24} />
+            <AssigneeAvatar assignee={user} size={24} />
             <chakra.span truncate>{t("assignee.you")}</chakra.span>
           </MenuRadioItem>
           {offered.length > 0 ? (

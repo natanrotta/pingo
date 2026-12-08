@@ -30,6 +30,8 @@ interface BoardToolbarProps {
   onStatusChange: (status: StatusFilter) => void;
   /** The agents a deal can be with (the active ones). */
   agents: readonly AgentRefDTO[];
+  /** The illustration of the session's user, on the option of its deals. */
+  userAvatarRef?: string | null;
   assignee: AssigneeChoice;
   onAssigneeChange: (assignee: AssigneeChoice) => void;
   sort: DealSort;
@@ -52,6 +54,7 @@ export const BoardToolbar = memo(function BoardToolbar({
   status,
   onStatusChange,
   agents,
+  userAvatarRef,
   assignee,
   onAssigneeChange,
   sort,
@@ -66,7 +69,12 @@ export const BoardToolbar = memo(function BoardToolbar({
       {
         value: "user",
         label: t("deals.assignee.filter.user"),
-        icon: <AssigneeAvatar assignee={{ type: "user" }} size={16} />,
+        icon: (
+          <AssigneeAvatar
+            assignee={{ type: "user", avatarRef: userAvatarRef }}
+            size={16}
+          />
+        ),
       },
       {
         value: "none",
@@ -84,7 +92,7 @@ export const BoardToolbar = memo(function BoardToolbar({
         ),
       })),
     ],
-    [agents, t, tc],
+    [agents, userAvatarRef, t, tc],
   );
   const statusOptions = useMemo(
     () => [

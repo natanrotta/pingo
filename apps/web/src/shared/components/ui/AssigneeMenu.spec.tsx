@@ -43,6 +43,43 @@ describe("AssigneeMenu", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
+  it("draws you with the session's illustration, on the button and in the list", async () => {
+    renderWithProviders(
+      <AssigneeMenu
+        value={{
+          type: "user",
+          id: "u1",
+          name: "Natan",
+          avatarRef: "avatar-04",
+        }}
+        agents={[SDR]}
+        userAvatarRef="avatar-19"
+        onChange={onChange}
+      />,
+    );
+    const drawn = (within: Element) =>
+      within
+        .querySelector('[data-cy="user-avatar-illustration"]')
+        ?.getAttribute("src");
+    const button = screen.getByRole("button", { name: "Responsável: Você" });
+    // The session's is the newest: it wins over the copy the chat carries.
+    expect(drawn(button)).toContain("avatar-19");
+    await userEvent.click(button);
+    expect(
+      drawn(await screen.findByRole("menuitemradio", { name: "Você" })),
+    ).toContain("avatar-19");
+  });
+
+  it("without the session's, draws you with the illustration the value carries", () => {
+    render({ type: "user", id: "u1", name: "Natan", avatarRef: "avatar-04" });
+    expect(
+      screen
+        .getByRole("button", { name: "Responsável: Você" })
+        .querySelector('[data-cy="user-avatar-illustration"]')
+        ?.getAttribute("src"),
+    ).toContain("avatar-04");
+  });
+
   it("asks for nothing when the current one is picked again", async () => {
     render({ type: "user", id: "u1", name: "Natan" });
     await open("Responsável: Você");

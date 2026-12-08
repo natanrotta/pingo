@@ -58,6 +58,16 @@ const isAssignedTo = (
     : assignee?.type === target.type &&
       assignee.id === (target.type === "user" ? target.userId : target.agentId);
 
+const userAssignee = (
+  id: string,
+  user: { name: string; avatarRef?: AvatarRef },
+): AssigneeDTO => ({
+  type: "user",
+  id,
+  name: user.name,
+  avatarRef: user.avatarRef ?? "avatar-01",
+});
+
 const zeroTotals = () => ({ deals: 0, valueCents: 0 });
 
 /** In-memory deals for specs, sorted like the `COLLATE "C"` column. With
@@ -68,7 +78,11 @@ export class InMemoryDealsRepository implements IDealsRepository {
   readonly rows = new Map<string, DealProps>();
   readonly contacts = new Map<string, InMemoryContact>();
   readonly tags = new Map<string, DealTagRef>();
-  readonly users = new Map<string, { accountId: string; name: string }>();
+  /** Without `avatarRef`, the user shows the first illustration. */
+  readonly users = new Map<
+    string,
+    { accountId: string; name: string; avatarRef?: AvatarRef }
+  >();
   readonly agents = new Map<
     string,
     { accountId: string; name: string; color: number }
@@ -384,7 +398,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
     if (target?.type === "user") {
       const user = this.users.get(target.userId);
       if (user?.accountId !== accountId) throw assigneeUserNotFound();
-      assignee = { type: "user", id: target.userId, name: user.name };
+      assignee = userAssignee(target.userId, user);
     } else if (target) {
       assignee = this.agentRef(target.agentId);
     }
@@ -421,8 +435,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
       }
       this.rows.set(row.id, {
         ...row,
-        assignee:
-          user && userId ? { type: "user", id: userId, name: user.name } : null,
+        assignee: user && userId ? userAssignee(userId, user) : null,
       });
       moved++;
     }

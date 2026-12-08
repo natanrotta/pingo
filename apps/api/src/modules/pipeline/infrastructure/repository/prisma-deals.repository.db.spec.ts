@@ -841,6 +841,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
             account_id: account,
             name,
             email: `${crypto.randomUUID()}@db.spec`,
+            avatar_ref: "avatar-12",
           },
         })
       ).id;
@@ -862,7 +863,12 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       expect(deal.assignee).toBeNull();
       const userId = await newUser();
       const agentId = await newAgent();
-      const user = { type: "user", id: userId, name: "Ana" };
+      const user = {
+        type: "user",
+        id: userId,
+        name: "Ana",
+        avatarRef: "avatar-12",
+      };
       const agent = { type: "agent", id: agentId, name: "SDR", color: 3 };
 
       const first = await deals.assign(accountId, deal.id, {
@@ -999,6 +1005,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
           type: "user",
           id: userId,
           name: "Ana",
+          avatarRef: "avatar-12",
         });
       }
       expect(

@@ -11,16 +11,10 @@
     }
   },
   "profile": {
-    "photo": {
-      "change": "Trocar foto",
-      "remove": "Remover foto",
-      "menu": "Foto de perfil",
-      "updated": "Foto atualizada",
-      "removed": "Foto removida",
-      "updateError": "Não foi possível trocar a foto.",
-      "removeError": "Não foi possível remover a foto.",
-      "tooLarge": "A foto passa do limite de 5 MB.",
-      "invalidType": "Formato não suportado. Use JPG, PNG, WebP ou GIF."
+    "avatar": {
+      "change": "Trocar avatar",
+      "description": "É como você aparece no painel, nas conversas e nos negócios.",
+      "error": "Não foi possível trocar o avatar."
     },
     "personalData": "Dados pessoais",
     "personalDataDescription": "Como você aparece no painel e nos avisos do Pingo.",

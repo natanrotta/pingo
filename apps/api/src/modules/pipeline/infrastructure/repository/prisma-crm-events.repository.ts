@@ -1,6 +1,7 @@
 import { injectable } from "tsyringe";
 import type {
   AssigneeDTO,
+  AvatarRef,
   CrmEventSource,
   DealEventType,
 } from "@pingo/shared-types";
@@ -30,6 +31,7 @@ interface CrmEventRow {
   payload: unknown;
   occurred_at: Date;
   user_name: string | null;
+  user_avatar_ref: string | null;
   agent_name: string | null;
   agent_color: number | null;
 }
@@ -52,7 +54,15 @@ const authorOf = (row: CrmEventRow): AssigneeDTO | null => {
     };
   }
   if (row.actor_user_id && row.user_name !== null) {
-    return { type: "user", id: row.actor_user_id, name: row.user_name };
+    return {
+      type: "user",
+      id: row.actor_user_id,
+      name: row.user_name,
+      // The user's illustration of now; `user_avatar_ref_chk` keeps it in the list.
+      ...(row.user_avatar_ref !== null && {
+        avatarRef: row.user_avatar_ref as AvatarRef,
+      }),
+    };
   }
   return null;
 };
@@ -107,7 +117,8 @@ export class PrismaCrmEventsRepository implements ICrmEventsRepository {
         SELECT e.id, e.account_id, e.deal_id, e.contact_id, e.type,
                e.actor_user_id, e.actor_agent_id, e.source, e.ai_action_id,
                e.payload, e.occurred_at,
-               u.name AS user_name, a.name AS agent_name, a.color AS agent_color
+               u.name AS user_name, u.avatar_ref AS user_avatar_ref,
+               a.name AS agent_name, a.color AS agent_color
         FROM crm_event e
         LEFT JOIN "user" u
           ON u.id = e.actor_user_id AND u.account_id = e.account_id

@@ -21,12 +21,15 @@ const demoUser = {
   accountId: "account-1",
   accountName: "Demo Account",
   avatarUrl: null,
+  avatarRef: "avatar-01",
 };
 
 async function openPanel() {
   const user = userEvent.setup();
   renderWithProviders(<DevQuickLogin />);
-  await user.click(screen.getByRole("button", { name: new RegExp(text.title) }));
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(text.title) }),
+  );
   return user;
 }
 
@@ -48,7 +51,9 @@ describe("DevQuickLogin", () => {
     renderWithProviders(<DevQuickLogin />);
     expect(get).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(text.title) }));
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(text.title) }),
+    );
 
     expect(await screen.findByText(/demo@example\.com/)).toBeInTheDocument();
   });
@@ -59,9 +64,13 @@ describe("DevQuickLogin", () => {
     sessionStorage.setItem(STORAGE_KEYS.emailVerifyToken, "scoped-token");
     const user = await openPanel();
 
-    await user.click(await screen.findByRole("button", { name: /demo@example\.com/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /demo@example\.com/ }),
+    );
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith(ROUTE_PATHS.devices));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(ROUTE_PATHS.devices),
+    );
     expect(post).toHaveBeenCalledWith(
       "/dev/impersonate",
       { userId: "user-1" },
@@ -75,7 +84,9 @@ describe("DevQuickLogin", () => {
     vi.spyOn(httpClient, "post").mockRejectedValue(new Error("boom"));
     const user = await openPanel();
 
-    await user.click(await screen.findByRole("button", { name: /demo@example\.com/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /demo@example\.com/ }),
+    );
 
     await waitFor(() =>
       expect(showErrorMock).toHaveBeenCalledWith(undefined, text.signInError),

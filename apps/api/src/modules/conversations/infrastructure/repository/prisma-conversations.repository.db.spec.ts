@@ -94,6 +94,7 @@ describe.skipIf(noTestDatabase)(
             account_id: accountId,
             name,
             email: `${randomUUID()}@example.com`,
+            avatar_ref: "avatar-12",
           },
         });
       const addAgent = (
@@ -146,6 +147,7 @@ describe.skipIf(noTestDatabase)(
           type: "user",
           id: user.id,
           name: "Ana",
+          avatarRef: "avatar-12",
         });
 
         await sut.setAssignee(device.accountId, chat.id, {

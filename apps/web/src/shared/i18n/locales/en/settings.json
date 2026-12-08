@@ -11,16 +11,10 @@
     }
   },
   "profile": {
-    "photo": {
-      "change": "Change photo",
-      "remove": "Remove photo",
-      "menu": "Profile photo",
-      "updated": "Photo updated",
-      "removed": "Photo removed",
-      "updateError": "Could not change the photo.",
-      "removeError": "Could not remove the photo.",
-      "tooLarge": "The photo is over the 5 MB limit.",
-      "invalidType": "Unsupported format. Use JPG, PNG, WebP or GIF."
+    "avatar": {
+      "change": "Change avatar",
+      "description": "It is how you show in the dashboard, in chats and in deals.",
+      "error": "Could not change the avatar."
     },
     "personalData": "Personal details",
     "personalDataDescription": "How you appear in the dashboard and in Pingo's notices.",

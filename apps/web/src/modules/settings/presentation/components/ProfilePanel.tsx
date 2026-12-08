@@ -6,7 +6,7 @@ import { FormField } from "@/shared/components/forms/FormField";
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { Panel } from "@/shared/components/ui/Panel";
 import type { AuthUser } from "@/modules/auth";
-import { ProfilePhoto } from "@/modules/settings/presentation/components/ProfilePhoto";
+import { ProfileAvatar } from "@/modules/settings/presentation/components/ProfileAvatar";
 import { useSaveName } from "@/modules/settings/presentation/hooks/useProfile";
 
 const FORM_ID = "profile-name";
@@ -16,7 +16,7 @@ interface ProfilePanelProps {
 }
 
 /**
- * Perfil: the photo, the name (saved with the button at the top, only while
+ * Perfil: the illustration (picked in a gallery and saved at once), the name (saved with the button at the top, only while
  * it differs from the saved one and is not empty) and the e-mail, read-only.
  */
 export function ProfilePanel({ user }: ProfilePanelProps) {
@@ -39,7 +39,7 @@ export function ProfilePanel({ user }: ProfilePanelProps) {
   return (
     <Panel>
       <Flex align="center" gap="4" px="5" py="18px" wrap="wrap">
-        <ProfilePhoto user={user} />
+        <ProfileAvatar user={user} />
         <Flex direction="column" flex="1" minW="0">
           <Text fontSize="lg" fontWeight="600" color="text.primary" truncate>
             {user.name}

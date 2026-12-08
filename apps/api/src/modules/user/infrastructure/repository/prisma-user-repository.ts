@@ -1,4 +1,5 @@
 import { injectable } from "tsyringe";
+import type { AvatarRef } from "@pingo/shared-types";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
   IUserRepository,
@@ -30,6 +31,8 @@ export class PrismaUserRepository implements IUserRepository {
       status: data.status as UserStatus,
       emailVerified: data.email_verified,
       avatarUrl: data.avatar_url,
+      // `user_avatar_ref_chk` keeps it in the list.
+      avatarRef: data.avatar_ref as AvatarRef,
       language: data.language,
       tokenVersion: data.token_version,
       tokenExpiresAt: data.token_expires_at,
@@ -119,6 +122,7 @@ export class PrismaUserRepository implements IUserRepository {
             status: data.status as "ACTIVE" | "PENDING",
           }),
           ...(data.language !== undefined && { language: data.language }),
+          ...(data.avatarRef !== undefined && { avatar_ref: data.avatarRef }),
         },
       });
       return this.toEntity(user);

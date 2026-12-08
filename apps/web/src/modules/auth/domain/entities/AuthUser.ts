@@ -1,3 +1,5 @@
+import type { AvatarRef } from "@pingo/shared-types";
+
 /**
  * Single-user auth model for the boilerplate. There are no accounts,
  * memberships, onboarding, or subscription concepts here — just the
@@ -14,6 +16,8 @@ export interface AuthUser {
   /** `false` for a Google-only account: there is no password to change. */
   hasPassword: boolean;
   avatarUrl: string;
+  /** The illustration the user shows, picked in the profile. */
+  avatarRef: AvatarRef;
   language: string;
 }
 
@@ -66,4 +70,5 @@ export interface UpdateProfileInput {
   name?: string;
   email?: string;
   language?: string;
+  avatarRef?: AvatarRef;
 }

@@ -101,6 +101,13 @@ export const dealRemovedEvent = (
   payload: names,
 });
 
+/** What the history keeps of who a deal was with: the name of the moment.
+ *  The user's illustration is read live, so it is not copied. */
+const snapshotOf = (assignee: AssigneeDTO | null): AssigneeDTO | null =>
+  assignee?.type === "user"
+    ? { type: "user", id: assignee.id, name: assignee.name }
+    : assignee;
+
 /** `assigned` when the author took it for itself, else `passed_on`. */
 export function dealAssignedEvent(
   accountId: string,
@@ -111,7 +118,9 @@ export function dealAssignedEvent(
   occurredAt: Date,
 ): NewCrmEvent {
   const common = base(accountId, deal, origin, occurredAt);
-  return change.to && isSelfAssignment(origin.actor, target)
-    ? { ...common, type: "assigned", payload: { ...change, to: change.to } }
-    : { ...common, type: "passed_on", payload: change };
+  const to = snapshotOf(change.to);
+  const from = snapshotOf(change.from);
+  return to && isSelfAssignment(origin.actor, target)
+    ? { ...common, type: "assigned", payload: { to, from } }
+    : { ...common, type: "passed_on", payload: { to, from } };
 }

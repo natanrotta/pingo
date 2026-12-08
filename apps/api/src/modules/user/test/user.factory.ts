@@ -14,6 +14,7 @@ export function makeUser(overrides: Partial<UserProps> = {}): User {
     status: "ACTIVE",
     emailVerified: true,
     avatarUrl: null,
+    avatarRef: "avatar-01",
     language: "pt-BR",
     tokenVersion: 0,
     tokenExpiresAt: null,

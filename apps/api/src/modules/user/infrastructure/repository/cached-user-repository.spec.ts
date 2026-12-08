@@ -27,6 +27,19 @@ describe("CachedUserRepository", () => {
     expect(inner.findById).toHaveBeenCalledTimes(1); // no second DB hit
   });
 
+  it("findById: a hit carries the same illustration as the database's user", async () => {
+    const { sut, inner } = setup();
+    inner.findById.mockResolvedValue(
+      makeUser({ id: "u1", avatarRef: "avatar-27" }),
+    );
+
+    await sut.findById("u1");
+    const hit = await sut.findById("u1");
+
+    expect(inner.findById).toHaveBeenCalledTimes(1);
+    expect(hit?.avatarRef).toBe("avatar-27");
+  });
+
   it("incrementTokenVersion evicts → the revocation is seen on the next request", async () => {
     const { sut, inner, cache } = setup();
     await sut.findById("u1");

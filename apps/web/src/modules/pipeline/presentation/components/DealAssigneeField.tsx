@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { AgentRefDTO } from "@pingo/shared-types";
 import { Field } from "@/components/ui/field";
+import { useUserAvatarRef } from "@/modules/auth";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import { useDealAssignee } from "@/modules/pipeline/presentation/hooks/useDealAssignee";
 import { AssigneeMenu } from "@/shared/components/ui/AssigneeMenu";
@@ -21,6 +22,7 @@ export function DealAssigneeField({
 }: DealAssigneeFieldProps) {
   const { t } = useTranslation("common");
   const { assign, isSaving } = useDealAssignee(pipelineId, deal.id);
+  const userAvatarRef = useUserAvatarRef();
   return (
     <Field label={t("assignee.label")}>
       <AssigneeMenu
@@ -28,6 +30,7 @@ export function DealAssigneeField({
         portalled={false}
         value={deal.assignee}
         agents={agents}
+        userAvatarRef={userAvatarRef}
         onChange={assign}
         isBusy={isSaving}
         dataCy="pipeline-deal-assignee"

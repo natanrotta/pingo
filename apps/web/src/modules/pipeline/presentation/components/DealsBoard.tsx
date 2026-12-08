@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useAgentsList } from "@/modules/ai-actions";
+import { useUserAvatarRef } from "@/modules/auth";
 import { useTags } from "@/modules/contacts";
 import type {
   DealCard,
@@ -49,6 +50,7 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   );
   // A deal goes to an active agent only: the filter and the modal offer those.
   const agentsQuery = useAgentsList();
+  const userAvatarRef = useUserAvatarRef();
   const agents = useMemo(
     () => (agentsQuery.data ?? []).filter((agent) => agent.active),
     [agentsQuery.data],
@@ -166,6 +168,7 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         status={filters.status}
         onStatusChange={filters.setStatus}
         agents={agents}
+        userAvatarRef={userAvatarRef}
         assignee={filters.assignee}
         onAssigneeChange={filters.setAssignee}
         sort={filters.sort}

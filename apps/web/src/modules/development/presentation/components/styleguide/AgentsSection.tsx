@@ -24,10 +24,13 @@ const AGENTS: AgentRefDTO[] = [
 const AGENT_COLORS = Array.from({ length: AGENT_COLOR_COUNT }, (_, i) => i);
 const NAV_COUNTS = [1, 12, 120];
 const noop = () => undefined;
+const USER_AVATAR = "avatar-14";
 
 const assigneeOf = (target: AssigneeTarget): AssigneeDTO | null => {
   if (target === null) return null;
-  if (target.type === "user") return { type: "user", id: "u1", name: "Você" };
+  if (target.type === "user") {
+    return { type: "user", id: "u1", name: "Você", avatarRef: USER_AVATAR };
+  }
   const agent = AGENTS.find(({ id }) => id === target.agentId) ?? AGENTS[0];
   return { type: "agent", ...agent };
 };
@@ -49,15 +52,26 @@ function Avatars() {
         <AgentAvatar color={1} size={36} />
         <AgentAvatar color={1} size={48} />
       </Flex>
-      <StyleguideLabel>Responsável: agente, pessoa e ninguém</StyleguideLabel>
+      <StyleguideLabel>
+        Responsável: agente, você (a ilustração do perfil; sem ela, a pessoa no
+        círculo cinza) e ninguém
+      </StyleguideLabel>
       <Flex gap={3} wrap="wrap" align="center">
         <AssigneeAvatar
           assignee={{ type: "agent", color: 3 }}
           name="Follow-up"
         />
-        <AssigneeAvatar assignee={{ type: "user" }} name="Você" />
+        <AssigneeAvatar
+          assignee={{ type: "user", avatarRef: USER_AVATAR }}
+          name="Você"
+        />
+        <AssigneeAvatar assignee={{ type: "user" }} name="Você, sem avatar" />
         <AssigneeAvatar assignee={null} name="Ninguém" />
         <AssigneeAvatar assignee={{ type: "agent", color: 3 }} size={36} />
+        <AssigneeAvatar
+          assignee={{ type: "user", avatarRef: USER_AVATAR }}
+          size={36}
+        />
         <AssigneeAvatar assignee={{ type: "user" }} size={36} />
         <AssigneeAvatar assignee={null} size={36} />
       </Flex>
@@ -80,6 +94,7 @@ function AssigneeMenus() {
         <AssigneeMenu
           value={compact}
           agents={AGENTS}
+          userAvatarRef={USER_AVATAR}
           onChange={(target) => setCompact(assigneeOf(target))}
           dataCy="styleguide-assignee-compact"
         />
@@ -88,6 +103,7 @@ function AssigneeMenus() {
             variant="field"
             value={field}
             agents={AGENTS}
+            userAvatarRef={USER_AVATAR}
             onChange={(target) => setField(assigneeOf(target))}
             dataCy="styleguide-assignee-field"
           />
@@ -95,6 +111,7 @@ function AssigneeMenus() {
         <AssigneeMenu
           value={assigneeOf({ type: "user" })}
           agents={AGENTS}
+          userAvatarRef={USER_AVATAR}
           onChange={noop}
           isBusy
           dataCy="styleguide-assignee-busy"

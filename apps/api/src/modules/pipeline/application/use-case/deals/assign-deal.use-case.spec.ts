@@ -20,7 +20,11 @@ const setup = async () => {
   };
   const sdr = seedAgent("SDR");
   const closer = seedAgent("Closer");
-  deals.users.set("u-1", { accountId: "a", name: "Ana" });
+  deals.users.set("u-1", {
+    accountId: "a",
+    name: "Ana",
+    avatarRef: "avatar-12",
+  });
   deals.users.set("u-9", { accountId: "b", name: "Outra" });
   const deal = (await deals.create("a", {
     pipelineId,
@@ -49,13 +53,16 @@ const setup = async () => {
   };
 };
 
+/** As the history keeps the user: the name of the moment, no illustration. */
 const ana = { type: "user", id: "u-1", name: "Ana" };
+/** As a read of the deal shows the user. */
+const anaNow = { ...ana, avatarRef: "avatar-12" };
 
 describe("AssignDealUseCase", () => {
   it("the user takes a deal for itself: assigned, from nobody", async () => {
     const { assign, deals, deal, recorder } = await setup();
-    expect(await assign({ type: "user", userId: "u-1" })).toEqual(ana);
-    expect((await deals.findById("a", deal.id))?.assignee).toEqual(ana);
+    expect(await assign({ type: "user", userId: "u-1" })).toEqual(anaNow);
+    expect((await deals.findById("a", deal.id))?.assignee).toEqual(anaNow);
     expect(recorder.jobs()).toEqual([
       expect.objectContaining({
         accountId: "a",

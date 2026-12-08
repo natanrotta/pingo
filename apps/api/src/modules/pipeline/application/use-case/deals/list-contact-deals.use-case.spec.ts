@@ -33,7 +33,11 @@ describe("ListContactDealsUseCase", () => {
   it("lists the contact's deals of every pipeline, the newest first, with the names", async () => {
     const { sut, deals, first, second, pipelineId, base, other } =
       await setup();
-    deals.users.set("u-1", { accountId: "a", name: "Ana" });
+    deals.users.set("u-1", {
+      accountId: "a",
+      name: "Ana",
+      avatarRef: "avatar-12",
+    });
     await deals.assign("a", first.id, { type: "user", userId: "u-1" });
 
     expect(await sut.execute({ accountId: "a", contactId: "c1" })).toEqual([
@@ -54,7 +58,12 @@ describe("ListContactDealsUseCase", () => {
         stageId: base.id,
         stageName: base.name,
         status: "OPEN",
-        assignee: { type: "user", id: "u-1", name: "Ana" },
+        assignee: {
+          type: "user",
+          id: "u-1",
+          name: "Ana",
+          avatarRef: "avatar-12",
+        },
         createdAt: expect.any(String),
       },
     ]);

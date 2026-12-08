@@ -4,14 +4,14 @@ import { AppError } from "@/core/errors/AppError";
 import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
 import { HttpAuthRepository } from "./HttpAuthRepository";
 
-const { getMock, postMock, deleteMock } = vi.hoisted(() => ({
+const { getMock, postMock, putMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
-  deleteMock: vi.fn(),
+  putMock: vi.fn(),
 }));
 
 vi.mock("@/core/http/httpClient", () => ({
-  httpClient: { get: getMock, post: postMock, delete: deleteMock },
+  httpClient: { get: getMock, post: postMock, put: putMock },
 }));
 
 const ME = {
@@ -21,6 +21,7 @@ const ME = {
   emailVerified: true,
   hasPassword: true,
   avatarUrl: null,
+  avatarRef: "avatar-05",
   language: "pt-BR",
 };
 
@@ -40,7 +41,11 @@ describe("HttpAuthRepository.getCurrentUser", () => {
 
     const user = await repository.getCurrentUser();
 
-    expect(user).toMatchObject({ id: "u1", email: "demo@example.com" });
+    expect(user).toMatchObject({
+      id: "u1",
+      email: "demo@example.com",
+      avatarRef: "avatar-05",
+    });
     expect(getMock).toHaveBeenCalledWith("/auth/me", {
       skipSessionExpiredRedirect: true,
     });
@@ -118,15 +123,17 @@ describe("HttpAuthRepository.getCurrentUser", () => {
   });
 });
 
-describe("HttpAuthRepository.removeAvatar", () => {
+describe("HttpAuthRepository.updateProfile", () => {
   const repository = new HttpAuthRepository();
 
-  it("deletes the photo and returns the user without one", async () => {
-    deleteMock.mockResolvedValueOnce({ ...ME, hasPassword: false });
+  it("saves the illustration alone and returns the user with it", async () => {
+    putMock.mockResolvedValueOnce({ ...ME, avatarRef: "avatar-21" });
 
-    const user = await repository.removeAvatar();
+    const user = await repository.updateProfile({ avatarRef: "avatar-21" });
 
-    expect(deleteMock).toHaveBeenCalledWith("/auth/profile/avatar");
-    expect(user).toMatchObject({ avatarUrl: "", hasPassword: false });
+    expect(putMock).toHaveBeenCalledWith("/auth/profile", {
+      avatarRef: "avatar-21",
+    });
+    expect(user).toMatchObject({ id: "u1", avatarRef: "avatar-21" });
   });
 });

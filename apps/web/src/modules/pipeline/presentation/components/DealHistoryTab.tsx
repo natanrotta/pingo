@@ -136,10 +136,7 @@ const DealHistoryRow = memo(function DealHistoryRow({
   return (
     <Flex as="li" gap="3" align="flex-start" data-cy="pipeline-deal-event">
       {actor ? (
-        <AssigneeAvatar
-          assignee={actor.type === "agent" ? actor : { type: "user" }}
-          size={26}
-        />
+        <AssigneeAvatar assignee={actor} size={26} />
       ) : (
         <Flex
           as="span"

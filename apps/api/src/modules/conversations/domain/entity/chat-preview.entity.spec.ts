@@ -61,7 +61,12 @@ describe("ChatPreview", () => {
 
   it("says who the chat is with: nobody, the user or an agent", () => {
     expect(new ChatPreview(makeChat(), null).toJSON().assignee).toBeNull();
-    const user = { type: "user", id: "user-1", name: "Ana" } as const;
+    const user = {
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "avatar-09",
+    } as const;
     const withUser = new ChatPreview(makeChat({ assignee: user }), null);
     expect(withUser.assignee).toEqual(user);
     expect(withUser.toJSON().assignee).toEqual(user);

@@ -1,5 +1,5 @@
 import { injectable } from "tsyringe";
-import type { DevUserListItemDTO } from "@pingo/shared-types";
+import type { AvatarRef, DevUserListItemDTO } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { IDevUserRepository } from "@modules/auth/domain/repository/dev-user-repository.interface";
@@ -21,6 +21,7 @@ export class PrismaDevUserRepository implements IDevUserRepository {
           name: true,
           email: true,
           avatar_url: true,
+          avatar_ref: true,
           account_id: true,
           account: { select: { name: true } },
         },
@@ -34,6 +35,7 @@ export class PrismaDevUserRepository implements IDevUserRepository {
         accountId: user.account_id,
         accountName: user.account.name,
         avatarUrl: user.avatar_url,
+        avatarRef: user.avatar_ref as AvatarRef,
       }));
     } catch (error) {
       throw mapPrismaError(error);

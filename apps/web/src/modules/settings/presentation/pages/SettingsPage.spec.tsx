@@ -17,12 +17,11 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
       emailVerified: true,
       hasPassword: true,
       avatarUrl: "",
+      avatarRef: "avatar-01",
       language: "pt-BR",
     },
     isSubmitting: false,
     updateProfile: vi.fn(),
-    uploadAvatar: vi.fn(),
-    removeAvatar: vi.fn(),
     requestPasswordReset: vi.fn(),
   }),
 }));
@@ -76,9 +75,12 @@ describe("SettingsPage", () => {
       initialEntries: ["/settings?tab=approvals"],
     });
 
-    expect(
-      screen.getAllByRole("tab").map((tab) => tab.textContent),
-    ).toEqual(["Perfil", "Preferências", "Aprovações", "Segurança"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Perfil",
+      "Preferências",
+      "Aprovações",
+      "Segurança",
+    ]);
     expect(screen.getByRole("tab", { name: "Aprovações" })).toHaveAttribute(
       "aria-selected",
       "true",

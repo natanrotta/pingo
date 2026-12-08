@@ -96,7 +96,12 @@ describe("CONTACTS_TOOLS", () => {
       jid: "1@lid",
       contactId: ana.id,
       lastMessageAt: new Date("2026-02-01T10:00:00Z"),
-      assignee: { type: "user", id: "u-1", name: "Dono" },
+      assignee: {
+        type: "user",
+        id: "u-1",
+        name: "Dono",
+        avatarRef: "avatar-01",
+      },
     });
     world.conversations.addChat({
       id: "chat-of-another",

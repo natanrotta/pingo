@@ -11,6 +11,7 @@ describe("ListDevUsersUseCase", () => {
         accountId: "account-1",
         accountName: "Demo User",
         avatarUrl: null,
+        avatarRef: "avatar-01",
       },
     ];
     const repository = mockDevUserRepository();

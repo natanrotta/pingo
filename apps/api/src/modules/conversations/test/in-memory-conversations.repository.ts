@@ -1,4 +1,4 @@
-import type { DeviceType } from "@pingo/shared-types";
+import type { AvatarRef, DeviceType } from "@pingo/shared-types";
 import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Chat,
@@ -99,7 +99,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
   private readonly senders = new Map<string, string>();
   private readonly users = new Map<
     string,
-    { accountId: string; name: string }
+    { accountId: string; name: string; avatarRef: AvatarRef }
   >();
   private readonly agents = new Map<
     string,
@@ -572,8 +572,13 @@ export class InMemoryConversationsRepository implements IConversationsRepository
   }
 
   /** A user of the account: only one of them can be given a chat. */
-  addUser(id: string, name = "Ana", accountId = this.defaultAccountId): void {
-    this.users.set(id, { accountId, name });
+  addUser(
+    id: string,
+    name = "Ana",
+    accountId = this.defaultAccountId,
+    avatarRef: AvatarRef = "avatar-01",
+  ): void {
+    this.users.set(id, { accountId, name, avatarRef });
   }
 
   /** What the chats of an agent show of it; without it, its id. */
@@ -618,7 +623,12 @@ export class InMemoryConversationsRepository implements IConversationsRepository
         ? null
         : assignee.type === "agent"
           ? this.agent(assignee.agentId)
-          : { type: "user", id: assignee.userId, name: user?.name ?? "" };
+          : {
+              type: "user",
+              id: assignee.userId,
+              name: user?.name ?? "",
+              avatarRef: user?.avatarRef ?? "avatar-01",
+            };
     const current = chat.assignee ?? null;
     if (current?.type === next?.type && current?.id === next?.id) return "set";
     chat.assignee = next;
@@ -658,7 +668,12 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     );
     for (const chat of chats) {
       chat.assignee = user
-        ? { type: "user", id: userId as string, name: user.name }
+        ? {
+            type: "user",
+            id: userId as string,
+            name: user.name,
+            avatarRef: user.avatarRef,
+          }
         : null;
     }
     return chats.length;

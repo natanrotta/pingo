@@ -1,4 +1,5 @@
 import { inject, injectable } from "tsyringe";
+import type { AvatarRef } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
@@ -29,6 +30,7 @@ interface SerializedUser {
   status: UserStatus;
   emailVerified: boolean;
   avatarUrl: string | null;
+  avatarRef: AvatarRef;
   language: string;
   tokenVersion: number;
   tokenExpiresAt: string | null;
@@ -61,6 +63,7 @@ const userCodec: CacheCodec<User> = {
     status: u.status as UserStatus,
     emailVerified: u.emailVerified,
     avatarUrl: u.avatarUrl,
+    avatarRef: u.avatarRef,
     language: u.language,
     tokenVersion: u.tokenVersion,
     tokenExpiresAt: iso(u.tokenExpiresAt),
@@ -82,6 +85,7 @@ const userCodec: CacheCodec<User> = {
       status: r.status,
       emailVerified: r.emailVerified,
       avatarUrl: r.avatarUrl,
+      avatarRef: r.avatarRef,
       language: r.language,
       tokenVersion: r.tokenVersion,
       tokenExpiresAt: date(r.tokenExpiresAt),

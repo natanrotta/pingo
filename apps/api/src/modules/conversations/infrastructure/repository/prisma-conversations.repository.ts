@@ -1,6 +1,7 @@
 import { injectable } from "tsyringe";
 import {
   type AgentRefDTO,
+  type AvatarRef,
   type DeviceType,
   type MediaStatus,
   type MessageDeletedScope,
@@ -73,7 +74,7 @@ const CHAT = {
   unread_count: true,
   close_window_at: true,
   // Who answers it, by the chat's own keys: an agent that was deleted too.
-  assignee_user: { select: { id: true, name: true } },
+  assignee_user: { select: { id: true, name: true, avatar_ref: true } },
   assignee_agent: { select: { id: true, key: true, name: true, color: true } },
   ...CHAT_PERSON,
 } as const satisfies Prisma.chatSelect;
@@ -113,7 +114,17 @@ const assigneeOf = ({
   assignee_user: user,
   assignee_agent: agent,
 }: Pick<ChatRow, "assignee_user" | "assignee_agent">): ChatAssignee | null =>
-  user ? { type: "user", ...user } : agent ? { type: "agent", ...agent } : null;
+  user
+    ? {
+        type: "user",
+        id: user.id,
+        name: user.name,
+        // `user_avatar_ref_chk` keeps it in the list.
+        avatarRef: user.avatar_ref as AvatarRef,
+      }
+    : agent
+      ? { type: "agent", ...agent }
+      : null;
 
 const deletedScopeOf = (
   scope: "EVERYONE" | "ME" | null | undefined,

@@ -55,8 +55,29 @@ describe("Chat", () => {
 
   it("is with nobody unless it says who", () => {
     expect(makeChat().assignee).toBeNull();
-    const assignee = { type: "user", id: "user-1", name: "Ana" } as const;
+    const assignee = {
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "avatar-09",
+    } as const;
     expect(makeChat({ assignee }).assignee).toEqual(assignee);
+  });
+
+  it("shows a user assignee with its illustration", () => {
+    expect(
+      toAssigneeDTO({
+        type: "user",
+        id: "user-1",
+        name: "Ana",
+        avatarRef: "avatar-09",
+      }),
+    ).toEqual({
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "avatar-09",
+    });
   });
 
   it("shows an agent assignee without its key", () => {

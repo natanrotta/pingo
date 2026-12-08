@@ -43,7 +43,7 @@ import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
 // deleted one still has its name.
 const include = {
   tags: { select: { tag_id: true } },
-  assignee_user: { select: { id: true, name: true } },
+  assignee_user: { select: { id: true, name: true, avatar_ref: true } },
   assignee_agent: { select: { id: true, name: true, color: true } },
 } as const;
 
@@ -77,7 +77,13 @@ const assigneeOf = (
   row.assignee_agent
     ? { type: "agent", ...row.assignee_agent }
     : row.assignee_user
-      ? { type: "user", ...row.assignee_user }
+      ? {
+          type: "user",
+          id: row.assignee_user.id,
+          name: row.assignee_user.name,
+          // `user_avatar_ref_chk` keeps it in the list.
+          avatarRef: row.assignee_user.avatar_ref as AvatarRef,
+        }
       : null;
 
 const isAssignedTo = (row: DealRow, target: AssigneeTarget): boolean =>

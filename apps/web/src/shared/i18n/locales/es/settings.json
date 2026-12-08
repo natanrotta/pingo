@@ -11,16 +11,10 @@
     }
   },
   "profile": {
-    "photo": {
-      "change": "Cambiar foto",
-      "remove": "Quitar foto",
-      "menu": "Foto de perfil",
-      "updated": "Foto actualizada",
-      "removed": "Foto quitada",
-      "updateError": "No se pudo cambiar la foto.",
-      "removeError": "No se pudo quitar la foto.",
-      "tooLarge": "La foto supera el límite de 5 MB.",
-      "invalidType": "Formato no admitido. Usa JPG, PNG, WebP o GIF."
+    "avatar": {
+      "change": "Cambiar avatar",
+      "description": "Así apareces en el panel, en las conversaciones y en los negocios.",
+      "error": "No se pudo cambiar el avatar."
     },
     "personalData": "Datos personales",
     "personalDataDescription": "Cómo apareces en el panel y en los avisos de Pingo.",

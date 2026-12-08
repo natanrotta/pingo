@@ -31,6 +31,33 @@ describe("AvatarGalleryModal", () => {
     );
   });
 
+  it("is a contact's gallery by default, and takes another title and description", async () => {
+    const { unmount } = renderWithProviders(
+      <AvatarGalleryModal isOpen onClose={vi.fn()} onSelect={vi.fn()} />,
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Escolher avatar",
+    });
+    expect(dialog).toHaveTextContent("Ele aparece no lugar da foto.");
+    unmount();
+
+    renderWithProviders(
+      <AvatarGalleryModal
+        isOpen
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        title="Trocar avatar"
+        description="É como você aparece."
+      />,
+    );
+    const own = await screen.findByRole("dialog", { name: "Trocar avatar" });
+    expect(own).toHaveTextContent("É como você aparece.");
+    expect(own).not.toHaveTextContent("Ele aparece no lugar da foto.");
+    expect(screen.getByRole("group", { name: "Trocar avatar" })).toBe(
+      own.querySelector('[data-cy="avatar-gallery"]'),
+    );
+  });
+
   it("picks another one and closes", async () => {
     const { onSelect, onClose } = renderGallery();
     await userEvent.click(
