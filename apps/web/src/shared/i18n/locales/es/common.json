@@ -237,5 +237,10 @@
     "nobody": "Sin responsable",
     "nobodyShort": "Nadie",
     "agents": "Agentes"
+  },
+  "schedule": {
+    "date": "Fecha",
+    "time": "Hora",
+    "helper": "Hora de Brasilia. De 5 minutos a 90 días desde ahora."
   }
 }

@@ -14,7 +14,6 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
     user: {
       name: "Ana Teste",
       email: "ana@teste.com",
-      avatarUrl: "",
       avatarRef: "user-07",
     },
     isSubmitting: false,

@@ -139,8 +139,8 @@ export class PrismaCrmEventsRepository implements ICrmEventsRepository {
     limit: number,
   ): Promise<StageMoveCount[]> {
     try {
-      // No index has the type or the date alone: it reads the account's
-      // events, which is the history of its deals.
+      // The partial index `crm_event_stage_moved_idx` (account, date, only
+      // the stage moves).
       return await prisma.$queryRaw<StageMoveCount[]>`
         SELECT payload->>'fromStageId' AS "fromStageId",
                (array_agg(payload->>'fromStageName' ORDER BY occurred_at DESC))[1]

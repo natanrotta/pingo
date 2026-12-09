@@ -165,10 +165,10 @@ lifecycle rule below. The prefixes the API writes:
 | `uploads/<accountId>/<uploadId>` | a file of `POST /media` (dashboard, `/api/v1`, MCP), usable for 24 h. It has no row in the database: a message sent with it gets its own copy under `media/` | **only the lifecycle rule: delete `uploads/` after 7 days**. The API never deletes one, so without the rule they stay for good |
 | `media/<accountId>/<deviceId>/<id>` | the file of a message: copied from its channel, or from the upload it was sent with | the API: the daily task `deletedFiles` after its message is deleted, and the deletion of its device (the whole folder) |
 | `avatars/<accountId>/<deviceId>/…` | the photo of a chat (fetched again every 7 days) and of the device | the API: when a photo is replaced, and the deletion of the device (the whole folder) |
-| `avatars/<userId>.<random>.<ext>` | a user's photo: a **new key per upload**, so a cache never shows the old one | the API, on a change or a removal (only keys that start with `avatars/<userId>.`) |
 
 No rule on `media/` or `avatars/`: the database points at them. The API deletes those best-effort, with no list of what is left to delete: a file it could not delete (the storage was down) stays, unreachable, until somebody removes it by hand. The old `instagram/` prefix is gone; delete what is
-left of it, if any.
+left of it, if any. So are the users' uploaded photos (`avatars/<userId>.<random>.<ext>`, files right under `avatars/`): a user's
+picture is now a file of the web app, and nothing reads or deletes those.
 
 ## Operator decisions / secrets
 

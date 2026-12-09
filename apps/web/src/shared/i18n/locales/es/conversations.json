@@ -160,7 +160,8 @@
     "removeFile": "Quitar archivo",
     "sendTemplate": "Enviar plantilla",
     "blocked": "Este número no puede enviar ahora. Consulta el motivo y qué hacer en la página del dispositivo.",
-    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes."
+    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes.",
+    "schedule": "Programar mensaje"
   },
   "closed": {
     "template": "La ventana de 24 h se cerró. Envía una plantilla para retomar.",
@@ -242,5 +243,42 @@
     "handedOffHint": "El agente dejó de responder aquí y espera a una persona.",
     "attendedBy": "{{name}} está atendiendo",
     "sentBy": "Enviado por {{name}}"
+  },
+  "scheduled": {
+    "when": "{{day}} a las {{time}}",
+    "failedAt": "No enviado · era para {{when}}",
+    "summary": {
+      "waiting_one": "{{count}} mensaje programado",
+      "waiting_other": "{{count}} mensajes programados",
+      "failed_one": "{{count}} no enviado",
+      "failed_other": "{{count}} no enviados"
+    },
+    "listLabel": "Mensajes programados",
+    "edit": "Editar mensaje programado",
+    "reschedule": "Reprogramar mensaje",
+    "cancel": "Cancelar programación",
+    "cancelTitle": "¿Cancelar la programación?",
+    "cancelDescription": "El mensaje no se enviará. No se puede deshacer.",
+    "cancelConfirm": "Cancelar programación",
+    "modal": {
+      "title": "Programar mensaje",
+      "editTitle": "Editar mensaje programado",
+      "description": "El mensaje se envía en esta conversación a la hora elegida, con las mismas reglas de un envío hecho al momento.",
+      "body": "Mensaje",
+      "confirm": "Programar",
+      "save": "Guardar"
+    },
+    "done": {
+      "created": "Mensaje programado",
+      "updated": "Programación actualizada",
+      "canceled": "Programación cancelada"
+    },
+    "errors": {
+      "bodyRequired": "Escribe el mensaje.",
+      "bodyTooLong": "El mensaje supera los {{max}} caracteres.",
+      "time_invalid": "Indica la fecha y la hora.",
+      "time_too_soon": "Programa al menos 5 minutos desde ahora.",
+      "time_too_far": "Programa como máximo 90 días desde hoy."
+    }
   }
 }

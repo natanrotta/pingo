@@ -37,7 +37,6 @@ export interface MeResponseDTO {
   /** `false` for an account that only signs in with Google: it has no
    *  password to change. */
   hasPassword: boolean;
-  avatarUrl: string | null;
   /** The illustration the user shows, picked in the profile. */
   avatarRef: UserAvatarRef;
   /** The language of the interface and of the e-mails Pingo sends. */
@@ -104,7 +103,6 @@ export interface DevUserListItemDTO {
   email: string;
   accountId: string;
   accountName: string;
-  avatarUrl: string | null;
   avatarRef: UserAvatarRef;
 }
 

@@ -248,5 +248,8 @@ export const queryKeys = {
      *  Never polled: the live stream patches it. */
     messages: (chatId: string) =>
       [...queryKeys.conversations.all, "messages", chatId] as const,
+    /** The messages of a chat that wait for their time, or that failed. */
+    scheduled: (chatId: string) =>
+      [...queryKeys.conversations.all, "scheduled", chatId] as const,
   },
 } as const;

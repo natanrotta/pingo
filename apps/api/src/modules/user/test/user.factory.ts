@@ -13,7 +13,6 @@ export function makeUser(overrides: Partial<UserProps> = {}): User {
     googleId: null,
     status: "ACTIVE",
     emailVerified: true,
-    avatarUrl: null,
     avatarRef: "user-01",
     language: "pt-BR",
     tokenVersion: 0,

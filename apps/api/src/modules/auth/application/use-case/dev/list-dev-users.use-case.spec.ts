@@ -10,7 +10,6 @@ describe("ListDevUsersUseCase", () => {
         email: "demo@example.com",
         accountId: "account-1",
         accountName: "Demo User",
-        avatarUrl: null,
         avatarRef: "user-01",
       },
     ];

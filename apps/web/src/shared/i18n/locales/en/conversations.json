@@ -160,7 +160,8 @@
     "removeFile": "Remove file",
     "sendTemplate": "Send template",
     "blocked": "This number cannot send now. See why, and what to do, on the device page.",
-    "queued": "This number is offline. The message waits in the queue and goes out when it is back, unless it expires first."
+    "queued": "This number is offline. The message waits in the queue and goes out when it is back, unless it expires first.",
+    "schedule": "Schedule message"
   },
   "closed": {
     "template": "The 24 h window has closed. Send a template to pick up again.",
@@ -242,5 +243,42 @@
     "handedOffHint": "The agent stopped answering here and waits for a person.",
     "attendedBy": "{{name}} is answering",
     "sentBy": "Sent by {{name}}"
+  },
+  "scheduled": {
+    "when": "{{day}} at {{time}}",
+    "failedAt": "Not sent · was due {{when}}",
+    "summary": {
+      "waiting_one": "{{count}} scheduled message",
+      "waiting_other": "{{count}} scheduled messages",
+      "failed_one": "{{count}} not sent",
+      "failed_other": "{{count}} not sent"
+    },
+    "listLabel": "Scheduled messages",
+    "edit": "Edit scheduled message",
+    "reschedule": "Reschedule message",
+    "cancel": "Cancel schedule",
+    "cancelTitle": "Cancel the schedule?",
+    "cancelDescription": "The message will not be sent. This cannot be undone.",
+    "cancelConfirm": "Cancel schedule",
+    "modal": {
+      "title": "Schedule message",
+      "editTitle": "Edit scheduled message",
+      "description": "The message is sent in this chat at the chosen time, under the same rules as a send made right away.",
+      "body": "Message",
+      "confirm": "Schedule",
+      "save": "Save"
+    },
+    "done": {
+      "created": "Message scheduled",
+      "updated": "Schedule updated",
+      "canceled": "Schedule canceled"
+    },
+    "errors": {
+      "bodyRequired": "Write the message.",
+      "bodyTooLong": "The message is over {{max}} characters.",
+      "time_invalid": "Enter the date and time.",
+      "time_too_soon": "Schedule at least 5 minutes from now.",
+      "time_too_far": "Schedule at most 90 days from today."
+    }
   }
 }

@@ -19,28 +19,31 @@ const renderGallery = (selectedRef = "user-03") => {
 };
 
 describe("UserAvatarGalleryModal", () => {
-  it("is Trocar avatar: the user's 30 avatars, with the current one marked", async () => {
+  it("is Trocar avatar: the user's 45 avatars, with the current one marked", async () => {
     renderGallery();
     const dialog = await screen.findByRole("dialog", { name: "Trocar avatar" });
     expect(dialog).toHaveTextContent(
       "É como você aparece no painel, nas conversas e nos negócios.",
     );
     const options = screen.getAllByRole("button", { name: /^Avatar \d+$/ });
-    expect(options).toHaveLength(30);
+    expect(options).toHaveLength(45);
     expect(screen.getByRole("button", { name: "Avatar 3" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   });
 
-  it("draws the user's own style, never a contact's illustration", async () => {
+  it("shows the user's own pictures, never a contact's illustration", async () => {
     renderGallery();
     const option = await screen.findByRole("button", { name: "Avatar 12" });
-    expect(option.querySelector('svg[data-cy="user-avatar"]')).toHaveAttribute(
+    expect(option.querySelector('[data-cy="user-avatar"]')).toHaveAttribute(
       "data-avatar-ref",
       "user-12",
     );
-    expect(document.querySelector("img")).toBeNull();
+    expect(option.querySelector("img")?.getAttribute("src")).toContain(
+      "user-12",
+    );
+    expect(document.querySelector('img[src*="avatar-"]')).toBeNull();
   });
 
   it("picks another one and closes; picking the current one only closes", async () => {

@@ -123,6 +123,19 @@ describe("e-mail marketing bodies", () => {
     expect(line).not.toContain("cuidda.digital");
   });
 
+  it("never logs an agent's callback URL, the approval words or what the agent wrote", () => {
+    for (const field of [
+      "responseWebhookUrl",
+      "yesWord",
+      "noWord",
+      "reason",
+      "body",
+    ]) {
+      expect(redactPaths).toContain(`req.body.${field}`);
+      expect(redactPaths).toContain(`request.body.${field}`);
+    }
+  });
+
   it("never logs the content of a refused template", () => {
     const line = logRejected({
       name: "Promo",

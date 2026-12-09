@@ -47,7 +47,6 @@ export async function executeSignUpTransaction(
           email: data.email,
           ...(data.password && { password: data.password }),
           ...(data.googleId && { google_id: data.googleId }),
-          ...(data.avatarUrl && { avatar_url: data.avatarUrl }),
           ...(data.language && { language: data.language }),
           status: data.status as "ACTIVE" | "PENDING",
           ...(data.emailVerified !== undefined && {
@@ -69,7 +68,6 @@ export async function executeSignUpTransaction(
       googleId: user.google_id,
       status: user.status as UserStatus,
       emailVerified: user.email_verified,
-      avatarUrl: user.avatar_url,
       // Drawn by the column's default; `user_avatar_ref_chk` keeps it in the list.
       avatarRef: user.avatar_ref as UserAvatarRef,
       language: user.language,

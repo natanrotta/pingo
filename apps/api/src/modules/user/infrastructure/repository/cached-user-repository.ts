@@ -29,7 +29,6 @@ interface SerializedUser {
   googleId: string | null;
   status: UserStatus;
   emailVerified: boolean;
-  avatarUrl: string | null;
   avatarRef: UserAvatarRef;
   language: string;
   tokenVersion: number;
@@ -62,7 +61,6 @@ const userCodec: CacheCodec<User> = {
     googleId: u.googleId,
     status: u.status as UserStatus,
     emailVerified: u.emailVerified,
-    avatarUrl: u.avatarUrl,
     avatarRef: u.avatarRef,
     language: u.language,
     tokenVersion: u.tokenVersion,
@@ -84,7 +82,6 @@ const userCodec: CacheCodec<User> = {
       googleId: r.googleId,
       status: r.status,
       emailVerified: r.emailVerified,
-      avatarUrl: r.avatarUrl,
       avatarRef: r.avatarRef,
       language: r.language,
       tokenVersion: r.tokenVersion,
@@ -170,23 +167,6 @@ export class CachedUserRepository implements IUserRepository {
     return user;
   }
 
-  async updateAvatarUrl(id: string, avatarUrl: string): Promise<User> {
-    const user = await this.inner.updateAvatarUrl(id, avatarUrl);
-    await this.evict(id);
-    return user;
-  }
-
-  async clearAvatarUrlIf(
-    id: string,
-    expectedUrl: string,
-  ): Promise<User | null> {
-    const user = await this.inner.clearAvatarUrlIf(id, expectedUrl);
-    // Evicted either way: when the photo changed under us, the cached copy is
-    // the stale one.
-    await this.evict(id);
-    return user;
-  }
-
   findAccountLanguage(accountId: string): Promise<string | null> {
     return this.inner.findAccountLanguage(accountId);
   }
@@ -195,12 +175,8 @@ export class CachedUserRepository implements IUserRepository {
     return this.inner.findAccountUserId(accountId);
   }
 
-  async linkGoogleId(
-    id: string,
-    googleId: string,
-    avatarUrl?: string,
-  ): Promise<User> {
-    const user = await this.inner.linkGoogleId(id, googleId, avatarUrl);
+  async linkGoogleId(id: string, googleId: string): Promise<User> {
+    const user = await this.inner.linkGoogleId(id, googleId);
     await this.evict(id);
     return user;
   }

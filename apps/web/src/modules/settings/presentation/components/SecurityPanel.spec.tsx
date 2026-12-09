@@ -27,7 +27,6 @@ const USER: AuthUser = {
   email: "ana@teste.com",
   emailVerified: true,
   hasPassword: true,
-  avatarUrl: "",
   avatarRef: "user-01",
   language: "pt-BR",
 };

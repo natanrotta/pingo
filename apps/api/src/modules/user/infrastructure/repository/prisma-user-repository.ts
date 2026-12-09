@@ -30,7 +30,6 @@ export class PrismaUserRepository implements IUserRepository {
       googleId: data.google_id,
       status: data.status as UserStatus,
       emailVerified: data.email_verified,
-      avatarUrl: data.avatar_url,
       // `user_avatar_ref_chk` keeps it in the list.
       avatarRef: data.avatar_ref as UserAvatarRef,
       language: data.language,
@@ -216,47 +215,11 @@ export class PrismaUserRepository implements IUserRepository {
     }
   }
 
-  async updateAvatarUrl(id: string, avatarUrl: string): Promise<User> {
+  async linkGoogleId(id: string, googleId: string): Promise<User> {
     try {
       const user = await prisma.user.update({
         where: { id },
-        data: { avatar_url: avatarUrl },
-      });
-      return this.toEntity(user);
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async clearAvatarUrlIf(
-    id: string,
-    expectedUrl: string,
-  ): Promise<User | null> {
-    try {
-      const { count } = await prisma.user.updateMany({
-        where: { id, avatar_url: expectedUrl },
-        data: { avatar_url: null },
-      });
-      if (count === 0) return null;
-      const user = await prisma.user.findUnique({ where: { id } });
-      return user ? this.toEntity(user) : null;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async linkGoogleId(
-    id: string,
-    googleId: string,
-    avatarUrl?: string,
-  ): Promise<User> {
-    try {
-      const user = await prisma.user.update({
-        where: { id },
-        data: {
-          google_id: googleId,
-          ...(avatarUrl && { avatar_url: avatarUrl }),
-        },
+        data: { google_id: googleId },
       });
       return this.toEntity(user);
     } catch (error) {

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/shared/components/ui/AppModal";
-import { ScheduleFields } from "@/modules/email-marketing/presentation/components/ScheduleFields";
+import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
 import {
   defaultSchedule,
   fromScheduledAt,
   scheduleProblem,
   toScheduledAt,
-} from "@/modules/email-marketing/presentation/utils/scheduleInput";
+} from "@/shared/utils/scheduleInput";
 
 interface ScheduleDialogProps {
   isOpen: boolean;
@@ -54,6 +54,7 @@ export function ScheduleDialog({
         value={value}
         onChange={setValue}
         error={touched && problem ? t(`errors.schedule_${problem}`) : undefined}
+        dataCy="email-schedule"
       />
     </AppModal>
   );

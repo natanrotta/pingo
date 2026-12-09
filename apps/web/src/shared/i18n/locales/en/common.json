@@ -237,5 +237,10 @@
     "nobody": "No assignee",
     "nobodyShort": "Nobody",
     "agents": "Agents"
+  },
+  "schedule": {
+    "date": "Date",
+    "time": "Time",
+    "helper": "Brasília time. From 5 minutes to 90 days from now."
   }
 }

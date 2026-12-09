@@ -42,15 +42,15 @@ export const AVATAR_REFS = [
 export type AvatarRef = (typeof AVATAR_REFS)[number];
 
 /** How many avatars a user picks from. */
-export const USER_AVATAR_COUNT = 30;
+export const USER_AVATAR_COUNT = 45;
 
 /**
- * The avatars of the account's user: `user-01` to `user-30`. They are not the
- * contacts' illustrations nor an agent's eyes on a colour: each ref is the
- * seed of a drawing the web generates (a shape, a pattern and two round
- * eyes), so a person never looks like a contact or an AI. The database
- * default of `user.avatar_ref` draws one of this same range (its CHECK
- * `user_avatar_ref_chk` refuses any other).
+ * The avatars of the account's user: `user-01` to `user-45`. Each one is
+ * `apps/web/src/assets/user-avatars/<ref>.webp`: a face of its own style, so
+ * a person never looks like a contact (the illustrations above) or an AI
+ * agent (eyes on a colour). A user has no photo: this ref is its whole
+ * picture. The database default of `user.avatar_ref` draws one of this same
+ * range (its CHECK `user_avatar_ref_chk` refuses any other).
  */
 export type UserAvatarRef = `user-${string}`;
 

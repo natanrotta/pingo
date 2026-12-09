@@ -33,7 +33,7 @@ const imageFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
   }
 };
 
-// Single-image upload — used by the avatar endpoint. `memoryStorage` buffers
+// Single-image upload — used by the device photo endpoint. `memoryStorage` buffers
 // the whole file in RAM, so the size ceiling (`MAX_IMAGE_UPLOAD_BYTES`)
 // doubles as a memory guard.
 export const uploadImage: RequestHandler = multer({

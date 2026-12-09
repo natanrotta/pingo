@@ -13,7 +13,6 @@ function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
     email: "ana@test.com",
     emailVerified: true,
     hasPassword: true,
-    avatarUrl: "",
     avatarRef: "user-01",
     language: "pt-BR",
     ...overrides,

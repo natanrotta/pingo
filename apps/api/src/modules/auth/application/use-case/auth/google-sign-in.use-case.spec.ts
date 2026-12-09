@@ -52,10 +52,7 @@ describe("GoogleSignInUseCase", () => {
 
   it("returns kind=sign-in with a full session for an existing Google user", async () => {
     mockGooglePayload();
-    const user = makeUser({
-      googleId: "google-123",
-      avatarUrl: "https://existing.jpg",
-    });
+    const user = makeUser({ googleId: "google-123" });
     userRepository.findByGoogleId.mockResolvedValue(user);
     userRepository.setTokenData.mockResolvedValue(undefined);
 
@@ -70,9 +67,9 @@ describe("GoogleSignInUseCase", () => {
     );
   });
 
-  it("links Google ID and signs in when user found by email without avatar", async () => {
+  it("links Google ID and signs in when user found by email", async () => {
     mockGooglePayload();
-    const user = makeUser({ googleId: null, avatarUrl: null });
+    const user = makeUser({ googleId: null });
     const linkedUser = makeUser({ id: user.id, googleId: "google-123" });
 
     userRepository.findByGoogleId.mockResolvedValue(null);
@@ -85,7 +82,6 @@ describe("GoogleSignInUseCase", () => {
     expect(userRepository.linkGoogleId).toHaveBeenCalledWith(
       user.id,
       "google-123",
-      "https://photo.url/pic.jpg",
     );
     expect(result.kind).toBe("sign-in");
     expect(userRepository.signUpTransaction).not.toHaveBeenCalled();
@@ -116,9 +112,12 @@ describe("GoogleSignInUseCase", () => {
         googleId: "google-123",
         status: "ACTIVE",
         emailVerified: true,
-        avatarUrl: "https://photo.url/pic.jpg",
       }),
     );
+    // Google's picture is never stored: the user's photo is only `avatarRef`.
+    expect(
+      JSON.stringify(userRepository.signUpTransaction.mock.calls[0]),
+    ).not.toContain("photo.url");
     expect(result.kind).toBe("sign-up");
     expect(result.token).toBe("final-token");
     expect(result.user.id).toBe("u-new");
@@ -143,7 +142,6 @@ describe("GoogleSignInUseCase", () => {
     const user = makeUser({
       googleId: "google-123",
       status: "PENDING",
-      avatarUrl: "https://existing.jpg",
     });
     userRepository.findByGoogleId.mockResolvedValue(user);
 

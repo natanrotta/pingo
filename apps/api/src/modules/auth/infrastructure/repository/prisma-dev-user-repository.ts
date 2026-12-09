@@ -20,7 +20,6 @@ export class PrismaDevUserRepository implements IDevUserRepository {
           id: true,
           name: true,
           email: true,
-          avatar_url: true,
           avatar_ref: true,
           account_id: true,
           account: { select: { name: true } },
@@ -34,7 +33,6 @@ export class PrismaDevUserRepository implements IDevUserRepository {
         email: user.email,
         accountId: user.account_id,
         accountName: user.account.name,
-        avatarUrl: user.avatar_url,
         avatarRef: user.avatar_ref as UserAvatarRef,
       }));
     } catch (error) {

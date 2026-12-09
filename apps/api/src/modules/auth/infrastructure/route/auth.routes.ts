@@ -8,7 +8,6 @@ import {
   emailVerificationAuthMiddleware,
   authRateLimit,
 } from "@core/http/middlewares";
-import { uploadImage } from "@core/http/middlewares/upload.middleware";
 import {
   SignInDTOSchema,
   SignUpDTOSchema,
@@ -100,22 +99,6 @@ authRoutes.put(
   authMiddleware(),
   validateRequest({ body: UpdateProfileDTOSchema }),
   asyncHandler(authController.updateProfile.bind(authController)),
-);
-
-authRoutes.put(
-  "/profile/avatar",
-  authMiddleware(),
-  // SEC-H2: file upload — cap it. `authRoutes` mounts before the global limiter.
-  authRateLimit,
-  uploadImage,
-  asyncHandler(authController.updateAvatar.bind(authController)),
-);
-
-authRoutes.delete(
-  "/profile/avatar",
-  authMiddleware(),
-  authRateLimit,
-  asyncHandler(authController.removeAvatar.bind(authController)),
 );
 
 authRoutes.delete(

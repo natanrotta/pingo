@@ -247,6 +247,8 @@ describe("DEALS_ACTIONS", () => {
     expect(world.lastAction()).toMatchObject({
       summary: "1 contato para Inbound › Qualificação",
     });
+    // Who matches the filter later is not who the user was shown.
+    await world.seedContact("Bianca");
     expect(await world.approve(DEALS_ACTIONS, filtered.actionId)).toEqual({
       created: 1,
     });

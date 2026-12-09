@@ -20,6 +20,8 @@ export interface ListWaitingFilter extends WaitingWindow {
   /** Phones (digits), or chat JIDs (ids, in an official device). Empty means
    *  anyone. */
   allowedRecipients: string[];
+  /** "only" the groups, or "exclude" them; without it, both. */
+  groups?: "only" | "exclude" | undefined;
   limit: number;
   messagesPerChat: number;
   /** Keeps the returned chats for the caller until then; null only looks. */

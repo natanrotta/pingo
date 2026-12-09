@@ -1,5 +1,6 @@
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
+import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
@@ -50,6 +51,10 @@ vi.mock("@modules/webhooks/infrastructure/job/webhook.job", () => ({
 vi.mock("@modules/conversations/infrastructure/job/media.job", () => ({
   startMediaJobs: vi.fn(async () => unsubscribe.media),
 }));
+vi.mock(
+  "@modules/conversations/infrastructure/job/scheduled-messages.job",
+  () => ({ startScheduledMessageJobs: vi.fn(async () => undefined) }),
+);
 vi.mock("@modules/devices/infrastructure/job/device-profile.job", () => ({
   startDeviceProfileJobs: vi.fn(async () => undefined),
 }));
@@ -81,6 +86,7 @@ describe("startBackgroundJobs", () => {
       startEmailSendJobs,
       startWebhookJobs,
       startMediaJobs,
+      startScheduledMessageJobs,
       startDeviceProfileJobs,
       startReplyJobs,
       startContactImportJobs,

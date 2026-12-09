@@ -43,7 +43,10 @@ import {
   StatusArgsSchema,
   WaitingChatsArgsSchema,
 } from "@modules/public-api/application/dto/mcp-tool.dto";
-import { MAX_WAITING_CHATS } from "@modules/replies/application/dto/waiting-chats.dto";
+import {
+  MAX_WAITING_CHATS,
+  WAITING_GROUPS_FILTERS,
+} from "@modules/replies/application/dto/waiting-chats.dto";
 import { ListWaitingChatsUseCase } from "@modules/replies/application/use-case/replies";
 import { ListInstagramInteractionsUseCase } from "@modules/instagram/application/use-case/interactions";
 import { BadRequestError, ForbiddenError, NotFoundError } from "@shared/error";
@@ -597,14 +600,20 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
         maximum: MAX_WAITING_CHATS,
         description: "How many chats to return. Default 10.",
       },
+      groups: {
+        type: "string",
+        enum: [...WAITING_GROUPS_FILTERS],
+        description:
+          'Pass "only" for the groups without an answer, "exclude" for the conversations with one person. Without it, both.',
+      },
     },
     args: WaitingChatsArgsSchema,
-    run: async ({ limit }, { access, pick }) =>
+    run: async ({ limit, groups }, { access, pick }) =>
       data(
         await container.resolve(ListWaitingChatsUseCase).execute(
           access.accountId,
           (await pick()).id,
-          { limit },
+          { limit, groups },
           {
             canSend: true,
             allowedRecipients: [],

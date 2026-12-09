@@ -11,7 +11,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
-    user: { name: "Ana Teste", email: "ana@teste.com", avatarUrl: "" },
+    user: { name: "Ana Teste", email: "ana@teste.com" },
     isSubmitting: false,
     ...auth,
   }),

@@ -339,6 +339,12 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         target: { type: "pipeline", label: detail.pipeline.name },
         pipelineId,
         itemCount: contacts.length,
+        // A filter is answered now: an approval brings in who it shows.
+        frozenArgs: {
+          pipelineId,
+          stageId,
+          contactIds: contacts.map(({ id }) => id),
+        },
         body: bodyOf(
           fields(
             [t("deals.field.pipeline"), detail.pipeline.name],

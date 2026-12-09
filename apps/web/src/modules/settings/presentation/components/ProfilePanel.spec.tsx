@@ -29,7 +29,6 @@ const USER: AuthUser = {
   email: "ana@teste.com",
   emailVerified: true,
   hasPassword: true,
-  avatarUrl: "",
   avatarRef: "user-03",
   language: "pt-BR",
 };
@@ -85,14 +84,11 @@ describe("ProfilePanel", () => {
   });
 
   it("shows the user's illustration, with no photo and no upload", () => {
-    renderWithProviders(
-      <ProfilePanel user={{ ...USER, avatarUrl: "https://cdn/me.png" }} />,
-    );
+    renderWithProviders(<ProfilePanel user={USER} />);
 
     expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
       "user-03",
     );
-    expect(document.querySelector('img[src="https://cdn/me.png"]')).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
@@ -104,7 +100,7 @@ describe("ProfilePanel", () => {
     const dialog = await screen.findByRole("dialog", { name: "Trocar avatar" });
     expect(
       within(dialog).getAllByRole("button", { name: /^Avatar \d+$/ }),
-    ).toHaveLength(30);
+    ).toHaveLength(45);
     expect(
       within(dialog).getByRole("button", { name: "Avatar 3" }),
     ).toHaveAttribute("aria-pressed", "true");

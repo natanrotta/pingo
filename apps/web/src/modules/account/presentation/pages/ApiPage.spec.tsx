@@ -278,14 +278,45 @@ describe("ApiPage", () => {
   it("explains MCP and REST with this deployment's values, naming no other tool", async () => {
     renderWithProviders(<ApiPage />);
     const connect = await screen.findByRole("complementary");
+    // Signing in comes first: the server's URL is all the agent needs, and
+    // the account and the agent are chosen on Pingo's own screen.
+    expect(
+      within(connect).getByRole("radio", { name: "Entrar com a conta" }),
+    ).toBeChecked();
     expect(
       within(connect).getByText(
-        "No seu cliente MCP, adicione um servidor do tipo Streamable HTTP.",
+        "No seu agente, adicione um servidor MCP com esta URL:",
       ),
     ).toBeInTheDocument();
-    // The MCP connects as an agent: the first one until another is chosen.
+    expect(within(connect).getByText(MCP_URL)).toBeInTheDocument();
+    expect(within(connect).queryByText(/Bearer/)).not.toBeInTheDocument();
+    expect(
+      within(connect).queryByRole("button", { name: "Mostrar token" }),
+    ).not.toBeInTheDocument();
+
+    // With a token, the MCP connects at the URL of an agent: the first one
+    // until another is chosen.
+    await userEvent.click(
+      within(connect).getByRole("radio", { name: "Token" }),
+    );
     expect(
       await within(connect).findByText(`${MCP_URL}/a/sdr-bot`),
+    ).toBeInTheDocument();
+    const config = () =>
+      JSON.parse(
+        connect.querySelector('[data-cy="connect-mcp-config"]')!.textContent,
+      ) as unknown;
+    expect(config()).toEqual({
+      mcpServers: {
+        pingo: {
+          type: "http",
+          url: `${MCP_URL}/a/sdr-bot`,
+          headers: { Authorization: "Bearer pgo_SEU_TOKEN" },
+        },
+      },
+    });
+    expect(
+      within(connect).getByRole("button", { name: "Copiar configuração" }),
     ).toBeInTheDocument();
     await userEvent.selectOptions(
       within(connect).getByRole("combobox", { name: "Agente" }),
@@ -294,6 +325,9 @@ describe("ApiPage", () => {
     expect(
       within(connect).getByText(`${MCP_URL}/a/recepcao`),
     ).toBeInTheDocument();
+    expect(config()).toMatchObject({
+      mcpServers: { pingo: { url: `${MCP_URL}/a/recepcao` } },
+    });
     expect(within(connect).getByText("Authorization")).toBeInTheDocument();
     expect(
       within(connect).getByText("Bearer pgo_SEU_TOKEN"),

@@ -25,8 +25,6 @@ export function mockUserRepository(): MockOf<IUserRepository> {
     setRefreshTokenHash: vi.fn(),
     clearRefreshToken: vi.fn(),
     setTokenData: vi.fn(),
-    updateAvatarUrl: vi.fn(),
-    clearAvatarUrlIf: vi.fn(),
     linkGoogleId: vi.fn(),
     signUpTransaction: vi.fn(),
   };

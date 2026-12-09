@@ -20,7 +20,6 @@ const demoUser = {
   email: "demo@example.com",
   accountId: "account-1",
   accountName: "Demo Account",
-  avatarUrl: null,
   avatarRef: "user-01",
 };
 

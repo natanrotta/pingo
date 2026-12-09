@@ -20,7 +20,6 @@ const ME = {
   email: "demo@example.com",
   emailVerified: true,
   hasPassword: true,
-  avatarUrl: null,
   avatarRef: "user-05",
   language: "pt-BR",
 };

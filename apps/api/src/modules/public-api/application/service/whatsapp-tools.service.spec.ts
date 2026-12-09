@@ -841,6 +841,17 @@ describe("WHATSAPP_TOOLS", () => {
     );
   });
 
+  it("asks only for the groups without an answer, or leaves them out", async () => {
+    await call("chats_waiting", { groups: "only", limit: 3 });
+    expect(execute).toHaveBeenLastCalledWith(
+      "a",
+      D1,
+      { limit: 3, groups: "only" },
+      { canSend: true, allowedRecipients: [] },
+    );
+    await expect(call("chats_waiting", { groups: "all" })).rejects.toThrow();
+  });
+
   it("dismisses a chat with no recipient limit", async () => {
     const chat = { chatJid: "1@g.us", lastMessageId: MESSAGE };
     await call("chats_dismiss", chat);

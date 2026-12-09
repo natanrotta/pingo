@@ -15,7 +15,6 @@ export interface UserProps {
    *  self-signups start `false` (gated behind the PIN-confirmation step);
    *  Google signups start `true`. */
   emailVerified: boolean;
-  avatarUrl: string | null;
   /** The illustration the user shows: one of `USER_AVATAR_REFS`, which the CHECK
    *  `user_avatar_ref_chk` keeps. */
   avatarRef: UserAvatarRef;
@@ -75,10 +74,6 @@ export class User {
     return this.props.emailVerified;
   }
 
-  get avatarUrl(): string | null {
-    return this.props.avatarUrl;
-  }
-
   get avatarRef(): UserAvatarRef {
     return this.props.avatarRef;
   }
@@ -127,7 +122,6 @@ export class User {
       email: this.email,
       status: this.status,
       emailVerified: this.emailVerified,
-      avatarUrl: this.avatarUrl,
       avatarRef: this.avatarRef,
       language: this.language,
       createdAt: this.createdAt.toISOString(),

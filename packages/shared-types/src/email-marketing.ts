@@ -4,6 +4,7 @@
 // ------------------------------------------------------------------
 
 import type { ContactCampaignFilterDTO, TagMatch } from "./contacts.js";
+import { SCHEDULE_WINDOW } from "./schedule.js";
 
 export const EMAIL_CONNECTION_STATUSES = [
   "ACTIVE",
@@ -346,7 +347,7 @@ export const EMAIL_CAMPAIGN_LIMITS = {
 } as const;
 
 /** A schedule is at least 5 minutes and at most 90 days ahead. */
-export const EMAIL_SCHEDULE_WINDOW = { minMinutes: 5, maxDays: 90 } as const;
+export const EMAIL_SCHEDULE_WINDOW = SCHEDULE_WINDOW;
 
 /** What the campaign does when it is created. */
 export const EMAIL_CAMPAIGN_ACTIONS = ["draft", "start", "schedule"] as const;

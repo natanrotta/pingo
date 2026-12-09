@@ -93,6 +93,14 @@ const SENSITIVE_BODY_FIELDS = [
   "signingSecret",
   "signing_secret",
   "webhookSecret",
+  // AI actions: where an agent is called back (a customer URL that may carry
+  // a token), the words that approve or refuse by WhatsApp, and what the
+  // agent wrote for the user (a handoff's reason, a notice's body).
+  "responseWebhookUrl",
+  "yesWord",
+  "noWord",
+  "reason",
+  "body",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;

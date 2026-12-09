@@ -164,6 +164,7 @@ model account {
   oauth_grants             oauth_grant[]
   oauth_codes              oauth_code[]
   ai_actions               ai_action[]
+  scheduled_messages       scheduled_message[]
   official_accounts        whatsapp_official_account[]
   phones                   phone[]
   contacts                 contact[]
@@ -286,12 +287,12 @@ model user {
   /// start `false` and must confirm a 6-digit PIN; Google sign-in starts
   /// `true` (the provider already vouches for the address).
   email_verified           Boolean     @default(false)
-  avatar_url               String?
-  /// The avatar the user shows (`USER_AVATAR_REFS` of shared-types, drawn by
-  /// the web's `UserAvatar`; never a contact's illustration). Drawn at random
+  /// The avatar the user shows (`USER_AVATAR_REFS` of shared-types, the
+  /// files of `apps/web/src/assets/user-avatars`; never a contact's
+  /// illustration, and never an uploaded photo). Drawn at random
   /// on insert; the CHECK `user_avatar_ref_chk` (hand-written) keeps it in
   /// the range.
-  avatar_ref               String      @default(dbgenerated("('user-'::text || lpad((((floor((random() * (30)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
+  avatar_ref               String      @default(dbgenerated("('user-'::text || lpad((((floor((random() * (45)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   language                 String      @default("pt-BR")
   token_version            Int         @default(0)
   token_expires_at         DateTime?
@@ -308,6 +309,7 @@ model user {
   ai_notification_settings ai_notification_settings[]
   oauth_grants             oauth_grant[]
   assigned_deals           deal[]
+  scheduled_messages       scheduled_message[]
 
   @@index([account_id])
   @@map("user")
@@ -538,6 +540,8 @@ model device_event {
 /// JID: it is found through its contact (`person_chat`). Not modeled by
 /// Prisma: the CHECKs `chat_identity_chk` and `chat_group_only_chk`, and the
 /// deferred constraint trigger `chat_person_contact`.
+/// `chat_assignee_user_idx` (hand-written, partial): the live chats with a
+/// person, newest first.
 model chat {
   id         String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
@@ -624,6 +628,7 @@ model chat {
   assignee_agent agent?    @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
   assignee_user  user?     @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
   messages       message[]
+  scheduled_messages scheduled_message[]
 
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
@@ -795,6 +800,53 @@ model message {
   // `message_raw_created_at_idx` (partial, for the payload cleanup) and
   // `message_template_sends_idx` (partial, the sends of each template).
   @@map("message")
+}
+
+enum scheduled_message_status {
+  SCHEDULED
+  SENT
+  FAILED
+  CANCELED
+}
+
+/// A text a user wrote for a chat, held by Pingo and sent at `scheduled_at`
+/// by the `scheduled-message-send` job, through the dashboard's own send and
+/// as the user who scheduled it. SENT names the message it became
+/// (`message_id`, no FK: the message is the chat's); FAILED keeps the
+/// `ErrorCode` of what refused it in `error` and is never sent again by
+/// itself; CANCELED was given up, by a person or because its chat is gone.
+/// `claimed_at` is the lease of the job that is sending it (while it is
+/// recent nobody else sends, edits or cancels it).
+///
+/// Not modeled by Prisma (hand-written in `scheduled_messages`): the partial
+/// indexes `scheduled_message_due_idx` (`scheduled_at` where SCHEDULED) and
+/// `scheduled_message_chat_open_idx` (`chat_id, scheduled_at` where SCHEDULED
+/// or FAILED), and the CHECKs `scheduled_message_body_chk` (something
+/// written, 4096 characters at most), `scheduled_message_sent_chk`,
+/// `scheduled_message_error_chk` and `scheduled_message_claim_chk`.
+model scheduled_message {
+  id                 String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  chat_id            String
+  device_id          String
+  created_by_user_id String
+  body               String
+  scheduled_at       DateTime
+  status             scheduled_message_status @default(SCHEDULED)
+  message_id         String?
+  error              String?
+  claimed_at         DateTime?
+  created_at         DateTime                 @default(now())
+  updated_at         DateTime                 @default(now()) @updatedAt
+
+  account    account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chat       chat    @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
+  created_by user    @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id])
+  @@index([chat_id, device_id, account_id])
+  @@index([created_by_user_id])
+  @@map("scheduled_message")
 }
 
 // ============================================================
@@ -1537,6 +1589,7 @@ model pipeline_stage {
 /// never deleted (NO ACTION): they move first. The trigger `contact_deals`
 /// (hand-written) deletes the deals of a contact deleted for good and moves
 /// those of a merged one to the contact it merged into.
+/// `deal_assignee_user_idx` (hand-written, partial): the deals with a person.
 model deal {
   id                String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id        String
@@ -1643,6 +1696,8 @@ enum crm_event_type {
 /// The trigger `message_chat_started` (hand-written) records CHAT_STARTED on
 /// the open deals of the contact when the first message of a person's chat is
 /// inserted, whoever wrote it.
+/// `crm_event_stage_moved_idx` (hand-written, partial): the stage moves of an
+/// account by date, for the pipeline report.
 model crm_event {
   id             String         @id
   account_id     String

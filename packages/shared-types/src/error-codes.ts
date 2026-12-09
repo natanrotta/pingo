@@ -159,6 +159,16 @@ export const ErrorCodes = {
 
   // Conversations
   CHAT_NOT_FOUND: "CHAT_NOT_FOUND",
+  SCHEDULED_MESSAGE_NOT_FOUND: "SCHEDULED_MESSAGE_NOT_FOUND",
+  /** 422: less than 5 minutes or more than 90 days ahead (`details.reason`). */
+  SCHEDULED_MESSAGE_TIME_INVALID: "SCHEDULED_MESSAGE_TIME_INVALID",
+  /** 409: the chat has its most scheduled messages (`details.max`). */
+  SCHEDULED_MESSAGE_LIMIT_REACHED: "SCHEDULED_MESSAGE_LIMIT_REACHED",
+  /** 409: it was sent or canceled, or it is being sent right now. */
+  SCHEDULED_MESSAGE_NOT_EDITABLE: "SCHEDULED_MESSAGE_NOT_EDITABLE",
+  /** Never thrown: why a scheduled message is FAILED when what refused it
+   *  has no code of its own. */
+  SCHEDULED_MESSAGE_SEND_FAILED: "SCHEDULED_MESSAGE_SEND_FAILED",
   /** The message has no media, or WhatsApp no longer has it. */
   MEDIA_UNAVAILABLE: "MEDIA_UNAVAILABLE",
   MEDIA_NOT_FOUND: "MEDIA_NOT_FOUND",

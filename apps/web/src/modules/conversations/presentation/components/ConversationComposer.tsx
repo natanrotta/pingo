@@ -16,6 +16,8 @@ import {
 import { templatePreviewOf, type PreviewContent } from "@/modules/messaging";
 import { messageBudget } from "@/modules/instagram";
 import { ChatComposer } from "@/modules/conversations/presentation/components/ChatComposer";
+import { ScheduleMessageModal } from "@/modules/conversations/presentation/components/ScheduleMessageModal";
+import { ScheduledMessagesStrip } from "@/modules/conversations/presentation/components/ScheduledMessagesStrip";
 import { ClosedWindowBar } from "@/modules/conversations/presentation/components/ClosedWindowBar";
 import type { MessagingWindow } from "@/modules/conversations/presentation/hooks/useMessagingWindow";
 import {
@@ -63,6 +65,8 @@ interface ConversationComposerProps {
  * 24 h window offers only a model (a bar above the composer, announced), and
  * an Instagram chat writes in the Direct only while its window is open. A
  * comment or a mention is answered from its own message's menu, never here.
+ * The clock schedules what is written for later ("Agendar mensagem"), and
+ * what the chat already has scheduled is listed above the composer.
  */
 export function ConversationComposer({
   chat,
@@ -76,6 +80,8 @@ export function ConversationComposer({
   const { t } = useTranslation("conversations");
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  /** The draft the schedule modal opened with; `null` while it is closed. */
+  const [scheduleDraft, setScheduleDraft] = useState<string | null>(null);
   /** Bumped when the quote is dropped here: the field takes the focus back
    *  from the chip that is gone. */
   const [ownFocusRequest, setOwnFocusRequest] = useState(0);
@@ -179,6 +185,13 @@ export function ConversationComposer({
         : "composer.placeholder.default",
   );
 
+  const isComposerDisabled = isBlocked || isOfficialClosed || isInstagramClosed;
+  // Never fewer bytes than characters: the counter tells the rest.
+  const maxLength = isInstagram ? INSTAGRAM_TEXT_MAX_BYTES : OFFICIAL_TEXT_MAX;
+  // What was typed while the modal was open is not what was scheduled.
+  const dropScheduledDraft = () =>
+    setDraft((current) => (current === scheduleDraft ? "" : current));
+
   const header = activeQuote ? (
     <ReplyChip
       author={activeQuote.author}
@@ -200,21 +213,36 @@ export function ConversationComposer({
     >
       {notice}
       {bar}
+      <ScheduledMessagesStrip
+        chatId={chat.id}
+        maxLength={maxLength}
+        isDisabled={isComposerDisabled}
+      />
       <ChatComposer
         channel={device.type}
         placeholder={placeholder}
         text={draft}
         onTextChange={setDraft}
-        isDisabled={isBlocked || isOfficialClosed || isInstagramClosed}
+        isDisabled={isComposerDisabled}
         canAttach
         onChooseTemplate={isOfficial ? () => setIsPickerOpen(true) : undefined}
+        onSchedule={() => setScheduleDraft(draft)}
         budgetOf={isInstagram ? messageBudget : undefined}
-        // Never fewer bytes than characters: the counter tells the rest.
-        maxLength={isInstagram ? INSTAGRAM_TEXT_MAX_BYTES : OFFICIAL_TEXT_MAX}
+        maxLength={maxLength}
         header={header}
         focusRequest={focusRequest + ownFocusRequest}
         onSubmit={handleSubmit}
       />
+      {scheduleDraft !== null ? (
+        <ScheduleMessageModal
+          isOpen
+          onClose={() => setScheduleDraft(null)}
+          chatId={chat.id}
+          initialBody={scheduleDraft}
+          maxLength={maxLength}
+          onScheduled={dropScheduledDraft}
+        />
+      ) : null}
       {isOfficial ? (
         <TemplatePicker
           deviceId={device.id}

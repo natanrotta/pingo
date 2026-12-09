@@ -17,9 +17,13 @@ const lastMessage = (content: StoredContent | null) =>
 
 describe("ChatPreview", () => {
   it("says which device the chat belongs to, and works with no message", () => {
-    expect(
-      new ChatPreview(makeChat({ deviceId: "d2" }), null).toJSON(),
-    ).toMatchObject({ deviceId: "d2", jid: "ana@lid", lastMessage: null });
+    const preview = new ChatPreview(makeChat({ deviceId: "d2" }), null);
+    expect(preview.toJSON()).toMatchObject({
+      deviceId: "d2",
+      jid: "ana@lid",
+      lastMessage: null,
+    });
+    expect(preview.deviceId).toBe("d2");
   });
 
   it("says since when the person waits, and whether it has comments", () => {

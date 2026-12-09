@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { DeviceType } from "@pingo/shared-types";
 import {
   FiArrowUp,
+  FiClock,
   FiFileText,
   FiPaperclip,
   FiX,
@@ -48,6 +49,8 @@ interface ChatComposerProps {
   canAttach?: boolean;
   /** The models button (official numbers). */
   onChooseTemplate?: () => void;
+  /** The clock: schedules a message for later, starting from the draft. */
+  onSchedule?: () => void;
   /** How much of the channel's limit the text uses, when it counts it
    *  (Instagram counts bytes, and characters in a public answer). */
   budgetOf?: (text: string) => TextBudget;
@@ -66,7 +69,8 @@ interface ChatComposerProps {
  * The composer of a conversation (`.composer`): a field that grows with what
  * is written, up to a limit, then scrolls. Enter sends and Shift+Enter breaks
  * the line (Enter that confirms a word of an IME is neither). Below it: a file,
- * an emoji, a model on official numbers, the hint, and the send button.
+ * an emoji, a model on official numbers, the clock that schedules a message,
+ * the hint, and the send button.
  */
 export function ChatComposer({
   channel,
@@ -78,6 +82,7 @@ export function ChatComposer({
   isSending = false,
   canAttach = true,
   onChooseTemplate,
+  onSchedule,
   budgetOf,
   maxLength,
   header,
@@ -278,6 +283,20 @@ export function ChatComposer({
           >
             <Icon boxSize="4">
               <FiFileText />
+            </Icon>
+          </IconButton>
+        ) : null}
+        {onSchedule ? (
+          <IconButton
+            variant={"quiet" as "ghost"}
+            size="xs"
+            aria-label={t("composer.schedule")}
+            disabled={isDisabled}
+            onClick={onSchedule}
+            data-cy="composer-schedule"
+          >
+            <Icon boxSize="4">
+              <FiClock />
             </Icon>
           </IconButton>
         ) : null}

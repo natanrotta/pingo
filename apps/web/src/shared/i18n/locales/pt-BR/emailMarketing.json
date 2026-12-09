@@ -246,11 +246,6 @@
     "noResults": "Nenhuma campanha encontrada",
     "noResultsDescription": "Mude a busca ou os filtros."
   },
-  "schedule": {
-    "date": "Data",
-    "time": "Hora",
-    "helper": "Horário de Brasília. De 5 minutos a 90 dias a partir de agora."
-  },
   "detail": {
     "title": "Campanha",
     "progress": "Progresso",

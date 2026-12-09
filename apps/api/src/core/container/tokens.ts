@@ -73,6 +73,9 @@ export const DI_TOKENS = {
   DeviceProfileSource: "DeviceProfileSource",
   ConversationsRepository: "ConversationsRepository",
   MessageMediaRepository: "MessageMediaRepository",
+  ScheduledMessagesRepository: "ScheduledMessagesRepository",
+  /** Asks the queue for the send of a scheduled message, at its time. */
+  ScheduledMessageQueue: "ScheduledMessageQueue",
   /** One per type of device: how it sends, marks as read and opens a file.
    *  Each channel module registers its own; `ChannelRegistry` picks one. */
   Channel: "Channel",

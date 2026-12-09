@@ -246,11 +246,6 @@
     "noResults": "Ninguna campaña encontrada",
     "noResultsDescription": "Cambia la búsqueda o los filtros."
   },
-  "schedule": {
-    "date": "Fecha",
-    "time": "Hora",
-    "helper": "Hora de Brasilia. De 5 minutos a 90 días desde ahora."
-  },
   "detail": {
     "title": "Campaña",
     "progress": "Progreso",

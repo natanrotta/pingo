@@ -4,6 +4,7 @@ import { logger } from "@core/http/logger";
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
+import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
 import type { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
@@ -34,6 +35,7 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startEmailSendJobs(queue, logger);
     stopListening.push(await startWebhookJobs(queue, logger));
     stopListening.push(await startMediaJobs(queue, logger));
+    await startScheduledMessageJobs(queue, logger);
     await startDeviceProfileJobs(queue, logger);
     await startReplyJobs(queue);
     await startContactImportJobs(queue, logger);

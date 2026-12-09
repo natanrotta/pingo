@@ -344,7 +344,7 @@ jobs of every module; each one lives in its module's `infrastructure/job/` and c
 clock to look at the tables, but the two things that are a clock themselves.
 
 - **A job is asked for by the event that makes it due**: a use case asks through a port of its module
-  (`IEmailSendQueue`, `IWebhookQueue`, `IDeviceProfileQueue`; generic: `IJobQueue`), and a new event of a device
+  (`IEmailSendQueue`, `IScheduledMessageQueue`, `IWebhookQueue`, `IDeviceProfileQueue`; generic: `IJobQueue`), and a new event of a device
   (`DeviceEventsListener`, Postgres `LISTEN`) asks for the jobs of that device. A time to come (a schedule, a retry,
   the end of a pause) is the job's `runAt`.
 - **Every queue is `stately` and every job has a key** (the account, the device, the URL): per key one job waits and one
@@ -389,6 +389,7 @@ A spec that needs the real database is named `*.db.spec.ts` (`API_TEST_DATABASE_
 | A webhook of a provider (Meta) | **No** — applied in the request, before the 200 | Meta repeats what is not answered; a failure that may pass answers 5xx |
 | Sending an e-mail | **No** — in the request | Fast enough |
 | A campaign's e-mails to its contacts | **Yes** — recipient rows, sent by the account's `email-send` job in turns inside the daily quota (a lease on the connection row); a schedule is an `email-campaign-start` job at its time | Thousands of sends over days; quota and retries are rows |
+| A message scheduled for a chat | **Yes** — a `scheduled_message` row and a `scheduled-message-send` job at its time; the job claims the row before it sends and settles it (SENT, FAILED, CANCELED) | It happens later, once; a failure is a state the user reads |
 | Bulk delete (>10) | Batches in the request, or a state a job finishes | Avoid one long transaction |
 | LLM call / embedding generation | **Yes** — a row with a state and a job that takes it | Expensive, slow, must retry |
 | Simple CRUD (create/get/update/list) | **No** | Fast; user expects immediate feedback |
@@ -466,6 +467,7 @@ Before creating anything new, check this table.
 | `withCache()`, `invalidateCache()` | `shared/util/with-cache.ts` | Read-aside cache over `ICacheProvider`, fail-open |
 | `assertSafeOutboundUrl()` | `shared/util/ssrf-guard.ts` | Required before any fetch to a URL a customer typed (`SEC-C6`) |
 | `parseExpiresIn()` | `shared/util/parse-expires-in.ts` | `15m` / `30d` → milliseconds |
+| `scheduleRefusal()` | `shared/util/schedule-window.ts` | Why a time cannot be scheduled (`too_soon` / `too_far`): 5 minutes to 90 days ahead, for a campaign and for a message of a chat |
 | `UuidParamSchema` | `shared/dto/common.dto.ts` | The `/:id` route param |
 | `mapPrismaError()` | `core/database/prisma/prisma-error-mapper.ts` | Translate Prisma errors → AppError |
 

@@ -63,6 +63,10 @@ export class ChatPreview {
     return this.chat.id;
   }
 
+  get deviceId(): string {
+    return this.chat.deviceId;
+  }
+
   /** Where the list goes on from: the time it is ordered by, and its id. */
   get lastMessageAt(): Date | null {
     return this.chat.lastMessageAt;

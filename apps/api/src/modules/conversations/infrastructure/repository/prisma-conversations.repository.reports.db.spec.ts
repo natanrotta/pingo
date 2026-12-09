@@ -91,13 +91,15 @@ describe.skipIf(noTestDatabase)(
       it("leaves out groups, deleted chats, reactions, notices, failed sends and other accounts", async () => {
         const ana = await chatOf(device, "1@lid");
         const group = await chatOf(device, "team@g.us");
-        const gone = await addWhatsAppChat(device, "3@lid", {
-          last_message_at: at(0),
-          deleted_at: at(50),
-        });
+        const gone = await chatOf(device, "3@lid");
         const theirs = await chatOf(other, "4@lid");
         await said(group, at(1));
         await said(gone, at(1));
+        // Deleted after its message: the database refuses one for a deleted chat.
+        await prisma.chat.update({
+          where: { id: gone.id },
+          data: { deleted_at: at(50) },
+        });
         await said(theirs, at(1));
         await said(ana, at(1));
         await said(ana, at(2), "OUTBOUND", { content_type: "reaction" });

@@ -35,6 +35,13 @@ export interface UnruledCall extends ActionContext {
 /** What a call is about, and which action of the agent's policy it is. */
 export interface ActionPlan extends ActionDescription {
   kind: AiActionKind;
+  /**
+   * The arguments an approval keeps, in place of the ones that came. For a
+   * call that names who it reaches by a filter: the filter is answered now
+   * and the approval keeps who it found, so the user's yes runs on the people
+   * they were shown, not on whoever matches days later.
+   */
+  frozenArgs?: unknown;
 }
 
 /**
@@ -154,8 +161,14 @@ export function toTool(action: AgentAction): WhatsAppTool {
       });
       if (unruled) return unruled;
       const args: unknown = action.args.parse(rest);
-      const { kind, ...description } = await action.plan(args, context);
-      const frozen: FrozenCall = { tool: action.name, args: rest };
+      const { kind, frozenArgs, ...description } = await action.plan(
+        args,
+        context,
+      );
+      const frozen: FrozenCall = {
+        tool: action.name,
+        args: frozenArgs ?? rest,
+      };
       const outcome = await container.resolve(RunAgentActionUseCase).execute({
         accountId: access.accountId,
         agent,

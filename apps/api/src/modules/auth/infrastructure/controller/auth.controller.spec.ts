@@ -50,7 +50,6 @@ function mockReqRes(overrides: Partial<Request> = {}) {
   const req = {
     body: {},
     auth: { userId: "u1", language: "pt-BR" },
-    file: { buffer: Buffer.from("") },
     headers: {},
     cookies: {},
     ip: "127.0.0.1",
@@ -142,29 +141,6 @@ describe("AuthController", () => {
     await sut.updateProfile(req, res);
 
     expect(status).toHaveBeenCalledWith(200);
-  });
-
-  it("updateAvatar should return 200", async () => {
-    mockExecute.mockResolvedValue({});
-    const { req, res, status } = mockReqRes();
-
-    await sut.updateAvatar(req, res);
-
-    expect(status).toHaveBeenCalledWith(200);
-  });
-
-  it("removeAvatar should return 200 with the profile of the signed-in user", async () => {
-    mockExecute.mockResolvedValue({ id: "u1", avatarUrl: null });
-    const { req, res, status, json } = mockReqRes();
-
-    await sut.removeAvatar(req, res);
-
-    expect(mockExecute).toHaveBeenCalledWith("u1");
-    expect(status).toHaveBeenCalledWith(200);
-    expect(json).toHaveBeenCalledWith({
-      ok: true,
-      data: { id: "u1", avatarUrl: null },
-    });
   });
 
   it("googleSignIn should return 200 for kind=sign-in", async () => {

@@ -16,13 +16,19 @@ import {
   SetChatAssigneeDTOSchema,
   StartChatDTOSchema,
 } from "@modules/conversations/application/dto/conversation.dto";
+import {
+  CreateScheduledMessageDTOSchema,
+  UpdateScheduledMessageDTOSchema,
+} from "@modules/conversations/application/dto/scheduled-message.dto";
 import { UuidParamSchema } from "@shared/dto/common.dto";
 import { ConversationController } from "../controller/conversation.controller";
 import { MediaController } from "../controller/media.controller";
+import { ScheduledMessageController } from "../controller/scheduled-message.controller";
 
 const conversationRoutes = Router();
 const controller = container.resolve(ConversationController);
 const media = new MediaController();
+const scheduled = new ScheduledMessageController();
 
 // The reads are POSTs so that chat ids and names stay out of the URLs (see
 // conversation.dto.ts).
@@ -68,6 +74,41 @@ conversationRoutes.put(
   guard,
   validateRequest({ params: UuidParamSchema, body: SetChatAssigneeDTOSchema }),
   asyncHandler(controller.setAssignee.bind(controller)),
+);
+
+// The messages a person schedules for a chat ("Agendar mensagem").
+conversationRoutes.post(
+  "/chats/:id/scheduled-messages",
+  guard,
+  validateRequest({
+    params: UuidParamSchema,
+    body: CreateScheduledMessageDTOSchema,
+  }),
+  asyncHandler(scheduled.create.bind(scheduled)),
+);
+
+conversationRoutes.get(
+  "/chats/:id/scheduled-messages",
+  guard,
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(scheduled.list.bind(scheduled)),
+);
+
+conversationRoutes.patch(
+  "/scheduled-messages/:id",
+  guard,
+  validateRequest({
+    params: UuidParamSchema,
+    body: UpdateScheduledMessageDTOSchema,
+  }),
+  asyncHandler(scheduled.update.bind(scheduled)),
+);
+
+conversationRoutes.delete(
+  "/scheduled-messages/:id",
+  guard,
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(scheduled.cancel.bind(scheduled)),
 );
 
 conversationRoutes.post(

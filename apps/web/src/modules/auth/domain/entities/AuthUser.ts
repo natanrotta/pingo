@@ -15,7 +15,6 @@ export interface AuthUser {
   emailVerified: boolean;
   /** `false` for a Google-only account: there is no password to change. */
   hasPassword: boolean;
-  avatarUrl: string;
   /** The illustration the user shows, picked in the profile. */
   avatarRef: UserAvatarRef;
   language: string;

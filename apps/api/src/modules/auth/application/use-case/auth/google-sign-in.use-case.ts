@@ -43,26 +43,15 @@ export class GoogleSignInUseCase {
     const googleId = payload.sub!;
     const email = payload.email!;
     const userName = (payload.name ?? email.split("@")[0]) as string;
-    const picture = payload.picture;
 
     // 1. Returning user matched by googleId.
     let user = await this.userRepository.findByGoogleId(googleId);
-    if (user) {
-      const refreshed =
-        !user.avatarUrl && picture
-          ? await this.userRepository.updateAvatarUrl(user.id, picture)
-          : user;
-      return this.issueSession(refreshed, "sign-in");
-    }
+    if (user) return this.issueSession(user, "sign-in");
 
     // 2. Existing user by e-mail — link Google account, then sign in.
     user = await this.userRepository.findByEmail(email);
     if (user) {
-      const linked = await this.userRepository.linkGoogleId(
-        user.id,
-        googleId,
-        !user.avatarUrl ? picture : undefined,
-      );
+      const linked = await this.userRepository.linkGoogleId(user.id, googleId);
       return this.issueSession(linked, "sign-in");
     }
 
@@ -71,7 +60,6 @@ export class GoogleSignInUseCase {
       googleId,
       email,
       name: userName,
-      picture,
       language: data.language,
     });
   }
@@ -139,7 +127,6 @@ export class GoogleSignInUseCase {
     googleId: string;
     email: string;
     name: string;
-    picture?: string;
     language?: string;
   }): Promise<GoogleSignInResult> {
     const { refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
@@ -157,7 +144,6 @@ export class GoogleSignInUseCase {
       tokenExpiresAt,
       refreshTokenHash: this.jwtProvider.hashRefreshToken(refreshToken),
       refreshTokenExpiresAt,
-      avatarUrl: data.picture,
       language: persistedLanguage,
     });
 

@@ -160,7 +160,8 @@
     "removeFile": "Remover arquivo",
     "sendTemplate": "Enviar modelo",
     "blocked": "Este número não pode enviar agora. Veja o motivo e o que fazer na página do dispositivo.",
-    "queued": "O número está sem conexão. A mensagem espera na fila e sai quando ele voltar, se o prazo não acabar antes."
+    "queued": "O número está sem conexão. A mensagem espera na fila e sai quando ele voltar, se o prazo não acabar antes.",
+    "schedule": "Agendar mensagem"
   },
   "closed": {
     "template": "A janela de 24 h fechou. Envie um modelo para retomar.",
@@ -242,5 +243,42 @@
     "handedOffHint": "O agente parou de responder aqui e espera uma pessoa.",
     "attendedBy": "{{name}} está atendendo",
     "sentBy": "Enviada por {{name}}"
+  },
+  "scheduled": {
+    "when": "{{day}} às {{time}}",
+    "failedAt": "Não enviada · era para {{when}}",
+    "summary": {
+      "waiting_one": "{{count}} mensagem agendada",
+      "waiting_other": "{{count}} mensagens agendadas",
+      "failed_one": "{{count}} não enviada",
+      "failed_other": "{{count}} não enviadas"
+    },
+    "listLabel": "Mensagens agendadas",
+    "edit": "Editar mensagem agendada",
+    "reschedule": "Reagendar mensagem",
+    "cancel": "Cancelar agendamento",
+    "cancelTitle": "Cancelar o agendamento?",
+    "cancelDescription": "A mensagem não será enviada. Não dá para desfazer.",
+    "cancelConfirm": "Cancelar agendamento",
+    "modal": {
+      "title": "Agendar mensagem",
+      "editTitle": "Editar mensagem agendada",
+      "description": "A mensagem é enviada nesta conversa no horário escolhido, com as mesmas regras de um envio feito na hora.",
+      "body": "Mensagem",
+      "confirm": "Agendar",
+      "save": "Salvar"
+    },
+    "done": {
+      "created": "Mensagem agendada",
+      "updated": "Agendamento atualizado",
+      "canceled": "Agendamento cancelado"
+    },
+    "errors": {
+      "bodyRequired": "Escreva a mensagem.",
+      "bodyTooLong": "A mensagem passa de {{max}} caracteres.",
+      "time_invalid": "Informe a data e a hora.",
+      "time_too_soon": "Agende para daqui a pelo menos 5 minutos.",
+      "time_too_far": "Agende para no máximo 90 dias a partir de hoje."
+    }
   }
 }

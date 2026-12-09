@@ -14,8 +14,8 @@ interface UserAvatarGalleryModalProps {
   onSelect: (avatarRef: UserAvatarRef) => void;
 }
 
-/** "Trocar avatar": the user's own avatars, which are not the contacts'
- *  illustrations. One click picks it and closes. */
+/** "Trocar avatar": the user's own avatars (45 faces), which are not the
+ *  contacts' illustrations. One click picks it and closes. */
 export function UserAvatarGalleryModal({
   isOpen,
   onClose,
@@ -36,13 +36,16 @@ export function UserAvatarGalleryModal({
       onClose={onClose}
       title={heading}
       description={t("avatar.changeDescription")}
-      size="sm"
+      size="md"
       cancelActionIcon={<FiX aria-hidden />}
     >
       <Grid
         role="group"
         aria-label={heading}
-        templateColumns="repeat(5, minmax(0, 1fr))"
+        templateColumns={{
+          base: "repeat(5, minmax(0, 1fr))",
+          sm: "repeat(6, minmax(0, 1fr))",
+        }}
         gap="2"
         data-cy="user-avatar-gallery"
       >
@@ -73,7 +76,7 @@ export function UserAvatarGalleryModal({
             onClick={() => choose(avatarRef)}
             data-cy={`user-avatar-option-${avatarRef}`}
           >
-            <UserAvatar avatarRef={avatarRef} size={48} />
+            <UserAvatar avatarRef={avatarRef} size={52} />
           </chakra.button>
         ))}
       </Grid>

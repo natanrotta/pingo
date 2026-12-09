@@ -246,11 +246,6 @@
     "noResults": "No campaign found",
     "noResultsDescription": "Change the search or the filters."
   },
-  "schedule": {
-    "date": "Date",
-    "time": "Time",
-    "helper": "Brasília time. From 5 minutes to 90 days from now."
-  },
   "detail": {
     "title": "Campaign",
     "progress": "Progress",
