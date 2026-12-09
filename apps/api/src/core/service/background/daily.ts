@@ -9,6 +9,7 @@ import type { IDeviceEventsRepository } from "@modules/events/domain/repository/
 import type { IEmailWebhookEventsRepository } from "@modules/email-marketing/domain/repository/email-webhook-events-repository.interface";
 import { ExpireInstagramTokensUseCase } from "@modules/instagram/application/use-case/devices";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import { DiscardStaleContactImportsUseCase } from "@modules/contacts/application/use-case/imports";
 import { ExpireOfficialTokensUseCase } from "@modules/whatsapp-official/application/use-case/devices";
 import type { IStorageProvider } from "@shared/provider/storage-provider.interface";
 
@@ -80,6 +81,7 @@ async function releaseDeletedFiles(resolve: Resolve): Promise<number> {
 }
 
 /** Each task deletes one kind of row, in every account, and says how many.
+ *  `staleContactImports` drops the uploads of contacts nobody started.
  *  The last two delete nothing: they mark the devices whose token of Meta
  *  ended as without access, and say how many. Every one may run twice: a
  *  second run finds nothing left to do. */
@@ -116,6 +118,9 @@ export function dailyTasks(
       resolve<IEmailWebhookEventsRepository>(
         DI_TOKENS.EmailWebhookEventsRepository,
       ).purge(daysAgo(RETENTION_DAYS.emailWebhookEvents)),
+    // The files of contacts uploaded and never started.
+    staleContactImports: () =>
+      resolve(DiscardStaleContactImportsUseCase).execute(now.getTime()),
     // The devices whose token ended lose access: only a new login renews it.
     officialTokens: () => resolve(ExpireOfficialTokensUseCase).execute(now),
     instagramTokens: () => resolve(ExpireInstagramTokensUseCase).execute(now),

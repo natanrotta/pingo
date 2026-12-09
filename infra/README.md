@@ -120,7 +120,7 @@ devices with pending files.
 
 The daily tasks delete the device events and the webhook deliveries after 7 days, expired PINs and reset tokens after
 1, empty the `raw` of messages (and what a settled send sent) after 30, and mark disconnected the devices whose Meta
-token (official and Instagram) has ended: only a new login renews it. They also delete the files of deleted messages from S3. A task that fails is logged and runs again the next day; a replica down at 03:00
+token (official and Instagram) has ended: only a new login renews it. They also delete the files of deleted messages from S3. They drop the files of contacts uploaded for an import and never started (after 6 hours). A task that fails is logged and runs again the next day; a replica down at 03:00
 misses that day. Messages and chats are never deleted by a timer.
 
 Done in the request instead: the read receipts (sent after the read, never retried), the template import ("Sincronizar"
