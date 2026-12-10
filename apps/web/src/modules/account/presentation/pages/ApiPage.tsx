@@ -1,7 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
 import { Button, Flex, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { FiCode, FiDownload, FiPlus } from "@/shared/components/icons";
+import { Link as RouterLink } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import {
+  FiBookOpen,
+  FiCode,
+  FiDownload,
+  FiPlus,
+} from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { downloadJson } from "@/shared/utils/download";
@@ -66,6 +73,17 @@ export function ApiPage() {
         description={t("apiPage.description")}
         actions={
           <>
+            <Button variant="outline" asChild>
+              <RouterLink
+                to={ROUTE_PATHS.apiReference}
+                data-cy="api-reference-link"
+              >
+                <Icon boxSize={3.5}>
+                  <FiBookOpen />
+                </Icon>
+                {t("apiPage.reference")}
+              </RouterLink>
+            </Button>
             <Button variant="outline" onClick={handleDownloadCollection}>
               <Icon boxSize={3.5}>
                 <FiDownload />

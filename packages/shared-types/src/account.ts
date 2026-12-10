@@ -39,3 +39,36 @@ export interface CreateApiTokenResponseDTO {
   token: string;
   apiToken: ApiTokenDTO;
 }
+
+/** An MCP tool as the model reads it, for the reference of the dashboard. */
+export interface McpToolReferenceDTO {
+  name: string;
+  title: string;
+  description: string;
+  /** Changes nothing. A tool that writes is an action of the agent's policy:
+   *  it runs, waits for the user's approval, or is refused. */
+  readOnly: boolean;
+  /** JSON Schema of its arguments. */
+  inputSchema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+/** An MCP prompt: a ready task that names the tools it uses. */
+export interface McpPromptReferenceDTO {
+  name: string;
+  title: string;
+  description: string;
+  arguments: { name: string; description: string }[];
+  tools: string[];
+}
+
+/** `GET /developer/mcp`: what the MCP server offers, from the server itself. */
+export interface McpReferenceDTO {
+  /** What the server tells the model when it connects. */
+  instructions: string;
+  tools: McpToolReferenceDTO[];
+  prompts: McpPromptReferenceDTO[];
+}

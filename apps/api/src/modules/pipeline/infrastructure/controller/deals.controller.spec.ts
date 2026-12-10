@@ -65,6 +65,17 @@ describe("DealsController", () => {
     expect(status).toHaveBeenLastCalledWith(201);
   });
 
+  it("listOfContact → 200 with the deals of the contact of the path", async () => {
+    const { req, res, status, json } = mockReqRes();
+    await controller.listOfContact(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      contactId: "x1",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "d1" } });
+  });
+
   it("import → 200 for the origin of the path, the session's account", async () => {
     const { req, res, status } = mockReqRes({
       body: { stageId: "s1", contactIds: ["c1"], accountId: "other" },

@@ -1,9 +1,8 @@
 import { chakra, Flex, Icon, IconButton } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { FiArrowLeft, FiSidebar } from "@/shared/components/icons";
+import { FiArrowLeft, FiUser } from "@/shared/components/icons";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
-import { ChatContact } from "@/modules/contacts";
 import type { Device } from "@/modules/devices";
 import { ChatAssigneeMenu } from "@/modules/conversations/presentation/components/ChatAssigneeMenu";
 import { WindowIndicator } from "@/modules/conversations/presentation/components/WindowIndicator";
@@ -25,9 +24,9 @@ interface ConversationHeaderProps {
 
 /**
  * The top of a conversation (`.hdr`): who it is with, from which device, the
- * chat's assignee (and the menu that hands it over), the person's contact
- * (its tags, and its drawer), the 24 h window when the channel has one, and
- * the details. The name opens the details too.
+ * chat's assignee (and the menu that hands it over), the 24 h window when
+ * the channel has one, and the chat's contact (a modal: the contact, its
+ * deals and the conversation). The name opens the contact too.
  */
 export function ConversationHeader({
   chat,
@@ -121,18 +120,17 @@ export function ConversationHeader({
       </chakra.h2>
       <chakra.span flex="1" />
       <ChatAssigneeMenu chat={chat} />
-      {chat.contactId ? <ChatContact contactId={chat.contactId} /> : null}
       {messagingWindow ? <WindowIndicator window={messagingWindow} /> : null}
       <IconButton
         variant={"quiet" as "ghost"}
         size="sm"
-        aria-label={t("details.title")}
+        aria-label={t("details.open")}
         aria-pressed={isDetailsOpen}
         data-cy="chat-details-toggle"
         onClick={onToggleDetails}
       >
         <Icon boxSize="17px">
-          <FiSidebar />
+          <FiUser />
         </Icon>
       </IconButton>
     </Flex>

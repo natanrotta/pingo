@@ -1,3 +1,4 @@
+import type { McpReferenceDTO } from "@pingo/shared-types";
 import type {
   ApiToken,
   CreateApiTokenInput,
@@ -30,6 +31,8 @@ export interface AccountRepository {
   listOAuthGrants(signal?: AbortSignal): Promise<OAuthGrant[]>;
   /** Cuts the access at once: the access and the refresh token together. */
   revokeOAuthGrant(id: string): Promise<void>;
+  /** What the MCP server offers: its tools and prompts, from the server. */
+  getMcpReference(signal?: AbortSignal): Promise<McpReferenceDTO>;
   /** Resolves when the API answers its public health check. */
   checkHealth(signal?: AbortSignal): Promise<void>;
 }

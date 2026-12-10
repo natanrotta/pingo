@@ -621,7 +621,7 @@ What already moves, so a screen rarely needs its own:
 | `EmojiPicker` | An icon button that opens a grid of common emojis (a `group`; arrows, Home and End move, Enter or a click picks): the composer inserts the choice at the cursor |
 | `CountBadge` | A count: `solid` (ink, unread) or `subtle` (gray, beside a tab); caps at `max` (`99+`); draws nothing at zero |
 | `SegmentedControl` | The segmented control (`.seg`) as a `radiogroup`: arrows, Home and End move the choice; icon-only options keep their label as the name. `variant="grid"` lays tiles three a row (`.tyg`); `variant="card"` draws option cards (`.ocard`) with a `description` or a `preview` and a radio dot (the theme and the text size in Configurações) |
-| `PageTabs` | The underlined tabs of a page (Chakra `Tabs`, automatic activation): icon, gray count, a red alert dot; optional panel children |
+| `PageTabs` | The underlined tabs of a page (Chakra `Tabs`, automatic activation): a label (never an icon), gray count, a red alert dot; optional panel children |
 | `Panel` | The panel (`.panel`): surface, hairline, 14px radius, `shadow.card`, and an optional header band (icon, `sectionTitle`, description, actions) |
 | `DataTable` | The table with a fixed header (`role="table"`): grid columns, a selected row with an ink bar (said in words to a screen reader: `aria-selected` belongs to a `grid`, not a `table`), a row that opens on click/Enter/Space (`onRowHover` warms what it opens), actions revealed on hover and focus, `groups` (labelled `rowgroup`s with a count), an `empty` slot, a `footer` after the last row inside the scroll (the load-more sentinel of a long list), a `minWidth` below which it scrolls sideways |
 | `AppDrawer` | The side panel on the right (Chakra `Drawer`): title, close, body, footer split by a hairline |
@@ -629,14 +629,16 @@ What already moves, so a screen rarely needs its own:
 | `InfoRow` | Label/value row inside a section |
 | `Notice` | Tinted box for something the user must know where they are (`warning` / `error` / `info`, optional title) |
 | `EmptyState` | Plain empty state: icon, title, description, CTA |
+| `Timeline` | Events down a line, grouped under a day label (Hoje / Ontem / the date): a marker per item (a dot by default), its content, "meta · time" and an optional `aside` action |
+| `LanguageFlag` | The small inline-SVG flag of a locale (pt-BR, en, es), beside a language choice |
 | `segmented.ts` | `segmentedTrack` and `segmentedItem(isActive)`: the look of every segmented control (`SegmentedControl`, `ColorModeToggle`, `LanguageSelector`) |
 | `ActionMenu` | Dropdown 3-dot menu. `triggerLabel` names it ("Ações de Vendas"); in a table row, `placement={rowMenuPlacement(index, count)}` (`shared/utils/menuPlacement.ts`) opens the last two rows of a run upward, by position and never by measurement |
 | `ConfirmDialog` | Confirmation before a destructive action (`role="alertdialog"`). `finalFocusEl` names where the focus goes back when the trigger is gone (a menu item): the button that opened the menu |
-| `AppModal` | Standard modal wrapper (header + body + cancel/primary footer). `titleIcon` puts a logo before the title; `description` the line under it; `hideFooter` drops the footer when the body itself is the way forward (a list of options); `primaryActionFormId` makes the primary the submit of the body's `<form>` (Enter submits); `primaryActionIcon` / `cancelActionIcon` put a glyph in the buttons; `allowOverflow` lets a non-portalled popover of the body hang past the card |
+| `AppModal` | Standard modal wrapper (header + body + cancel/primary footer). `titleIcon` puts a logo before the title; `description` the line under it; `hideFooter` drops the footer when the body itself is the way forward (a list of options); `primaryActionFormId` makes the primary the submit of the body's `<form>` (Enter submits); `primaryActionIcon` / `cancelActionIcon` put a glyph in the buttons; `allowOverflow` lets a non-portalled popover of the body hang past the card | `isTabbed` keeps a modal with tabs at its tallest height, so switching tabs never resizes it.
 | `SaveButton` | Save with isDirty/isSaving |
 | `CopyButton` | Copy-to-clipboard with a success toast |
 | `FilterBar` | The list filter row: search icon, query, clear affordance and an optional `trailing` control. `size="sm"` (32px) sits in a `PageHeader`; `searchLabel` names the input when the placeholder is only a hint |
-| `FilterMenu` | A page-header filter (`.fbtn`): an outline button with a radio menu; while a choice other than "all" is on, the button names it and carries an ink edge |
+| `FilterMenu` | A page-header filter (`.fbtn`): an outline button with its required `icon` and a radio menu; while a choice other than "all" is on, the button names it and carries an ink edge |
 | `DayRangeCalendar` | A range of days on a month (Chakra `DatePicker`, inline) to sit inside a filter menu: first click starts, second closes, nothing after today. Days are `YYYY-MM-DD`; `shared/utils/dayRange.ts` turns them into the instants an API filters by (the browser's own midnights) |
 | `DetailPageGuard` | Loading/error/not-found wrapper for detail pages |
 | `ColorModeToggle` | Dark/light segmented control (`shape="pill"` on the auth screens) |

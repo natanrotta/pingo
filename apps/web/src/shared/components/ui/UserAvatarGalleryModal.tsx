@@ -36,7 +36,8 @@ export function UserAvatarGalleryModal({
       onClose={onClose}
       title={heading}
       description={t("avatar.changeDescription")}
-      size="md"
+      size="xl"
+      maxW="880px"
       cancelActionIcon={<FiX aria-hidden />}
     >
       <Grid
@@ -45,6 +46,7 @@ export function UserAvatarGalleryModal({
         templateColumns={{
           base: "repeat(5, minmax(0, 1fr))",
           sm: "repeat(6, minmax(0, 1fr))",
+          md: "repeat(9, minmax(0, 1fr))",
         }}
         gap="2"
         data-cy="user-avatar-gallery"

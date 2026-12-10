@@ -1,13 +1,25 @@
 {
   "page": {
     "title": "Settings",
-    "description": "{{name}} · Your profile, how Pingo looks and your account security.",
-    "tabs": {
+    "description": "{{name}} · Your profile, the appearance and approvals on WhatsApp.",
+    "nav": {
       "label": "Settings sections",
-      "profile": "Profile",
-      "preferences": "Preferences",
-      "approvals": "Approvals",
-      "security": "Security"
+      "group": "Your account",
+      "profile": {
+        "label": "Profile",
+        "hint": "Name, avatar and password",
+        "description": "How you appear on the dashboard, in chats and in Pingo's notices."
+      },
+      "preferences": {
+        "label": "Preferences",
+        "hint": "Theme, text and language",
+        "description": "Pingo's appearance and language in this browser."
+      },
+      "approvals": {
+        "label": "Approvals",
+        "hint": "WhatsApp and message",
+        "description": "Where agents ask for your approval on WhatsApp and how the message arrives."
+      }
     }
   },
   "profile": {
@@ -15,15 +27,14 @@
       "change": "Change avatar",
       "error": "Could not change the avatar."
     },
-    "personalData": "Personal details",
-    "personalDataDescription": "How you appear in the dashboard and in Pingo's notices.",
-    "name": "Full name",
+    "name": "Name",
     "nameRequired": "Enter your name.",
     "nameSaved": "Name saved",
     "nameError": "Could not save the name.",
     "email": "Email",
-    "emailHelper": "Used to sign in and to receive notices.",
-    "copyEmail": "Copy email"
+    "emailHelper": "Used to sign in and get notices. It can't be changed here.",
+    "copyEmail": "Copy email",
+    "nameDescription": "Shown on the dashboard, in the action history and in notices."
   },
   "preferences": {
     "title": "Preferences",
@@ -53,7 +64,7 @@
   },
   "security": {
     "password": "Password",
-    "passwordDescription": "We email you a link to create a new one.",
+    "passwordDescription": "We e-mail you a link to create a new password.",
     "changePassword": "Change password",
     "linkSent": "Link sent to {{email}}",
     "linkError": "Could not send the link. Try again in a moment.",
@@ -163,7 +174,8 @@
     "collection": {
       "button": "Download collection",
       "success": "Collection downloaded."
-    }
+    },
+    "reference": "Reference"
   },
   "apiStatus": {
     "label": "API status",
@@ -322,6 +334,59 @@
     "revokeConfirm": {
       "title": "Revoke access",
       "description": "{{name}} loses access at once and has to ask for authorization again. This cannot be undone."
+    }
+  },
+  "apiReference": {
+    "title": "API and MCP reference",
+    "description": "Every REST route and MCP tool: what it does, what it takes, and an example to copy.",
+    "surface": "Surface",
+    "rest_one": "REST · {{count}} route",
+    "rest_other": "REST · {{count}} routes",
+    "mcp_one": "MCP · {{count}} tool",
+    "mcp_other": "MCP · {{count}} tools",
+    "mcpLoading": "MCP",
+    "search": "Search a route, tool or word",
+    "restIntro": "Every route takes Authorization: Bearer with a pgo_ token, from",
+    "mcpIntro": "Read from the MCP server itself. Read tools never change anything; write tools follow the agent's policy: they run, wait for your approval, or are refused.",
+    "mcpError": "Couldn't load the MCP tools. Try again in a moment.",
+    "empty": "Nothing found",
+    "emptyDescription": "No route or tool has these words.",
+    "clearSearch": "Clear search",
+    "accountToken": "account token",
+    "capability": "capability: {{capability}}",
+    "headers": "Headers",
+    "body": "Example body",
+    "curl": "curl call",
+    "copy": "Copy",
+    "read": "Read",
+    "write": "Write",
+    "writeHint": "Changes data: follows the agent's policy (runs, asks for approval, or is refused).",
+    "params": "Parameters",
+    "noParams": "No parameters.",
+    "required": "required",
+    "optional": "optional",
+    "call": "Example call (tools/call)",
+    "prompts": "Ready prompts",
+    "promptTools": "Tools it uses",
+    "restGroups": {
+      "devices": "Devices",
+      "chats": "Chats",
+      "messages": "Messages",
+      "media": "Files",
+      "templates": "Templates",
+      "interactions": "Comments and mentions",
+      "contacts": "Contacts and tags",
+      "agents": "Agents"
+    },
+    "mcpGroups": {
+      "account": "Account and agents",
+      "channels": "Channels and devices",
+      "chats": "Chats and messages",
+      "contacts": "Contacts and tags",
+      "deals": "Pipeline and deals",
+      "email": "Email marketing",
+      "reports": "Reports",
+      "other": "Other"
     }
   }
 }

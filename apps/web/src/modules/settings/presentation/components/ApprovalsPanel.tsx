@@ -21,10 +21,7 @@ export function ApprovalsPanel() {
   const settings = query.data;
 
   return (
-    <Panel
-      title={t("approvals.title")}
-      description={t("approvals.description")}
-    >
+    <Panel>
       {settings ? (
         <>
           <NotifierSection notifier={settings.notifier} />

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { AI_ACTION_TARGET_TYPES } from "@pingo/shared-types";
+import { FiBot, FiCalendar, FiCircleDot, FiShapes } from "@/shared/components/icons";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import {
   FilterMenu,
@@ -94,6 +95,7 @@ export function AiActionFilterBar({
       </Box>
       <FilterMenu<string>
         label={t("filters.agent")}
+        icon={FiBot}
         value={filters.agentId ?? ALL}
         allValue={ALL}
         options={agentOptions}
@@ -102,6 +104,7 @@ export function AiActionFilterBar({
       />
       <FilterMenu<AiActionTargetType | typeof ALL>
         label={t("filters.type")}
+        icon={FiShapes}
         value={filters.targetType ?? ALL}
         allValue={ALL}
         options={typeOptions}
@@ -114,6 +117,7 @@ export function AiActionFilterBar({
         <>
           <FilterMenu<AiActionStatus | typeof ALL>
             label={t("filters.status")}
+            icon={FiCircleDot}
             value={filters.status ?? ALL}
             allValue={ALL}
             options={statusOptions}
@@ -124,6 +128,7 @@ export function AiActionFilterBar({
           />
           <FilterMenu<HistoryPeriod>
             label={t("filters.period")}
+            icon={FiCalendar}
             value={filters.period}
             allValue={ALL}
             options={periodOptions}

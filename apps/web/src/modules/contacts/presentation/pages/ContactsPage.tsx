@@ -9,7 +9,7 @@ import { BulkActionsBar } from "@/modules/contacts/presentation/components/BulkA
 import { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
 import { ContactsTable } from "@/modules/contacts/presentation/components/ContactsTable";
 import { CampaignsFilterMenu } from "@/modules/contacts/presentation/components/CampaignsFilterMenu";
-import { TagsDrawer } from "@/modules/contacts/presentation/components/TagsDrawer";
+import { TagsModal } from "@/modules/contacts/presentation/components/TagsModal";
 import { TagsFilterMenu } from "@/modules/contacts/presentation/components/TagsFilterMenu";
 import { useCampaignOptions } from "@/modules/contacts/presentation/hooks/useCampaignOptions";
 import { useContactFilters } from "@/modules/contacts/presentation/hooks/useContactFilters";
@@ -22,6 +22,7 @@ import {
 import { useTags } from "@/modules/contacts/presentation/hooks/useTags";
 import { CONTACT_EMAIL_FILTERS } from "@pingo/shared-types";
 import {
+  FiAtSign,
   FiPlus,
   FiSearch,
   FiTag,
@@ -115,7 +116,7 @@ export function ContactsPage() {
   );
 
   const contactModal = useDisclosure();
-  const tagsDrawer = useDisclosure();
+  const tagsModal = useDisclosure();
   // Kept after the modal closes: it is still on screen while it leaves.
   const [opened, setOpened] = useState<Opened>({
     opening: 0,
@@ -291,8 +292,8 @@ export function ContactsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={tagsDrawer.onOpen}
-              aria-expanded={tagsDrawer.open}
+              onClick={tagsModal.onOpen}
+              aria-expanded={tagsModal.open}
               data-cy="contacts-open-tags"
             >
               <Icon boxSize={3.5} aria-hidden>
@@ -345,6 +346,7 @@ export function ContactsPage() {
             />
             <FilterMenu<ContactEmailFilter>
               label={t("filter.email")}
+              icon={FiAtSign}
               value={filters.email}
               allValue="any"
               options={emailOptions}
@@ -395,9 +397,9 @@ export function ContactsPage() {
         tags={tags}
         areTagsLoaded={tagsQuery.isSuccess}
       />
-      <TagsDrawer
-        isOpen={tagsDrawer.open}
-        onClose={tagsDrawer.onClose}
+      <TagsModal
+        isOpen={tagsModal.open}
+        onClose={tagsModal.onClose}
         tags={tags}
         isLoading={tagsQuery.isLoading}
       />

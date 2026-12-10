@@ -1,57 +1,62 @@
 import { useCallback, useMemo } from "react";
-import { Box } from "@chakra-ui/react";
+import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FiKey, FiSettings, FiSparkles, FiUser } from "@/shared/components/icons";
+import { FiSettings, FiSparkles, FiUser } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
-import { PageTabs, type PageTabItem } from "@/shared/components/ui/PageTabs";
 import {
   PAGE_GUTTER_TOP,
   PAGE_GUTTER_TOP_BLEED,
-  PAGE_GUTTER_X,
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { useAuth } from "@/modules/auth";
 import { ApprovalsPanel } from "@/modules/settings/presentation/components/ApprovalsPanel";
 import { PreferencesPanel } from "@/modules/settings/presentation/components/PreferencesPanel";
 import { ProfilePanel } from "@/modules/settings/presentation/components/ProfilePanel";
-import { SecurityPanel } from "@/modules/settings/presentation/components/SecurityPanel";
+import {
+  SettingsNav,
+  type SettingsNavItem,
+} from "@/modules/settings/presentation/components/SettingsNav";
 
-const TABS = ["profile", "preferences", "approvals", "security"] as const;
-type SettingsTab = (typeof TABS)[number];
+const SECTIONS = ["profile", "preferences", "approvals"] as const;
+type SettingsSectionKey = (typeof SECTIONS)[number];
 
-const isTab = (value: string | null): value is SettingsTab =>
-  TABS.includes(value as SettingsTab);
+const isSection = (value: string | null): value is SettingsSectionKey =>
+  SECTIONS.includes(value as SettingsSectionKey);
 
-/** Configurações: Perfil, Preferências, Aprovações and Segurança. The tab is in the URL
- *  (`?tab=`), so a link can open one of them. */
+const ICONS = {
+  profile: FiUser,
+  preferences: FiSettings,
+  approvals: FiSparkles,
+} as const;
+
+/**
+ * Configurações: Perfil, Preferências and Aprovações, picked on the side.
+ * The section is in the URL (`?tab=`), so a link can open one of them; an
+ * old link to Segurança opens Perfil, where the password now is.
+ */
 export function SettingsPage() {
   const { t } = useTranslation("settings");
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab: SettingsTab = isTab(requested) ? requested : "profile";
+  const section: SettingsSectionKey = isSection(requested)
+    ? requested
+    : "profile";
 
-  const items = useMemo<PageTabItem[]>(
-    () => [
-      { value: "profile", label: t("page.tabs.profile"), icon: <FiUser /> },
-      {
-        value: "preferences",
-        label: t("page.tabs.preferences"),
-        icon: <FiSettings />,
-      },
-      {
-        value: "approvals",
-        label: t("page.tabs.approvals"),
-        icon: <FiSparkles />,
-      },
-      { value: "security", label: t("page.tabs.security"), icon: <FiKey /> },
-    ],
+  const items = useMemo<SettingsNavItem<SettingsSectionKey>[]>(
+    () =>
+      SECTIONS.map((value) => ({
+        value,
+        icon: ICONS[value],
+        label: t(`page.nav.${value}.label`),
+        hint: t(`page.nav.${value}.hint`),
+      })),
     [t],
   );
 
-  const handleTab = useCallback(
-    (value: string) =>
+  const handleSection = useCallback(
+    (value: SettingsSectionKey) =>
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -74,27 +79,61 @@ export function SettingsPage() {
         title={t("page.title")}
         description={t("page.description", { name: user.name })}
       />
-      <Box mx={PAGE_GUTTER_X_BLEED} mt={PAGE_GUTTER_TOP_BLEED} pb="10">
-        <PageTabs
-          items={items}
-          value={tab}
-          onChange={handleTab}
-          ariaLabel={t("page.tabs.label")}
-          px={PAGE_GUTTER_X}
+      <Flex
+        direction={{ base: "column", lg: "row" }}
+        flexGrow={1}
+        mx={PAGE_GUTTER_X_BLEED}
+        mt={PAGE_GUTTER_TOP_BLEED}
+        mb={-6}
+        minH={0}
+      >
+        <Box
+          flexShrink={0}
+          w={{ base: "full", lg: "280px" }}
+          px="3"
+          py={{ base: 3, lg: 6 }}
+          bg="bg.shell"
+          borderRightWidth={{ lg: "1px" }}
+          borderBottomWidth={{ base: "1px", lg: 0 }}
+          borderColor="border.subtle"
         >
-          <Box px={PAGE_GUTTER_X} pt={PAGE_GUTTER_TOP}>
-            {tab === "profile" ? (
+          <SettingsNav items={items} value={section} onChange={handleSection} />
+        </Box>
+        <Box
+          as="section"
+          aria-labelledby="settings-section-title"
+          flex="1"
+          minW={0}
+          px={{ base: 4, md: 8, xl: 12 }}
+          pt={{ base: PAGE_GUTTER_TOP.base, md: 8 }}
+          pb="12"
+        >
+          <Box maxW="1160px">
+            <Box mb="6">
+              <Heading
+                as="h2"
+                id="settings-section-title"
+                fontSize="xl"
+                fontWeight="semibold"
+                letterSpacing="-0.01em"
+                color="text.primary"
+              >
+                {t(`page.nav.${section}.label`)}
+              </Heading>
+              <Text fontSize="sm" color="text.muted" mt="1">
+                {t(`page.nav.${section}.description`)}
+              </Text>
+            </Box>
+            {section === "profile" ? (
               <ProfilePanel user={user} />
-            ) : tab === "preferences" ? (
+            ) : section === "preferences" ? (
               <PreferencesPanel />
-            ) : tab === "approvals" ? (
-              <ApprovalsPanel />
             ) : (
-              <SecurityPanel user={user} />
+              <ApprovalsPanel />
             )}
           </Box>
-        </PageTabs>
-      </Box>
+        </Box>
+      </Flex>
     </>
   );
 }

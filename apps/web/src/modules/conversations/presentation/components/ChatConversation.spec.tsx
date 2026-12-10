@@ -31,6 +31,7 @@ const repositories = vi.hoisted(() => ({
   official: { send: vi.fn() },
   contacts: { get: vi.fn() },
   tags: { list: vi.fn() },
+  pipeline: { listContactDeals: vi.fn() },
   agents: { list: vi.fn() },
   instagram: {
     getInteractions: vi.fn(),
@@ -273,7 +274,7 @@ describe("ChatConversation", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Modelos" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ver contato e conversa" }));
     const details = await screen.findByRole("dialog");
     expect(within(details).getByText("Vendas")).toBeInTheDocument();
     expect(within(details).getByText("Abrir dispositivo")).toBeInTheDocument();
@@ -293,32 +294,32 @@ describe("ChatConversation", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the contact's tags in the header, and opens its modal", async () => {
+  it("opens the chat's contact: the contact, its deals and the conversation", async () => {
     repositories.contacts.get.mockResolvedValue(
-      makeContact({
-        id: "ct1",
-        name: "Ana Souza",
-        tags: [{ id: "t1", label: "VIP", color: "red" }],
-      }),
+      makeContact({ id: "ct1", name: "Ana Souza" }),
     );
     repositories.tags.list.mockResolvedValue([]);
+    repositories.pipeline.listContactDeals.mockResolvedValue([]);
     renderConversation(
       <ChatConversation
-        device={makeWhatsAppDevice({ id: "d1" })}
+        device={makeWhatsAppDevice({ id: "d1", name: "Vendas" })}
         chat={makeChat({ id: "c1", deviceId: "d1", contactId: "ct1" })}
         {...props}
       />,
     );
-    const header = screen.getByRole("banner");
-    expect(await within(header).findByText("VIP")).toBeInTheDocument();
     await userEvent.click(
-      within(header).getByRole("button", { name: "Ver o contato Ana Souza" }),
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Ver contato e conversa",
+      }),
     );
     expect(await screen.findByLabelText(/^Nome/)).toHaveValue("Ana Souza");
     expect(repositories.contacts.get).toHaveBeenCalledWith(
       "ct1",
       expect.anything(),
     );
+    const dialog = screen.getByRole("dialog", { name: "Contato do chat" });
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Conversa" }));
+    expect(within(dialog).getByText("Vendas")).toBeInTheDocument();
   });
 
   it("answers an Instagram comment from the menu of its bubble, in a dialog", async () => {
@@ -785,7 +786,7 @@ describe("ChatConversation", () => {
 
   describe("deleting the conversation", () => {
     const openDelete = async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+      await userEvent.click(screen.getByRole("button", { name: "Ver contato e conversa" }));
       const details = await screen.findByRole("dialog");
       await userEvent.click(
         within(details).getByRole("button", { name: "Apagar conversa" }),

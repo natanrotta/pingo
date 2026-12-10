@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import {
+  Box,
   Button,
-  chakra,
   Flex,
   Icon,
   Skeleton,
@@ -19,8 +19,8 @@ import {
 import { FiActivity, FiClock, FiExternalLink } from "@/shared/components/icons";
 import { AssigneeAvatar } from "@/shared/components/ui/AssigneeAvatar";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
+import { Timeline } from "@/shared/components/ui/Timeline";
 import { useNotify } from "@/shared/hooks/useNotify";
-import { formatDateTime } from "@/shared/utils/date";
 
 interface DealHistoryTabProps {
   pipelineId: string;
@@ -30,12 +30,13 @@ interface DealHistoryTabProps {
 const SKELETON_LINES = ["70%", "55%", "62%", "48%"];
 
 /**
- * What happened to a deal, the newest first: what, who (the user, an agent,
- * Pingo or the contact) and when. A line that came from an agent's action
+ * What happened to a deal, the newest first, on a timeline by day: what, who
+ * (the user, an agent, Pingo or the contact) and when. A line that came from an agent's action
  * opens that action over the deal. Read when the tab opens.
  */
 export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
   const { t } = useTranslation("pipeline");
+  const { t: tc } = useTranslation("common");
   const { showError } = useNotify();
   const query = useDealHistory(pipelineId, dealId);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -93,23 +94,26 @@ export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
   }
   return (
     <>
-      <Stack
-        as="ol"
-        gap="4"
-        listStyleType="none"
-        opacity={query.isFetching ? 0.7 : 1}
-        transition="opacity 150ms ease"
-        data-cy="pipeline-deal-history"
-      >
-        {events.map((event) => (
-          <DealHistoryRow
-            key={event.id}
-            event={event}
-            isOpening={actionId === event.aiActionId && action.isLoading}
-            onOpenAction={setActionId}
-          />
-        ))}
-      </Stack>
+      <Box opacity={query.isFetching ? 0.7 : 1} transition="opacity 150ms ease">
+        <Timeline
+          dataCy="pipeline-deal-history"
+          items={events.map((event) => ({
+            id: event.id,
+            at: event.occurredAt,
+            dataCy: "pipeline-deal-event",
+            content: dealEventText(event, t, tc),
+            meta: dealEventActor(event, t),
+            marker: <DealEventMarker event={event} />,
+            aside: event.aiActionId ? (
+              <ViewActionButton
+                actionId={event.aiActionId}
+                isOpening={actionId === event.aiActionId && action.isLoading}
+                onOpenAction={setActionId}
+              />
+            ) : undefined,
+          }))}
+        />
+      </Box>
       {actionId && action.data ? (
         <AiActionModal action={action.data} onClose={() => setActionId(null)} />
       ) : null}
@@ -117,70 +121,61 @@ export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
   );
 }
 
-interface DealHistoryRowProps {
+/** Who did it: their avatar, or a pulse for Pingo and the contact. */
+const DealEventMarker = memo(function DealEventMarker({
+  event,
+}: {
   event: DealEvent;
+}) {
+  if (event.actor) return <AssigneeAvatar assignee={event.actor} size={26} />;
+  return (
+    <Flex
+      as="span"
+      align="center"
+      justify="center"
+      boxSize="26px"
+      borderRadius="full"
+      bg="bg.hover"
+      color="text.secondary"
+      boxShadow="0 0 0 3px {colors.bg.surface}"
+      aria-hidden
+    >
+      <Icon boxSize="3.5">
+        <FiActivity />
+      </Icon>
+    </Flex>
+  );
+});
+
+interface ViewActionButtonProps {
+  actionId: string;
   /** Its action is being read, to be opened. */
   isOpening: boolean;
   /** Must be stable. */
   onOpenAction: (actionId: string) => void;
 }
 
-const DealHistoryRow = memo(function DealHistoryRow({
-  event,
+/** A line that came from an agent's action opens that action. */
+const ViewActionButton = memo(function ViewActionButton({
+  actionId,
   isOpening,
   onOpenAction,
-}: DealHistoryRowProps) {
+}: ViewActionButtonProps) {
   const { t } = useTranslation("pipeline");
-  const { t: tc } = useTranslation("common");
-  const { actor, aiActionId } = event;
   return (
-    <Flex as="li" gap="3" align="flex-start" data-cy="pipeline-deal-event">
-      {actor ? (
-        <AssigneeAvatar assignee={actor} size={26} />
-      ) : (
-        <Flex
-          as="span"
-          align="center"
-          justify="center"
-          boxSize="26px"
-          flexShrink={0}
-          borderRadius="full"
-          bg="bg.hover"
-          color="text.secondary"
-          aria-hidden
-        >
-          <Icon boxSize="3.5">
-            <FiActivity />
-          </Icon>
-        </Flex>
-      )}
-      <Stack gap="0.5" flex="1" minW={0} lineHeight="1.4">
-        <Text fontSize="sm" color="text.primary">
-          {dealEventText(event, t, tc)}
-        </Text>
-        <Text fontSize="xs" color="text.muted">
-          {dealEventActor(event, t)} ·{" "}
-          <chakra.time dateTime={event.occurredAt} textStyle="numeric">
-            {formatDateTime(event.occurredAt)}
-          </chakra.time>
-        </Text>
-      </Stack>
-      {aiActionId ? (
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          flexShrink={0}
-          loading={isOpening}
-          onClick={() => onOpenAction(aiActionId)}
-          data-cy="pipeline-deal-event-action"
-        >
-          {t("deals.history.viewAction")}
-          <Icon boxSize="3" aria-hidden>
-            <FiExternalLink />
-          </Icon>
-        </Button>
-      ) : null}
-    </Flex>
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      flexShrink={0}
+      loading={isOpening}
+      onClick={() => onOpenAction(actionId)}
+      data-cy="pipeline-deal-event-action"
+    >
+      {t("deals.history.viewAction")}
+      <Icon boxSize="3" aria-hidden>
+        <FiExternalLink />
+      </Icon>
+    </Button>
   );
 });

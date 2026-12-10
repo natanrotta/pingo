@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useAgentsList } from "@/modules/ai-actions";
@@ -34,6 +35,9 @@ interface DealsBoardProps {
 }
 
 /** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
+/** The search param of a deal to open (`ContactDealsTab` writes it). */
+const DEAL_PARAM = "deal";
+
 type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 
 /** The deals of an origin: the filters, the columns, the deal beside them
@@ -67,7 +71,23 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   const moveDeal = useMoveDeal(pipelineId, filters.filter, filters.sort);
   // Days in a stage are counted from when the board opened.
   const [now] = useState(() => Date.now());
-  const [openDealId, setOpenDealId] = useState<string | null>(null);
+  // `?deal=<id>` (a contact's deal, from its modal) opens that deal; the
+  // param leaves the URL once read, so closing the modal is not undone.
+  const [params, setParams] = useSearchParams();
+  const linkedDealId = params.get(DEAL_PARAM);
+  const [openDealId, setOpenDealId] = useState<string | null>(linkedDealId);
+  useEffect(() => {
+    if (!linkedDealId) return;
+    setOpenDealId(linkedDealId);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(DEAL_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linkedDealId, setParams]);
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
 

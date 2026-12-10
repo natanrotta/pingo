@@ -15,6 +15,8 @@ export const ROUTE_PATHS = {
   pipeline: "/pipeline/:pipelineId?",
   aiActions: "/ai-actions",
   api: "/api",
+  /** Every REST route and MCP tool, like a Swagger. */
+  apiReference: "/api/reference",
   settings: "/settings",
   /** The consent of an OAuth connection to the MCP server: outside the shell. */
   oauthConsent: "/oauth/consent",

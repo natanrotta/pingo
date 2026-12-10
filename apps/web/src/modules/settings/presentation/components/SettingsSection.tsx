@@ -1,18 +1,21 @@
 import type { ReactNode } from "react";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 
 interface SettingsSectionProps {
   title: string;
   description: string;
-  /** Beside the title: what acts on the whole section. */
+  /** Under the description: what acts on the whole section. */
   actions?: ReactNode;
   children: ReactNode;
   /** The last of a panel has no line under it. */
   isLast?: boolean;
 }
 
-/** A section of a Configurações panel (`.ss`): its title, the line that
- *  explains it and what it holds, with a hairline before the next one. */
+/**
+ * A row of a Configurações panel: its title and the line that explains it on
+ * the left, what it holds on the right (one under the other on a narrow
+ * screen), with a hairline before the next one.
+ */
 export function SettingsSection({
   title,
   description,
@@ -23,24 +26,28 @@ export function SettingsSection({
   return (
     <Box
       as="section"
-      px="5"
-      pt="18px"
-      pb="22px"
+      display="grid"
+      gridTemplateColumns={{
+        base: "minmax(0, 1fr)",
+        lg: "minmax(0, 1fr) minmax(0, 1.25fr)",
+      }}
+      columnGap="12"
+      rowGap="4"
+      px={{ base: 5, md: 8 }}
+      py="7"
       borderBottomWidth={isLast ? 0 : "1px"}
       borderColor="border.subtle"
     >
-      <Flex align="flex-start" gap="3" mb="3.5">
-        <Box flex="1" minW={0}>
-          <Text as="h3" textStyle="sectionTitle" color="text.primary">
-            {title}
-          </Text>
-          <Text fontSize="xs" color="text.muted" mt="0.5">
-            {description}
-          </Text>
-        </Box>
-        {actions}
-      </Flex>
-      {children}
+      <Box minW={0}>
+        <Text as="h3" textStyle="sectionTitle" color="text.primary">
+          {title}
+        </Text>
+        <Text fontSize="sm" color="text.muted" mt="1" maxW="44ch">
+          {description}
+        </Text>
+        {actions ? <Box mt="3">{actions}</Box> : null}
+      </Box>
+      <Box minW={0}>{children}</Box>
     </Box>
   );
 }

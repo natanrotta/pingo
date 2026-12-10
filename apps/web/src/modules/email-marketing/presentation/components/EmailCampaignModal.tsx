@@ -146,6 +146,7 @@ export function EmailCampaignModal({
       scrollBehavior="inside"
       isBodyFlush
       isBodyFill
+      isTabbed
       hideFooter
     >
       {isPending && shownId ? (

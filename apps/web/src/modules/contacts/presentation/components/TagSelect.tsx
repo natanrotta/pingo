@@ -143,8 +143,9 @@ export const TagSelect = memo(function TagSelect({
                       placeItems="center"
                       boxSize="4"
                       borderRadius="full"
-                      color="text.muted"
-                      _hover={{ bg: "bg.active", color: "text.primary" }}
+                      color="inherit"
+                      opacity={0.7}
+                      _hover={{ bg: "bg.active", opacity: 1 }}
                       _focusVisible={{
                         outline: "2px solid",
                         outlineColor: "border.brand",

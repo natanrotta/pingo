@@ -15,6 +15,7 @@ import type {
   AssigneeChoice,
   StatusFilter,
 } from "@/modules/pipeline/presentation/utils/boardFilters";
+import { FiArrowUpDown, FiCircleDot, FiUserRound } from "@/shared/components/icons";
 import { AssigneeAvatar } from "@/shared/components/ui/AssigneeAvatar";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
@@ -128,6 +129,7 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <FilterMenu<StatusFilter>
         label={t("deals.status.label")}
+        icon={FiCircleDot}
         value={status}
         allValue="all"
         options={statusOptions}
@@ -136,6 +138,7 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <FilterMenu<AssigneeChoice>
         label={tc("assignee.label")}
+        icon={FiUserRound}
         value={assignee}
         allValue="all"
         options={assigneeOptions}
@@ -144,6 +147,7 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <FilterMenu<DealSort>
         label={t("deals.sort.idle")}
+        icon={FiArrowUpDown}
         value={sort}
         allValue="manual"
         options={sortOptions}

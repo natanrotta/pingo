@@ -63,6 +63,11 @@ const loadApiPage = () =>
 const ApiPage = lazyWithRetry(() =>
   loadApiPage().then((m) => ({ default: m.ApiPage })),
 );
+const loadApiReferencePage = () =>
+  import("@/modules/account/presentation/pages/ApiReferencePage");
+const ApiReferencePage = lazyWithRetry(() =>
+  loadApiReferencePage().then((m) => ({ default: m.ApiReferencePage })),
+);
 // Outside the shell: the user comes from another application to answer one
 // question and goes back to it.
 const OAuthConsentPage = lazyWithRetry(() =>
@@ -131,6 +136,7 @@ const PROTECTED_PAGES = [
   loadTemplatesPage,
   loadAiActionsPage,
   loadApiPage,
+  loadApiReferencePage,
   loadSettingsPage,
 ];
 
@@ -287,6 +293,7 @@ export function AppRouter() {
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
         <Route path={ROUTE_PATHS.aiActions} element={<AiActionsPage />} />
         <Route path={ROUTE_PATHS.api} element={<ApiPage />} />
+        <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
         {StyleguidePage ? (
           <Route path={ROUTE_PATHS.styleguide} element={<StyleguidePage />} />

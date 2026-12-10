@@ -153,6 +153,7 @@ export function DealModal({
       size="lg"
       allowOverflow
       isBodyFlush
+      isTabbed
       primaryActionLabel={t("deals.modal.save")}
       primaryActionFormId={FORM_ID}
       isPrimaryLoading={state.isSaving}

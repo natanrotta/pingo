@@ -2,6 +2,7 @@ import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
   AssigneeResponseDTO,
+  ContactDealDTO,
   CreateLostReasonRequestDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
@@ -158,6 +159,16 @@ export class HttpPipelineRepository implements PipelineRepository {
       { assignee },
     );
     return answer.assignee;
+  }
+
+  listContactDeals(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactDealDTO[]> {
+    return httpClient.get<never, ContactDealDTO[]>(
+      `/pipeline/contacts/${contactId}/deals`,
+      { signal },
+    );
   }
 
   getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory> {

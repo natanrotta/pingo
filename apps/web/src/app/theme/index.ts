@@ -35,6 +35,14 @@ const webFieldRecipe = defineSlotRecipe({
 
 const config = defineConfig({
   globalCss: {
+    // The screen transitions (`playScreenTransition`) animate both snapshots
+    // themselves: the browser's cross-fade is off, and the new one paints on
+    // top.
+    "::view-transition-old(root), ::view-transition-new(root)": {
+      animation: "none",
+      mixBlendMode: "normal",
+    },
+    "::view-transition-new(root)": { zIndex: 2 },
     html: {
       // Geist renders thinner and crisper on macOS this way. The
       // vendor-prefixed names are outside Chakra's typed props: spread in.

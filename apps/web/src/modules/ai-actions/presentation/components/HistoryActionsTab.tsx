@@ -6,6 +6,8 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/ui/DataTable";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
+import { FiSearch } from "@/shared/components/icons";
 import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -144,9 +146,14 @@ export function HistoryActionsTab({
             rowHeight="58px"
             minWidth="860px"
             empty={
-              <Text fontSize="sm" color="text.muted" p="12" textAlign="center">
-                {t("history.empty")}
-              </Text>
+              <EmptyState
+                icon={FiSearch}
+                title={t("history.empty")}
+                description={t("history.emptyDescription")}
+                actionLabel={t("history.clearFilters")}
+                onAction={onFiltersClear}
+                size="sm"
+              />
             }
             footer={
               <Flex

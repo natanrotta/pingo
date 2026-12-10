@@ -242,5 +242,9 @@
     "date": "Fecha",
     "time": "Hora",
     "helper": "Hora de Brasilia. De 5 minutos a 90 días desde ahora."
+  },
+  "timeline": {
+    "today": "Hoy",
+    "yesterday": "Ayer"
   }
 }

@@ -662,7 +662,7 @@ describe("AiActionsPage: Histórico", () => {
     renderTab("history");
 
     expect(
-      await screen.findByText("Nenhuma ação com esses filtros."),
+      await screen.findByText("Nenhuma ação encontrada"),
     ).toBeInTheDocument();
   });
 });

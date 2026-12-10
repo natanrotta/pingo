@@ -321,7 +321,7 @@
     "sentAt": "Enviado em",
     "statusFilter": "Filtrar destinatários por status",
     "all": "Todos",
-    "none": "Nenhum destinatário com este status.",
+    "none": "Nenhum destinatário",
     "deleted": "Contato excluído",
     "statuses": {
       "QUEUED": "Na fila",
@@ -361,7 +361,8 @@
     "previous": "Página anterior",
     "next": "Próxima página",
     "opened": "Abriu",
-    "clicked": "Clicou"
+    "clicked": "Clicou",
+    "noneDescription": "Nenhum destinatário com este status."
   },
   "newCampaign": {
     "title": "Nova campanha",

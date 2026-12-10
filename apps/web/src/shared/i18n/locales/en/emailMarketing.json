@@ -321,7 +321,7 @@
     "sentAt": "Sent at",
     "statusFilter": "Filter recipients by status",
     "all": "All",
-    "none": "No recipient with this status.",
+    "none": "No recipients",
     "deleted": "Deleted contact",
     "statuses": {
       "QUEUED": "Queued",
@@ -361,7 +361,8 @@
     "previous": "Previous page",
     "next": "Next page",
     "opened": "Opened",
-    "clicked": "Clicked"
+    "clicked": "Clicked",
+    "noneDescription": "No recipient with this status."
   },
   "newCampaign": {
     "title": "New campaign",

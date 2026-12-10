@@ -1,4 +1,5 @@
 import type {
+  ContactDealDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
   LostReasonPageDTO,
@@ -62,6 +63,11 @@ export interface PipelineRepository {
   updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
   /** Hands the deal over; answers who it is with now (`null`: nobody). */
   setDealAssignee(id: string, assignee: DealAssigneeTarget): Promise<DealAssignee | null>;
+  /** A contact's deals in every origin, the newest first. */
+  listContactDeals(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactDealDTO[]>;
   /** What happened to the deal, the newest first. */
   getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory>;
   /** Out of the origin; the contact stays. */

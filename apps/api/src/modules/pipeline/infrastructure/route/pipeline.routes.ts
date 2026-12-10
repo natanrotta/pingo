@@ -121,6 +121,11 @@ pipelineRoutes.post(
   asyncHandler(lostReasons.create.bind(lostReasons)),
 );
 pipelineRoutes.get(
+  "/contacts/:id/deals",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(deals.listOfContact.bind(deals)),
+);
+pipelineRoutes.get(
   "/deals/:id",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(deals.get.bind(deals)),

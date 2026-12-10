@@ -185,7 +185,9 @@
     "openDevice": "Abrir dispositivo",
     "sandbox": "Probar un envío en el sandbox",
     "copy": "Copiar contacto",
-    "copied": "Contacto copiado"
+    "copied": "Contacto copiado",
+    "tab": "Conversación",
+    "open": "Ver contacto y conversación"
   },
   "actions": {
     "copied": "Texto copiado",

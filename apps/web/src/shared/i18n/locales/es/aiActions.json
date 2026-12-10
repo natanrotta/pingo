@@ -65,13 +65,14 @@
       "title": "Aún no hay agentes",
       "description": "Crea un agente y conecta tu sistema por su URL. Un agente nuevo también aparece aquí solo en la primera conexión."
     },
-    "noMatch": "Ningún agente con esa búsqueda.",
+    "noMatch": "Ningún agente encontrado",
     "autoCreated": "Si el MCP usa un agente que no existe, aparece aquí solo.",
     "error": {
       "title": "No se pudieron cargar los agentes",
       "description": "Siguen funcionando. Inténtalo de nuevo en unos instantes."
     },
-    "viewHistory": "Ver historial"
+    "viewHistory": "Ver historial",
+    "noMatchDescription": "Prueba otro nombre o ID."
   },
   "agent": {
     "newTitle": "Nuevo agente",
@@ -387,13 +388,15 @@
       "decision": "Decisión",
       "when": "Cuándo"
     },
-    "empty": "Ninguna acción con estos filtros.",
+    "empty": "Ninguna acción encontrada",
     "count_one": "{{count}} acción",
     "count_other": "{{count}} acciones",
     "error": {
       "title": "No se pudo cargar el historial",
       "description": "Inténtalo de nuevo en unos instantes."
-    }
+    },
+    "emptyDescription": "Prueba otros filtros o un período mayor.",
+    "clearFilters": "Limpiar filtros"
   },
   "action": {
     "reason": "Motivo",

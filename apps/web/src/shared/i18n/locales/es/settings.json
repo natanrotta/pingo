@@ -1,13 +1,25 @@
 {
   "page": {
     "title": "Configuración",
-    "description": "{{name}} · Tu perfil, la apariencia de Pingo y la seguridad de la cuenta.",
-    "tabs": {
+    "description": "{{name}} · Tu perfil, la apariencia y las aprobaciones por WhatsApp.",
+    "nav": {
       "label": "Secciones de la configuración",
-      "profile": "Perfil",
-      "preferences": "Preferencias",
-      "approvals": "Aprobaciones",
-      "security": "Seguridad"
+      "group": "Tu cuenta",
+      "profile": {
+        "label": "Perfil",
+        "hint": "Nombre, avatar y contraseña",
+        "description": "Cómo apareces en el panel, en las conversaciones y en los avisos de Pingo."
+      },
+      "preferences": {
+        "label": "Preferencias",
+        "hint": "Tema, texto e idioma",
+        "description": "Apariencia e idioma de Pingo en este navegador."
+      },
+      "approvals": {
+        "label": "Aprobaciones",
+        "hint": "WhatsApp y mensaje",
+        "description": "Dónde los agentes piden tu aprobación por WhatsApp y cómo llega el mensaje."
+      }
     }
   },
   "profile": {
@@ -15,15 +27,14 @@
       "change": "Cambiar avatar",
       "error": "No se pudo cambiar el avatar."
     },
-    "personalData": "Datos personales",
-    "personalDataDescription": "Cómo apareces en el panel y en los avisos de Pingo.",
-    "name": "Nombre completo",
+    "name": "Nombre",
     "nameRequired": "Escribe tu nombre.",
     "nameSaved": "Nombre guardado",
     "nameError": "No se pudo guardar el nombre.",
     "email": "Correo",
-    "emailHelper": "Se usa para entrar y recibir avisos.",
-    "copyEmail": "Copiar correo"
+    "emailHelper": "Se usa para entrar y recibir avisos. No se puede cambiar aquí.",
+    "copyEmail": "Copiar correo",
+    "nameDescription": "Aparece en el panel, en el historial de acciones y en los avisos."
   },
   "preferences": {
     "title": "Preferencias",
@@ -53,7 +64,7 @@
   },
   "security": {
     "password": "Contraseña",
-    "passwordDescription": "Te enviamos un enlace por correo para crear otra.",
+    "passwordDescription": "Te enviamos un enlace por e-mail para crear una contraseña nueva.",
     "changePassword": "Cambiar contraseña",
     "linkSent": "Enlace enviado a {{email}}",
     "linkError": "No se pudo enviar el enlace. Inténtalo de nuevo en unos instantes.",
@@ -163,7 +174,8 @@
     "collection": {
       "button": "Descargar collection",
       "success": "Collection descargada."
-    }
+    },
+    "reference": "Referencia"
   },
   "apiStatus": {
     "label": "Estado de la API",
@@ -322,6 +334,59 @@
     "revokeConfirm": {
       "title": "Revocar acceso",
       "description": "{{name}} pierde el acceso al instante y tiene que pedir autorización de nuevo. No se puede deshacer."
+    }
+  },
+  "apiReference": {
+    "title": "Referencia de la API y del MCP",
+    "description": "Cada ruta REST y cada herramienta del MCP: qué hace, qué recibe y un ejemplo para copiar.",
+    "surface": "Superficie",
+    "rest_one": "REST · {{count}} ruta",
+    "rest_other": "REST · {{count}} rutas",
+    "mcp_one": "MCP · {{count}} herramienta",
+    "mcp_other": "MCP · {{count}} herramientas",
+    "mcpLoading": "MCP",
+    "search": "Buscar ruta, herramienta o palabra",
+    "restIntro": "Todas las rutas usan Authorization: Bearer con un token pgo_, a partir de",
+    "mcpIntro": "Lista leída del propio servidor MCP. Las herramientas de lectura nunca cambian nada; las de escritura siguen la política del agente: se ejecutan, esperan tu aprobación o se rechazan.",
+    "mcpError": "No se pudieron cargar las herramientas del MCP. Inténtalo de nuevo en un momento.",
+    "empty": "Nada encontrado",
+    "emptyDescription": "Ninguna ruta o herramienta tiene esas palabras.",
+    "clearSearch": "Limpiar búsqueda",
+    "accountToken": "token de la cuenta",
+    "capability": "recurso: {{capability}}",
+    "headers": "Cabeceras",
+    "body": "Cuerpo de ejemplo",
+    "curl": "Llamada con curl",
+    "copy": "Copiar",
+    "read": "Lectura",
+    "write": "Escritura",
+    "writeHint": "Cambia datos: sigue la política del agente (se ejecuta, pide aprobación o se rechaza).",
+    "params": "Parámetros",
+    "noParams": "Sin parámetros.",
+    "required": "obligatorio",
+    "optional": "opcional",
+    "call": "Llamada de ejemplo (tools/call)",
+    "prompts": "Prompts listos",
+    "promptTools": "Herramientas que usa",
+    "restGroups": {
+      "devices": "Dispositivos",
+      "chats": "Conversaciones",
+      "messages": "Mensajes",
+      "media": "Archivos",
+      "templates": "Plantillas",
+      "interactions": "Comentarios y menciones",
+      "contacts": "Contactos y etiquetas",
+      "agents": "Agentes"
+    },
+    "mcpGroups": {
+      "account": "Cuenta y agentes",
+      "channels": "Canales y dispositivos",
+      "chats": "Conversaciones y mensajes",
+      "contacts": "Contactos y etiquetas",
+      "deals": "Pipeline y negocios",
+      "email": "Email marketing",
+      "reports": "Informes",
+      "other": "Otras"
     }
   }
 }

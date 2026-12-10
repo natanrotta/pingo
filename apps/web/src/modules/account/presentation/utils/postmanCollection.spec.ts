@@ -41,6 +41,7 @@ describe("buildPostmanCollection", () => {
       "Templates",
       "Interactions",
       "Contacts",
+      "Agents",
     ]);
   });
 
@@ -64,6 +65,7 @@ describe("buildPostmanCollection", () => {
         `POST ${device}/messages`,
         `GET ${message}`,
         `DELETE ${message}`,
+        `POST ${message}/resend`,
         `POST ${message}/reactions`,
         `GET ${message}/media`,
         "POST media",
@@ -71,11 +73,12 @@ describe("buildPostmanCollection", () => {
         `POST ${device}/interactions/list`,
         `GET ${interaction}`,
         `POST ${interaction}/reply`,
-        `POST ${interaction}/hide`,
         "POST contacts/import",
         "POST contacts/list",
         "POST contacts/tag",
         "GET tags",
+        "GET agents",
+        "GET agents/{{agentKey}}",
       ].sort(),
     );
   });

@@ -126,6 +126,9 @@ export const queryKeys = {
      *  hand-over reads it again with the board. */
     dealHistory: (pipelineId: string, id: string) =>
       [...queryKeys.pipeline.deals(pipelineId), "history", id] as const,
+    /** A contact's deals in every origin (the contact modal's tab). */
+    contactDeals: (contactId: string) =>
+      [...queryKeys.pipeline.all, "contact-deals", contactId] as const,
     lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
     /** The lost reasons a picker shows, by its search. */
     lostReasonPage: (search: string) =>
@@ -164,6 +167,8 @@ export const queryKeys = {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,
     apiHealth: () => [...queryKeys.account.all, "api-health"] as const,
+    /** The MCP server's tools and prompts: they change only with a deploy. */
+    mcpReference: () => [...queryKeys.account.all, "mcp-reference"] as const,
     /** The applications connected by OAuth. */
     oauthGrants: () => [...queryKeys.account.all, "oauth-grants"] as const,
     /** The consent screen of one authorization request. */

@@ -3,6 +3,7 @@ import { container } from "tsyringe";
 import type {
   ApiSuccessResponse,
   AssigneeResponseDTO,
+  ContactDealDTO,
   DealHistoryDTO,
 } from "@pingo/shared-types";
 import {
@@ -18,6 +19,7 @@ import {
   GetDealUseCase,
   GetPipelineBoardUseCase,
   ImportDealsUseCase,
+  ListContactDealsUseCase,
   ListDealsUseCase,
   MoveDealUseCase,
   SetDealTagsUseCase,
@@ -141,6 +143,18 @@ export class DealsController {
       ok: true,
       data: { assignee },
     } satisfies ApiSuccessResponse<AssigneeResponseDTO>);
+  }
+
+  /** The deals of a contact, in every origin: the contact modal's tab. */
+  async listOfContact(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(ListContactDealsUseCase)
+      .execute({ accountId: req.auth.accountId, contactId: id });
+    return res.status(200).json({
+      ok: true,
+      data,
+    } satisfies ApiSuccessResponse<ContactDealDTO[]>);
   }
 
   async history(req: Request, res: Response): Promise<Response> {

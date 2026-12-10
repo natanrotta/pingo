@@ -242,5 +242,9 @@
     "date": "Data",
     "time": "Hora",
     "helper": "Horário de Brasília. De 5 minutos a 90 dias a partir de agora."
+  },
+  "timeline": {
+    "today": "Hoje",
+    "yesterday": "Ontem"
   }
 }

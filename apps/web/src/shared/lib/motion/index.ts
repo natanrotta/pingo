@@ -28,6 +28,11 @@ export {
 } from "./composite";
 export { useReducedMotion } from "./useReducedMotion";
 export {
+  originOf,
+  playScreenTransition,
+  type ScreenTransitionKind,
+} from "./screenTransition";
+export {
   useCascade,
   useEnterOnChange,
   useEnterOnMount,

@@ -7,6 +7,7 @@ import {
   FiEdit2,
   FiPlus,
   FiPower,
+  FiSearch,
   FiSparkles,
 } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
@@ -200,9 +201,12 @@ export function AgentsTab({ onViewHistory }: AgentsTabProps) {
             rowHeight="60px"
             minWidth="900px"
             empty={
-              <Text fontSize="sm" color="text.muted" p="6" textAlign="center">
-                {t("agents.noMatch")}
-              </Text>
+              <EmptyState
+                icon={FiSearch}
+                title={t("agents.noMatch")}
+                description={t("agents.noMatchDescription")}
+                size="sm"
+              />
             }
             renderRowActions={(agent) => (
               <ActionMenu

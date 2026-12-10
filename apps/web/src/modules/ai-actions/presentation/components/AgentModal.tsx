@@ -152,6 +152,7 @@ export function AgentModal({ isOpen, onClose, agent }: AgentModalProps) {
         isLocked={isSaving}
         scrollBehavior="inside"
         isBodyFlush
+        isTabbed
         footerLeft={
           agent ? (
             <Button

@@ -1,7 +1,8 @@
 import { inject, injectable } from "tsyringe";
-import type { AssigneeDTO, DealStatus } from "@pingo/shared-types";
+import type { ContactDealDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
+import type { IPipelineGroupsRepository } from "@modules/pipeline/domain/repository/pipeline-groups-repository.interface";
 import type { IPipelineStagesRepository } from "@modules/pipeline/domain/repository/pipeline-stages-repository.interface";
 import type { IPipelinesRepository } from "@modules/pipeline/domain/repository/pipelines-repository.interface";
 
@@ -15,16 +16,7 @@ export interface ListContactDealsInput {
 }
 
 /** A deal of a contact, with the names of where it is. */
-export interface ContactDeal {
-  id: string;
-  pipelineId: string;
-  pipelineName: string;
-  stageId: string;
-  stageName: string;
-  status: DealStatus;
-  assignee: AssigneeDTO | null;
-  createdAt: string;
-}
+export type ContactDeal = ContactDealDTO;
 
 /** The deals a contact has in every pipeline of the account, the newest
  *  first. A contact that is nobody's has none. */
@@ -37,6 +29,8 @@ export class ListContactDealsUseCase {
     private readonly pipelines: IPipelinesRepository,
     @inject(DI_TOKENS.PipelineStagesRepository)
     private readonly stages: IPipelineStagesRepository,
+    @inject(DI_TOKENS.PipelineGroupsRepository)
+    private readonly groups: IPipelineGroupsRepository,
   ) {}
 
   async execute({
@@ -57,22 +51,29 @@ export class ListContactDealsUseCase {
             this.pipelines.findById(accountId, pipelineId),
             this.stages.listByPipeline(accountId, pipelineId),
           ]);
-          return [pipelineId, { pipeline, stages }] as const;
+          const group = pipeline
+            ? await this.groups.findById(accountId, pipeline.groupId)
+            : null;
+          return [pipelineId, { pipeline, stages, group }] as const;
         }),
       ),
     );
     return deals.map((deal) => {
       const place = places.get(deal.pipelineId);
+      const stage = place?.stages.find((one) => one.id === deal.stageId);
+      const json = deal.toJSON();
       return {
         id: deal.id,
+        groupName: place?.group?.name ?? "",
         pipelineId: deal.pipelineId,
         pipelineName: place?.pipeline?.name ?? "",
         stageId: deal.stageId,
-        stageName:
-          place?.stages.find((stage) => stage.id === deal.stageId)?.name ?? "",
+        stageName: stage?.name ?? "",
+        stageColor: stage?.color ?? "gray",
         status: deal.status,
+        stageEnteredAt: json.stageEnteredAt,
         assignee: deal.assignee,
-        createdAt: deal.toJSON().createdAt,
+        createdAt: json.createdAt,
       };
     });
   }

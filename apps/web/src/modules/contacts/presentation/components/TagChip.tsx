@@ -1,7 +1,10 @@
 import { memo, type ReactNode } from "react";
 import { chakra, Flex } from "@chakra-ui/react";
 import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
-import { tagTint } from "@/modules/contacts/presentation/utils/tagColors";
+import {
+  tagInk,
+  tagTint,
+} from "@/modules/contacts/presentation/utils/tagColors";
 
 interface TagChipProps {
   label: ReactNode;
@@ -10,7 +13,7 @@ interface TagChipProps {
   children?: ReactNode;
 }
 
-/** A tag as a chip washed in its own color: its dot and its label. Where a
+/** A tag as a chip washed in its own color, its dot and its label in it. Where a
  *  tag is picked (the select, the filter, the preview of a new one). */
 export const TagChip = memo(function TagChip({
   label,
@@ -31,7 +34,8 @@ export const TagChip = memo(function TagChip({
       maxW="full"
       borderRadius="full"
       bg={tagTint(color)}
-      color="text.primary"
+      color={tagInk(color)}
+      fontWeight="medium"
       textStyle="tag"
       whiteSpace="nowrap"
     >

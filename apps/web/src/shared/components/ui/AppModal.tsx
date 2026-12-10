@@ -61,6 +61,9 @@ interface AppModalProps extends PropsWithChildren {
   maxW?: string;
   /** A fixed height: the body fills it and lays out its own scrolling. */
   height?: string;
+  /** It has tabs: it takes its most height in every one of them, so going
+   *  from tab to tab never resizes it (the body scrolls past it). */
+  isTabbed?: boolean;
   borderRadius?: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
@@ -114,6 +117,7 @@ export function AppModal({
   size,
   maxW,
   height,
+  isTabbed = false,
   borderRadius,
   primaryActionLabel,
   onPrimaryAction,
@@ -181,7 +185,11 @@ export function AppModal({
         maxW={maxW}
         h={height}
         minH={
-          height ? undefined : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
+          height
+            ? undefined
+            : isTabbed
+              ? MAX_HEIGHT
+              : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
         }
         maxH={height ? undefined : size === "full" ? undefined : MAX_HEIGHT}
         mx={{ base: 3, md: 0 }}

@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import { Box, Button, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiCode, FiDownload, FiEye, FiEyeOff } from "@/shared/components/icons";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { CodeSnippet } from "@/modules/account/presentation/components/CodeSnippet";
 import { SelectField } from "@/shared/components/forms/SelectField";
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { Panel } from "@/shared/components/ui/Panel";
@@ -27,51 +27,6 @@ interface ConnectPanelProps {
    *  example to replace. */
   token: string | null;
   onDownloadCollection: () => void;
-}
-
-/** A block of text to paste, with its copy button; `shown` may hide part of
- *  what is copied. */
-function Snippet({
-  value,
-  shown,
-  copyLabel,
-  dataCy,
-}: {
-  value: string;
-  shown: string;
-  copyLabel: string;
-  dataCy: string;
-}) {
-  return (
-    <Box position="relative">
-      <Box
-        as="pre"
-        data-cy={dataCy}
-        bg="bg.ink"
-        color="text.onInk"
-        borderRadius="lg"
-        textStyle="mono"
-        fontSize="xs"
-        lineHeight="1.6"
-        p="3"
-        pr="10"
-        whiteSpace="pre-wrap"
-        wordBreak="break-all"
-      >
-        {shown}
-      </Box>
-      <CopyButton
-        value={value}
-        ariaLabel={copyLabel}
-        position="absolute"
-        top="1.5"
-        right="1.5"
-        size="xs"
-        color="text.rail"
-        _hover={{ color: "text.onInk", bg: "border.rail" }}
-      />
-    </Box>
-  );
 }
 
 /** The entry of the `mcpServers` object every MCP client reads: the server's
@@ -271,7 +226,7 @@ export const ConnectPanel = memo(function ConnectPanel({
                   )}
                 </Step>
                 <Step number={2} isLast={false} text={t("connect.mcpConfig")}>
-                  <Snippet
+                  <CodeSnippet
                     dataCy="connect-mcp-config"
                     value={mcpConfig(agentUrl, value)}
                     shown={mcpConfig(
@@ -301,7 +256,7 @@ export const ConnectPanel = memo(function ConnectPanel({
         ) : (
           <>
             <Step number={1} isLast={false} text={t("connect.restHeader")}>
-              <Snippet
+              <CodeSnippet
                 dataCy="connect-curl"
                 value={curl}
                 shown={curlOf(shown)}

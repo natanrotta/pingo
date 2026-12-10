@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
+import { FiCircleDot } from "@/shared/components/icons";
 import { FilterMenu } from "./FilterMenu";
 
 const OPTIONS = [
@@ -16,6 +17,7 @@ describe("FilterMenu", () => {
     renderWithProviders(
       <FilterMenu
         label="Status"
+        icon={FiCircleDot}
         value="all"
         allValue="all"
         options={OPTIONS}
@@ -37,6 +39,7 @@ describe("FilterMenu", () => {
     renderWithProviders(
       <FilterMenu
         label="Status"
+        icon={FiCircleDot}
         value="off"
         allValue="all"
         options={OPTIONS}

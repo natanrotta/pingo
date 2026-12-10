@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Flex,
+  HStack,
   SimpleGrid,
   Stack,
   Text,
@@ -36,6 +37,8 @@ import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { Tag } from "@/shared/components/ui/Tag";
+import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
+import { Timeline } from "@/shared/components/ui/Timeline";
 import { SecretField } from "@/shared/components/forms/SecretField";
 import { NumberField } from "@/shared/components/forms/NumberField";
 import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
@@ -43,19 +46,7 @@ import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
 import { rowMenuPlacement } from "@/shared/utils/menuPlacement";
 import { defaultSchedule } from "@/shared/utils/scheduleInput";
-import {
-  FiCode,
-  FiFile,
-  FiFilm,
-  FiHeart,
-  FiImage,
-  FiInbox,
-  FiList,
-  FiMessageCircle,
-  FiMic,
-  FiSettings,
-  FiType,
-} from "@/shared/components/icons";
+import { FiCircleDot, FiCode, FiFile, FiFilm, FiHeart, FiImage, FiMessageCircle, FiMic, FiType } from "@/shared/components/icons";
 import { StyleguideLabel } from "./StyleguideLabel";
 import { StyleguideSection } from "./StyleguideSection";
 
@@ -170,6 +161,7 @@ function HeaderFilters() {
         </Flex>
         <FilterMenu
           label="Canal"
+          icon={FiMessageCircle}
           value={channel}
           allValue="all"
           onChange={setChannel}
@@ -189,6 +181,7 @@ function HeaderFilters() {
         />
         <FilterMenu
           label="Status"
+          icon={FiCircleDot}
           value={status}
           allValue="all"
           onChange={setStatus}
@@ -443,8 +436,8 @@ function Switches() {
         onChange={setTab}
         px={0}
         items={[
-          { value: "overview", label: "Visão geral", icon: <FiInbox /> },
-          { value: "logs", label: "Registros", icon: <FiList />, count: 24 },
+          { value: "overview", label: "Visão geral" },
+          { value: "logs", label: "Registros", count: 24 },
           {
             value: "webhooks",
             label: "Webhooks",
@@ -454,7 +447,6 @@ function Switches() {
           {
             value: "settings",
             label: "Ajustes",
-            icon: <FiSettings />,
             disabled: true,
           },
         ]}
@@ -596,6 +588,34 @@ function Code() {
   );
 }
 
+/** Fixed days around now, so "Hoje" and "Ontem" always show. */
+const NOW = Date.now();
+const HOUR = 3_600_000;
+const TIMELINE_ITEMS = [
+  { id: "t1", at: new Date(NOW - HOUR).toISOString(), content: "Moveu para Proposta", meta: "Demo User" },
+  { id: "t2", at: new Date(NOW - 26 * HOUR).toISOString(), content: "Criou o negócio", meta: "SDR Bot", tone: "status.info.fg" },
+  { id: "t3", at: new Date(NOW - 80 * HOUR).toISOString(), content: "Importado de uma planilha" },
+];
+
+function TimelineAndFlags() {
+  return (
+    <Stack gap={3}>
+      <StyleguideLabel>Linha do tempo e bandeiras de idioma</StyleguideLabel>
+      <Box maxW="480px">
+        <Timeline items={TIMELINE_ITEMS} />
+      </Box>
+      <HStack gap={3}>
+        {["pt-BR", "en", "es"].map((language) => (
+          <HStack key={language} gap={1.5}>
+            <LanguageFlag language={language} />
+            <Text fontSize="sm">{language}</Text>
+          </HStack>
+        ))}
+      </HStack>
+    </Stack>
+  );
+}
+
 export function ComponentsSection() {
   const drawer = useDisclosure();
   const [selected, setSelected] = useState<string | null>("1");
@@ -611,6 +631,7 @@ export function ComponentsSection() {
         <HeaderFilters />
         <Progress />
         <Code />
+        <TimelineAndFlags />
         <Stack gap={3}>
           <StyleguideLabel>
             Painel com tabela (cabeçalho fixo) e esqueleto

@@ -97,7 +97,12 @@
     "description": "A name and at least an e-mail or a phone.",
     "namePlaceholder": "E.g.: Ana Souza",
     "emailPlaceholder": "name@company.com",
-    "save": "Save"
+    "save": "Save",
+    "tabs": {
+      "label": "Contact and deals",
+      "contact": "Contact",
+      "deals": "Deals"
+    }
   },
   "source": {
     "CHANNEL": "Inbox",
@@ -136,7 +141,9 @@
     "errors": {
       "labelRequired": "Enter the tag name",
       "labelTaken": "A tag with this name already exists"
-    }
+    },
+    "description": "They filter contacts and build the audience of campaigns.",
+    "newPlaceholder": "E.g.: Congress 2026"
   },
   "colors": {
     "blue": "Blue",
@@ -163,9 +170,7 @@
     "retry": "Try again"
   },
   "chat": {
-    "open": "View contact",
-    "openNamed": "View the contact {{name}}",
-    "tags": "Contact tags"
+    "title": "Chat contact"
   },
   "phone": {
     "country": "Phone country: {{country}}",
@@ -360,6 +365,25 @@
       "dismiss": "Close",
       "cancel": "Cancel",
       "openDetails": "Show import details"
+    }
+  },
+  "deals": {
+    "inStage_zero": "entered this stage today",
+    "inStage_one": "{{count}}d in this stage",
+    "inStage_other": "{{count}}d in this stage",
+    "status": {
+      "OPEN": "Open",
+      "WON": "Won",
+      "LOST": "Lost"
+    },
+    "empty": {
+      "title": "No deals yet",
+      "description": "This contact's deals in the Pipeline show up here."
+    },
+    "error": {
+      "title": "Couldn't load the deals",
+      "description": "Try again in a moment.",
+      "retry": "Try again"
     }
   }
 }

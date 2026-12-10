@@ -1,15 +1,13 @@
 import type { ComponentType } from "react";
-import { chakra, Flex, Icon, Stack } from "@chakra-ui/react";
+import { Button, chakra, Flex, Icon, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
-  FiChevronRight,
   FiCopy,
   FiFlask,
   FiSmartphone,
   FiTrash2,
 } from "@/shared/components/icons";
-import { AppDrawer } from "@/shared/components/ui/AppDrawer";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { formatFullPhone } from "@/shared/utils/phone";
@@ -34,65 +32,35 @@ interface DetailsActionProps {
   icon: ComponentType;
   label: string;
   onClick: () => void;
-  isLink?: boolean;
   /** An action that destroys something, in the error color. */
   isDanger?: boolean;
   dataCy: string;
 }
 
-/** A line of the drawer's actions (`.pi`). */
 function DetailsAction({
   icon: Glyph,
   label,
   onClick,
-  isLink = false,
   isDanger = false,
   dataCy,
 }: DetailsActionProps) {
   return (
-    <chakra.button
+    <Button
       type="button"
+      size="sm"
+      variant={isDanger ? ("dangerOutline" as "outline") : "outline"}
       onClick={onClick}
       data-cy={dataCy}
-      display="flex"
-      alignItems="center"
-      gap="9px"
-      w="full"
-      h="8"
-      px="9px"
-      borderRadius="7px"
-      fontSize="sm"
-      color={isDanger ? "status.error.fg" : "text.primary"}
-      transition="background 0.1s"
-      _hover={{ bg: "bg.hover" }}
-      _focusVisible={{
-        outline: "2px solid",
-        outlineColor: "border.focus",
-        outlineOffset: "-2px",
-      }}
     >
-      <Icon
-        boxSize="15px"
-        color={isDanger ? "status.error.fg" : "text.muted"}
-        aria-hidden
-      >
+      <Icon boxSize="3.5" aria-hidden>
         <Glyph />
       </Icon>
-      <chakra.span flex="1" textAlign="start">
-        {label}
-      </chakra.span>
-      {isLink ? (
-        <Icon boxSize="3.5" color="text.muted" aria-hidden>
-          <FiChevronRight />
-        </Icon>
-      ) : null}
-    </chakra.button>
+      {label}
+    </Button>
   );
 }
 
-interface ChatDetailsDrawerProps {
-  isOpen: boolean;
-  onClose: () => void;
+interface ChatDetailsPanelProps {
   chat: Chat;
   device: Pick<Device, "id" | "name" | "type">;
   /** `null` when the channel has none. */
@@ -104,19 +72,17 @@ interface ChatDetailsDrawerProps {
 }
 
 /**
- * The details of a conversation (`.idrawer`): who it is with, the channel, the
+ * The "Conversa" tab of the chat's contact: who it is with, the channel, the
  * device, the window and the wait, and where to go from here. The Sandbox
  * opens with no recipient filled in: a number never goes in a URL.
  */
-export function ChatDetailsDrawer({
-  isOpen,
-  onClose,
+export function ChatDetailsPanel({
   chat,
   device,
   messagingWindow,
   now,
   onDeleteChat,
-}: ChatDetailsDrawerProps) {
+}: ChatDetailsPanelProps) {
   const { t } = useTranslation("conversations");
   const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
@@ -162,31 +128,25 @@ export function ChatDetailsDrawer({
   };
 
   return (
-    <AppDrawer isOpen={isOpen} onClose={onClose} title={t("details.title")}>
-      <Stack gap={0} data-cy="chat-details">
-        <Flex
-          direction="column"
-          align="center"
-          gap="1"
-          textAlign="center"
-          pt="2"
-          pb="18px"
-          borderBottomWidth="1px"
-          borderColor="border.subtle"
-        >
-          <chakra.span mb="2">
-            <ChatAvatar
-              size="lg"
-              name={chat.isGroup ? null : chat.name}
-              src={chat.avatarUrl}
-              avatarRef={chat.avatarRef}
-              groupSeed={chat.id}
-              isGroup={chat.isGroup}
-              channel={chat.type}
-              channelLabel={channel}
-            />
-          </chakra.span>
-          <chakra.span fontSize="lg" fontWeight="600" color="text.primary">
+    <Stack gap="5" data-cy="chat-details">
+      <Flex align="center" gap="3" minW={0}>
+        <ChatAvatar
+          size="md"
+          name={chat.isGroup ? null : chat.name}
+          src={chat.avatarUrl}
+          avatarRef={chat.avatarRef}
+          groupSeed={chat.id}
+          isGroup={chat.isGroup}
+          channel={chat.type}
+          channelLabel={channel}
+        />
+        <Flex direction="column" minW={0} lineHeight="1.35">
+          <chakra.span
+            fontSize="md"
+            fontWeight="600"
+            color="text.primary"
+            truncate
+          >
             {chatTitle(chat, t)}
           </chakra.span>
           {contact ? (
@@ -195,65 +155,69 @@ export function ChatDetailsDrawer({
             </chakra.span>
           ) : null}
         </Flex>
-        <chakra.dl py="2">
-          {facts.map(({ label, value }) => (
-            <Flex
-              key={label}
-              justify="space-between"
-              gap="2.5"
-              py="9px"
-              fontSize="sm"
-              borderBottomWidth="1px"
-              borderBottomStyle="dashed"
-              borderColor="border.subtle"
+      </Flex>
+      <chakra.dl
+        borderWidth="1px"
+        borderColor="border.subtle"
+        borderRadius="xl"
+        bg="bg.surface"
+        overflow="hidden"
+      >
+        {facts.map(({ label, value }, index) => (
+          <Flex
+            key={label}
+            justify="space-between"
+            gap="3"
+            px="4"
+            py="3"
+            fontSize="sm"
+            borderTopWidth={index === 0 ? 0 : "1px"}
+            borderColor="border.subtle"
+          >
+            <chakra.dt color="text.muted">{label}</chakra.dt>
+            <chakra.dd
+              textAlign="end"
+              fontWeight="500"
+              color="text.primary"
+              minW={0}
+              wordBreak="break-word"
             >
-              <chakra.dt color="text.muted">{label}</chakra.dt>
-              <chakra.dd
-                textAlign="end"
-                fontWeight="500"
-                color="text.primary"
-                minW={0}
-                wordBreak="break-word"
-              >
-                {value}
-              </chakra.dd>
-            </Flex>
-          ))}
-        </chakra.dl>
-        <Stack gap="0.5" mx="-9px" py="2.5">
+              {value}
+            </chakra.dd>
+          </Flex>
+        ))}
+      </chakra.dl>
+      <Flex gap="2" wrap="wrap">
+        <DetailsAction
+          icon={FiSmartphone}
+          label={t("details.openDevice")}
+          dataCy="chat-details-device"
+          onClick={() => navigate(devicePath(device.id))}
+        />
+        <DetailsAction
+          icon={FiFlask}
+          label={t("details.sandbox")}
+          dataCy="chat-details-sandbox"
+          onClick={() => navigate(`${devicePath(device.id)}?tab=sandbox`)}
+        />
+        {contact ? (
           <DetailsAction
-            icon={FiSmartphone}
-            label={t("details.openDevice")}
-            dataCy="chat-details-device"
-            isLink
-            onClick={() => navigate(devicePath(device.id))}
+            icon={FiCopy}
+            label={t("details.copy")}
+            dataCy="chat-details-copy"
+            onClick={() => void handleCopy()}
           />
+        ) : null}
+        {onDeleteChat ? (
           <DetailsAction
-            icon={FiFlask}
-            label={t("details.sandbox")}
-            dataCy="chat-details-sandbox"
-            isLink
-            onClick={() => navigate(`${devicePath(device.id)}?tab=sandbox`)}
+            icon={FiTrash2}
+            label={t("deleteChat.action")}
+            dataCy="chat-details-delete"
+            isDanger
+            onClick={onDeleteChat}
           />
-          {contact ? (
-            <DetailsAction
-              icon={FiCopy}
-              label={t("details.copy")}
-              dataCy="chat-details-copy"
-              onClick={() => void handleCopy()}
-            />
-          ) : null}
-          {onDeleteChat ? (
-            <DetailsAction
-              icon={FiTrash2}
-              label={t("deleteChat.action")}
-              dataCy="chat-details-delete"
-              isDanger
-              onClick={onDeleteChat}
-            />
-          ) : null}
-        </Stack>
-      </Stack>
-    </AppDrawer>
+        ) : null}
+      </Flex>
+    </Stack>
   );
 }

@@ -65,13 +65,14 @@
       "title": "No agents yet",
       "description": "Create an agent and connect your system through its URL. A new agent also shows up here by itself on its first connection."
     },
-    "noMatch": "No agent matches this search.",
+    "noMatch": "No agents found",
     "autoCreated": "If the MCP uses an agent that does not exist, it shows up here by itself.",
     "error": {
       "title": "Could not load the agents",
       "description": "They keep working. Try again in a moment."
     },
-    "viewHistory": "View history"
+    "viewHistory": "View history",
+    "noMatchDescription": "Try another name or ID."
   },
   "agent": {
     "newTitle": "New agent",
@@ -387,13 +388,15 @@
       "decision": "Decision",
       "when": "When"
     },
-    "empty": "No action with these filters.",
+    "empty": "No actions found",
     "count_one": "{{count}} action",
     "count_other": "{{count}} actions",
     "error": {
       "title": "Could not load the history",
       "description": "Try again in a moment."
-    }
+    },
+    "emptyDescription": "Try other filters or a longer period.",
+    "clearFilters": "Clear filters"
   },
   "action": {
     "reason": "Reason",

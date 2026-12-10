@@ -7,7 +7,7 @@ import {
   MenuRoot,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { FiChevronDown } from "@/shared/components/icons";
+import { FiChevronDown, type IconType } from "@/shared/components/icons";
 
 export interface FilterMenuOption<T extends string> {
   value: T;
@@ -19,6 +19,8 @@ export interface FilterMenuOption<T extends string> {
 interface FilterMenuProps<T extends string> {
   /** What it filters ("Canal"): the button's text while nothing is chosen. */
   label: string;
+  /** What it filters, drawn before the text: every filter has one. */
+  icon: IconType;
   value: T;
   /** The option that filters nothing out ("Todos"). */
   allValue: T;
@@ -36,6 +38,7 @@ interface FilterMenuProps<T extends string> {
  */
 function FilterMenuComponent<T extends string>({
   label,
+  icon: FilterIcon,
   value,
   allValue,
   options,
@@ -58,6 +61,13 @@ function FilterMenuComponent<T extends string>({
           bg={isActive ? "bg.brand.subtle" : undefined}
           color={isActive ? "text.brand" : undefined}
         >
+          <Icon
+            boxSize={3.5}
+            color={isActive ? "inherit" : "text.muted"}
+            aria-hidden
+          >
+            <FilterIcon />
+          </Icon>
           {isActive ? selected.label : label}
           <Icon boxSize={3.5} color="text.muted" aria-hidden>
             <FiChevronDown />

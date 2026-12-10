@@ -242,5 +242,9 @@
     "date": "Date",
     "time": "Time",
     "helper": "Brasília time. From 5 minutes to 90 days from now."
+  },
+  "timeline": {
+    "today": "Today",
+    "yesterday": "Yesterday"
   }
 }

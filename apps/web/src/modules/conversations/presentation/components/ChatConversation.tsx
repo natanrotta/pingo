@@ -11,7 +11,8 @@ import type { Device } from "@/modules/devices";
 import type { InstagramInteraction, ReplyKind } from "@/modules/instagram";
 import type { PreviewContent } from "@/modules/messaging";
 import { ChatAgentBanner } from "@/modules/conversations/presentation/components/ChatAgentBanner";
-import { ChatDetailsDrawer } from "@/modules/conversations/presentation/components/ChatDetailsDrawer";
+import { ChatContact } from "@/modules/contacts";
+import { ChatDetailsPanel } from "@/modules/conversations/presentation/components/ChatDetailsPanel";
 import { ChatGone } from "@/modules/conversations/presentation/components/ChatGone";
 import {
   ConversationComposer,
@@ -131,6 +132,8 @@ export function ChatConversation({
   const sends = useChatSends(chat, thread.messages);
   const { send, retry, discard, keyOf, pending } = sends;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  // A new modal for each opening: the contact's form starts from it.
+  const [detailsOpening, setDetailsOpening] = useState(0);
   const deleteChat = useDeleteChat();
   const chatDelete = useConfirm();
   // Out of the list at once, and the conversation closes: a failure says why
@@ -456,7 +459,10 @@ export function ChatConversation({
         device={device}
         messagingWindow={shownWindow}
         isDetailsOpen={isDetailsOpen}
-        onToggleDetails={() => setIsDetailsOpen((open) => !open)}
+        onToggleDetails={() => {
+          if (!isDetailsOpen) setDetailsOpening((count) => count + 1);
+          setIsDetailsOpen((open) => !open);
+        }}
         onBack={onBack}
       />
       <Box display="flex" flexDirection="column" flex="1" minH={0}>
@@ -496,14 +502,21 @@ export function ChatConversation({
           return null;
         }}
       />
-      <ChatDetailsDrawer
+      <ChatContact
+        key={detailsOpening}
+        contactId={chat.contactId}
         isOpen={isDetailsOpen}
         onClose={() => setIsDetailsOpen(false)}
-        chat={chat}
-        device={device}
-        messagingWindow={shownWindow}
-        now={now}
-        onDeleteChat={() => chatDelete.requestConfirm(chat.id)}
+        conversationLabel={t("details.tab")}
+        conversation={
+          <ChatDetailsPanel
+            chat={chat}
+            device={device}
+            messagingWindow={shownWindow}
+            now={now}
+            onDeleteChat={() => chatDelete.requestConfirm(chat.id)}
+          />
+        }
       />
       <ConfirmDialog
         isOpen={chatDelete.isOpen}

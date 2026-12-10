@@ -235,6 +235,24 @@ export interface DealCardDTO {
   createdAt: string;
 }
 
+/** A deal of a contact, with the names of where it is.
+ *  `GET /pipeline/contacts/:id/deals` 200 is a list of them, the newest
+ *  first. */
+export interface ContactDealDTO {
+  id: string;
+  groupName: string;
+  pipelineId: string;
+  pipelineName: string;
+  stageId: string;
+  stageName: string;
+  stageColor: TagColor;
+  status: DealStatus;
+  /** Since when it is in its stage. */
+  stageEnteredAt: string;
+  assignee: AssigneeDTO | null;
+  createdAt: string;
+}
+
 /** `POST /pipeline/pipelines/:id/deals/list` 200. */
 export interface DealPageDTO {
   deals: DealCardDTO[];

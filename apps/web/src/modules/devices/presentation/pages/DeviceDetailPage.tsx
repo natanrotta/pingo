@@ -9,7 +9,7 @@ import {
 import { ErrorCodes } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { AppError } from "@/core/errors/AppError";
-import { FiFlask, FiLink, FiSmartphone } from "@/shared/components/icons";
+
 import { DetailPageGuard } from "@/shared/components/ui/DetailPageGuard";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
@@ -89,12 +89,10 @@ function DeviceDetail({
       {
         value: "overview",
         label: t("detail.tabs.overview"),
-        icon: <FiSmartphone />,
       },
       {
         value: "webhooks",
         label: t("detail.tabs.webhooks"),
-        icon: <FiLink />,
         hasAlert: hasFailures,
         alertLabel: t("detail.tabs.webhooksAlert"),
       },
@@ -103,7 +101,6 @@ function DeviceDetail({
             {
               value: "sandbox",
               label: t("detail.tabs.sandbox"),
-              icon: <FiFlask />,
             },
           ]
         : []),

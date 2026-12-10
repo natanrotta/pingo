@@ -2,6 +2,7 @@ import { Router } from "express";
 import { env } from "@core/config";
 import { authRoutes } from "@modules/auth/infrastructure/route/auth.routes";
 import { devRoutes } from "@modules/auth/infrastructure/route/dev.routes";
+import { developerRoutes } from "@modules/public-api/infrastructure/route/developer.routes";
 import { accountRoutes } from "@modules/account/infrastructure/route/account.routes";
 import { aiActionsRoutes } from "@modules/ai-actions/infrastructure/route/ai-actions.routes";
 import { oauthRoutes } from "@modules/oauth/infrastructure/route/oauth.routes";
@@ -60,6 +61,8 @@ router.use(userRateLimit);
 // Account settings (API-token generation) — auth-guarded inside account.routes.
 router.use("/account", accountRoutes);
 router.use("/ai", aiActionsRoutes);
+// The reference of the MCP server, for the "API e MCP" page.
+router.use("/developer", developerRoutes);
 // The consent screen and the authorizations given; the protocol endpoints
 // themselves are mounted at the root, in app.ts.
 router.use("/oauth", oauthRoutes);

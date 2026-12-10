@@ -11,15 +11,25 @@ const repositories = vi.hoisted(() => ({
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
-const { TagsDrawer } = await import("./TagsDrawer");
+const { TagsModal } = await import("./TagsModal");
 const { tags } = repositories;
 
-const VIP = makeTag({ id: "t1", label: "VIP", color: "pink", contactCount: 10 });
-const LEAD = makeTag({ id: "t2", label: "Leads", color: "blue", contactCount: 0 });
+const VIP = makeTag({
+  id: "t1",
+  label: "VIP",
+  color: "pink",
+  contactCount: 10,
+});
+const LEAD = makeTag({
+  id: "t2",
+  label: "Leads",
+  color: "blue",
+  contactCount: 0,
+});
 
 const render = () =>
   renderWithProviders(
-    <TagsDrawer isOpen onClose={vi.fn()} tags={[VIP, LEAD]} isLoading={false} />,
+    <TagsModal isOpen onClose={vi.fn()} tags={[VIP, LEAD]} isLoading={false} />,
   );
 
 beforeEach(() => {
@@ -29,7 +39,7 @@ beforeEach(() => {
   tags.delete.mockResolvedValue(undefined);
 });
 
-describe("TagsDrawer", () => {
+describe("TagsModal", () => {
   it("lists the tags with their counts and finds one by name", async () => {
     render();
     const list = await screen.findByRole("list", { name: "Etiquetas" });
@@ -41,22 +51,33 @@ describe("TagsDrawer", () => {
     expect(within(list).getByText("Leads")).toBeInTheDocument();
   });
 
-  it("creates a tag with the color picked, in the modal of a new tag", async () => {
+  it("opens as a modal titled Etiquetas", async () => {
     render();
-    await userEvent.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
-    const modal = await screen.findByRole("dialog", { name: "Nova etiqueta" });
-    await userEvent.type(within(modal).getByLabelText("Nome"), "Clientes");
-    await userEvent.click(within(modal).getByRole("button", { name: "Verde" }));
-    expect(
-      within(modal).getByRole("button", { name: "Verde" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(within(modal).getByRole("button", { name: "Criar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Etiquetas" });
+    expect(dialog).toHaveAccessibleDescription(
+      "Filtram contatos e montam o público das campanhas.",
+    );
+  });
+
+  it("creates a tag with the color picked, in the band at the bottom", async () => {
+    render();
+    const band = await screen.findByRole("form", { name: "Nova etiqueta" });
+    await userEvent.type(within(band).getByLabelText("Nome"), "Clientes");
+    await userEvent.click(within(band).getByRole("button", { name: "Verde" }));
+    expect(within(band).getByRole("button", { name: "Verde" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(band).getByRole("button", { name: "Criar" }));
 
     await waitFor(() =>
       expect(tags.create).toHaveBeenCalledWith({
         label: "Clientes",
         color: "green",
       }),
+    );
+    await waitFor(() =>
+      expect(within(band).getByLabelText("Nome")).toHaveValue(""),
     );
   });
 
@@ -65,10 +86,9 @@ describe("TagsDrawer", () => {
       new AppError("Taken", "TAG_LABEL_TAKEN", 409),
     );
     render();
-    await userEvent.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
-    const modal = await screen.findByRole("dialog", { name: "Nova etiqueta" });
-    await userEvent.type(within(modal).getByLabelText("Nome"), "vip");
-    await userEvent.click(within(modal).getByRole("button", { name: "Criar" }));
+    const band = await screen.findByRole("form", { name: "Nova etiqueta" });
+    await userEvent.type(within(band).getByLabelText("Nome"), "vip");
+    await userEvent.click(within(band).getByRole("button", { name: "Criar" }));
 
     expect(
       await screen.findByText("Já existe uma etiqueta com este nome"),
@@ -89,12 +109,17 @@ describe("TagsDrawer", () => {
     );
   });
 
-  it("changes the color from the palette of the dot", async () => {
+  it("changes the color from the palette of the swatch", async () => {
     render();
+    const band = await screen.findByRole("form", { name: "Nova etiqueta" });
     await userEvent.click(
       await screen.findByRole("button", { name: "Mudar a cor de VIP" }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Celeste" }));
+    // The band at the bottom has its own palette: the row's is the other one.
+    const sky = (
+      await screen.findAllByRole("button", { name: "Celeste" })
+    ).find((button) => !band.contains(button));
+    await userEvent.click(sky!);
 
     await waitFor(() =>
       expect(tags.update).toHaveBeenCalledWith("t1", { color: "sky" }),
@@ -109,15 +134,15 @@ describe("TagsDrawer", () => {
     const question = screen.getByRole("group", {
       name: "Excluir a etiqueta VIP?",
     });
-    expect(within(question).getByText("Sai de 10 contatos.")).toBeInTheDocument();
+    expect(
+      within(question).getByText("Sai de 10 contatos."),
+    ).toBeInTheDocument();
     expect(tags.delete).not.toHaveBeenCalled();
 
     await userEvent.click(
       within(question).getByRole("button", { name: "Excluir" }),
     );
-    await waitFor(() =>
-      expect(tags.delete).toHaveBeenCalledWith("t1"),
-    );
+    await waitFor(() => expect(tags.delete).toHaveBeenCalledWith("t1"));
   });
 
   it("says when no contact has the tag", async () => {

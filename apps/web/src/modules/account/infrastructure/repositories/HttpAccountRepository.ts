@@ -1,3 +1,4 @@
+import type { McpReferenceDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type { AccountRepository } from "@/modules/account/domain/repositories/AccountRepository";
 import type {
@@ -14,6 +15,12 @@ import type {
 } from "@/modules/account/domain/entities/OAuth";
 
 export class HttpAccountRepository implements AccountRepository {
+  getMcpReference(signal?: AbortSignal): Promise<McpReferenceDTO> {
+    return httpClient.get<never, McpReferenceDTO>("/developer/mcp", {
+      signal,
+    });
+  }
+
   listApiTokens(signal?: AbortSignal): Promise<ApiToken[]> {
     return httpClient.get<never, ApiToken[]>("/account/api-tokens", { signal });
   }

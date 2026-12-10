@@ -26,12 +26,12 @@ describe("ListContactDealsUseCase", () => {
       ...deals.rows.get(second.id)!,
       createdAt: new Date("2099-06-01T12:00:00Z"),
     });
-    const sut = new ListContactDealsUseCase(deals, pipelines, stages);
-    return { ...world, sut, first, second, other };
+    const sut = new ListContactDealsUseCase(deals, pipelines, stages, groups);
+    return { ...world, sut, first, second, other, group };
   };
 
   it("lists the contact's deals of every pipeline, the newest first, with the names", async () => {
-    const { sut, deals, first, second, pipelineId, base, other } =
+    const { sut, deals, first, second, pipelineId, base, other, group } =
       await setup();
     deals.users.set("u-1", {
       accountId: "a",
@@ -43,21 +43,27 @@ describe("ListContactDealsUseCase", () => {
     expect(await sut.execute({ accountId: "a", contactId: "c1" })).toEqual([
       {
         id: second.id,
+        groupName: group.name,
         pipelineId: other.pipeline.id,
         pipelineName: "Outbound",
         stageId: other.stages[0]!.id,
         stageName: other.stages[0]!.name,
+        stageColor: other.stages[0]!.color,
         status: "OPEN",
+        stageEnteredAt: expect.any(String),
         assignee: null,
         createdAt: "2099-06-01T12:00:00.000Z",
       },
       {
         id: first.id,
+        groupName: group.name,
         pipelineId,
         pipelineName: "Inbound",
         stageId: base.id,
         stageName: base.name,
+        stageColor: base.color,
         status: "OPEN",
+        stageEnteredAt: expect.any(String),
         assignee: {
           type: "user",
           id: "u-1",

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,8 @@ import { FiLogOut, FiMoon, FiSettings, FiSun } from "@/shared/components/icons";
 import { AppVersion } from "@/shared/components/layout/AppVersion";
 import { UserAvatar } from "@/shared/components/ui/UserAvatar";
 import { useAuth, useChangeLanguage } from "@/modules/auth";
+import { originOf, playScreenTransition } from "@/shared/lib/motion";
+import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 
 interface AccountMenuProps {
@@ -85,7 +88,17 @@ export function AccountMenu({ placement }: AccountMenuProps) {
           </Icon>
           {t("nav.settings")}
         </MenuItem>
-        <MenuItem value="color-mode" onClick={toggleColorMode}>
+        <MenuItem
+          value="color-mode"
+          onClick={(event) =>
+            // The new theme spreads from the item, like ink.
+            void playScreenTransition(
+              "ink",
+              () => flushSync(toggleColorMode),
+              originOf(event.currentTarget),
+            )
+          }
+        >
           <Icon boxSize="15px" aria-hidden>
             {isDark ? <FiSun /> : <FiMoon />}
           </Icon>
@@ -102,7 +115,9 @@ export function AccountMenu({ placement }: AccountMenuProps) {
                 key={option.value}
                 value={option.value}
                 data-cy={`user-menu-language-${option.value}`}
+                gap="2.5"
               >
+                <LanguageFlag language={option.value} />
                 {option.label}
               </MenuRadioItem>
             ))}

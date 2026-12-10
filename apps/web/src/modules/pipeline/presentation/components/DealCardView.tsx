@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
+import { Tooltip } from "@/components/ui/tooltip";
 import { TagChip } from "@/modules/contacts";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
@@ -224,17 +225,24 @@ export const DealCardView = memo(function DealCardView({
         )}
         <Flex align="center" gap="2" flexShrink={0}>
           {assignee && assigneeLabel ? (
-            <chakra.span
-              display="inline-flex"
-              title={assigneeLabel}
-              data-cy="pipeline-deal-assignee-avatar"
+            <Tooltip
+              content={assigneeLabel}
+              positioning={{ placement: "top" }}
+              openDelay={200}
             >
-              <AssigneeAvatar
-                assignee={assignee}
-                name={assigneeLabel}
-                size={20}
-              />
-            </chakra.span>
+              <chakra.span
+                display="inline-flex"
+                transition="transform 150ms var(--chakra-easings-bounce)"
+                _hover={{ transform: "scale(1.12)" }}
+                data-cy="pipeline-deal-assignee-avatar"
+              >
+                <AssigneeAvatar
+                  assignee={assignee}
+                  name={assigneeLabel}
+                  size={20}
+                />
+              </chakra.span>
+            </Tooltip>
           ) : null}
           <Flex
             align="center"
