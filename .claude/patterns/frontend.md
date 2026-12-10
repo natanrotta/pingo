@@ -508,7 +508,7 @@ text: { link: { value: { _light: "{colors.neutral.900}", _dark: "{colors.neutral
 
 **The token contract:** `app/theme/tokenContract.spec.ts` checks that every semantic token has a light and a dark value that Chakra's defaults do not override; that no value or used palette is yellow/orange/amber; that color appears only in `status.*`, `chat.*`, `tag.*`, the live-device shadows and `input-error`; that a token has the same value in both modes only when it is listed in `SAME_IN_BOTH_MODES` (the `onInk` tones, the picture veil, the backdrop and rail family); that the main text and surface pairs (both primary buttons included) reach WCAG AA in both modes, and the rail icons and the unread dot 3:1 over the backdrop and the rail capsule, and every tag dot 3:1 on the surface and inside the gray chip; that every token named in `apps/web/src` and `packages/theme/src` exists; and that no app source outside `app/theme` writes a color literal (hex, `rgb()`, `hsl()`): a color is always a token. Write token names as literal strings (in a config map if needed), never as template strings, so the spec can see them. Prove a new assertion with a throwaway failing case first: this spec has passed while looking at the wrong files.
 
-**The typography contract:** `app/theme/typographyContract.spec.ts` checks the two families (Inter for body and headings, Geist Mono only through `textStyle="mono"`), the loaded weights, that no call site sets `fontFamily`, and that no `fontSize` is a loose px/rem value (`16px` is the one exception).
+**The typography contract:** `app/theme/typographyContract.spec.ts` checks the two families (Geist for body and headings, Geist Mono only through `textStyle="mono"`), the loaded weights, that no call site sets `fontFamily`, and that no `fontSize` is a loose px/rem value (`16px` is the one exception).
 
 **Static assets:** a file used by the app goes in `apps/web/assets/` and is imported through `@assets/...` (Vite fingerprints it; `index.html` uses the relative `./assets/...`). `apps/web/public/` is only for a URL that must not change: the API puts `${FRONTEND_URL}/pingo-icon.svg` in its e-mails. Before you move or rename a public file, search `apps/api` too, or the e-mails ship a broken image.
 
@@ -553,7 +553,7 @@ Always responsive object syntax:
 
 ### Typography
 
-Two families, self-hosted by `@pingo/theme/fonts`: **Inter** (variable, with optical sizing, for everything) and **Geist Mono** (400, 500) for machine text: IDs, tokens, URLs, secrets, code. Mono is reached only through `textStyle="mono"` (or `code`/`kbd`, which the global CSS sets), so never set `fontFamily`. The body tracks at `-0.011em` with Inter's `cv11`/`ss01`/`ss03` features. Hierarchy comes from size, weight and color; there is no italic (a deleted message is upright too). Pick a `textStyle` first; otherwise use a step of the rem scale (`fontSize="2xs"` 11px to `"4xl"` 28px), never px.
+Two families, self-hosted by `@pingo/theme/fonts`: **Geist** (variable, for everything) and **Geist Mono** (400, 500) for machine text: IDs, tokens, URLs, secrets, code. Mono is reached only through `textStyle="mono"` (or `code`/`kbd`, which the global CSS sets), so never set `fontFamily`. The body tracks at `-0.006em` with Geist's `ss01`/`cv11` features. Hierarchy comes from size, weight and color; there is no italic (a deleted message is upright too). Pick a `textStyle` first; otherwise use a step of the rem scale (`fontSize="2xs"` 11px to `"4xl"` 28px), never px.
 
 | `textStyle` | Use |
 |---|---|

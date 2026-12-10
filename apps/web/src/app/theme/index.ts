@@ -36,7 +36,7 @@ const webFieldRecipe = defineSlotRecipe({
 const config = defineConfig({
   globalCss: {
     html: {
-      // Inter renders thinner and crisper on macOS this way. The
+      // Geist renders thinner and crisper on macOS this way. The
       // vendor-prefixed names are outside Chakra's typed props: spread in.
       ...{
         WebkitFontSmoothing: "antialiased",
@@ -49,11 +49,10 @@ const config = defineConfig({
       color: "text.primary",
       fontFamily: "body",
       fontSize: "sm",
-      letterSpacing: "-0.011em",
-      // Inter's alternates the prototype turns on: the open digits (cv11) and
-      // the straight-sided forms (ss01, ss03).
-      fontFeatureSettings: '"cv11", "ss01", "ss03"',
-      fontOpticalSizing: "auto",
+      // The prototype's tracking for Geist, with its stylistic set (ss01) and
+      // the open digits (cv11).
+      letterSpacing: "-0.006em",
+      fontFeatureSettings: '"ss01", "cv11"',
       // The app shell is exactly this tall, so the document never scrolls.
       minH: "100dvh",
     },

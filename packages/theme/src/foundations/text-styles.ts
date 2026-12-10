@@ -5,7 +5,7 @@ import { defineTextStyles } from "@chakra-ui/react";
  * `fontFamily` / `fontSize` / `letterSpacing` props. Values are the prototype's:
  *
  * - Titles: weight 600, `-0.015em` (`display` and the KPI tighten further).
- * - Body: weight 400 for text and 500 for labels, Inter's `-0.011em`.
+ * - Body: weight 400 for text and 500 for labels, Geist's `-0.006em`.
  * - CAPS (`overline`): 11px, 600, `0.08em`, uppercase.
  * - Numbers compared vertically use `tabular-nums`.
  * - What a person copies (tokens, IDs, URLs, code) is `mono` (Geist Mono).
@@ -42,7 +42,7 @@ export const textStyles = defineTextStyles({
       fontWeight: "600",
       fontSize: "0.84375rem",
       lineHeight: "1.35",
-      letterSpacing: "-0.011em",
+      letterSpacing: "-0.006em",
     },
   },
   /** The supporting line under a title (`.sec-d`). */
@@ -52,7 +52,7 @@ export const textStyles = defineTextStyles({
       fontWeight: "400",
       fontSize: "0.78125rem",
       lineHeight: "1.5",
-      letterSpacing: "-0.011em",
+      letterSpacing: "-0.006em",
     },
   },
   body: {
@@ -61,7 +61,7 @@ export const textStyles = defineTextStyles({
       fontWeight: "400",
       fontSize: "sm",
       lineHeight: "1.5",
-      letterSpacing: "-0.011em",
+      letterSpacing: "-0.006em",
     },
   },
   /** Form labels, emphasized inline text. */
@@ -71,7 +71,7 @@ export const textStyles = defineTextStyles({
       fontWeight: "500",
       fontSize: "sm",
       lineHeight: "1.25rem",
-      letterSpacing: "-0.011em",
+      letterSpacing: "-0.006em",
     },
   },
   caption: {
@@ -148,7 +148,7 @@ export const textStyles = defineTextStyles({
       fontWeight: "400",
       fontSize: "0.84375rem",
       lineHeight: "1.5",
-      letterSpacing: "-0.011em",
+      letterSpacing: "-0.006em",
     },
   },
   /** The time and the ticks inside a bubble (`.bm`). */

@@ -31,7 +31,7 @@ export const buttonRecipe = defineRecipe({
     // Call sites must NOT override `borderRadius`/`rounded`.
     borderRadius: "md",
     fontWeight: "500",
-    letterSpacing: "-0.011em",
+    letterSpacing: "-0.01em",
     whiteSpace: "nowrap",
     transition: BUTTON_TRANSITION,
     // A press settles the button into the page with a small spring back.
@@ -249,7 +249,7 @@ export const fieldBase = {
   color: "text.primary",
   // 16px on phones: below that, iOS Safari zooms into a focused field.
   fontSize: { base: "16px", md: "sm" },
-  letterSpacing: "-0.011em",
+  letterSpacing: "-0.01em",
   transitionProperty: "border-color, box-shadow, background-color",
   transitionDuration: "150ms",
   transitionTimingFunction: EASE,
