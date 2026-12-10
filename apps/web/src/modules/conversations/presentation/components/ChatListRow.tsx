@@ -82,9 +82,12 @@ export const ChatListRow = memo(function ChatListRow({
       borderRadius="10px"
       cursor="pointer"
       data-selected={isSelected || undefined}
-      bg={isSelected ? "bg.selected" : "transparent"}
-      transition="background-color 120ms ease"
-      _hover={{ bg: isSelected ? "bg.selected" : "bg.hover" }}
+      bg={isSelected ? "bg.brand.subtle" : "transparent"}
+      boxShadow={
+        isSelected ? "inset 0 0 0 1px {colors.brand.emphasized}" : undefined
+      }
+      transition="background-color 120ms ease, box-shadow 120ms ease"
+      _hover={{ bg: isSelected ? "bg.brand.subtle" : "bg.hover" }}
     >
       <Box position="relative" flexShrink={0}>
         <ChatAvatar
@@ -107,7 +110,7 @@ export const ChatListRow = memo(function ChatListRow({
             bottom="-2px"
             display="inline-flex"
             borderRadius="full"
-            boxShadow={`0 0 0 2px {colors.${isSelected ? "bg.selected" : "bg.canvas"}}`}
+            boxShadow={`0 0 0 2px {colors.${isSelected ? "bg.brand.subtle" : "bg.canvas"}}`}
             title={attendedBy}
             data-cy="chat-list-agent"
           >

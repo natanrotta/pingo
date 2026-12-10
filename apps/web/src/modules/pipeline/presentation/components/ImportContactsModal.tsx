@@ -322,9 +322,9 @@ function RoundCheck({ checked }: { checked: boolean }) {
       ms="1"
       borderRadius="full"
       borderWidth="1.5px"
-      borderColor={checked ? "text.primary" : "border.strong"}
-      bg={checked ? "text.primary" : "bg.surface"}
-      color="bg.surface"
+      borderColor={checked ? "bg.brand.solid" : "border.strong"}
+      bg={checked ? "bg.brand.solid" : "bg.surface"}
+      color="text.onBrand"
       transition="background-color 0.15s, border-color 0.15s"
     >
       {checked ? <FiCheck size={13} strokeWidth={3} /> : null}

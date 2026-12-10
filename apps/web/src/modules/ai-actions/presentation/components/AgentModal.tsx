@@ -227,7 +227,7 @@ export function AgentModal({ isOpen, onClose, agent }: AgentModalProps) {
                         outlineOffset="2px"
                         outlineColor={
                           formData.color === color
-                            ? "text.primary"
+                            ? "border.brand"
                             : "transparent"
                         }
                         _focusVisible={{ outlineColor: "border.focus" }}

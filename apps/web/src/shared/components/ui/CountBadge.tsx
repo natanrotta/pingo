@@ -5,7 +5,7 @@ interface CountBadgeProps {
   count: number;
   /** Above it, the badge reads `max+` (99+). */
   max?: number;
-  /** `solid` (`.badge`): ink, for what waits for the user (unread). `subtle`:
+  /** `solid` (`.badge`): blue, for what waits for the user (unread). `subtle`:
    *  the gray count beside a tab or a title. */
   variant?: "solid" | "subtle";
   /** The accessible text, when the number alone says too little ("3 não lidas"). */
@@ -13,7 +13,7 @@ interface CountBadgeProps {
 }
 
 const VARIANTS = {
-  solid: { bg: "text.primary", color: "bg.surface", fontWeight: "600" },
+  solid: { bg: "bg.brand.solid", color: "text.onBrand", fontWeight: "600" },
   subtle: { bg: "bg.hover", color: "text.muted", fontWeight: "500" },
 } as const;
 

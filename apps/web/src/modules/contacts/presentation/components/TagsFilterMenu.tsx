@@ -80,7 +80,8 @@ export const TagsFilterMenu = memo(function TagsFilterMenu({
               : undefined
           }
           borderColor={isActive ? "border.brand" : undefined}
-          bg={isActive ? "bg.muted" : undefined}
+          bg={isActive ? "bg.brand.subtle" : undefined}
+          color={isActive ? "text.brand" : undefined}
         >
           <Icon boxSize={3.5} aria-hidden>
             <FiTag />

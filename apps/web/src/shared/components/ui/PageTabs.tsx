@@ -94,7 +94,7 @@ export const PageTabs = memo(function PageTabs({
             bottom: 0,
             h: "2px",
             borderTopRadius: "2px",
-            bg: "text.primary",
+            bg: "border.brand",
           }}
         />
         {items.map((item) => (

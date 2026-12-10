@@ -31,7 +31,7 @@ export function segmentedItem(isActive: boolean, hasThumb = false) {
     fontSize: "xs",
     fontWeight: "500",
     whiteSpace: "nowrap",
-    color: isActive ? "text.primary" : "text.muted",
+    color: isActive ? "text.brand" : "text.muted",
     bg: chip ? "bg.surface" : "transparent",
     boxShadow: chip ? "shadow.segment" : "none",
     transition:
@@ -100,7 +100,7 @@ export const segmentedCardGrid = {
 } as const;
 
 /** One option card (`.ocard`): a hairline edge on the panel color; the chosen
- *  one is ringed in ink. */
+ *  one is ringed in blue with a soft blue glow. */
 export function segmentedCard(isActive: boolean) {
   return {
     display: "flex",
@@ -111,7 +111,7 @@ export function segmentedCard(isActive: boolean) {
     borderWidth: "1px",
     borderColor: isActive ? "border.brand" : "border.default",
     bg: "bg.surface",
-    boxShadow: isActive ? "0 0 0 1px {colors.border.brand}" : "none",
+    boxShadow: isActive ? "shadow.selected" : "none",
     cursor: "pointer",
     transition: "border-color 150ms ease, box-shadow 150ms ease",
     _hover: isActive ? {} : { borderColor: "border.strong" },

@@ -137,12 +137,12 @@ export function DataTable<Row>({
         borderBottomWidth="1px"
         borderColor="border.subtle"
         cursor={onRowClick ? "pointer" : undefined}
-        bg={isSelected ? "bg.muted" : undefined}
+        bg={isSelected ? "bg.brand.subtle" : undefined}
         boxShadow={
-          isSelected ? "inset 2px 0 0 {colors.text.primary}" : undefined
+          isSelected ? "inset 2px 0 0 {colors.border.brand}" : undefined
         }
         transition="background-color 120ms ease"
-        _hover={{ bg: "bg.muted" }}
+        _hover={{ bg: isSelected ? "bg.brand.subtle" : "bg.muted" }}
         _last={{ borderBottomWidth: 0 }}
         _focusVisible={{
           outline: "2px solid",

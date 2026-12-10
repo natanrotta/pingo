@@ -70,8 +70,9 @@ export function UserAvatarGalleryModal({
             }}
             _focusVisible={{ borderColor: "border.focus", outline: "none" }}
             _pressed={{
-              borderColor: "text.primary",
-              boxShadow: "0 0 0 1px {colors.text.primary}",
+              borderColor: "border.brand",
+              bg: "bg.brand.subtle",
+              boxShadow: "inset 0 0 0 1px {colors.border.brand}",
             }}
             onClick={() => choose(avatarRef)}
             data-cy={`user-avatar-option-${avatarRef}`}

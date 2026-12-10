@@ -55,7 +55,8 @@ function FilterMenuComponent<T extends string>({
           data-active={isActive || undefined}
           aria-label={selected ? `${label}: ${selected.label}` : label}
           borderColor={isActive ? "border.brand" : undefined}
-          bg={isActive ? "bg.muted" : undefined}
+          bg={isActive ? "bg.brand.subtle" : undefined}
+          color={isActive ? "text.brand" : undefined}
         >
           {isActive ? selected.label : label}
           <Icon boxSize={3.5} color="text.muted" aria-hidden>
