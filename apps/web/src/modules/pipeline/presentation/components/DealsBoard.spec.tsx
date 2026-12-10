@@ -404,6 +404,66 @@ describe("DealsBoard", () => {
       ).toBeInTheDocument();
     });
 
+    it("has no reopen in the card's menu: it opens again from the modal", async () => {
+      render();
+      await userEvent.click(
+        within(await card()).getByRole("button", {
+          name: "Ações de Ana Souza",
+        }),
+      );
+      expect(
+        await screen.findByRole("menuitem", { name: "Abrir" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("menuitem", { name: "Reabrir" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("takes the deal out of Concluído to the stage picked in the modal", async () => {
+      pipeline.moveDeal.mockResolvedValue({
+        ...lost,
+        stageId: "s1",
+        status: "OPEN",
+        lostReason: null,
+      });
+      render();
+      const dialog = await openModal();
+      const stage = within(dialog).getByRole("combobox", { name: "Etapa" });
+      expect(stage).toBeEnabled();
+      await userEvent.selectOptions(stage, "s1");
+      expect(
+        within(dialog).getByRole("combobox", { name: "Status" }),
+      ).toHaveValue("OPEN");
+
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Salvar" }),
+      );
+      await waitFor(() =>
+        expect(pipeline.moveDeal).toHaveBeenCalledWith("d1", {
+          stageId: "s1",
+        }),
+      );
+      expect(pipeline.updateDealStatus).not.toHaveBeenCalled();
+    });
+
+    it("opens it again where it came from when only the status changes", async () => {
+      render();
+      const dialog = await openModal();
+      await userEvent.selectOptions(
+        within(dialog).getByRole("combobox", { name: "Status" }),
+        "OPEN",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Salvar" }),
+      );
+      await waitFor(() =>
+        expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", {
+          status: "OPEN",
+        }),
+      );
+      expect(pipeline.moveDeal).not.toHaveBeenCalled();
+    });
+
     it("lists the reason in the modal and saves another one", async () => {
       render();
       const dialog = await openModal();

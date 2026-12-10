@@ -100,8 +100,8 @@ export function DealEditor({
     form.tagIds,
     deal.dealTags.map((tag) => tag.id),
   );
-  const stageChanged =
-    deal.status === "OPEN" && isOpenStatus && form.stageId !== deal.stageId;
+  // Open: another stage. Closed: taken out of Concluído, which opens it there.
+  const stageChanged = isOpenStatus && form.stageId !== deal.stageId;
   const statusChanged = form.status !== deal.status;
   const reasonChanged =
     deal.status === "LOST" &&
@@ -163,15 +163,16 @@ export function DealEditor({
     // Won or lost is confirmed over this modal, which the board closes then.
     if (statusChanged && form.status !== "OPEN")
       return onCloseDeal(deal, form.status);
-    if (statusChanged) onReopen(deal);
+    // Open again where it came from, unless a stage was picked (the move
+    // opens it there).
+    if (statusChanged && !stageChanged) onReopen(deal);
     onDone();
   };
 
-  const stageOptions = (
-    deal.status === "OPEN"
-      ? stages.filter((item) => item.kind !== "EXIT")
-      : stages.filter((item) => item.id === deal.stageId)
-  ).map((item) => ({ value: item.id, label: item.name }));
+  // A closed deal also lists Concluído, where it is.
+  const stageOptions = stages
+    .filter((item) => item.kind !== "EXIT" || item.id === deal.stageId)
+    .map((item) => ({ value: item.id, label: item.name }));
   const hasContactError =
     contactForm.formError !== null ||
     Object.values(contactForm.errors).some(Boolean);

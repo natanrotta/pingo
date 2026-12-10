@@ -3,7 +3,7 @@ import { Box, Flex, Heading, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
-import { FiBookOpen, FiSearch } from "@/shared/components/icons";
+import { FiBookOpen, FiBot, FiCode, FiSearch } from "@/shared/components/icons";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { Notice } from "@/shared/components/ui/Notice";
@@ -137,40 +137,40 @@ export function ApiReferencePage() {
         parent={{ label: t("apiPage.title"), to: ROUTE_PATHS.api }}
         title={t("apiReference.title")}
         description={t("apiReference.description")}
+        actions={
+          <>
+            <Box w={{ base: "full", md: "280px" }} role="search">
+              <FilterBar
+                size="sm"
+                searchValue={search}
+                onSearchChange={setSearch}
+                searchPlaceholder={t("apiReference.search")}
+              />
+            </Box>
+            <SegmentedControl<Surface>
+              ariaLabel={t("apiReference.surface")}
+              value={surface}
+              onChange={setSurface}
+              options={[
+                {
+                  value: "rest",
+                  icon: <FiCode />,
+                  label: t("apiReference.rest", { count: REST_ROUTE_COUNT }),
+                },
+                {
+                  value: "mcp",
+                  icon: <FiBot />,
+                  label:
+                    mcpCount === undefined
+                      ? t("apiReference.mcpLoading")
+                      : t("apiReference.mcp", { count: mcpCount }),
+                },
+              ]}
+            />
+          </>
+        }
       />
       <Stack gap="5" maxW="1180px" data-cy="api-reference">
-        <Flex
-          gap="3"
-          direction={{ base: "column", md: "row" }}
-          align={{ base: "stretch", md: "center" }}
-        >
-          <SegmentedControl<Surface>
-            ariaLabel={t("apiReference.surface")}
-            value={surface}
-            onChange={setSurface}
-            options={[
-              {
-                value: "rest",
-                label: t("apiReference.rest", { count: REST_ROUTE_COUNT }),
-              },
-              {
-                value: "mcp",
-                label:
-                  mcpCount === undefined
-                    ? t("apiReference.mcpLoading")
-                    : t("apiReference.mcp", { count: mcpCount }),
-              },
-            ]}
-          />
-          <Box flex="1">
-            <FilterBar
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder={t("apiReference.search")}
-            />
-          </Box>
-        </Flex>
-
         {surface === "rest" ? (
           <Text fontSize="sm" color="text.secondary">
             {t("apiReference.restIntro")}{" "}

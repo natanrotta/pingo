@@ -159,7 +159,6 @@
       "open": "Open",
       "won": "Mark as won",
       "lost": "Mark as lost",
-      "reopen": "Reopen",
       "remove": "Remove from pipeline"
     },
     "remove": {

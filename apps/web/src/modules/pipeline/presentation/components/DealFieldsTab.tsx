@@ -61,7 +61,7 @@ export function DealFieldsTab({
   now,
 }: DealFieldsTabProps) {
   const { t } = useTranslation("pipeline");
-  const isOpenStatus = form.status === "OPEN";
+  const isClosed = deal.status !== "OPEN";
   const days = daysInStage(deal.stageEnteredAt, now);
 
   return (
@@ -70,7 +70,13 @@ export function DealFieldsTab({
         <SelectField
           label={t("deals.modal.status")}
           value={form.status}
-          onChange={(status) => onChange("status", status as DealStatus)}
+          onChange={(value) => {
+            const status = value as DealStatus;
+            onChange("status", status);
+            // Won or lost lives in Concluído; open again, it goes back to
+            // where it came from unless a stage is picked.
+            if (status !== "OPEN") onChange("stageId", deal.stageId);
+          }}
           options={DEAL_STATUSES.map((value) => ({
             value,
             label: t(`deals.status.${value}`),
@@ -79,12 +85,20 @@ export function DealFieldsTab({
         />
         <SelectField
           label={t("deals.modal.stage")}
-          value={
-            deal.status === "OPEN" && isOpenStatus ? form.stageId : deal.stageId
-          }
-          onChange={(stageId) => onChange("stageId", stageId)}
+          value={form.stageId}
+          onChange={(stageId) => {
+            onChange("stageId", stageId);
+            // A closed deal taken out of Concluído opens again there.
+            if (isClosed) {
+              onChange(
+                "status",
+                stageId === deal.stageId ? deal.status : "OPEN",
+              );
+            }
+          }}
           options={stageOptions}
-          isDisabled={deal.status !== "OPEN" || !isOpenStatus}
+          // An open deal being closed goes to Concluído, nowhere else.
+          isDisabled={!isClosed && form.status !== "OPEN"}
           data-cy="pipeline-deal-stage"
         />
         <MoneyField

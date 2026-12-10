@@ -282,7 +282,7 @@ function LiftedCard({ deal, now }: { deal: DealCard; now: number }) {
       cursor="grabbing"
       data-cy="pipeline-deal-lifted"
     >
-      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onReopen={noop} onRemove={noop} />
+      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onRemove={noop} />
     </Box>
   );
 }
@@ -305,7 +305,7 @@ function LandingCopy({ deal, now, landing }: { deal: DealCard; now: number; land
       zIndex="overlay"
       data-cy="pipeline-deal-landing"
     >
-      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onReopen={noop} onRemove={noop} />
+      <DealCardView deal={deal} now={now} onOpen={noop} onClose={noop} onRemove={noop} />
     </Box>
   );
 }

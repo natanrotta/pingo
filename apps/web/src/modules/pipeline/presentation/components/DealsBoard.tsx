@@ -206,7 +206,6 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         onAdd={addToStage}
         onOpen={openDeal}
         onClose={closeDeal}
-        onReopen={reopen}
         onRemove={remove}
         onMove={moveTo}
         onDropOnExit={dropOnExit}

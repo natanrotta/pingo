@@ -15,7 +15,6 @@ import {
 import {
   FiCheck,
   FiClock,
-  FiCornerUpLeft,
   FiExternalLink,
   FiTrash2,
   FiX,
@@ -32,7 +31,6 @@ import { ContactAvatar } from "./ContactAvatar";
 export interface DealActions {
   onOpen: (deal: DealCard) => void;
   onClose: (deal: DealCard, status: "WON" | "LOST") => void;
-  onReopen: (deal: DealCard) => void;
   onRemove: (deal: DealCard) => void;
 }
 
@@ -50,7 +48,6 @@ export const DealCardView = memo(function DealCardView({
   now,
   onOpen,
   onClose,
-  onReopen,
   onRemove,
 }: DealCardViewProps) {
   const { t } = useTranslation("pipeline");
@@ -86,13 +83,8 @@ export const DealCardView = memo(function DealCardView({
             onClick: () => onClose(deal, "LOST"),
           },
         ]
-      : [
-          {
-            label: t("deals.menu.reopen"),
-            icon: FiCornerUpLeft,
-            onClick: () => onReopen(deal),
-          },
-        ]),
+      : // A closed deal opens again from its modal (status or stage).
+        []),
     {
       label: t("deals.menu.remove"),
       icon: FiTrash2,
