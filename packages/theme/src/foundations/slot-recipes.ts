@@ -69,9 +69,12 @@ const backdrop = {
   ...scrimMotion,
 } as const;
 
-/** The hairline band of a dialog's or a drawer's header and footer. */
+/** The hairline band of a dialog's or a drawer's header and footer. Both
+ *  keep their size (`flex: none`, where Chakra's `flex: 0` let a fixed-height
+ *  dialog squeeze the header to its minimum); only the body gives way. */
 const headerBand = {
   minH: "52px",
+  flex: "none",
   display: "flex",
   alignItems: "center",
   gap: "2",
@@ -82,6 +85,7 @@ const headerBand = {
 } as const;
 
 const footerBand = {
+  flex: "none",
   display: "flex",
   justifyContent: "flex-end",
   gap: "2",
