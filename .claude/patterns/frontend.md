@@ -19,7 +19,7 @@ Every frontend skill (`/frontend`, `/fullstack`, `/ui-design`, `/code-review`, `
 - **Forms (validated):** react-hook-form + Zod (lazy schema builders for i18n)
 - **Forms (simple modals):** `useFormState` hook
 - **HTTP:** Axios with interceptors (session cookie ride-along, refresh, CSRF, language, envelope unwrap). The live stream (`GET /api/events/live`, Server-Sent Events) is the one other transport: `core/http/eventStream.ts` opens a native `EventSource` with the session cookie (`withCredentials`; a GET needs no CSRF header) and owns every retry, with backoff and jitter, because the browser does not retry after an HTTP error. A 401 is not refreshed there: a drop asks for the inbox summary through Axios, whose interceptor renews the session, and the next try gets in. `shared/contexts/LiveEventsProvider` keeps ONE stream per session (mounted in the protected layout, so signing out closes it) and hands its events to `useLiveEvents(listener)`. An event carries ids only; a `ready` after a drop (the first one included, when the first try failed), and `resync`, mean events may have been missed (`onResync`). A stream can die and still look open (a proxy, a sleeping laptop): the server sends a named `event: ping` every `LIVE_HEARTBEAT_MS` (25 s, `@pingo/shared-types`), and `eventStream` takes 2× that of silence (`staleAfterMs`) for a drop and opens another. `onDown` is heard once per outage, however many tries fail. While the stream stays down, the provider runs the one explicit poll of the dashboard: every `LIVE_FALLBACK_MS` (30 s) it calls `onResync`, so the summary and the first page of every list on screen are read again, and it stops at the first sign of life (any event, `ready` or `ping`). Separately, `usePageReturn` (`shared/hooks`) calls back when the window gets the focus or the tab becomes visible (coalesced to one call), for screens that must catch up on return.
-- **Animations:** framer-motion 12 (`motion.create(Box)` — `motion(Component)` is deprecated) for entrances, Chakra `keyframes` for the few loops. See "Animations" below.
+- **Animations:** the motion layer `shared/lib/motion` (WAAPI for entrances and sliding indicators, GSAP only through it) and theme keyframes and transitions for the rest. See "Animations" below.
 - **Icons:** lucide, only through the hand-maintained barrel `@/shared/components/icons`, which gives every icon a `1em` box so it scales with its text. Pass the glyph as a child: `<Icon><FiPlus /></Icon>`. An icon received as a lowercase prop is bound to a capitalized local first (`const ActionIcon = action.icon`): JSX reads `<icon />` as an HTML tag.
 - **Error reporting:** Bugsnag behind the vendor-neutral `shared/lib/error-reporter.ts` — see `patterns/bugsnag.md`
 - **i18n:** react-i18next (3 locales: pt-BR default, en, es). Only **pt-BR** (the fallback) is bundled in the entry chunk; en/es load on demand as one lazy chunk each (see `shared/i18n/index.ts` + `locales/{en,es}/index.ts`).
@@ -574,26 +574,26 @@ A form label takes its style from the app theme's `field` recipe, through the `F
 
 Field text is `16px` on phones (`fieldBase`): below that, iOS Safari zooms the page when a field gets focus. Do not shrink it.
 
-### Animations (`shared/constants/animation.ts`)
+### Animations (`shared/lib/motion`)
 
-Hover, focus and state changes are short transitions on background, border, text color, shadow or opacity. On hover a card raises its elevation (`shadow.card` → `shadow.cardHover`) and stays where it is; a pressed button settles to 98%. (`SectionCard` still has an `isInteractive` lift; no screen uses it, so do not start.)
+On hover a card raises its elevation (`shadow.card` → `shadow.cardHover`) and stays where it is. (`SectionCard` still has an `isInteractive` lift; no screen uses it, so do not start.)
 
-- **Motion layer (`shared/lib/motion`):** the only entry to GSAP (`gsap`, `useGsapScope`, which reverts every tween and inline style on unmount) and the WAAPI helpers (`playEnter`, `playCascade`, `useSlidingIndicator`, `useEnterOnChange`, `useCascade`, `usePopIn`) on the prototype's curves (`EASE.out/spring/soft/slide`) and `MOTION` durations. CSS for hover/press, WAAPI for enters and sliding indicators (compositor), GSAP for timelines, pointer-driven values and SVG; never an endless GSAP tween. All of it is off under `prefers-reduced-motion` and under tests (`motionRuntime.enabled`), and never hides content before animating it.
-- **Entrances:** framer-motion, with `EASE_ORGANIC = [0.22, 1, 0.36, 1]`, `TRANSITION_SLOW` (300ms) and `TRANSITION_PAGE_SWAP` (400ms, auth cards). A route swap (`PageTransition`) leaves in 80ms and enters in 160ms, so a screen switch stays under 200ms. `EASE_ORGANIC` is typed as a 4-tuple because framer-motion 12 refuses a plain `number[]`. The shared components already animate in, so a screen rarely needs its own.
-- **Floating layers, modals and drawers:** `pingo-pop-*`, `pingo-dialog-*`, `pingo-drawer-*` and `pingo-fade-*`, in `packages/theme/src/foundations/animations.ts`, through the slot recipes, on the `easings` tokens (`standard`, `exit`, `spring`, `glide`). The tab underline (`pingo-tab-in`) and a reaction (`pingo-reaction-pop`) use the same file.
-- **Reduced motion:** `motionGlobalCss` (in the theme's global CSS) shortens every animation and transition to nothing under `prefers-reduced-motion: reduce`, and `AppProviders` wraps the app in `<MotionConfig reducedMotion="user">` for framer-motion. A looping GIF does not autoplay then: a GIF (video or image) and a moving sticker wait behind a still and a "play" button. Nothing needs its own switch, except a loop, which has no end to rest on: it states its still look under `_motionReduce` with `animation: "none"` (the live dot of `StatusBadge` keeps a soft steady ring; a typing dot sits at full opacity).
-- **Sidebar:** the rail is fixed, so nothing in it resizes. Its active tab slides by `transform` (CSS, `easings.glide`); the bottom bar's pill slides with `useSlidingIndicator`. The active glyph is blue (`text.brand`), grows a hair under the pointer and sinks on a press (`easings.bounce`); the unread dot breathes (`pingo-nav-pulse`) and stops under reduced motion.
-- **Route change:** `<PageTransition>`, a short cross-fade keyed by pathname.
-- **Loops:** only for a live or pending state: `livePulse` (a connected device) and `statusBlink` (pairing, sending), declared as `keyframes` in `app/theme/index.ts`. The only other motion is the mascot's; do not add a decorative loop.
-- **New transitions name their properties** (`transition="border-color 150ms ease"`), never `all`.
-- MotionBox pattern: `const MotionBox = motion.create(Box)`. When the component also takes Chakra style props, re-type it — framer's `transition`/`style` and Chakra's collide — and narrow the component's own props the same way, or a `...rest` spread widens them again (see `SectionCard`):
-  ```ts
-  type MotionBoxProps = PropsWithChildren<
-    Omit<BoxProps, keyof MotionProps> &
-      Pick<MotionProps, "initial" | "animate" | "exit" | "transition" | "style">
-  >;
-  const MotionBox = motion.create(Box) as unknown as ComponentType<MotionBoxProps>;
-  ```
+Three tools, each for its own job, all off under `prefers-reduced-motion` and under tests (`motionRuntime.enabled`):
+
+- **CSS** (theme recipes, `packages/theme/src/foundations/animations.ts`) for hover, press, focus and state changes, and for the few loops. Transitions name their properties (`transition="border-color 150ms ease"`), never `all`. Easings are tokens: `standard`, `exit`, `spring`, `glide`, `out`, `bounce`, `slide`.
+- **WAAPI** (`shared/lib/motion`: `playEnter`, `playCascade`, `playComposite`, `useEnterOnMount`, `useEnterOnChange`, `useCascade`, `usePopIn`, `useSlidingIndicator`) for entrances, cascades and indicators that slide. Only `transform` and `opacity`, composited (`composite: "add"`), and never hides content before animating it: with motion off it simply stays where it is. Durations come from `MOTION` (≤ 350ms for anything a person waits on), curves from `EASE`.
+- **GSAP**, only through `@/shared/lib/motion/gsapRuntime` (`gsap`, `useGsapScope`, which reverts every tween on unmount; ESLint refuses `gsap` anywhere else), for timelines, pointer-driven values and SVG (the pipeline board). Never an endless GSAP tween.
+
+What already moves, so a screen rarely needs its own:
+
+- **Entering a page:** `PageTransition` swaps the page at once (keyed by pathname) and rises it 6px in 220ms; `PageHeader` pops its tile (spring) and cascades the title block and the actions. A tab change keeps the header and only its panel rises in (`PageTabs`). `SectionCard` and `AuthCard` rise in on mount.
+- **Indicators that slide:** the `PageTabs` underline (one blue bar), the `SegmentedControl` thumb and the bottom bar's pill use `useSlidingIndicator` (FLIP on the compositor, stretching while it travels; a resize re-places it without animating). The rail's tab slides by `transform` (CSS, `easings.glide`).
+- **Rail:** the active glyph is blue (`text.brand`), grows a hair under the pointer and sinks on a press (`easings.bounce`); the dot of an item breathes (`pingo-nav-pulse`).
+- **Micro:** the primary button's shine crosses on hover and it settles to 97% on press; a checkbox pops and draws its tick; the switch knob travels on a spring; a focused field turns its edge blue under a 4px blue halo; a tab shows a soft pill under the pointer; skeletons sweep a band of light.
+- **Floating layers, modals and drawers:** `pingo-pop-*`, `pingo-dialog-*`, `pingo-drawer-*` and `pingo-fade-*`, through the slot recipes.
+- **Empty state:** `EmptyState` draws a living picture (halo, rings, orbit, a floating tile with a streak of light) and rises its text in, one part after the other.
+- **Loops** are for a live or pending state (`livePulse`, `statusBlink`, the nav dot) and the two quiet decorations above (the page tile's streak and float, the empty state). Do not add another decorative loop. A loop has no end to rest on, so it states its still look under `_motionReduce` with `animation: "none"`.
+- **Reduced motion:** `motionGlobalCss` collapses every CSS animation and transition; the WAAPI helpers do nothing (`canAnimate()`); `useReducedMotion()` tells a component what CSS cannot stop by itself, like a GIF in an `<img>` (a GIF or a moving sticker waits behind a still and a "play" button).
 - Quick actions reveal: the card carries `className="group"`, and the actions `opacity={{ base: 1, md: 0 }} _groupHover={{ opacity: 1 }} _focusWithin={{ opacity: 1 }} transition="opacity 0.15s ease"` — always visible on touch, and reachable by keyboard
 - Refetching list: `<Box opacity={isFetching ? 0.6 : 1} transition="opacity 150ms ease">`
 

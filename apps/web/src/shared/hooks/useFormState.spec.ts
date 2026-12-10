@@ -10,7 +10,9 @@ type Person = {
 
 describe("useFormState", () => {
   it("starts with the initial values, no errors, and isDirty=false", () => {
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }),
+    );
 
     expect(result.current.formData).toEqual({ name: "Ana", age: 30 });
     expect(result.current.errors).toEqual({});
@@ -20,7 +22,9 @@ describe("useFormState", () => {
   });
 
   it("setField updates the field, marks it touched and flips isDirty", () => {
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }),
+    );
 
     act(() => result.current.setField("name", "Beatriz"));
 
@@ -31,7 +35,10 @@ describe("useFormState", () => {
 
   it("validates on setField via the schema and clears the error when valid", () => {
     const { result } = renderHook(() =>
-      useFormState<Person>({ name: "", age: 30 }, { name: (v) => (v.trim() ? null : "Required") })
+      useFormState<Person>(
+        { name: "", age: 30 },
+        { name: (v) => (v.trim() ? null : "Required") },
+      ),
     );
 
     act(() => result.current.setField("name", ""));
@@ -43,7 +50,9 @@ describe("useFormState", () => {
 
   it("keeps setField's identity across edits", () => {
     const schema = { name: (v: string) => (v ? null : "Required") };
-    const { result } = renderHook(() => useFormState<Person>({ name: "", age: 30 }, schema));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "", age: 30 }, schema),
+    );
     const first = result.current.setField;
 
     act(() => result.current.setField("name", "Ana"));
@@ -54,9 +63,12 @@ describe("useFormState", () => {
 
   it("validates a field against the values set just before it in the same tick", () => {
     const schema = {
-      age: (v: number, data: Person) => (data.name === "Kid" && v > 12 ? "Too old" : null),
+      age: (v: number, data: Person) =>
+        data.name === "Kid" && v > 12 ? "Too old" : null,
     };
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }, schema));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }, schema),
+    );
 
     act(() => {
       result.current.setField("name", "Kid");
@@ -69,9 +81,12 @@ describe("useFormState", () => {
 
   it("validates against the reset values after reset()", () => {
     const schema = {
-      age: (v: number, data: Person) => (data.name === "Kid" && v > 12 ? "Too old" : null),
+      age: (v: number, data: Person) =>
+        data.name === "Kid" && v > 12 ? "Too old" : null,
     };
-    const { result } = renderHook(() => useFormState<Person>({ name: "Kid", age: 10 }, schema));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Kid", age: 10 }, schema),
+    );
 
     act(() => result.current.reset({ name: "Ana", age: 30 }));
     act(() => result.current.setField("age", 40));
@@ -86,8 +101,8 @@ describe("useFormState", () => {
         {
           name: (v) => (v ? null : "Name required"),
           age: (v) => (v > 0 ? null : "Age required"),
-        }
-      )
+        },
+      ),
     );
 
     let valid = true;
@@ -96,13 +111,19 @@ describe("useFormState", () => {
     });
 
     expect(valid).toBe(false);
-    expect(result.current.errors).toEqual({ name: "Name required", age: "Age required" });
+    expect(result.current.errors).toEqual({
+      name: "Name required",
+      age: "Age required",
+    });
     expect(result.current.hasErrors).toBe(true);
   });
 
   it("validate() returns true when the schema has no errors", () => {
     const { result } = renderHook(() =>
-      useFormState<Person>({ name: "Ana", age: 30 }, { name: (v) => (v ? null : "Required") })
+      useFormState<Person>(
+        { name: "Ana", age: 30 },
+        { name: (v) => (v ? null : "Required") },
+      ),
     );
 
     let valid = false;
@@ -115,7 +136,9 @@ describe("useFormState", () => {
   });
 
   it("setError sets a manual error and clearError removes it", () => {
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }),
+    );
 
     act(() => result.current.setError("name", "Server-side conflict"));
     expect(result.current.errors.name).toBe("Server-side conflict");
@@ -125,7 +148,9 @@ describe("useFormState", () => {
   });
 
   it("reset() restores the initial values and clears state", () => {
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }),
+    );
 
     act(() => result.current.setField("name", "Beatriz"));
     act(() => result.current.setError("name", "fail"));
@@ -138,7 +163,9 @@ describe("useFormState", () => {
   });
 
   it("reset(newValues) updates the baseline so isDirty re-anchors", () => {
-    const { result } = renderHook(() => useFormState<Person>({ name: "Ana", age: 30 }));
+    const { result } = renderHook(() =>
+      useFormState<Person>({ name: "Ana", age: 30 }),
+    );
 
     act(() => result.current.reset({ name: "Carlos", age: 25 }));
     expect(result.current.formData).toEqual({ name: "Carlos", age: 25 });

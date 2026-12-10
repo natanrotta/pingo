@@ -37,7 +37,9 @@ describe("RouteErrorBoundary", () => {
       </RouteErrorBoundary>,
     );
 
-    expect(await screen.findByRole("button", { name: /tentar novamente/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /tentar novamente/i }),
+    ).toBeInTheDocument();
     expect(reportRenderError).toHaveBeenCalledTimes(1);
     expect(reportRenderError).toHaveBeenCalledWith(error, expect.any(String));
     expect(reloadForStaleChunk).not.toHaveBeenCalled();
@@ -46,11 +48,17 @@ describe("RouteErrorBoundary", () => {
   it("reloads on a stale-chunk error without reporting it", async () => {
     renderWithProviders(
       <RouteErrorBoundary locationKey="/devices">
-        <Boom error={new Error("Failed to fetch dynamically imported module: /x.js")} />
+        <Boom
+          error={
+            new Error("Failed to fetch dynamically imported module: /x.js")
+          }
+        />
       </RouteErrorBoundary>,
     );
 
-    expect(await screen.findByRole("button", { name: /tentar novamente/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /tentar novamente/i }),
+    ).toBeInTheDocument();
     expect(reloadForStaleChunk).toHaveBeenCalledTimes(1);
     expect(reportRenderError).not.toHaveBeenCalled();
   });

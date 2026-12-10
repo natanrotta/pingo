@@ -18,7 +18,7 @@ export function useConfirm() {
         setPendingId(null);
       }
     },
-    [pendingId]
+    [pendingId],
   );
 
   return {

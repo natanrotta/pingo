@@ -3,15 +3,20 @@ import { isRichTextEmpty, richTextValue, sanitizeRichText } from "./richText";
 
 describe("richText", () => {
   it("keeps the editor's marks", () => {
-    const html = "<p><strong>Oi</strong> <em>a</em> <u>b</u> <s>c</s></p><ul><li>um</li></ul><ol><li>dois</li></ol>";
+    const html =
+      "<p><strong>Oi</strong> <em>a</em> <u>b</u> <s>c</s></p><ul><li>um</li></ul><ol><li>dois</li></ol>";
     expect(sanitizeRichText(html)).toBe(html);
   });
 
   it("drops scripts, styles, handlers and unknown tags, keeping their text", () => {
-    expect(sanitizeRichText('<p onclick="x()">a<script>alert(1)</script><span style="color:red">b</span></p>')).toBe(
-      "<p>ab</p>",
+    expect(
+      sanitizeRichText(
+        '<p onclick="x()">a<script>alert(1)</script><span style="color:red">b</span></p>',
+      ),
+    ).toBe("<p>ab</p>");
+    expect(sanitizeRichText("<b>x</b><i>y</i><div>z</div>")).toBe(
+      "<strong>x</strong><em>y</em><p>z</p>",
     );
-    expect(sanitizeRichText("<b>x</b><i>y</i><div>z</div>")).toBe("<strong>x</strong><em>y</em><p>z</p>");
     expect(sanitizeRichText('<img src=x onerror="alert(1)">t')).toBe("t");
   });
 

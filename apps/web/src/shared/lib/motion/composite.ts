@@ -24,9 +24,14 @@ export interface PlayOptions {
 }
 
 function hasTransform(frame: Frame): boolean {
-  return [frame.x, frame.y, frame.scale, frame.scaleX, frame.scaleY, frame.rotate].some(
-    (value) => value !== undefined,
-  );
+  return [
+    frame.x,
+    frame.y,
+    frame.scale,
+    frame.scaleX,
+    frame.scaleY,
+    frame.rotate,
+  ].some((value) => value !== undefined);
 }
 
 function transformOf(frame: Frame): string {
@@ -54,15 +59,21 @@ export function playComposite(
   const animations: Animation[] = [];
   if (from.opacity !== undefined || to.opacity !== undefined) {
     animations.push(
-      node.animate([{ opacity: from.opacity ?? 1 }, { opacity: to.opacity ?? 1 }], timing),
+      node.animate(
+        [{ opacity: from.opacity ?? 1 }, { opacity: to.opacity ?? 1 }],
+        timing,
+      ),
     );
   }
   if (hasTransform(from) || hasTransform(to)) {
     animations.push(
-      node.animate([{ transform: transformOf(from) }, { transform: transformOf(to) }], {
-        ...timing,
-        composite: "add",
-      }),
+      node.animate(
+        [{ transform: transformOf(from) }, { transform: transformOf(to) }],
+        {
+          ...timing,
+          composite: "add",
+        },
+      ),
     );
   }
   return animations;
@@ -79,7 +90,10 @@ export interface EnterOptions {
 
 /** Fades the node in from a small offset. Never hides it first: with motion
  *  off it simply stays where it is. */
-export function playEnter(node: Element, options: EnterOptions = {}): Animation[] {
+export function playEnter(
+  node: Element,
+  options: EnterOptions = {},
+): Animation[] {
   const {
     x,
     y = MOTION.distance,
@@ -88,11 +102,16 @@ export function playEnter(node: Element, options: EnterOptions = {}): Animation[
     delayMs = 0,
     easing = EASE.out,
   } = options;
-  return playComposite(node, { opacity: 0, x, y, scale }, { opacity: 1 }, {
-    durationMs,
-    delayMs,
-    easing,
-  });
+  return playComposite(
+    node,
+    { opacity: 0, x, y, scale },
+    { opacity: 1 },
+    {
+      durationMs,
+      delayMs,
+      easing,
+    },
+  );
 }
 
 /** The delay of the `index`-th item of a cascade, capped so a long list still
@@ -108,7 +127,10 @@ export function playCascade(
 ): Animation[] {
   const list = Array.from(nodes).slice(0, MOTION.maxStaggered + 2);
   return list.flatMap((node, index) =>
-    playEnter(node, { ...options, delayMs: (options.delayMs ?? 0) + staggerDelay(index) }),
+    playEnter(node, {
+      ...options,
+      delayMs: (options.delayMs ?? 0) + staggerDelay(index),
+    }),
   );
 }
 

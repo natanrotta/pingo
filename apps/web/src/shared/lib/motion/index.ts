@@ -4,11 +4,19 @@
  * - WAAPI (`composite.ts`, `effects.ts`) for enters, cascades and indicators
  *   that slide, on the compositor;
  * - GSAP (`gsapRuntime.ts`, the only file importing it) for timelines,
- *   pointer-driven values and SVG.
+ *   pointer-driven values and SVG. Imported from
+ *   `@/shared/lib/motion/gsapRuntime`, not from here: it configures GSAP when
+ *   it loads, so through this barrel it would ride in every chunk, the entry
+ *   one included.
  * Every piece is off under `prefers-reduced-motion` and under tests.
  */
-export { gsap, useGsapScope } from "./gsapRuntime";
-export { EASE, MOTION, canAnimate, motionRuntime, prefersReducedMotion } from "./tokens";
+export {
+  EASE,
+  MOTION,
+  canAnimate,
+  motionRuntime,
+  prefersReducedMotion,
+} from "./tokens";
 export {
   cancelAll,
   playCascade,
@@ -18,6 +26,7 @@ export {
   type EnterOptions,
   type Frame,
 } from "./composite";
+export { useReducedMotion } from "./useReducedMotion";
 export {
   useCascade,
   useEnterOnChange,

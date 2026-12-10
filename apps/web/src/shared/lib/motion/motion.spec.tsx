@@ -68,7 +68,9 @@ describe("motion runtime", () => {
     enableMotion();
     expect(staggerDelay(3)).toBe(3 * MOTION.stagger);
     expect(staggerDelay(50)).toBe(MOTION.maxStaggered * MOTION.stagger);
-    const nodes = Array.from({ length: 40 }, () => document.createElement("div"));
+    const nodes = Array.from({ length: 40 }, () =>
+      document.createElement("div"),
+    );
     playCascade(nodes);
     // two animations (fade + move) per item, for the capped number of items
     expect(animate).toHaveBeenCalledTimes((MOTION.maxStaggered + 2) * 2);

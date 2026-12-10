@@ -2,12 +2,7 @@ import { memo } from "react";
 import { Badge, Box, type BadgeProps } from "@chakra-ui/react";
 
 export type StatusTone =
-  | "success"
-  | "warning"
-  | "error"
-  | "info"
-  | "scheduled"
-  | "neutral";
+  "success" | "warning" | "error" | "info" | "scheduled" | "neutral";
 
 // The pill (`.pl`): a status tint and its ink. Warning is violet on purpose:
 // the project has no yellow or orange.

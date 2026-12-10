@@ -33,6 +33,7 @@ describe("StyleguidePage", () => {
       "cards",
       "states",
       "controls",
+      "motion",
       "components",
       "agents",
       "overlays",

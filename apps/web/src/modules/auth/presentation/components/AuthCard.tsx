@@ -1,13 +1,7 @@
-import type { PropsWithChildren } from "react";
+import { useRef, type PropsWithChildren } from "react";
 import { Box, Heading, Stack, Text } from "@chakra-ui/react";
-import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import {
-  TRANSITION_PAGE_SWAP,
-  TRANSITION_SLOW,
-} from "@/shared/constants/animation";
-
-const MotionBox = motion.create(Box);
+import { useEnterOnMount } from "@/shared/lib/motion";
 
 /** Horizontal distance the card travels on a sign-in ↔ register swap. */
 const SWAP_OFFSET = 64;
@@ -33,18 +27,21 @@ export function AuthCard({
   const { t } = useTranslation("common");
   const isSplit = variant === "split";
 
-  const initial = enterFrom
-    ? { opacity: 0, x: enterFrom === "left" ? -SWAP_OFFSET : SWAP_OFFSET }
-    : { opacity: 0, y: 12 };
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEnterOnMount(
+    rootRef,
+    enterFrom
+      ? {
+          x: enterFrom === "left" ? -SWAP_OFFSET : SWAP_OFFSET,
+          y: 0,
+          durationMs: 400,
+        }
+      : { y: 12, durationMs: 300 },
+  );
 
   return (
     // A panel on the canvas, like every card of the app.
-    <MotionBox
-      initial={initial}
-      animate={{ opacity: 1, x: 0, y: 0 }}
-      transition={enterFrom ? TRANSITION_PAGE_SWAP : TRANSITION_SLOW}
-      w="full"
-    >
+    <Box ref={rootRef} w="full">
       <Box
         bg="bg.surface"
         borderWidth="1px"
@@ -68,6 +65,6 @@ export function AuthCard({
         </Stack>
         {children}
       </Box>
-    </MotionBox>
+    </Box>
   );
 }

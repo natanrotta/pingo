@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { cancelAll, playCascade, playComposite, playEnter, type EnterOptions } from "./composite";
+import {
+  cancelAll,
+  playCascade,
+  playComposite,
+  playEnter,
+  type EnterOptions,
+} from "./composite";
 import { EASE, MOTION, canAnimate } from "./tokens";
 
 export type IndicatorAxis = "x" | "y";
@@ -64,17 +70,22 @@ export function useSlidingIndicator(
       const to = indicator.getBoundingClientRect();
       const delta = axis === "x" ? from.left - to.left : from.top - to.top;
       const stretch =
-        axis === "x" ? from.width / (to.width || 1) : from.height / (to.height || 1);
+        axis === "x"
+          ? from.width / (to.width || 1)
+          : from.height / (to.height || 1);
       if (Math.abs(delta) < 0.5 && Math.abs(stretch - 1) < 0.01) return;
       const start =
         axis === "x"
           ? `translate3d(${delta}px, 0, 0) scaleX(${stretch})`
           : `translate3d(0, ${delta}px, 0) scaleY(${stretch})`;
-      indicator.animate([{ transform: start }, { transform: "translate3d(0, 0, 0) scale(1)" }], {
-        duration: MOTION.slide,
-        easing: EASE.slide,
-        composite: "add",
-      });
+      indicator.animate(
+        [{ transform: start }, { transform: "translate3d(0, 0, 0) scale(1)" }],
+        {
+          duration: MOTION.slide,
+          easing: EASE.slide,
+          composite: "add",
+        },
+      );
     };
 
     place(placed.current);
@@ -158,10 +169,15 @@ export function usePopIn(nodeRef: RefObject<Element | null>, active: boolean) {
     const became = active && !was.current;
     was.current = active;
     if (!node || !became) return;
-    const animations = playComposite(node, { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1 }, {
-      durationMs: MOTION.enter,
-      easing: EASE.spring,
-    });
+    const animations = playComposite(
+      node,
+      { scale: 0.6, opacity: 0 },
+      { scale: 1, opacity: 1 },
+      {
+        durationMs: MOTION.enter,
+        easing: EASE.spring,
+      },
+    );
     return () => cancelAll(animations);
   }, [nodeRef, active]);
 }

@@ -30,7 +30,11 @@ const highlight = HighlightStyle.define([
   { tag: [tags.tagName, tags.angleBracket], color: color("blue-fg") },
   { tag: tags.attributeName, color: color("purple-fg") },
   { tag: [tags.attributeValue, tags.string], color: color("green-fg") },
-  { tag: [tags.comment, tags.meta, tags.documentMeta], color: color("text-muted"), fontStyle: "italic" },
+  {
+    tag: [tags.comment, tags.meta, tags.documentMeta],
+    color: color("text-muted"),
+    fontStyle: "italic",
+  },
   { tag: [tags.propertyName, tags.keyword], color: color("orange-fg") },
   { tag: [tags.number, tags.unit, tags.color], color: color("teal-fg") },
 ]);
@@ -55,10 +59,15 @@ const theme = EditorView.theme({
     borderRight: `1px solid ${color("border-subtle")}`,
   },
   ".cm-lineNumbers .cm-gutterElement": { paddingInline: "12px 8px" },
-  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: color("bg-muted") },
+  ".cm-activeLine, .cm-activeLineGutter": {
+    backgroundColor: color("bg-muted"),
+  },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
     { backgroundColor: color("blue-muted") },
-  ".cm-matchingBracket": { backgroundColor: color("bg-emphasized"), outline: "none" },
+  ".cm-matchingBracket": {
+    backgroundColor: color("bg-emphasized"),
+    outline: "none",
+  },
   ".cm-foldPlaceholder": {
     backgroundColor: color("bg-muted"),
     border: "none",
@@ -69,7 +78,10 @@ const theme = EditorView.theme({
     border: `1px solid ${color("border-subtle")}`,
     borderRadius: "8px",
   },
-  ".cm-panels": { backgroundColor: color("bg-surface"), color: color("text-primary") },
+  ".cm-panels": {
+    backgroundColor: color("bg-surface"),
+    color: color("text-primary"),
+  },
 });
 
 /**
@@ -112,7 +124,8 @@ export const CodeView = memo(function CodeView({
           EditorView.lineWrapping,
           attributes.current.of([]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+            if (update.docChanged)
+              onChangeRef.current(update.state.doc.toString());
           }),
         ],
       }),
@@ -143,7 +156,9 @@ export const CodeView = memo(function CodeView({
     if (!view) return;
     const current = view.state.doc.toString();
     if (value !== current) {
-      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      view.dispatch({
+        changes: { from: 0, to: current.length, insert: value },
+      });
     }
   }, [value]);
 
@@ -157,7 +172,9 @@ export const CodeView = memo(function CodeView({
       borderWidth="1px"
       borderColor={isInvalid ? "status.error.border" : "border.subtle"}
       borderRadius="lg"
-      _focusWithin={{ borderColor: isInvalid ? "status.error.border" : "border.focus" }}
+      _focusWithin={{
+        borderColor: isInvalid ? "status.error.border" : "border.focus",
+      }}
       css={{ "& .cm-editor": { height: "100%" } }}
       data-cy={`${dataCy}-frame`}
     />

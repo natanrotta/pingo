@@ -20,7 +20,9 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
     window.history.pushState(null, "", window.location.href);
 
     const handlePopState = () => {
-      const confirmed = window.confirm("Você tem alterações não salvas. Deseja sair mesmo assim?");
+      const confirmed = window.confirm(
+        "Você tem alterações não salvas. Deseja sair mesmo assim?",
+      );
       if (!confirmed) {
         window.history.pushState(null, "", window.location.href);
       }

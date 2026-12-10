@@ -4,7 +4,7 @@ const GSAP_PATHS = [
   {
     name: 'gsap',
     message:
-      'Import gsap from @/shared/lib/motion: the one runtime with the app config and useGsapScope.',
+      'Import gsap from @/shared/lib/motion/gsapRuntime: the one runtime with the app config and useGsapScope.',
   },
 ];
 

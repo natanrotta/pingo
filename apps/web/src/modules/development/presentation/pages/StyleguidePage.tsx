@@ -51,6 +51,7 @@ import { useNotify } from "@/shared/hooks/useNotify";
 import { AgentsSection } from "../components/styleguide/AgentsSection";
 import { BubblesSection } from "../components/styleguide/BubblesSection";
 import { ComponentsSection } from "../components/styleguide/ComponentsSection";
+import { MotionSection } from "../components/styleguide/MotionSection";
 import { StyleguideLabel } from "../components/styleguide/StyleguideLabel";
 import { StyleguideSection } from "../components/styleguide/StyleguideSection";
 
@@ -539,6 +540,7 @@ export function StyleguidePage() {
       <CardSection />
       <StateSection />
       <ControlSection />
+      <MotionSection />
       <ComponentsSection />
       <AgentsSection />
       <OverlaySection />

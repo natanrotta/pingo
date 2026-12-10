@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installStaleChunkReloadListener, reloadForStaleChunk } from "./chunkReload";
+import {
+  installStaleChunkReloadListener,
+  reloadForStaleChunk,
+} from "./chunkReload";
 
 const GUARD_KEY = "pingo:chunk-reload";
 const originalLocation = window.location;
@@ -15,7 +18,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: originalLocation,
+  });
   vi.restoreAllMocks();
 });
 

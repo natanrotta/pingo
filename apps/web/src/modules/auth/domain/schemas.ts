@@ -39,7 +39,9 @@ export function buildRegisterSchema() {
   });
 }
 
-export type RegisterFormValues = z.infer<ReturnType<typeof buildRegisterSchema>>;
+export type RegisterFormValues = z.infer<
+  ReturnType<typeof buildRegisterSchema>
+>;
 
 export function buildForgotPasswordSchema() {
   return z.object({

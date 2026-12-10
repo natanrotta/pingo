@@ -1,7 +1,10 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import { resolveLazyLanguageBase, type LazyLanguageBase } from "./lazyLanguageBase";
+import {
+  resolveLazyLanguageBase,
+  type LazyLanguageBase,
+} from "./lazyLanguageBase";
 
 import commonPtBR from "./locales/pt-BR/common.json";
 import authPtBR from "./locales/pt-BR/auth.json";
@@ -90,7 +93,9 @@ const LAZY_BUNDLES: Record<
 };
 const loadedLanguages = new Set<string>();
 
-async function ensureLanguageResources(language: string | undefined): Promise<void> {
+async function ensureLanguageResources(
+  language: string | undefined,
+): Promise<void> {
   const base = resolveLazyLanguageBase(language);
   if (!base || loadedLanguages.has(base)) return;
   loadedLanguages.add(base); // set first so concurrent calls dedupe

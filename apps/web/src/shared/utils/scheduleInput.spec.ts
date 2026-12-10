@@ -37,7 +37,9 @@ describe("scheduleInput", () => {
     expect(scheduleProblem({ date: "2026-01-10", time: "09:04" }, NOW)).toBe(
       "too_soon",
     );
-    expect(scheduleProblem({ date: "2026-01-10", time: "09:05" }, NOW)).toBeNull();
+    expect(
+      scheduleProblem({ date: "2026-01-10", time: "09:05" }, NOW),
+    ).toBeNull();
     expect(scheduleProblem({ date: "2026-04-10", time: "09:01" }, NOW)).toBe(
       "too_far",
     );

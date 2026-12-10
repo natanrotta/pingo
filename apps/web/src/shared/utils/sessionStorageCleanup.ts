@@ -1,11 +1,17 @@
-import { DEVICE_PREFERENCE_KEYS, STORAGE_KEY_PREFIX } from "@/shared/constants/storageKeys";
+import {
+  DEVICE_PREFERENCE_KEYS,
+  STORAGE_KEY_PREFIX,
+} from "@/shared/constants/storageKeys";
 
 function clearPrefixedKeys(storage: Storage): void {
   // Collect first: removing while iterating shifts the indexes.
   const doomed: string[] = [];
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i);
-    if (key?.startsWith(STORAGE_KEY_PREFIX) && !DEVICE_PREFERENCE_KEYS.includes(key)) {
+    if (
+      key?.startsWith(STORAGE_KEY_PREFIX) &&
+      !DEVICE_PREFERENCE_KEYS.includes(key)
+    ) {
       doomed.push(key);
     }
   }

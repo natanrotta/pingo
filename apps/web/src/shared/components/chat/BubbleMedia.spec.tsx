@@ -6,8 +6,8 @@ import { BubbleMedia } from "./BubbleMedia";
 
 const motion = vi.hoisted(() => ({ isReduced: false }));
 
-vi.mock("framer-motion", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("framer-motion")>()),
+vi.mock("@/shared/lib/motion", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/motion")>()),
   useReducedMotion: () => motion.isReduced,
 }));
 

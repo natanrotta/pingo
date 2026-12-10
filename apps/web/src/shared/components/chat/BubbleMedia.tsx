@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { chakra, Icon, useDisclosure } from "@chakra-ui/react";
 import type { MediaStatus, StoredMedia } from "@pingo/shared-types";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/shared/lib/motion";
 import { useTranslation } from "react-i18next";
 import { FiFilm, FiImage, FiPlay } from "@/shared/components/icons";
 import { BubbleMediaState, MediaStateAnnouncer } from "./BubbleMediaState";
@@ -48,7 +48,7 @@ export function BubbleMedia({
   alt,
 }: BubbleMediaProps) {
   const { t } = useTranslation("common");
-  const isReduced = useReducedMotion() ?? false;
+  const isReduced = useReducedMotion();
   const [isGifRevealed, setIsGifRevealed] = useState(false);
   const viewer = useDisclosure();
   const src = status === "unavailable" ? undefined : safeMediaSrc(rawSrc);

@@ -50,7 +50,7 @@ reason, a retry) comes in as a prop. `shared/components/layout` is the app shell
 `ShellFrame`, `AppRail`, `MobileBottomNav`, `AccountMenu`, `navigation.ts`). `shared/components/icons` is the
 only icon source for product code. `shared/lib/error-reporter.ts` is the only file that imports the
 Bugsnag SDK. `shared/lib/motion` is the motion layer and the only place that imports
-GSAP (`gsapRuntime.ts`; ESLint refuses it elsewhere). The look itself (palettes, semantic tokens, text styles, recipes) lives in
+GSAP (`gsapRuntime.ts`, imported by its own path so GSAP stays out of the entry chunk; ESLint refuses it elsewhere). The look itself (palettes, semantic tokens, text styles, recipes) lives in
 `packages/theme`; `app/theme` only composes it.
 
 Keep code module-local until a second call site appears; then promote it to `shared/`.
@@ -234,7 +234,7 @@ Instagram professional account, through Meta's Graph API):
 | Live updates | `useLiveEvents` (`shared/hooks`) inside a `presentation/hooks` hook | one stream per session (`LiveEventsProvider`); never a second `EventSource`, never `refetchInterval` for what the stream already says (the only poll is the provider's fallback while the stream is down, through `onResync`); `usePageReturn` (`shared/hooks`) to catch up when the user comes back to the page |
 | Query keys | `core/query/queryKeys.ts` | no literal key arrays (`F-H2`, `F-H21`); `development` is the one exception (§ 2.4) |
 | Loading | `shared/components/skeletons` | no page-level `<Spinner>` (`F-H8`); a `size="xs"`/`"sm"` spinner may mark one busy item |
-| Entrance animation | `shared/components` (`PageTransition`, `PageHeader`, `SectionCard`, `EmptyState`) | a module gets it by using these; `AuthCard` is the one module file that imports framer-motion |
+| Entrance animation | `shared/components` (`PageTransition`, `PageHeader`, `SectionCard`, `EmptyState`) | a module gets it by using these; anything else goes through `shared/lib/motion` (the only place that imports GSAP) |
 | Ambient animation | `keyframes` in `app/theme/index.ts` | a loop means a live or pending state (`livePulse`, `statusBlink`) |
 | Web storage | `STORAGE_KEYS` in `shared/constants/storageKeys.ts` | no literal key in a module; a preference that survives sign-out is listed in `DEVICE_PREFERENCE_KEYS` |
 | Asset shared by the app | `apps/web/assets/`, through the `@assets` alias | Vite fingerprints it. `apps/web/public/` is only for a URL that must not change (see `frontend.md` § Styling System) |

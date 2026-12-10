@@ -255,9 +255,9 @@ describe("ConfirmDialog", () => {
     const css = injectedCssFor(content).replace(/\s+/g, "");
     expect(css).toContain("min-height:min(560px,min(760px,calc(100dvh-4rem)))");
     expect(css).toContain("max-height:min(760px,calc(100dvh-4rem))");
-    expect(injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement)).toContain(
-      "overflow-y:auto",
-    );
+    expect(
+      injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement),
+    ).toContain("overflow-y:auto");
   });
 
   // The button recipe's `solid` variant ignores `colorPalette`, so the
