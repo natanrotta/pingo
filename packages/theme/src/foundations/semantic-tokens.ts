@@ -70,6 +70,16 @@ export const semanticTokens = defineSemanticTokens({
           _dark: "rgba(255, 255, 255, 0.07)",
         },
       },
+      // The blue that tints the top of the rail's capsule.
+      "rail-tint": {
+        value: {
+          _light: "rgba(47, 107, 255, 0.12)",
+          _dark: "rgba(47, 107, 255, 0.12)",
+        },
+      },
+      // The dot of a nav item (unread, something waiting): light blue, with
+      // its glow in `shadow.navDot`.
+      "nav-dot": { value: { _light: "#6b97ff", _dark: "#8aadff" } },
       // Electric blue (`--btn`, `--brand-s`): the primary action and what is
       // picked. The solid stays dark enough for white text to keep AA; the
       // gradient of the primary button runs from `from` through `solid` to `to`.
@@ -478,6 +488,22 @@ export const semanticTokens = defineSemanticTokens({
         value: {
           _light: "0 0 0 1px #e2e2e2, 0 1px 2px rgba(0, 0, 0, 0.06)",
           _dark: "0 0 0 1px #2c2c2f, 0 1px 2px rgba(0, 0, 0, 0.40)",
+        },
+      },
+      // The rail's capsule: a lit top edge and a long soft drop.
+      rail: {
+        value: {
+          _light:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px -20px rgba(0, 0, 0, 0.80)",
+          _dark:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px -20px rgba(0, 0, 0, 0.80)",
+        },
+      },
+      // The dot of a nav item: a ring of the backdrop and a blue glow.
+      navDot: {
+        value: {
+          _light: "0 0 0 2px #060607, 0 0 10px rgba(107, 151, 255, 0.85)",
+          _dark: "0 0 0 2px #060607, 0 0 10px rgba(91, 140, 255, 0.85)",
         },
       },
       // A drawer, against the page it covers.

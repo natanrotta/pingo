@@ -55,8 +55,10 @@ export function AppRail({ hasUnread, counts }: AppRailProps) {
         w="52px"
         borderRadius="26px"
         bg="bg.rail"
+        bgImage="linear-gradient(180deg, {colors.bg.rail-tint}, transparent 55%)"
         borderWidth="1px"
         borderColor="border.rail"
+        boxShadow="shadow.rail"
       />
       <Box position="relative" mt={2}>
         <BrandMark />
@@ -136,13 +138,25 @@ const RailItem = memo(function RailItem({
         justifyContent="center"
         boxSize="44px"
         borderRadius="full"
-        color={isActive ? "text.primary" : "text.rail"}
-        transition="color 0.3s ease, background-color 0.2s ease"
+        color={isActive ? "text.brand" : "text.rail"}
+        transition="color 0.25s ease, background-color 0.2s ease, transform 0.25s var(--chakra-easings-bounce)"
+        // The glyph grows a little under the pointer and the item sinks on a
+        // press, both with a small bounce.
+        css={{
+          "& > svg": {
+            transition: "transform 0.35s var(--chakra-easings-bounce)",
+          },
+        }}
         _hover={
           isActive
             ? undefined
-            : { color: "text.rail-hover", bg: "bg.rail-hover" }
+            : {
+                color: "text.rail-hover",
+                bg: "bg.rail-hover",
+                "& > svg": { transform: "scale(1.1)" },
+              }
         }
+        _active={{ transform: "scale(0.9)" }}
         _focusVisible={{
           outline: "2px solid",
           outlineColor: "border.focus",
@@ -173,12 +187,14 @@ function ActiveTab({ index }: { index: number }) {
       left="16px"
       w="60px"
       h="44px"
-      top={`${Math.max(index, 0) * ITEM_STEP}px`}
+      top={0}
+      // `transform`, not `top`: the slide runs on the compositor.
+      transform={`translateY(${Math.max(index, 0) * ITEM_STEP}px)`}
       opacity={index >= 0 ? 1 : 0}
       borderStartRadius="22px"
       bg="bg.canvas"
       pointerEvents="none"
-      transition="top 0.55s cubic-bezier(0.34, 1.25, 0.5, 1), opacity 0.25s ease"
+      transition="transform 0.55s var(--chakra-easings-glide), opacity 0.25s ease"
       _motionReduce={{ transition: "none" }}
       _before={{
         content: '""',

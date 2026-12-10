@@ -154,9 +154,7 @@ describe("AppShell on a wide screen", () => {
         <p>page</p>
       </AppShell>,
     );
-    expect(
-      link(/^Ações da IA, 1 pedido esperando você$/),
-    ).toBeInTheDocument();
+    expect(link(/^Ações da IA, 1 pedido esperando você$/)).toBeInTheDocument();
 
     rerender(
       <AppShell counts={{ aiActions: 0 }}>

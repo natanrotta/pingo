@@ -21,13 +21,13 @@ export function NavCount({ count }: NavCountProps) {
       h="16px"
       px="4px"
       borderRadius="full"
-      bg="status.warning.onInk"
+      bg="bg.nav-dot"
       color="bg.backdrop"
       fontSize="2xs"
       fontWeight="600"
       lineHeight="1"
       textStyle="numeric"
-      boxShadow="0 0 0 2px {colors.bg.backdrop}"
+      boxShadow="shadow.navDot"
     >
       {count > 99 ? "99+" : count}
     </chakra.span>

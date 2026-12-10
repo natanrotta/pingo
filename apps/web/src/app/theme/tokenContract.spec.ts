@@ -73,6 +73,8 @@ const SAME_IN_BOTH_MODES = new Set<string>([
   "colors.border.rail-strong",
   "colors.border.rail-active",
   "colors.bg.backdrop-tint",
+  "colors.bg.rail-tint",
+  "shadows.shadow.rail",
   // White on the electric blue, in both modes.
   "colors.text.onBrand",
   "colors.brand.contrast",
@@ -147,7 +149,7 @@ function isWarm(r: number, g: number, b: number): boolean {
 
 /** Where color is allowed. Error rings are part of the error state. */
 const COLORED_TOKEN =
-  /^colors\.(status|chat|tag|agent|brand|bg\.brand)\.|^colors\.(text\.(brand|link|onBrand)|border\.brand|bg\.backdrop-tint)$|^shadows\.(shadow\.(live(Low|High)|solid|selected|tile)|input-(error|focus))$/;
+  /^colors\.(status|chat|tag|agent|brand|bg\.brand)\.|^colors\.(text\.(brand|link|onBrand)|border\.brand|bg\.(backdrop-tint|rail-tint|nav-dot))$|^shadows\.(shadow\.(live(Low|High)|solid|selected|tile|navDot)|input-(error|focus))$/;
 const COLORED_PALETTE_REF =
   /\{colors\.(red|pink|purple|cyan|blue|teal|green)\./;
 
