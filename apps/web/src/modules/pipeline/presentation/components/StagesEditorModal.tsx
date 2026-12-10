@@ -1,6 +1,6 @@
 import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Box, chakra, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
-import gsap from "gsap";
+import { gsap } from "@/shared/lib/motion";
 import { useTranslation } from "react-i18next";
 import { MAX_STAGE_NAME_LENGTH, MAX_STAGES_PER_PIPELINE, type TagColor } from "@pingo/shared-types";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";

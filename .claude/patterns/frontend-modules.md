@@ -49,7 +49,8 @@ from the start. It imports no module: what only a module knows (a file's URL, th
 reason, a retry) comes in as a prop. `shared/components/layout` is the app shell (`AppShell`,
 `ShellFrame`, `AppRail`, `MobileBottomNav`, `AccountMenu`, `navigation.ts`). `shared/components/icons` is the
 only icon source for product code. `shared/lib/error-reporter.ts` is the only file that imports the
-Bugsnag SDK. The look itself (palettes, semantic tokens, text styles, recipes) lives in
+Bugsnag SDK. `shared/lib/motion` is the motion layer and the only place that imports
+GSAP (`gsapRuntime.ts`; ESLint refuses it elsewhere). The look itself (palettes, semantic tokens, text styles, recipes) lives in
 `packages/theme`; `app/theme` only composes it.
 
 Keep code module-local until a second call site appears; then promote it to `shared/`.

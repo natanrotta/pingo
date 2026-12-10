@@ -18,7 +18,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import gsap from "gsap";
+import { gsap } from "@/shared/lib/motion";
 import { useTranslation } from "react-i18next";
 import type {
   DealCard,
