@@ -1,6 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { ErrorCodes } from "@shared/error/error-codes";
-import { readPipelineWebhookBody } from "./pipeline-webhook.middleware";
+import {
+  pipelineWebhookRateLimitKey,
+  readPipelineWebhookBody,
+} from "./pipeline-webhook.middleware";
 
 vi.mock("@core/http/middlewares/rate-limit-store", () => ({
   createRateLimitStore: () => undefined,
@@ -53,5 +56,19 @@ describe("readPipelineWebhookBody", () => {
     expect(error).toMatchObject({
       code: ErrorCodes.PIPELINE_WEBHOOK_PAYLOAD_INVALID,
     });
+  });
+});
+
+describe("pipelineWebhookRateLimitKey", () => {
+  const key = (publicId: string) =>
+    pipelineWebhookRateLimitKey({ params: { publicId } } as unknown as Request);
+
+  it("is the public id, so each webhook has its own budget", () => {
+    expect(key("wh_AbCdEfGhIjKlMnOp")).toBe("wh_AbCdEfGhIjKlMnOp");
+  });
+
+  it("puts whatever is not a public id in one key", () => {
+    expect(key("anything")).toBe("invalid");
+    expect(key("wh_short")).toBe("invalid");
   });
 });

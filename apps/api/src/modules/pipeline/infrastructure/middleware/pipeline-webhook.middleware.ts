@@ -1,14 +1,16 @@
 import express, { type Request, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { keepBodyOutOfLogs } from "@core/http/logger";
+import { isWebhookPublicId } from "@modules/pipeline/application/service/pipeline-webhook-key.generator";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
 import { pipelineWebhookPayloadInvalid } from "@modules/pipeline/domain/value-object/pipeline-errors";
 import { ErrorCodes } from "@shared/error";
 import { i18n } from "@shared/i18n";
 
-/** Per IP, across every webhook: the integrators (Zapier, Make, n8n, a form
- *  builder) send the leads of many accounts from a few shared addresses. */
-export const PIPELINE_WEBHOOK_MAX_PER_IP_PER_MINUTE = 600;
+/** Per IP, across every webhook: only a flood guard. The integrators (Zapier,
+ *  Make, n8n, a form builder) send the leads of many accounts from a few
+ *  shared addresses, so the real throttle is the one per webhook. */
+export const PIPELINE_WEBHOOK_MAX_PER_IP_PER_MINUTE = 3_000;
 /** Per webhook, whoever sends: two leads a second for a whole minute is far
  *  past a form's traffic, and caps what one leaked URL can create. */
 export const PIPELINE_WEBHOOK_MAX_PER_MINUTE = 120;
@@ -48,11 +50,17 @@ export const pipelineWebhookIpRateLimit = limiter(
   (req) => req.ip ?? "unknown",
 );
 
-/** Then per public id, before the body is read. */
+/** Then per public id, before the body is read. Whatever is not a public id
+ *  shares one key, so random paths make no keys in the store. */
+export const pipelineWebhookRateLimitKey = (req: Request): string => {
+  const publicId = String(req.params["publicId"] ?? "");
+  return isWebhookPublicId(publicId) ? publicId : "invalid";
+};
+
 export const pipelineWebhookRateLimit = limiter(
   "pipeline-webhook",
   PIPELINE_WEBHOOK_MAX_PER_MINUTE,
-  (req) => String(req.params["publicId"] ?? ""),
+  pipelineWebhookRateLimitKey,
 );
 
 /** The body is a lead's personal data in keys nobody knows: none of it

@@ -28,6 +28,12 @@ import { PrismaPipelineWebhooksRepository } from "./prisma-pipeline-webhooks.rep
  *  fail-open), and how often a busy webhook reads the database. */
 export const PIPELINE_WEBHOOK_CACHE_TTL_SECONDS = 300;
 
+/** A submission that read the database just before a write may put the old
+ *  config back after the write's eviction: a second eviction, this much
+ *  later, takes it out (a rotated token stops working within seconds, not
+ *  at the end of the TTL). */
+export const PIPELINE_WEBHOOK_SECOND_EVICTION_MS = 2_000;
+
 /** Keyed by the public id: the receiver knows nothing else. */
 export const pipelineWebhookCacheKey = (publicId: string): string =>
   `pipeline-webhook:${publicId}`;
@@ -149,7 +155,12 @@ export class CachedPipelineWebhooksRepository implements IPipelineWebhooksReposi
     return this.inner.create(accountId, data, max);
   }
 
-  private evict(publicId: string): Promise<void> {
-    return invalidateCache(this.cache, pipelineWebhookCacheKey(publicId));
+  /** Now, and once more a moment later (`PIPELINE_WEBHOOK_SECOND_EVICTION_MS`). */
+  private async evict(publicId: string): Promise<void> {
+    const key = pipelineWebhookCacheKey(publicId);
+    await invalidateCache(this.cache, key);
+    setTimeout(() => {
+      void invalidateCache(this.cache, key);
+    }, PIPELINE_WEBHOOK_SECOND_EVICTION_MS).unref();
   }
 }

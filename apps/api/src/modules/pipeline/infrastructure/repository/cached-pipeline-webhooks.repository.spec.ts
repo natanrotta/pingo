@@ -2,6 +2,7 @@ import { InMemoryPipelineWebhooksRepository } from "@modules/pipeline/test/in-me
 import { InMemoryCacheProvider } from "@test/mocks/in-memory-cache.provider";
 import {
   CachedPipelineWebhooksRepository,
+  PIPELINE_WEBHOOK_SECOND_EVICTION_MS,
   pipelineWebhookCacheKey,
 } from "./cached-pipeline-webhooks.repository";
 
@@ -66,6 +67,25 @@ describe("CachedPipelineWebhooksRepository", () => {
     expect(cache.has(key)).toBe(false);
     expect(await sut.findConfigInternal("wh_1")).toBeNull();
     expect(findConfig).toHaveBeenCalledTimes(5);
+  });
+
+  it("evicts once more a moment after a write, so a read that raced it cannot keep the old config", async () => {
+    vi.useFakeTimers();
+    try {
+      const { sut, cache, key, webhook, form } = setup();
+      await sut.update("a", webhook.id, form, 20);
+      // A submission read the row before the write and caches it after the eviction.
+      await cache.set(
+        key,
+        JSON.stringify({ ...webhook.config, sealedToken: "old" }),
+        300,
+      );
+
+      vi.advanceTimersByTime(PIPELINE_WEBHOOK_SECOND_EVICTION_MS);
+      await vi.waitFor(() => expect(cache.has(key)).toBe(false));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a write that finds nothing (another account) keeps the entry", async () => {
