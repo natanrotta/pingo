@@ -112,6 +112,32 @@ export const keyframes = defineKeyframes({
     from: { opacity: 0, transform: "translateX(-4px)" },
     to: { opacity: 1, transform: "translateX(0)" },
   },
+  // The empty state (`.es`): its parts rise in one after the other, the halo
+  // breathes, a ring spins, another pulses out, the tile floats and a streak
+  // of light crosses it.
+  "pingo-es-in": {
+    from: { opacity: 0, transform: "translateY(8px)" },
+    to: { opacity: 1, transform: "translateY(0)" },
+  },
+  "pingo-spin": {
+    to: { transform: "rotate(360deg)" },
+  },
+  "pingo-es-pulse": {
+    "0%": { transform: "scale(0.7)", opacity: 0.9 },
+    "100%": { transform: "scale(1.08)", opacity: 0 },
+  },
+  "pingo-es-float": {
+    "0%, 100%": { transform: "translateY(0)" },
+    "50%": { transform: "translateY(-5px)" },
+  },
+  "pingo-es-breath": {
+    "0%, 100%": { opacity: 0.55, transform: "scale(0.9)" },
+    "50%": { opacity: 1, transform: "scale(1.05)" },
+  },
+  "pingo-es-shine": {
+    "0%, 55%": { transform: "translateX(-120%)" },
+    "85%, 100%": { transform: "translateX(120%)" },
+  },
   "pingo-typing": {
     "0%, 80%, 100%": { opacity: 0.3 },
     "40%": { opacity: 1 },

@@ -70,6 +70,13 @@ export const semanticTokens = defineSemanticTokens({
           _dark: "rgba(255, 255, 255, 0.07)",
         },
       },
+      // A streak of light across a raised tile (the empty state's).
+      shine: {
+        value: {
+          _light: "rgba(255, 255, 255, 0.75)",
+          _dark: "rgba(255, 255, 255, 0.12)",
+        },
+      },
       // The blue that tints the top of the rail's capsule.
       "rail-tint": {
         value: {
@@ -488,6 +495,15 @@ export const semanticTokens = defineSemanticTokens({
         value: {
           _light: "0 0 0 1px #e2e2e2, 0 1px 2px rgba(0, 0, 0, 0.06)",
           _dark: "0 0 0 1px #2c2c2f, 0 1px 2px rgba(0, 0, 0, 0.40)",
+        },
+      },
+      // The empty state's tile: a hairline, a long soft drop, a lit top edge.
+      emptyTile: {
+        value: {
+          _light:
+            "0 0 0 1px #e2e2e2, 0 1px 2px rgba(0, 0, 0, 0.05), 0 14px 26px -12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.90)",
+          _dark:
+            "0 0 0 1px #2c2c2f, 0 16px 30px -12px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(255, 255, 255, 0.07)",
         },
       },
       // The rail's capsule: a lit top edge and a long soft drop.
