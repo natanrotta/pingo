@@ -13,7 +13,7 @@
     "dev": "NODE_OPTIONS='--max-old-space-size=2048' tsx watch src/main.ts",
     "debug": "NODE_OPTIONS='--max-old-space-size=2048' tsx --inspect src/main.ts",
     "debug:watch": "NODE_OPTIONS='--max-old-space-size=2048' tsx watch --inspect src/main.ts",
-    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/shared/i18n/locales', 'dist/shared/i18n/locales', { recursive: true })\"",
     "start": "node dist/main.js",
     "postinstall": "if [ -f prisma/schema.prisma ]; then prisma generate; fi",
     "prisma:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
