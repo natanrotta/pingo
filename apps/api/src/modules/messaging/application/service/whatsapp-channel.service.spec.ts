@@ -67,6 +67,14 @@ describe("WhatsAppChannel", () => {
     );
   });
 
+  it("keeps the agent that sent it", async () => {
+    await channel.send(input({ sentByAgentId: "agent-1" }));
+    await channel.send(input());
+    expect(
+      sendMessage.execute.mock.calls.map(([call]) => call.sentByAgentId),
+    ).toEqual(["agent-1", undefined]);
+  });
+
   it("sends an upload as its link, naming the upload and its file", async () => {
     await channel.send(
       input({

@@ -192,6 +192,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
             }),
             source: data.source,
             sent_by_user_id: data.sentByUserId,
+            sent_by_agent_id: data.sentByAgentId ?? null,
             reply_to_message_id: target?.id ?? data.replyToMessageId ?? null,
             idempotency_key: data.idempotencyKey,
             request_hash: data.requestHash,

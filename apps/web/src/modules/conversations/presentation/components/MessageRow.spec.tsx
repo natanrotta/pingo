@@ -206,4 +206,39 @@ describe("MessageRow", () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it("shows the agent that wrote a message beside its bubble", () => {
+    const [byAgent] = buildTimeline(
+      [
+        {
+          key: "m2",
+          message: makeMessage({
+            id: "m2",
+            fromMe: true,
+            sentByAgent: { id: "a1", name: "SDR Bot", color: 2 },
+          }),
+          send: null,
+        },
+      ],
+      false,
+    );
+    const { unmount } = renderWithProviders(
+      <MessageRow
+        entry={byAgent!}
+        deviceId="d1"
+        channel="WHATSAPP"
+        now={new Date("2026-01-01T15:00:00Z")}
+        onRetry={() => undefined}
+        onDiscard={() => undefined}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "Enviada por SDR Bot" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    // A message a person wrote has none.
+    renderWithProviders(row(undefined));
+    expect(document.querySelector('[data-cy="message-agent"]')).toBeNull();
+  });
 });

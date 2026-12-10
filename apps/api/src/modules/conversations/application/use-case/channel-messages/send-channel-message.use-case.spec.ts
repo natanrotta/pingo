@@ -1,3 +1,4 @@
+import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
 import { createHash } from "node:crypto";
 import {
   mockAppConfig,
@@ -74,6 +75,7 @@ describe("SendChannelMessageUseCase", () => {
       new ChannelRegistry([whatsapp, instagram]),
       mockAppConfig({ OUTBOX_TTL_HOURS: 24 }),
       mockLoggerProvider(),
+      noHandoffs(),
     );
   });
 
@@ -99,6 +101,74 @@ describe("SendChannelMessageUseCase", () => {
     const [dashboard, api] = whatsapp.send.mock.calls.map(([call]) => call);
     expect(dashboard).toMatchObject({ source: "dashboard", userId: "u-1" });
     expect(api).not.toHaveProperty("userId");
+  });
+
+  it("names the agent that sends it, when one does", async () => {
+    await useCase.execute(
+      input({ source: "mcp", sentByAgentId: "agent-1" }),
+      NOW,
+    );
+    await useCase.execute(input(), NOW);
+    const [agent, api] = whatsapp.send.mock.calls.map(([call]) => call);
+    expect(agent).toMatchObject({ source: "mcp", sentByAgentId: "agent-1" });
+    expect(api).not.toHaveProperty("sentByAgentId");
+  });
+
+  describe("a message sent from the dashboard takes its chat", () => {
+    const chatId = chatIdOf("ana@lid");
+    const fromDashboard = (overrides: Partial<SendChannelMessageInput> = {}) =>
+      useCase.execute(
+        input({ source: "dashboard", userId: "u-1", ...overrides }),
+        NOW,
+      );
+
+    beforeEach(() => {
+      conversations.addUser("u-1", "Ana");
+      whatsapp.send.mockResolvedValue({
+        messageId: "sent-1",
+        status: "PENDING",
+        chatId,
+      });
+    });
+
+    it("from nobody, and from an agent", async () => {
+      await fromDashboard();
+      expect(conversations.assigneeOf(chatId)).toEqual({
+        type: "user",
+        id: "u-1",
+        name: "Ana",
+        avatarRef: "user-01",
+      });
+
+      await conversations.setAssignee("account-1", chatId, {
+        type: "agent",
+        agentId: "agent-1",
+      });
+      await fromDashboard({ idempotencyKey: "another-1" });
+      expect(conversations.assigneeOf(chatId)).toMatchObject({ type: "user" });
+    });
+
+    it("but never a send of the API or of an agent", async () => {
+      await useCase.execute(input(), NOW);
+      await useCase.execute(
+        input({ source: "mcp", sentByAgentId: "agent-1" }),
+        NOW,
+      );
+      expect(conversations.assigneeOf(chatId)).toBeNull();
+    });
+
+    it("nor a reaction, which is no message", async () => {
+      await fromDashboard({
+        message: { type: "reaction", emoji: "👍", targetMessageId: "m-1" },
+      });
+      expect(conversations.assigneeOf(chatId)).toBeNull();
+    });
+
+    it("nor a send that was refused", async () => {
+      whatsapp.send.mockRejectedValue(new Error("refused"));
+      await expect(fromDashboard()).rejects.toThrow("refused");
+      expect(conversations.assigneeOf(chatId)).toBeNull();
+    });
   });
 
   it("names a chat by its jid on a WhatsApp device", async () => {
@@ -202,6 +272,7 @@ describe("SendChannelMessageUseCase", () => {
       new ChannelRegistry([official]),
       mockAppConfig({ OUTBOX_TTL_HOURS: 24 }),
       mockLoggerProvider(),
+      noHandoffs(),
     );
     storage.stat.mockResolvedValue(uploaded(NOW));
     await useCase.execute(
@@ -243,6 +314,7 @@ describe("SendChannelMessageUseCase", () => {
       new ChannelRegistry([whatsapp]),
       mockAppConfig({ OUTBOX_TTL_HOURS: 24 * 30 }),
       mockLoggerProvider(),
+      noHandoffs(),
     );
     storage.stat.mockResolvedValue(uploaded(NOW));
     await useCase.execute(

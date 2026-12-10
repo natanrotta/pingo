@@ -3,7 +3,12 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  AssigneeDTO,
+  AssigneeFilter,
+  DealEventDTO,
+  DealHistoryDTO,
   LostReasonDTO,
+  SetAssigneeRequestDTO,
   CreateDealRequestDTO,
   CreatePipelineGroupRequestDTO,
   CreatePipelineRequestDTO,
@@ -28,9 +33,15 @@ import type {
   UpdateDealStatusRequestDTO,
   UpdatePipelineGroupRequestDTO,
   UpdatePipelineRequestDTO,
+  PipelineWebhookDTO,
+  PipelineWebhookFieldMapDTO,
+  PipelineWebhookTestResultDTO,
+  SavePipelineWebhookRequestDTO,
 } from "@pingo/shared-types";
 
 export type {
+  PipelineWebhookField,
+  PipelineWebhookMode,
   DealSort,
   DealStatus,
   PipelineEmoji,
@@ -69,3 +80,22 @@ export type LostReason = LostReasonDTO;
 export type MoveDealInput = MoveDealRequestDTO;
 export type ImportDealsInput = ImportDealsRequestDTO;
 export type ImportDealsResult = ImportDealsResultDTO;
+/** Who a deal is with: the account's user or an agent. */
+export type DealAssignee = AssigneeDTO;
+/** Who a deal is handed to: the user of the session, an agent, or nobody
+ *  (`null`). */
+export type DealAssigneeTarget = SetAssigneeRequestDTO["assignee"];
+/** The board's filter by assignee: the user's, nobody's, or one agent's. */
+export type DealAssigneeFilter = AssigneeFilter;
+/** One line of a deal's history. */
+export type DealEvent = DealEventDTO;
+export type DealHistory = DealHistoryDTO;
+/** An inbound webhook of an origin: each JSON sent to its URL makes a
+ *  contact, or a contact and a deal. */
+export type PipelineWebhook = PipelineWebhookDTO;
+/** One line of a webhook's mapping: a JSON key and the field it fills. */
+export type PipelineWebhookFieldMap = PipelineWebhookFieldMapDTO;
+/** The whole webhook, as it is created or saved. */
+export type SavePipelineWebhookInput = SavePipelineWebhookRequestDTO;
+/** What a submission would make, simulated: nothing is created. */
+export type PipelineWebhookTestResult = PipelineWebhookTestResultDTO;

@@ -1,6 +1,6 @@
 import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Box, chakra, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
-import gsap from "gsap";
+import { gsap } from "@/shared/lib/motion/gsapRuntime";
 import { useTranslation } from "react-i18next";
 import { MAX_STAGE_NAME_LENGTH, MAX_STAGES_PER_PIPELINE, type TagColor } from "@pingo/shared-types";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";
@@ -103,7 +103,7 @@ export function StagesEditorModal({ isOpen, onClose, detail }: StagesEditorModal
           group: detail.group.name,
           name: detail.pipeline.name,
         })}
-        titleIcon={<PageIconTile icon={FiKanban} accent="teal" />}
+        titleIcon={<PageIconTile icon={FiKanban} />}
         size="cover"
         maxW="min(1180px, 94vw)"
         height="min(560px, 84dvh)"

@@ -1,18 +1,27 @@
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
+  AssigneeResponseDTO,
+  ContactDealDTO,
   CreateLostReasonRequestDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
   LostReasonPageDTO,
+  PipelineWebhookListDTO,
+  SetAssigneeRequestDTO,
+  SetPipelineWebhookActiveRequestDTO,
+  TestPipelineWebhookRequestDTO,
 } from "@pingo/shared-types";
 import type {
   CreateDealInput,
   UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealAssignee,
+  DealAssigneeTarget,
   DealCard,
   DealFilter,
+  DealHistory,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -27,6 +36,9 @@ import type {
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
+  PipelineWebhook,
+  PipelineWebhookTestResult,
+  SavePipelineWebhookInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export class HttpPipelineRepository implements PipelineRepository {
@@ -144,6 +156,33 @@ export class HttpPipelineRepository implements PipelineRepository {
     });
   }
 
+  async setDealAssignee(
+    id: string,
+    assignee: DealAssigneeTarget,
+  ): Promise<DealAssignee | null> {
+    const answer = await httpClient.put<SetAssigneeRequestDTO, AssigneeResponseDTO>(
+      `/pipeline/deals/${id}/assignee`,
+      { assignee },
+    );
+    return answer.assignee;
+  }
+
+  listContactDeals(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactDealDTO[]> {
+    return httpClient.get<never, ContactDealDTO[]>(
+      `/pipeline/contacts/${contactId}/deals`,
+      { signal },
+    );
+  }
+
+  getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory> {
+    return httpClient.get<never, DealHistory>(`/pipeline/deals/${id}/history`, {
+      signal,
+    });
+  }
+
   deleteDeal(id: string): Promise<void> {
     return httpClient.delete<never, void>(`/pipeline/deals/${id}`);
   }
@@ -159,5 +198,45 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.post<CreateLostReasonRequestDTO, LostReasonDTO>("/pipeline/lost-reasons", {
       label,
     });
+  }
+
+  async listWebhooks(pipelineId: string, signal?: AbortSignal): Promise<PipelineWebhook[]> {
+    const answer = await httpClient.get<never, PipelineWebhookListDTO>(
+      `/pipeline/pipelines/${pipelineId}/webhooks`,
+      { signal },
+    );
+    return answer.webhooks;
+  }
+
+  createWebhook(pipelineId: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook> {
+    return httpClient.post<SavePipelineWebhookInput, PipelineWebhook>(
+      `/pipeline/pipelines/${pipelineId}/webhooks`,
+      input,
+    );
+  }
+
+  updateWebhook(id: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook> {
+    return httpClient.put<SavePipelineWebhookInput, PipelineWebhook>(
+      `/pipeline/webhooks/${id}`,
+      input,
+    );
+  }
+
+  setWebhookActive(id: string, isActive: boolean): Promise<PipelineWebhook> {
+    return httpClient.patch<SetPipelineWebhookActiveRequestDTO, PipelineWebhook>(
+      `/pipeline/webhooks/${id}/active`,
+      { isActive },
+    );
+  }
+
+  deleteWebhook(id: string): Promise<void> {
+    return httpClient.delete<never, void>(`/pipeline/webhooks/${id}`);
+  }
+
+  testWebhook(id: string, payload: Record<string, unknown>): Promise<PipelineWebhookTestResult> {
+    return httpClient.post<TestPipelineWebhookRequestDTO, PipelineWebhookTestResult>(
+      `/pipeline/webhooks/${id}/test`,
+      { payload },
+    );
   }
 }

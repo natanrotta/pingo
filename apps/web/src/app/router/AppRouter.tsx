@@ -1,4 +1,4 @@
-import { Suspense, useEffect, type PropsWithChildren } from "react";
+import { Suspense, useEffect, useMemo, type PropsWithChildren } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { lazyWithRetry } from "@/app/router/lazyWithRetry";
@@ -17,6 +17,7 @@ import {
 } from "@/modules/conversations";
 import { HistorySyncWidget, type Device } from "@/modules/devices";
 import { ContactImportWidget } from "@/modules/contacts";
+import { useAiSummary } from "@/modules/ai-actions";
 import { CornerStack } from "@/shared/components/layout/CornerStack";
 
 // Lazy-loaded pages — each becomes a separate chunk
@@ -52,10 +53,27 @@ const loadSettingsPage = () =>
 const SettingsPage = lazyWithRetry(() =>
   loadSettingsPage().then((m) => ({ default: m.SettingsPage })),
 );
+const loadAiActionsPage = () =>
+  import("@/modules/ai-actions/presentation/pages/AiActionsPage");
+const AiActionsPage = lazyWithRetry(() =>
+  loadAiActionsPage().then((m) => ({ default: m.AiActionsPage })),
+);
 const loadApiPage = () =>
   import("@/modules/account/presentation/pages/ApiPage");
 const ApiPage = lazyWithRetry(() =>
   loadApiPage().then((m) => ({ default: m.ApiPage })),
+);
+const loadApiReferencePage = () =>
+  import("@/modules/account/presentation/pages/ApiReferencePage");
+const ApiReferencePage = lazyWithRetry(() =>
+  loadApiReferencePage().then((m) => ({ default: m.ApiReferencePage })),
+);
+// Outside the shell: the user comes from another application to answer one
+// question and goes back to it.
+const OAuthConsentPage = lazyWithRetry(() =>
+  import("@/modules/account/presentation/pages/OAuthConsentPage").then((m) => ({
+    default: m.OAuthConsentPage,
+  })),
 );
 const loadDevicesListPage = () =>
   import("@/modules/devices/presentation/pages/DevicesListPage");
@@ -116,7 +134,9 @@ const PROTECTED_PAGES = [
   loadDeviceDetailPage,
   loadDeviceSandbox,
   loadTemplatesPage,
+  loadAiActionsPage,
   loadApiPage,
+  loadApiReferencePage,
   loadSettingsPage,
 ];
 
@@ -147,15 +167,20 @@ function PublicLayout() {
   );
 }
 
-// The shell shows the dot of the inbox: composed here, because `shared` does
-// not read the conversations module. Mounted only with a session, which is
+// The shell shows the dot of the inbox and the count of Ações da IA: composed
+// here, because `shared` does not read a module. Mounted only with a session, which is
 // also when the code of the other screens is worth loading ahead.
 function ShellWithInbox({ children }: PropsWithChildren) {
   const { data: hasUnread = false } = useInboxSummary();
+  const { data: aiSummary } = useAiSummary();
+  const counts = useMemo(
+    () => ({ aiActions: aiSummary?.pending ?? 0 }),
+    [aiSummary?.pending],
+  );
   useIncomingMessageSound();
   useEffect(() => schedulePagePreload(PROTECTED_PAGES), []);
   return (
-    <AppShell hasUnread={hasUnread}>
+    <AppShell hasUnread={hasUnread} counts={counts}>
       {children}
       {/* The background work over every page: the imports of WhatsApp Web
           history and of contacts. */}
@@ -230,6 +255,16 @@ export function AppRouter() {
           path={ROUTE_PATHS.resetPassword}
           element={<ResetPasswordPage />}
         />
+        {/* The consent of an OAuth connection: with a session, and with no
+            shell. Without one, sign-in brings the user back to this URL. */}
+        <Route
+          path={ROUTE_PATHS.oauthConsent}
+          element={
+            <ProtectedRoute>
+              <OAuthConsentPage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* Protected routes share a single AppShell via the layout route below.
@@ -256,7 +291,9 @@ export function AppRouter() {
         <Route path={ROUTE_PATHS.templates} element={<TemplatesPage />} />
 
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
+        <Route path={ROUTE_PATHS.aiActions} element={<AiActionsPage />} />
         <Route path={ROUTE_PATHS.api} element={<ApiPage />} />
+        <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
         {StyleguidePage ? (
           <Route path={ROUTE_PATHS.styleguide} element={<StyleguidePage />} />

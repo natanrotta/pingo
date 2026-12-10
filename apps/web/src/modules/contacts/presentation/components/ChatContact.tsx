@@ -1,65 +1,75 @@
-import { useState } from "react";
-import { Button, Flex, useDisclosure } from "@chakra-ui/react";
+import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
-import { ContactTagsCell } from "@/modules/contacts/presentation/components/ContactTagsCell";
 import { useContact } from "@/modules/contacts/presentation/hooks/useContacts";
 import { useTags } from "@/modules/contacts/presentation/hooks/useTags";
+import { FiX } from "@/shared/components/icons";
+import { AppModal } from "@/shared/components/ui/AppModal";
+
+const CONVERSATION_TAB = "conversation";
 
 interface ChatContactProps {
-  /** The contact a chat is with. */
-  contactId: string;
+  /** The contact the chat is with; `null` for a group, or a person not
+   *  linked to one yet. */
+  contactId: string | null;
+  isOpen: boolean;
+  onClose: () => void;
+  /** The chat's own tab ("Conversa"): its channel, device and window. */
+  conversation: ReactNode;
+  /** The tab's label. */
+  conversationLabel: string;
 }
 
 /**
- * The contact of a chat, in its header: its tags, and the modal of the
- * contact to see and change it. Saving refreshes the chats too, which show
- * the contact's name. Nothing while it loads, or when it was deleted.
+ * "Contato do chat": the chat's contact, to see and change it (Contato), its
+ * deals (Negócios) and the chat itself (Conversa). A chat with no contact, or
+ * whose contact was deleted or cannot be read, shows only the conversation.
+ * Saving refreshes the chats too, which show the contact's name. Mount one
+ * per opening (`key`): the form starts from the contact.
  */
-export function ChatContact({ contactId }: ChatContactProps) {
+export function ChatContact({
+  contactId,
+  isOpen,
+  onClose,
+  conversation,
+  conversationLabel,
+}: ChatContactProps) {
   const { t } = useTranslation("contacts");
   const contactQuery = useContact(contactId);
-  const contactModal = useDisclosure();
-  const tagsQuery = useTags(contactModal.open);
-  // A new modal for each opening: the form starts from the contact.
-  const [opening, setOpening] = useState(0);
+  const tagsQuery = useTags(isOpen && contactId !== null);
   const contact = contactQuery.data;
-  if (!contact) return null;
 
-  const open = () => {
-    setOpening((current) => current + 1);
-    contactModal.onOpen();
-  };
-  return (
-    <Flex align="center" gap="2" minW={0} data-cy="chat-contact">
-      {contact.tags.length > 0 ? (
-        <Flex
-          role="group"
-          aria-label={t("chat.tags")}
-          minW={0}
-          display={{ base: "none", md: "flex" }}
-        >
-          <ContactTagsCell tags={contact.tags} />
-        </Flex>
-      ) : null}
-      <Button
-        size="xs"
-        variant="outline"
-        flexShrink={0}
-        onClick={open}
-        aria-label={t("chat.openNamed", { name: contact.name })}
-        data-cy="chat-contact-open"
-      >
-        {t("chat.open")}
-      </Button>
+  if (contact) {
+    return (
       <ContactModal
-        key={opening}
-        isOpen={contactModal.open}
-        onClose={contactModal.onClose}
+        isOpen={isOpen}
+        onClose={onClose}
         contact={contact}
         tags={tagsQuery.data ?? []}
         areTagsLoaded={tagsQuery.isSuccess}
+        title={t("chat.title")}
+        extraTabs={[
+          {
+            value: CONVERSATION_TAB,
+            label: conversationLabel,
+            content: conversation,
+          },
+        ]}
       />
-    </Flex>
+    );
+  }
+  // While the contact loads, the conversation is already there to read.
+  return (
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t("chat.title")}
+      size="lg"
+      isTabbed
+      hideFooter
+      cancelActionIcon={<FiX aria-hidden />}
+    >
+      {conversation}
+    </AppModal>
   );
 }

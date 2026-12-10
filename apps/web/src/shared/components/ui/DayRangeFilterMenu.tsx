@@ -61,7 +61,8 @@ export const DayRangeFilterMenu = memo(function DayRangeFilterMenu({
           data-active={isActive || undefined}
           aria-label={isActive ? `${filterLabel}: ${label}` : filterLabel}
           borderColor={isActive ? "border.brand" : undefined}
-          bg={isActive ? "bg.muted" : undefined}
+          bg={isActive ? "bg.brand.subtle" : undefined}
+          color={isActive ? "text.brand" : undefined}
         >
           <Icon boxSize={3.5} color="text.muted" aria-hidden>
             <FiCalendar />

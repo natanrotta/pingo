@@ -1,13 +1,11 @@
 import { makeApiToken } from "@modules/account/test/api-token.factory";
-import { canUseDevice } from "./api-token.entity";
+import { canUseAgent } from "./api-token.entity";
 
 const token = makeApiToken({
   id: "t1",
   accountId: "a",
-  deviceIds: ["d1"],
-  allowedRecipients: ["5511999990000"],
-  recipientRule: "known",
-  allowMediaUrls: true,
+  agentAccess: "selected",
+  agentIds: ["g1"],
 });
 
 describe("ApiToken", () => {
@@ -15,32 +13,28 @@ describe("ApiToken", () => {
     expect(token.toJSON()).toEqual({
       id: "t1",
       name: "Agent",
-      scopes: ["read"],
-      deviceIds: ["d1"],
-      allowedRecipients: ["5511999990000"],
-      recipientRule: "known",
-      allowMediaUrls: true,
+      agentAccess: "selected",
+      agentIds: ["g1"],
       prefix: "pgo_abcd…wxyz",
       createdAt: "2025-01-01T00:00:00.000Z",
       lastUsedAt: null,
     });
   });
 
-  it("access carries every limit of the token", () => {
+  it("access says who the request is and which agents it may be", () => {
     expect(token.access).toEqual({
       tokenId: "t1",
       accountId: "a",
-      scopes: ["read"],
-      deviceIds: ["d1"],
-      allowedRecipients: ["5511999990000"],
-      recipientRule: "known",
-      allowMediaUrls: true,
+      agentAccess: "selected",
+      agentIds: ["g1"],
     });
   });
 
-  it("an empty device list means every device", () => {
-    expect(canUseDevice(token.access, "d1")).toBe(true);
-    expect(canUseDevice(token.access, "d2")).toBe(false);
-    expect(canUseDevice({ ...token.access, deviceIds: [] }, "d2")).toBe(true);
+  it("a selected token reaches only its agents; an `all` one, every agent", () => {
+    expect(canUseAgent(token.access, "g1")).toBe(true);
+    expect(canUseAgent(token.access, "g2")).toBe(false);
+    expect(
+      canUseAgent({ ...token.access, agentAccess: "all", agentIds: [] }, "g2"),
+    ).toBe(true);
   });
 });

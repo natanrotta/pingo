@@ -117,4 +117,26 @@ describe("queryKeys", () => {
     const list = queryKeys.devices.list();
     expect(Array.isArray(list)).toBe(true);
   });
+
+  describe("the AI notices", () => {
+    it("nests them under ai-actions, a QR per attempt and a preview per input", () => {
+      expect(queryKeys.aiActions.notices()).toEqual(["ai-actions", "notices"]);
+      expect(queryKeys.aiActions.notifierQr(2)).toEqual([
+        "ai-actions",
+        "notifier-qr",
+        2,
+      ]);
+      expect(
+        queryKeys.aiActions.noticePreview({ type: "approval", body: "x" }),
+      ).toEqual(["ai-actions", "notice-preview", "approval", "x", null, null]);
+      expect(queryKeys.aiActions.noticePreview({ type: "handoff" })).toEqual([
+        "ai-actions",
+        "notice-preview",
+        "handoff",
+        null,
+        null,
+        null,
+      ]);
+    });
+  });
 });

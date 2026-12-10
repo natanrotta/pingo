@@ -246,11 +246,6 @@
     "noResults": "Nenhuma campanha encontrada",
     "noResultsDescription": "Mude a busca ou os filtros."
   },
-  "schedule": {
-    "date": "Data",
-    "time": "Hora",
-    "helper": "Horário de Brasília. De 5 minutos a 90 dias a partir de agora."
-  },
   "detail": {
     "title": "Campanha",
     "progress": "Progresso",
@@ -326,7 +321,7 @@
     "sentAt": "Enviado em",
     "statusFilter": "Filtrar destinatários por status",
     "all": "Todos",
-    "none": "Nenhum destinatário com este status.",
+    "none": "Nenhum destinatário",
     "deleted": "Contato excluído",
     "statuses": {
       "QUEUED": "Na fila",
@@ -366,7 +361,8 @@
     "previous": "Página anterior",
     "next": "Próxima página",
     "opened": "Abriu",
-    "clicked": "Clicou"
+    "clicked": "Clicou",
+    "noneDescription": "Nenhum destinatário com este status."
   },
   "newCampaign": {
     "title": "Nova campanha",

@@ -1,18 +1,12 @@
-import type { ApiTokenDTO, ApiTokenScope } from "@pingo/shared-types";
-import type { ApiTokenRecipientRule } from "../value-object/recipient-rule";
+import type { ApiTokenAgentAccess, ApiTokenDTO } from "@pingo/shared-types";
 
 export interface ApiTokenProps {
   id: string;
   accountId: string;
   name: string;
-  scopes: ApiTokenScope[];
-  /** Empty = every device. */
-  deviceIds: string[];
-  /** Empty = anyone. */
-  allowedRecipients: string[];
-  recipientRule: ApiTokenRecipientRule;
-  /** An MCP send may carry a file from a URL. */
-  allowMediaUrls: boolean;
+  agentAccess: ApiTokenAgentAccess;
+  /** The agents it may connect as, when `selected`. */
+  agentIds: string[];
   /** Display-safe fragment (`pgo_…` + last chars) — never the secret. */
   tokenPrefix: string;
   lastUsedAt: Date | null;
@@ -28,16 +22,13 @@ export class ApiToken {
     return this.props.id;
   }
 
-  /** What a request made with this token may do. */
+  /** Who a request made with this token is. */
   get access(): ApiAccess {
     return {
       tokenId: this.id,
       accountId: this.props.accountId,
-      scopes: this.props.scopes,
-      deviceIds: this.props.deviceIds,
-      allowedRecipients: this.props.allowedRecipients,
-      recipientRule: this.props.recipientRule,
-      allowMediaUrls: this.props.allowMediaUrls,
+      agentAccess: this.props.agentAccess,
+      agentIds: this.props.agentIds,
     };
   }
 
@@ -45,11 +36,8 @@ export class ApiToken {
     return {
       id: this.id,
       name: this.props.name,
-      scopes: this.props.scopes,
-      deviceIds: this.props.deviceIds,
-      allowedRecipients: this.props.allowedRecipients,
-      recipientRule: this.props.recipientRule,
-      allowMediaUrls: this.props.allowMediaUrls,
+      agentAccess: this.props.agentAccess,
+      agentIds: this.props.agentIds,
       prefix: this.props.tokenPrefix,
       createdAt: this.props.createdAt.toISOString(),
       lastUsedAt: this.props.lastUsedAt?.toISOString() ?? null,
@@ -57,16 +45,14 @@ export class ApiToken {
   }
 }
 
-/** The authenticated context of a token request. */
+/** The authenticated context of a token request. A token only authenticates:
+ *  what an agent may do is the agent's policy. */
 export interface ApiAccess {
   tokenId: string;
   accountId: string;
-  scopes: ApiTokenScope[];
-  deviceIds: string[];
-  allowedRecipients: string[];
-  recipientRule: ApiTokenRecipientRule;
-  allowMediaUrls: boolean;
+  agentAccess: ApiTokenAgentAccess;
+  agentIds: string[];
 }
 
-export const canUseDevice = (access: ApiAccess, deviceId: string): boolean =>
-  access.deviceIds.length === 0 || access.deviceIds.includes(deviceId);
+export const canUseAgent = (access: ApiAccess, agentId: string): boolean =>
+  access.agentAccess === "all" || access.agentIds.includes(agentId);

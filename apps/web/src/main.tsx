@@ -4,7 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { initErrorReporter } from "./shared/lib/error-reporter";
 import { installStaleChunkReloadListener } from "./shared/utils/chunkReload";
 import { applyTextSize, readTextSize } from "./shared/utils/textSize";
-// Inter and Geist Mono, self-hosted by the design system: no third-party font request.
+// Geist and Geist Mono, self-hosted by the design system: no third-party font request.
 import "@pingo/theme/fonts";
 import "./shared/i18n";
 import { App } from "./app/App";

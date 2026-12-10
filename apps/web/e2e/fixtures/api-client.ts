@@ -40,7 +40,6 @@ export type ApiUser = {
   name: string;
   email: string;
   emailVerified?: boolean;
-  avatarUrl?: string;
   language?: string;
 };
 

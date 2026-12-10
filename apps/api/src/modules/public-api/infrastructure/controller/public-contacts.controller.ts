@@ -13,8 +13,7 @@ import {
 import { ListTagsUseCase } from "@modules/contacts/application/use-case/tags";
 import { requireAccess } from "../middleware/api-token-auth.middleware";
 
-/** `/api/v1/contacts` and `/api/v1/tags`: the account's contacts, whatever
- *  device the token is bound to. The route checks the `contacts` scope. */
+/** `/api/v1/contacts` and `/api/v1/tags`: the account's contacts. */
 export class PublicContactsController {
   async import(req: Request, res: Response): Promise<Response> {
     const { accountId } = requireAccess(req);

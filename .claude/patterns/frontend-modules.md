@@ -49,7 +49,8 @@ from the start. It imports no module: what only a module knows (a file's URL, th
 reason, a retry) comes in as a prop. `shared/components/layout` is the app shell (`AppShell`,
 `ShellFrame`, `AppRail`, `MobileBottomNav`, `AccountMenu`, `navigation.ts`). `shared/components/icons` is the
 only icon source for product code. `shared/lib/error-reporter.ts` is the only file that imports the
-Bugsnag SDK. The look itself (palettes, semantic tokens, text styles, recipes) lives in
+Bugsnag SDK. `shared/lib/motion` is the motion layer and the only place that imports
+GSAP (`gsapRuntime.ts`, imported by its own path so GSAP stays out of the entry chunk; ESLint refuses it elsewhere). The look itself (palettes, semantic tokens, text styles, recipes) lives in
 `packages/theme`; `app/theme` only composes it.
 
 Keep code module-local until a second call site appears; then promote it to `shared/`.
@@ -112,7 +113,8 @@ Optional, each only when its trigger happens:
 | `presentation/utils/` | a pure helper has a business name | `account`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates` |
 
 A module may have **only `presentation/`** when it owns no data and has no repository: `settings`
-(the Configurações screen, over the session that `auth` owns). If it starts to own data, it gets `domain/`
+(the Configurações screen, over the session that `auth` owns and the WhatsApp notices that
+`ai-actions` owns). If it starts to own data, it gets `domain/`
 and `infrastructure/` first.
 
 Folders are plural, as above. No module `routes.tsx` (routes live in `app/router/AppRouter.tsx`), no
@@ -122,8 +124,8 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 ### 2.3 Names
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
-`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
-name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` is `account`, `/settings` is `settings`); `ROUTE_PATHS` is the
+`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
+name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` and `/oauth/consent` are `account`: the tokens and the OAuth authorizations are the two ways a system connects, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
 ### 2.4 `modules/development` (never ships)
@@ -164,7 +166,22 @@ quick login of the sign-in page. Three rules keep it out of production:
   another module's repository from `core/di` when it is the only owner of that query key (`templates`
   reads `repositories.official`; the Sandbox sends a template through `repositories.official`).
 - **The modules of the devices go one way**: `official` ← `devices` ← `instagram` ← `templates` ← `messaging` ←
-  `conversations` (each one may use any of the ones before it), and `account` → `devices`.
+  `conversations` (each one may use any of the ones before it), and `account` → `ai-actions` (a token chooses its agents with `useAgentsList`).
+- **`conversations` → `ai-actions`** and **`pipeline` → `ai-actions`**: a chat and a deal are handed to
+  one of the account's agents, read with `useAgentsList` (the chat's header; the board's filter and the
+  deal modal), and a line of a deal's history opens the agent's action it came from (`useAiAction`,
+  `AiActionModal`). `ai-actions` imports no module.
+- **An action has a link**: `/ai-actions?action=<id>` opens its modal over the tab of the URL
+  (`AiActionsPage` puts the id there when a line opens it and takes it out when the modal closes; an
+  id that cannot be read is said in a toast and leaves the URL). A screen that already draws
+  `AiActionModal` over itself (the deal's history) keeps doing so; one that cannot links there.
+- **`settings` → `ai-actions` → `devices`**: the Aprovações tab of Configurações (`ApprovalsPanel`) is
+  drawn by `settings` over the notices' hooks of the `ai-actions` barrel (`useAiNoticeSettings` and
+  its mutations, `useAiNotifierPairing`, `useAiNoticePreview`): the data is of `/ai/notifications`, so
+  its entity, repository and hooks live in `ai-actions`. The notifier is no device, but it is paired
+  like one: `ai-actions` gives its own connect and QR routes to the devices' `useQrPairingSession`
+  (a `QrPairingSource`), and `settings` draws the devices' `QrPairingStep`. Neither `devices` nor
+  `ai-actions` imports `settings`, and `devices` never imports `ai-actions`.
 - **`email-marketing` → `contacts`**: the campaign wizard picks its audience with the contacts
   list's own hooks (`useContactsList`, `useTags` from the `contacts` barrel); `contacts` never
   imports `email-marketing`.
@@ -217,7 +234,7 @@ Instagram professional account, through Meta's Graph API):
 | Live updates | `useLiveEvents` (`shared/hooks`) inside a `presentation/hooks` hook | one stream per session (`LiveEventsProvider`); never a second `EventSource`, never `refetchInterval` for what the stream already says (the only poll is the provider's fallback while the stream is down, through `onResync`); `usePageReturn` (`shared/hooks`) to catch up when the user comes back to the page |
 | Query keys | `core/query/queryKeys.ts` | no literal key arrays (`F-H2`, `F-H21`); `development` is the one exception (§ 2.4) |
 | Loading | `shared/components/skeletons` | no page-level `<Spinner>` (`F-H8`); a `size="xs"`/`"sm"` spinner may mark one busy item |
-| Entrance animation | `shared/components` (`PageTransition`, `PageHeader`, `SectionCard`, `EmptyState`) | a module gets it by using these; `AuthCard` is the one module file that imports framer-motion |
+| Entrance animation | `shared/components` (`PageTransition`, `PageHeader`, `SectionCard`, `EmptyState`) | a module gets it by using these; anything else goes through `shared/lib/motion` (the only place that imports GSAP) |
 | Ambient animation | `keyframes` in `app/theme/index.ts` | a loop means a live or pending state (`livePulse`, `statusBlink`) |
 | Web storage | `STORAGE_KEYS` in `shared/constants/storageKeys.ts` | no literal key in a module; a preference that survives sign-out is listed in `DEVICE_PREFERENCE_KEYS` |
 | Asset shared by the app | `apps/web/assets/`, through the `@assets` alias | Vite fingerprints it. `apps/web/public/` is only for a URL that must not change (see `frontend.md` § Styling System) |

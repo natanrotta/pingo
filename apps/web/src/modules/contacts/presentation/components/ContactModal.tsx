@@ -1,19 +1,28 @@
-import { useState, type FormEvent } from "react";
-import { Button, chakra, Icon } from "@chakra-ui/react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Box, Button, chakra, Icon } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
   Contact,
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
+import { ContactDealsTab } from "@/modules/contacts/presentation/components/ContactDealsTab";
 import { ContactFormFields } from "@/modules/contacts/presentation/components/ContactFormFields";
 import { useContactForm } from "@/modules/contacts/presentation/hooks/useContactForm";
 import { useDeleteContact } from "@/modules/contacts/presentation/hooks/useContacts";
 import { FiPlus, FiTrash2, FiX } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
+import { PageTabs } from "@/shared/components/ui/PageTabs";
 import { useNotify } from "@/shared/hooks/useNotify";
 
 const FORM_ID = "contact-form";
+
+/** A tab of the caller's after the contact's own (the chat's "Conversa"). */
+export interface ContactModalExtraTab {
+  value: string;
+  label: string;
+  content: ReactNode;
+}
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -24,12 +33,17 @@ interface ContactModalProps {
   tags: TagWithCount[];
   /** The tags were read: a tag the form has and they do not was deleted. */
   areTagsLoaded: boolean;
+  /** In place of "Editar contato" (the chat's "Contato do chat"). */
+  title?: string;
+  /** More tabs of a saved contact, after "Negócios". */
+  extraTabs?: ContactModalExtraTab[];
 }
 
 /**
  * A contact, new or saved: name, e-mail, phone with its country and tags. It
  * needs an e-mail or a phone. A saved one also says where it came from and
- * when, and can be deleted. A refusal of the API is said beside its field.
+ * when, its deals in every origin (a tab of their own), and can be deleted.
+ * A refusal of the API is said beside its field.
  */
 export function ContactModal({
   isOpen,
@@ -37,11 +51,15 @@ export function ContactModal({
   contact,
   tags,
   areTagsLoaded,
+  title,
+  extraTabs = [],
 }: ContactModalProps) {
   const { t } = useTranslation("contacts");
   const { showSuccess } = useNotify();
   const form = useContactForm({ contact, tags, areTagsLoaded });
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
+  const [tab, setTab] = useState("contact");
+  const [now] = useState(() => Date.now());
   const deleteContact = useDeleteContact();
 
   const handleSubmit = async (event: FormEvent) => {
@@ -64,15 +82,33 @@ export function ContactModal({
     });
   };
 
+  const fields = (
+    <chakra.form
+      id={FORM_ID}
+      onSubmit={(event) => void handleSubmit(event)}
+      noValidate
+      data-cy="contact-form"
+    >
+      <ContactFormFields
+        form={form}
+        contact={contact}
+        tags={tags}
+        autoFocus={!contact}
+      />
+    </chakra.form>
+  );
+
   return (
     <>
       <AppModal
         isOpen={isOpen}
         onClose={onClose}
-        title={contact ? t("form.editTitle") : t("form.newTitle")}
+        title={title ?? (contact ? t("form.editTitle") : t("form.newTitle"))}
         description={t("form.description")}
         size="lg"
         allowOverflow
+        isBodyFlush={contact !== null}
+        isTabbed={contact !== null}
         primaryActionLabel={contact ? t("form.save") : t("form.create")}
         primaryActionIcon={contact ? undefined : <FiPlus aria-hidden />}
         primaryActionFormId={FORM_ID}
@@ -94,19 +130,34 @@ export function ContactModal({
           ) : undefined
         }
       >
-        <chakra.form
-          id={FORM_ID}
-          onSubmit={(event) => void handleSubmit(event)}
-          noValidate
-          data-cy="contact-form"
-        >
-          <ContactFormFields
-            form={form}
-            contact={contact}
-            tags={tags}
-            autoFocus={!contact}
-          />
-        </chakra.form>
+        {contact ? (
+          <PageTabs
+            items={[
+              { value: "contact", label: t("form.tabs.contact") },
+              { value: "deals", label: t("form.tabs.deals") },
+              ...extraTabs.map(({ value, label }) => ({ value, label })),
+            ]}
+            value={tab}
+            onChange={setTab}
+            ariaLabel={t("form.tabs.label")}
+          >
+            <Box p="6">
+              {/* The form stays mounted under the deals: the footer's save
+                  submits it from either tab. */}
+              <Box hidden={tab !== "contact"}>{fields}</Box>
+              {tab === "deals" ? (
+                <ContactDealsTab contactId={contact.id} now={now} />
+              ) : null}
+              {extraTabs.map((extra) =>
+                tab === extra.value ? (
+                  <Box key={extra.value}>{extra.content}</Box>
+                ) : null,
+              )}
+            </Box>
+          </PageTabs>
+        ) : (
+          fields
+        )}
       </AppModal>
       <ConfirmDialog
         isOpen={isConfirmingDelete}

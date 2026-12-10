@@ -1,5 +1,7 @@
 import type {
   Chat,
+  ChatAssignee,
+  ChatAssigneeTarget,
   ChatMessage,
   ChatMessagesPage,
   ChatRef,
@@ -32,6 +34,11 @@ export interface ConversationRepository {
   /** "Apagar conversa", in Pingo only: the chat leaves the inbox until a new
    *  message brings it back. */
   deleteChat(chatId: string): Promise<void>;
+  /** Hands the chat over; answers who it is with now (`null`: nobody). */
+  setAssignee(
+    chatId: string,
+    assignee: ChatAssigneeTarget,
+  ): Promise<ChatAssignee | null>;
   /** The unread chats of every device of the account. */
   getSummary(signal?: AbortSignal): Promise<InboxSummary>;
   /** 20 messages, newest first. `before` is the previous page's

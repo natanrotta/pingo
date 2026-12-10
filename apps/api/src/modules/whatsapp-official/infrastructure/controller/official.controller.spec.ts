@@ -22,10 +22,11 @@ import { BadRequestError } from "@shared/error";
 import { OfficialController } from "./official.controller";
 
 const execute = vi.fn();
+const byUser = vi.fn(async () => undefined);
 
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
-  container: { resolve: vi.fn(() => ({ execute })) },
+  container: { resolve: vi.fn(() => ({ execute, byUser })) },
 }));
 
 interface RequestParts {
@@ -154,6 +155,17 @@ describe("OfficialController", () => {
       });
       expect(res.status).toHaveBeenCalledWith(202);
       expect(res.json).toHaveBeenCalledWith({ ok: true, data });
+    });
+
+    it("who sends takes the chat the message went to", async () => {
+      execute.mockResolvedValue({ messageId: "m-1", chatId: "chat-1" });
+      const { req, response } = setup({
+        body: { message },
+        headers: { "idempotency-key": "key-1" },
+      });
+      await controller.send(req, response);
+
+      expect(byUser).toHaveBeenCalledWith("account-1", "user-1", "chat-1");
     });
 
     it.each<Record<string, string>>([{}, { "idempotency-key": "  " }])(

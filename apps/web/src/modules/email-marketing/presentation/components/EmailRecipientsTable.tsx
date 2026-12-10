@@ -6,7 +6,13 @@ import {
   EMAIL_RECIPIENT_ENGAGEMENTS,
   EMAIL_RECIPIENT_STATUSES,
 } from "@pingo/shared-types";
-import { FiChevronLeft, FiChevronRight } from "@/shared/components/icons";
+import {
+  FiChevronLeft,
+  FiChevronRight,
+  FiCircleDot,
+  FiSearch,
+} from "@/shared/components/icons";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import {
   DataTable,
@@ -200,6 +206,7 @@ export function EmailRecipientsTable({
         <Box ml="auto">
           <FilterMenu<EmailRecipientFilter | typeof ALL>
             label={t("recipients.statusFilter")}
+            icon={FiCircleDot}
             value={filter}
             allValue={ALL}
             onChange={setFilter}
@@ -228,9 +235,14 @@ export function EmailRecipientsTable({
           rowHeight="60px"
           minWidth="720px"
           empty={
-            <Text px="6" py="6" fontSize="sm" color="text.muted">
-              {query.isPending ? "" : t("recipients.none")}
-            </Text>
+            query.isPending ? null : (
+              <EmptyState
+                icon={FiSearch}
+                title={t("recipients.none")}
+                description={t("recipients.noneDescription")}
+                size="sm"
+              />
+            )
           }
         />
       </Box>

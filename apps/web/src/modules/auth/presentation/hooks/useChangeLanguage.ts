@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import { useNotify } from "@/shared/hooks/useNotify";
+import { playScreenTransition } from "@/shared/lib/motion";
 import { useAuth } from "@/modules/auth/presentation/context/useAuth";
 
 const LANGUAGES = [
@@ -40,7 +41,10 @@ export function useChangeLanguage() {
     async (language: string) => {
       if (language === current) return;
       const selected = languages.find(({ value }) => value === language);
-      await i18n.changeLanguage(language);
+      // The new language is uncovered left to right over the old one.
+      await playScreenTransition("sweep", async () => {
+        await i18n.changeLanguage(language);
+      });
       showInfo(
         `${selected?.flag ?? ""} ${t("language.changed", {
           language: selected?.label ?? language,

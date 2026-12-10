@@ -61,6 +61,9 @@ interface AppModalProps extends PropsWithChildren {
   maxW?: string;
   /** A fixed height: the body fills it and lays out its own scrolling. */
   height?: string;
+  /** It has tabs: it takes its most height in every one of them, so going
+   *  from tab to tab never resizes it (the body scrolls past it). */
+  isTabbed?: boolean;
   borderRadius?: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
@@ -114,6 +117,7 @@ export function AppModal({
   size,
   maxW,
   height,
+  isTabbed = false,
   borderRadius,
   primaryActionLabel,
   onPrimaryAction,
@@ -143,7 +147,7 @@ export function AppModal({
     <DialogTitle>{title}</DialogTitle>
   );
   const heading = description ? (
-    <Stack gap="0.5" minW={0} pe="8">
+    <Stack gap="1" minW={0} pe="8">
       {titleLine}
       <DialogDescription>{description}</DialogDescription>
     </Stack>
@@ -151,7 +155,7 @@ export function AppModal({
     titleLine
   );
   const withIcon = titleIcon ? (
-    <Flex align="center" gap="2.5" minW={0}>
+    <Flex align="center" gap="3" minW={0}>
       <Flex flexShrink={0} aria-hidden>
         {titleIcon}
       </Flex>
@@ -181,13 +185,19 @@ export function AppModal({
         maxW={maxW}
         h={height}
         minH={
-          height ? undefined : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
+          height
+            ? undefined
+            : isTabbed
+              ? MAX_HEIGHT
+              : `min(${MIN_HEIGHT[size ?? "md"]}, ${MAX_HEIGHT})`
         }
         maxH={height ? undefined : size === "full" ? undefined : MAX_HEIGHT}
         mx={{ base: 3, md: 0 }}
         overflow={allowOverflow ? "visible" : undefined}
       >
-        <DialogHeader py={description ? "3" : undefined}>
+        {/* Two lines (title and description) get the band's own air above and
+            below; a title alone sits in the band's minimum height. */}
+        <DialogHeader py={description ? "4" : undefined}>
           {headerActions ? (
             <Flex
               align="center"
@@ -207,6 +217,8 @@ export function AppModal({
           )}
         </DialogHeader>
         <DialogCloseTrigger
+          // Centred on the taller two-line header.
+          top={description ? "6" : undefined}
           aria-label={t("actions.close")}
           disabled={isLocked}
         />
@@ -239,6 +251,15 @@ export function AppModal({
             </Button>
             {primaryActionLabel && (onPrimaryAction || primaryActionFormId) ? (
               <Button
+                // A plain button that becomes a form's submit (a modal whose
+                // view changes on this click) is a new element: the same one
+                // would turn into a submit while the click is still on it,
+                // and the browser would submit the form it just opened.
+                key={
+                  primaryActionFormId
+                    ? `submit:${primaryActionFormId}`
+                    : "action"
+                }
                 data-cy="app-modal-primary"
                 colorPalette={primaryColorScheme}
                 type={primaryActionFormId ? "submit" : "button"}

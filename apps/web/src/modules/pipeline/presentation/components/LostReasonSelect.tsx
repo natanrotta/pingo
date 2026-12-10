@@ -36,7 +36,7 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
       searchPlaceholder={t("deals.close.reasonSearch")}
       value={
         value ? (
-          <Text fontSize="sm" fontWeight="medium" color="text.primary" truncate>
+          <Text fontSize="sm" color="text.primary" truncate>
             {value.label}
           </Text>
         ) : null
@@ -50,7 +50,9 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
           {reason.label}
         </Text>
       )}
-      isSelected={(reason) => reason.id === value?.id}
+      isSelected={(reason) =>
+        reason.id === value?.id || reason.label === value?.label
+      }
       onSelect={onChange}
       isLoading={page.isPending}
       hasMore={page.hasNextPage}

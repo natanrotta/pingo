@@ -8,7 +8,7 @@ import type {
   CreateApiTokenResponseDTO,
 } from "@pingo/shared-types";
 
-export type { ApiTokenRecipientRule, ApiTokenScope } from "@pingo/shared-types";
+export type { ApiTokenAgentAccess } from "@pingo/shared-types";
 
 export type ApiToken = ApiTokenDTO;
 export type CreateApiTokenInput = CreateApiTokenRequestDTO;

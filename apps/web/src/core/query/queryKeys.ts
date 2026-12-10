@@ -75,7 +75,8 @@ export const queryKeys = {
       ] as const,
     /** The e-mail campaigns a contact can be filtered by (`contacts` owns
      *  this read of the campaigns: their id, name and status only). */
-    campaignOptions: () => [...queryKeys.contacts.all, "campaign-options"] as const,
+    campaignOptions: () =>
+      [...queryKeys.contacts.all, "campaign-options"] as const,
   },
   contactImports: {
     all: ["contact-imports"] as const,
@@ -104,13 +105,34 @@ export const queryKeys = {
       [...queryKeys.pipeline.all, "deals", pipelineId] as const,
     board: (pipelineId: string, filter: object) =>
       [...queryKeys.pipeline.deals(pipelineId), "board", filter] as const,
-    column: (pipelineId: string, stageId: string, filter: object, sort: string) =>
-      [...queryKeys.pipeline.deals(pipelineId), "column", stageId, filter, sort] as const,
+    column: (
+      pipelineId: string,
+      stageId: string,
+      filter: object,
+      sort: string,
+    ) =>
+      [
+        ...queryKeys.pipeline.deals(pipelineId),
+        "column",
+        stageId,
+        filter,
+        sort,
+      ] as const,
     /** One deal, for the drawer: under its origin, so whatever refreshes the
      *  board refreshes it too. */
     deal: (pipelineId: string, id: string) =>
       [...queryKeys.pipeline.deals(pipelineId), "deal", id] as const,
+    /** A deal's history: under its origin too, so a move, a status or a
+     *  hand-over reads it again with the board. */
+    dealHistory: (pipelineId: string, id: string) =>
+      [...queryKeys.pipeline.deals(pipelineId), "history", id] as const,
+    /** A contact's deals in every origin (the contact modal's tab). */
+    contactDeals: (contactId: string) =>
+      [...queryKeys.pipeline.all, "contact-deals", contactId] as const,
     lostReasons: () => [...queryKeys.pipeline.all, "lost-reasons"] as const,
+    /** An origin's inbound webhooks. */
+    webhooks: (pipelineId: string) =>
+      [...queryKeys.pipeline.all, "webhooks", pipelineId] as const,
     /** The lost reasons a picker shows, by its search. */
     lostReasonPage: (search: string) =>
       [...queryKeys.pipeline.lostReasons(), "page", search] as const,
@@ -120,7 +142,8 @@ export const queryKeys = {
     /** The account's MillionSend connection (`null` when none). */
     connection: () => [...queryKeys.emailMarketing.all, "connection"] as const,
     /** The sending domain's tracking, read from MillionSend. */
-    tracking: () => [...queryKeys.emailMarketing.connection(), "tracking"] as const,
+    tracking: () =>
+      [...queryKeys.emailMarketing.connection(), "tracking"] as const,
     templates: () => [...queryKeys.emailMarketing.all, "templates"] as const,
     template: (id: string) =>
       [...queryKeys.emailMarketing.templates(), id] as const,
@@ -135,7 +158,11 @@ export const queryKeys = {
     campaignRecipients: (id: string) =>
       [...queryKeys.emailMarketing.campaigns(), "recipients", id] as const,
     recipients: (id: string, filter: string | null, search = "") =>
-      [...queryKeys.emailMarketing.campaignRecipients(id), filter, search] as const,
+      [
+        ...queryKeys.emailMarketing.campaignRecipients(id),
+        filter,
+        search,
+      ] as const,
     audience: (input: unknown) =>
       [...queryKeys.emailMarketing.campaigns(), "audience", input] as const,
   },
@@ -143,6 +170,46 @@ export const queryKeys = {
     all: ["account"] as const,
     apiTokens: () => [...queryKeys.account.all, "api-tokens"] as const,
     apiHealth: () => [...queryKeys.account.all, "api-health"] as const,
+    /** The MCP server's tools and prompts: they change only with a deploy. */
+    mcpReference: () => [...queryKeys.account.all, "mcp-reference"] as const,
+    /** The applications connected by OAuth. */
+    oauthGrants: () => [...queryKeys.account.all, "oauth-grants"] as const,
+    /** The consent screen of one authorization request. */
+    oauthConsent: (request: string) =>
+      [...queryKeys.account.all, "oauth-consent", request] as const,
+  },
+  aiActions: {
+    all: ["ai-actions"] as const,
+    /** The account's agents, with their policies. */
+    agents: () => [...queryKeys.aiActions.all, "agents"] as const,
+    /** Every list of actions, whatever its tab and its filter. */
+    actionLists: () => [...queryKeys.aiActions.all, "actions"] as const,
+    /** One list (Pendentes or Histórico), a page at a time. */
+    actions: (tab: string, filters: unknown) =>
+      [...queryKeys.aiActions.actionLists(), tab, filters] as const,
+    action: (id: string) => [...queryKeys.aiActions.all, "action", id] as const,
+    /** How many requests wait: the badge of the menu and of Pendentes. */
+    summary: () => [...queryKeys.aiActions.all, "summary"] as const,
+    /** The WhatsApp notices: the notifier, the user's number, the message. */
+    notices: () => [...queryKeys.aiActions.all, "notices"] as const,
+    /** The notifier's pairing. Each try to connect has its own. */
+    notifierQr: (attempt: number) =>
+      [...queryKeys.aiActions.all, "notifier-qr", attempt] as const,
+    /** A notice as it would arrive, for what is on the form. */
+    noticePreview: (input: {
+      type: string;
+      body?: string;
+      yesWord?: string;
+      noWord?: string;
+    }) =>
+      [
+        ...queryKeys.aiActions.all,
+        "notice-preview",
+        input.type,
+        input.body ?? null,
+        input.yesWord ?? null,
+        input.noWord ?? null,
+      ] as const,
   },
   messaging: {
     all: ["messaging"] as const,
@@ -189,5 +256,8 @@ export const queryKeys = {
      *  Never polled: the live stream patches it. */
     messages: (chatId: string) =>
       [...queryKeys.conversations.all, "messages", chatId] as const,
+    /** The messages of a chat that wait for their time, or that failed. */
+    scheduled: (chatId: string) =>
+      [...queryKeys.conversations.all, "scheduled", chatId] as const,
   },
 } as const;

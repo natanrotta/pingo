@@ -1,0 +1,353 @@
+{
+  "pending": {
+    "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. No repitas la llamada: consulta actions_get con este id o espera el webhook action.decided."
+  },
+  "conversations": {
+    "titles": {
+      "send_message": "Responder en el chat",
+      "send_group_message": "Enviar mensaje al grupo",
+      "start_chat": "Iniciar conversación",
+      "react": "Reaccionar a un mensaje",
+      "mark_read": "Marcar como leída",
+      "dismiss_waiting": "Quitar de la cola de espera",
+      "instagram_reply": "Responder comentario de Instagram",
+      "chat_owner": "Pasar el chat a {{agent}}",
+      "handoff": "Traspaso del chat",
+      "send_wa_template": "Enviar plantilla de WhatsApp",
+      "delete_message": "Eliminar mensaje enviado"
+    },
+    "types": {
+      "text": "Texto",
+      "image": "Imagen",
+      "audio": "Audio",
+      "video": "Video",
+      "document": "Documento",
+      "sticker": "Sticker",
+      "gif": "GIF",
+      "location": "Ubicación",
+      "contacts": "Contactos",
+      "buttons": "Botones",
+      "list": "Lista de opciones",
+      "cta_url": "Botón con enlace",
+      "reaction": "Reacción",
+      "heart": "Corazón",
+      "template": "Plantilla de WhatsApp"
+    },
+    "fields": {
+      "type": "Tipo",
+      "file": "Archivo",
+      "reaction": "Reacción",
+      "template": "Plantilla"
+    },
+    "reactionRemoved": "Reacción eliminada",
+    "instagram": {
+      "PUBLIC": "Respuesta pública en el comentario",
+      "PRIVATE": "Mensaje privado a quien comentó",
+      "someone": "Comentario de Instagram"
+    },
+    "handoffAnswer": "Traspaso abierto: se avisó al usuario. El chat sigue contigo hasta que lo asuma; consulta actions_get con este id."
+  },
+  "contacts": {
+    "count_one": "{{count}} contacto",
+    "count_other": "{{count}} contactos",
+    "more": "y {{count}} más",
+    "create": {
+      "title": "Crear contacto"
+    },
+    "update": {
+      "title": "Editar contacto"
+    },
+    "import": {
+      "title": "Importar contactos"
+    },
+    "tag": {
+      "title": "Aplicar etiqueta",
+      "summary": "Etiqueta {{tag}} en {{contacts}}"
+    },
+    "untag": {
+      "title": "Quitar etiqueta",
+      "summary": "Etiqueta {{tag}} de {{contacts}}"
+    },
+    "tagCreate": {
+      "title": "Crear etiqueta"
+    },
+    "tagUpdate": {
+      "title": "Editar etiqueta"
+    },
+    "tagDelete": {
+      "title": "Eliminar etiqueta",
+      "summary": "{{tag}}, usada en {{contacts}}",
+      "warning": "La eliminación es definitiva: la etiqueta sale de todos los contactos y negocios."
+    },
+    "delete": {
+      "title": "Eliminar contactos",
+      "warning": "La eliminación es definitiva: las conversaciones y los negocios de estos contactos se eliminan con ellos."
+    },
+    "field": {
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "tags": "Etiquetas",
+      "tag": "Etiqueta",
+      "color": "Color",
+      "lines": "Líneas",
+      "contacts": "Contactos",
+      "empty": "(vacío)"
+    }
+  },
+  "deals": {
+    "count_one": "{{count}} negocio",
+    "count_other": "{{count}} negocios",
+    "create": {
+      "title": "Crear negocio"
+    },
+    "import": {
+      "title": "Traer contactos de la base",
+      "summary": "{{contacts}} a {{pipeline}} › {{stage}}"
+    },
+    "move": {
+      "title": "Mover de etapa"
+    },
+    "win": {
+      "title": "Marcar como ganado"
+    },
+    "lose": {
+      "title": "Marcar como perdido",
+      "summary": "Motivo: {{reason}}"
+    },
+    "reopen": {
+      "title": "Reabrir negocio"
+    },
+    "delete": {
+      "title": "Quitar del pipeline",
+      "warning": "El negocio sale del pipeline de forma definitiva. El contacto y sus conversaciones se mantienen."
+    },
+    "assign": {
+      "title": "Cambiar responsable",
+      "toAgent": "Al agente {{agent}}",
+      "toUser": "Al usuario",
+      "toNobody": "Sin responsable",
+      "nobody": "Nadie",
+      "handoffAnswer": "Traspaso abierto: se avisó al usuario. El negocio sigue siendo tuyo hasta que lo asuma; lee actions_get con este id."
+    },
+    "update": {
+      "title": "Editar negocio"
+    },
+    "stages": {
+      "title": "Editar etapas",
+      "after": "Etapas después del cambio:",
+      "removed": "Etapas eliminadas (sus negocios vuelven a la primera etapa):"
+    },
+    "pipelineCreate": {
+      "title": "Crear origen"
+    },
+    "groupCreate": {
+      "title": "Crear grupo"
+    },
+    "status": {
+      "OPEN": "Abierto",
+      "WON": "Ganado",
+      "LOST": "Perdido"
+    },
+    "field": {
+      "contact": "Contacto",
+      "contacts": "Contactos",
+      "pipeline": "Origen",
+      "stage": "Etapa",
+      "status": "Estado",
+      "value": "Valor",
+      "description": "Descripción",
+      "tags": "Etiquetas",
+      "lostReason": "Motivo de la pérdida",
+      "from": "De",
+      "to": "A",
+      "name": "Nombre",
+      "group": "Grupo",
+      "color": "Color",
+      "emoji": "Emoji",
+      "search": "Búsqueda"
+    }
+  },
+  "email": {
+    "title": {
+      "create": "Crear campaña de e-mail (borrador)",
+      "start": "Enviar campaña de e-mail",
+      "schedule": "Programar campaña de e-mail",
+      "pause": "Pausar campaña de e-mail",
+      "resume": "Reanudar campaña de e-mail",
+      "cancel": "Cancelar campaña de e-mail",
+      "sendTest": "Enviar e-mail de prueba",
+      "createTemplate": "Crear plantilla de e-mail",
+      "updateTemplate": "Editar plantilla de e-mail",
+      "deleteTemplate": "Eliminar plantilla de e-mail"
+    },
+    "summary": {
+      "create": "{{name}} · {{recipients}}",
+      "send": "{{name}} · {{recipients}} · {{when}}"
+    },
+    "field": {
+      "campaign": "Campaña",
+      "template": "Plantilla",
+      "subject": "Asunto",
+      "status": "Estado",
+      "recipients": "Destinatarios",
+      "audience": "Público",
+      "leftOut": "Quedan fuera",
+      "when": "Cuándo",
+      "estimate": "Tiempo de envío",
+      "sent": "Ya enviados",
+      "notSent": "Aún no enviados",
+      "content": "Contenido",
+      "usedBy": "Usada en"
+    },
+    "status": {
+      "DRAFT": "Borrador",
+      "SCHEDULED": "Programada",
+      "SENDING": "Enviando",
+      "PAUSED": "Pausada",
+      "COMPLETED": "Completada",
+      "CANCELED": "Cancelada"
+    },
+    "recipients_one": "{{count}} destinatario",
+    "recipients_other": "{{count}} destinatarios",
+    "days_one": "cerca de {{count}} día, dentro de la cuota diaria",
+    "days_other": "cerca de {{count}} días, dentro de la cuota diaria",
+    "campaigns_one": "{{count}} campaña",
+    "campaigns_other": "{{count}} campañas",
+    "now": "Ahora",
+    "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+    "audience": {
+      "picked_one": "{{count}} contacto elegido",
+      "picked_other": "{{count}} contactos elegidos",
+      "search": "búsqueda por \"{{search}}\"",
+      "tags": {
+        "any": "con una de las etiquetas: {{tags}}",
+        "all": "con todas las etiquetas: {{tags}}"
+      },
+      "campaigns": "filtro por campañas anteriores",
+      "everyone": "Todos los contactos"
+    },
+    "leftOut": "{{withoutEmail}} sin e-mail, {{unsubscribed}} dados de baja",
+    "testNote": "La prueba va solo al e-mail del usuario de la cuenta.",
+    "contentReplaced": "Se reemplaza el e-mail entero"
+  },
+  "channels": {
+    "title": {
+      "syncTemplates": "Sincronizar plantillas de WhatsApp",
+      "disconnect": "Desconectar dispositivo",
+      "webhooks": "Cambiar webhooks"
+    },
+    "everyOfficial": "Todos los dispositivos oficiales",
+    "field": {
+      "device": "Dispositivo",
+      "number": "Número",
+      "status": "Estado"
+    },
+    "noUrl": "(sin URL)",
+    "hook": {
+      "onConnect": "Al conectar",
+      "onDisconnect": "Al desconectar",
+      "onReceive": "Al recibir un mensaje",
+      "onMessageStatus": "Al cambiar el estado de un mensaje",
+      "onSend": "Al enviar un mensaje",
+      "onWaiting": "Chats esperando respuesta",
+      "onComment": "Al recibir un comentario",
+      "onMention": "Al recibir una mención"
+    },
+    "waiting": {
+      "maxChats": "Avisar a partir de (chats)",
+      "maxWaitMinutes": "Avisar después de (minutos)",
+      "messagesPerChat": "Mensajes por chat"
+    }
+  },
+  "notices": {
+    "defaults": {
+      "body": "*{agente}* necesita tu aprobación\n\n{contexto}\n\n*Por qué te necesita*\n{motivo}\n\n*Si apruebas*\n{resultado}\n\n*{sim}* para aprobar\n*{nao}* para rechazar",
+      "yes": "SI",
+      "no": "NO"
+    },
+    "handoff": {
+      "body": "*{agente}* te pasó una atención\n\n{contexto}\n\n*Por qué*\n{motivo}\n\nAsúmela en {link}"
+    },
+    "failure": {
+      "body": "Una acción de *{agente}* falló\n\n{contexto}\n\n*Qué salió mal*\n{resultado}\n\nMírala en {link}"
+    },
+    "noReason": "El agente no indicó el motivo.",
+    "unknownError": "Error no indicado.",
+    "reference": "Solicitud {{code}}",
+    "handoffResult": "Pasas a ser el responsable y el agente deja de actuar ahí.",
+    "code": "Tu código de Pingo es {{code}}. Vale por 10 minutos. No compartas este código con nadie.",
+    "reply": {
+      "approved": "Aprobado: {{title}}",
+      "approvedFailed": "Aprobado, pero la acción falló: {{title}}",
+      "refused": "Rechazado: {{title}}",
+      "alreadyDecided": "Esta solicitud ya se decidió en el panel: {{title}}",
+      "nonePending": "No hay ninguna solicitud esperando tu respuesta.",
+      "notFound": "No encontré una solicitud en espera con el código {{code}}.",
+      "which": "Hay {{count}} solicitudes en espera. Responde con el código de la solicitud:",
+      "whichLine": "{{yes}} {{code}} o {{no}} {{code}}: {{title}}",
+      "whichMore": "Y {{count}} más en el panel: {{link}}",
+      "failed": "No pude registrar tu respuesta. Decide en el panel: {{link}}"
+    },
+    "sample": {
+      "agent": "SDR Bot",
+      "approval": {
+        "title": "Marcar Odonto Prime como perdido",
+        "summary": "Motivo: Precio",
+        "target": "Odonto Prime · Inbound",
+        "reason": "El contacto respondió que cerró con otro proveedor por el precio."
+      },
+      "handoff": {
+        "title": "Traspaso del chat",
+        "summary": "Helena Costa pidió descuento en el plan anual",
+        "target": "Helena Costa · WhatsApp",
+        "reason": "Quiere cerrar hoy si el plan anual tiene mejor condición."
+      },
+      "failure": {
+        "title": "Enviar la campaña \"Reenganche · clínicas\"",
+        "summary": "240 contactos con la etiqueta Clínica",
+        "target": "Reenganche · clínicas",
+        "error": "La conexión de correo no es válida."
+      }
+    },
+    "results": {
+      "send_message": "El mensaje se envía en el chat.",
+      "react": "La reacción aparece en el mensaje del contacto.",
+      "send_wa_template": "La plantilla de WhatsApp se envía al contacto.",
+      "delete_message": "El mensaje se borra para ti y para el contacto.",
+      "chat_owner": "El chat pasa al nuevo responsable.",
+      "start_chat": "Se envía el primer mensaje y empieza la conversación.",
+      "send_group_message": "El mensaje se envía a todos los del grupo.",
+      "instagram_reply": "La respuesta se publica en Instagram.",
+      "mark_read": "El chat queda marcado como leído.",
+      "dismiss_waiting": "El chat sale de la cola de espera.",
+      "create_contact": "El contacto se crea en la base.",
+      "edit_contact": "Se cambian los datos del contacto.",
+      "import_contacts": "Los contactos del archivo entran en la base.",
+      "apply_tag": "La etiqueta se aplica o se quita de los contactos.",
+      "manage_tags": "La etiqueta cambia para toda la cuenta.",
+      "delete_contacts": "Los contactos se eliminan de la base, con su historial.",
+      "create_deal": "El negocio se crea en el origen.",
+      "import_deals": "Los contactos entran en la etapa como negocios.",
+      "move_deal": "El negocio cambia de etapa.",
+      "win_deal": "El negocio va a Concluido como ganado.",
+      "lose_deal": "El negocio va a Concluido como perdido, con el motivo indicado.",
+      "reopen_deal": "El negocio vuelve de Concluido a la Base.",
+      "remove_deal": "El negocio sale del pipeline; el contacto sigue en la base.",
+      "deal_owner": "El negocio pasa al nuevo responsable.",
+      "edit_deal": "Se cambian los datos del negocio.",
+      "edit_stages": "Se cambian las etapas del origen.",
+      "create_pipe": "El origen o el grupo se crea para toda la cuenta.",
+      "create_campaign": "La campaña se crea como borrador.",
+      "send_campaign": "La campaña se envía, o se programa, para todo el público.",
+      "pause_campaign": "La campaña se pausa o se reanuda.",
+      "cancel_campaign": "La campaña se cancela y no se puede reanudar.",
+      "send_test": "Se envía el correo de prueba.",
+      "create_template": "La plantilla se guarda y se puede usar en campañas.",
+      "delete_template": "La plantilla de correo se elimina.",
+      "sync_wa_templates": "Las plantillas de WhatsApp se sincronizan con Meta.",
+      "disconnect_device": "El dispositivo se desconecta y deja de enviar y recibir.",
+      "webhooks": "Se cambian los webhooks del dispositivo."
+    }
+  }
+}

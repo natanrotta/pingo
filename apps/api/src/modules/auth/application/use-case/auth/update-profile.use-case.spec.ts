@@ -43,6 +43,23 @@ describe("UpdateProfileUseCase", () => {
     expect(result.email).toBe("new@test.com");
   });
 
+  it("saves a new illustration alone and returns it in the profile", async () => {
+    userRepository.findById.mockResolvedValue(
+      makeUser({ id: "user-1", avatarRef: "user-03" }),
+    );
+    userRepository.update.mockResolvedValue(
+      makeUser({ id: "user-1", avatarRef: "user-21" }),
+    );
+
+    const result = await sut.execute("user-1", { avatarRef: "user-21" });
+
+    expect(userRepository.update).toHaveBeenCalledWith("user-1", {
+      avatarRef: "user-21",
+    });
+    expect(userRepository.findByEmail).not.toHaveBeenCalled();
+    expect(result.avatarRef).toBe("user-21");
+  });
+
   it("throws NotFoundError when the user does not exist", async () => {
     userRepository.findById.mockResolvedValue(null);
 

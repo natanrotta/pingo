@@ -120,7 +120,7 @@ devices with pending files.
 
 The daily tasks delete the device events and the webhook deliveries after 7 days, expired PINs and reset tokens after
 1, empty the `raw` of messages (and what a settled send sent) after 30, and mark disconnected the devices whose Meta
-token (official and Instagram) has ended: only a new login renews it. They also delete the files of deleted messages from S3. A task that fails is logged and runs again the next day; a replica down at 03:00
+token (official and Instagram) has ended: only a new login renews it. They also delete the files of deleted messages from S3. They drop the files of contacts uploaded for an import and never started (after 6 hours). A task that fails is logged and runs again the next day; a replica down at 03:00
 misses that day. Messages and chats are never deleted by a timer.
 
 Done in the request instead: the read receipts (sent after the read, never retried), the template import ("Sincronizar"
@@ -165,10 +165,10 @@ lifecycle rule below. The prefixes the API writes:
 | `uploads/<accountId>/<uploadId>` | a file of `POST /media` (dashboard, `/api/v1`, MCP), usable for 24 h. It has no row in the database: a message sent with it gets its own copy under `media/` | **only the lifecycle rule: delete `uploads/` after 7 days**. The API never deletes one, so without the rule they stay for good |
 | `media/<accountId>/<deviceId>/<id>` | the file of a message: copied from its channel, or from the upload it was sent with | the API: the daily task `deletedFiles` after its message is deleted, and the deletion of its device (the whole folder) |
 | `avatars/<accountId>/<deviceId>/…` | the photo of a chat (fetched again every 7 days) and of the device | the API: when a photo is replaced, and the deletion of the device (the whole folder) |
-| `avatars/<userId>.<random>.<ext>` | a user's photo: a **new key per upload**, so a cache never shows the old one | the API, on a change or a removal (only keys that start with `avatars/<userId>.`) |
 
 No rule on `media/` or `avatars/`: the database points at them. The API deletes those best-effort, with no list of what is left to delete: a file it could not delete (the storage was down) stays, unreachable, until somebody removes it by hand. The old `instagram/` prefix is gone; delete what is
-left of it, if any.
+left of it, if any. So are the users' uploaded photos (`avatars/<userId>.<random>.<ext>`, files right under `avatars/`): a user's
+picture is now a file of the web app, and nothing reads or deletes those.
 
 ## Operator decisions / secrets
 

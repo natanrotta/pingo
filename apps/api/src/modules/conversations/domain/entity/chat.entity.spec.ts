@@ -1,4 +1,5 @@
 import { makeChat } from "@modules/conversations/test/chat.factory";
+import { toAssigneeDTO } from "./chat.entity";
 
 describe("Chat", () => {
   it("knows whether the other side has written", () => {
@@ -50,5 +51,45 @@ describe("Chat", () => {
     );
     expect(makeChat({ contactId: "contact-1" }).contactId).toBe("contact-1");
     expect(makeChat({ jid: "1@g.us" }).contactId).toBeNull();
+  });
+
+  it("is with nobody unless it says who", () => {
+    expect(makeChat().assignee).toBeNull();
+    const assignee = {
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "user-09",
+    } as const;
+    expect(makeChat({ assignee }).assignee).toEqual(assignee);
+  });
+
+  it("shows a user assignee with its illustration", () => {
+    expect(
+      toAssigneeDTO({
+        type: "user",
+        id: "user-1",
+        name: "Ana",
+        avatarRef: "user-09",
+      }),
+    ).toEqual({
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "user-09",
+    });
+  });
+
+  it("shows an agent assignee without its key", () => {
+    expect(toAssigneeDTO(null)).toBeNull();
+    expect(
+      toAssigneeDTO({
+        type: "agent",
+        id: "agent-1",
+        key: "vendas",
+        name: "Vendas",
+        color: 3,
+      }),
+    ).toEqual({ type: "agent", id: "agent-1", name: "Vendas", color: 3 });
   });
 });

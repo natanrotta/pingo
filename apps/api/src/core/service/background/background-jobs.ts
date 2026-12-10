@@ -4,9 +4,14 @@ import { logger } from "@core/http/logger";
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
+import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
 import type { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
+import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
+import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
+import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
+import { startCrmEventJobs } from "@modules/pipeline/infrastructure/job/crm-event.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -30,9 +35,22 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startEmailSendJobs(queue, logger);
     stopListening.push(await startWebhookJobs(queue, logger));
     stopListening.push(await startMediaJobs(queue, logger));
+    await startScheduledMessageJobs(queue, logger);
     await startDeviceProfileJobs(queue, logger);
     await startReplyJobs(queue);
     await startContactImportJobs(queue, logger);
+    await startCrmEventJobs(queue, logger);
+    await startActionWebhookJobs(queue, logger);
+    // Ações da IA cannot know the events' listener (it would close a cycle):
+    // it is handed how to subscribe.
+    const events = container.resolve<IDeviceEventsListener>(
+      DI_TOKENS.DeviceEventsListener,
+    );
+    stopListening.push(
+      await startActionNoticeJobs(queue, logger, (listener, onListening) =>
+        events.subscribe(listener, onListening),
+      ),
+    );
   })();
   // Unhandled on purpose: the graceful shutdown takes it as fatal.
   void started.then(() => undefined);

@@ -1,6 +1,8 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 import {
   cardAnatomy,
+  checkboxAnatomy,
+  switchAnatomy,
   comboboxAnatomy,
   dialogAnatomy,
   drawerAnatomy,
@@ -28,8 +30,9 @@ import { dialogMotion, popMotion, scrimMotion } from "./animations";
  * - **Drawers** (`.rdrawer`): the panel color, a hairline on the open edge and
  *   a soft shadow, over a light scrim.
  * - **Tooltips** are ink chips in both modes.
- * - **Tabs** (`.tab`): gray labels, the active one in ink at 600 over a 2px
- *   underline that grows in.
+ * - **Tabs** (`.tab`): gray labels, the active one in ink at 600; a soft pill
+ *   behind a tab under the pointer. The 2px underline is drawn by `PageTabs`,
+ *   one bar that slides between the tabs.
  *
  * Open/close motion comes from `animations.ts`.
  */
@@ -66,9 +69,12 @@ const backdrop = {
   ...scrimMotion,
 } as const;
 
-/** The hairline band of a dialog's or a drawer's header and footer. */
+/** The hairline band of a dialog's or a drawer's header and footer. Both
+ *  keep their size (`flex: none`, where Chakra's `flex: 0` let a fixed-height
+ *  dialog squeeze the header to its minimum); only the body gives way. */
 const headerBand = {
   minH: "52px",
+  flex: "none",
   display: "flex",
   alignItems: "center",
   gap: "2",
@@ -79,6 +85,7 @@ const headerBand = {
 } as const;
 
 const footerBand = {
+  flex: "none",
   display: "flex",
   justifyContent: "flex-end",
   gap: "2",
@@ -207,7 +214,16 @@ export const menuSlotRecipe = defineSlotRecipe({
       subtle: { item: { _highlighted: { bg: "bg.hover" } } },
     },
     size: {
-      md: { content: { padding: "1" }, item: { px: "2.5", py: "0" } },
+      md: {
+        content: { padding: "1" },
+        item: {
+          px: "2.5",
+          py: "0",
+          // Chakra leaves room on the left of a radio or checkbox item for its
+          // check; ours sits on the right, so the item starts like any other.
+          "&[data-type]": { ps: "2.5" },
+        },
+      },
     },
   },
 });
@@ -225,6 +241,42 @@ export const comboboxSlotRecipe = defineSlotRecipe({
   base: {
     content: { ...floatingContent, padding: "1" },
     item: floatingItem,
+  },
+});
+
+// A checkbox that gets checked swells a little with a bounce while its tick
+// draws itself (`.chk.on`); reduced motion collapses both.
+export const checkboxSlotRecipe = defineSlotRecipe({
+  slots: checkboxAnatomy.keys(),
+  base: {
+    control: {
+      transitionProperty: "background-color, border-color, box-shadow",
+      transitionDuration: "150ms",
+      _checked: {
+        animation: "pingo-check-pop 320ms var(--chakra-easings-bounce)",
+        // Whatever draws the tick (Chakra's indicator or a custom glyph).
+        "& svg :is(path, polyline)": {
+          strokeDasharray: "26",
+          animation:
+            "pingo-check-draw 320ms var(--chakra-easings-out) 40ms backwards",
+        },
+      },
+    },
+  },
+});
+
+// The switch's knob travels with a spring (`.sw::after`). On, it is blue
+// (the brand palette) everywhere; a call site may still pass its own.
+export const switchSlotRecipe = defineSlotRecipe({
+  slots: switchAnatomy.keys(),
+  base: {
+    root: { colorPalette: "brand" },
+    control: { transitionDuration: "250ms" },
+    thumb: {
+      transitionProperty: "translate, background-color",
+      transitionDuration: "350ms, 200ms",
+      transitionTimingFunction: "var(--chakra-easings-bounce), ease",
+    },
   },
 });
 
@@ -265,20 +317,36 @@ export const tabsSlotRecipe = defineSlotRecipe({
           gap: "7px",
           color: "text.muted",
           textStyle: "tab",
-          _hover: { color: "text.primary" },
+          isolation: "isolate",
+          transitionDuration: "200ms",
+          // The soft pill behind a tab under the pointer (`.tab::before`).
+          _after: {
+            content: '""',
+            position: "absolute",
+            insetX: "-9px",
+            top: "50%",
+            h: "28px",
+            mt: "-14px",
+            borderRadius: "8px",
+            bg: "bg.hover",
+            opacity: 0,
+            transform: "scale(0.9)",
+            transition:
+              "opacity 180ms ease, transform 300ms var(--chakra-easings-out)",
+            zIndex: -1,
+            pointerEvents: "none",
+          },
+          _hover: {
+            color: "text.primary",
+            _after: { opacity: 1, transform: "scale(1)" },
+          },
           _selected: {
             color: "text.primary",
             fontWeight: "600",
-            _horizontal: {
-              "--indicator-color": "colors.text.primary",
-              // Over the strip's hairline, inside the trigger: the strip
-              // scrolls sideways, and a line hanging below it was clipped.
-              "--indicator-offset-y": "0px",
-              _before: {
-                borderTopRadius: "2px",
-                animationStyle: "pingo-tab-in",
-              },
-            },
+            _after: { opacity: 0 },
+            // The underline is one bar that slides between the tabs
+            // (`PageTabs`), not one per tab.
+            _horizontal: { "--indicator-color": "transparent" },
           },
         },
       },

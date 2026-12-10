@@ -13,7 +13,7 @@ import {
   toScheduledAt,
   type ScheduleInput,
   type ScheduleProblem,
-} from "./scheduleInput";
+} from "@/shared/utils/scheduleInput";
 
 export const NEW_CAMPAIGN_STEPS = ["config", "contacts", "review"] as const;
 export type NewCampaignStep = (typeof NEW_CAMPAIGN_STEPS)[number];

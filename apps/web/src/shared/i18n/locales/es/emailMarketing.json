@@ -246,11 +246,6 @@
     "noResults": "Ninguna campaña encontrada",
     "noResultsDescription": "Cambia la búsqueda o los filtros."
   },
-  "schedule": {
-    "date": "Fecha",
-    "time": "Hora",
-    "helper": "Hora de Brasilia. De 5 minutos a 90 días desde ahora."
-  },
   "detail": {
     "title": "Campaña",
     "progress": "Progreso",
@@ -326,7 +321,7 @@
     "sentAt": "Enviado el",
     "statusFilter": "Filtrar destinatarios por estado",
     "all": "Todos",
-    "none": "Ningún destinatario con este estado.",
+    "none": "Ningún destinatario",
     "deleted": "Contacto eliminado",
     "statuses": {
       "QUEUED": "En cola",
@@ -366,7 +361,8 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "opened": "Abrió",
-    "clicked": "Hizo clic"
+    "clicked": "Hizo clic",
+    "noneDescription": "Ningún destinatario con este estado."
   },
   "newCampaign": {
     "title": "Nueva campaña",

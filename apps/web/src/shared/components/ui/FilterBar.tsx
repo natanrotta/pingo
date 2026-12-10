@@ -43,8 +43,8 @@ function FilterBarComponent({
       borderColor="border.default"
       borderRadius="md"
       boxShadow="shadow.control"
-      transition="border-color 150ms ease"
-      _focusWithin={{ borderColor: "border.focus" }}
+      transition="border-color 150ms ease, box-shadow 200ms ease"
+      _focusWithin={{ borderColor: "border.focus", boxShadow: "input-focus" }}
     >
       <chakra.label
         flex={1}

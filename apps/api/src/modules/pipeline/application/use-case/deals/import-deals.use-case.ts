@@ -4,19 +4,30 @@ import {
   type ImportDealsResultDTO,
   MAX_CONTACTS_PER_BATCH,
 } from "@pingo/shared-types";
+import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { ImportDealsDTO } from "@modules/pipeline/application/dto/deal.dto";
+import type { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
+import {
+  dealCreatedEvent,
+  stageNameOf,
+} from "@modules/pipeline/application/service/deal-events";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
+import type { IPipelineStagesRepository } from "@modules/pipeline/domain/repository/pipeline-stages-repository.interface";
+import type { IPipelinesRepository } from "@modules/pipeline/domain/repository/pipelines-repository.interface";
 import { pipelineNotFound } from "@modules/pipeline/domain/value-object/pipeline-errors";
 
 export type ImportDealsInput = ImportDealsDTO & {
   accountId: string;
   pipelineId: string;
+  /** The author, and the surface: the dashboard's import says `import`. */
+  origin: ChangeOrigin;
 };
 
 /** Contacts of the base into an origin, a new open deal each at the top of
  *  the stage: the ones picked, or the oldest `MAX_CONTACTS_PER_BATCH` a
- *  filter matches. One call, one transaction. */
+ *  filter matches. One call, one transaction. The history gets one
+ *  `deal_created` per deal. */
 @injectable()
 export class ImportDealsUseCase {
   constructor(
@@ -24,10 +35,16 @@ export class ImportDealsUseCase {
     private readonly deals: IDealsRepository,
     @inject(DI_TOKENS.ContactsRepository)
     private readonly contacts: IContactsRepository,
+    @inject(DI_TOKENS.PipelinesRepository)
+    private readonly pipelines: IPipelinesRepository,
+    @inject(DI_TOKENS.PipelineStagesRepository)
+    private readonly stages: IPipelineStagesRepository,
+    @inject(DI_TOKENS.CrmEventRecorder)
+    private readonly history: CrmEventRecorder,
   ) {}
 
   async execute(input: ImportDealsInput): Promise<ImportDealsResultDTO> {
-    const { accountId, pipelineId, stageId } = input;
+    const { accountId, pipelineId, stageId, origin } = input;
     const contactIds =
       "contactIds" in input
         ? input.contactIds
@@ -44,13 +61,30 @@ export class ImportDealsUseCase {
               MAX_CONTACTS_PER_BATCH,
             )
           ).map(({ id }) => id);
+    // The names of the moment, read before the write.
+    const [pipeline, stages] = await Promise.all([
+      this.pipelines.findById(accountId, pipelineId),
+      this.stages.listByPipeline(accountId, pipelineId),
+    ]);
     const created = await this.deals.importMany(
       accountId,
       pipelineId,
       stageId,
       contactIds,
     );
-    if (created === null) throw pipelineNotFound();
-    return { created };
+    if (created === null || !pipeline) throw pipelineNotFound();
+    const place = {
+      pipelineId,
+      pipelineName: pipeline.name,
+      stageId,
+      stageName: stageNameOf(stages, stageId),
+    };
+    const now = new Date();
+    await this.history.record(
+      created.map((deal) =>
+        dealCreatedEvent(accountId, deal, place, origin, now),
+      ),
+    );
+    return { created: created.length };
   }
 }

@@ -19,10 +19,10 @@ function mockReqRes(
     params: { deviceId: "ig-1", interactionId: INTERACTION },
     header: (name: string) => headers[name.toLowerCase()],
     apiAuth: {
+      tokenId: "t",
       accountId: "acc-1",
-      scopes: ["read", "send"],
-      deviceIds: ["ig-1"],
-      allowedRecipients: ["chat-1"],
+      agentAccess: "all",
+      agentIds: [],
     },
     ...overrides,
   } as unknown as Request;
@@ -78,7 +78,7 @@ describe("PublicInteractionController", () => {
       reply: body,
       idempotencyKey: "k-1",
       source: "api",
-      allowedRecipients: ["chat-1"],
+      allowedRecipients: [],
     });
   });
 });

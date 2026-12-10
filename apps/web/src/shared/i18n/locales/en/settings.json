@@ -1,35 +1,40 @@
 {
   "page": {
     "title": "Settings",
-    "description": "{{name}} · Your profile, how Pingo looks and your account security.",
-    "tabs": {
+    "description": "{{name}} · Your profile, the appearance and approvals on WhatsApp.",
+    "nav": {
       "label": "Settings sections",
-      "profile": "Profile",
-      "preferences": "Preferences",
-      "security": "Security"
+      "group": "Your account",
+      "profile": {
+        "label": "Profile",
+        "hint": "Name, avatar and password",
+        "description": "How you appear on the dashboard, in chats and in Pingo's notices."
+      },
+      "preferences": {
+        "label": "Preferences",
+        "hint": "Theme, text and language",
+        "description": "Pingo's appearance and language in this browser."
+      },
+      "approvals": {
+        "label": "Approvals",
+        "hint": "WhatsApp and message",
+        "description": "Where agents ask for your approval on WhatsApp and how the message arrives."
+      }
     }
   },
   "profile": {
-    "photo": {
-      "change": "Change photo",
-      "remove": "Remove photo",
-      "menu": "Profile photo",
-      "updated": "Photo updated",
-      "removed": "Photo removed",
-      "updateError": "Could not change the photo.",
-      "removeError": "Could not remove the photo.",
-      "tooLarge": "The photo is over the 5 MB limit.",
-      "invalidType": "Unsupported format. Use JPG, PNG, WebP or GIF."
+    "avatar": {
+      "change": "Change avatar",
+      "error": "Could not change the avatar."
     },
-    "personalData": "Personal details",
-    "personalDataDescription": "How you appear in the dashboard and in Pingo's notices.",
-    "name": "Full name",
+    "name": "Name",
     "nameRequired": "Enter your name.",
     "nameSaved": "Name saved",
     "nameError": "Could not save the name.",
     "email": "Email",
-    "emailHelper": "Used to sign in and to receive notices.",
-    "copyEmail": "Copy email"
+    "emailHelper": "Used to sign in and get notices. It can't be changed here.",
+    "copyEmail": "Copy email",
+    "nameDescription": "Shown on the dashboard, in the action history and in notices."
   },
   "preferences": {
     "title": "Preferences",
@@ -59,11 +64,108 @@
   },
   "security": {
     "password": "Password",
-    "passwordDescription": "We email you a link to create a new one.",
+    "passwordDescription": "We e-mail you a link to create a new password.",
     "changePassword": "Change password",
     "linkSent": "Link sent to {{email}}",
     "linkError": "Could not send the link. Try again in a moment.",
     "googleOnly": "You sign in with Google, so your account has no Pingo password. To change how you sign in, use your Google account."
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Get the agents' requests on WhatsApp and answer them there.",
+    "cancel": "Cancel",
+    "loadError": {
+      "title": "Could not load the approvals",
+      "description": "Try again in a moment.",
+      "retry": "Try again"
+    },
+    "notifier": {
+      "title": "Notices WhatsApp",
+      "description": "A number only for sending the agents' requests. It is not listed in Devices and answers no conversations.",
+      "none": "None connected. The requests stay only on the dashboard.",
+      "connect": "Connect",
+      "reconnect": "Reconnect",
+      "disconnect": "Disconnect",
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "since": "Connected since {{date}}",
+      "disconnectedHint": "The requests stay only on the dashboard until you reconnect.",
+      "pairTitle": "Scan with the phone of the notices number",
+      "pairHint": "Use a number that is not in Devices.",
+      "scanned": "I scanned the code",
+      "connectedToast": "Notices WhatsApp connected",
+      "removedToast": "Notices WhatsApp disconnected. The requests stay only on the dashboard.",
+      "confirmTitle": "Disconnect the notices WhatsApp?",
+      "confirmDescription": "The agents' requests stop arriving on WhatsApp and stay only on the dashboard. To bring it back, the QR code must be scanned again."
+    },
+    "phone": {
+      "title": "Your number",
+      "description": "Gets the requests and answers with the words that approve or refuse.",
+      "verified": "Verified",
+      "receivesFrom": "Receives from {{number}}, the notices WhatsApp.",
+      "noNotifier": "No notices WhatsApp connected: nothing arrives here.",
+      "change": "Change",
+      "numberLabel": "Number with area code",
+      "numberPlaceholder": "(54) 99999-0000",
+      "sendCode": "Send code",
+      "resendCode": "Resend code",
+      "codeSent": "Code sent by the notices WhatsApp",
+      "needsNotifier": "Connect the notices WhatsApp first. It is the one that sends the code.",
+      "codeLabel": "Code received",
+      "codeHelper": "Sent by the notices WhatsApp.",
+      "confirm": "Confirm",
+      "verifiedToast": "Number verified"
+    },
+    "toggles": {
+      "title": "What arrives",
+      "description": "Choose what is worth a notice on WhatsApp.",
+      "needsPhone": "Verify your number to choose what arrives on WhatsApp.",
+      "approvalsOn": {
+        "label": "Approval requests",
+        "description": "What the agents want to do and needs your approval."
+      },
+      "handoffsOn": {
+        "label": "Handoffs",
+        "description": "When an agent passes a chat or a deal to you."
+      }
+    },
+    "message": {
+      "title": "Approval message",
+      "description": "The agent does not write this message. Pingo builds it from the action's data and sends it through the notices WhatsApp.",
+      "restore": "Restore default",
+      "restored": "Default message restored",
+      "saved": "Message saved",
+      "bodyLabel": "Message",
+      "bodyHelper": "Tap a variable to put it at the end of the text. Use *asterisks* for bold.",
+      "missing": "Without {{variables}} in the message, the person cannot tell what is asked nor what to answer.",
+      "variablesLabel": "Message variables",
+      "variables": {
+        "agente": "The name of the agent that asks",
+        "contexto": "What the agent wants to do, and with whom",
+        "motivo": "The reason the agent gave",
+        "resultado": "What happens if you approve",
+        "sim": "The word that approves",
+        "nao": "The word that refuses",
+        "link": "The link to the request on the dashboard"
+      },
+      "yesLabel": "Answer to approve",
+      "noLabel": "Answer to refuse",
+      "wordsHelper": "Pingo accepts upper case, lower case and no accents. Any other answer decides nothing."
+    },
+    "preview": {
+      "title": "Preview",
+      "label": "Preview of the message on WhatsApp",
+      "typeLabel": "Type of notice in the preview",
+      "types": {
+        "approval": "Approval",
+        "handoff": "Handoff",
+        "failure": "Failure"
+      },
+      "sender": "Pingo · Notices",
+      "replyNote": "The request is approved as soon as this answer arrives.",
+      "incomplete": "The preview comes back once the message has the missing variables.",
+      "error": "Could not build the preview"
+    }
   },
   "apiPage": {
     "title": "API and MCP",
@@ -72,7 +174,8 @@
     "collection": {
       "button": "Download collection",
       "success": "Collection downloaded."
-    }
+    },
+    "reference": "Reference"
   },
   "apiStatus": {
     "label": "API status",
@@ -86,7 +189,7 @@
   },
   "apiToken": {
     "title": "Access tokens",
-    "description": "Each token works with one device and only does what its permissions allow.",
+    "description": "Each token connects as an agent. What the agent may do is its approval policy.",
     "new": "New",
     "empty": {
       "title": "No tokens yet",
@@ -99,39 +202,14 @@
     },
     "columns": {
       "name": "Token",
-      "device": "Device",
+      "agents": "Agents",
       "usage": "Usage",
       "actions": "Actions"
     },
-    "scope": {
-      "read": "Read",
-      "send": "Send",
-      "contacts": "Contacts"
-    },
-    "scopeHelper": {
-      "read": "The device's chats, messages and updates.",
-      "send": "Messages, reactions and chats marked as read.",
-      "contacts": "Import, list and tag the whole account's contacts and tags, regardless of the device and recipient limits."
-    },
-    "rule": {
-      "anyone": "Anyone",
-      "known": "Only who already wrote"
-    },
-    "ruleHelper": {
-      "anyone": "It may write first to any number.",
-      "known": "It refuses anyone who never wrote to the device."
-    },
-    "ruleTag": {
-      "anyone": "Sends to anyone",
-      "known": "Sends only to who already wrote"
-    },
-    "mediaUrls": "Sends files from links",
     "inUse": "In use",
     "unused": "Unused",
     "createdAt": "Created {{date}}",
     "lastUsedAt": "Used {{date}}",
-    "allDevices": "All devices",
-    "unknownDevice": "Deleted device",
     "revoke": "Revoke",
     "revokeLabel": "Revoke {{name}}",
     "revoked": "Token revoked",
@@ -145,17 +223,13 @@
       "submit": "Create token",
       "name": "Name",
       "namePlaceholder": "E.g. Production integration",
-      "scopes": "Permissions",
-      "device": "Device",
-      "noDevices": "Create a device first: each token works with one.",
-      "rule": "May send to",
-      "mediaUrls": "Send files from any link",
-      "mediaUrlsHelper": "Leave it off if your system does not need it. A malicious message can make an agent use a link to leak data.",
       "errors": {
         "nameRequired": "Enter a name.",
-        "scopeRequired": "Choose at least one permission.",
-        "deviceRequired": "Choose a device."
-      }
+        "agentRequired": "Choose at least one agent."
+      },
+      "access": "Connects as",
+      "agents": "Agents",
+      "noAgents": "No agents yet. Create one in AI actions or use a token of all agents."
     },
     "created": {
       "title": "Token created",
@@ -163,18 +237,38 @@
       "label": "Token",
       "copy": "Copy token",
       "done": "Done"
+    },
+    "allAgents": "All agents",
+    "noAgents": "Deleted agents",
+    "agentsCount_one": "{{count}} agent",
+    "agentsCount_other": "{{count}} agents",
+    "access": {
+      "all": "All agents",
+      "selected": "Only the chosen ones"
+    },
+    "accessHelper": {
+      "all": "Connects as any agent of the account. An agent that does not exist yet is created on the first connection.",
+      "selected": "Connects only as the checked agents and never creates an agent."
     }
   },
   "connect": {
     "title": "Connect",
     "withToken": "The values already carry your token.",
     "withoutToken": "Replace the example with your token.",
+    "withLogin": "No token: you sign in with your account and choose the agent.",
+    "authLabel": "How the agent identifies itself",
+    "authLogin": "Sign in with the account",
+    "authToken": "Token",
+    "loginUrl": "In your agent, add an MCP server with this URL:",
+    "loginSignIn": "When it opens Pingo, sign in to the account and choose the agent that will act.",
+    "loginDone": "Done: it works in this account as the chosen agent. The connection shows under Connected applications, where you revoke it whenever you want.",
     "label": "How to connect",
     "mcp": "MCP",
     "rest": "REST",
     "tokenPlaceholder": "pgo_YOUR_TOKEN",
-    "mcpClient": "In your MCP client, add a server of the Streamable HTTP type.",
-    "mcpValues": "Use these values:",
+    "mcpValues": "Or fill in the values, in a server of the Streamable HTTP type:",
+    "mcpConfig": "Paste this configuration into your agent:",
+    "copyConfig": "Copy configuration",
     "field": {
       "url": "URL",
       "header": "Header",
@@ -185,6 +279,114 @@
     "restCollection": "The collection has every endpoint, with examples.",
     "copyCommand": "Copy command",
     "reveal": "Show token",
-    "hide": "Hide token"
+    "hide": "Hide token",
+    "mcpAgent": "Choose the agent that will connect:",
+    "agent": "Agent",
+    "noAgents": "No agents yet. Replace the example with the ID you want: with a token of all agents, it is created on the first connection.",
+    "agentPlaceholder": "my-agent"
+  },
+  "oauthConsent": {
+    "title": "{{name}} wants to connect",
+    "subtitle": "If you authorize, this application reads and acts in Pingo as the agent you choose, within what that agent's approval allows.",
+    "unverified": "Not verified",
+    "returnsTo": "After you answer, you go back to",
+    "unverifiedHint": "The name was given by the application itself and Pingo does not confirm who is behind it. Check that the return address is the one you expect.",
+    "agent": {
+      "label": "Connect as",
+      "hint": "The connection is of one agent only. You can revoke it in API and MCP.",
+      "locked": "This connection address belongs to this agent. You can revoke it in API and MCP.",
+      "missing": "No agent has the key {{key}}. Create the agent in AI actions and connect again.",
+      "none": "No agent yet. Create one in AI actions and connect again.",
+      "off": "Turned off"
+    },
+    "approve": "Authorize",
+    "deny": "Deny",
+    "badRedirect": "Your answer was recorded, but the return address is not valid. Go back to the application and try again.",
+    "refused": {
+      "title": "Could not connect",
+      "hint": "Go back to the application and start the connection again. Nothing was authorized.",
+      "generic": "The access request is invalid or incomplete.",
+      "OAUTH_CLIENT_INVALID": "We do not recognize the application asking for access.",
+      "OAUTH_REDIRECT_URI_INVALID": "The return address does not belong to this application.",
+      "OAUTH_REQUEST_INVALID": "The access request is invalid or incomplete."
+    }
+  },
+  "oauthGrant": {
+    "title": "Connected applications",
+    "description": "Who connected to the MCP with your authorization, with no token. Each connection is of one agent.",
+    "unverified": "Name given by the application",
+    "columns": {
+      "client": "Application",
+      "agent": "Agent",
+      "usage": "Usage"
+    },
+    "agentDeleted": "Agent deleted: it does not work",
+    "agentOff": "Agent turned off: it does not work",
+    "empty": {
+      "title": "No connected application",
+      "description": "When an application connects to the MCP asking for your authorization, it shows up here."
+    },
+    "error": {
+      "title": "Could not load the applications",
+      "description": "They keep working. Try again in a moment."
+    },
+    "revoked": "Access revoked",
+    "revokeConfirm": {
+      "title": "Revoke access",
+      "description": "{{name}} loses access at once and has to ask for authorization again. This cannot be undone."
+    }
+  },
+  "apiReference": {
+    "title": "API and MCP reference",
+    "description": "Every REST route and MCP tool: what it does, what it takes, and an example to copy.",
+    "surface": "Surface",
+    "rest_one": "REST · {{count}} route",
+    "rest_other": "REST · {{count}} routes",
+    "mcp_one": "MCP · {{count}} tool",
+    "mcp_other": "MCP · {{count}} tools",
+    "mcpLoading": "MCP",
+    "search": "Search a route, tool or word",
+    "restIntro": "Every route takes Authorization: Bearer with a pgo_ token, from",
+    "mcpIntro": "Read from the MCP server itself. Read tools never change anything; write tools follow the agent's policy: they run, wait for your approval, or are refused.",
+    "mcpError": "Couldn't load the MCP tools. Try again in a moment.",
+    "empty": "Nothing found",
+    "emptyDescription": "No route or tool has these words.",
+    "clearSearch": "Clear search",
+    "accountToken": "account token",
+    "capability": "capability: {{capability}}",
+    "headers": "Headers",
+    "body": "Example body",
+    "curl": "curl call",
+    "copy": "Copy",
+    "read": "Read",
+    "write": "Write",
+    "writeHint": "Changes data: follows the agent's policy (runs, asks for approval, or is refused).",
+    "params": "Parameters",
+    "noParams": "No parameters.",
+    "required": "required",
+    "optional": "optional",
+    "call": "Example call (tools/call)",
+    "prompts": "Ready prompts",
+    "promptTools": "Tools it uses",
+    "restGroups": {
+      "devices": "Devices",
+      "chats": "Chats",
+      "messages": "Messages",
+      "media": "Files",
+      "templates": "Templates",
+      "interactions": "Comments and mentions",
+      "contacts": "Contacts and tags",
+      "agents": "Agents"
+    },
+    "mcpGroups": {
+      "account": "Account and agents",
+      "channels": "Channels and devices",
+      "chats": "Chats and messages",
+      "contacts": "Contacts and tags",
+      "deals": "Pipeline and deals",
+      "email": "Email marketing",
+      "reports": "Reports",
+      "other": "Other"
+    }
   }
 }

@@ -38,6 +38,8 @@ export interface StartReplyData {
   text: string;
   source: MessageSource;
   sentByUserId: string | null;
+  /** The agent that answers, when one does. */
+  sentByAgentId?: string | null | undefined;
   now: Date;
 }
 

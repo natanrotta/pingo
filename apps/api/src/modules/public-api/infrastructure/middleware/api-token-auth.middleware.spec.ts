@@ -2,7 +2,6 @@ import express, { NextFunction, Request, Response } from "express";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { container } from "tsyringe";
-import type { ApiTokenScope } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { RevokeApiTokenUseCase } from "@modules/account/application/use-case/api-token";
 import { makeApiTokenData } from "@modules/account/test/api-token.factory";
@@ -20,7 +19,6 @@ import { createWhatsAppMcpHandler } from "../provider/mcp-handler";
 import {
   apiTokenAuthMiddleware,
   requireAccess,
-  requireApiScope,
 } from "./api-token-auth.middleware";
 
 const TOKEN = "pgo_secret";
@@ -46,8 +44,8 @@ describe("apiTokenAuthMiddleware", () => {
     container.registerInstance(DI_TOKENS.LoggerProvider, mockLoggerProvider());
     ({ id: tokenId } = await tokens.create(
       makeApiTokenData({
-        deviceIds: ["d1"],
-        allowedRecipients: ["5511"],
+        agentAccess: "selected",
+        agentIds: ["agent-1"],
         tokenHash: hashApiToken(TOKEN),
       }),
     ));
@@ -76,16 +74,13 @@ describe("apiTokenAuthMiddleware", () => {
     }
   });
 
-  it("gives the request every limit, from the database and from the cache", async () => {
+  it("gives the request who the token is, from the database and from the cache", async () => {
     const find = vi.spyOn(tokens, "findActiveByHash");
     const expected = {
       tokenId,
       accountId: "a",
-      scopes: ["read"],
-      deviceIds: ["d1"],
-      allowedRecipients: ["5511"],
-      recipientRule: "anyone",
-      allowMediaUrls: false,
+      agentAccess: "selected",
+      agentIds: ["agent-1"],
     };
     expect((await run(`Bearer ${TOKEN}`)).req.apiAuth).toEqual(expected);
     expect((await run(`Bearer ${TOKEN}`)).req.apiAuth).toEqual(expected);
@@ -93,25 +88,25 @@ describe("apiTokenAuthMiddleware", () => {
     expect(tokens.touched).toEqual([tokenId]);
   });
 
-  it("never trusts a cached access without a recipient rule: it reads the token again", async () => {
-    const { access } = (await tokens.findActiveByHash(hashApiToken(TOKEN)))!;
-    // As a cache entry written before the rule existed.
-    const old: Partial<typeof access> = { ...access };
-    delete old.recipientRule;
-    await cache.set(apiTokenCacheKey(hashApiToken(TOKEN)), JSON.stringify(old));
-    const find = vi.spyOn(tokens, "findActiveByHash");
+  it.each(["agentAccess", "agentIds"] as const)(
+    "never trusts a cached access without %s: it reads the token again",
+    async (field) => {
+      const key = apiTokenCacheKey(hashApiToken(TOKEN));
+      const { access } = (await tokens.findActiveByHash(hashApiToken(TOKEN)))!;
+      // As a cache entry written before the agents existed.
+      const old: Partial<typeof access> = { ...access };
+      delete old[field];
+      await cache.set(key, JSON.stringify(old));
+      const find = vi.spyOn(tokens, "findActiveByHash");
 
-    const { req } = await run(`Bearer ${TOKEN}`);
+      const { req } = await run(`Bearer ${TOKEN}`);
 
-    expect(find).toHaveBeenCalled();
-    expect(req.apiAuth?.recipientRule).toBe("anyone");
-    // And the entry is replaced by a complete one.
-    expect(
-      await cache.get<{ recipientRule?: string }>(
-        apiTokenCacheKey(hashApiToken(TOKEN)),
-      ),
-    ).toMatchObject({ recipientRule: "anyone" });
-  });
+      expect(find).toHaveBeenCalled();
+      expect(req.apiAuth).toEqual(access);
+      // And the entry is replaced by a complete one.
+      expect(await cache.get(key)).toEqual(access);
+    },
+  );
 
   it("works with the cache down, and when the stamp fails", async () => {
     vi.spyOn(cache, "get").mockRejectedValue(new Error("redis down"));
@@ -190,7 +185,7 @@ describe("apiTokenAuthMiddleware", () => {
       expect((await rest()).status).toBe(200);
       const listed = await mcp();
       expect(listed.status).toBe(200);
-      expect(await listed.text()).toContain("whatsapp_");
+      expect(await listed.text()).toContain("chats_list");
       expect(
         await cache.get(apiTokenCacheKey(hashApiToken(TOKEN))),
       ).toMatchObject({ tokenId });
@@ -211,54 +206,13 @@ describe("apiTokenAuthMiddleware", () => {
   });
 });
 
-describe("requireApiScope", () => {
-  const run = (
-    scope: ApiTokenScope,
-    params: Record<string, string> = {},
-    authenticated = true,
-  ): unknown => {
-    const req = {
-      params,
-      ...(authenticated
-        ? {
-            apiAuth: {
-              tokenId: "t",
-              accountId: "a",
-              scopes: ["read"],
-              deviceIds: ["d1"],
-              allowedRecipients: [],
-              recipientRule: "anyone",
-              allowMediaUrls: false,
-            },
-          }
-        : {}),
-    } as unknown as Request;
-    const next = vi.fn();
-    requireApiScope(scope)(req, {} as Response, next);
-    return next.mock.calls[0]?.[0];
-  };
-
-  it("lets through what the token may do", () => {
-    expect(run("read")).toBeUndefined();
-    expect(run("read", { deviceId: "d1" })).toBeUndefined();
-  });
-
-  it("refuses a missing scope", () => {
-    expect(run("send", { deviceId: "d1" })).toMatchObject({
-      code: ErrorCodes.API_TOKEN_SCOPE_REQUIRED,
-      statusCode: 403,
-    });
-  });
-
-  it("hides a device out of reach", () => {
-    expect(run("read", { deviceId: "d2" })).toMatchObject({
-      code: ErrorCodes.DEVICE_NOT_FOUND,
-      statusCode: 404,
-    });
-  });
-
+describe("requireAccess", () => {
   it("fails closed when the request was never authenticated", () => {
-    expect(run("read", {}, false)).toMatchObject({ statusCode: 401 });
-    expect(() => requireAccess({} as Request)).toThrow();
+    expect(() => requireAccess({} as Request)).toThrow(
+      expect.objectContaining({
+        statusCode: 401,
+        code: ErrorCodes.API_TOKEN_MISSING,
+      }),
+    );
   });
 });

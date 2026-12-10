@@ -168,6 +168,7 @@ export class InstagramChannel implements IChannel {
       mediaUploadId: upload?.id,
       mediaFile: sentFileOf(mediaOf(input.message)) ?? undefined,
       userId: input.userId,
+      sentByAgentId: input.sentByAgentId,
     });
   }
 

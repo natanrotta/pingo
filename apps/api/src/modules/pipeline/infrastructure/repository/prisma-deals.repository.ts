@@ -1,9 +1,14 @@
 import { injectable } from "tsyringe";
-import type { AvatarRef } from "@pingo/shared-types";
+import type {
+  AssigneeDTO,
+  AvatarRef,
+  UserAvatarRef,
+} from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
 import { Prisma } from "@generated/prisma/client";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Deal,
   lostReasonFor,
@@ -11,13 +16,16 @@ import {
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type {
   CreateDealData,
+  DealAssignment,
   DealBoardCounts,
   DealCard,
   DealColumnPage,
   DealColumnQuery,
   DealFilter,
   DealPlace,
+  DealsReport,
   IDealsRepository,
+  ImportedDeal,
   UpdateDealData,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
@@ -27,6 +35,7 @@ import {
   positionsBetween,
 } from "@modules/pipeline/domain/value-object/deal-position";
 import {
+  assigneeUserNotFound,
   dealContactNotFound,
   dealStatusStageMismatch,
   pipelineStageNotFound,
@@ -34,7 +43,13 @@ import {
 import { containsPattern } from "@shared/util/search-terms";
 import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
 
-const include = { tags: { select: { tag_id: true } } } as const;
+// The assignee by its own foreign keys. An agent is only soft-deleted, so a
+// deleted one still has its name.
+const include = {
+  tags: { select: { tag_id: true } },
+  assignee_user: { select: { id: true, name: true, avatar_ref: true } },
+  assignee_agent: { select: { id: true, name: true, color: true } },
+} as const;
 
 type DealRow = Prisma.dealGetPayload<{ include: typeof include }>;
 
@@ -54,9 +69,33 @@ const cardInclude = {
     },
   },
   tags: tagSelect,
+  assignee_user: include.assignee_user,
+  assignee_agent: include.assignee_agent,
 } as const;
 
 type CardRow = Prisma.dealGetPayload<{ include: typeof cardInclude }>;
+
+const assigneeOf = (
+  row: Pick<DealRow, "assignee_user" | "assignee_agent">,
+): AssigneeDTO | null =>
+  row.assignee_agent
+    ? { type: "agent", ...row.assignee_agent }
+    : row.assignee_user
+      ? {
+          type: "user",
+          id: row.assignee_user.id,
+          name: row.assignee_user.name,
+          // `user_avatar_ref_chk` keeps it in the list.
+          avatarRef: row.assignee_user.avatar_ref as UserAvatarRef,
+        }
+      : null;
+
+const isAssignedTo = (row: DealRow, target: AssigneeTarget): boolean =>
+  target === null
+    ? row.assignee_user_id === null && row.assignee_agent_id === null
+    : target.type === "user"
+      ? row.assignee_user_id === target.userId
+      : row.assignee_agent_id === target.agentId;
 
 /** A BIGINT of cents: at most `MAX_DEAL_VALUE_CENTS` (CHECK), well inside a
  *  safe integer. */
@@ -259,6 +298,7 @@ export class PrismaDealsRepository implements IDealsRepository {
       valueCents: centsOf(row.value_cents),
       description: row.description,
       tagIds: row.tags.map((tag) => tag.tag_id),
+      assignee: assigneeOf(row),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -286,6 +326,7 @@ export class PrismaDealsRepository implements IDealsRepository {
       },
       contactTags: row.contact.tags.map(({ tag }) => tag).sort(byLabel),
       dealTags: row.tags.map(({ tag }) => tag).sort(byLabel),
+      assignee: assigneeOf(row),
     };
   }
 
@@ -323,8 +364,23 @@ export class PrismaDealsRepository implements IDealsRepository {
       statuses.length > 0
         ? Prisma.sql`AND d.status::text = ANY(${statuses}::text[])`
         : Prisma.empty;
+    const { assignee } = filter;
+    const owner =
+      assignee === undefined
+        ? Prisma.empty
+        : assignee === "user"
+          ? Prisma.sql`AND d.assignee_user_id IS NOT NULL`
+          : assignee === "none"
+            ? Prisma.sql`AND d.assignee_user_id IS NULL AND d.assignee_agent_id IS NULL`
+            : Prisma.sql`AND d.assignee_agent_id = ${assignee.agentId}`;
+    const contact = filter.contactId
+      ? Prisma.sql`AND d.contact_id = ${filter.contactId}`
+      : Prisma.empty;
+    const stopped = filter.enteredBefore
+      ? Prisma.sql`AND d.stage_entered_at <= ${filter.enteredBefore}`
+      : Prisma.empty;
     return Prisma.sql`d.account_id = ${accountId} AND d.pipeline_id = ${pipelineId}
-      ${status} ${tags} ${search}`;
+      ${status} ${owner} ${contact} ${stopped} ${tags} ${search}`;
   }
 
   async findById(accountId: string, id: string): Promise<Deal | null> {
@@ -365,6 +421,24 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
+  async listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<Deal[]> {
+    try {
+      const rows = await prisma.deal.findMany({
+        where: { account_id: accountId, contact_id: contactId },
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        take: limit,
+        include,
+      });
+      return rows.map((row) => this.toEntity(row));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listColumn(
     accountId: string,
     query: DealColumnQuery,
@@ -373,6 +447,9 @@ export class PrismaDealsRepository implements IDealsRepository {
     const where = this.filterSql(accountId, pipelineId, filter);
     const byPosition = sortsByPosition(sort);
     const descending = sort === "shortestInStage";
+    const stage = stageId
+      ? Prisma.sql`AND d.stage_id = ${stageId}`
+      : Prisma.empty;
     // The indexes `(stage_id, position)` and `(stage_id, stage_entered_at)`.
     const order = byPosition
       ? Prisma.sql`d.position, d.id`
@@ -394,7 +471,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           { id: string; position: string; stage_entered_at: Date }[]
         >`
           SELECT d.id, d.position, d.stage_entered_at FROM deal d
-          WHERE ${where} AND d.stage_id = ${stageId} ${page}
+          WHERE ${where} ${stage} ${page}
           ORDER BY ${order}
           LIMIT ${limit + 1}`,
       );
@@ -509,7 +586,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     pipelineId: string,
     stageId: string,
     contactIds: string[],
-  ): Promise<number | null> {
+  ): Promise<ImportedDeal[] | null> {
     try {
       return await inTransaction(async (tx) => {
         if (!(await lockPipeline(tx, accountId, pipelineId))) return null;
@@ -518,7 +595,7 @@ export class PrismaDealsRepository implements IDealsRepository {
         );
         if (!stage) throw pipelineStageNotFound();
         if (stage.isExit) throw dealStatusStageMismatch();
-        if (contactIds.length === 0) return 0;
+        if (contactIds.length === 0) return [];
         // FOR SHARE, as in `create`, in id order: two imports of the same
         // contacts never wait on each other in a circle.
         const live = await tx.$queryRaw<{ id: string }[]>`
@@ -529,7 +606,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           FOR SHARE`;
         const found = new Set(live.map(({ id }) => id));
         const picked = contactIds.filter((id) => found.has(id));
-        if (picked.length === 0) return 0;
+        if (picked.length === 0) return [];
         await lockStage(tx, accountId, stageId);
         const first = await tx.deal.findFirst({
           where: { account_id: accountId, stage_id: stageId },
@@ -541,7 +618,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           first?.position ?? null,
           picked.length,
         );
-        const { count } = await tx.deal.createMany({
+        const made = await tx.deal.createManyAndReturn({
           data: picked.map((contactId, i) => ({
             account_id: accountId,
             pipeline_id: pipelineId,
@@ -549,8 +626,12 @@ export class PrismaDealsRepository implements IDealsRepository {
             contact_id: contactId,
             position: keys[i] as string,
           })),
+          select: { id: true, contact_id: true, position: true },
         });
-        return count;
+        // The order given is the order of the keys.
+        return made
+          .sort((a, b) => (a.position < b.position ? -1 : 1))
+          .map((row) => ({ id: row.id, contactId: row.contact_id }));
       });
     } catch (error) {
       throw mapPrismaError(error);
@@ -722,6 +803,189 @@ export class PrismaDealsRepository implements IDealsRepository {
         where: { id, account_id: accountId },
       });
       return count > 0;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async assign(
+    accountId: string,
+    id: string,
+    target: AssigneeTarget,
+  ): Promise<DealAssignment | null> {
+    try {
+      return await inTransaction(async (tx) => {
+        const locked = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (locked.length === 0) return null;
+        const current = await tx.deal.findFirstOrThrow({
+          where: { id, account_id: accountId },
+          include,
+        });
+        const from = assigneeOf(current);
+        if (isAssignedTo(current, target)) {
+          return { deal: this.toEntity(current), from, changed: false };
+        }
+        if (target?.type === "user") {
+          // The foreign key knows neither the account nor `deleted_at`.
+          const user = await tx.user.findFirst({
+            where: {
+              id: target.userId,
+              account_id: accountId,
+              deleted_at: null,
+            },
+            select: { id: true },
+          });
+          if (!user) throw assigneeUserNotFound();
+        }
+        const row = await tx.deal.update({
+          where: { id_account_id: { id, account_id: accountId } },
+          data: {
+            assignee_user_id: target?.type === "user" ? target.userId : null,
+            assignee_agent_id: target?.type === "agent" ? target.agentId : null,
+          },
+          include,
+        });
+        return { deal: this.toEntity(row), from, changed: true };
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async claimForAgent(
+    accountId: string,
+    id: string,
+    agentId: string,
+  ): Promise<{ deal: Deal; claimed: boolean } | null> {
+    try {
+      // One conditional UPDATE: of two agents asking at once, one wins.
+      const { count } = await prisma.deal.updateMany({
+        where: {
+          id,
+          account_id: accountId,
+          assignee_user_id: null,
+          assignee_agent_id: null,
+        },
+        data: { assignee_agent_id: agentId },
+      });
+      const row = await prisma.deal.findFirst({
+        where: { id, account_id: accountId },
+        include,
+      });
+      return row ? { deal: this.toEntity(row), claimed: count > 0 } : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async reassignAgentDeals(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number> {
+    try {
+      const { count } = await prisma.deal.updateMany({
+        where: {
+          account_id: accountId,
+          assignee_agent_id: agentId,
+          ...(userId !== null && {
+            account: { users: { some: { id: userId, deleted_at: null } } },
+          }),
+        },
+        data: { assignee_user_id: userId, assignee_agent_id: null },
+      });
+      return count;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async countDealsByAgent(accountId: string): Promise<Map<string, number>> {
+    try {
+      // The index `(account_id, assignee_agent_id)`.
+      const rows = await prisma.deal.groupBy({
+        by: ["assignee_agent_id"],
+        where: { account_id: accountId, assignee_agent_id: { not: null } },
+        _count: { _all: true },
+      });
+      return new Map(
+        rows.flatMap((row) =>
+          row.assignee_agent_id
+            ? [[row.assignee_agent_id, row._count._all] as const]
+            : [],
+        ),
+      );
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async report(
+    accountId: string,
+    { from, to }: { from: Date; to: Date },
+  ): Promise<DealsReport> {
+    try {
+      const [open, closed, created] = await bounded((tx) =>
+        Promise.all([
+          tx.$queryRaw<
+            {
+              pipeline_id: string;
+              stage_id: string;
+              deals: number;
+              value_cents: bigint;
+            }[]
+          >`
+            SELECT pipeline_id, stage_id, count(*)::int AS deals,
+                   COALESCE(sum(value_cents), 0)::bigint AS value_cents
+            FROM deal
+            WHERE account_id = ${accountId} AND status = 'OPEN'
+            GROUP BY pipeline_id, stage_id`,
+          tx.$queryRaw<
+            {
+              pipeline_id: string;
+              status: "WON" | "LOST";
+              lost_reason: string | null;
+              deals: number;
+              value_cents: bigint;
+            }[]
+          >`
+            SELECT pipeline_id, status, lost_reason, count(*)::int AS deals,
+                   COALESCE(sum(value_cents), 0)::bigint AS value_cents
+            FROM deal
+            WHERE account_id = ${accountId} AND status IN ('WON', 'LOST')
+              AND closed_at >= ${from}::timestamp
+              AND closed_at < ${to}::timestamp
+            GROUP BY pipeline_id, status, lost_reason`,
+          tx.$queryRaw<{ pipeline_id: string; deals: number }[]>`
+            SELECT pipeline_id, count(*)::int AS deals
+            FROM deal
+            WHERE account_id = ${accountId}
+              AND created_at >= ${from}::timestamp
+              AND created_at < ${to}::timestamp
+            GROUP BY pipeline_id`,
+        ]),
+      );
+      return {
+        open: open.map((row) => ({
+          pipelineId: row.pipeline_id,
+          stageId: row.stage_id,
+          deals: row.deals,
+          valueCents: Number(row.value_cents),
+        })),
+        closed: closed.map((row) => ({
+          pipelineId: row.pipeline_id,
+          status: row.status,
+          lostReason: row.lost_reason,
+          deals: row.deals,
+          valueCents: Number(row.value_cents),
+        })),
+        created: created.map((row) => ({
+          pipelineId: row.pipeline_id,
+          deals: row.deals,
+        })),
+      };
     } catch (error) {
       throw mapPrismaError(error);
     }

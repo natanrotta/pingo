@@ -115,11 +115,6 @@ enum message_deleted_scope {
 
 /// Who an API token may send to: anyone, or only who already wrote to the
 /// device (`known`).
-enum api_token_recipient_rule {
-  anyone
-  known
-}
-
 /// Where an outbound message came from. `phone` was typed on another device.
 enum message_source {
   dashboard
@@ -160,26 +155,34 @@ model account {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  users                user[]
-  devices              device[]
-  api_tokens           api_token[]
-  official_accounts    whatsapp_official_account[]
-  phones               phone[]
-  contacts             contact[]
-  contact_merges       contact_merge[]
-  tags                 tag[]
-  email_connection     millionsend_connector_auth?
-  email_templates      email_template[]
-  email_campaigns      email_campaign[]
-  email_suppressions   email_suppression[]
-  email_webhook_events email_webhook_event[]
-  contact_imports      contact_import[]
-  pipeline_groups      pipeline_group[]
-  pipelines            pipeline[]
-  pipeline_stages      pipeline_stage[]
-  deals                deal[]
-  deal_tags            deal_tag[]
-  deal_lost_reasons    deal_lost_reason[]
+  users                    user[]
+  devices                  device[]
+  api_tokens               api_token[]
+  agents                   agent[]
+  crm_events               crm_event[]
+  ai_notification_settings ai_notification_settings?
+  oauth_grants             oauth_grant[]
+  oauth_codes              oauth_code[]
+  ai_actions               ai_action[]
+  scheduled_messages       scheduled_message[]
+  official_accounts        whatsapp_official_account[]
+  phones                   phone[]
+  contacts                 contact[]
+  contact_merges           contact_merge[]
+  tags                     tag[]
+  email_connection         millionsend_connector_auth?
+  email_templates          email_template[]
+  email_campaigns          email_campaign[]
+  email_suppressions       email_suppression[]
+  email_webhook_events     email_webhook_event[]
+  contact_imports          contact_import[]
+  pipeline_groups          pipeline_group[]
+  pipelines                pipeline[]
+  pipeline_webhooks        pipeline_webhook[]
+  pipeline_stages          pipeline_stage[]
+  deals                    deal[]
+  deal_tags                deal_tag[]
+  deal_lost_reasons        deal_lost_reason[]
 
   @@map("account")
 }
@@ -193,32 +196,78 @@ model account {
 /// is shown exactly once at generation. `token_prefix` is the display-safe
 /// fragment (`pgo_…` + last chars), never the secret.
 ///
-/// `scopes` is a subset of `read` / `send` / `contacts`. An empty `device_ids` or
-/// `allowed_recipients` means "no restriction"; an allowed recipient is a phone
-/// (digits) or a chat JID. The CHECK `api_token_scopes_chk` (not modeled by
-/// Prisma) guards `scopes`. Do not drop it.
+/// A token only authenticates: what an agent may do is the agent's policy.
+/// `agent_ids` says which agents it may connect as when `agent_access` is
+/// `SELECTED`; with `ALL` it is empty and every agent is allowed, the ones
+/// created later too.
 model api_token {
-  id                 String                   @id @default(uuid())
+  id                 String                 @id @default(uuid())
   account_id         String
-  name               String                   @default("API")
-  scopes             String[]
-  device_ids         String[]                 @default([])
-  allowed_recipients String[]                 @default([])
-  recipient_rule     api_token_recipient_rule @default(anyone)
-  /// An MCP send may carry a file from a URL. Off by default: whoever tricks the
-  /// agent could leak data in the URL that is fetched.
-  allow_media_urls   Boolean                  @default(false)
-  token_hash         String                   @unique
+  name               String                 @default("API")
+  agent_access       api_token_agent_access @default(ALL)
+  agent_ids          String[]               @default([])
+  token_hash         String                 @unique
   token_prefix       String
   created_by_user_id String
   last_used_at       DateTime?
   revoked_at         DateTime?
-  created_at         DateTime                 @default(now())
+  created_at         DateTime               @default(now())
 
   account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
   @@index([account_id])
   @@map("api_token")
+}
+
+enum api_token_agent_access {
+  ALL
+  SELECTED
+}
+
+// ============================================================
+// AGENTS (Ações da IA)
+// ============================================================
+
+enum agent_source {
+  MCP
+  DASHBOARD
+}
+
+/// An external agent that works in the account through MCP. Pingo only keeps
+/// who it is: `key` goes in the URL of its connection (`/api/mcp/a/<key>`) and
+/// is unique among the live agents of the account (the partial unique index
+/// `agent_key_live`, not modeled). A deleted agent stays as a row, so the
+/// history and the messages keep its name and colour.
+///
+/// `policy` maps an action of the catalog (`AI_ACTION_KINDS`, shared-types) to
+/// `direct`, `approval` or `blocked`; a missing key takes the catalog's default.
+/// `response_webhook_secret` is sealed by `SecretCipher` (context
+/// `agent-webhook:<id>`) and never read back. The CHECK `agent_color_chk` (not
+/// modeled) keeps `color` in 0..8.
+model agent {
+  id                      String       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id              String
+  key                     String
+  name                    String       @db.VarChar(60)
+  color                   Int          @default(0) @db.SmallInt
+  active                  Boolean      @default(true)
+  source                  agent_source
+  policy                  Json         @default("{}")
+  response_webhook_url    String?
+  response_webhook_secret String?
+  created_at              DateTime     @default(now())
+  updated_at              DateTime     @default(now()) @updatedAt
+  deleted_at              DateTime?
+
+  account account     @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chats   chat[]
+  deals   deal[]
+  actions ai_action[]
+  oauth_grants oauth_grant[]
+
+  @@unique([id, account_id])
+  @@index([account_id, created_at])
+  @@map("agent")
 }
 
 // ============================================================
@@ -239,7 +288,12 @@ model user {
   /// start `false` and must confirm a 6-digit PIN; Google sign-in starts
   /// `true` (the provider already vouches for the address).
   email_verified           Boolean     @default(false)
-  avatar_url               String?
+  /// The avatar the user shows (`USER_AVATAR_REFS` of shared-types, the
+  /// files of `apps/web/src/assets/user-avatars`; never a contact's
+  /// illustration, and never an uploaded photo). Drawn at random
+  /// on insert; the CHECK `user_avatar_ref_chk` (hand-written) keeps it in
+  /// the range.
+  avatar_ref               String      @default(dbgenerated("('user-'::text || lpad((((floor((random() * (45)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   language                 String      @default("pt-BR")
   token_version            Int         @default(0)
   token_expires_at         DateTime?
@@ -249,9 +303,14 @@ model user {
   updated_at               DateTime    @updatedAt
   deleted_at               DateTime?
 
-  account                 account                  @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  password_reset_tokens   password_reset_token[]
-  email_verification_pins email_verification_pin[]
+  account                  account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  password_reset_tokens    password_reset_token[]
+  email_verification_pins  email_verification_pin[]
+  assigned_chats           chat[]
+  ai_notification_settings ai_notification_settings[]
+  oauth_grants             oauth_grant[]
+  assigned_deals           deal[]
+  scheduled_messages       scheduled_message[]
 
   @@index([account_id])
   @@map("user")
@@ -339,6 +398,13 @@ model device {
   profile_requested_at DateTime?
   /// When the last refresh ended, with or without a profile.
   profile_checked_at   DateTime?
+
+  /// The WhatsApp that sends the notices of Ações da IA: a session of the
+  /// connector that is no device of the account. No list, route or send of the
+  /// devices sees it (`IDevicesRepository`), nor the inbox its chats. One per
+  /// account: the partial unique index `device_notifier_key`; only an unofficial
+  /// one (`device_notifier_chk`). Neither is modeled.
+  is_notifier Boolean @default(false)
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -475,6 +541,8 @@ model device_event {
 /// JID: it is found through its contact (`person_chat`). Not modeled by
 /// Prisma: the CHECKs `chat_identity_chk` and `chat_group_only_chk`, and the
 /// deferred constraint trigger `chat_person_contact`.
+/// `chat_assignee_user_idx` (hand-written, partial): the live chats with a
+/// person, newest first.
 model chat {
   id         String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
@@ -537,6 +605,11 @@ model chat {
   reserved_until DateTime?
   dismissed_at   DateTime?
 
+  /// Who answers it: the account's user, an agent or nobody. At most one
+  /// (`chat_assignee_chk`, hand-written).
+  assignee_user_id  String?
+  assignee_agent_id String?
+
   /// Deleted by a person in the dashboard ("Apagar conversa", or with its
   /// contact): for good. The chat leaves every list, search and count, keeps
   /// its messages and its contact, and nothing brings it back: what the person
@@ -548,11 +621,15 @@ model chat {
   created_at DateTime @default(now())
   updated_at DateTime @default(now()) @updatedAt
 
-  device   device    @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+  device         device    @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
   // A contact is only soft-deleted (a merge too): checked at the end of the
   // statement, so deleting an account still works.
-  contact  contact?  @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
-  messages message[]
+  contact        contact?  @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
+  // An agent is only soft-deleted, and its chats go to the user first.
+  assignee_agent agent?    @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  assignee_user  user?     @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  messages       message[]
+  scheduled_messages scheduled_message[]
 
   // For the foreign keys that keep a row in the device and the account of its
   // chat.
@@ -569,6 +646,7 @@ model chat {
   /// the deleted chats) and `chat_group_search_idx` (trigrams of a group's name).
   @@index([account_id, last_message_at(sort: Desc), id(sort: Desc)])
   @@index([device_id, last_inbound_at])
+  @@index([account_id, assignee_agent_id])
   @@map("chat")
 }
 
@@ -633,15 +711,18 @@ model message {
   /// The provider's id; null in one of ours until Meta accepts it, or until the
   /// connector claims it (BEFORE the send: a receipt can then settle a send
   /// whose outcome was lost).
-  wa_message_id   String?
+  wa_message_id    String?
   /// Unofficial: the address as it arrived. In a comment or a mention of
   /// Instagram, the id Meta gave its author (opaque).
-  sender_jid      String?
-  sender_name     String?
+  sender_jid       String?
+  sender_name      String?
   /// Null in a received one.
-  source          message_source?
+  source           message_source?
   /// The user who sent it from the dashboard.
-  sent_by_user_id String?
+  sent_by_user_id  String?
+  /// The agent that sent it through the MCP; its name and avatar stay on the
+  /// message after the agent is deleted (no foreign key, like the user's).
+  sent_by_agent_id String?
 
   /// What it answers, when that is stored. No foreign key: the
   /// other message can be purged first.
@@ -720,6 +801,53 @@ model message {
   // `message_raw_created_at_idx` (partial, for the payload cleanup) and
   // `message_template_sends_idx` (partial, the sends of each template).
   @@map("message")
+}
+
+enum scheduled_message_status {
+  SCHEDULED
+  SENT
+  FAILED
+  CANCELED
+}
+
+/// A text a user wrote for a chat, held by Pingo and sent at `scheduled_at`
+/// by the `scheduled-message-send` job, through the dashboard's own send and
+/// as the user who scheduled it. SENT names the message it became
+/// (`message_id`, no FK: the message is the chat's); FAILED keeps the
+/// `ErrorCode` of what refused it in `error` and is never sent again by
+/// itself; CANCELED was given up, by a person or because its chat is gone.
+/// `claimed_at` is the lease of the job that is sending it (while it is
+/// recent nobody else sends, edits or cancels it).
+///
+/// Not modeled by Prisma (hand-written in `scheduled_messages`): the partial
+/// indexes `scheduled_message_due_idx` (`scheduled_at` where SCHEDULED) and
+/// `scheduled_message_chat_open_idx` (`chat_id, scheduled_at` where SCHEDULED
+/// or FAILED), and the CHECKs `scheduled_message_body_chk` (something
+/// written, 4096 characters at most), `scheduled_message_sent_chk`,
+/// `scheduled_message_error_chk` and `scheduled_message_claim_chk`.
+model scheduled_message {
+  id                 String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  chat_id            String
+  device_id          String
+  created_by_user_id String
+  body               String
+  scheduled_at       DateTime
+  status             scheduled_message_status @default(SCHEDULED)
+  message_id         String?
+  error              String?
+  claimed_at         DateTime?
+  created_at         DateTime                 @default(now())
+  updated_at         DateTime                 @default(now()) @updatedAt
+
+  account    account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chat       chat    @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
+  created_by user    @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id])
+  @@index([chat_id, device_id, account_id])
+  @@index([created_by_user_id])
+  @@map("scheduled_message")
 }
 
 // ============================================================
@@ -910,6 +1038,7 @@ enum contact_source {
   MCP
   API
   IMPORT
+  WEBHOOK
 }
 
 enum contact_merge_kind {
@@ -1423,8 +1552,9 @@ model pipeline {
 
   account account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
   group   pipeline_group   @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
-  stages  pipeline_stage[]
-  deals   deal[]
+  stages   pipeline_stage[]
+  deals    deal[]
+  webhooks pipeline_webhook[]
 
   @@unique([id, account_id])
   @@index([group_id])
@@ -1449,6 +1579,7 @@ model pipeline_stage {
   pipeline       pipeline @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
   deals          deal[]   @relation("deal_stage")
   reopened_deals deal[]   @relation("deal_reopen_stage")
+  webhooks       pipeline_webhook[]
 
   @@unique([id, pipeline_id, account_id])
   /// DEFERRABLE INITIALLY DEFERRED in the database (hand-written).
@@ -1462,36 +1593,43 @@ model pipeline_stage {
 /// never deleted (NO ACTION): they move first. The trigger `contact_deals`
 /// (hand-written) deletes the deals of a contact deleted for good and moves
 /// those of a merged one to the contact it merged into.
+/// `deal_assignee_user_idx` (hand-written, partial): the deals with a person.
 model deal {
-  id               String      @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id       String
-  pipeline_id      String
-  stage_id         String
-  contact_id       String
-  status           deal_status @default(OPEN)
-  position         String
-  stage_entered_at DateTime    @default(now())
+  id                String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id        String
+  pipeline_id       String
+  stage_id          String
+  contact_id        String
+  status            deal_status @default(OPEN)
+  position          String
+  stage_entered_at  DateTime    @default(now())
   /// The stage it was in when it closed, to reopen there. A single-column FK
   /// (Prisma can't SET NULL one column of a composite key): only `Deal.close`
   /// writes it, from the deal's own stage, which the composite FK keeps in the
   /// account and the pipeline.
-  reopen_stage_id  String?
+  reopen_stage_id   String?
   /// Only on LOST deals; `closed_at` only on WON and LOST ones (CHECKs).
-  lost_reason      String?
-  closed_at        DateTime?
+  lost_reason       String?
+  closed_at         DateTime?
   /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
-  value_cents      BigInt?
+  value_cents       BigInt?
   /// Rich text as HTML, 20000 characters at most (CHECK); never blank.
-  description      String?
-  created_at       DateTime    @default(now())
-  updated_at       DateTime    @default(now()) @updatedAt
+  description       String?
+  /// Who owns it: the account's user, an agent or nobody. At most one
+  /// (`deal_assignee_chk`, hand-written).
+  assignee_user_id  String?
+  assignee_agent_id String?
+  created_at        DateTime    @default(now())
+  updated_at        DateTime    @default(now()) @updatedAt
 
-  account      account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  pipeline     pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
-  stage        pipeline_stage  @relation("deal_stage", fields: [stage_id, pipeline_id, account_id], references: [id, pipeline_id, account_id], onDelete: NoAction)
-  reopen_stage pipeline_stage? @relation("deal_reopen_stage", fields: [reopen_stage_id], references: [id], onDelete: SetNull)
-  contact      contact         @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
-  tags         deal_tag[]
+  assignee_agent agent?          @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  assignee_user  user?           @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  account        account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline       pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage          pipeline_stage  @relation("deal_stage", fields: [stage_id, pipeline_id, account_id], references: [id, pipeline_id, account_id], onDelete: NoAction)
+  reopen_stage   pipeline_stage? @relation("deal_reopen_stage", fields: [reopen_stage_id], references: [id], onDelete: SetNull)
+  contact        contact         @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  tags           deal_tag[]
 
   @@unique([id, account_id])
   @@unique([stage_id, position])
@@ -1499,6 +1637,7 @@ model deal {
   @@index([pipeline_id, status])
   @@index([contact_id])
   @@index([reopen_stage_id])
+  @@index([account_id, assignee_agent_id])
   @@map("deal")
 }
 
@@ -1535,4 +1674,335 @@ model deal_tag {
   @@unique([deal_id, tag_id])
   @@index([tag_id])
   @@map("deal_tag")
+}
+
+enum crm_event_type {
+  DEAL_CREATED
+  ASSIGNED
+  PASSED_ON
+  CHAT_STARTED
+  STAGE_MOVED
+  WON
+  LOST
+  REOPENED
+  ACTION_REQUIRED
+  ACTION_RESOLVED
+  ACTION_FAILED
+  REMOVED
+}
+
+/// The history of a deal: insert only. The `id` is given by who records the
+/// event and is also the key of its job, so a retry never duplicates it. The
+/// payload carries the names of the moment (stage, origin, reason); nothing is
+/// read back to draw a line. `deal_id` and `contact_id` have no foreign key:
+/// the last event of a deal is its removal. At most one author
+/// (`crm_event_actor_chk`, hand-written); none is Pingo or the contact.
+/// The trigger `message_chat_started` (hand-written) records CHAT_STARTED on
+/// the open deals of the contact when the first message of a person's chat is
+/// inserted, whoever wrote it.
+/// `crm_event_stage_moved_idx` (hand-written, partial): the stage moves of an
+/// account by date, for the pipeline report.
+model crm_event {
+  id             String         @id
+  account_id     String
+  deal_id        String
+  contact_id     String
+  type           crm_event_type
+  actor_user_id  String?
+  actor_agent_id String?
+  /// dashboard, mcp, api, import or system.
+  source         String
+  ai_action_id   String?
+  payload        Json           @default("{}")
+  occurred_at    DateTime
+  created_at     DateTime       @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, deal_id, occurred_at(sort: Desc), id])
+  @@map("crm_event")
+}
+
+enum ai_action_mode {
+  DIRECT
+  APPROVAL
+  HANDOFF
+}
+
+enum ai_action_status {
+  EXECUTED
+  PENDING
+  APPROVED
+  REFUSED
+  FAILED
+  BLOCKED
+  HANDOFF_OPEN
+  HANDOFF_ASSUMED
+}
+
+enum ai_action_via {
+  DASHBOARD
+  WHATSAPP
+}
+
+/// One row for everything an agent does or asks for through the MCP. `args`
+/// is frozen when the row is made: an approval runs exactly them. The ids of
+/// what it is about have no foreign key, so the history outlives its targets.
+/// `code` is what a WhatsApp notice quotes. Not modeled (hand-written):
+/// `ai_action_pending_dedupe` (unique, partial: one PENDING row per agent and
+/// `dedupe_hash`), `ai_action_open_handoff_chat` and
+/// `ai_action_open_handoff_deal` (unique, partial: one HANDOFF_OPEN row per
+/// agent and chat, or deal) and `ai_action_decided_chk` (a decision has its
+/// channel and its time together).
+model ai_action {
+  id                 String           @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  agent_id           String
+  token_id           String?
+  kind               String
+  mode               ai_action_mode
+  status             ai_action_status
+  title              String
+  summary            String?
+  reason             String?
+  args               Json             @default("{}")
+  dedupe_hash        String?
+  chat_id            String?
+  deal_id            String?
+  contact_id         String?
+  campaign_id        String?
+  pipeline_id        String?
+  target_type        String?
+  target_label       String?
+  body               Json?
+  result             Json?
+  error              String?
+  decided_via        ai_action_via?
+  decided_by_user_id String?
+  decided_at         DateTime?
+  code               String           @db.Char(4)
+  /// The message that asked for the approval by WhatsApp: an answer that quotes
+  /// it decides this request. Not modeled: the partial index `ai_action_notice_idx`.
+  notice_message_id  String?
+  created_at         DateTime         @default(now())
+  updated_at         DateTime         @default(now()) @updatedAt
+
+  account account           @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  // An agent is only soft-deleted: its history keeps its name and avatar.
+  agent   agent             @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  events  ai_action_event[]
+
+  @@unique([id, account_id])
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
+  @@index([account_id, status])
+  @@index([account_id, agent_id])
+  @@index([account_id, deal_id])
+  @@index([account_id, chat_id])
+  @@map("ai_action")
+}
+
+/// What happened to an action, in order: requested, notice_sent,
+/// notice_failed, decided, executed, failed, webhook_sent, webhook_failed,
+/// assumed.
+/// The WhatsApp notices of an account (Configurações › Aprovações): the user's
+/// number, verified by a code the notifier sends, what is sent and how the
+/// approval message reads. The notifier itself is the `device` with
+/// `is_notifier`. Not modeled: the CHECKs `ai_notification_verified_chk` and
+/// `ai_notification_attempts_chk`.
+model ai_notification_settings {
+  account_id        String    @id
+  /// Verified (digits, as WhatsApp addresses it), who verified it and when.
+  phone             String?
+  phone_verified_at DateTime?
+  user_id           String?
+  /// A number that waits for its code: only a keyed hash of the code is kept.
+  pending_phone     String?
+  verify_code_hash  String?
+  verify_expires_at DateTime?
+  verify_sent_at    DateTime?
+  verify_attempts   Int       @default(0)
+  approvals_on      Boolean   @default(true)
+  handoffs_on       Boolean   @default(true)
+  /// The approval message and the two answers; null is the default of the
+  /// account's language.
+  body              String?
+  yes_word          String?
+  no_word           String?
+  /// The last event of the notifier whose answers were read.
+  reply_cursor      Int       @default(0)
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @default(now()) @updatedAt
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  user    user?   @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@map("ai_notification_settings")
+}
+
+model ai_action_event {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  action_id  String
+  type       String
+  detail     Json?
+  created_at DateTime @default(now())
+
+  action ai_action @relation(fields: [action_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@index([action_id, created_at])
+  @@map("ai_action_event")
+}
+
+// ============================================================
+// OAUTH (the authorization server of the MCP connections)
+// ============================================================
+
+enum oauth_client_kind {
+  REGISTERED
+  METADATA_DOCUMENT
+}
+
+/// Who asks to connect. Not a tenant's row: a client exists before anyone
+/// signs in. `REGISTERED` came by Dynamic Client Registration and its
+/// `client_id` is ours; `METADATA_DOCUMENT` has the https URL of its own
+/// metadata as `client_id`, and this row is the copy last read from it
+/// (`updated_at` says when). Public clients only: there is no secret.
+/// Not modeled: the CHECK `oauth_client_redirects_chk` (at least one
+/// redirect URI).
+model oauth_client {
+  id            String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  client_id     String            @unique
+  kind          oauth_client_kind
+  name          String            @db.VarChar(120)
+  redirect_uris String[]
+  client_uri    String?
+  created_at    DateTime          @default(now())
+  updated_at    DateTime          @default(now())
+
+  grants oauth_grant[]
+  codes  oauth_code[]
+
+  @@index([created_at])
+  @@map("oauth_client")
+}
+
+/// An authorization code: what the consent screen hands the client, good for
+/// one exchange. Only its SHA-256 is stored. A second exchange revokes the
+/// grant the first one made (`grant_id`).
+model oauth_code {
+  id             String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  code_hash      String    @unique
+  client_id      String
+  account_id     String
+  user_id        String
+  agent_id       String
+  redirect_uri   String
+  code_challenge String
+  resource       String
+  expires_at     DateTime
+  consumed_at    DateTime?
+  grant_id       String?
+  created_at     DateTime  @default(now())
+
+  client  oauth_client @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  account account      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([expires_at])
+  @@map("oauth_code")
+}
+
+/// One authorization a user gave: a client may work on this MCP URL
+/// (`resource`) as exactly one agent. It is the credential listed in "API e
+/// MCP"; revoking it stamps `revoked_at` and deletes its tokens.
+model oauth_grant {
+  id           String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id   String
+  user_id      String
+  agent_id     String
+  client_id    String
+  resource     String
+  last_used_at DateTime?
+  revoked_at   DateTime?
+  created_at   DateTime  @default(now())
+
+  account account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  user    user          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  agent   agent         @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: Cascade)
+  client  oauth_client  @relation(fields: [client_id], references: [id], onDelete: Restrict)
+  tokens  oauth_token[]
+
+  @@index([account_id, created_at(sort: Desc)])
+  @@index([client_id])
+  @@map("oauth_grant")
+}
+
+enum oauth_token_kind {
+  ACCESS
+  REFRESH
+}
+
+/// The tokens of a grant, hashed like the `pgo_` ones (SHA-256, never the
+/// token). A refresh token is used once: `consumed_at` marks it, and showing a
+/// consumed one again revokes the grant. Not modeled: the CHECK
+/// `oauth_token_consumed_chk` (only a refresh token is consumed).
+model oauth_token {
+  id          String           @id @default(dbgenerated("(gen_random_uuid())::text"))
+  grant_id    String
+  kind        oauth_token_kind
+  token_hash  String           @unique
+  expires_at  DateTime
+  consumed_at DateTime?
+  created_at  DateTime         @default(now())
+
+  grant oauth_grant @relation(fields: [grant_id], references: [id], onDelete: Cascade)
+
+  @@index([grant_id])
+  @@map("oauth_token")
+}
+
+/// What each submission to an inbound webhook creates.
+enum pipeline_webhook_mode {
+  CONTACT
+  CONTACT_AND_DEAL
+}
+
+/// An inbound webhook of a pipeline: each JSON POST to `/api/hooks/<public_id>`
+/// creates a contact (or reuses the one with that e-mail or phone) and, in
+/// CONTACT_AND_DEAL, an open deal in `stage_id` (the entry stage when it is
+/// gone). The receiver reads it from the cache; every write drops the entry.
+model pipeline_webhook {
+  id               String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id       String
+  pipeline_id      String
+  /// In the URL (`wh_` + random); never reused.
+  public_id        String                @unique
+  name             String
+  mode             pipeline_webhook_mode
+  /// The stage a deal enters. A single-column FK so deleting the stage only
+  /// clears it (Prisma can't SET NULL one column of a composite key).
+  stage_id         String?
+  /// `[{ key, field }]`: the JSON key (a dotted path) and the contact's field
+  /// it fills (`name`, `phone` or `email`, each at most once).
+  field_map        Json
+  /// Tags given to the contact and to the deal. Ids of tags deleted since are
+  /// skipped when a submission arrives.
+  contact_tag_ids  String[]
+  deal_tag_ids     String[]
+  /// Reuse the live contact with the same e-mail or phone instead of failing.
+  reuse_contact    Boolean               @default(true)
+  is_active        Boolean               @default(true)
+  /// The optional token, sealed by `SecretCipher`; null when the URL alone is
+  /// enough.
+  sealed_token     String?
+  received_count   Int                   @default(0)
+  last_received_at DateTime?
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @default(now()) @updatedAt
+
+  account  account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage    pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+
+  @@index([account_id, pipeline_id])
+  @@map("pipeline_webhook")
 }

@@ -1,3 +1,5 @@
+import type { UserAvatarRef } from "./avatars.js";
+
 /**
  * JWT capability scope on the short-lived token issued at e-mail+password
  * sign-up. The token ONLY authorizes the send/verify-PIN endpoints. Shared
@@ -35,7 +37,8 @@ export interface MeResponseDTO {
   /** `false` for an account that only signs in with Google: it has no
    *  password to change. */
   hasPassword: boolean;
-  avatarUrl: string | null;
+  /** The illustration the user shows, picked in the profile. */
+  avatarRef: UserAvatarRef;
   /** The language of the interface and of the e-mails Pingo sends. */
   language: string;
   status: UserStatus;
@@ -100,7 +103,7 @@ export interface DevUserListItemDTO {
   email: string;
   accountId: string;
   accountName: string;
-  avatarUrl: string | null;
+  avatarRef: UserAvatarRef;
 }
 
 /** `POST /dev/impersonate` response: the same body as a real sign-in. */

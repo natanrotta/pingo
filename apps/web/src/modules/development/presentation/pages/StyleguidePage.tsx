@@ -20,10 +20,7 @@ import { FiEdit2, FiGrid, FiPlus, FiX } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { ToneTile, type Tone } from "@/shared/components/ui/ToneTile";
-import {
-  PageIconTile,
-  type PageAccent,
-} from "@/shared/components/ui/PageIconTile";
+import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { SectionCard } from "@/shared/components/ui/SectionCard";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
@@ -51,8 +48,10 @@ import { EntityCardSkeleton } from "@/shared/components/skeletons/EntityCardSkel
 import { SectionCardSkeleton } from "@/shared/components/skeletons/SectionCardSkeleton";
 import { FilterBarSkeleton } from "@/shared/components/skeletons/FilterBarSkeleton";
 import { useNotify } from "@/shared/hooks/useNotify";
+import { AgentsSection } from "../components/styleguide/AgentsSection";
 import { BubblesSection } from "../components/styleguide/BubblesSection";
 import { ComponentsSection } from "../components/styleguide/ComponentsSection";
+import { MotionSection } from "../components/styleguide/MotionSection";
 import { StyleguideLabel } from "../components/styleguide/StyleguideLabel";
 import { StyleguideSection } from "../components/styleguide/StyleguideSection";
 
@@ -232,15 +231,6 @@ function ButtonSection() {
   );
 }
 
-const PAGE_TILE_ACCENTS: PageAccent[] = [
-  "blue",
-  "purple",
-  "green",
-  "pink",
-  "orange",
-  "teal",
-  "gray",
-];
 const TILE_TONES: Tone[] = ["success", "info", "warning", "error", "neutral"];
 
 function BadgeSection() {
@@ -265,9 +255,7 @@ function BadgeSection() {
         ))}
       </Flex>
       <Flex gap={2} wrap="wrap" align="center" mt={4}>
-        {PAGE_TILE_ACCENTS.map((accent) => (
-          <PageIconTile key={accent} icon={FiGrid} accent={accent} />
-        ))}
+        <PageIconTile icon={FiGrid} />
       </Flex>
     </StyleguideSection>
   );
@@ -552,7 +540,9 @@ export function StyleguidePage() {
       <CardSection />
       <StateSection />
       <ControlSection />
+      <MotionSection />
       <ComponentsSection />
+      <AgentsSection />
       <OverlaySection />
       <BubblesSection />
     </Stack>

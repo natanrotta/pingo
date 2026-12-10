@@ -4,6 +4,7 @@
 // instruction.
 // ------------------------------------------------------------------
 
+import type { AgentRefDTO, AssigneeDTO } from "./assignee.js";
 import type { AvatarRef } from "./avatars.js";
 import type { DeviceType } from "./devices.js";
 import type { InstagramContext, InstagramPostRef } from "./instagram.js";
@@ -268,6 +269,8 @@ export interface ChatMessageDTO {
   reactions: MessageReactionDTO[];
   /** `null` when it has no file. */
   media: MessageMediaDTO | null;
+  /** The AI agent that sent it; `null` for a person's or a contact's. */
+  sentByAgent: AgentRefDTO | null;
 }
 
 /** A reaction to a message. A person has at most one per message. */
@@ -312,6 +315,8 @@ export interface ChatPreviewDTO extends ChatDTO {
   waitingSince: string | null;
   /** It has an Instagram comment or mention: the row marks it. */
   hasPostMessages: boolean;
+  /** Who answers it: the user, an agent, or nobody (`null`). */
+  assignee: AssigneeDTO | null;
 }
 
 /** The tabs of the inbox. `waiting`: the last message came in and nobody
@@ -448,4 +453,82 @@ export interface ChatMessagesPageDTO {
 export interface MarkChatReadResponseDTO {
   /** How many messages were marked. */
   read: number;
+}
+
+// ------------------------------------------------------------------
+// Scheduled messages — a text Pingo holds and sends to a chat at its time
+// (`/api/chats/:id/scheduled-messages`, `/api/scheduled-messages/:id`).
+// ------------------------------------------------------------------
+
+/** SCHEDULED waits for its time; SENT became a message of the chat; FAILED
+ *  was refused when its time came (it stays listed, to be rescheduled or
+ *  canceled, and nothing sends it again by itself); CANCELED was given up, by
+ *  a person or because its chat was deleted. */
+export const SCHEDULED_MESSAGE_STATUSES = [
+  "SCHEDULED",
+  "SENT",
+  "FAILED",
+  "CANCELED",
+] as const;
+export type ScheduledMessageStatus =
+  (typeof SCHEDULED_MESSAGE_STATUSES)[number];
+
+export const SCHEDULED_MESSAGE_LIMITS = {
+  /** Characters of the text. */
+  body: 4096,
+  /** Messages a chat has waiting (SCHEDULED) at once. */
+  maxPerChat: 20,
+} as const;
+
+/** Why a scheduled message was not sent. `message` is the sentence of `code`
+ *  (an `ErrorCode`), in the language of who reads. */
+export interface ScheduledMessageErrorDTO {
+  code: string;
+  message: string;
+}
+
+export interface ScheduledMessageDTO {
+  id: string;
+  chatId: string;
+  deviceId: string;
+  body: string;
+  /** ISO instant. */
+  scheduledAt: string;
+  status: ScheduledMessageStatus;
+  /** The message it became, once SENT. */
+  messageId: string | null;
+  /** Only when FAILED. */
+  error: ScheduledMessageErrorDTO | null;
+  createdAt: string;
+}
+
+/** `POST /chats/:id/scheduled-messages` body. `scheduledAt` is an ISO instant
+ *  with its offset, 5 minutes to 90 days ahead (`SCHEDULE_WINDOW`). */
+export interface CreateScheduledMessageRequestDTO {
+  body: string;
+  scheduledAt: string;
+}
+
+/** `PATCH /scheduled-messages/:id` body: at least one of the two. Only one
+ *  that is SCHEDULED or FAILED; it is SCHEDULED afterwards, and a FAILED one
+ *  needs a new time. */
+export interface UpdateScheduledMessageRequestDTO {
+  body?: string | undefined;
+  scheduledAt?: string | undefined;
+}
+
+/** `GET /chats/:id/scheduled-messages` 200: the SCHEDULED and FAILED ones of
+ *  the chat, the earliest first. */
+export interface ScheduledMessagesResponseDTO {
+  items: ScheduledMessageDTO[];
+}
+
+/** `details` of a 422 `SCHEDULED_MESSAGE_TIME_INVALID`. */
+export interface ScheduledMessageTimeInvalidDetails {
+  reason: "too_soon" | "too_far";
+}
+
+/** `details` of a 409 `SCHEDULED_MESSAGE_LIMIT_REACHED`. */
+export interface ScheduledMessageLimitDetails {
+  max: number;
 }

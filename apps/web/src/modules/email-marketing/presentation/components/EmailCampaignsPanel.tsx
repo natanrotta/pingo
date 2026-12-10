@@ -2,7 +2,12 @@ import { memo, useMemo, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_CAMPAIGN_STATUSES } from "@pingo/shared-types";
-import { FiSearch, FiSend } from "@/shared/components/icons";
+import {
+  FiCircleDot,
+  FiLayoutTemplate,
+  FiSearch,
+  FiSend,
+} from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
 import {
@@ -200,6 +205,7 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
           </Box>
           <FilterMenu<Status | typeof ALL>
             label={t("campaigns.table.status")}
+            icon={FiCircleDot}
             value={status}
             allValue={ALL}
             options={statusOptions}
@@ -208,6 +214,7 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
           />
           <FilterMenu<string>
             label={t("campaigns.template")}
+            icon={FiLayoutTemplate}
             value={templateId}
             allValue={ALL}
             options={templateOptions}

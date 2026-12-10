@@ -47,7 +47,16 @@ describe("ChatMessage", () => {
       deletedScope: null,
       reactions: [],
       media: null,
+      sentByAgent: null,
     });
+  });
+
+  it("names the agent that sent it", () => {
+    const agent = { id: "agent-1", name: "Vendas", color: 3 };
+    expect(
+      makeChatMessage({ fromMe: true, sentByAgent: agent }).toJSON()
+        .sentByAgent,
+    ).toEqual(agent);
   });
 
   it("says where its file is", () => {

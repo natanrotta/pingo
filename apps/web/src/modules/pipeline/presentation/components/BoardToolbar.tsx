@@ -1,15 +1,25 @@
 import { memo, useMemo } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { DEAL_SORTS, DEAL_STATUSES } from "@pingo/shared-types";
+import {
+  DEAL_SORTS,
+  DEAL_STATUSES,
+  type AgentRefDTO,
+} from "@pingo/shared-types";
 import { TagDot, TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
 import type {
   DealSort,
   PipelineBoard,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import type { StatusFilter } from "@/modules/pipeline/presentation/utils/boardFilters";
+import type {
+  AssigneeChoice,
+  StatusFilter,
+} from "@/modules/pipeline/presentation/utils/boardFilters";
+import { FiArrowUpDown, FiCircleDot, FiUserRound } from "@/shared/components/icons";
+import { AssigneeAvatar } from "@/shared/components/ui/AssigneeAvatar";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
+import { PipelineSettingsMenu } from "./PipelineSettingsMenu";
 
 interface BoardToolbarProps {
   search: string;
@@ -20,16 +30,26 @@ interface BoardToolbarProps {
   onClearTags: () => void;
   status: StatusFilter;
   onStatusChange: (status: StatusFilter) => void;
+  /** The agents a deal can be with (the active ones). */
+  agents: readonly AgentRefDTO[];
+  /** The illustration of the session's user, on the option of its deals. */
+  userAvatarRef?: string | null;
+  assignee: AssigneeChoice;
+  onAssigneeChange: (assignee: AssigneeChoice) => void;
   sort: DealSort;
   onSortChange: (sort: DealSort) => void;
   counts: PipelineBoard | undefined;
+  /** The gear at the end: the origin's stages and webhooks. */
+  onEditStages?: () => void;
+  onOpenWebhooks?: () => void;
 }
 
 /** The dot of each status in the menu: blue open, green won, red lost. */
 const STATUS_DOT = { OPEN: "blue", WON: "green", LOST: "red" } as const;
 
-/** Above the board: the search, the tags, the status, the order and, at the
- *  end, how many deals match, open, won and lost. */
+/** Above the board: the search, the tags, the status, the assignee, the
+ *  order and, at the end, how many deals match, open, won and lost, and the
+ *  gear of the origin's settings. */
 export const BoardToolbar = memo(function BoardToolbar({
   search,
   onSearchChange,
@@ -39,11 +59,49 @@ export const BoardToolbar = memo(function BoardToolbar({
   onClearTags,
   status,
   onStatusChange,
+  agents,
+  userAvatarRef,
+  assignee,
+  onAssigneeChange,
   sort,
   onSortChange,
   counts,
+  onEditStages,
+  onOpenWebhooks,
 }: BoardToolbarProps) {
   const { t } = useTranslation("pipeline");
+  const { t: tc } = useTranslation("common");
+  const assigneeOptions = useMemo(
+    () => [
+      { value: "all", label: t("deals.assignee.filter.all") },
+      {
+        value: "user",
+        label: t("deals.assignee.filter.user"),
+        icon: (
+          <AssigneeAvatar
+            assignee={{ type: "user", avatarRef: userAvatarRef }}
+            size={16}
+          />
+        ),
+      },
+      {
+        value: "none",
+        label: tc("assignee.nobody"),
+        icon: <AssigneeAvatar assignee={null} size={16} />,
+      },
+      ...agents.map((agent) => ({
+        value: agent.id,
+        label: agent.name,
+        icon: (
+          <AssigneeAvatar
+            assignee={{ type: "agent", color: agent.color }}
+            size={16}
+          />
+        ),
+      })),
+    ],
+    [agents, userAvatarRef, t, tc],
+  );
   const statusOptions = useMemo(
     () => [
       { value: "all" as const, label: t("deals.status.menu.all") },
@@ -78,14 +136,25 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <FilterMenu<StatusFilter>
         label={t("deals.status.label")}
+        icon={FiCircleDot}
         value={status}
         allValue="all"
         options={statusOptions}
         onChange={onStatusChange}
         dataCy="pipeline-status-filter"
       />
+      <FilterMenu<AssigneeChoice>
+        label={tc("assignee.label")}
+        icon={FiUserRound}
+        value={assignee}
+        allValue="all"
+        options={assigneeOptions}
+        onChange={onAssigneeChange}
+        dataCy="pipeline-assignee-filter"
+      />
       <FilterMenu<DealSort>
         label={t("deals.sort.idle")}
+        icon={FiArrowUpDown}
         value={sort}
         allValue="manual"
         options={sortOptions}
@@ -94,6 +163,12 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <Box flex="1" />
       {counts ? <BoardSummary counts={counts} /> : null}
+      {onEditStages && onOpenWebhooks ? (
+        <PipelineSettingsMenu
+          onEditStages={onEditStages}
+          onOpenWebhooks={onOpenWebhooks}
+        />
+      ) : null}
     </Flex>
   );
 });

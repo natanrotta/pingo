@@ -7,6 +7,8 @@ import { DI_TOKENS } from "./tokens";
 import { registerUserModule } from "@modules/user/user.module";
 import { registerAuthModule } from "@modules/auth/auth.module";
 import { registerAccountModule } from "@modules/account/account.module";
+import { registerAiActionsModule } from "@modules/ai-actions/ai-actions.module";
+import { registerOAuthModule } from "@modules/oauth/oauth.module";
 import { registerContactsModule } from "@modules/contacts/contacts.module";
 import { registerPipelineModule } from "@modules/pipeline/pipeline.module";
 import { registerEmailMarketingModule } from "@modules/email-marketing/email-marketing.module";
@@ -17,6 +19,7 @@ import { registerMessagingModule } from "@modules/messaging/messaging.module";
 import { registerRepliesModule } from "@modules/replies/replies.module";
 import { registerWhatsAppOfficialModule } from "@modules/whatsapp-official/whatsapp-official.module";
 import { registerInstagramModule } from "@modules/instagram/instagram.module";
+import { registerPublicApiModule } from "@modules/public-api/public-api.module";
 import { registerWebhooksModule } from "@modules/webhooks/webhooks.module";
 import { IMailProvider } from "@shared/provider/mail-provider.interface";
 import { RetryLater } from "@shared/util/retry-later";
@@ -59,6 +62,8 @@ import { PinoLoggerProvider } from "@core/provider/logger/pino-logger-provider";
 registerUserModule(container);
 registerAuthModule(container);
 registerAccountModule(container);
+registerAiActionsModule(container);
+registerOAuthModule(container);
 registerContactsModule(container);
 registerPipelineModule(container);
 registerEmailMarketingModule(container);
@@ -70,6 +75,7 @@ registerRepliesModule(container);
 registerWebhooksModule(container);
 registerWhatsAppOfficialModule(container);
 registerInstagramModule(container);
+registerPublicApiModule(container);
 
 // ── Providers ──
 container.registerSingleton<ICacheProvider>(

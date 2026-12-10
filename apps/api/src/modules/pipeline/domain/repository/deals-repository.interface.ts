@@ -1,9 +1,12 @@
 import type {
+  AssigneeDTO,
+  AssigneeFilter,
   AvatarRef,
   DealSort,
   DealStatus,
   TagColor,
 } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import type { Deal } from "../entity/deal.entity";
 import type { DealPagePosition } from "../value-object/deal-cursor";
 
@@ -42,6 +45,26 @@ export interface DealFilter {
   tagIds?: string[];
   /** Empty or absent: every status. */
   statuses?: DealStatus[];
+  /** With any user, with nobody, or with one agent. */
+  assignee?: AssigneeFilter;
+  /** The deals of one contact. */
+  contactId?: string;
+  /** In their stage since this instant or before: the ones that stopped. */
+  enteredBefore?: Date;
+}
+
+/** A deal an import made. */
+export interface ImportedDeal {
+  id: string;
+  contactId: string;
+}
+
+/** A deal after `assign`: `from` is who had it, and `changed` is false when
+ *  it was already with the target (nothing was written). */
+export interface DealAssignment {
+  deal: Deal;
+  from: AssigneeDTO | null;
+  changed: boolean;
 }
 
 export interface DealTagRef {
@@ -71,11 +94,13 @@ export interface DealCard {
   };
   contactTags: DealTagRef[];
   dealTags: DealTagRef[];
+  assignee: AssigneeDTO | null;
 }
 
 export interface DealColumnQuery {
   pipelineId: string;
-  stageId: string;
+  /** Absent: every stage of the pipeline, in one list. */
+  stageId?: string;
   filter: DealFilter;
   sort: DealSort;
   after?: DealPagePosition;
@@ -95,6 +120,27 @@ export interface DealBoardCounts {
   lost: number;
 }
 
+/** Deals and what they are worth together; a deal with no value adds 0. */
+export interface DealTotals {
+  deals: number;
+  valueCents: number;
+}
+
+/** The numbers of a pipeline report, by the ids of pipeline and stage. */
+export interface DealsReport {
+  /** The open deals as they are now, whatever the period. */
+  open: ({ pipelineId: string; stageId: string } & DealTotals)[];
+  /** The deals that are won or lost now and closed in the period; a lost
+   *  one by its reason (null: none given). A deal reopened since is in none. */
+  closed: ({
+    pipelineId: string;
+    status: Exclude<DealStatus, "OPEN">;
+    lostReason: string | null;
+  } & DealTotals)[];
+  /** The deals created in the period that still exist. */
+  created: { pipelineId: string; deals: number }[];
+}
+
 /**
  * Deals of live contacts only: a contact deleted for good takes its deals
  * with it (trigger `contact_deals`). Every write that places a deal locks the
@@ -107,7 +153,14 @@ export interface IDealsRepository {
   findCard(accountId: string, id: string): Promise<DealCard | null>;
   /** In manual order: by position, byte by byte. */
   listByStage(accountId: string, stageId: string): Promise<Deal[]>;
-  /** One page of one column of the pipeline. */
+  /** The contact's deals in every pipeline of the account, the newest
+   *  first, at most `limit`. */
+  listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<Deal[]>;
+  /** One page of one column of the pipeline, or of the whole pipeline. */
   listColumn(
     accountId: string,
     query: DealColumnQuery,
@@ -129,13 +182,13 @@ export interface IDealsRepository {
    *  contact may already have deals in the pipeline: it gets one more. A
    *  contact that is not a live one of the account is skipped. The stage is
    *  checked like `create`. Null when the pipeline is not the account's, else
-   *  how many deals were made. */
+   *  the deals made, in the order given. */
   importMany(
     accountId: string,
     pipelineId: string,
     stageId: string,
     contactIds: string[],
-  ): Promise<number | null>;
+  ): Promise<ImportedDeal[] | null>;
   /** Won or lost: to the top of Concluído. Open: back to the top of the
    *  stage it closed from, or Base. Won ↔ lost stays where it is. Null when
    *  the deal is gone. */
@@ -162,4 +215,34 @@ export interface IDealsRepository {
   /** The deal's own tags, all of them; false when it is gone. */
   setTags(accountId: string, id: string, tagIds: string[]): Promise<boolean>;
   delete(accountId: string, id: string): Promise<boolean>;
+  /** To the target, or to nobody. A user that is not a live one of the
+   *  account is `USER_NOT_FOUND`; the caller checks an agent. Null when the
+   *  deal is gone. */
+  assign(
+    accountId: string,
+    id: string,
+    target: AssigneeTarget,
+  ): Promise<DealAssignment | null>;
+  /** The agent takes a deal that is with nobody, in one statement: of two
+   *  agents asking at once, one gets it. `claimed` is false when nothing was
+   *  written; the deal says who it is with. Null when the deal is gone. */
+  claimForAgent(
+    accountId: string,
+    id: string,
+    agentId: string,
+  ): Promise<{ deal: Deal; claimed: boolean } | null>;
+  /** Every deal of the agent goes to the user, a live one of the account
+   *  (else none moves), or to nobody (`null`). How many moved. No history is written. */
+  reassignAgentDeals(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number>;
+  /** How many deals each agent of the account has; one with none is absent. */
+  countDealsByAgent(accountId: string): Promise<Map<string, number>>;
+  /** The account's deals counted for a report: `from` counts, `to` does not. */
+  report(
+    accountId: string,
+    period: { from: Date; to: Date },
+  ): Promise<DealsReport>;
 }

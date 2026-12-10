@@ -1,6 +1,8 @@
-import type { DeviceType } from "@pingo/shared-types";
+import type { UserAvatarRef, DeviceType } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
   Chat,
+  type ChatAssignee,
   type ChatProps,
 } from "@modules/conversations/domain/entity/chat.entity";
 import {
@@ -12,12 +14,21 @@ import {
   type InboxState,
 } from "@modules/conversations/domain/entity/chat-preview.entity";
 import type {
+  ChatClaim,
+  DailyActivity,
+  DailyActivityQuery,
+  ReportPeriod,
+  ResponseTimes,
+  ResponseTimeStats,
+  UnansweredChats,
+  UnansweredFilter,
   IConversationsRepository,
   InboxFilter,
   InboxPage,
   ListChatsFilter,
   ListMessagesFilter,
   SearchMessagesFilter,
+  SetAssigneeResult,
 } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { ReadReceiptTarget } from "@modules/conversations/domain/provider/channel.interface";
 import { searchFold } from "@shared/util/search-terms";
@@ -52,12 +63,50 @@ const isBefore = (
   (message.sentAt.getTime() === position.sentAt.getTime() &&
     message.id < position.id);
 
+/** What a report counts, as the SQL does: no reaction, no notice, no send
+ *  that failed. */
+const countsInReports = (message: ChatMessageProps): boolean =>
+  !["reaction", "revoke", "system"].includes(message.type) &&
+  !/^(comment|mention):/.test(message.waMessageId ?? "") &&
+  !(message.fromMe && message.status === "FAILED");
+
+const statsOf = (waits: (number | null)[]): ResponseTimeStats => {
+  const seconds = waits
+    .filter((wait): wait is number => wait !== null)
+    .sort((a, b) => a - b);
+  const middle = seconds.length / 2;
+  return {
+    answered: seconds.length,
+    waiting: waits.length - seconds.length,
+    averageSeconds:
+      seconds.length === 0
+        ? null
+        : seconds.reduce((sum, wait) => sum + wait, 0) / seconds.length,
+    medianSeconds:
+      seconds.length === 0
+        ? null
+        : seconds.length % 2 === 1
+          ? seconds[Math.floor(middle)]!
+          : (seconds[middle - 1]! + seconds[middle]!) / 2,
+  };
+};
+
 /** In-memory inbox for specs. The `add*` methods play the connector. A row
  *  belongs to the account given here unless the spec passes another `accountId`. */
 export class InMemoryConversationsRepository implements IConversationsRepository {
   private readonly chats: ChatRow[] = [];
   private readonly messages: Owned<ChatMessageProps>[] = [];
   private readonly senders = new Map<string, string>();
+  private readonly users = new Map<
+    string,
+    { accountId: string; name: string; avatarRef: UserAvatarRef }
+  >();
+  private readonly agents = new Map<
+    string,
+    Extract<ChatAssignee, { type: "agent" }>
+  >();
+  /** How many times the assignee of a chat was written, for specs. */
+  assigneeWrites = 0;
 
   constructor(private readonly defaultAccountId = "account-1") {}
 
@@ -150,6 +199,27 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     );
   }
 
+  async listChatsByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<Chat[]> {
+    return this.chats
+      .filter(
+        (chat) =>
+          chat.accountId === accountId &&
+          chat.contactId === contactId &&
+          !chat.deletedAt,
+      )
+      .sort(
+        (a, b) =>
+          (b.lastMessageAt?.getTime() ?? -1) -
+            (a.lastMessageAt?.getTime() ?? -1) || (a.id < b.id ? 1 : -1),
+      )
+      .slice(0, limit)
+      .map((row) => new Chat(chatPropsOf(row)));
+  }
+
   async listChats(
     accountId: string,
     deviceId: string,
@@ -180,10 +250,18 @@ export class InMemoryConversationsRepository implements IConversationsRepository
       from,
       to,
       chatIds,
+      assignee,
       after,
       limit,
     }: InboxFilter,
   ): Promise<InboxPage> {
+    const isWith = (chat: ChatRow): boolean => {
+      const current = chat.assignee ?? null;
+      if (assignee === undefined) return true;
+      if (assignee === "none") return current === null;
+      if (assignee === "user") return current?.type === "user";
+      return current?.type === "agent" && current.id === assignee.agentId;
+    };
     const term = searchFold(search ?? "");
     const tabs: Record<InboxFilter["tab"], (chat: ChatRow) => boolean> = {
       all: () => true,
@@ -202,6 +280,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
           (!types || types.includes(chat.type)) &&
           (!chatIds || chatIds.includes(chat.id)) &&
           tabs[tab](chat) &&
+          isWith(chat) &&
           (!from ||
             (chat.lastMessageAt !== null && chat.lastMessageAt >= from)) &&
           (!to || (chat.lastMessageAt !== null && chat.lastMessageAt <= to)) &&
@@ -490,6 +569,248 @@ export class InMemoryConversationsRepository implements IConversationsRepository
         senderJid: this.senders.get(message.id) ?? null,
       })),
     };
+  }
+
+  /** A user of the account: only one of them can be given a chat. */
+  addUser(
+    id: string,
+    name = "Ana",
+    accountId = this.defaultAccountId,
+    avatarRef: UserAvatarRef = "user-01",
+  ): void {
+    this.users.set(id, { accountId, name, avatarRef });
+  }
+
+  /** What the chats of an agent show of it; without it, its id. */
+  addAgent(
+    agent: Omit<Extract<ChatAssignee, { type: "agent" }>, "type">,
+  ): void {
+    this.agents.set(agent.id, { type: "agent", ...agent });
+  }
+
+  /** Who a chat is with, for specs. */
+  assigneeOf(chatId: string): ChatAssignee | null {
+    return this.chats.find((row) => row.id === chatId)?.assignee ?? null;
+  }
+
+  private liveChat(accountId: string, chatId: string): ChatRow | undefined {
+    return this.chats.find(
+      (row) =>
+        row.accountId === accountId && row.id === chatId && !row.deletedAt,
+    );
+  }
+
+  private agent(id: string): ChatAssignee {
+    return (
+      this.agents.get(id) ?? { type: "agent", id, key: id, name: id, color: 0 }
+    );
+  }
+
+  async setAssignee(
+    accountId: string,
+    chatId: string,
+    assignee: AssigneeTarget,
+  ): Promise<SetAssigneeResult> {
+    const user =
+      assignee?.type === "user" ? this.users.get(assignee.userId) : undefined;
+    if (assignee?.type === "user" && user?.accountId !== accountId) {
+      return "assignee_not_found";
+    }
+    const chat = this.liveChat(accountId, chatId);
+    if (!chat) return "chat_not_found";
+    const next: ChatAssignee | null =
+      assignee === null
+        ? null
+        : assignee.type === "agent"
+          ? this.agent(assignee.agentId)
+          : {
+              type: "user",
+              id: assignee.userId,
+              name: user?.name ?? "",
+              avatarRef: user?.avatarRef ?? "user-01",
+            };
+    const current = chat.assignee ?? null;
+    if (current?.type === next?.type && current?.id === next?.id) return "set";
+    chat.assignee = next;
+    this.assigneeWrites += 1;
+    return "set";
+  }
+
+  async claimChatForAgent(
+    accountId: string,
+    chatId: string,
+    agentId: string,
+  ): Promise<ChatClaim> {
+    const chat = this.liveChat(accountId, chatId);
+    if (!chat) return "chat_not_found";
+    if (!chat.assignee) {
+      chat.assignee = this.agent(agentId);
+      this.assigneeWrites += 1;
+      return "claimed";
+    }
+    return chat.assignee.type === "agent" && chat.assignee.id === agentId
+      ? "own"
+      : "taken";
+  }
+
+  async reassignAgentChats(
+    accountId: string,
+    agentId: string,
+    userId: string | null,
+  ): Promise<number> {
+    const user = userId === null ? null : this.users.get(userId);
+    if (userId !== null && user?.accountId !== accountId) return 0;
+    const chats = this.chats.filter(
+      (row) =>
+        row.accountId === accountId &&
+        row.assignee?.type === "agent" &&
+        row.assignee.id === agentId,
+    );
+    for (const chat of chats) {
+      chat.assignee = user
+        ? {
+            type: "user",
+            id: userId as string,
+            name: user.name,
+            avatarRef: user.avatarRef,
+          }
+        : null;
+    }
+    return chats.length;
+  }
+
+  async countChatsByAgent(accountId: string): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    for (const chat of this.chats) {
+      if (
+        chat.accountId !== accountId ||
+        chat.deletedAt ||
+        chat.assignee?.type !== "agent"
+      ) {
+        continue;
+      }
+      counts.set(chat.assignee.id, (counts.get(chat.assignee.id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** The messages a report reads, oldest first: of live chats of the account. */
+  private reported(
+    accountId: string,
+    deviceId: string | undefined,
+  ): { message: Owned<ChatMessageProps>; chat: ChatRow }[] {
+    return this.messages
+      .flatMap((message) => {
+        const chat = this.chats.find(
+          (row) => row.id === message.chatId && row.accountId === accountId,
+        );
+        return chat &&
+          !chat.deletedAt &&
+          message.accountId === accountId &&
+          (!deviceId || message.deviceId === deviceId) &&
+          countsInReports(message)
+          ? [{ message, chat }]
+          : [];
+      })
+      .sort((a, b) => -newestFirst(a.message, b.message));
+  }
+
+  async responseTimes(
+    accountId: string,
+    { from, to, deviceId }: ReportPeriod & { deviceId?: string | undefined },
+  ): Promise<ResponseTimes> {
+    const waits = new Map<string, (number | null)[]>();
+    const open = new Map<
+      string,
+      { at: Date; list: (number | null)[]; index: number }
+    >();
+    const last = new Map<string, boolean>();
+    for (const { message, chat } of this.reported(accountId, deviceId)) {
+      if (chat.isGroup || message.sentAt < from) continue;
+      const turned = last.get(chat.id) !== message.fromMe;
+      last.set(chat.id, message.fromMe);
+      if (!turned) continue;
+      const waiting = open.get(chat.id);
+      if (message.fromMe) {
+        if (!waiting) continue;
+        waiting.list[waiting.index] =
+          (message.sentAt.getTime() - waiting.at.getTime()) / 1000;
+        open.delete(chat.id);
+      } else if (message.sentAt < to) {
+        const list = waits.get(message.deviceId) ?? [];
+        waits.set(message.deviceId, list);
+        open.set(chat.id, {
+          at: message.sentAt,
+          list,
+          index: list.push(null) - 1,
+        });
+      }
+    }
+    return {
+      total: statsOf([...waits.values()].flat()),
+      byDevice: [...waits]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([id, list]) => ({ deviceId: id, ...statsOf(list) })),
+    };
+  }
+
+  async listUnanswered(
+    accountId: string,
+    { deviceId, since, includeGroups, limit }: UnansweredFilter,
+  ): Promise<UnansweredChats> {
+    const found = this.chats
+      .flatMap((chat) =>
+        chat.accountId === accountId &&
+        !chat.deletedAt &&
+        chat.waitingSince &&
+        (!deviceId || chat.deviceId === deviceId) &&
+        (includeGroups || !chat.isGroup) &&
+        (!since?.from || chat.waitingSince >= since.from) &&
+        (!since?.to || chat.waitingSince < since.to)
+          ? [{ id: chat.id, since: chat.waitingSince }]
+          : [],
+      )
+      .sort(
+        (a, b) =>
+          a.since.getTime() - b.since.getTime() || (a.id < b.id ? -1 : 1),
+      );
+    return {
+      total: found.length,
+      chats: await this.findChatPreviews(
+        accountId,
+        found.slice(0, limit).map(({ id }) => id),
+      ),
+    };
+  }
+
+  async dailyActivity(
+    accountId: string,
+    { from, to, timeZone, deviceId }: DailyActivityQuery,
+  ): Promise<DailyActivity[]> {
+    // `en-CA` writes a date as YYYY-MM-DD.
+    const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone });
+    const days = new Map<string, DailyActivity & { seen: Set<string> }>();
+    for (const { message } of this.reported(accountId, deviceId)) {
+      if (message.sentAt < from || message.sentAt >= to) continue;
+      const day = dayOf.format(message.sentAt);
+      const key = `${day} ${message.deviceId}`;
+      const row = days.get(key) ?? {
+        deviceId: message.deviceId,
+        day,
+        chats: 0,
+        inbound: 0,
+        outbound: 0,
+        seen: new Set<string>(),
+      };
+      days.set(key, row);
+      row.seen.add(message.chatId);
+      row.chats = row.seen.size;
+      if (message.fromMe) row.outbound += 1;
+      else row.inbound += 1;
+    }
+    return [...days]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([, { seen: _seen, ...row }]) => row);
   }
 
   /** Plays `message.sender_jid`, which the entity does not carry. */

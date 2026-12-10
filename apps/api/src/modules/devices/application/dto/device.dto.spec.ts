@@ -119,9 +119,11 @@ describe("device DTOs", () => {
     });
 
     it("rejects a non-url and a non-https scheme", () => {
-      expect(() =>
-        UpdateDeviceWebhooksDTOSchema.parse({ onConnect: "not-a-url" }),
-      ).toThrow();
+      // A validation error, not a crash of the port check.
+      expect(
+        UpdateDeviceWebhooksDTOSchema.safeParse({ onConnect: "not-a-url" })
+          .success,
+      ).toBe(false);
       expect(() =>
         UpdateDeviceWebhooksDTOSchema.parse({
           onConnect: "ftp://hook/connect",

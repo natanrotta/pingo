@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiAtSign, FiClock, FiMessageCircle } from "@/shared/components/icons";
+import { AgentAvatar } from "@/shared/components/ui/AgentAvatar";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
 import { DEVICE_CAPABILITIES } from "@/modules/devices";
@@ -33,7 +34,8 @@ interface ChatListRowProps {
 }
 
 /** One line of the conversation list (`.ci`): who, how long they wait (or
- *  when the last message was), what it says, and how much is unread. */
+ *  when the last message was), what it says, and how much is unread. An
+ *  agent that answers the chat shows at the corner of the picture. */
 export const ChatListRow = memo(function ChatListRow({
   chat,
   optionId,
@@ -56,6 +58,10 @@ export const ChatListRow = memo(function ChatListRow({
       : 0;
   const quiet = isSelected ? "text.secondary" : "text.muted";
   const channel = tc(`deviceType.${chat.type}`);
+  const agent = chat.assignee?.type === "agent" ? chat.assignee : null;
+  const attendedBy = agent
+    ? t("assignee.attendedBy", { name: agent.name })
+    : undefined;
 
   return (
     <Box
@@ -76,21 +82,42 @@ export const ChatListRow = memo(function ChatListRow({
       borderRadius="10px"
       cursor="pointer"
       data-selected={isSelected || undefined}
-      bg={isSelected ? "bg.selected" : "transparent"}
-      transition="background-color 120ms ease"
-      _hover={{ bg: isSelected ? "bg.selected" : "bg.hover" }}
+      bg={isSelected ? "bg.brand.subtle" : "transparent"}
+      boxShadow={
+        isSelected ? "inset 0 0 0 1px {colors.brand.emphasized}" : undefined
+      }
+      transition="background-color 120ms ease, box-shadow 120ms ease"
+      _hover={{ bg: isSelected ? "bg.brand.subtle" : "bg.hover" }}
     >
-      <ChatAvatar
-        name={chat.isGroup ? null : chat.name}
-        src={chat.avatarUrl}
-        avatarRef={chat.avatarRef}
-        groupSeed={chat.id}
-        isGroup={chat.isGroup}
-        channel={chat.type}
-        channelLabel={
-          deviceName ? t("channelOf", { channel, device: deviceName }) : channel
-        }
-      />
+      <Box position="relative" flexShrink={0}>
+        <ChatAvatar
+          name={chat.isGroup ? null : chat.name}
+          src={chat.avatarUrl}
+          avatarRef={chat.avatarRef}
+          groupSeed={chat.id}
+          isGroup={chat.isGroup}
+          channel={chat.type}
+          channelLabel={
+            deviceName
+              ? t("channelOf", { channel, device: deviceName })
+              : channel
+          }
+        />
+        {agent ? (
+          <chakra.span
+            position="absolute"
+            left="-2px"
+            bottom="-2px"
+            display="inline-flex"
+            borderRadius="full"
+            boxShadow={`0 0 0 2px {colors.${isSelected ? "bg.brand.subtle" : "bg.canvas"}}`}
+            title={attendedBy}
+            data-cy="chat-list-agent"
+          >
+            <AgentAvatar color={agent.color} size={15} />
+          </chakra.span>
+        ) : null}
+      </Box>
       <Flex direction="column" gap="2px" flex="1" minW={0}>
         <Flex align="center" gap={2} minW={0}>
           <Text
@@ -105,6 +132,11 @@ export const ChatListRow = memo(function ChatListRow({
               <chakra.span srOnly>{`${t("group")}: `}</chakra.span>
             )}
             {chatTitle(chat, t)}
+            {/* Words for a screen reader: a title on a span is not read
+                inside an option. */}
+            {attendedBy ? (
+              <chakra.span srOnly>{`, ${attendedBy}`}</chakra.span>
+            ) : null}
           </Text>
           <LineTime chat={chat} now={now} color={quiet} />
         </Flex>

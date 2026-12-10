@@ -54,10 +54,7 @@ describe("useApiTokens", () => {
     await act(() =>
       result.current.mutateAsync({
         name: "t",
-        scopes: ["read"],
-        deviceIds: ["d1"],
-        recipientRule: "known",
-        allowMediaUrls: false,
+        agentAccess: "all",
       }),
     );
     expect(invalidate).toHaveBeenCalledWith(LIST);

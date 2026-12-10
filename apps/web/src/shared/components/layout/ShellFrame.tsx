@@ -11,8 +11,12 @@ interface ShellFrameProps {
   isBusy?: boolean;
 }
 
-const BACKDROP =
-  "radial-gradient(1200px 600px at 0% 0%, {colors.bg.backdrop-glow} 0%, {colors.bg.backdrop} 60%)";
+// Night with a blue haze at the top left, over a faint glow (the prototype's
+// Grafite + Azul elétrico backdrop).
+const BACKDROP = [
+  "radial-gradient(760px 420px at 0% 0%, {colors.bg.backdrop-tint}, transparent 62%)",
+  "radial-gradient(1200px 640px at 0% 0%, {colors.bg.backdrop-glow} 0%, {colors.bg.backdrop} 64%)",
+].join(", ");
 
 /**
  * The authenticated frame, shared by `AppShell` and its skeleton: the content

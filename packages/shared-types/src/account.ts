@@ -1,14 +1,12 @@
+import type { ApiTokenAgentAccess } from "./ai-actions.js";
+
 // ------------------------------------------------------------------
-// Account — API tokens (`pgo_…`), for `/api/v1` and `/api/mcp`.
+// Account — API tokens (`pgo_…`), for `/api/v1` and `/api/mcp`. A token only
+// authenticates: what an agent may do is the agent's policy.
 // ------------------------------------------------------------------
 
-/** What a token may do. A new token needs at least one. */
-export const API_TOKEN_SCOPES = ["read", "send", "contacts"] as const;
-
-export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
-
-/** Who a token may send to: `anyone`, or only `known` people, who already
- *  wrote to the device. */
+/** Who a send may reach: `anyone`, or only `known` people, who already wrote
+ *  to the device. No token carries it any more; the send use cases still take it. */
 export const API_TOKEN_RECIPIENT_RULES = ["anyone", "known"] as const;
 
 export type ApiTokenRecipientRule = (typeof API_TOKEN_RECIPIENT_RULES)[number];
@@ -17,17 +15,10 @@ export type ApiTokenRecipientRule = (typeof API_TOKEN_RECIPIENT_RULES)[number];
 export interface ApiTokenDTO {
   id: string;
   name: string;
-  scopes: ApiTokenScope[];
-  /** The device it works with. Empty = every device of the account (no token
-   *  made by the dashboard). */
-  deviceIds: string[];
-  /** Phones (digits) or chat JIDs it may SEND to. Empty = anyone. It does not
-   *  limit what it may read. */
-  allowedRecipients: string[];
-  recipientRule: ApiTokenRecipientRule;
-  /** Its sends may carry a file from a URL. Off by default: whoever tricks the
-   *  agent could leak data in the URL that is fetched. */
-  allowMediaUrls: boolean;
+  /** `all`: every agent of the account, the ones created later too. */
+  agentAccess: ApiTokenAgentAccess;
+  /** The agents it may connect as, when `selected`. */
+  agentIds: string[];
   /** Display-safe fragment (`pgo_abcd…wxyz`) — never the secret. */
   prefix: string;
   createdAt: string;
@@ -38,13 +29,8 @@ export interface ApiTokenDTO {
 /** `POST /account/api-tokens` body. */
 export interface CreateApiTokenRequestDTO {
   name: string;
-  scopes: ApiTokenScope[];
-  /** Exactly one device of the account. */
-  deviceIds: string[];
-  recipientRule: ApiTokenRecipientRule;
-  /** A list on top of the rule; the dashboard sends none. */
-  allowedRecipients?: string[];
-  allowMediaUrls: boolean;
+  agentAccess: ApiTokenAgentAccess;
+  agentIds?: string[];
 }
 
 /** `POST /account/api-tokens` 201 — the only time the clear token exists
@@ -52,4 +38,37 @@ export interface CreateApiTokenRequestDTO {
 export interface CreateApiTokenResponseDTO {
   token: string;
   apiToken: ApiTokenDTO;
+}
+
+/** An MCP tool as the model reads it, for the reference of the dashboard. */
+export interface McpToolReferenceDTO {
+  name: string;
+  title: string;
+  description: string;
+  /** Changes nothing. A tool that writes is an action of the agent's policy:
+   *  it runs, waits for the user's approval, or is refused. */
+  readOnly: boolean;
+  /** JSON Schema of its arguments. */
+  inputSchema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+/** An MCP prompt: a ready task that names the tools it uses. */
+export interface McpPromptReferenceDTO {
+  name: string;
+  title: string;
+  description: string;
+  arguments: { name: string; description: string }[];
+  tools: string[];
+}
+
+/** `GET /developer/mcp`: what the MCP server offers, from the server itself. */
+export interface McpReferenceDTO {
+  /** What the server tells the model when it connects. */
+  instructions: string;
+  tools: McpToolReferenceDTO[];
+  prompts: McpPromptReferenceDTO[];
 }

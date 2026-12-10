@@ -527,7 +527,7 @@
     "messagesPerChat": "Mensagens por conversa",
     "messagesPerChatHelper": "O bot recebe as mais recentes, contando novas e antigas.",
     "outOfRange": "Use um número de {{min}} a {{max}}.",
-    "howTo": "Cada mensagem avisa só uma vez. Quando for chamado, o bot deve usar a ferramenta <tool>whatsapp_waiting_chats</tool> do MCP. Ela também mostra as conversas que ficaram sem resposta antes.",
+    "howTo": "Cada mensagem avisa só uma vez. Quando for chamado, o bot deve usar a ferramenta <tool>chats_waiting</tool> do MCP. Ela também mostra as conversas que ficaram sem resposta antes.",
     "windowNote": "O bot só pode responder com texto até 24 horas depois da última mensagem da pessoa. Depois disso, a conversa continua na lista, mas só aceita um modelo de mensagem, que o MCP não envia.",
     "bothOn": "\"Ao receber mensagem\" também está ligado. Se as duas URLs chamarem o mesmo bot, apague aquela para ele não acordar a cada mensagem.",
     "secretTitle": "Segredo do aviso de conversas",

@@ -1,5 +1,5 @@
 import { inject, injectable } from "tsyringe";
-import type { InboxPageDTO } from "@pingo/shared-types";
+import type { AssigneeFilter, InboxPageDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ListChatPreviewsDTO } from "@modules/conversations/application/dto/conversation.dto";
 import { accountDevices } from "@modules/conversations/application/service/account-devices";
@@ -7,9 +7,9 @@ import type { IConversationsRepository } from "@modules/conversations/domain/rep
 import { decodeCursor, encodeCursor } from "@shared/util/page-cursor";
 import type { IDevicesRepository } from "@modules/devices/domain/repository/devices-repository.interface";
 
-/** The dashboard's inbox: the chats of every device of the account (or of the
- *  ones asked for), on a tab, the most recent first, a page at a time. Only for
- *  the dashboard: an agent asks for the messages of the chat it needs. */
+/** The inbox: the chats of every device of the account (or of the ones asked
+ *  for), on a tab, the most recent first, a page at a time. The dashboard
+ *  reads it, and an agent does to find its chats (`assignee`). */
 @injectable()
 export class ListInboxUseCase {
   constructor(
@@ -31,7 +31,11 @@ export class ListInboxUseCase {
       chatIds,
       cursor,
       limit,
-    }: ListChatPreviewsDTO,
+      assignee,
+    }: ListChatPreviewsDTO & {
+      /** Only the chats of the user, of one agent, or with nobody. */
+      assignee?: AssigneeFilter | undefined;
+    },
   ): Promise<InboxPageDTO> {
     const { chats, next } = await this.conversations.listInbox(accountId, {
       deviceIds: await accountDevices(
@@ -45,6 +49,7 @@ export class ListInboxUseCase {
       from,
       to,
       chatIds,
+      assignee,
       after: cursor === undefined ? undefined : decodeCursor(cursor),
       limit,
     });

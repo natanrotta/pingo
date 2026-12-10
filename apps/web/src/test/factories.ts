@@ -1,4 +1,9 @@
+import { DEFAULT_AGENT_POLICY } from "@pingo/shared-types";
 import type {
+  AgentDTO,
+  AiActionDetailDTO,
+  AiActionDTO,
+  AiNoticeSettingsDTO,
   ContactDTO,
   TagWithCountDTO,
   ChatMessageDTO,
@@ -115,6 +120,7 @@ export const makeChat = (
   lastMessage: null,
   waitingSince: null,
   hasPostMessages: false,
+  assignee: null,
   ...overrides,
 });
 
@@ -142,6 +148,7 @@ export const makeMessage = (
   deletedScope: null,
   reactions: [],
   media: null,
+  sentByAgent: null,
   ...overrides,
 });
 
@@ -312,5 +319,80 @@ export const makeContactImport = (
   startedAt: DATE,
   completedAt: null,
   createdAt: DATE,
+  ...overrides,
+});
+
+export const makeAgent = (overrides: Partial<AgentDTO> = {}): AgentDTO => ({
+  id: "a1",
+  key: "sdr-bot",
+  name: "SDR Bot",
+  color: 0,
+  active: true,
+  source: "dashboard",
+  policy: DEFAULT_AGENT_POLICY,
+  responseWebhookUrl: null,
+  createdAt: DATE,
+  stats: { actions: 0, pending: 0, attending: 0 },
+  ...overrides,
+});
+
+export const makeAiAction = (
+  overrides: Partial<AiActionDTO> = {},
+): AiActionDTO => ({
+  id: "ac1",
+  agent: { id: "a1", key: "sdr-bot", name: "SDR Bot", color: 0 },
+  kind: "lose_deal",
+  mode: "approval",
+  status: "pending",
+  title: "Marcar Odonto Prime como perdido",
+  summary: "Motivo: Preço",
+  reason: null,
+  target: { type: "deal", label: "Odonto Prime · Inbound" },
+  chatId: null,
+  dealId: "d1",
+  contactId: null,
+  campaignId: null,
+  pipelineId: "p1",
+  error: null,
+  decidedVia: null,
+  decidedBy: null,
+  decidedAt: null,
+  code: "8F3K",
+  createdAt: DATE,
+  ...overrides,
+});
+
+export const makeAiActionDetail = (
+  overrides: Partial<AiActionDetailDTO> = {},
+): AiActionDetailDTO => ({
+  ...makeAiAction(),
+  body: null,
+  events: [{ id: "ev1", type: "requested", detail: null, createdAt: DATE }],
+  approvalEffect: null,
+  ...overrides,
+});
+
+export const makeAiNoticeSettings = (
+  overrides: Partial<AiNoticeSettingsDTO> = {},
+): AiNoticeSettingsDTO => ({
+  notifier: {
+    status: "CONNECTED",
+    number: "5554996612088",
+    connectedAt: DATE,
+  },
+  phone: "5554999990000",
+  phoneVerifiedAt: DATE,
+  pendingPhone: null,
+  codeExpiresAt: null,
+  approvalsOn: true,
+  handoffsOn: false,
+  body: "*{agente}* precisa da sua aprovação\n\n{contexto}\n\n*{sim}* para aprovar\n*{nao}* para recusar",
+  defaultBody:
+    "*{agente}* precisa da sua aprovação\n\n{contexto}\n\n*{sim}* para aprovar\n*{nao}* para recusar",
+  bodyIsDefault: true,
+  yesWord: "SIM",
+  noWord: "NÃO",
+  defaultYesWord: "SIM",
+  defaultNoWord: "NÃO",
   ...overrides,
 });

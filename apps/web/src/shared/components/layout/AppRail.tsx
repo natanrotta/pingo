@@ -5,10 +5,12 @@ import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AccountMenu } from "@/shared/components/layout/AccountMenu";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
+import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
   navigationItems,
+  type NavigationCounts,
   type NavigationItem,
 } from "@/shared/components/layout/navigation";
 import { RAIL_WIDTH } from "@/shared/constants/layout";
@@ -21,6 +23,7 @@ const ITEM_STEP = 52;
 
 interface AppRailProps {
   hasUnread: boolean;
+  counts: NavigationCounts;
 }
 
 /**
@@ -29,7 +32,7 @@ interface AppRailProps {
  * jumping (it jumps under reduced motion). The arrows move between the items;
  * the account menu sits at the bottom.
  */
-export function AppRail({ hasUnread }: AppRailProps) {
+export function AppRail({ hasUnread, counts }: AppRailProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
   const activeIndex = activeNavigationIndex(pathname);
@@ -52,8 +55,10 @@ export function AppRail({ hasUnread }: AppRailProps) {
         w="52px"
         borderRadius="26px"
         bg="bg.rail"
+        bgImage="linear-gradient(180deg, {colors.bg.rail-tint}, transparent 55%)"
         borderWidth="1px"
         borderColor="border.rail"
+        boxShadow="shadow.rail"
       />
       <Box position="relative" mt={2}>
         <BrandMark />
@@ -77,6 +82,7 @@ export function AppRail({ hasUnread }: AppRailProps) {
             item={item}
             isActive={index === activeIndex}
             hasDot={Boolean(item.showsUnread) && hasUnread}
+            count={counts[item.id] ?? 0}
           />
         ))}
       </Flex>
@@ -93,12 +99,15 @@ interface RailItemProps {
   item: NavigationItem;
   isActive: boolean;
   hasDot: boolean;
+  /** What waits behind the item; nothing is drawn at zero. */
+  count: number;
 }
 
 const RailItem = memo(function RailItem({
   item,
   isActive,
   hasDot,
+  count,
 }: RailItemProps) {
   const { t } = useTranslation("common");
   const ItemIcon = item.icon;
@@ -114,7 +123,13 @@ const RailItem = memo(function RailItem({
       <RailLink
         to={item.to}
         aria-current={isActive ? "page" : undefined}
-        aria-label={hasDot ? t("nav.withUnread", { label }) : label}
+        aria-label={
+          hasDot
+            ? t("nav.withUnread", { label })
+            : count > 0
+              ? t("nav.withPending", { label, count })
+              : label
+        }
         data-cy={`nav-${item.id}`}
         position="relative"
         zIndex={1}
@@ -123,13 +138,25 @@ const RailItem = memo(function RailItem({
         justifyContent="center"
         boxSize="44px"
         borderRadius="full"
-        color={isActive ? "text.primary" : "text.rail"}
-        transition="color 0.3s ease, background-color 0.2s ease"
+        color={isActive ? "text.brand" : "text.rail"}
+        transition="color 0.25s ease, background-color 0.2s ease, transform 0.25s var(--chakra-easings-bounce)"
+        // The glyph grows a little under the pointer and the item sinks on a
+        // press, both with a small bounce.
+        css={{
+          "& > svg": {
+            transition: "transform 0.35s var(--chakra-easings-bounce)",
+          },
+        }}
         _hover={
           isActive
             ? undefined
-            : { color: "text.rail-hover", bg: "bg.rail-hover" }
+            : {
+                color: "text.rail-hover",
+                bg: "bg.rail-hover",
+                "& > svg": { transform: "scale(1.1)" },
+              }
         }
+        _active={{ transform: "scale(0.9)" }}
         _focusVisible={{
           outline: "2px solid",
           outlineColor: "border.focus",
@@ -140,6 +167,7 @@ const RailItem = memo(function RailItem({
           <ItemIcon />
         </Icon>
         {hasDot && <UnreadDot />}
+        {count > 0 && <NavCount count={count} />}
       </RailLink>
     </Tooltip>
   );
@@ -159,12 +187,14 @@ function ActiveTab({ index }: { index: number }) {
       left="16px"
       w="60px"
       h="44px"
-      top={`${Math.max(index, 0) * ITEM_STEP}px`}
+      top={0}
+      // `transform`, not `top`: the slide runs on the compositor.
+      transform={`translateY(${Math.max(index, 0) * ITEM_STEP}px)`}
       opacity={index >= 0 ? 1 : 0}
       borderStartRadius="22px"
       bg="bg.canvas"
       pointerEvents="none"
-      transition="top 0.55s cubic-bezier(0.34, 1.25, 0.5, 1), opacity 0.25s ease"
+      transition="transform 0.55s var(--chakra-easings-glide), opacity 0.25s ease"
       _motionReduce={{ transition: "none" }}
       _before={{
         content: '""',

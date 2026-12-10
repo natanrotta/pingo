@@ -1,20 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
 import { Button, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import type { DeviceType } from "@pingo/shared-types";
 import { FiKey, FiPlus } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
+import { AgentAvatar } from "@/shared/components/ui/AgentAvatar";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/ui/DataTable";
-import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
-import { Tag } from "@/shared/components/ui/Tag";
 import { ToneTile } from "@/shared/components/ui/ToneTile";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { formatDateTime, formatShortDate } from "@/shared/utils/date";
@@ -24,29 +22,26 @@ import {
   useRevokeApiToken,
 } from "@/modules/account/presentation/hooks/useApiTokens";
 
-interface DeviceRef {
+interface AgentRef {
   id: string;
   name: string;
-  type: DeviceType;
+  color: number;
 }
 
 interface ApiTokensPanelProps {
-  devices: DeviceRef[];
+  agents: AgentRef[];
   onCreate: () => void;
-  /** False while the devices load or fail: a token needs one. */
-  canCreate: boolean;
   /** After a token is revoked, so nothing keeps showing its value. */
   onRevoked: (id: string) => void;
 }
 
 /**
- * "Tokens de acesso": each token with its scopes, its rule, its device and
- * whether it is used, and a revoke that asks first and works at once.
+ * "Tokens de acesso": each token with the agents it connects as and whether
+ * it is used, and a revoke that asks first and works at once.
  */
 export function ApiTokensPanel({
-  devices,
+  agents,
   onCreate,
-  canCreate,
   onRevoked,
 }: ApiTokensPanelProps) {
   const { t } = useTranslation("settings");
@@ -69,8 +64,8 @@ export function ApiTokensPanel({
   }, [revoking, revokeToken, onRevoked, showSuccess, t]);
 
   const columns = useMemo<DataTableColumn<ApiToken>[]>(() => {
-    const deviceOf = (token: ApiToken): DeviceRef | null =>
-      devices.find(({ id }) => id === token.deviceIds[0]) ?? null;
+    const agentsOf = (token: ApiToken): AgentRef[] =>
+      agents.filter(({ id }) => token.agentIds.includes(id));
     return [
       {
         key: "name",
@@ -81,46 +76,46 @@ export function ApiTokensPanel({
             <Text fontSize="sm" fontWeight="semibold" truncate>
               {token.name}
             </Text>
-            <Flex align="center" gap="1.5" wrap="wrap">
-              <Text textStyle="mono" fontSize="xs" color="text.secondary">
-                {token.prefix}
-              </Text>
-              {token.scopes.map((scope) => (
-                <Tag key={scope}>{t(`apiToken.scope.${scope}`)}</Tag>
-              ))}
-            </Flex>
-            {token.scopes.includes("send") ? (
-              <Text fontSize="xs" color="text.muted">
-                {t(`apiToken.ruleTag.${token.recipientRule}`)}
-                {token.allowMediaUrls ? ` · ${t("apiToken.mediaUrls")}` : ""}
-              </Text>
-            ) : null}
+            <Text textStyle="mono" fontSize="xs" color="text.secondary">
+              {token.prefix}
+            </Text>
           </Flex>
         ),
       },
       {
-        key: "device",
-        header: t("apiToken.columns.device"),
+        key: "agents",
+        header: t("apiToken.columns.agents"),
         render: (token) => {
-          const device = deviceOf(token);
-          if (token.deviceIds.length === 0) {
+          if (token.agentAccess === "all") {
             return (
               <Text fontSize="sm" color="text.secondary">
-                {t("apiToken.allDevices")}
+                {t("apiToken.allAgents")}
               </Text>
             );
           }
-          return device ? (
+          const chosen = agentsOf(token);
+          if (chosen.length === 0) {
+            return (
+              <Text fontSize="sm" color="text.muted">
+                {t("apiToken.noAgents")}
+              </Text>
+            );
+          }
+          return (
             <Flex align="center" gap="2" minW={0} color="text.secondary">
-              <DeviceTypeIcon type={device.type} />
+              <Flex flexShrink={0}>
+                {chosen.slice(0, 3).map((agent, index) => (
+                  <Flex key={agent.id} ms={index === 0 ? 0 : "-1.5"}>
+                    <AgentAvatar color={agent.color} size={20} />
+                  </Flex>
+                ))}
+              </Flex>
               <Text fontSize="sm" truncate>
-                {device.name}
+                {chosen.length === 1
+                  ? chosen[0]?.name
+                  : t("apiToken.agentsCount", { count: chosen.length })}
               </Text>
             </Flex>
-          ) : (
-            <Text fontSize="sm" color="text.muted">
-              {t("apiToken.unknownDevice")}
-            </Text>
           );
         },
       },
@@ -168,7 +163,7 @@ export function ApiTokensPanel({
         ),
       },
     ];
-  }, [devices, t]);
+  }, [agents, t]);
 
   const tokens = tokensQuery.data ?? [];
 
@@ -181,12 +176,7 @@ export function ApiTokensPanel({
       icon={<ToneTile icon={FiKey} tone="info" />}
       actions={
         tokens.length > 0 ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={!canCreate}
-            onClick={onCreate}
-          >
+          <Button size="xs" variant="outline" onClick={onCreate}>
             <Icon>
               <FiPlus />
             </Icon>
@@ -210,7 +200,7 @@ export function ApiTokensPanel({
           title={t("apiToken.empty.title")}
           description={t("apiToken.empty.description")}
           actionLabel={t("apiToken.empty.action")}
-          onAction={canCreate ? onCreate : undefined}
+          onAction={onCreate}
         />
       ) : (
         <DataTable

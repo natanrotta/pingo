@@ -92,9 +92,10 @@ describe("OfficialChannel", () => {
       allowedRecipients: [],
       allowMediaUrls: true,
       userId: "u-1",
+      sentByAgentId: "agent-1",
     });
     expect(execute).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "u-1" }),
+      expect.objectContaining({ userId: "u-1", sentByAgentId: "agent-1" }),
     );
   });
 

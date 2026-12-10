@@ -1,3 +1,4 @@
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { User } from "../entity/user.entity";
 
 export interface CreateUserData {
@@ -13,6 +14,7 @@ export interface UpdateUserData {
   password?: string;
   status?: string;
   language?: string;
+  avatarRef?: UserAvatarRef;
 }
 
 /**
@@ -33,7 +35,6 @@ export interface SignUpTransactionData {
    *  client cookie. */
   refreshTokenHash: string;
   refreshTokenExpiresAt: Date;
-  avatarUrl?: string;
   /** Persisted to `user.language`. When omitted the schema default (pt-BR)
    *  wins. */
   language?: string;
@@ -65,6 +66,12 @@ export interface SetTokenData {
  */
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
+  /** The language the account reads in: its oldest user's. Only the
+   *  language leaves, so this lists nobody. Null for an account with no user. */
+  findAccountLanguage(accountId: string): Promise<string | null>;
+  /** Who answers for the account: its oldest user. Only the id leaves, so
+   *  this lists nobody. Null for an account with no user. */
+  findAccountUserId(accountId: string): Promise<string | null>;
   findByEmail(email: string): Promise<User | null>;
   findByGoogleId(googleId: string): Promise<User | null>;
   findByRefreshTokenHash(hash: string): Promise<User | null>;
@@ -80,12 +87,5 @@ export interface IUserRepository {
     data: SignUpTransactionData,
   ): Promise<SignUpTransactionResult>;
   setTokenData(id: string, data: SetTokenData): Promise<void>;
-  updateAvatarUrl(id: string, avatarUrl: string): Promise<User>;
-  /**
-   * Clears the photo only while it is still `expectedUrl` (compare-and-set),
-   * so a photo uploaded in the meantime survives. Returns the updated user,
-   * or `null` when the photo had already changed.
-   */
-  clearAvatarUrlIf(id: string, expectedUrl: string): Promise<User | null>;
-  linkGoogleId(id: string, googleId: string, avatarUrl?: string): Promise<User>;
+  linkGoogleId(id: string, googleId: string): Promise<User>;
 }

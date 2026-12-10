@@ -33,8 +33,6 @@ export interface AuthContextValue {
   /** Re-fetches the current user from the server and updates context state. */
   refreshUser: () => Promise<AuthUser | null>;
   updateProfile: (input: UpdateProfileInput) => Promise<void>;
-  uploadAvatar: (file: File) => Promise<void>;
-  removeAvatar: () => Promise<void>;
   requestPasswordReset: (input: RequestPasswordResetInput) => Promise<void>;
   resetPassword: (input: ResetPasswordInput) => Promise<void>;
 }

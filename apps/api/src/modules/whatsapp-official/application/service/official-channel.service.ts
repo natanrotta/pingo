@@ -161,6 +161,7 @@ export class OfficialChannel implements IChannel {
       mediaUploadId: uploadOf(input.message),
       mediaFile: sentFileOf(mediaOf(input.message)) ?? undefined,
       userId: input.userId,
+      sentByAgentId: input.sentByAgentId,
     });
   }
 

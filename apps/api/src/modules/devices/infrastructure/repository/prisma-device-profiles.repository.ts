@@ -18,7 +18,7 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
     return run(async () => {
       // Not taken: the caller asks for the device's `device-profile` job.
       const { count } = await prisma.device.updateMany({
-        where: { id: deviceId, account_id: accountId },
+        where: { id: deviceId, account_id: accountId, is_notifier: false },
         data: { profile_requested_at: now },
       });
       return count > 0;
@@ -28,7 +28,7 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
   findAvatarKey(accountId: string, deviceId: string): Promise<string | null> {
     return run(async () => {
       const row = await prisma.device.findFirst({
-        where: { id: deviceId, account_id: accountId },
+        where: { id: deviceId, account_id: accountId, is_notifier: false },
         select: { avatar_key: true },
       });
       return row?.avatar_key ?? null;
@@ -43,7 +43,7 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
   ): Promise<boolean> {
     return run(async () => {
       const { count } = await prisma.device.updateMany({
-        where: { id: deviceId, account_id: accountId },
+        where: { id: deviceId, account_id: accountId, is_notifier: false },
         data: { avatar_key: avatarKey, avatar_uploaded_at: now },
       });
       return count > 0;

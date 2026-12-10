@@ -12,7 +12,7 @@ import {
 } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, type SortingStrategy } from "@dnd-kit/sortable";
-import gsap from "gsap";
+import { gsap } from "@/shared/lib/motion/gsapRuntime";
 import { useTranslation } from "react-i18next";
 import { LoadMoreFooter, TagDot } from "@/modules/contacts";
 import type {

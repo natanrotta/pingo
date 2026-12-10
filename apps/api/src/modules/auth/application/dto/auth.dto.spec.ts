@@ -167,4 +167,18 @@ describe("UpdateProfileDTOSchema", () => {
     const result = UpdateProfileDTOSchema.safeParse({ email: "not-email" });
     expect(result.success).toBe(false);
   });
+
+  it("should accept an illustration of the gallery, alone", () => {
+    const result = UpdateProfileDTOSchema.safeParse({ avatarRef: "user-45" });
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({ avatarRef: "user-45" });
+  });
+
+  it.each(["user-46", "user-00", "user-1", "avatar-01", "", null, 7])(
+    "should reject the illustration %j, which is not in the gallery",
+    (avatarRef) => {
+      const result = UpdateProfileDTOSchema.safeParse({ avatarRef });
+      expect(result.success).toBe(false);
+    },
+  );
 });

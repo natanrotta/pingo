@@ -1,15 +1,11 @@
-import type { ApiTokenScope } from "@pingo/shared-types";
+import type { ApiTokenAgentAccess } from "@pingo/shared-types";
 import { ApiToken } from "../entity/api-token.entity";
-import type { ApiTokenRecipientRule } from "../value-object/recipient-rule";
 
 export interface CreateApiTokenData {
   accountId: string;
   name: string;
-  scopes: ApiTokenScope[];
-  deviceIds: string[];
-  allowedRecipients: string[];
-  recipientRule: ApiTokenRecipientRule;
-  allowMediaUrls: boolean;
+  agentAccess: ApiTokenAgentAccess;
+  agentIds: string[];
   tokenHash: string;
   tokenPrefix: string;
   createdByUserId: string;

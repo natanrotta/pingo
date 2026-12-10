@@ -14,6 +14,10 @@ import {
   PipelineStage,
   type PipelineStageProps,
 } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
+import {
+  PipelineWebhook,
+  type PipelineWebhookProps,
+} from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 
 const CREATED = new Date("2026-01-01T12:00:00Z");
 
@@ -77,6 +81,35 @@ export const makeDeal = (overrides: Partial<DealProps> = {}): Deal =>
     valueCents: null,
     description: null,
     tagIds: [],
+    assignee: null,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    ...overrides,
+  });
+
+export const makePipelineWebhook = (
+  overrides: Partial<PipelineWebhookProps> = {},
+): PipelineWebhook =>
+  new PipelineWebhook({
+    id: "webhook-1",
+    accountId: "account-1",
+    pipelineId: "pipeline-1",
+    publicId: "wh_0123456789abcdef",
+    name: "Formulário do site",
+    mode: "CONTACT_AND_DEAL",
+    stageId: "stage-1",
+    fields: [
+      { key: "nome", field: "name" },
+      { key: "telefone", field: "phone" },
+      { key: "email", field: "email" },
+    ],
+    contactTagIds: [],
+    dealTagIds: [],
+    reuseContact: true,
+    isActive: true,
+    sealedToken: null,
+    receivedCount: 0,
+    lastReceivedAt: null,
     createdAt: CREATED,
     updatedAt: CREATED,
     ...overrides,

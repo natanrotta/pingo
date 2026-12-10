@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FiFileText, FiLink, FiMail, FiPlus, FiSend } from "@/shared/components/icons";
+import { FiMail, FiPlus } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { PageTabs, type PageTabItem } from "@/shared/components/ui/PageTabs";
 import {
@@ -80,9 +80,9 @@ export function EmailMarketingPage() {
 
   const items = useMemo<PageTabItem[]>(
     () => [
-      { value: "campaigns", label: t("page.tabs.campaigns"), icon: <FiSend /> },
-      { value: "templates", label: t("page.tabs.templates"), icon: <FiFileText /> },
-      { value: "connection", label: t("page.tabs.connection"), icon: <FiLink /> },
+      { value: "campaigns", label: t("page.tabs.campaigns") },
+      { value: "templates", label: t("page.tabs.templates") },
+      { value: "connection", label: t("page.tabs.connection") },
     ],
     [t],
   );
@@ -107,7 +107,6 @@ export function EmailMarketingPage() {
     <>
       <PageHeader
         icon={FiMail}
-        accent="pink"
         title={t("page.title")}
         description={t("page.description")}
         actions={

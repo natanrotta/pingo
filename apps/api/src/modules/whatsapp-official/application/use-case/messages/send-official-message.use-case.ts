@@ -75,6 +75,8 @@ export interface SendOfficialMessageInput extends SendOfficialMessageDTO {
   source: MessageSource;
   /** Who sends it from the dashboard. */
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   /** Limits of the API token: phones (digits) or chat ids. Empty or absent means
    *  anyone. */
   allowedRecipients?: string[] | undefined;
@@ -107,6 +109,8 @@ export interface ResendOfficialMessageInput {
   idempotencyKey: string;
   source: MessageSource;
   userId?: string | undefined;
+  /** The agent that sends it; stored with the message. */
+  sentByAgentId?: string | undefined;
   allowedRecipients?: string[] | undefined;
 }
 
@@ -191,6 +195,7 @@ export class SendOfficialMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       templateId: prepared.templateId,
       outgoing: {
         ...prepared.outgoing,
@@ -268,6 +273,7 @@ export class SendOfficialMessageUseCase {
       requestHash,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       now,
     });
   }

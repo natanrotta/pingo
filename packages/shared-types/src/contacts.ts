@@ -25,6 +25,7 @@ export const CONTACT_SOURCES = [
   "MCP",
   "API",
   "IMPORT",
+  "WEBHOOK",
 ] as const;
 
 export type ContactSource = (typeof CONTACT_SOURCES)[number];

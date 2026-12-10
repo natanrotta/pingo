@@ -3,7 +3,7 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { ProgressBar } from "@/shared/components/ui/ProgressBar";
 import { useEmailQuota } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
-import { formatSchedule } from "@/modules/email-marketing/presentation/utils/scheduleInput";
+import { formatSchedule } from "@/shared/utils/scheduleInput";
 
 /** "Cota de hoje ▬▬ 37/100" in the page's header: the e-mails the campaigns
  *  sent in the UTC day (it starts again at 21:00 in Brasília). */

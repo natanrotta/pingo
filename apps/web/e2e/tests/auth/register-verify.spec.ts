@@ -42,7 +42,6 @@ function mockSessionUser() {
     name: "Mock User",
     email: "mock-verified@example.com",
     emailVerified: true,
-    avatarUrl: null,
     language: "pt-BR",
     status: "ACTIVE",
     createdAt: now,

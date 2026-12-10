@@ -3,7 +3,6 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
-
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -15,6 +14,7 @@ import { useErrorHandler } from "@/core/query/useErrorHandler";
 import { useLiveEvents } from "@/shared/hooks/useLiveEvents";
 import type {
   CreateDealInput,
+  DealAssigneeTarget,
   DealCard,
   DealFilter,
   DealPage,
@@ -33,7 +33,8 @@ import {
 export function usePipelineBoard(pipelineId: string, filter: DealFilter) {
   return useQuery({
     queryKey: queryKeys.pipeline.board(pipelineId, filter),
-    queryFn: ({ signal }) => repositories.pipeline.getBoard(pipelineId, filter, signal),
+    queryFn: ({ signal }) =>
+      repositories.pipeline.getBoard(pipelineId, filter, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -102,8 +103,12 @@ export function useCreateLostReason() {
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: (label: string) => repositories.pipeline.createLostReason(label),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.lostReasons() }),
+    mutationFn: (label: string) =>
+      repositories.pipeline.createLostReason(label),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.lostReasons(),
+      }),
     onError: (error) => handleError(error),
   });
 }
@@ -113,11 +118,19 @@ export function useCreateLostReason() {
 function useRefreshDeals() {
   const queryClient = useQueryClient();
   return (pipelineId: string, deal?: DealCard) => {
-    if (deal) queryClient.setQueryData(queryKeys.pipeline.deal(pipelineId, deal.id), deal);
+    if (deal)
+      queryClient.setQueryData(
+        queryKeys.pipeline.deal(pipelineId, deal.id),
+        deal,
+      );
     return Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deals(pipelineId) }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.deals(pipelineId),
+      }),
       queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.detail(pipelineId) }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.detail(pipelineId),
+      }),
     ]);
   };
 }
@@ -152,7 +165,9 @@ export function useUpdateDealStatus(pipelineId: string) {
     onSuccess: (deal) =>
       Promise.all([
         refresh(pipelineId, deal),
-        queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.lostReasons() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.pipeline.lostReasons(),
+        }),
       ]),
     onError: (error) => handleError(error),
   });
@@ -174,7 +189,11 @@ const MOVE_SCOPE = "pipeline-deal-move";
  * failure puts back what the move changed. One move at a time, in the order
  * they were made; the board is read again once the last one is answered.
  */
-export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSort) {
+export function useMoveDeal(
+  pipelineId: string,
+  filter: DealFilter,
+  sort: DealSort,
+) {
   const refresh = useRefreshDeals();
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
@@ -187,19 +206,34 @@ export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSo
         ...(place.afterId ? { afterId: place.afterId } : {}),
       }),
     onMutate: async ({ deal, toStageId, place }) => {
-      const from = queryKeys.pipeline.column(pipelineId, deal.stageId, filter, sort);
+      const from = queryKeys.pipeline.column(
+        pipelineId,
+        deal.stageId,
+        filter,
+        sort,
+      );
       const to = queryKeys.pipeline.column(pipelineId, toStageId, filter, sort);
       const board = queryKeys.pipeline.board(pipelineId, filter);
       const open = queryKeys.pipeline.deal(pipelineId, deal.id);
       const touched = [from, to, board, open];
-      await Promise.all(touched.map((queryKey) => queryClient.cancelQueries({ queryKey })));
-      const snapshot = touched.map((key) => [key, queryClient.getQueryData(key)] as const);
+      await Promise.all(
+        touched.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+      );
+      const snapshot = touched.map(
+        (key) => [key, queryClient.getQueryData(key)] as const,
+      );
 
       const changesStage = deal.stageId !== toStageId;
       // Only a closed deal sits in Concluído, and leaving it opens the deal.
       const reopens = changesStage && deal.status !== "OPEN";
       const moved: DealCard = reopens
-        ? { ...deal, stageId: toStageId, status: "OPEN", lostReason: null, closedAt: null }
+        ? {
+            ...deal,
+            stageId: toStageId,
+            status: "OPEN",
+            lostReason: null,
+            closedAt: null,
+          }
         : { ...deal, stageId: toStageId };
       if (changesStage) {
         queryClient.setQueryData<ColumnData>(from, (data) =>
@@ -214,7 +248,11 @@ export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSo
                 ...item,
                 count:
                   item.count +
-                  (item.stageId === toStageId ? 1 : item.stageId === deal.stageId ? -1 : 0),
+                  (item.stageId === toStageId
+                    ? 1
+                    : item.stageId === deal.stageId
+                      ? -1
+                      : 0),
               })),
               ...(reopens
                 ? {
@@ -235,7 +273,8 @@ export function useMoveDeal(pipelineId: string, filter: DealFilter, sort: DealSo
       return { snapshot };
     },
     onError: (error, _move, context) => {
-      for (const [key, data] of context?.snapshot ?? []) queryClient.setQueryData(key, data);
+      for (const [key, data] of context?.snapshot ?? [])
+        queryClient.setQueryData(key, data);
       handleError(error);
     },
     onSettled: (deal) => {
@@ -298,7 +337,9 @@ export function usePipelineLive(pipelineId: string) {
       if (event.pipelineId === pipelineId) readBoard();
       else
         later("groups", () => {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() });
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.pipeline.groups(),
+          });
         });
     },
     onResync: readBoard,
@@ -332,13 +373,65 @@ export function useUpdateDeal(pipelineId: string) {
   });
 }
 
+/**
+ * Hands a deal over, from its modal. The open deal says who it is with as
+ * soon as the API answers; the columns, the counts (the board may be filtered
+ * by assignee) and the deal's history are read again, also on a failure: it
+ * may have changed hands elsewhere. The agents' counts are read again too.
+ */
+export function useSetDealAssignee(pipelineId: string) {
+  const refresh = useRefreshDeals();
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    scope: { id: "pipeline-deal-assignee" },
+    mutationFn: ({
+      id,
+      assignee,
+    }: {
+      id: string;
+      assignee: DealAssigneeTarget;
+    }) => repositories.pipeline.setDealAssignee(id, assignee),
+    onSuccess: (assignee, { id }) => {
+      queryClient.setQueryData<DealCard>(
+        queryKeys.pipeline.deal(pipelineId, id),
+        (deal) => deal && { ...deal, assignee },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.aiActions.agents(),
+      });
+      // A handoff that waited here is closed when a person takes it.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.aiActions.actionLists(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.aiActions.summary(),
+      });
+    },
+    onError: (error) => handleError(error),
+    onSettled: () => refresh(pipelineId),
+  });
+}
+
+/** What happened to a deal, the newest first; read when its tab opens. */
+export function useDealHistory(pipelineId: string, id: string) {
+  return useQuery({
+    queryKey: queryKeys.pipeline.dealHistory(pipelineId, id),
+    queryFn: ({ signal }) => repositories.pipeline.getDealHistory(id, signal),
+  });
+}
+
 /** The deal's contact was saved: its card and the deal read it again. */
 export function useRefreshDealContact(pipelineId: string) {
   const queryClient = useQueryClient();
   return (dealId: string) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deals(pipelineId) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.deal(pipelineId, dealId) }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.deals(pipelineId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.deal(pipelineId, dealId),
+      }),
     ]);
 }
 
@@ -350,7 +443,9 @@ export function useDeleteDeal(pipelineId: string) {
   return useMutation({
     mutationFn: (id: string) => repositories.pipeline.deleteDeal(id),
     onSuccess: (_, id) =>
-      queryClient.removeQueries({ queryKey: queryKeys.pipeline.deal(pipelineId, id) }),
+      queryClient.removeQueries({
+        queryKey: queryKeys.pipeline.deal(pipelineId, id),
+      }),
     onSettled: () => refresh(pipelineId),
     onError: (error) => handleError(error),
   });

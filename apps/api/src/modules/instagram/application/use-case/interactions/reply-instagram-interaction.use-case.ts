@@ -45,6 +45,8 @@ export interface ReplyInstagramInteractionInput {
   source: MessageSource;
   /** Who answers from the dashboard. */
   userId?: string | undefined;
+  /** The agent that answers, when one does. */
+  sentByAgentId?: string | undefined;
   /** A token limited to some recipients neither posts in public nor writes to
    *  who commented: neither is one of its recipients. */
   allowedRecipients?: string[] | undefined;
@@ -120,6 +122,7 @@ export class ReplyInstagramInteractionUseCase {
       text: reply.text,
       source: input.source,
       sentByUserId: input.userId ?? null,
+      sentByAgentId: input.sentByAgentId ?? null,
       now,
     });
     if (!begun) throw notFound();

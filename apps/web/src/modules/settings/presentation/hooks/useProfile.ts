@@ -1,9 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { useAuth } from "@/modules/auth";
+import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import { useNotify } from "@/shared/hooks/useNotify";
-import { photoFileProblem } from "@/modules/settings/presentation/utils/photoFile";
 
 /** Saves the name on the profile; the session's user follows. */
 export function useSaveName() {
@@ -18,41 +19,25 @@ export function useSaveName() {
   });
 }
 
-/** Uploads a new photo. A file the API would refuse is refused here, with
- *  the reason, and never sent. */
-export function useUploadPhoto() {
+/**
+ * Saves the illustration picked in the gallery; the session's user follows,
+ * so it changes wherever the user shows. The chats and the deals that are
+ * with the user carry a copy of it, so they are read again.
+ */
+export function useSaveAvatar() {
   const { t } = useTranslation("settings");
-  const { uploadAvatar } = useAuth();
-  const { showSuccess } = useNotify();
-  const { handleError } = useErrorHandler();
-  const mutation = useMutation({
-    mutationFn: (file: File) => uploadAvatar(file),
-    onSuccess: () => showSuccess(t("profile.photo.updated")),
-    onError: (error) => handleError(error, t("profile.photo.updateError")),
-  });
-
-  const upload = (file: File, options?: { onSettled?: () => void }) => {
-    const problem = photoFileProblem(file);
-    if (problem) {
-      handleError(undefined, t(problem));
-      options?.onSettled?.();
-      return;
-    }
-    mutation.mutate(file, options);
-  };
-
-  return { upload, isPending: mutation.isPending };
-}
-
-/** Removes the photo; the initials take its place. */
-export function useRemovePhoto() {
-  const { t } = useTranslation("settings");
-  const { removeAvatar } = useAuth();
-  const { showSuccess } = useNotify();
+  const { updateProfile } = useAuth();
+  const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: () => removeAvatar(),
-    onSuccess: () => showSuccess(t("profile.photo.removed")),
-    onError: (error) => handleError(error, t("profile.photo.removeError")),
+    mutationFn: (avatarRef: UserAvatarRef) => updateProfile({ avatarRef }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.conversations.all,
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all }),
+      ]),
+    onError: (error) => handleError(error, t("profile.avatar.error")),
   });
 }

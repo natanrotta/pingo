@@ -23,7 +23,7 @@ import type {
 import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
 import { clearSessionScopedStorage } from "@/shared/utils/sessionStorageCleanup";
 
-/** The API profile → the UI's user (the UI renders no avatar as `""`). */
+/** The API profile → the UI's user. */
 function mapToAuthUser(data: MeResponseDTO): AuthUser {
   return {
     id: data.id,
@@ -31,7 +31,7 @@ function mapToAuthUser(data: MeResponseDTO): AuthUser {
     email: data.email,
     emailVerified: data.emailVerified,
     hasPassword: data.hasPassword,
-    avatarUrl: data.avatarUrl ?? "",
+    avatarRef: data.avatarRef,
     language: data.language,
   };
 }
@@ -168,24 +168,6 @@ export class HttpAuthRepository implements AuthRepository {
     const data = await httpClient.put<never, MeResponseDTO>(
       "/auth/profile",
       input,
-    );
-    return mapToAuthUser(data);
-  }
-
-  async uploadAvatar(file: File): Promise<AuthUser> {
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const data = await httpClient.put<never, MeResponseDTO>(
-      "/auth/profile/avatar",
-      formData,
-    );
-    return mapToAuthUser(data);
-  }
-
-  async removeAvatar(): Promise<AuthUser> {
-    const data = await httpClient.delete<never, MeResponseDTO>(
-      "/auth/profile/avatar",
     );
     return mapToAuthUser(data);
   }
