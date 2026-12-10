@@ -124,7 +124,6 @@ export function AiActionsPage() {
     <>
       <PageHeader
         icon={FiSparkles}
-        accent="purple"
         title={t("page.title")}
         description={t("page.description")}
       />

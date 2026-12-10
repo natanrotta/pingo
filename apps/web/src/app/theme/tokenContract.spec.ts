@@ -72,6 +72,10 @@ const SAME_IN_BOTH_MODES = new Set<string>([
   "colors.border.rail",
   "colors.border.rail-strong",
   "colors.border.rail-active",
+  "colors.bg.backdrop-tint",
+  // White on the electric blue, in both modes.
+  "colors.text.onBrand",
+  "colors.brand.contrast",
   // An agent's colour is its identity: the same in both modes.
   "colors.agent.0",
   "colors.agent.1",
@@ -143,7 +147,7 @@ function isWarm(r: number, g: number, b: number): boolean {
 
 /** Where color is allowed. Error rings are part of the error state. */
 const COLORED_TOKEN =
-  /^colors\.(status|chat|tag|agent)\.|^shadows\.(shadow\.live(Low|High)|input-error)$/;
+  /^colors\.(status|chat|tag|agent|brand|bg\.brand)\.|^colors\.(text\.(brand|link|onBrand)|border\.brand|bg\.backdrop-tint)$|^shadows\.(shadow\.(live(Low|High)|solid|selected|tile)|input-(error|focus))$/;
 const COLORED_PALETTE_REF =
   /\{colors\.(red|pink|purple|cyan|blue|teal|green)\./;
 
@@ -361,7 +365,6 @@ const TEXT_PAIRS: [text: string, surfaces: string[]][] = [
     ["bg.canvas", "bg.selected"],
   ]),
   ["text.primary", ["bg.surface", "bg.brand.subtle"]],
-  ["text.inverse", ["bg.surface", "bg.brand.solid"]],
   // A field's example text.
   ["text.placeholder", ["bg.surface"]],
   // In a group, the author's name above a bubble that came in.

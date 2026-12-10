@@ -20,10 +20,7 @@ import { FiEdit2, FiGrid, FiPlus, FiX } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { ToneTile, type Tone } from "@/shared/components/ui/ToneTile";
-import {
-  PageIconTile,
-  type PageAccent,
-} from "@/shared/components/ui/PageIconTile";
+import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { SectionCard } from "@/shared/components/ui/SectionCard";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
@@ -233,15 +230,6 @@ function ButtonSection() {
   );
 }
 
-const PAGE_TILE_ACCENTS: PageAccent[] = [
-  "blue",
-  "purple",
-  "green",
-  "pink",
-  "orange",
-  "teal",
-  "gray",
-];
 const TILE_TONES: Tone[] = ["success", "info", "warning", "error", "neutral"];
 
 function BadgeSection() {
@@ -266,9 +254,7 @@ function BadgeSection() {
         ))}
       </Flex>
       <Flex gap={2} wrap="wrap" align="center" mt={4}>
-        {PAGE_TILE_ACCENTS.map((accent) => (
-          <PageIconTile key={accent} icon={FiGrid} accent={accent} />
-        ))}
+        <PageIconTile icon={FiGrid} />
       </Flex>
     </StyleguideSection>
   );

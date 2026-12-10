@@ -238,7 +238,7 @@ export function InboxPage() {
         >
           <Flex align="center" wrap="wrap" rowGap={3} px={4} pt="18px" pb="1.5">
             <Box me="2">
-              <PageIconTile icon={FiMessageCircle} accent="teal" />
+              <PageIconTile icon={FiMessageCircle} />
             </Box>
             <Heading
               as="h1"

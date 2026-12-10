@@ -181,7 +181,6 @@ export function PipelinePage() {
     <>
       <PageHeader
         icon={FiKanban}
-        accent="teal"
         title={t("title")}
         titleAfter={
           groups && groups.length > 0 ? (

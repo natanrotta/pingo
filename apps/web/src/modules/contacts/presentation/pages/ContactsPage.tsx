@@ -275,7 +275,6 @@ export function ContactsPage() {
     <>
       <PageHeader
         icon={FiUsers}
-        accent="green"
         title={t("title")}
         description={t("description")}
         actions={

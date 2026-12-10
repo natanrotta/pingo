@@ -5,9 +5,19 @@ import { defineRecipe } from "@chakra-ui/react";
 
 // One curve for every interactive surface, the prototype's `.2,.8,.2,1`.
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+// The prototype's spring (`--e-spring`): a press lands with a hair of bounce.
+const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+const BUTTON_TRANSITION = [
+  `background-color 150ms ${EASE}`,
+  `border-color 150ms ${EASE}`,
+  `color 150ms ${EASE}`,
+  `box-shadow 200ms ${EASE}`,
+  `opacity 150ms ${EASE}`,
+  `filter 150ms ${EASE}`,
+  `transform 200ms ${SPRING}`,
+].join(", ");
 
-// The keyboard focus of every control: a 2px ink outline, 2px away
-// (`:focus-visible{outline:2px solid var(--text)}`).
+// The keyboard focus of every control: a 2px blue outline, 2px away.
 const focusRing = {
   outlineWidth: "2px",
   outlineStyle: "solid",
@@ -23,12 +33,9 @@ export const buttonRecipe = defineRecipe({
     fontWeight: "500",
     letterSpacing: "-0.011em",
     whiteSpace: "nowrap",
-    transitionProperty:
-      "background-color, border-color, color, box-shadow, transform, opacity",
-    transitionDuration: "150ms",
-    transitionTimingFunction: EASE,
-    // A press settles the button a hair into the page.
-    _active: { transform: "scale(0.98)" },
+    transition: BUTTON_TRANSITION,
+    // A press settles the button into the page with a small spring back.
+    _active: { transform: "scale(0.97)" },
     // Chakra's ring binds to `colorPalette.focusRing`; restating the outline on
     // `_focusVisible` beats it whatever the call site's `colorPalette`.
     _focusVisible: focusRing,
@@ -36,18 +43,46 @@ export const buttonRecipe = defineRecipe({
   },
   variants: {
     variant: {
-      // Primary (`.btn-dark`): ink with white text on light, paper with ink
-      // text on dark, a light top edge. No gradient, no glow.
+      // Primary (`.btn-dark`, electric blue): a vertical blue gradient, a light
+      // top edge, a blue rim and glow. Under the pointer it brightens and a
+      // streak of light crosses it once.
       solid: {
+        position: "relative",
+        overflow: "hidden",
+        isolation: "isolate",
         bg: "bg.brand.solid",
+        bgImage:
+          "linear-gradient(180deg, {colors.bg.brand.from} 0%, {colors.bg.brand.solid} 55%, {colors.bg.brand.to} 100%)",
         color: "text.onBrand",
         borderWidth: "1px",
         borderColor: "transparent",
         boxShadow: "shadow.solid",
-        _hover: { bg: "bg.brand.solid-hover" },
-        _active: { bg: "bg.brand.solid-active", transform: "scale(0.98)" },
+        _after: {
+          content: '""',
+          position: "absolute",
+          inset: "0",
+          zIndex: "-1",
+          pointerEvents: "none",
+          bgImage:
+            "linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%)",
+          transform: "translateX(-120%)",
+        },
+        _hover: {
+          bg: "bg.brand.solid-hover",
+          filter: "brightness(1.05)",
+          _after: {
+            transform: "translateX(120%)",
+            transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        },
+        _active: {
+          bg: "bg.brand.solid-active",
+          filter: "brightness(0.97)",
+          transform: "scale(0.97)",
+        },
         // A solid button that opens a menu keeps its fill while open.
         _expanded: { bg: "bg.brand.solid-hover" },
+        _motionReduce: { _after: { display: "none" } },
       },
       // Secondary (`.btn`): the panel color, a hairline edge and a contact
       // shadow — the everyday action.

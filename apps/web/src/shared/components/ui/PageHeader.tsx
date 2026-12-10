@@ -18,10 +18,7 @@ import {
   PAGE_GUTTER_X,
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
-import {
-  PageIconTile,
-  type PageAccent,
-} from "@/shared/components/ui/PageIconTile";
+import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 
 interface PageHeaderAction {
   label: string;
@@ -34,8 +31,6 @@ interface PageHeaderProps {
   /** The page's glyph, on a small tile before the title. A page with a
    *  `parent` has the way back there instead. */
   icon?: IconType;
-  /** The tile's color: one per area of the app. */
-  accent?: PageAccent;
   /** The page above this one: a back button and a breadcrumb link before the
    *  title ("‹  Dispositivos / …"). */
   parent?: { label: string; to: string };
@@ -62,7 +57,6 @@ interface PageHeaderProps {
 function PageHeaderComponent({
   title,
   icon: PageIcon,
-  accent,
   parent,
   leading,
   titleAfter,
@@ -97,7 +91,7 @@ function PageHeaderComponent({
         {parent ? (
           <ParentCrumb parent={parent} />
         ) : PageIcon ? (
-          <PageIconTile icon={PageIcon} accent={accent} />
+          <PageIconTile icon={PageIcon} />
         ) : null}
 
         {leading}

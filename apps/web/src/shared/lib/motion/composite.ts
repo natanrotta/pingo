@@ -40,14 +40,16 @@ export function playComposite(
   node: Element,
   from: Frame,
   to: Frame,
-  { durationMs, delayMs = 0, easing = EASE.soft, fill = "backwards" }: PlayOptions,
+  { durationMs, delayMs = 0, easing = EASE.soft, fill: fillMode }: PlayOptions,
 ): Animation[] {
   if (!canAnimate()) return [];
   const timing: KeyframeAnimationOptions = {
     duration: durationMs,
     delay: delayMs,
     easing,
-    fill,
+    // Holds the first frame through the delay, so a staggered item never
+    // shows at rest before its turn.
+    fill: fillMode ?? "backwards",
   };
   const animations: Animation[] = [];
   if (from.opacity !== undefined || to.opacity !== undefined) {

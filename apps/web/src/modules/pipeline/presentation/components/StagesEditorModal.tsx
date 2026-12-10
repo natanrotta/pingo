@@ -103,7 +103,7 @@ export function StagesEditorModal({ isOpen, onClose, detail }: StagesEditorModal
           group: detail.group.name,
           name: detail.pipeline.name,
         })}
-        titleIcon={<PageIconTile icon={FiKanban} accent="teal" />}
+        titleIcon={<PageIconTile icon={FiKanban} />}
         size="cover"
         maxW="min(1180px, 94vw)"
         height="min(560px, 84dvh)"
