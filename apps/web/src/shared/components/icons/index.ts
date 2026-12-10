@@ -112,6 +112,7 @@ import {
   CircleX,
   Phone,
   Shield,
+  Webhook,
 } from "lucide-react";
 
 /**
@@ -249,6 +250,7 @@ export const FiType = lucide(Type, "FiType");
 export const FiUploadCloud = lucide(CloudUpload, "FiUploadCloud");
 export const FiUser = lucide(User, "FiUser");
 export const FiUsers = lucide(Users, "FiUsers");
+export const FiWebhook = lucide(Webhook, "FiWebhook");
 export const FiX = lucide(X, "FiX");
 export const LuSticker = lucide(Sticker, "LuSticker");
 

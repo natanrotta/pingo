@@ -114,11 +114,21 @@ const ana: DealCard = {
 };
 
 const onCreate = vi.fn();
+const onEditStages = vi.fn();
+const onOpenWebhooks = vi.fn();
 
 const render = (path = "/pipeline/p1") =>
-  renderWithProviders(<DealsBoard detail={detail} onCreate={onCreate} />, {
-    initialEntries: [path],
-  });
+  renderWithProviders(
+    <DealsBoard
+      detail={detail}
+      onCreate={onCreate}
+      onEditStages={onEditStages}
+      onOpenWebhooks={onOpenWebhooks}
+    />,
+    {
+      initialEntries: [path],
+    },
+  );
 
 const card = () => screen.findByRole("article", { name: "Ana Souza" });
 

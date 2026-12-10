@@ -16,6 +16,7 @@ const repositories = vi.hoisted(() => ({
     createPipeline: vi.fn(),
     getBoard: vi.fn(),
     listDeals: vi.fn(),
+    listWebhooks: vi.fn(),
   },
   tags: { list: vi.fn() },
 }));
@@ -78,6 +79,7 @@ beforeEach(() => {
   tags.list.mockResolvedValue([]);
   pipeline.getBoard.mockResolvedValue({ stages: [], total: 0, open: 0, won: 0, lost: 0 });
   pipeline.listDeals.mockResolvedValue({ deals: [], nextCursor: null });
+  pipeline.listWebhooks.mockResolvedValue([]);
   pipeline.getPipeline.mockImplementation((id: string) =>
     Promise.resolve(id === "p2" ? detailOf("p2", "Eventos", marketing) : detailOf("p1", "Inbound")),
   );
@@ -160,6 +162,21 @@ describe("PipelinePage", () => {
     render("/pipeline/p1");
     await userEvent.click(await findCy("pipeline-import"));
     expect(await screen.findByRole("dialog", { name: "Adicionar contatos a Inbound" })).toBeInTheDocument();
+  });
+
+  it("opens the stages and the webhooks from the gear of the toolbar", async () => {
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-settings"));
+    expect(await screen.findByText("Esta pipeline")).toBeInTheDocument();
+    await userEvent.click(await findCy("pipeline-settings-stages"));
+    const stages = await screen.findByRole("dialog", { name: "Editar etapas" });
+    await userEvent.click(within(stages).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar etapas" })).not.toBeInTheDocument());
+
+    await userEvent.click(cy("pipeline-settings"));
+    await userEvent.click(await findCy("pipeline-settings-webhooks"));
+    expect(await screen.findByRole("dialog", { name: "Webhooks de entrada" })).toBeInTheDocument();
+    await waitFor(() => expect(pipeline.listWebhooks).toHaveBeenCalledWith("p1", expect.anything()));
   });
 
   it("deletes a group after a confirmation that says its origins move", async () => {

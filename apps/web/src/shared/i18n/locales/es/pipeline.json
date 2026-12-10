@@ -83,7 +83,6 @@
     "originNameTaken": "Ya existe un origen con ese nombre."
   },
   "stages": {
-    "open": "Editar etapas",
     "title": "Editar etapas",
     "description": "{{group}} › {{name}} · las etapas por las que pasan los negocios.",
     "save": "Guardar etapas",
@@ -336,6 +335,159 @@
     },
     "card": {
       "lostReason": "Motivo de la pérdida: {{reason}}"
+    }
+  },
+  "settings": {
+    "label": "Configuración del pipeline",
+    "title": "Este pipeline",
+    "stages": "Editar etapas",
+    "stagesHint": "Nombres, colores y orden de las columnas",
+    "webhooks": "Webhooks",
+    "webhooksHint": "Entrada automática de contactos"
+  },
+  "webhooks": {
+    "title": "Webhooks de entrada",
+    "description": "Cada envío crea un contacto, o un contacto y un negocio en la etapa que elijas.",
+    "count_one": "{{count}} webhook",
+    "count_other": "{{count}} webhooks",
+    "active_zero": "ninguno activo",
+    "active_one": "{{count}} activo",
+    "active_other": "{{count}} activos",
+    "received_one": "{{count}} recibido",
+    "received_other": "{{count}} recibidos",
+    "lastAt": "último {{ago}}",
+    "lastNow": "último ahora",
+    "never": "Ningún envío todavía",
+    "status": {
+      "active": "Activo",
+      "paused": "Pausado"
+    },
+    "toggle": "Webhook {{name}} activo",
+    "activated": "Webhook activado",
+    "pausedDone": "Webhook pausado",
+    "open": "Abrir {{name}}",
+    "flow": {
+      "json": "JSON",
+      "fields_one": "{{count}} campo",
+      "fields_other": "{{count}} campos",
+      "contact": "Contacto",
+      "deal": "Negocio"
+    },
+    "footnote": "La URL de cada webhook aparece al abrirlo.",
+    "limit": "Límite de {{max}} webhooks por pipeline.",
+    "close": "Cerrar",
+    "new": "Nuevo webhook",
+    "empty": {
+      "title": "Ningún webhook todavía",
+      "description": "Crea un webhook para que un formulario, una landing page u otra plataforma envíe contactos directo a este pipeline."
+    },
+    "back": "Webhooks",
+    "fields": {
+      "name": "Nombre del contacto",
+      "phone": "Teléfono",
+      "email": "Correo"
+    },
+    "detail": {
+      "receives": "Recibe",
+      "post": "POST en JSON",
+      "mapped_one": "{{count}} campo mapeado",
+      "mapped_other": "{{count}} campos mapeados",
+      "contact": "Contacto",
+      "reuse": "Reutiliza el existente",
+      "always": "Siempre crea uno nuevo",
+      "deal": "Negocio",
+      "noTags": "Sin etiquetas",
+      "mapping": "Mapeo de campos",
+      "mappingHint": "Cómo cada campo del JSON se vuelve un dato en Pingo",
+      "jsonField": "Campo en el JSON",
+      "pingoField": "Campo en Pingo",
+      "ignored": "Los campos del JSON que no están aquí se ignoran.",
+      "url": "URL",
+      "copyUrl": "Copiar la URL del webhook",
+      "token": "Token",
+      "copyToken": "Copiar token",
+      "example": "Ejemplo de envío",
+      "copyExample": "Copiar ejemplo",
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "test": "Enviar prueba"
+    },
+    "form": {
+      "newTitle": "Nuevo webhook",
+      "editTitle": "Editar webhook",
+      "name": "Nombre",
+      "namePlaceholder": "Formulario del sitio",
+      "mode": "Qué crea cada envío",
+      "modes": {
+        "CONTACT": {
+          "title": "Contacto",
+          "hint": "Solo crea el contacto"
+        },
+        "CONTACT_AND_DEAL": {
+          "title": "Contacto y negocio",
+          "hint": "Crea el contacto y un negocio en la etapa"
+        }
+      },
+      "pipeline": "Pipeline",
+      "stage": "Etapa de entrada",
+      "stagePlaceholder": "Elige la etapa",
+      "mapping": "Mapeo de campos",
+      "mappingHint": "Campo del JSON recibido → dato en Pingo",
+      "keyLabel": "Campo del JSON, línea {{n}}",
+      "fieldLabel": "Campo en Pingo, línea {{n}}",
+      "removeRow": "Quitar la línea {{n}}",
+      "addRow": "Agregar campo",
+      "inUse": "En uso",
+      "contactTags": "Etiquetas del contacto",
+      "contactTagsPlaceholder": "Elige etiquetas para el contacto",
+      "dealTags": "Etiquetas del negocio",
+      "dealTagsPlaceholder": "Elige etiquetas para el negocio",
+      "reuse": "Reutilizar el contacto existente",
+      "reuseHint": "El mismo teléfono o correo usa el contacto que ya existe, sin duplicar.",
+      "token": "Exigir token",
+      "tokenHint": "Solo acepta envíos con el token en el encabezado Authorization o en ?token=. Sin él, basta la URL.",
+      "summary": {
+        "contact": "Cada envío crea el contacto{{tags}}.",
+        "deal": "Cada envío crea el contacto{{tags}} y un negocio en {{place}}{{dealTags}}.",
+        "with": " con {{tags}}"
+      },
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "created": "Webhook creado",
+      "saved": "Webhook guardado",
+      "moved": "Webhook movido a {{place}}",
+      "errors": {
+        "name": "Ponle un nombre.",
+        "reachable": "Mapea el teléfono o el correo: sin ellos no hay cómo crear el contacto.",
+        "key": "Escribe el campo del JSON.",
+        "stage": "Elige la etapa."
+      }
+    },
+    "delete": {
+      "title": "¿Eliminar el webhook {{name}}?",
+      "description": "La URL deja de funcionar al instante: lo que se le envíe se rechaza. Los contactos y negocios ya creados se quedan.",
+      "confirm": "Eliminar webhook",
+      "done": "Webhook eliminado"
+    },
+    "test": {
+      "title": "Prueba simulada",
+      "subtitle": "No se creó nada: es lo que haría el envío del ejemplo.",
+      "dismiss": "Cerrar el resultado",
+      "contact": "Contacto",
+      "noName": "Sin nombre",
+      "reused": "Reutiliza {{name}}",
+      "created": "Crea un contacto nuevo",
+      "deal": "Negocio",
+      "ignored": "Ignorados",
+      "failed": "Este envío sería rechazado",
+      "errors": {
+        "PIPELINE_WEBHOOK_PAUSED": "El webhook está pausado: actívalo para recibir envíos.",
+        "PIPELINE_WEBHOOK_TOKEN_INVALID": "El token no llegó o no coincide.",
+        "PIPELINE_WEBHOOK_PAYLOAD_INVALID": "El envío no es un objeto JSON.",
+        "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE": "Los campos mapeados no traen un teléfono válido ni un correo.",
+        "PIPELINE_WEBHOOK_INVALID_MAPPING": "El mapeo repite un campo o no mapea el teléfono ni el correo.",
+        "fallback": "El envío sería rechazado ({{code}})."
+      }
     }
   }
 }

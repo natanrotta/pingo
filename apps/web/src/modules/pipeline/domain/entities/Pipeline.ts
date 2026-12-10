@@ -33,9 +33,15 @@ import type {
   UpdateDealStatusRequestDTO,
   UpdatePipelineGroupRequestDTO,
   UpdatePipelineRequestDTO,
+  PipelineWebhookDTO,
+  PipelineWebhookFieldMapDTO,
+  PipelineWebhookTestResultDTO,
+  SavePipelineWebhookRequestDTO,
 } from "@pingo/shared-types";
 
 export type {
+  PipelineWebhookField,
+  PipelineWebhookMode,
   DealSort,
   DealStatus,
   PipelineEmoji,
@@ -84,3 +90,12 @@ export type DealAssigneeFilter = AssigneeFilter;
 /** One line of a deal's history. */
 export type DealEvent = DealEventDTO;
 export type DealHistory = DealHistoryDTO;
+/** An inbound webhook of an origin: each JSON sent to its URL makes a
+ *  contact, or a contact and a deal. */
+export type PipelineWebhook = PipelineWebhookDTO;
+/** One line of a webhook's mapping: a JSON key and the field it fills. */
+export type PipelineWebhookFieldMap = PipelineWebhookFieldMapDTO;
+/** The whole webhook, as it is created or saved. */
+export type SavePipelineWebhookInput = SavePipelineWebhookRequestDTO;
+/** What a submission would make, simulated: nothing is created. */
+export type PipelineWebhookTestResult = PipelineWebhookTestResultDTO;

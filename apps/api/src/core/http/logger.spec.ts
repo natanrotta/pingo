@@ -6,7 +6,12 @@ vi.mock("../config", () => ({
   env: { LOG_LEVEL: "info", NODE_ENV: "test" },
 }));
 
-import { loggableBody, redactPaths, pathOnly } from "./logger";
+import {
+  keepBodyOutOfLogs,
+  loggableBody,
+  redactPaths,
+  pathOnly,
+} from "./logger";
 
 describe("logger redact paths", () => {
   it("mirrors every sensitive path under both req.* and request.*", () => {
@@ -187,5 +192,18 @@ describe("loggableBody", () => {
     const body = { name: "Loja" };
     expect(loggableBody(body)).toBe(body);
     expect(loggableBody(undefined)).toBeUndefined();
+  });
+
+  it("logs nothing of a body marked private (a webhook's JSON of any shape)", () => {
+    const req = {};
+    const body = { lead: { telefone: "5548991023381" } };
+    expect(loggableBody(body, req)).toBe(body);
+    keepBodyOutOfLogs(req);
+    expect(loggableBody(body, req)).toBe("[REDACTED]");
+    expect(loggableBody(body, {})).toBe(body);
+  });
+
+  it("redacts the JSON a webhook's owner simulates", () => {
+    expect(redactPaths).toContain("request.body.payload");
   });
 });

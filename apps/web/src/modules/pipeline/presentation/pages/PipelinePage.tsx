@@ -18,6 +18,7 @@ import { OriginModal } from "@/modules/pipeline/presentation/components/OriginMo
 import { OriginSwitcher } from "@/modules/pipeline/presentation/components/OriginSwitcher";
 import { DealsBoard } from "@/modules/pipeline/presentation/components/DealsBoard";
 import { PipelineBoardSkeleton } from "@/modules/pipeline/presentation/components/PipelineBoard";
+import { PipelineWebhooksModal } from "@/modules/pipeline/presentation/components/PipelineWebhooksModal";
 import { StagesEditorModal } from "@/modules/pipeline/presentation/components/StagesEditorModal";
 import {
   useDeletePipeline,
@@ -31,7 +32,7 @@ import {
 } from "@/modules/pipeline/presentation/utils/lastPipeline";
 import { pickOrigin } from "@/modules/pipeline/presentation/utils/originSelection";
 import { pipelinePath } from "@/modules/pipeline/presentation/utils/pipelinePath";
-import { FiColumns, FiKanban, FiPlus, FiUsers } from "@/shared/components/icons";
+import { FiKanban, FiPlus, FiUsers } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
@@ -49,6 +50,7 @@ type Opening =
   | { kind: "group"; group: PipelineGroup | null }
   | { kind: "origin"; origin: Pipeline | null; groupId?: string }
   | { kind: "stages" }
+  | { kind: "webhooks" }
   | { kind: "deal"; stageId?: string }
   | { kind: "import" };
 type Opened = Opening & { opening: number };
@@ -61,8 +63,8 @@ const isPipelineMissing = (error: unknown): boolean =>
   error instanceof AppError && error.code === ErrorCodes.PIPELINE_NOT_FOUND;
 
 /** The board of one origin, chosen in the selector of the header
- *  ("Pipeline / group › origin"), with the stages, the import and a new deal
- *  beside it. With no origin in the address, the one opened last (or the
+ *  ("Pipeline / group › origin"), with the import and a new deal beside it;
+ *  the stages and the webhooks open from the gear of the board's toolbar. With no origin in the address, the one opened last (or the
  *  first) opens. */
 export function PipelinePage() {
   const { t } = useTranslation("pipeline");
@@ -173,6 +175,8 @@ export function PipelinePage() {
         key={detail.pipeline.id}
         detail={detail}
         onCreate={(stageId) => open({ kind: "deal", stageId })}
+        onEditStages={() => open({ kind: "stages" })}
+        onOpenWebhooks={() => open({ kind: "webhooks" })}
       />
     );
   };
@@ -208,16 +212,6 @@ export function PipelinePage() {
         actions={
           hasOrigins ? (
             <Flex gap="2" align="center" wrap="wrap">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => open({ kind: "stages" })}
-                disabled={!detail}
-                data-cy="pipeline-edit-stages"
-              >
-                <FiColumns aria-hidden />
-                {t("stages.open")}
-              </Button>
               <Button
                 size="sm"
                 variant="outline"
@@ -302,6 +296,16 @@ export function PipelinePage() {
           isOpen
           onClose={() => setOpened(null)}
           detail={detail}
+        />
+      ) : null}
+      {opened?.kind === "webhooks" && detail ? (
+        <PipelineWebhooksModal
+          key={opened.opening}
+          isOpen
+          onClose={() => setOpened(null)}
+          detail={detail}
+          groups={groups ?? []}
+          tags={tagsQuery.data ?? []}
         />
       ) : null}
       <ConfirmDialog

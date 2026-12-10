@@ -32,6 +32,10 @@ interface DealsBoardProps {
   detail: PipelineDetail;
   /** A new deal, in a stage: the "+" of a column. The page owns the form. */
   onCreate: (stageId: string) => void;
+  /** The gear of the toolbar: the page owns the stages editor and the
+   *  webhooks. */
+  onEditStages: () => void;
+  onOpenWebhooks: () => void;
 }
 
 /** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
@@ -42,7 +46,12 @@ type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 
 /** The deals of an origin: the filters, the columns, the deal beside them
  *  and every action on a deal but creating and importing (the header's). */
-export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
+export function DealsBoard({
+  detail,
+  onCreate,
+  onEditStages,
+  onOpenWebhooks,
+}: DealsBoardProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
   const pipelineId = detail.pipeline.id;
@@ -194,6 +203,8 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         sort={filters.sort}
         onSortChange={filters.setSort}
         counts={boardQuery.data}
+        onEditStages={onEditStages}
+        onOpenWebhooks={onOpenWebhooks}
       />
       <PipelineBoard
         pipelineId={pipelineId}

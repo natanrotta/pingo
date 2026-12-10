@@ -379,6 +379,7 @@ export const CRM_EVENT_SOURCES = [
   "mcp",
   "api",
   "import",
+  "webhook",
   "system",
 ] as const;
 

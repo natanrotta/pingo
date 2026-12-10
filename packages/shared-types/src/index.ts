@@ -21,6 +21,7 @@ export * from "./ai-notices.js";
 export * from "./avatars.js";
 export * from "./contacts.js";
 export * from "./pipeline.js";
+export * from "./pipeline-webhooks.js";
 export * from "./email-marketing.js";
 export * from "./uploads.js";
 export * from "./samples.js";

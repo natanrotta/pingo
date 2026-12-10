@@ -109,7 +109,8 @@
     "MANUAL": "Added by hand",
     "MCP": "MCP",
     "API": "API",
-    "IMPORT": "Import"
+    "IMPORT": "Import",
+    "WEBHOOK": "Webhook"
   },
   "delete": {
     "title": "Delete {{name}}?",

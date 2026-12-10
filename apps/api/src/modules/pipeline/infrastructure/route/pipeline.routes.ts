@@ -26,17 +26,24 @@ import {
   UpdateDealStatusDTOSchema,
 } from "@modules/pipeline/application/dto/deal.dto";
 import { CreateLostReasonDTOSchema } from "@modules/pipeline/application/dto/lost-reason.dto";
+import {
+  SavePipelineWebhookDTOSchema,
+  SetPipelineWebhookActiveDTOSchema,
+  TestPipelineWebhookDTOSchema,
+} from "@modules/pipeline/application/dto/pipeline-webhook.dto";
 import { PickerPageQuerySchema, UuidParamSchema } from "@shared/dto/common.dto";
 import { DealsController } from "../controller/deals.controller";
 import { LostReasonsController } from "../controller/lost-reasons.controller";
 import { PipelineGroupsController } from "../controller/pipeline-groups.controller";
 import { PipelinesController } from "../controller/pipelines.controller";
+import { PipelineWebhooksController } from "../controller/pipeline-webhooks.controller";
 
 const pipelineRoutes = Router();
 const groups = container.resolve(PipelineGroupsController);
 const pipelines = container.resolve(PipelinesController);
 const deals = container.resolve(DealsController);
 const lostReasons = container.resolve(LostReasonsController);
+const webhooks = container.resolve(PipelineWebhooksController);
 
 pipelineRoutes.use(authMiddleware());
 
@@ -109,6 +116,48 @@ pipelineRoutes.post(
   "/pipelines/:id/deals/import",
   validateRequest({ params: UuidParamSchema, body: ImportDealsDTOSchema }),
   asyncHandler(deals.import.bind(deals)),
+);
+pipelineRoutes.get(
+  "/pipelines/:id/webhooks",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(webhooks.list.bind(webhooks)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/webhooks",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SavePipelineWebhookDTOSchema,
+  }),
+  asyncHandler(webhooks.create.bind(webhooks)),
+);
+pipelineRoutes.put(
+  "/webhooks/:id",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SavePipelineWebhookDTOSchema,
+  }),
+  asyncHandler(webhooks.update.bind(webhooks)),
+);
+pipelineRoutes.patch(
+  "/webhooks/:id/active",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SetPipelineWebhookActiveDTOSchema,
+  }),
+  asyncHandler(webhooks.setActive.bind(webhooks)),
+);
+pipelineRoutes.post(
+  "/webhooks/:id/test",
+  validateRequest({
+    params: UuidParamSchema,
+    body: TestPipelineWebhookDTOSchema,
+  }),
+  asyncHandler(webhooks.test.bind(webhooks)),
+);
+pipelineRoutes.delete(
+  "/webhooks/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(webhooks.delete.bind(webhooks)),
 );
 pipelineRoutes.get(
   "/lost-reasons",

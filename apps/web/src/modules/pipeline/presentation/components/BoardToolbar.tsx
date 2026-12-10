@@ -19,6 +19,7 @@ import { FiArrowUpDown, FiCircleDot, FiUserRound } from "@/shared/components/ico
 import { AssigneeAvatar } from "@/shared/components/ui/AssigneeAvatar";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
+import { PipelineSettingsMenu } from "./PipelineSettingsMenu";
 
 interface BoardToolbarProps {
   search: string;
@@ -38,13 +39,17 @@ interface BoardToolbarProps {
   sort: DealSort;
   onSortChange: (sort: DealSort) => void;
   counts: PipelineBoard | undefined;
+  /** The gear at the end: the origin's stages and webhooks. */
+  onEditStages?: () => void;
+  onOpenWebhooks?: () => void;
 }
 
 /** The dot of each status in the menu: blue open, green won, red lost. */
 const STATUS_DOT = { OPEN: "blue", WON: "green", LOST: "red" } as const;
 
 /** Above the board: the search, the tags, the status, the assignee, the
- *  order and, at the end, how many deals match, open, won and lost. */
+ *  order and, at the end, how many deals match, open, won and lost, and the
+ *  gear of the origin's settings. */
 export const BoardToolbar = memo(function BoardToolbar({
   search,
   onSearchChange,
@@ -61,6 +66,8 @@ export const BoardToolbar = memo(function BoardToolbar({
   sort,
   onSortChange,
   counts,
+  onEditStages,
+  onOpenWebhooks,
 }: BoardToolbarProps) {
   const { t } = useTranslation("pipeline");
   const { t: tc } = useTranslation("common");
@@ -156,6 +163,12 @@ export const BoardToolbar = memo(function BoardToolbar({
       />
       <Box flex="1" />
       {counts ? <BoardSummary counts={counts} /> : null}
+      {onEditStages && onOpenWebhooks ? (
+        <PipelineSettingsMenu
+          onEditStages={onEditStages}
+          onOpenWebhooks={onOpenWebhooks}
+        />
+      ) : null}
     </Flex>
   );
 });

@@ -109,7 +109,8 @@
     "MANUAL": "Cadastro manual",
     "MCP": "MCP",
     "API": "API",
-    "IMPORT": "Importação"
+    "IMPORT": "Importação",
+    "WEBHOOK": "Webhook"
   },
   "delete": {
     "title": "Excluir {{name}}?",

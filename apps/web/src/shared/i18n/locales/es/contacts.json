@@ -109,7 +109,8 @@
     "MANUAL": "Alta manual",
     "MCP": "MCP",
     "API": "API",
-    "IMPORT": "Importación"
+    "IMPORT": "Importación",
+    "WEBHOOK": "Webhook"
   },
   "delete": {
     "title": "¿Eliminar a {{name}}?",

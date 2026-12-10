@@ -22,6 +22,10 @@ import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/
 import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
 import { EMAIL_WEBHOOK_PATH } from "@modules/email-marketing/infrastructure/provider/public-email-webhook-endpoint.provider";
 import { emailWebhookRoutes } from "@modules/email-marketing/infrastructure/route/email-webhook.routes";
+import {
+  PIPELINE_WEBHOOK_PATH,
+  pipelineWebhookReceiverRoutes,
+} from "@modules/pipeline/infrastructure/route/pipeline-webhook-receiver.routes";
 import { expressRequestHandler } from "../service/error-reporter";
 import { i18n } from "@shared/i18n";
 import { ErrorCodes } from "@shared/error";
@@ -129,6 +133,14 @@ app.use(
     credentials: true,
   }),
 );
+
+// The inbound webhooks of the pipelines (`POST /api/hooks/:publicId`), which
+// form builders and integrators call from anywhere: before the cookie parser,
+// the body parsers and the CSRF check. They never read a cookie; the public id
+// (and the optional token) is the credential. The route brings its own access
+// log (the query string, where a token may travel, and the body, a lead's
+// data, never reach it), its limiters, and its 64 KB JSON parser.
+app.use(PIPELINE_WEBHOOK_PATH, pipelineWebhookReceiverRoutes);
 
 app.use(cookieParser());
 // A 4096-character message in emoji, plus its envelope, does not fit in 10 KB.

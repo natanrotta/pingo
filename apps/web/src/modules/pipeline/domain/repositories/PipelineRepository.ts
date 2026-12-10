@@ -28,6 +28,9 @@ import type {
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
+  PipelineWebhook,
+  PipelineWebhookTestResult,
+  SavePipelineWebhookInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export interface PipelineRepository {
@@ -76,4 +79,14 @@ export interface PipelineRepository {
   listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO>;
   /** A new reason; the one with the same label when there is one. */
   createLostReason(label: string): Promise<LostReasonDTO>;
+  /** The origin's inbound webhooks. */
+  listWebhooks(pipelineId: string, signal?: AbortSignal): Promise<PipelineWebhook[]>;
+  createWebhook(pipelineId: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook>;
+  /** The whole webhook; `pipelineId` moves it to another origin. */
+  updateWebhook(id: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook>;
+  /** Paused, a webhook refuses what is sent to it. */
+  setWebhookActive(id: string, isActive: boolean): Promise<PipelineWebhook>;
+  deleteWebhook(id: string): Promise<void>;
+  /** What this JSON would make, without making anything. */
+  testWebhook(id: string, payload: Record<string, unknown>): Promise<PipelineWebhookTestResult>;
 }

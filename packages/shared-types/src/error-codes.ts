@@ -298,6 +298,20 @@ export const ErrorCodes = {
   /** No deal of the account has this id. */
   DEAL_NOT_FOUND: "DEAL_NOT_FOUND",
   LOST_REASON_NOT_FOUND: "LOST_REASON_NOT_FOUND",
+  /** No webhook of the account (or, on the public URL, at all) has this id. */
+  PIPELINE_WEBHOOK_NOT_FOUND: "PIPELINE_WEBHOOK_NOT_FOUND",
+  /** The webhook is paused: submissions are refused until it is turned on. */
+  PIPELINE_WEBHOOK_PAUSED: "PIPELINE_WEBHOOK_PAUSED",
+  /** The webhook requires a token and the submission gave none, or another. */
+  PIPELINE_WEBHOOK_TOKEN_INVALID: "PIPELINE_WEBHOOK_TOKEN_INVALID",
+  /** The submission is not a JSON object. */
+  PIPELINE_WEBHOOK_PAYLOAD_INVALID: "PIPELINE_WEBHOOK_PAYLOAD_INVALID",
+  /** The mapped keys gave neither a valid phone nor an e-mail. */
+  PIPELINE_WEBHOOK_CONTACT_UNREACHABLE: "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE",
+  /** The field mapping repeats a field, or maps neither the phone nor the e-mail. */
+  PIPELINE_WEBHOOK_INVALID_MAPPING: "PIPELINE_WEBHOOK_INVALID_MAPPING",
+  /** The pipeline already has the most webhooks it can. */
+  PIPELINE_WEBHOOK_LIMIT: "PIPELINE_WEBHOOK_LIMIT",
 
   // E-mail marketing
   /** MillionSend refused the API key. */

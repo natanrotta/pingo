@@ -53,6 +53,9 @@ export const DI_TOKENS = {
   /** Writes the history of the deals: one `crm-event` job per event. */
   CrmEventRecorder: "CrmEventRecorder",
   LostReasonsRepository: "LostReasonsRepository",
+  /** The inbound webhooks of the pipelines; resolves to the cache decorator
+   *  (the public receiver reads the config by public id from Redis). */
+  PipelineWebhooksRepository: "PipelineWebhooksRepository",
 
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",

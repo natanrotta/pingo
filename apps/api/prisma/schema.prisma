@@ -178,6 +178,7 @@ model account {
   contact_imports          contact_import[]
   pipeline_groups          pipeline_group[]
   pipelines                pipeline[]
+  pipeline_webhooks        pipeline_webhook[]
   pipeline_stages          pipeline_stage[]
   deals                    deal[]
   deal_tags                deal_tag[]
@@ -1037,6 +1038,7 @@ enum contact_source {
   MCP
   API
   IMPORT
+  WEBHOOK
 }
 
 enum contact_merge_kind {
@@ -1550,8 +1552,9 @@ model pipeline {
 
   account account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
   group   pipeline_group   @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
-  stages  pipeline_stage[]
-  deals   deal[]
+  stages   pipeline_stage[]
+  deals    deal[]
+  webhooks pipeline_webhook[]
 
   @@unique([id, account_id])
   @@index([group_id])
@@ -1576,6 +1579,7 @@ model pipeline_stage {
   pipeline       pipeline @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
   deals          deal[]   @relation("deal_stage")
   reopened_deals deal[]   @relation("deal_reopen_stage")
+  webhooks       pipeline_webhook[]
 
   @@unique([id, pipeline_id, account_id])
   /// DEFERRABLE INITIALLY DEFERRED in the database (hand-written).
@@ -1954,4 +1958,51 @@ model oauth_token {
 
   @@index([grant_id])
   @@map("oauth_token")
+}
+
+/// What each submission to an inbound webhook creates.
+enum pipeline_webhook_mode {
+  CONTACT
+  CONTACT_AND_DEAL
+}
+
+/// An inbound webhook of a pipeline: each JSON POST to `/api/hooks/<public_id>`
+/// creates a contact (or reuses the one with that e-mail or phone) and, in
+/// CONTACT_AND_DEAL, an open deal in `stage_id` (the entry stage when it is
+/// gone). The receiver reads it from the cache; every write drops the entry.
+model pipeline_webhook {
+  id               String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id       String
+  pipeline_id      String
+  /// In the URL (`wh_` + random); never reused.
+  public_id        String                @unique
+  name             String
+  mode             pipeline_webhook_mode
+  /// The stage a deal enters. A single-column FK so deleting the stage only
+  /// clears it (Prisma can't SET NULL one column of a composite key).
+  stage_id         String?
+  /// `[{ key, field }]`: the JSON key (a dotted path) and the contact's field
+  /// it fills (`name`, `phone` or `email`, each at most once).
+  field_map        Json
+  /// Tags given to the contact and to the deal. Ids of tags deleted since are
+  /// skipped when a submission arrives.
+  contact_tag_ids  String[]
+  deal_tag_ids     String[]
+  /// Reuse the live contact with the same e-mail or phone instead of failing.
+  reuse_contact    Boolean               @default(true)
+  is_active        Boolean               @default(true)
+  /// The optional token, sealed by `SecretCipher`; null when the URL alone is
+  /// enough.
+  sealed_token     String?
+  received_count   Int                   @default(0)
+  last_received_at DateTime?
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @default(now()) @updatedAt
+
+  account  account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage    pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+
+  @@index([account_id, pipeline_id])
+  @@map("pipeline_webhook")
 }

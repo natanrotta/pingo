@@ -247,6 +247,11 @@ export function AppModal({
             </Button>
             {primaryActionLabel && (onPrimaryAction || primaryActionFormId) ? (
               <Button
+                // A plain button that becomes a form's submit (a modal whose
+                // view changes on this click) is a new element: the same one
+                // would turn into a submit while the click is still on it,
+                // and the browser would submit the form it just opened.
+                key={primaryActionFormId ? `submit:${primaryActionFormId}` : "action"}
                 data-cy="app-modal-primary"
                 colorPalette={primaryColorScheme}
                 type={primaryActionFormId ? "submit" : "button"}

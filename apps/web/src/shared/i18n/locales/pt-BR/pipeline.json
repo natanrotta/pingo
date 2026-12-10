@@ -83,7 +83,6 @@
     "originNameTaken": "Já existe uma origem com esse nome."
   },
   "stages": {
-    "open": "Editar etapas",
     "title": "Editar etapas",
     "description": "{{group}} › {{name}} · as etapas por onde os negócios passam.",
     "save": "Salvar etapas",
@@ -336,6 +335,159 @@
     },
     "card": {
       "lostReason": "Motivo da perda: {{reason}}"
+    }
+  },
+  "settings": {
+    "label": "Configurações da pipeline",
+    "title": "Esta pipeline",
+    "stages": "Editar etapas",
+    "stagesHint": "Nomes, cores e ordem das colunas",
+    "webhooks": "Webhooks",
+    "webhooksHint": "Entrada automática de contatos"
+  },
+  "webhooks": {
+    "title": "Webhooks de entrada",
+    "description": "Cada envio cria um contato, ou um contato e um negócio na etapa que você escolher.",
+    "count_one": "{{count}} webhook",
+    "count_other": "{{count}} webhooks",
+    "active_zero": "nenhum ativo",
+    "active_one": "{{count}} ativo",
+    "active_other": "{{count}} ativos",
+    "received_one": "{{count}} recebido",
+    "received_other": "{{count}} recebidos",
+    "lastAt": "último {{ago}}",
+    "lastNow": "último agora",
+    "never": "Nenhum envio ainda",
+    "status": {
+      "active": "Ativo",
+      "paused": "Pausado"
+    },
+    "toggle": "Webhook {{name}} ativo",
+    "activated": "Webhook ativado",
+    "pausedDone": "Webhook pausado",
+    "open": "Abrir {{name}}",
+    "flow": {
+      "json": "JSON",
+      "fields_one": "{{count}} campo",
+      "fields_other": "{{count}} campos",
+      "contact": "Contato",
+      "deal": "Negócio"
+    },
+    "footnote": "A URL de cada webhook aparece ao abrir.",
+    "limit": "Limite de {{max}} webhooks por pipeline.",
+    "close": "Fechar",
+    "new": "Novo webhook",
+    "empty": {
+      "title": "Nenhum webhook ainda",
+      "description": "Crie um webhook para que um formulário, uma landing page ou outra plataforma mande contatos direto para esta pipeline."
+    },
+    "back": "Webhooks",
+    "fields": {
+      "name": "Nome do contato",
+      "phone": "Telefone",
+      "email": "E-mail"
+    },
+    "detail": {
+      "receives": "Recebe",
+      "post": "POST em JSON",
+      "mapped_one": "{{count}} campo mapeado",
+      "mapped_other": "{{count}} campos mapeados",
+      "contact": "Contato",
+      "reuse": "Reaproveita o existente",
+      "always": "Sempre cria um novo",
+      "deal": "Negócio",
+      "noTags": "Sem tags",
+      "mapping": "De-para dos campos",
+      "mappingHint": "Como cada campo do JSON vira um dado no Pingo",
+      "jsonField": "Campo no JSON",
+      "pingoField": "Campo no Pingo",
+      "ignored": "Campos do JSON que não estão aqui são ignorados.",
+      "url": "URL",
+      "copyUrl": "Copiar URL do webhook",
+      "token": "Token",
+      "copyToken": "Copiar token",
+      "example": "Exemplo de envio",
+      "copyExample": "Copiar exemplo",
+      "delete": "Excluir",
+      "edit": "Editar",
+      "test": "Enviar teste"
+    },
+    "form": {
+      "newTitle": "Novo webhook",
+      "editTitle": "Editar webhook",
+      "name": "Nome",
+      "namePlaceholder": "Formulário do site",
+      "mode": "O que cada envio cria",
+      "modes": {
+        "CONTACT": {
+          "title": "Contato",
+          "hint": "Só cria o contato"
+        },
+        "CONTACT_AND_DEAL": {
+          "title": "Contato e negócio",
+          "hint": "Cria o contato e um negócio na etapa"
+        }
+      },
+      "pipeline": "Pipeline",
+      "stage": "Etapa de entrada",
+      "stagePlaceholder": "Escolha a etapa",
+      "mapping": "De-para dos campos",
+      "mappingHint": "Campo do JSON recebido → dado no Pingo",
+      "keyLabel": "Campo do JSON, linha {{n}}",
+      "fieldLabel": "Campo no Pingo, linha {{n}}",
+      "removeRow": "Remover a linha {{n}}",
+      "addRow": "Adicionar campo",
+      "inUse": "Em uso",
+      "contactTags": "Tags do contato",
+      "contactTagsPlaceholder": "Selecione tags para o contato",
+      "dealTags": "Tags do negócio",
+      "dealTagsPlaceholder": "Selecione tags para o negócio",
+      "reuse": "Reaproveitar contato existente",
+      "reuseHint": "Mesmo telefone ou e-mail usa o contato que já existe, sem duplicar.",
+      "token": "Exigir token",
+      "tokenHint": "Só aceita envios com o token no cabeçalho Authorization ou em ?token=. Sem ele, basta a URL.",
+      "summary": {
+        "contact": "Cada envio cria o contato{{tags}}.",
+        "deal": "Cada envio cria o contato{{tags}} e um negócio em {{place}}{{dealTags}}.",
+        "with": " com {{tags}}"
+      },
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "created": "Webhook criado",
+      "saved": "Webhook salvo",
+      "moved": "Webhook movido para {{place}}",
+      "errors": {
+        "name": "Dê um nome.",
+        "reachable": "Mapeie o telefone ou o e-mail: sem eles não há como criar o contato.",
+        "key": "Informe o campo do JSON.",
+        "stage": "Escolha a etapa."
+      }
+    },
+    "delete": {
+      "title": "Excluir o webhook {{name}}?",
+      "description": "A URL para de funcionar na hora: o que for enviado a ela é recusado. Os contatos e negócios já criados ficam.",
+      "confirm": "Excluir webhook",
+      "done": "Webhook excluído"
+    },
+    "test": {
+      "title": "Teste simulado",
+      "subtitle": "Nada foi criado: é o que o envio do exemplo faria.",
+      "dismiss": "Fechar o resultado",
+      "contact": "Contato",
+      "noName": "Sem nome",
+      "reused": "Reaproveita {{name}}",
+      "created": "Cria um novo contato",
+      "deal": "Negócio",
+      "ignored": "Ignorados",
+      "failed": "Esse envio seria recusado",
+      "errors": {
+        "PIPELINE_WEBHOOK_PAUSED": "O webhook está pausado: ative-o para receber envios.",
+        "PIPELINE_WEBHOOK_TOKEN_INVALID": "O token não veio ou não confere.",
+        "PIPELINE_WEBHOOK_PAYLOAD_INVALID": "O envio não é um objeto JSON.",
+        "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE": "Os campos mapeados não trazem um telefone válido nem um e-mail.",
+        "PIPELINE_WEBHOOK_INVALID_MAPPING": "O de-para repete um campo ou não mapeia o telefone nem o e-mail.",
+        "fallback": "O envio seria recusado ({{code}})."
+      }
     }
   }
 }

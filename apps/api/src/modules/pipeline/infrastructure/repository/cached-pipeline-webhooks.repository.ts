@@ -1,0 +1,155 @@
+import { inject, injectable } from "tsyringe";
+import {
+  PIPELINE_WEBHOOK_FIELDS,
+  PIPELINE_WEBHOOK_MODES,
+  type PipelineWebhookField,
+  type PipelineWebhookMode,
+} from "@pingo/shared-types";
+import { DI_TOKENS } from "@core/container/tokens";
+import type {
+  PipelineWebhook,
+  PipelineWebhookConfig,
+} from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
+import type {
+  IPipelineWebhooksRepository,
+  NewPipelineWebhookData,
+  PipelineWebhookData,
+  PipelineWebhookReceipt,
+} from "@modules/pipeline/domain/repository/pipeline-webhooks-repository.interface";
+import type { ICacheProvider } from "@shared/provider/cache-provider.interface";
+import {
+  type CacheCodec,
+  invalidateCache,
+  withCache,
+} from "@shared/util/with-cache";
+import { PrismaPipelineWebhooksRepository } from "./prisma-pipeline-webhooks.repository";
+
+/** How long a config may outlive a write whose eviction failed (the cache is
+ *  fail-open), and how often a busy webhook reads the database. */
+export const PIPELINE_WEBHOOK_CACHE_TTL_SECONDS = 300;
+
+/** Keyed by the public id: the receiver knows nothing else. */
+export const pipelineWebhookCacheKey = (publicId: string): string =>
+  `pipeline-webhook:${publicId}`;
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const configCodec: CacheCodec<PipelineWebhookConfig> = {
+  serialize: (config) => config,
+  deserialize: (raw) => {
+    const config = raw as Partial<PipelineWebhookConfig>;
+    const valid =
+      typeof config.id === "string" &&
+      typeof config.accountId === "string" &&
+      typeof config.pipelineId === "string" &&
+      typeof config.publicId === "string" &&
+      PIPELINE_WEBHOOK_MODES.includes(config.mode as PipelineWebhookMode) &&
+      (config.stageId === null || typeof config.stageId === "string") &&
+      Array.isArray(config.fields) &&
+      config.fields.every(
+        (line) =>
+          typeof line?.key === "string" &&
+          PIPELINE_WEBHOOK_FIELDS.includes(line.field as PipelineWebhookField),
+      ) &&
+      isStrings(config.contactTagIds) &&
+      isStrings(config.dealTagIds) &&
+      typeof config.reuseContact === "boolean" &&
+      typeof config.isActive === "boolean" &&
+      (config.sealedToken === null || typeof config.sealedToken === "string");
+    if (!valid) throw new Error("Not a webhook config"); // withCache reloads it
+    return config as PipelineWebhookConfig;
+  },
+};
+
+/**
+ * Read-aside cache over `PrismaPipelineWebhooksRepository` (BASELINE R8): the
+ * public receiver reads a webhook's config by its public id from Redis, not
+ * from the database on every submission. Every write of the dashboard
+ * (update, a move to another pipeline included, pause, delete) evicts the
+ * entry, so the next submission reads the new config. A create evicts
+ * nothing: an unknown public id is never cached. Counting a submission
+ * evicts nothing either, unless it finds the webhook paused or gone (a
+ * deleted pipeline takes its webhooks with no write here). Fail-open: the
+ * cache down is a read of the database.
+ */
+@injectable()
+export class CachedPipelineWebhooksRepository implements IPipelineWebhooksRepository {
+  constructor(
+    @inject(PrismaPipelineWebhooksRepository)
+    private readonly inner: IPipelineWebhooksRepository,
+    @inject(DI_TOKENS.CacheProvider)
+    private readonly cache: ICacheProvider,
+  ) {}
+
+  findConfigInternal(publicId: string): Promise<PipelineWebhookConfig | null> {
+    return withCache(
+      this.cache,
+      pipelineWebhookCacheKey(publicId),
+      PIPELINE_WEBHOOK_CACHE_TTL_SECONDS,
+      () => this.inner.findConfigInternal(publicId),
+      configCodec,
+    );
+  }
+
+  async recordReceiptInternal(
+    publicId: string,
+    at: Date,
+  ): Promise<PipelineWebhookReceipt> {
+    const receipt = await this.inner.recordReceiptInternal(publicId, at);
+    if (receipt !== "recorded") await this.evict(publicId);
+    return receipt;
+  }
+
+  async update(
+    accountId: string,
+    id: string,
+    data: PipelineWebhookData,
+    max: number,
+  ): Promise<PipelineWebhook | null> {
+    const webhook = await this.inner.update(accountId, id, data, max);
+    if (webhook) await this.evict(webhook.publicId);
+    return webhook;
+  }
+
+  async setActive(
+    accountId: string,
+    id: string,
+    isActive: boolean,
+  ): Promise<PipelineWebhook | null> {
+    const webhook = await this.inner.setActive(accountId, id, isActive);
+    if (webhook) await this.evict(webhook.publicId);
+    return webhook;
+  }
+
+  async delete(accountId: string, id: string): Promise<PipelineWebhook | null> {
+    const webhook = await this.inner.delete(accountId, id);
+    if (webhook) await this.evict(webhook.publicId);
+    return webhook;
+  }
+
+  // ── Uncached (delegate): the dashboard's reads, and a new public id ──────
+
+  listByPipeline(
+    accountId: string,
+    pipelineId: string,
+  ): Promise<PipelineWebhook[]> {
+    return this.inner.listByPipeline(accountId, pipelineId);
+  }
+
+  findById(accountId: string, id: string): Promise<PipelineWebhook | null> {
+    return this.inner.findById(accountId, id);
+  }
+
+  create(
+    accountId: string,
+    data: NewPipelineWebhookData,
+    max: number,
+  ): Promise<PipelineWebhook | null> {
+    return this.inner.create(accountId, data, max);
+  }
+
+  private evict(publicId: string): Promise<void> {
+    return invalidateCache(this.cache, pipelineWebhookCacheKey(publicId));
+  }
+}
