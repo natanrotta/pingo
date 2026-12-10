@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/render";
@@ -20,17 +20,17 @@ function renderPages() {
 }
 
 describe("PageTransition", () => {
-  it("brings the scroll root back to the top once the old page has left", async () => {
+  it("swaps the page at once and brings the scroll root back to the top", async () => {
     renderPages();
     const scrollRoot = screen.getByRole("main");
     scrollRoot.scrollTop = 300;
 
     await userEvent.click(screen.getByRole("link", { name: "to b" }));
-    // The old page is still fading out, where the reader left it.
-    expect(screen.getByRole("link", { name: "to b" })).toBeInTheDocument();
-    expect(scrollRoot.scrollTop).toBe(300);
 
-    expect(await screen.findByText("page b")).toBeInTheDocument();
-    await waitFor(() => expect(scrollRoot.scrollTop).toBe(0));
+    expect(screen.getByText("page b")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "to b" }),
+    ).not.toBeInTheDocument();
+    expect(scrollRoot.scrollTop).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 import { memo, useRef, type ReactNode } from "react";
 import { Box, chakra, Tabs, type TabsListProps } from "@chakra-ui/react";
-import { useSlidingIndicator } from "@/shared/lib/motion";
+import { useEnterOnChange, useSlidingIndicator } from "@/shared/lib/motion";
 
 export interface PageTabItem {
   value: string;
@@ -50,7 +50,10 @@ export const PageTabs = memo(function PageTabs({
 }: PageTabsProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const underlineRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   useSlidingIndicator(listRef, underlineRef, '[aria-selected="true"]', value);
+  // A tab change moves only the panel: it rises in under the strip.
+  useEnterOnChange(panelRef, value);
 
   return (
     <Tabs.Root
@@ -141,6 +144,7 @@ export const PageTabs = memo(function PageTabs({
         ? items.map((item) => (
             <Tabs.Content
               key={item.value}
+              ref={item.value === value ? panelRef : undefined}
               value={item.value}
               p={0}
               {...(isFill

@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   Box,
   Button,
@@ -19,6 +19,13 @@ import {
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { PageIconTile } from "@/shared/components/ui/PageIconTile";
+import {
+  EASE,
+  MOTION,
+  cancelAll,
+  playCascade,
+  playComposite,
+} from "@/shared/lib/motion";
 
 interface PageHeaderAction {
   label: string;
@@ -53,6 +60,10 @@ interface PageHeaderProps {
  * breadcrumb, the title over its description, and the actions, closed by a
  * hairline. It bleeds to the panel's edges and stays put while the page
  * scrolls under it.
+ *
+ * Entering a page: the tile pops in with a small overshoot, then the title
+ * block and the actions rise in, one after the other (all in by ~340ms). A tab
+ * change inside the page keeps the header mounted, so it does not replay.
  */
 function PageHeaderComponent({
   title,
@@ -66,8 +77,33 @@ function PageHeaderComponent({
   primaryAction,
   actions,
 }: PageHeaderProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const tile = root.querySelector("[data-cy='page-icon-tile']");
+    const animations = [
+      ...(tile
+        ? playComposite(
+            tile,
+            { scale: 0.6, rotate: -8, opacity: 0 },
+            { scale: 1, rotate: 0, opacity: 1 },
+            { durationMs: 420, easing: EASE.spring },
+          )
+        : []),
+      ...playCascade(root.querySelectorAll(":scope > [data-enter]"), {
+        y: 4,
+        durationMs: 260,
+        delayMs: MOTION.stagger,
+      }),
+    ];
+    return () => cancelAll(animations);
+  }, []);
+
   return (
     <Flex
+      ref={rootRef}
       align="center"
       wrap={{ base: "wrap", md: "nowrap" }}
       columnGap="2.5"
@@ -87,7 +123,7 @@ function PageHeaderComponent({
       borderColor="border.subtle"
       data-cy="page-header"
     >
-      <Flex align="center" gap="2.5" minW={0} flex="1">
+      <Flex data-enter="" align="center" gap="2.5" minW={0} flex="1">
         {parent ? (
           <ParentCrumb parent={parent} />
         ) : PageIcon ? (
@@ -129,7 +165,7 @@ function PageHeaderComponent({
       </Flex>
 
       {(primaryAction || actions) && (
-        <Flex align="center" gap={2} flexShrink={0} wrap="wrap">
+        <Flex data-enter="" align="center" gap={2} flexShrink={0} wrap="wrap">
           {actions}
           {primaryAction && <PrimaryAction action={primaryAction} />}
         </Flex>
