@@ -36,7 +36,7 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
       searchPlaceholder={t("deals.close.reasonSearch")}
       value={
         value ? (
-          <Text fontSize="sm" fontWeight="medium" color="text.primary" truncate>
+          <Text fontSize="sm" color="text.primary" truncate>
             {value.label}
           </Text>
         ) : null
