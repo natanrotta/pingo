@@ -152,7 +152,6 @@ export function WaitingChatsPanel({ device }: WaitingChatsPanelProps) {
             </Button>
           ) : null}
           <Switch
-            colorPalette="gray"
             checked={isOpen}
             disabled={update.isPending}
             onCheckedChange={({ checked }) => handleToggle(checked)}

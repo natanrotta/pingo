@@ -265,10 +265,12 @@ export const checkboxSlotRecipe = defineSlotRecipe({
   },
 });
 
-// The switch's knob travels with a spring (`.sw::after`).
+// The switch's knob travels with a spring (`.sw::after`). On, it is blue
+// (the brand palette) everywhere; a call site may still pass its own.
 export const switchSlotRecipe = defineSlotRecipe({
   slots: switchAnatomy.keys(),
   base: {
+    root: { colorPalette: "brand" },
     control: { transitionDuration: "250ms" },
     thumb: {
       transitionProperty: "translate, background-color",
