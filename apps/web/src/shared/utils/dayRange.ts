@@ -13,7 +13,9 @@ export function parseDay(value: string | null): string | null {
   ];
   const date = new Date(year, month - 1, day);
   // "2026-02-31" is no day.
-  return date.getMonth() === month - 1 && date.getDate() === day ? value : null;
+  return date.getMonth() === month - 1 && date.getDate() === day
+    ? value
+    : null;
 }
 
 /** `YYYY-MM-DD` of a moment, in the browser's time zone. */

@@ -26,14 +26,11 @@ import {
 // build drops the import (and fails if it ever leaks: see vite.config.ts). The
 // e2e server turns it off to keep the page identical to production.
 const DevQuickLogin =
-  import.meta.env.MODE === "development" &&
-  import.meta.env.VITE_DEV_QUICK_LOGIN !== "false"
+  import.meta.env.MODE === "development" && import.meta.env.VITE_DEV_QUICK_LOGIN !== "false"
     ? lazyWithRetry(() =>
-        import("@/modules/development/presentation/components/DevQuickLogin").then(
-          (m) => ({
-            default: m.DevQuickLogin,
-          }),
-        ),
+        import("@/modules/development/presentation/components/DevQuickLogin").then((m) => ({
+          default: m.DevQuickLogin,
+        })),
       )
     : null;
 

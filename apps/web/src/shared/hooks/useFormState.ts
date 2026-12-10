@@ -6,7 +6,7 @@ export type ValidationSchema<T> = {
 
 export function useFormState<T extends Record<string, unknown>>(
   initialValues: T,
-  validationSchema?: ValidationSchema<T>,
+  validationSchema?: ValidationSchema<T>
 ) {
   const [formData, setFormData] = useState<T>(initialValues);
   const [errors, setErrors] = useState<Partial<Record<keyof T, string>>>({});
@@ -19,9 +19,7 @@ export function useFormState<T extends Record<string, unknown>>(
 
   const isDirty = useMemo(() => {
     const initial = initialRef.current;
-    return Object.keys(initial).some(
-      (key) => formData[key as keyof T] !== initial[key as keyof T],
-    );
+    return Object.keys(initial).some((key) => formData[key as keyof T] !== initial[key as keyof T]);
   }, [formData]);
 
   const setField = useCallback(
@@ -42,7 +40,7 @@ export function useFormState<T extends Record<string, unknown>>(
         });
       }
     },
-    [validationSchema],
+    [validationSchema]
   );
 
   const setError = useCallback((field: keyof T, message: string) => {

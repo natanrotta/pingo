@@ -46,11 +46,7 @@ export const Stepper = memo(function Stepper({
                 bg={index <= current ? "border.brand" : "border.default"}
               />
             ) : null}
-            <Flex
-              as="li"
-              align="center"
-              aria-current={isCurrent ? "step" : undefined}
-            >
+            <Flex as="li" align="center" aria-current={isCurrent ? "step" : undefined}>
               <chakra.button
                 type="button"
                 display="flex"
@@ -67,13 +63,9 @@ export const Stepper = memo(function Stepper({
                   boxSize="7"
                   borderRadius="full"
                   borderWidth="1px"
-                  borderColor={
-                    isDone || isCurrent ? "border.brand" : "border.default"
-                  }
+                  borderColor={isDone || isCurrent ? "border.brand" : "border.default"}
                   bg={isDone || isCurrent ? "bg.brand.solid" : "bg.surface"}
-                  color={
-                    isDone || isCurrent ? "text.onBrand" : "text.secondary"
-                  }
+                  color={isDone || isCurrent ? "text.onBrand" : "text.secondary"}
                   fontSize="xs"
                   fontWeight="600"
                   flexShrink={0}

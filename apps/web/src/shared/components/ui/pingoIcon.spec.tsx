@@ -16,13 +16,9 @@ it("keeps the static icon in sync with the mascot", async () => {
   const defs = svg?.querySelector("defs");
   if (!svg || !defs) throw new Error("the mascot did not render");
 
-  const uid = /^(.+)-coat$/.exec(
-    defs.querySelector("[id$='-coat']")?.id ?? "",
-  )?.[1];
+  const uid = /^(.+)-coat$/.exec(defs.querySelector("[id$='-coat']")?.id ?? "")?.[1];
   if (!uid) throw new Error("the mascot's paints have no id prefix");
-  const [x, y, size] = (svg.getAttribute("viewBox") ?? "")
-    .split(" ")
-    .map(Number);
+  const [x, y, size] = (svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
 
   const drawing = svg.innerHTML
     .split(`${uid}-`)

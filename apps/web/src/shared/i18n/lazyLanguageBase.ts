@@ -13,9 +13,7 @@ export type LazyLanguageBase = (typeof LAZY_LANGUAGE_BASES)[number];
  * hinges on resolving the DETECTED language here, so it gets isolated
  * regression coverage without booting the i18n singleton.
  */
-export function resolveLazyLanguageBase(
-  language: string | undefined,
-): LazyLanguageBase | null {
+export function resolveLazyLanguageBase(language: string | undefined): LazyLanguageBase | null {
   if (!language) return null;
   const base = (LAZY_LANGUAGE_BASES as readonly string[]).includes(language)
     ? language

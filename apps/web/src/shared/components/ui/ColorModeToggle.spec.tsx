@@ -9,9 +9,10 @@ const { setColorModeMock, colorModeRef } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/ui/color-mode", async () => {
-  const actual = await vi.importActual<
-    typeof import("@/components/ui/color-mode")
-  >("@/components/ui/color-mode");
+  const actual =
+    await vi.importActual<typeof import("@/components/ui/color-mode")>(
+      "@/components/ui/color-mode",
+    );
   return {
     ...actual,
     useColorMode: () => ({

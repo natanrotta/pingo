@@ -146,11 +146,7 @@ describe("LiveEventsProvider", () => {
 
   it("passes on a change of an origin's deals without a device, and drops one without its origin", () => {
     const { onEvent } = listen();
-    server().onMessage({
-      type: "deal.updated",
-      deviceId: null,
-      pipelineId: "p1",
-    });
+    server().onMessage({ type: "deal.updated", deviceId: null, pipelineId: "p1" });
     server().onMessage({ type: "deal.updated", deviceId: null });
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenCalledWith({
@@ -171,11 +167,7 @@ describe("LiveEventsProvider", () => {
       processedRows: 4,
       counters: { created: 2, updated: 1, skipped: 1, failed: 0 },
     };
-    server().onMessage({
-      type: "contact_import.progress",
-      deviceId: null,
-      contactImport,
-    });
+    server().onMessage({ type: "contact_import.progress", deviceId: null, contactImport });
     server().onMessage({
       type: "contact_import.progress",
       deviceId: null,

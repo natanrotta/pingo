@@ -1,32 +1,8 @@
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import {
-  Box,
-  chakra,
-  Flex,
-  Icon,
-  Spinner,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Box, chakra, Flex, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  PopoverContent,
-  PopoverRoot,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  FiCheck,
-  FiChevronDown,
-  FiPlus,
-  FiSearch,
-} from "@/shared/components/icons";
+import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";
+import { FiCheck, FiChevronDown, FiPlus, FiSearch } from "@/shared/components/icons";
 
 export interface SearchSelectProps<T> {
   label: string;
@@ -108,8 +84,7 @@ export function SearchSelect<T>({
   /** The footer turned into a field for the new option's name. */
   const [naming, setNaming] = useState<string | null>(null);
   const typed = search.trim();
-  const offersTyped =
-    Boolean(onCreate) && typed !== "" && !(hasLabel?.(typed) ?? false);
+  const offersTyped = Boolean(onCreate) && typed !== "" && !(hasLabel?.(typed) ?? false);
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -141,12 +116,7 @@ export function SearchSelect<T>({
 
   return (
     <Stack gap="1.5" minW={0}>
-      <Text
-        id={labelId}
-        fontSize="sm"
-        fontWeight="medium"
-        color="text.secondary"
-      >
+      <Text id={labelId} fontSize="sm" fontWeight="medium" color="text.secondary">
         {label}
       </Text>
       <PopoverRoot
@@ -154,16 +124,9 @@ export function SearchSelect<T>({
         onOpenChange={({ open: next }) => changeOpen(next)}
         // Inside a modal or a drawer (their focus trap): in place, and fixed
         // so their scroll does not clip it.
-        positioning={{
-          placement: "bottom-start",
-          gutter: 6,
-          sameWidth: true,
-          strategy: "fixed",
-        }}
+        positioning={{ placement: "bottom-start", gutter: 6, sameWidth: true, strategy: "fixed" }}
         initialFocusEl={() =>
-          document.querySelector<HTMLInputElement>(
-            `[data-search-of="${labelId}"]`,
-          )
+          document.querySelector<HTMLInputElement>(`[data-search-of="${labelId}"]`)
         }
         lazyMount
         unmountOnExit
@@ -189,16 +152,9 @@ export function SearchSelect<T>({
             bg="bg.surface"
             transition="border-color 0.15s, box-shadow 0.15s"
             _hover={{ borderColor: "border.strong" }}
-            _expanded={{
-              borderColor: "border.strong",
-              boxShadow: "0 0 0 3px {colors.border.subtle}",
-            }}
+            _expanded={{ borderColor: "border.strong", boxShadow: "0 0 0 3px {colors.border.subtle}" }}
             _disabled={{ opacity: 0.6, cursor: "not-allowed" }}
-            _focusVisible={{
-              outline: "2px solid",
-              outlineColor: "border.focus",
-              outlineOffset: "1px",
-            }}
+            _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "1px" }}
             data-cy={dataCy}
           >
             <Flex flex="1" minW={0} align="center" gap="1.5" wrap="wrap">
@@ -287,11 +243,7 @@ export function SearchSelect<T>({
                     borderRadius="lg"
                     textAlign="start"
                     _hover={{ bg: "bg.muted" }}
-                    _focusVisible={{
-                      outline: "2px solid",
-                      outlineColor: "border.focus",
-                      outlineOffset: "-2px",
-                    }}
+                    _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "-2px" }}
                     onClick={() => {
                       onSelect(item);
                       if (!isMultiple) changeOpen(false);
@@ -370,16 +322,12 @@ export function SearchSelect<T>({
                   textAlign="start"
                   _hover={{ bg: "bg.muted" }}
                   disabled={isCreating}
-                  onClick={() =>
-                    offersTyped ? void create(typed) : setNaming("")
-                  }
+                  onClick={() => (offersTyped ? void create(typed) : setNaming(""))}
                   data-cy="search-select-create"
                 >
                   {isCreating ? <Spinner size="xs" /> : <FiPlus aria-hidden />}
                   <Text as="span" truncate>
-                    {offersTyped
-                      ? t("searchSelect.createNamed", { label: typed })
-                      : createLabel}
+                    {offersTyped ? t("searchSelect.createNamed", { label: typed }) : createLabel}
                   </Text>
                 </chakra.button>
               )}
@@ -393,13 +341,7 @@ export function SearchSelect<T>({
 
 /** The end of a list with more: asks for the next page as it comes into view
  *  of the list (its scroll), with a button for the keyboard. */
-function MoreSentinel({
-  isLoading,
-  onLoadMore,
-}: {
-  isLoading: boolean;
-  onLoadMore: () => void;
-}) {
+function MoreSentinel({ isLoading, onLoadMore }: { isLoading: boolean; onLoadMore: () => void }) {
   const { t } = useTranslation("common");
   const ref = useRef<HTMLDivElement>(null);
   const load = useRef(onLoadMore);
@@ -408,8 +350,7 @@ function MoreSentinel({
   }, [onLoadMore]);
   useEffect(() => {
     const element = ref.current;
-    if (isLoading || !element || typeof IntersectionObserver === "undefined")
-      return undefined;
+    if (isLoading || !element || typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) load.current();
@@ -422,11 +363,7 @@ function MoreSentinel({
   return (
     <Flex ref={ref} justify="center" py="2">
       {isLoading ? (
-        <Spinner
-          size="sm"
-          color="text.muted"
-          aria-label={t("searchSelect.loading")}
-        />
+        <Spinner size="sm" color="text.muted" aria-label={t("searchSelect.loading")} />
       ) : (
         <chakra.button
           type="button"

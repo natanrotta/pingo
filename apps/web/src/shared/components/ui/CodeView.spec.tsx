@@ -29,9 +29,7 @@ describe("CodeView", () => {
     expect(content).toHaveAttribute("aria-describedby", "note");
     expect(view.state.doc.lines).toBe(3);
 
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: "<b>" },
-    });
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<b>" } });
     expect(onChange).toHaveBeenCalledWith("<b>");
   });
 

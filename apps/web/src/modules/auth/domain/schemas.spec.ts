@@ -2,7 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ZodError } from "zod";
 import i18n from "@/shared/i18n";
 import authPtBR from "@/shared/i18n/locales/pt-BR/auth.json";
-import { buildForgotPasswordSchema, buildResetPasswordSchema } from "./schemas";
+import {
+  buildForgotPasswordSchema,
+  buildResetPasswordSchema,
+} from "./schemas";
 
 // The builders read i18n when called, so the expected copy is the pt-BR JSON
 // itself — never a hardcoded duplicate that could drift from the locale.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dayOf, dayRangeOf, endOfDay, parseDay, startOfDay } from "./dayRange";
+import {
+  dayOf,
+  dayRangeOf,
+  endOfDay,
+  parseDay,
+  startOfDay,
+} from "./dayRange";
 
 describe("dayRange", () => {
   it("takes only real days", () => {

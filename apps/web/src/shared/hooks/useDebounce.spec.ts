@@ -17,7 +17,7 @@ describe("useDebounce", () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
       ({ value }: { value: string }) => useDebounce(value, 300),
-      { initialProps: { value: "first" } },
+      { initialProps: { value: "first" } }
     );
     expect(result.current).toBe("first");
 
@@ -35,7 +35,7 @@ describe("useDebounce", () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
       ({ value }: { value: string }) => useDebounce(value, 500),
-      { initialProps: { value: "a" } },
+      { initialProps: { value: "a" } }
     );
 
     rerender({ value: "b" });
