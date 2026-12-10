@@ -97,7 +97,18 @@ export function SettingsPage() {
           borderBottomWidth={{ base: "1px", lg: 0 }}
           borderColor="border.subtle"
         >
-          <SettingsNav items={items} value={section} onChange={handleSection} />
+          {/* Stays in place under the page header while the section
+              scrolls. */}
+          <Box
+            position={{ lg: "sticky" }}
+            top={{ lg: "calc(var(--page-header-h, 0px) + 24px)" }}
+          >
+            <SettingsNav
+              items={items}
+              value={section}
+              onChange={handleSection}
+            />
+          </Box>
         </Box>
         <Box
           as="section"

@@ -9,12 +9,16 @@ interface SettingsSectionProps {
   children: ReactNode;
   /** The last of a panel has no line under it. */
   isLast?: boolean;
+  /** `stacked` puts the title and description above, and what the section
+   *  holds below at the full width: for content with columns of its own. */
+  layout?: "split" | "stacked";
 }
 
 /**
  * A row of a Configurações panel: its title and the line that explains it on
  * the left, what it holds on the right (one under the other on a narrow
- * screen), with a hairline before the next one.
+ * screen, or always with `layout="stacked"`), with a hairline before the next
+ * one.
  */
 export function SettingsSection({
   title,
@@ -22,6 +26,7 @@ export function SettingsSection({
   actions,
   children,
   isLast = false,
+  layout = "split",
 }: SettingsSectionProps) {
   return (
     <Box
@@ -29,10 +34,13 @@ export function SettingsSection({
       display="grid"
       gridTemplateColumns={{
         base: "minmax(0, 1fr)",
-        lg: "minmax(0, 1fr) minmax(0, 1.25fr)",
+        lg:
+          layout === "split"
+            ? "minmax(0, 1fr) minmax(0, 1.25fr)"
+            : "minmax(0, 1fr)",
       }}
       columnGap="12"
-      rowGap="4"
+      rowGap={layout === "split" ? "4" : "5"}
       px={{ base: 5, md: 8 }}
       py="7"
       borderBottomWidth={isLast ? 0 : "1px"}

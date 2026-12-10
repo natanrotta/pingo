@@ -216,7 +216,6 @@
       "stage": "Etapa",
       "status": "Estado",
       "dealTags": "Etiquetas del negocio",
-      "lostReason": "Motivo de la pérdida",
       "remove": "Quitar del pipeline",
       "notFound": "Este negocio ya no existe.",
       "loadError": "No se pudo cargar este negocio.",
@@ -335,6 +334,9 @@
         "action_failed": "La acción falló: {{title}}",
         "removed": "Quitado de {{pipeline}} (etapa {{stage}})"
       }
+    },
+    "card": {
+      "lostReason": "Motivo de la pérdida: {{reason}}"
     }
   }
 }

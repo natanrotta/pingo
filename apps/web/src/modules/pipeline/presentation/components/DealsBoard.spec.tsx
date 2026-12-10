@@ -368,6 +368,69 @@ describe("DealsBoard", () => {
     );
   });
 
+  describe("a lost deal", () => {
+    const lost: DealCard = {
+      ...ana,
+      stageId: "s2",
+      status: "LOST",
+      lostReason: "Preço",
+      closedAt: new Date().toISOString(),
+    };
+
+    beforeEach(() => {
+      pipeline.listDeals.mockImplementation(
+        (_id: string, input: { stageId: string }) =>
+          Promise.resolve({
+            deals: input.stageId === "s2" ? [lost] : [],
+            nextCursor: null,
+          }),
+      );
+      pipeline.getDeal.mockResolvedValue(lost);
+      pipeline.updateDealStatus.mockResolvedValue({
+        ...lost,
+        lostReason: "Sem retorno",
+      });
+    });
+
+    it("keeps the reason off the card, on the badge's hover", async () => {
+      render();
+      const article = await card();
+      expect(within(article).getByText("Perdido")).toBeInTheDocument();
+      expect(within(article).queryByText("Preço")).not.toBeInTheDocument();
+
+      await userEvent.hover(within(article).getByText("Perdido"));
+      expect(
+        await screen.findByText("Motivo da perda: Preço"),
+      ).toBeInTheDocument();
+    });
+
+    it("lists the reason in the modal and saves another one", async () => {
+      render();
+      const dialog = await openModal();
+      const reason = within(dialog).getByRole("button", {
+        name: "Motivo da perda",
+      });
+      expect(reason).toHaveTextContent("Preço");
+      expect(
+        within(dialog).getByRole("button", { name: "Salvar" }),
+      ).toBeDisabled();
+
+      await userEvent.click(reason);
+      await userEvent.click(
+        await within(dialog).findByRole("option", { name: "Sem retorno" }),
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Salvar" }),
+      );
+      await waitFor(() =>
+        expect(pipeline.updateDealStatus).toHaveBeenCalledWith("d1", {
+          status: "LOST",
+          lostReasonId: "r2",
+        }),
+      );
+    });
+  });
+
   it("sends the deal's tags once, as chosen, on saving", async () => {
     pipeline.setDealTags.mockResolvedValue({ ...ana, dealTags: [] });
     render();

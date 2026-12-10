@@ -216,7 +216,6 @@
       "stage": "Stage",
       "status": "Status",
       "dealTags": "Deal tags",
-      "lostReason": "Lost reason",
       "remove": "Remove from pipeline",
       "notFound": "This deal no longer exists.",
       "loadError": "This deal could not be loaded.",
@@ -335,6 +334,9 @@
         "action_failed": "The action failed: {{title}}",
         "removed": "Removed from {{pipeline}} ({{stage}} stage)"
       }
+    },
+    "card": {
+      "lostReason": "Lost reason: {{reason}}"
     }
   }
 }

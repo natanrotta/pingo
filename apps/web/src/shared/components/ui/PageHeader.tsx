@@ -101,6 +101,26 @@ function PageHeaderComponent({
     return () => cancelAll(animations);
   }, []);
 
+  // The page's container learns how tall the header is (`--page-header-h`),
+  // so what sticks below it (a side nav) knows where to stop.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const page = root?.parentElement;
+    if (!root || !page || typeof ResizeObserver === "undefined") return;
+    const publish = () =>
+      page.style.setProperty(
+        "--page-header-h",
+        `${root.getBoundingClientRect().height}px`,
+      );
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      page.style.removeProperty("--page-header-h");
+    };
+  }, []);
+
   return (
     <Flex
       ref={rootRef}

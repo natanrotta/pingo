@@ -50,7 +50,9 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
           {reason.label}
         </Text>
       )}
-      isSelected={(reason) => reason.id === value?.id}
+      isSelected={(reason) =>
+        reason.id === value?.id || reason.label === value?.label
+      }
       onSelect={onChange}
       isLoading={page.isPending}
       hasMore={page.hasNextPage}

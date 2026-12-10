@@ -13,6 +13,7 @@ import {
 } from "@/modules/contacts";
 import type {
   DealCard,
+  LostReason,
   PipelineStage,
   UpdateDealInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
@@ -22,6 +23,7 @@ import {
   useRefreshDealContact,
   useSetDealTags,
   useUpdateDeal,
+  useUpdateDealStatus,
 } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
 import {
   draftOf,
@@ -82,6 +84,9 @@ export function DealEditor({
   const refreshContact = useRefreshDealContact(pipelineId);
   const contactForm = useContactForm({ contact, tags, areTagsLoaded });
   const [form, setForm] = useState<DealDraft>(() => draftOf(deal));
+  const updateStatus = useUpdateDealStatus(pipelineId);
+  // A lost deal's reason, when another is picked here.
+  const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const change = <K extends keyof DealDraft>(field: K, value: DealDraft[K]) =>
     setForm((current) => ({ ...current, [field]: value }));
 
@@ -98,6 +103,11 @@ export function DealEditor({
   const stageChanged =
     deal.status === "OPEN" && isOpenStatus && form.stageId !== deal.stageId;
   const statusChanged = form.status !== deal.status;
+  const reasonChanged =
+    deal.status === "LOST" &&
+    form.status === "LOST" &&
+    lostReason !== null &&
+    lostReason.label !== deal.lostReason;
   const isTooLong =
     (form.description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH;
   const hasChanges =
@@ -106,9 +116,13 @@ export function DealEditor({
       tagsChanged ||
       stageChanged ||
       statusChanged ||
+      reasonChanged ||
       contactForm.hasChanges);
   const isSaving =
-    updateDeal.isPending || setDealTags.isPending || contactForm.isSaving;
+    updateDeal.isPending ||
+    setDealTags.isPending ||
+    updateStatus.isPending ||
+    contactForm.isSaving;
 
   useEffect(() => {
     onStateChange({ hasChanges, isSaving });
@@ -132,13 +146,19 @@ export function DealEditor({
         tagsChanged
           ? setDealTags.mutateAsync({ id: deal.id, tagIds: form.tagIds })
           : null,
+        reasonChanged
+          ? updateStatus.mutateAsync({
+              id: deal.id,
+              input: { status: "LOST", lostReasonId: lostReason.id },
+            })
+          : null,
       ]);
     } catch {
       // Said by the hooks; the modal stays, with what was typed.
       return onTabChange("deal");
     }
     if (stageChanged) onMoveStage(deal, form.stageId);
-    if (hasFields || tagsChanged || contactForm.hasChanges)
+    if (hasFields || tagsChanged || reasonChanged || contactForm.hasChanges)
       showSuccess(t("deals.modal.saved"));
     // Won or lost is confirmed over this modal, which the board closes then.
     if (statusChanged && form.status !== "OPEN")
@@ -188,6 +208,8 @@ export function DealEditor({
               stageOptions={stageOptions}
               tags={tags}
               agents={agents}
+              lostReason={lostReason}
+              onLostReasonChange={setLostReason}
               now={now}
             />
           ) : tab === "contact" ? (

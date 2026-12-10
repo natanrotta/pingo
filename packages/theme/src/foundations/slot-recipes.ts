@@ -210,7 +210,16 @@ export const menuSlotRecipe = defineSlotRecipe({
       subtle: { item: { _highlighted: { bg: "bg.hover" } } },
     },
     size: {
-      md: { content: { padding: "1" }, item: { px: "2.5", py: "0" } },
+      md: {
+        content: { padding: "1" },
+        item: {
+          px: "2.5",
+          py: "0",
+          // Chakra leaves room on the left of a radio or checkbox item for its
+          // check; ours sits on the right, so the item starts like any other.
+          "&[data-type]": { ps: "2.5" },
+        },
+      },
     },
   },
 });

@@ -11,9 +11,11 @@ import { TagSelect, type TagWithCount } from "@/modules/contacts";
 import type {
   DealCard,
   DealStatus,
+  LostReason,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { DealAgentBanner } from "@/modules/pipeline/presentation/components/DealAgentBanner";
 import { DealAssigneeField } from "@/modules/pipeline/presentation/components/DealAssigneeField";
+import { LostReasonSelect } from "@/modules/pipeline/presentation/components/LostReasonSelect";
 import {
   daysInStage,
   STAGE_AGE_COLORS,
@@ -35,6 +37,9 @@ interface DealFieldsTabProps {
   tags: TagWithCount[];
   /** The agents a deal can go to (the active ones). */
   agents: readonly AgentRefDTO[];
+  /** The reason picked here, while the deal is lost (`null`: unchanged). */
+  lostReason: LostReason | null;
+  onLostReasonChange: (reason: LostReason) => void;
   now: number;
 }
 
@@ -51,6 +56,8 @@ export function DealFieldsTab({
   stageOptions,
   tags,
   agents,
+  lostReason,
+  onLostReasonChange,
   now,
 }: DealFieldsTabProps) {
   const { t } = useTranslation("pipeline");
@@ -92,6 +99,19 @@ export function DealFieldsTab({
           pipelineId={pipelineId}
           agents={agents}
         />
+        {/* A lost deal says why, and the reason can be changed here; one
+            marked lost now picks it in the confirmation that follows. */}
+        {deal.status === "LOST" && form.status === "LOST" ? (
+          <LostReasonSelect
+            value={
+              lostReason ??
+              (deal.lostReason
+                ? { id: "", label: deal.lostReason }
+                : null)
+            }
+            onChange={onLostReasonChange}
+          />
+        ) : null}
       </SimpleGrid>
       <DealAgentBanner deal={deal} pipelineId={pipelineId} />
       <TagSelect
@@ -131,9 +151,6 @@ export function DealFieldsTab({
             })}
           </chakra.span>
         </Detail>
-        {deal.status === "LOST" && deal.lostReason ? (
-          <Detail label={t("deals.modal.lostReason")}>{deal.lostReason}</Detail>
-        ) : null}
       </Flex>
     </Stack>
   );

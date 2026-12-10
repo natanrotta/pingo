@@ -212,15 +212,33 @@ export const DealCardView = memo(function DealCardView({
           )
         ) : (
           <Flex align="center" gap="2" minW={0}>
-            <StatusBadge
-              status={deal.status === "WON" ? "success" : "error"}
-              label={t(`deals.status.${deal.status}`)}
-            />
             {deal.lostReason ? (
-              <Text fontSize="xs" color="text.muted" truncate>
-                {deal.lostReason}
-              </Text>
-            ) : null}
+              // Why it was lost, on the badge's hover: the card stays short.
+              <Tooltip
+                content={t("deals.card.lostReason", {
+                  reason: deal.lostReason,
+                })}
+                positioning={{ placement: "top" }}
+                openDelay={200}
+              >
+                <chakra.span
+                  display="inline-flex"
+                  tabIndex={0}
+                  borderRadius="full"
+                  data-cy="pipeline-deal-lost-reason"
+                >
+                  <StatusBadge
+                    status="error"
+                    label={t(`deals.status.${deal.status}`)}
+                  />
+                </chakra.span>
+              </Tooltip>
+            ) : (
+              <StatusBadge
+                status={deal.status === "WON" ? "success" : "error"}
+                label={t(`deals.status.${deal.status}`)}
+              />
+            )}
           </Flex>
         )}
         <Flex align="center" gap="2" flexShrink={0}>

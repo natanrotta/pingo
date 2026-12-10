@@ -57,10 +57,16 @@ export function NoticeMessageSection({ settings }: NoticeMessageSectionProps) {
         )
       }
       isLast
+      layout="stacked"
     >
+      {/* The message on the left, the preview of it on the right. */}
       <Grid
-        templateColumns={{ base: "1fr", lg: "minmax(0, 1fr) minmax(0, 1fr)" }}
-        gap="6"
+        templateColumns={{
+          base: "1fr",
+          lg: "minmax(0, 1.15fr) minmax(320px, 0.85fr)",
+        }}
+        gap={{ base: 6, lg: 10 }}
+        alignItems="start"
       >
         <Stack gap="4" minW="0">
           <Stack gap="2">
