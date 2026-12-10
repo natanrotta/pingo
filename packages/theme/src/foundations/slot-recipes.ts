@@ -28,8 +28,9 @@ import { dialogMotion, popMotion, scrimMotion } from "./animations";
  * - **Drawers** (`.rdrawer`): the panel color, a hairline on the open edge and
  *   a soft shadow, over a light scrim.
  * - **Tooltips** are ink chips in both modes.
- * - **Tabs** (`.tab`): gray labels, the active one in ink at 600 over a 2px
- *   underline that grows in.
+ * - **Tabs** (`.tab`): gray labels, the active one in ink at 600; a soft pill
+ *   behind a tab under the pointer. The 2px underline is drawn by `PageTabs`,
+ *   one bar that slides between the tabs.
  *
  * Open/close motion comes from `animations.ts`.
  */
@@ -265,20 +266,36 @@ export const tabsSlotRecipe = defineSlotRecipe({
           gap: "7px",
           color: "text.muted",
           textStyle: "tab",
-          _hover: { color: "text.primary" },
+          isolation: "isolate",
+          transitionDuration: "200ms",
+          // The soft pill behind a tab under the pointer (`.tab::before`).
+          _after: {
+            content: '""',
+            position: "absolute",
+            insetX: "-9px",
+            top: "50%",
+            h: "28px",
+            mt: "-14px",
+            borderRadius: "8px",
+            bg: "bg.hover",
+            opacity: 0,
+            transform: "scale(0.9)",
+            transition:
+              "opacity 180ms ease, transform 300ms var(--chakra-easings-out)",
+            zIndex: -1,
+            pointerEvents: "none",
+          },
+          _hover: {
+            color: "text.primary",
+            _after: { opacity: 1, transform: "scale(1)" },
+          },
           _selected: {
             color: "text.primary",
             fontWeight: "600",
-            _horizontal: {
-              "--indicator-color": "colors.text.primary",
-              // Over the strip's hairline, inside the trigger: the strip
-              // scrolls sideways, and a line hanging below it was clipped.
-              "--indicator-offset-y": "0px",
-              _before: {
-                borderTopRadius: "2px",
-                animationStyle: "pingo-tab-in",
-              },
-            },
+            _after: { opacity: 0 },
+            // The underline is one bar that slides between the tabs
+            // (`PageTabs`), not one per tab.
+            _horizontal: { "--indicator-color": "transparent" },
           },
         },
       },

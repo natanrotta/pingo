@@ -1,5 +1,6 @@
-import { memo, type ReactNode } from "react";
+import { memo, useRef, type ReactNode } from "react";
 import { Box, chakra, Tabs, type TabsListProps } from "@chakra-ui/react";
+import { useSlidingIndicator } from "@/shared/lib/motion";
 
 export interface PageTabItem {
   value: string;
@@ -34,8 +35,9 @@ interface PageTabsProps {
 
 /**
  * The tabs (`.tabs`): a 48px strip under the page header, gray labels, the
- * active one in ink at 600 over an underline that grows in. Chakra's Tabs give
- * the roles and the keyboard: arrows move, Home and End jump.
+ * active one in ink at 600 over one underline that slides from tab to tab (a
+ * soft pill sits behind a tab under the pointer). Chakra's Tabs give the roles
+ * and the keyboard: arrows move, Home and End jump.
  */
 export const PageTabs = memo(function PageTabs({
   items,
@@ -46,6 +48,10 @@ export const PageTabs = memo(function PageTabs({
   px = 6,
   isFill = false,
 }: PageTabsProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const underlineRef = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(listRef, underlineRef, '[aria-selected="true"]', value);
+
   return (
     <Tabs.Root
       value={value}
@@ -59,14 +65,35 @@ export const PageTabs = memo(function PageTabs({
         : {})}
     >
       <Tabs.List
+        ref={listRef}
         aria-label={ariaLabel}
         data-cy="page-tabs"
+        position="relative"
         h="12"
         px={px}
         overflowX="auto"
         scrollbarWidth="none"
         flexShrink={0}
       >
+        <Box
+          ref={underlineRef}
+          aria-hidden
+          data-cy="page-tabs-underline"
+          position="absolute"
+          top={0}
+          left={0}
+          h="full"
+          pointerEvents="none"
+          _after={{
+            content: '""',
+            position: "absolute",
+            insetX: 0,
+            bottom: 0,
+            h: "2px",
+            borderTopRadius: "2px",
+            bg: "text.primary",
+          }}
+        />
         {items.map((item) => (
           <Tabs.Trigger
             key={item.value}

@@ -8,6 +8,7 @@ import {
   segmentedTile,
   segmentedTrack,
 } from "@/shared/components/ui/segmented";
+import { useSlidingIndicator } from "@/shared/lib/motion";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -54,6 +55,16 @@ export function SegmentedControl<T extends string>({
   const isGrid = variant === "grid";
   const isCard = variant === "card";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
+  const isTrack = !isGrid && !isCard;
+  // The chip of the track is one thumb that slides to the chosen option.
+  useSlidingIndicator(
+    trackRef,
+    thumbRef,
+    isTrack ? '[aria-checked="true"]' : "[data-no-thumb]",
+    value,
+  );
   const enabled = options.filter((option) => !option.disabled);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -74,6 +85,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <Flex
+      ref={trackRef}
       role="radiogroup"
       aria-label={ariaLabel}
       data-cy="segmented-control"
@@ -88,6 +100,21 @@ export function SegmentedControl<T extends string>({
       }
       w={isFitted || isGrid || isCard ? "full" : undefined}
     >
+      {isTrack ? (
+        <Box
+          ref={thumbRef}
+          aria-hidden
+          data-cy="segmented-thumb"
+          position="absolute"
+          top="2px"
+          bottom="2px"
+          left={0}
+          borderRadius="7px"
+          bg="bg.surface"
+          boxShadow="shadow.segment"
+          pointerEvents="none"
+        />
+      ) : null}
       {options.map((option, index) => {
         const isActive = option.value === value;
         if (isCard) {
@@ -171,7 +198,9 @@ export function SegmentedControl<T extends string>({
             minW="0"
             flex={isFitted && !isGrid ? 1 : undefined}
             _disabled={{ opacity: 0.4, cursor: "not-allowed" }}
-            {...(isGrid ? segmentedTile(isActive) : segmentedItem(isActive))}
+            {...(isGrid
+              ? segmentedTile(isActive)
+              : segmentedItem(isActive, true))}
           >
             {option.icon ? (
               <chakra.span

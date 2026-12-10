@@ -81,8 +81,18 @@ export function useSlidingIndicator(
     placed.current = true;
 
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => place(false));
+    // An observer reports once as soon as it observes: that first report is
+    // not a resize, and re-placing then would cut the slide just started.
+    let observed = false;
+    const observer = new ResizeObserver(() => {
+      if (observed) place(false);
+      observed = true;
+    });
     observer.observe(root);
+    // The active item too: its width moves when its weight or a count changes
+    // (or the font arrives) while the strip keeps its size.
+    const active = root.querySelector<HTMLElement>(activeSelector);
+    if (active) observer.observe(active);
     return () => observer.disconnect();
   }, [rootRef, indicatorRef, activeSelector, activeKey, axis]);
 }
