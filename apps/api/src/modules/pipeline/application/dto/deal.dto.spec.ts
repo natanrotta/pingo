@@ -3,6 +3,8 @@ import {
   MAX_DEAL_DESCRIPTION_LENGTH,
   MAX_DEAL_VALUE_CENTS,
   type CreateDealRequestDTO,
+  type DealFilterDTO,
+  type SetAssigneeRequestDTO,
   type UpdateDealRequestDTO,
 } from "@pingo/shared-types";
 import {
@@ -11,6 +13,7 @@ import {
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
   MoveDealDTOSchema,
+  SetDealAssigneeDTOSchema,
   SetDealTagsDTOSchema,
   UpdateDealDTOSchema,
   UpdateDealStatusDTOSchema,
@@ -206,5 +209,51 @@ describe("deal DTOs", () => {
     expect(
       UpdateDealDTOSchema.safeParse({ description: `${long}a` }).success,
     ).toBe(false);
+  });
+
+  it("filters by who a deal is with: any user, nobody or one agent", () => {
+    for (const assignee of ["user", "none", { agentId: id }] as const) {
+      expect(DealFilterDTOSchema.parse({ assignee })).toEqual({ assignee });
+      expect(
+        ListDealsDTOSchema.parse({ stageId: id, assignee }).assignee,
+      ).toEqual(assignee);
+    }
+    for (const assignee of [
+      "agent",
+      null,
+      {},
+      { agentId: "x" },
+      { agentId: id, extra: 1 },
+    ]) {
+      expect(DealFilterDTOSchema.safeParse({ assignee }).success).toBe(false);
+    }
+    expectTypeOf<
+      z.input<typeof DealFilterDTOSchema>
+    >().toEqualTypeOf<DealFilterDTO>();
+  });
+
+  it("gives a deal to the session's user, to an agent by its id, or to nobody", () => {
+    for (const assignee of [
+      { type: "user" },
+      { type: "agent", agentId: id },
+      null,
+    ]) {
+      expect(SetDealAssigneeDTOSchema.parse({ assignee })).toEqual({
+        assignee,
+      });
+    }
+    for (const body of [
+      {},
+      { assignee: { type: "agent" } },
+      { assignee: { type: "agent", agentId: "x" } },
+      { assignee: { type: "user", userId: id } },
+      { assignee: { type: "nobody" } },
+      { assignee: null, extra: 1 },
+    ]) {
+      expect(SetDealAssigneeDTOSchema.safeParse(body).success).toBe(false);
+    }
+    expectTypeOf<
+      z.input<typeof SetDealAssigneeDTOSchema>
+    >().toEqualTypeOf<SetAssigneeRequestDTO>();
   });
 });

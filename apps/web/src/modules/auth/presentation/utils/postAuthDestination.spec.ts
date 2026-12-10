@@ -13,7 +13,7 @@ function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
     email: "ana@test.com",
     emailVerified: true,
     hasPassword: true,
-    avatarUrl: "",
+    avatarRef: "user-01",
     language: "pt-BR",
     ...overrides,
   };
@@ -40,6 +40,35 @@ describe("resolveSignInRedirect", () => {
     const state = { from: { pathname: "/devices/abc/chat" } };
 
     expect(resolveSignInRedirect(state, makeUser())).toBe("/devices/abc/chat");
+  });
+
+  it("keeps the query string of the page: the OAuth consent lives in it", () => {
+    const state = {
+      from: {
+        pathname: "/oauth/consent",
+        search: "?client_id=mcp_x&state=a%20b",
+      },
+    };
+
+    expect(resolveSignInRedirect(state, makeUser())).toBe(
+      "/oauth/consent?client_id=mcp_x&state=a%20b",
+    );
+  });
+
+  it.each([
+    ["another site", { pathname: "https://evil.example/x" }],
+    ["a protocol-relative address", { pathname: "//evil.example" }],
+    ["a pathname that is no text", { pathname: ["/x"] }],
+  ])("never leaves the app for %s", (_label, from) => {
+    expect(resolveSignInRedirect({ from }, makeUser())).toBe(
+      ROUTE_PATHS.devices,
+    );
+  });
+
+  it("drops a search that is no query string", () => {
+    const state = { from: { pathname: "/devices", search: "//evil.example" } };
+
+    expect(resolveSignInRedirect(state, makeUser())).toBe("/devices");
   });
 
   it("falls back to the post-auth destination when from points at sign-in itself", () => {

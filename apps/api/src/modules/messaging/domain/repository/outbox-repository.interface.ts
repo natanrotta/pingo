@@ -18,6 +18,8 @@ export interface EnqueueData {
   source: MessageSource;
   /** null when it does not come from the dashboard. */
   sentByUserId: string | null;
+  /** The agent that sends it; absent or null when none does. */
+  sentByAgentId?: string | null | undefined;
   toJid: string;
   /** The person's phone (digits), when known: their chat gets it. */
   phone?: string | null | undefined;

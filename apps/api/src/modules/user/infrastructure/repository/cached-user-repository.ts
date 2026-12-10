@@ -1,4 +1,5 @@
 import { inject, injectable } from "tsyringe";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
@@ -28,7 +29,7 @@ interface SerializedUser {
   googleId: string | null;
   status: UserStatus;
   emailVerified: boolean;
-  avatarUrl: string | null;
+  avatarRef: UserAvatarRef;
   language: string;
   tokenVersion: number;
   tokenExpiresAt: string | null;
@@ -60,7 +61,7 @@ const userCodec: CacheCodec<User> = {
     googleId: u.googleId,
     status: u.status as UserStatus,
     emailVerified: u.emailVerified,
-    avatarUrl: u.avatarUrl,
+    avatarRef: u.avatarRef,
     language: u.language,
     tokenVersion: u.tokenVersion,
     tokenExpiresAt: iso(u.tokenExpiresAt),
@@ -81,7 +82,7 @@ const userCodec: CacheCodec<User> = {
       googleId: r.googleId,
       status: r.status,
       emailVerified: r.emailVerified,
-      avatarUrl: r.avatarUrl,
+      avatarRef: r.avatarRef,
       language: r.language,
       tokenVersion: r.tokenVersion,
       tokenExpiresAt: date(r.tokenExpiresAt),
@@ -166,29 +167,16 @@ export class CachedUserRepository implements IUserRepository {
     return user;
   }
 
-  async updateAvatarUrl(id: string, avatarUrl: string): Promise<User> {
-    const user = await this.inner.updateAvatarUrl(id, avatarUrl);
-    await this.evict(id);
-    return user;
+  findAccountLanguage(accountId: string): Promise<string | null> {
+    return this.inner.findAccountLanguage(accountId);
   }
 
-  async clearAvatarUrlIf(
-    id: string,
-    expectedUrl: string,
-  ): Promise<User | null> {
-    const user = await this.inner.clearAvatarUrlIf(id, expectedUrl);
-    // Evicted either way: when the photo changed under us, the cached copy is
-    // the stale one.
-    await this.evict(id);
-    return user;
+  findAccountUserId(accountId: string): Promise<string | null> {
+    return this.inner.findAccountUserId(accountId);
   }
 
-  async linkGoogleId(
-    id: string,
-    googleId: string,
-    avatarUrl?: string,
-  ): Promise<User> {
-    const user = await this.inner.linkGoogleId(id, googleId, avatarUrl);
+  async linkGoogleId(id: string, googleId: string): Promise<User> {
+    const user = await this.inner.linkGoogleId(id, googleId);
     await this.evict(id);
     return user;
   }

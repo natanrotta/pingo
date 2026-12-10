@@ -11,7 +11,7 @@ describe("User", () => {
     expect(user.googleId).toBeNull();
     expect(user.status).toBe("ACTIVE");
     expect(user.emailVerified).toBe(true);
-    expect(user.avatarUrl).toBeNull();
+    expect(user.avatarRef).toBe("user-01");
     expect(user.language).toBe("pt-BR");
     expect(user.tokenVersion).toBe(0);
     expect(user.tokenExpiresAt).toBeNull();
@@ -29,12 +29,10 @@ describe("User", () => {
   it("handles optional/nullable fields with values", () => {
     const user = makeUser({
       googleId: "google-123",
-      avatarUrl: "https://example.com/avatar.jpg",
       refreshTokenHash: "hashed-refresh-token-123",
     });
 
     expect(user.googleId).toBe("google-123");
-    expect(user.avatarUrl).toBe("https://example.com/avatar.jpg");
     expect(user.refreshTokenHash).toBe("hashed-refresh-token-123");
   });
 
@@ -48,7 +46,7 @@ describe("User", () => {
       email: user.email,
       status: user.status,
       emailVerified: user.emailVerified,
-      avatarUrl: user.avatarUrl,
+      avatarRef: "user-01",
       language: user.language,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
@@ -56,6 +54,7 @@ describe("User", () => {
 
     expect(json).not.toHaveProperty("password");
     expect(json).not.toHaveProperty("googleId");
+    expect(json).not.toHaveProperty("avatarUrl");
     expect(json).not.toHaveProperty("tokenVersion");
     expect(json).not.toHaveProperty("refreshToken");
   });

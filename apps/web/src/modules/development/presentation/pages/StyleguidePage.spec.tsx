@@ -33,7 +33,9 @@ describe("StyleguidePage", () => {
       "cards",
       "states",
       "controls",
+      "motion",
       "components",
+      "agents",
       "overlays",
       "bubbles",
     ]) {
@@ -48,6 +50,35 @@ describe("StyleguidePage", () => {
     expect(
       within(section("colors")).getByText("status.warning.fg"),
     ).toBeInTheDocument();
+  });
+
+  it("draws the agents' pieces: avatars, the assignee menu, the banner and the menu's count", () => {
+    renderWithProviders(<StyleguidePage />);
+    const agents = within(section("agents"));
+
+    for (const name of [
+      "Agente 0",
+      "Agente 8",
+      "Follow-up",
+      "Você",
+      "Ninguém",
+    ]) {
+      expect(agents.getByRole("img", { name })).toBeInTheDocument();
+    }
+    for (const id of ["compact", "field", "busy"]) {
+      expect(
+        section("agents").querySelector(
+          `[data-cy="styleguide-assignee-${id}"]`,
+        ),
+      ).not.toBeNull();
+    }
+    expect(agents.getByText("SDR Bot cuida deste negócio")).toBeInTheDocument();
+    expect(agents.getByRole("button", { name: "Assumir agora" })).toBeEnabled();
+    expect(
+      [...section("agents").querySelectorAll('[data-cy="nav-count"]')].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual(["1", "12", "99+"]);
   });
 
   it("draws every bubble specimen in both themes", () => {

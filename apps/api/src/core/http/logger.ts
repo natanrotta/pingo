@@ -45,6 +45,9 @@ const SENSITIVE_BODY_FIELDS = [
   // carry a token.
   ...DEVICE_WEBHOOK_HOOKS,
   "refreshToken",
+  // The token endpoint of OAuth (`/oauth/token`), in the protocol's own names.
+  "refresh_token",
+  "code_verifier",
   "credential",
   "access_token",
   "accessToken",
@@ -90,6 +93,16 @@ const SENSITIVE_BODY_FIELDS = [
   "signingSecret",
   "signing_secret",
   "webhookSecret",
+  // AI actions: where an agent is called back (a customer URL that may carry
+  // a token), the words that approve or refuse by WhatsApp, and what the
+  // agent wrote for the user (a handoff's reason, a notice's body).
+  "responseWebhookUrl",
+  "yesWord",
+  "noWord",
+  "reason",
+  "body",
+  // The JSON a pipeline webhook's owner simulates: a lead's data.
+  "payload",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;
@@ -128,11 +141,22 @@ export function pathOnly(url: string | undefined): string | undefined {
   return url === undefined ? undefined : safePath(url);
 }
 
+/** Requests whose body is a stranger's JSON of any shape (a pipeline's
+ *  inbound webhook): no redact path can know its keys. */
+const privateBodies = new WeakSet<object>();
+
+/** None of this request's body reaches a log. */
+export function keepBodyOutOfLogs(req: object): void {
+  privateBodies.add(req);
+}
+
 /**
  * A raw body (the signed Meta webhooks) is bytes that no redact path reads: it
- * carries phones and message text, so only its size is logged.
+ * carries phones and message text, so only its size is logged. A body marked
+ * by `keepBodyOutOfLogs` is not logged at all.
  */
-export function loggableBody(body: unknown): unknown {
+export function loggableBody(body: unknown, req?: object): unknown {
+  if (req && privateBodies.has(req)) return "[REDACTED]";
   return Buffer.isBuffer(body) ? { bytes: body.length } : body;
 }
 
@@ -159,7 +183,7 @@ export const httpLogger = pinoHttp({
           params: expressReq["params"],
           // headers/body are redacted via the `request.*` paths above.
           headers: req.headers,
-          body: loggableBody(expressReq["body"]),
+          body: loggableBody(expressReq["body"], req),
           remoteAddress: req.socket?.remoteAddress,
         },
       };

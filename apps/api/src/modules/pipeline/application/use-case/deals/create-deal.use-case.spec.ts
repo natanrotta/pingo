@@ -1,8 +1,12 @@
+import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
+import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { CreateDealUseCase } from "./create-deal.use-case";
+
+const origin = userOrigin("u-1");
 
 describe("CreateDealUseCase", () => {
   const setup = async () => {
@@ -12,13 +16,22 @@ describe("CreateDealUseCase", () => {
     world.deals.tags.set(vip.id, { id: vip.id, label: "VIP", color: "pink" });
     const reasons = new InMemoryLostReasonsRepository();
     const price = reasons.seed({ label: "Preço" });
+    const recorder = fakeCrmEventRecorder();
     return {
       ...world,
       tags,
       vip,
       reasons,
       price,
-      sut: new CreateDealUseCase(world.deals, tags, reasons),
+      recorder,
+      sut: new CreateDealUseCase(
+        world.deals,
+        tags,
+        reasons,
+        world.pipelines,
+        world.stages,
+        recorder.history,
+      ),
     };
   };
 
@@ -26,6 +39,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, vip } = await setup();
     const card = await sut.execute({
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -45,6 +59,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, deals } = await setup();
     const input = {
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -71,6 +86,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, deals } = await setup();
     const input = {
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -93,6 +109,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, done, deals, price } = await setup();
     const card = await sut.execute({
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -112,6 +129,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, price } = await setup();
     const input = {
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -130,6 +148,7 @@ describe("CreateDealUseCase", () => {
     const { sut, pipelineId, base, reasons, deals } = await setup();
     const input = {
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -152,6 +171,7 @@ describe("CreateDealUseCase", () => {
     const foreign = tags.seed({ accountId: "b" });
     const input = {
       accountId: "a",
+      origin,
       pipelineId,
       contactId: "c1",
       stageId: base.id,
@@ -173,5 +193,74 @@ describe("CreateDealUseCase", () => {
       code: ErrorCodes.CONTACT_NOT_FOUND,
     });
     expect(deals.rows.size).toBe(0);
+  });
+
+  it("records the deal as created, with the names of the origin and the stage", async () => {
+    const { sut, pipelineId, base, recorder } = await setup();
+    const card = await sut.execute({
+      accountId: "a",
+      origin,
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "OPEN",
+      tagIds: [],
+    });
+    expect(recorder.jobs()).toEqual([
+      expect.objectContaining({
+        accountId: "a",
+        dealId: card.id,
+        contactId: "c1",
+        type: "deal_created",
+        actorUserId: "u-1",
+        actorAgentId: null,
+        source: "dashboard",
+        aiActionId: null,
+        payload: {
+          pipelineId,
+          pipelineName: "Inbound",
+          stageId: base.id,
+          stageName: base.name,
+        },
+      }),
+    ]);
+  });
+
+  it("records a deal created lost as created and then lost, two jobs", async () => {
+    const { sut, pipelineId, base, price, recorder } = await setup();
+    await sut.execute({
+      accountId: "a",
+      origin,
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "LOST",
+      lostReasonId: price.id,
+      tagIds: [],
+    });
+    const [created, lost] = recorder.jobs();
+    expect(recorder.jobs()).toHaveLength(2);
+    expect(created).toMatchObject({ type: "deal_created" });
+    expect(lost).toMatchObject({ type: "lost", payload: { reason: "Preço" } });
+    expect(created!.id).not.toBe(lost!.id);
+    expect(new Date(lost!.occurredAt).getTime()).toBeGreaterThan(
+      new Date(created!.occurredAt).getTime(),
+    );
+  });
+
+  it("records nothing for a deal that was not made", async () => {
+    const { sut, pipelineId, base, recorder } = await setup();
+    await expect(
+      sut.execute({
+        accountId: "a",
+        origin,
+        pipelineId,
+        contactId: "nobody",
+        stageId: base.id,
+        status: "OPEN",
+        tagIds: [],
+      }),
+    ).rejects.toMatchObject({ code: ErrorCodes.CONTACT_NOT_FOUND });
+    expect(recorder.jobs()).toEqual([]);
   });
 });

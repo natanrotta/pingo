@@ -4,7 +4,7 @@ import type {
   LastMessageDTO,
   StoredContent,
 } from "@pingo/shared-types";
-import type { Chat } from "./chat.entity";
+import { type Chat, type ChatAssignee, toAssigneeDTO } from "./chat.entity";
 
 export interface LastMessageProps extends Omit<LastMessageDTO, "sentAt"> {
   sentAt: Date;
@@ -63,9 +63,17 @@ export class ChatPreview {
     return this.chat.id;
   }
 
+  get deviceId(): string {
+    return this.chat.deviceId;
+  }
+
   /** Where the list goes on from: the time it is ordered by, and its id. */
   get lastMessageAt(): Date | null {
     return this.chat.lastMessageAt;
+  }
+
+  get assignee(): ChatAssignee | null {
+    return this.chat.assignee;
   }
 
   /** The path of the photo. It changes with the photo, whose key ends in a
@@ -85,6 +93,7 @@ export class ChatPreview {
       avatarRef: this.avatarRef,
       waitingSince: this.inbox.waitingSince?.toISOString() ?? null,
       hasPostMessages: this.inbox.hasPostMessages,
+      assignee: toAssigneeDTO(this.chat.assignee),
       lastMessage: last && {
         ...last,
         content: last.content && cut(last.content),

@@ -1,13 +1,21 @@
 import { useCallback, useMemo, useState } from "react";
 import { Button, Flex, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { FiCode, FiDownload, FiPlus } from "@/shared/components/icons";
+import { Link as RouterLink } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import {
+  FiBookOpen,
+  FiCode,
+  FiDownload,
+  FiPlus,
+} from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { downloadJson } from "@/shared/utils/download";
-import { useDevicesList } from "@/modules/devices";
+import { useAgentsList } from "@/modules/ai-actions";
 import { ApiStatusCard } from "@/modules/account/presentation/components/ApiStatusCard";
 import { ApiTokensPanel } from "@/modules/account/presentation/components/ApiTokensPanel";
+import { OAuthGrantsPanel } from "@/modules/account/presentation/components/OAuthGrantsPanel";
 import { ConnectPanel } from "@/modules/account/presentation/components/ConnectPanel";
 import {
   CreateApiTokenModal,
@@ -18,26 +26,26 @@ import { resolveApiEndpoints } from "@/modules/account/presentation/utils/apiUrl
 import { buildPostmanCollection } from "@/modules/account/presentation/utils/postmanCollection";
 
 /**
- * API e MCP: whether the API answers, the account's
- * tokens, and how a system connects with one, by MCP or by REST.
+ * API e MCP: whether the API answers, the account's tokens, the applications
+ * connected by OAuth, and how a system connects: by MCP at the URL of an
+ * agent, or by REST.
  */
 export function ApiPage() {
   const { t } = useTranslation("settings");
   const { showSuccess } = useNotify();
   const endpoints = useMemo(() => resolveApiEndpoints(), []);
   const statusQuery = useApiStatus();
-  const devicesQuery = useDevicesList();
-  const devices = useMemo(
+  const agentsQuery = useAgentsList();
+  const agents = useMemo(
     () =>
-      (devicesQuery.data ?? []).map(({ id, name, type }) => ({
+      (agentsQuery.data ?? []).map(({ id, key, name, color }) => ({
         id,
+        key,
         name,
-        type,
+        color,
       })),
-    [devicesQuery.data],
+    [agentsQuery.data],
   );
-  // A token needs a device: no token is made before the list is known.
-  const canCreate = devicesQuery.isSuccess;
   const createModal = useDisclosure();
   // The token made on this screen fills the Conectar values until the screen
   // closes or the token is revoked; it is never stored anywhere.
@@ -61,18 +69,28 @@ export function ApiPage() {
     <>
       <PageHeader
         icon={FiCode}
-        accent="orange"
         title={t("apiPage.title")}
         description={t("apiPage.description")}
         actions={
           <>
+            <Button variant="outline" asChild>
+              <RouterLink
+                to={ROUTE_PATHS.apiReference}
+                data-cy="api-reference-link"
+              >
+                <Icon boxSize={3.5}>
+                  <FiBookOpen />
+                </Icon>
+                {t("apiPage.reference")}
+              </RouterLink>
+            </Button>
             <Button variant="outline" onClick={handleDownloadCollection}>
               <Icon boxSize={3.5}>
                 <FiDownload />
               </Icon>
               {t("apiPage.collection.button")}
             </Button>
-            <Button disabled={!canCreate} onClick={createModal.onOpen}>
+            <Button onClick={createModal.onOpen}>
               <Icon boxSize={3.5}>
                 <FiPlus />
               </Icon>
@@ -93,15 +111,16 @@ export function ApiPage() {
             isDown={statusQuery.isError}
           />
           <ApiTokensPanel
-            devices={devices}
+            agents={agents}
             onCreate={createModal.onOpen}
-            canCreate={canCreate}
             onRevoked={handleRevoked}
           />
+          <OAuthGrantsPanel />
         </Flex>
         <ConnectPanel
           restUrl={endpoints.rest}
           mcpUrl={endpoints.mcp}
+          agents={agents}
           token={created?.token ?? null}
           onDownloadCollection={handleDownloadCollection}
         />
@@ -109,7 +128,7 @@ export function ApiPage() {
       <CreateApiTokenModal
         isOpen={createModal.open}
         onClose={createModal.onClose}
-        devices={devices}
+        agents={agents}
         onCreated={setCreated}
       />
     </>

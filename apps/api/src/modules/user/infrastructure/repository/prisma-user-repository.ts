@@ -1,4 +1,5 @@
 import { injectable } from "tsyringe";
+import type { UserAvatarRef } from "@pingo/shared-types";
 import { User } from "@modules/user/domain/entity/user.entity";
 import {
   IUserRepository,
@@ -29,7 +30,8 @@ export class PrismaUserRepository implements IUserRepository {
       googleId: data.google_id,
       status: data.status as UserStatus,
       emailVerified: data.email_verified,
-      avatarUrl: data.avatar_url,
+      // `user_avatar_ref_chk` keeps it in the list.
+      avatarRef: data.avatar_ref as UserAvatarRef,
       language: data.language,
       tokenVersion: data.token_version,
       tokenExpiresAt: data.token_expires_at,
@@ -119,6 +121,7 @@ export class PrismaUserRepository implements IUserRepository {
             status: data.status as "ACTIVE" | "PENDING",
           }),
           ...(data.language !== undefined && { language: data.language }),
+          ...(data.avatarRef !== undefined && { avatar_ref: data.avatarRef }),
         },
       });
       return this.toEntity(user);
@@ -212,11 +215,11 @@ export class PrismaUserRepository implements IUserRepository {
     }
   }
 
-  async updateAvatarUrl(id: string, avatarUrl: string): Promise<User> {
+  async linkGoogleId(id: string, googleId: string): Promise<User> {
     try {
       const user = await prisma.user.update({
         where: { id },
-        data: { avatar_url: avatarUrl },
+        data: { google_id: googleId },
       });
       return this.toEntity(user);
     } catch (error) {
@@ -224,37 +227,27 @@ export class PrismaUserRepository implements IUserRepository {
     }
   }
 
-  async clearAvatarUrlIf(
-    id: string,
-    expectedUrl: string,
-  ): Promise<User | null> {
+  async findAccountLanguage(accountId: string): Promise<string | null> {
     try {
-      const { count } = await prisma.user.updateMany({
-        where: { id, avatar_url: expectedUrl },
-        data: { avatar_url: null },
+      const user = await prisma.user.findFirst({
+        where: { account_id: accountId, deleted_at: null },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { language: true },
       });
-      if (count === 0) return null;
-      const user = await prisma.user.findUnique({ where: { id } });
-      return user ? this.toEntity(user) : null;
+      return user?.language ?? null;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async linkGoogleId(
-    id: string,
-    googleId: string,
-    avatarUrl?: string,
-  ): Promise<User> {
+  async findAccountUserId(accountId: string): Promise<string | null> {
     try {
-      const user = await prisma.user.update({
-        where: { id },
-        data: {
-          google_id: googleId,
-          ...(avatarUrl && { avatar_url: avatarUrl }),
-        },
+      const user = await prisma.user.findFirst({
+        where: { account_id: accountId, deleted_at: null },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { id: true },
       });
-      return this.toEntity(user);
+      return user?.id ?? null;
     } catch (error) {
       throw mapPrismaError(error);
     }

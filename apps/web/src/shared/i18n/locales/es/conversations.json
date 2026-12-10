@@ -160,7 +160,8 @@
     "removeFile": "Quitar archivo",
     "sendTemplate": "Enviar plantilla",
     "blocked": "Este número no puede enviar ahora. Consulta el motivo y qué hacer en la página del dispositivo.",
-    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes."
+    "queued": "El número no tiene conexión. El mensaje espera en la cola y sale cuando vuelva, si no vence antes.",
+    "schedule": "Programar mensaje"
   },
   "closed": {
     "template": "La ventana de 24 h se cerró. Envía una plantilla para retomar.",
@@ -184,7 +185,9 @@
     "openDevice": "Abrir dispositivo",
     "sandbox": "Probar un envío en el sandbox",
     "copy": "Copiar contacto",
-    "copied": "Contacto copiado"
+    "copied": "Contacto copiado",
+    "tab": "Conversación",
+    "open": "Ver contacto y conversación"
   },
   "actions": {
     "copied": "Texto copiado",
@@ -230,5 +233,54 @@
     "description": "Eliminar es definitivo y solo en Pingo; la persona no recibe aviso. Sus mensajes nuevos se descartan, y solo una conversación que inicies la trae de vuelta, como una conversación nueva.",
     "confirm": "Eliminar conversación",
     "done": "Conversación eliminada"
+  },
+  "assignee": {
+    "changed": "Responsable: {{name}}",
+    "unassigned": "Chat sin responsable",
+    "taken": "Asumiste este chat",
+    "attending": "{{name}} está atendiendo este chat",
+    "attendingHint": "Si envías un mensaje, asumes la conversación y el agente deja de responder aquí.",
+    "takeOver": "Asumir ahora",
+    "handedOff": "{{name}} te pasó este chat",
+    "handedOffHint": "El agente dejó de responder aquí y espera a una persona.",
+    "attendedBy": "{{name}} está atendiendo",
+    "sentBy": "Enviado por {{name}}"
+  },
+  "scheduled": {
+    "when": "{{day}} a las {{time}}",
+    "failedAt": "No enviado · era para {{when}}",
+    "summary": {
+      "waiting_one": "{{count}} mensaje programado",
+      "waiting_other": "{{count}} mensajes programados",
+      "failed_one": "{{count}} no enviado",
+      "failed_other": "{{count}} no enviados"
+    },
+    "listLabel": "Mensajes programados",
+    "edit": "Editar mensaje programado",
+    "reschedule": "Reprogramar mensaje",
+    "cancel": "Cancelar programación",
+    "cancelTitle": "¿Cancelar la programación?",
+    "cancelDescription": "El mensaje no se enviará. No se puede deshacer.",
+    "cancelConfirm": "Cancelar programación",
+    "modal": {
+      "title": "Programar mensaje",
+      "editTitle": "Editar mensaje programado",
+      "description": "El mensaje se envía en esta conversación a la hora elegida, con las mismas reglas de un envío hecho al momento.",
+      "body": "Mensaje",
+      "confirm": "Programar",
+      "save": "Guardar"
+    },
+    "done": {
+      "created": "Mensaje programado",
+      "updated": "Programación actualizada",
+      "canceled": "Programación cancelada"
+    },
+    "errors": {
+      "bodyRequired": "Escribe el mensaje.",
+      "bodyTooLong": "El mensaje supera los {{max}} caracteres.",
+      "time_invalid": "Indica la fecha y la hora.",
+      "time_too_soon": "Programa al menos 5 minutos desde ahora.",
+      "time_too_far": "Programa como máximo 90 días desde hoy."
+    }
   }
 }

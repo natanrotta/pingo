@@ -41,7 +41,7 @@ export class ListWaitingChatsUseCase {
   async execute(
     accountId: string,
     deviceId: string,
-    { limit }: ListWaitingChatsDTO,
+    { limit, groups }: ListWaitingChatsDTO,
     { canSend, allowedRecipients }: WaitingChatsCaller,
   ): Promise<WaitingChatsDTO> {
     const device = await this.devicesRepository.findAny(accountId, deviceId);
@@ -61,6 +61,7 @@ export class ListWaitingChatsUseCase {
       since,
       now,
       allowedRecipients,
+      groups,
       limit,
       messagesPerChat: device.waiting.messagesPerChat,
       reserveUntil: canSend ? new Date(now.getTime() + RESERVATION_MS) : null,

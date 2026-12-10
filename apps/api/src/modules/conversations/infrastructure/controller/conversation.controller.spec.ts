@@ -72,6 +72,36 @@ describe("ConversationController", () => {
     expect(send).toHaveBeenCalled();
   });
 
+  it.each([
+    [{ type: "user" }, { type: "user", userId: "u-1" }],
+    [
+      { type: "agent", agentId: "agent-1" },
+      { type: "agent", agentId: "agent-1" },
+    ],
+    [null, null],
+  ])(
+    "setAssignee gives the chat to %j, as the session's user",
+    async (asked, assignee) => {
+      const now = { type: "user", id: "u-1", name: "Ana" };
+      mockExecute.mockResolvedValue(now);
+      const { req, res, status, json } = mockReqRes({
+        params: { id: "c1" },
+        body: { assignee: asked },
+      });
+
+      await controller.setAssignee(req, res);
+
+      expect(mockExecute).toHaveBeenCalledWith({
+        accountId: "acc-1",
+        chatId: "c1",
+        assignee,
+        origin: { actor: { type: "user", userId: "u-1" }, source: "dashboard" },
+      });
+      expect(status).toHaveBeenCalledWith(200);
+      expect(json).toHaveBeenCalledWith({ ok: true, data: { assignee: now } });
+    },
+  );
+
   it("summary reads only the session's account", async () => {
     mockExecute.mockResolvedValue({ unreadChats: 2 });
     const { req, res, json } = mockReqRes();

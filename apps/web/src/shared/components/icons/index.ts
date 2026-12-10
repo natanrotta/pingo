@@ -13,6 +13,13 @@ import { createElement, forwardRef } from "react";
 import type { ComponentType, SVGProps } from "react";
 import {
   Activity,
+  UserRound,
+  Shapes,
+  LayoutTemplate,
+  Languages,
+  CircleDot,
+  Bot,
+  ArrowUpDown,
   CircleAlert,
   TriangleAlert,
   ArrowDown,
@@ -21,6 +28,8 @@ import {
   ArrowUp,
   AtSign,
   Ban,
+  BookOpen,
+  Briefcase,
   Calendar,
   Camera,
   Check,
@@ -72,6 +81,7 @@ import {
   Moon,
   PanelRight,
   SquareKanban,
+  Sparkles,
   Columns3,
   Flag,
   Folder,
@@ -102,6 +112,7 @@ import {
   CircleX,
   Phone,
   Shield,
+  Webhook,
 } from "lucide-react";
 
 /**
@@ -142,6 +153,13 @@ function lucide(Base: IconType, displayName: string): IconType {
 }
 
 export const FiActivity = lucide(Activity, "FiActivity");
+export const FiUserRound = lucide(UserRound, "FiUserRound");
+export const FiShapes = lucide(Shapes, "FiShapes");
+export const FiLayoutTemplate = lucide(LayoutTemplate, "FiLayoutTemplate");
+export const FiLanguages = lucide(Languages, "FiLanguages");
+export const FiCircleDot = lucide(CircleDot, "FiCircleDot");
+export const FiBot = lucide(Bot, "FiBot");
+export const FiArrowUpDown = lucide(ArrowUpDown, "FiArrowUpDown");
 export const FiAlertCircle = lucide(CircleAlert, "FiAlertCircle");
 export const FiAlertTriangle = lucide(TriangleAlert, "FiAlertTriangle");
 export const FiArrowDown = lucide(ArrowDown, "FiArrowDown");
@@ -149,6 +167,8 @@ export const FiArrowLeft = lucide(ArrowLeft, "FiArrowLeft");
 export const FiArrowRight = lucide(ArrowRight, "FiArrowRight");
 export const FiArrowUp = lucide(ArrowUp, "FiArrowUp");
 export const FiAtSign = lucide(AtSign, "FiAtSign");
+export const FiBookOpen = lucide(BookOpen, "FiBookOpen");
+export const FiBriefcase = lucide(Briefcase, "FiBriefcase");
 export const FiCalendar = lucide(Calendar, "FiCalendar");
 export const FiCamera = lucide(Camera, "FiCamera");
 export const FiCheck = lucide(Check, "FiCheck");
@@ -218,6 +238,7 @@ export const FiRefreshCw = lucide(RefreshCw, "FiRefreshCw");
 export const FiSearch = lucide(Search, "FiSearch");
 export const FiSend = lucide(Send, "FiSend");
 export const FiSettings = lucide(Settings, "FiSettings");
+export const FiSparkles = lucide(Sparkles, "FiSparkles");
 export const FiSmartphone = lucide(Smartphone, "FiSmartphone");
 export const FiSlash = lucide(Ban, "FiSlash");
 export const FiSmile = lucide(Smile, "FiSmile");
@@ -229,6 +250,7 @@ export const FiType = lucide(Type, "FiType");
 export const FiUploadCloud = lucide(CloudUpload, "FiUploadCloud");
 export const FiUser = lucide(User, "FiUser");
 export const FiUsers = lucide(Users, "FiUsers");
+export const FiWebhook = lucide(Webhook, "FiWebhook");
 export const FiX = lucide(X, "FiX");
 export const LuSticker = lucide(Sticker, "LuSticker");
 

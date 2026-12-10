@@ -44,9 +44,9 @@ function scan(pattern: RegExp): string[] {
 }
 
 describe("typography contract", () => {
-  it("draws the interface in Inter and the copyable values in Geist Mono", () => {
+  it("draws the interface in Geist and the copyable values in Geist Mono", () => {
     expect(system.token("fonts.body")).toBe(
-      '"Inter Variable", "Inter", system-ui, sans-serif',
+      '"Geist Variable", "Geist", system-ui, sans-serif',
     );
     expect(system.token("fonts.heading")).toBe(system.token("fonts.body"));
     expect(system.token("fonts.mono")).toMatch(/^"Geist Mono", /);

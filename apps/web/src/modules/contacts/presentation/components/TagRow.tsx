@@ -1,5 +1,13 @@
 import { memo, useState, type FormEvent } from "react";
-import { Button, chakra, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  chakra,
+  Flex,
+  IconButton,
+  Stack,
+  Text,
+} from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { TagColor } from "@pingo/shared-types";
 import {
@@ -10,11 +18,11 @@ import {
 } from "@/components/ui/popover";
 import type { TagWithCount } from "@/modules/contacts/domain/entities/Contact";
 import { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
-import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
 import {
   useDeleteTag,
   useUpdateTag,
 } from "@/modules/contacts/presentation/hooks/useTags";
+import { tagColorToken } from "@/modules/contacts/presentation/utils/tagColors";
 import { tagErrorKey } from "@/modules/contacts/presentation/utils/tagErrors";
 import { FormField } from "@/shared/components/forms/FormField";
 import { FiCheck, FiEdit2, FiTrash2, FiX } from "@/shared/components/icons";
@@ -27,7 +35,7 @@ interface TagRowProps {
 type Mode = "view" | "edit" | "delete";
 
 /**
- * A tag of the drawer: its color (a click opens the palette), its label and
+ * A tag of the tags modal: its color (a click opens the palette), its label and
  * how many contacts have it. It is renamed in place, and deleted after a
  * question in the row itself that says how many contacts lose it.
  */
@@ -162,10 +170,10 @@ export const TagRow = memo(function TagRow({ tag }: TagRowProps) {
     <Flex
       data-cy="tag-row"
       align="center"
-      gap="2.5"
-      py="1.5"
+      gap="3"
+      py="2.5"
       className="group"
-      minH="10"
+      minH="12"
     >
       <PopoverRoot
         open={isPaletteOpen}
@@ -173,28 +181,50 @@ export const TagRow = memo(function TagRow({ tag }: TagRowProps) {
         positioning={{ placement: "bottom-start" }}
       >
         <PopoverTrigger asChild>
-          <IconButton
-            size="xs"
-            variant={"quiet" as "ghost"}
+          <chakra.button
+            type="button"
             aria-label={t("tags.changeColor", { label: tag.label })}
+            flexShrink={0}
+            boxSize="7"
+            borderRadius="lg"
+            transition="transform 150ms var(--chakra-easings-bounce)"
+            _hover={{ transform: "scale(1.08)" }}
+            _active={{ transform: "scale(0.94)" }}
+            _focusVisible={{
+              outline: "2px solid",
+              outlineColor: "border.focus",
+              outlineOffset: "2px",
+            }}
           >
-            <TagDot color={tag.color} size="md" />
-          </IconButton>
+            <Box
+              boxSize="full"
+              borderRadius="inherit"
+              bg={tagColorToken(tag.color)}
+              aria-hidden
+            />
+          </chakra.button>
         </PopoverTrigger>
-        {/* Inside the drawer, which hides what is outside it. */}
+        {/* Inside the modal, which hides what is outside it. */}
         <PopoverContent w="auto" portalled={false}>
           <PopoverBody p="2">
             <TagColorPicker value={tag.color} onChange={handleColor} />
           </PopoverBody>
         </PopoverContent>
       </PopoverRoot>
-      <Text flex="1" fontSize="sm" truncate>
+      <Text flex="1" fontSize="sm" fontWeight="medium" truncate>
         {tag.label}
       </Text>
       <Text textStyle="numeric" fontSize="xs" color="text.muted">
         {t("tags.count", { count: tag.contactCount })}
       </Text>
-      <Flex gap="0.5">
+      <Flex
+        gap="0.5"
+        opacity={0}
+        transition="opacity 150ms"
+        _groupHover={{ opacity: 1 }}
+        _groupFocusWithin={{ opacity: 1 }}
+        css={{ "@media (hover: none)": { opacity: 1 } }}
+      >
         <IconButton
           size="xs"
           variant={"quiet" as "ghost"}

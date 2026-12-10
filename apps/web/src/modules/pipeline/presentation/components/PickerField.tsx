@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { FIELD_HEIGHT, fieldBase } from "@pingo/theme";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";
 import { FiChevronDown } from "@/shared/components/icons";
 
@@ -14,6 +15,8 @@ interface PickerFieldProps {
   /** Taller, for a choice on two lines (a contact, an origin). */
   isTall?: boolean;
   isInvalid?: boolean;
+  /** The label is only said, not shown: a row whose header names it. */
+  isLabelHidden?: boolean;
   "data-cy"?: string;
 }
 
@@ -27,12 +30,13 @@ export function PickerField({
   children,
   isTall = false,
   isInvalid = false,
+  isLabelHidden = false,
   "data-cy": dataCy,
 }: PickerFieldProps) {
   const labelId = useId();
   return (
     <Stack gap="1.5" minW={0}>
-      <Text id={labelId} fontSize="sm" fontWeight="medium" color="text.secondary">
+      <Text id={labelId} srOnly={isLabelHidden} fontSize="sm" fontWeight="medium" color="text.secondary">
         {label}
       </Text>
       <PopoverRoot
@@ -49,21 +53,19 @@ export function PickerField({
             aria-haspopup="listbox"
             aria-labelledby={labelId}
             aria-invalid={isInvalid || undefined}
+            // The same box as the inputs and selects beside it in a form; a
+            // tall one holds two lines (a contact's name and e-mail).
+            {...fieldBase}
             display="flex"
             alignItems="center"
-            gap="2.5"
+            gap="2"
             w="full"
-            minH={isTall ? "14" : "11"}
-            px="3"
+            minH={isTall ? "14" : FIELD_HEIGHT}
+            px="2.5"
+            py="1"
             textAlign="start"
-            borderRadius="xl"
-            borderWidth="1px"
             borderColor={isInvalid ? "status.error.fg" : "border.default"}
-            bg="bg.surface"
-            transition="border-color 0.15s, box-shadow 0.15s"
-            _hover={{ borderColor: "border.strong" }}
-            _expanded={{ borderColor: "border.strong", boxShadow: "0 0 0 3px {colors.border.subtle}" }}
-            _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "1px" }}
+            _expanded={{ borderColor: "border.focus", boxShadow: "input-focus" }}
             data-cy={dataCy}
           >
             <Flex flex="1" minW={0} align="center" gap="2.5">

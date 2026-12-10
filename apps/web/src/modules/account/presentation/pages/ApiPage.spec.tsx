@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ApiTokenDTO } from "@pingo/shared-types";
-import { makeOfficialDevice, makeWhatsAppDevice } from "@/test/factories";
+import { makeAgent } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
@@ -11,8 +11,10 @@ const repositories = vi.hoisted(() => ({
     createApiToken: vi.fn(),
     revokeApiToken: vi.fn(),
     checkHealth: vi.fn(),
+    listOAuthGrants: vi.fn(),
+    revokeOAuthGrant: vi.fn(),
   },
-  devices: { list: vi.fn() },
+  agents: { list: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -21,7 +23,7 @@ vi.mock("@/shared/utils/download", () => download);
 
 const { ApiPage } = await import("./ApiPage");
 
-const { account, devices } = repositories;
+const { account, agents } = repositories;
 const ORIGIN = window.location.origin;
 const MCP_URL = `${ORIGIN}/api/mcp`;
 const REST_URL = `${ORIGIN}/api/v1`;
@@ -44,11 +46,8 @@ const MASKED = `Bearer pgo_0123${"•".repeat(12)}`;
 const token = (overrides: Partial<ApiTokenDTO> = {}): ApiTokenDTO => ({
   id: "t1",
   name: "Agente",
-  scopes: ["read", "send"],
-  deviceIds: ["d1"],
-  allowedRecipients: [],
-  recipientRule: "known",
-  allowMediaUrls: false,
+  agentAccess: "all",
+  agentIds: [],
   prefix: "pgo_abcd…wxyz",
   createdAt: "2026-12-01T10:00:00.000Z",
   lastUsedAt: "2026-12-01T16:41:00.000Z",
@@ -66,18 +65,19 @@ const rowOf = (name: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  devices.list.mockResolvedValue([
-    makeWhatsAppDevice({ id: "d1", name: "Vendas" }),
-    makeOfficialDevice({ id: "o1", name: "Loja" }),
+  agents.list.mockResolvedValue([
+    makeAgent({ id: "a1", key: "sdr-bot", name: "SDR Bot" }),
+    makeAgent({ id: "a2", key: "recepcao", name: "Recepção", color: 1 }),
   ]);
   account.checkHealth.mockResolvedValue(undefined);
+  account.listOAuthGrants.mockResolvedValue([]);
   account.listApiTokens.mockResolvedValue([
     token(),
     token({
       id: "t2",
       name: "Leitor",
-      scopes: ["read"],
-      deviceIds: ["o1"],
+      agentAccess: "selected",
+      agentIds: ["a2"],
       lastUsedAt: null,
     }),
   ]);
@@ -103,24 +103,51 @@ describe("ApiPage", () => {
     expect(within(card).queryByText(/Latência/)).not.toBeInTheDocument();
   });
 
-  it("lists each token with its device, permissions, rule and use", async () => {
+  it("lists each token with the agents it connects as and its use", async () => {
     renderWithProviders(<ApiPage />);
     await screen.findByRole("table", { name: "Tokens de acesso" });
-    await waitFor(() => expect(rowOf("Agente")).toHaveTextContent("Vendas"));
-    const agent = rowOf("Agente");
-    expect(agent).toHaveTextContent("pgo_abcd…wxyz");
-    expect(agent).toHaveTextContent("Ler");
-    expect(agent).toHaveTextContent("Enviar");
-    expect(agent).toHaveTextContent("Envia só para quem já conversou");
-    expect(agent).toHaveTextContent("Em uso");
-    const reader = rowOf("Leitor");
-    expect(reader).toHaveTextContent("Loja");
-    expect(reader).toHaveTextContent("Sem uso");
-    // A token that cannot send has no rule to show.
-    expect(reader).not.toHaveTextContent("Envia");
+    await waitFor(() => expect(rowOf("Leitor")).toHaveTextContent("Recepção"));
+    const all = rowOf("Agente");
+    expect(all).toHaveTextContent("pgo_abcd…wxyz");
+    expect(all).toHaveTextContent("Todos os agentes");
+    expect(all).toHaveTextContent("Em uso");
+    expect(rowOf("Leitor")).toHaveTextContent("Sem uso");
   });
 
-  it("creates a token for one device, shows its value once, and fills Conectar", async () => {
+  it("lists the applications connected by OAuth next to the tokens", async () => {
+    account.listOAuthGrants.mockResolvedValue([
+      {
+        id: "g1",
+        client: { name: "Assistente", kind: "registered", uri: null },
+        agent: {
+          id: "a1",
+          name: "SDR Bot",
+          color: 0,
+          active: true,
+          deleted: false,
+        },
+        createdAt: "2026-12-01T10:00:00.000Z",
+        lastUsedAt: null,
+      },
+    ]);
+    renderWithProviders(<ApiPage />);
+    const table = await screen.findByRole("table", {
+      name: "Aplicativos conectados",
+    });
+    expect(table).toHaveTextContent("Assistente");
+    expect(table).toHaveTextContent("SDR Bot");
+  });
+
+  it("says so when the agents of a token were all deleted", async () => {
+    account.listApiTokens.mockResolvedValue([
+      token({ agentAccess: "selected", agentIds: ["gone"] }),
+    ]);
+    renderWithProviders(<ApiPage />);
+    await screen.findByRole("table", { name: "Tokens de acesso" });
+    expect(rowOf("Agente")).toHaveTextContent("Agentes excluídos");
+  });
+
+  it("creates a token for the chosen agents, shows its value once, and fills Conectar", async () => {
     account.listApiTokens.mockResolvedValue([]);
     account.createApiToken.mockResolvedValue({
       token: SECRET,
@@ -135,26 +162,24 @@ describe("ApiPage", () => {
     const submit = within(form).getByRole("button", { name: "Criar token" });
     expect(submit).toBeDisabled();
     await userEvent.type(within(form).getByLabelText("Nome"), "Integração");
-    await userEvent.click(
-      within(form).getByRole("checkbox", { name: /Enviar/ }),
-    );
-    await userEvent.click(
-      await within(form).findByRole("radio", { name: /Loja/ }),
-    );
     expect(
-      within(form).getByRole("radio", { name: "Só quem já conversou" }),
+      within(form).getByRole("radio", { name: "Todos os agentes" }),
     ).toBeChecked();
+    expect(submit).toBeEnabled();
     await userEvent.click(
-      within(form).getByRole("radio", { name: "Qualquer pessoa" }),
+      within(form).getByRole("radio", { name: "Só os escolhidos" }),
+    );
+    // Choosing agents with none chosen makes nothing.
+    expect(submit).toBeDisabled();
+    await userEvent.click(
+      await within(form).findByRole("checkbox", { name: /Recepção/ }),
     );
     await userEvent.click(submit);
 
     expect(account.createApiToken).toHaveBeenCalledWith({
       name: "Integração",
-      scopes: ["read", "send"],
-      deviceIds: ["o1"],
-      recipientRule: "anyone",
-      allowMediaUrls: false,
+      agentAccess: "selected",
+      agentIds: ["a2"],
     });
     const created = await screen.findByRole("dialog", {
       name: "Token criado",
@@ -189,14 +214,24 @@ describe("ApiPage", () => {
     expect(within(connect).getByText(MASKED)).toBeInTheDocument();
   });
 
-  it("makes no token until the devices are known", async () => {
-    devices.list.mockRejectedValue(new Error("down"));
+  it("makes a token of every agent even before the agents are known", async () => {
+    agents.list.mockRejectedValue(new Error("down"));
+    account.createApiToken.mockResolvedValue({
+      token: SECRET,
+      apiToken: token(),
+    });
     renderWithProviders(<ApiPage />);
     await screen.findByRole("table", { name: "Tokens de acesso" });
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Novo token" })).toBeDisabled(),
+    await userEvent.click(screen.getByRole("button", { name: "Novo token" }));
+    const form = await screen.findByRole("dialog", { name: "Novo token" });
+    await userEvent.type(within(form).getByLabelText("Nome"), "Agente");
+    await userEvent.click(
+      within(form).getByRole("button", { name: "Criar token" }),
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(account.createApiToken).toHaveBeenCalledWith({
+      name: "Agente",
+      agentAccess: "all",
+    });
   });
 
   it("revokes a token after asking, and stops showing its value", async () => {
@@ -243,12 +278,56 @@ describe("ApiPage", () => {
   it("explains MCP and REST with this deployment's values, naming no other tool", async () => {
     renderWithProviders(<ApiPage />);
     const connect = await screen.findByRole("complementary");
+    // Signing in comes first: the server's URL is all the agent needs, and
+    // the account and the agent are chosen on Pingo's own screen.
+    expect(
+      within(connect).getByRole("radio", { name: "Entrar com a conta" }),
+    ).toBeChecked();
     expect(
       within(connect).getByText(
-        "No seu cliente MCP, adicione um servidor do tipo Streamable HTTP.",
+        "No seu agente, adicione um servidor MCP com esta URL:",
       ),
     ).toBeInTheDocument();
     expect(within(connect).getByText(MCP_URL)).toBeInTheDocument();
+    expect(within(connect).queryByText(/Bearer/)).not.toBeInTheDocument();
+    expect(
+      within(connect).queryByRole("button", { name: "Mostrar token" }),
+    ).not.toBeInTheDocument();
+
+    // With a token, the MCP connects at the URL of an agent: the first one
+    // until another is chosen.
+    await userEvent.click(
+      within(connect).getByRole("radio", { name: "Token" }),
+    );
+    expect(
+      await within(connect).findByText(`${MCP_URL}/a/sdr-bot`),
+    ).toBeInTheDocument();
+    const config = () =>
+      JSON.parse(
+        connect.querySelector('[data-cy="connect-mcp-config"]')!.textContent,
+      ) as unknown;
+    expect(config()).toEqual({
+      mcpServers: {
+        pingo: {
+          type: "http",
+          url: `${MCP_URL}/a/sdr-bot`,
+          headers: { Authorization: "Bearer pgo_SEU_TOKEN" },
+        },
+      },
+    });
+    expect(
+      within(connect).getByRole("button", { name: "Copiar configuração" }),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(
+      within(connect).getByRole("combobox", { name: "Agente" }),
+      "Recepção",
+    );
+    expect(
+      within(connect).getByText(`${MCP_URL}/a/recepcao`),
+    ).toBeInTheDocument();
+    expect(config()).toMatchObject({
+      mcpServers: { pingo: { url: `${MCP_URL}/a/recepcao` } },
+    });
     expect(within(connect).getByText("Authorization")).toBeInTheDocument();
     expect(
       within(connect).getByText("Bearer pgo_SEU_TOKEN"),
@@ -267,8 +346,8 @@ describe("ApiPage", () => {
     // Nor does the form that makes the token.
     await userEvent.click(screen.getByRole("button", { name: "Novo token" }));
     await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("checkbox", {
-        name: /Enviar/,
+      within(await screen.findByRole("dialog")).getByRole("radio", {
+        name: "Só os escolhidos",
       }),
     );
     expect(document.body.textContent).not.toMatch(DENY);
@@ -276,7 +355,7 @@ describe("ApiPage", () => {
 
   it("names no other tool in any language", () => {
     const files = Object.entries(LOCALES);
-    expect(files.length).toBeGreaterThanOrEqual(27);
+    expect(files.length).toBeGreaterThanOrEqual(30);
     for (const [file, texts] of files) {
       const text = JSON.stringify(texts);
       for (const deny of LOCALE_DENY) {

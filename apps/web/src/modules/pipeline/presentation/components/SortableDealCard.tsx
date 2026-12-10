@@ -1,7 +1,7 @@
 import { type KeyboardEvent, memo, type MouseEvent, useLayoutEffect, useRef } from "react";
 import { Box } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
-import gsap from "gsap";
+import { gsap } from "@/shared/lib/motion/gsapRuntime";
 import type { DealCard } from "@/modules/pipeline/domain/entities/Pipeline";
 import { type DealActions, DealCardView } from "./DealCardView";
 import { useDragFeedback } from "./dragFeedback";

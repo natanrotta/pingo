@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MAX_IMAGE_UPLOAD_BYTES } from "@pingo/shared-types";
+import { QueryClient } from "@tanstack/react-query";
+import { AppError } from "@/core/errors/AppError";
+import { queryKeys } from "@/core/query/queryKeys";
 import type { AuthUser } from "@/modules/auth";
 import { renderWithProviders } from "@/test/render";
 
 const auth = vi.hoisted(() => ({
   updateProfile: vi.fn(),
-  uploadAvatar: vi.fn(),
-  removeAvatar: vi.fn(),
+  requestPasswordReset: vi.fn(),
 }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => auth,
@@ -31,20 +32,18 @@ const USER: AuthUser = {
   email: "ana@teste.com",
   emailVerified: true,
   hasPassword: true,
-  avatarUrl: "",
+  avatarRef: "user-03",
   language: "pt-BR",
 };
 
-const png = (size = 1024) =>
-  new File([new Uint8Array(size)], "me.png", { type: "image/png" });
+const changeButton = () =>
+  screen.getByRole("button", { name: "Trocar avatar" });
+const illustration = () =>
+  document.querySelector('[data-cy="user-avatar"][data-avatar-ref]');
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.updateProfile.mockResolvedValue(undefined);
-  auth.uploadAvatar.mockResolvedValue(undefined);
-  auth.removeAvatar.mockResolvedValue(undefined);
-  URL.createObjectURL = vi.fn(() => "blob:preview");
-  URL.revokeObjectURL = vi.fn();
 });
 
 describe("ProfilePanel", () => {
@@ -65,7 +64,7 @@ describe("ProfilePanel", () => {
     const save = screen.getByRole("button", { name: "Salvar" });
     expect(save).toBeDisabled();
 
-    const name = screen.getByRole("textbox", { name: "Nome completo" });
+    const name = screen.getByRole("textbox", { name: "Nome" });
     await userEvent.clear(name);
     await userEvent.type(name, "  Ana Souza ");
     await userEvent.click(save);
@@ -79,124 +78,182 @@ describe("ProfilePanel", () => {
   it("does not save an empty name and says why", async () => {
     renderWithProviders(<ProfilePanel user={USER} />);
 
-    await userEvent.clear(
-      screen.getByRole("textbox", { name: "Nome completo" }),
-    );
+    await userEvent.clear(screen.getByRole("textbox", { name: "Nome" }));
 
     expect(screen.getByText("Informe seu nome.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
-  it("uploads a photo picked from the camera when there is none", async () => {
+  it("shows the user's illustration, with no photo and no upload", () => {
     renderWithProviders(<ProfilePanel user={USER} />);
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-cy="profile-photo-input"]',
-    )!;
-    const click = vi.spyOn(input, "click");
 
-    await userEvent.click(screen.getByRole("button", { name: "Trocar foto" }));
-    expect(click).toHaveBeenCalled();
-    await userEvent.upload(input, png());
-
-    await waitFor(() => expect(auth.uploadAvatar).toHaveBeenCalledTimes(1));
-    expect(notify.showSuccess).toHaveBeenCalledWith("Foto atualizada");
+    expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
+      "user-03",
+    );
+    expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
-  it("refuses a photo over the limit without sending it", async () => {
+  it("opens the gallery as Trocar avatar, with the current one marked", async () => {
     renderWithProviders(<ProfilePanel user={USER} />);
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-cy="profile-photo-input"]',
-    )!;
 
-    await userEvent.upload(input, png(MAX_IMAGE_UPLOAD_BYTES + 1));
+    await userEvent.click(changeButton());
 
-    expect(auth.uploadAvatar).not.toHaveBeenCalled();
-    expect(notify.showError).toHaveBeenCalledWith(
-      undefined,
-      "A foto passa do limite de 5 MB.",
-    );
+    const dialog = await screen.findByRole("dialog", { name: "Trocar avatar" });
+    expect(
+      within(dialog).getAllByRole("button", { name: /^Avatar \d+$/ }),
+    ).toHaveLength(45);
+    expect(
+      within(dialog).getByRole("button", { name: "Avatar 3" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByRole("button", { name: "Avatar 4" }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("removes the photo from the camera's menu", async () => {
-    renderWithProviders(
-      <ProfilePanel user={{ ...USER, avatarUrl: "https://cdn/me.png" }} />,
-    );
+  it("saves a picked illustration at once, without Salvar, and closes", async () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderWithProviders(<ProfilePanel user={USER} />, { queryClient });
 
+    await userEvent.click(changeButton());
     await userEvent.click(
-      screen.getByRole("button", { name: "Foto de perfil" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Remover foto" }),
+      await screen.findByRole("button", { name: "Avatar 10" }),
     );
 
-    await waitFor(() => expect(auth.removeAvatar).toHaveBeenCalledTimes(1));
-    expect(notify.showSuccess).toHaveBeenCalledWith("Foto removida");
-  });
-
-  it("keeps focus on the camera through a removal", async () => {
-    // The menu moves focus a frame after it opens and after it closes. Only
-    // the frames run on a fake clock, flushed by hand after each step, so the
-    // focus is checked at once instead of waited for on the wall clock, which
-    // a loaded run can outlast.
-    vi.useFakeTimers({
-      toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
+    await waitFor(() =>
+      expect(auth.updateProfile).toHaveBeenCalledWith({
+        avatarRef: "user-10",
+      }),
+    );
+    expect(auth.updateProfile).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    // The chats and the deals with the user carry a copy of the illustration.
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: queryKeys.pipeline.all,
+      }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.conversations.all,
     });
-    const frames = () => act(() => vi.advanceTimersByTimeAsync(100));
-    try {
-      const withPhoto = { ...USER, avatarUrl: "https://cdn/me.png" };
-      const { rerender } = renderWithProviders(
-        <ProfilePanel user={withPhoto} />,
-      );
-      const camera = screen.getByRole("button", { name: "Foto de perfil" });
-
-      await userEvent.click(camera);
-      await frames();
-      await userEvent.click(
-        screen.getByRole("menuitem", { name: "Remover foto" }),
-      );
-      await frames();
-      await waitFor(() => expect(auth.removeAvatar).toHaveBeenCalledTimes(1));
-      // The session drops the photo: the same button now opens the file picker.
-      rerender(<ProfilePanel user={USER} />);
-      await frames();
-
-      const after = screen.getByRole("button", { name: "Trocar foto" });
-      expect(after).toBe(camera);
-      expect(after).toHaveFocus();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
-  it("keeps the camera in place while a photo uploads", async () => {
+  it("saves nothing when the current illustration is picked again", async () => {
+    renderWithProviders(<ProfilePanel user={USER} />);
+
+    await userEvent.click(changeButton());
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Avatar 3" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(auth.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("says so when the illustration cannot be saved, and keeps the old one", async () => {
+    const error = new AppError("boom", "INTERNAL_SERVER_ERROR", 500);
+    auth.updateProfile.mockRejectedValue(error);
+    renderWithProviders(<ProfilePanel user={USER} />);
+
+    await userEvent.click(changeButton());
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Avatar 10" }),
+    );
+
+    await waitFor(() =>
+      expect(notify.showError).toHaveBeenCalledWith(
+        error,
+        "Não foi possível trocar o avatar.",
+      ),
+    );
+    expect(illustration()?.getAttribute("data-avatar-ref")).toContain(
+      "user-03",
+    );
+  });
+
+  it("keeps the button in place, never disabled, while an illustration saves", async () => {
     let finish: () => void = () => {};
-    auth.uploadAvatar.mockReturnValue(
+    auth.updateProfile.mockReturnValue(
       new Promise<void>((resolve) => {
         finish = resolve;
       }),
     );
     renderWithProviders(<ProfilePanel user={USER} />);
-    const camera = screen.getByRole("button", { name: "Trocar foto" });
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-cy="profile-photo-input"]',
-    )!;
+    const button = changeButton();
 
-    await userEvent.upload(input, png());
-    await waitFor(() => expect(camera).toHaveAttribute("aria-busy", "true"));
+    await userEvent.click(button);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Avatar 10" }),
+    );
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
     // Same node, never `disabled` (which would drop focus), so a keyboard
-    // user stays where they were.
-    expect(camera).toBeInTheDocument();
-    expect(camera).not.toBeDisabled();
-    expect(camera).toHaveAttribute("aria-disabled", "true");
+    // user stays where they were; a click while it saves opens nothing.
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     finish();
-    await waitFor(() => expect(camera).toHaveAttribute("aria-busy", "false"));
-    expect(screen.getByRole("button", { name: "Trocar foto" })).toBe(camera);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    expect(changeButton()).toBe(button);
   });
 
-  it("shows the initials when there is no photo", () => {
-    renderWithProviders(<ProfilePanel user={USER} />);
+  describe("the password", () => {
+    it("e-mails a link to the user's address and says so", async () => {
+      auth.requestPasswordReset.mockResolvedValue(undefined);
+      renderWithProviders(<ProfilePanel user={USER} />);
 
-    expect(screen.getByText("AT")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Alterar senha" }),
+      );
+
+      await waitFor(() =>
+        expect(auth.requestPasswordReset).toHaveBeenCalledWith({
+          email: "ana@teste.com",
+        }),
+      );
+      expect(notify.showSuccess).toHaveBeenCalledWith(
+        "Link enviado para ana@teste.com",
+      );
+    });
+
+    it("reports a refusal, such as the rate limit, and lets the user try later", async () => {
+      const limited = new AppError("Too many requests", "RATE_LIMITED", 429, {
+        retryAfter: 600,
+      });
+      auth.requestPasswordReset.mockRejectedValue(limited);
+      renderWithProviders(<ProfilePanel user={USER} />);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Alterar senha" }),
+      );
+
+      await waitFor(() =>
+        expect(notify.showError).toHaveBeenCalledWith(
+          limited,
+          "Não foi possível enviar o link. Tente de novo em instantes.",
+        ),
+      );
+      expect(notify.showSuccess).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Alterar senha" }),
+      ).toBeEnabled();
+    });
+
+    it("tells a Google-only account it has no password, with no button", () => {
+      renderWithProviders(
+        <ProfilePanel user={{ ...USER, hasPassword: false }} />,
+      );
+
+      expect(screen.getByText(/Você entra com o Google/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Alterar senha" }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

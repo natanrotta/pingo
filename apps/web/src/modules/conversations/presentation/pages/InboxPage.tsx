@@ -18,6 +18,7 @@ import { Tag } from "@/shared/components/ui/Tag";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
 import {
   PAGE_GUTTER_TOP_BLEED,
+  PAGE_GUTTER_X,
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -236,10 +237,18 @@ export function InboxPage() {
           borderRightWidth={{ lg: "1px" }}
           borderColor="border.subtle"
         >
-          <Flex align="center" wrap="wrap" rowGap={3} px={4} pt="18px" pb="1.5">
-            <Box me="2">
-              <PageIconTile icon={FiMessageCircle} accent="teal" />
-            </Box>
+          {/* The same band as every page's header (`PageHeader`): the tile and
+              the title sit where they sit everywhere, so switching pages
+              moves nothing. */}
+          <Flex
+            align="center"
+            gap="2.5"
+            minH={{ base: "60px", md: "76px" }}
+            px={PAGE_GUTTER_X}
+            pt={{ base: 2.5, md: 3 }}
+            pb={{ base: 2.5, md: 2 }}
+          >
+            <PageIconTile icon={FiMessageCircle} />
             <Heading
               as="h1"
               id={TITLE_ID}
@@ -252,7 +261,6 @@ export function InboxPage() {
             <IconButton
               variant="outline"
               size="sm"
-              mr={2}
               aria-label={t("newChat.open")}
               title={t("newChat.open")}
               onClick={() => setNewChatOpen(true)}
@@ -274,36 +282,42 @@ export function InboxPage() {
               onToggleDevice={filters.toggleDevice}
               onClear={filters.clear}
             />
-            <Box flexBasis="100%">
-              <FilterBar
-                size="sm"
-                searchValue={filters.search}
-                onSearchChange={filters.setSearch}
-                searchPlaceholder={t("searchPlaceholder")}
-                searchLabel={t("searchLabel")}
-              />
-              {isShortSearch(filters.search) ? (
-                <Text
-                  mt="1"
-                  fontSize="xs"
-                  color="text.muted"
-                  aria-live="polite"
-                  data-cy="inbox-search-hint"
-                >
-                  {t("searchTooShort", { count: MIN_PERSON_SEARCH })}
-                </Text>
-              ) : null}
-            </Box>
           </Flex>
+          <Box px={PAGE_GUTTER_X} pb="1.5">
+            <FilterBar
+              size="sm"
+              searchValue={filters.search}
+              onSearchChange={filters.setSearch}
+              searchPlaceholder={t("searchPlaceholder")}
+              searchLabel={t("searchLabel")}
+            />
+            {isShortSearch(filters.search) ? (
+              <Text
+                mt="1"
+                fontSize="xs"
+                color="text.muted"
+                aria-live="polite"
+                data-cy="inbox-search-hint"
+              >
+                {t("searchTooShort", { count: MIN_PERSON_SEARCH })}
+              </Text>
+            ) : null}
+          </Box>
           <PageTabs
             items={tabs}
             value={filter.tab}
             onChange={(value) => filters.setTab(value as InboxTab)}
             ariaLabel={t("tabs.label")}
-            px={4}
+            px={PAGE_GUTTER_X}
           />
           {filter.channel || periodLabel || chosenDevices.length > 0 ? (
-            <Flex gap="1.5" wrap="wrap" px={3} pt="2.5" data-cy="inbox-tags">
+            <Flex
+              gap="1.5"
+              wrap="wrap"
+              px={PAGE_GUTTER_X}
+              pt="2.5"
+              data-cy="inbox-tags"
+            >
               {periodLabel ? (
                 <Tag
                   icon={<FiCalendar />}

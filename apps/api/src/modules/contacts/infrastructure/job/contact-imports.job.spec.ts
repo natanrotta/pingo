@@ -4,15 +4,10 @@ import {
   type JobHandler,
   type JobWorkers,
 } from "@core/provider/queue";
-import {
-  DiscardStaleContactImportsUseCase,
-  RunContactImportUseCase,
-} from "@modules/contacts/application/use-case/imports";
+import { RunContactImportUseCase } from "@modules/contacts/application/use-case/imports";
 import { FakeContactImportQueue } from "@modules/contacts/test/fake-contact-import-queue";
 import { CONTACT_IMPORT_QUEUE } from "@modules/contacts/infrastructure/provider/job-contact-import-queue.provider";
 import {
-  CONTACT_IMPORT_SWEEP_CRON,
-  CONTACT_IMPORT_SWEEP_QUEUE,
   IMPORT_CONCURRENCY,
   IMPORT_MAX_FAILURES,
   startContactImportJobs,
@@ -34,7 +29,6 @@ const setup = async () => {
   };
   const queue = new FakeContactImportQueue();
   const runImport = { execute: vi.fn().mockResolvedValue(false) };
-  const sweep = { execute: vi.fn().mockResolvedValue(0) };
   const imports = {
     finish: vi.fn().mockResolvedValue(null),
     processingInternal: vi
@@ -44,12 +38,10 @@ const setup = async () => {
   registry.set(DI_TOKENS.ContactImportQueue, queue);
   registry.set(DI_TOKENS.ContactImportsRepository, imports);
   registry.set(RunContactImportUseCase, runImport);
-  registry.set(DiscardStaleContactImportsUseCase, sweep);
   const logger = { error: vi.fn() };
   await startContactImportJobs(workers, logger);
   const run = (data: object) => handlers.get(CONTACT_IMPORT_QUEUE)!(data);
-  const runSweep = () => handlers.get(CONTACT_IMPORT_SWEEP_QUEUE)!({});
-  return { workers, queue, runImport, run, runSweep, sweep, imports, logger };
+  return { workers, queue, runImport, run, imports, logger };
 };
 
 describe("contact import jobs", () => {
@@ -121,15 +113,5 @@ describe("contact import jobs", () => {
       errorCode: "INTERNAL_ERROR",
     });
     expect(queue.runs).toEqual([]);
-  });
-
-  it("sweeps the uploads never started, every hour", async () => {
-    const { workers, runSweep, sweep } = await setup();
-    expect(workers.schedule).toHaveBeenCalledWith(
-      CONTACT_IMPORT_SWEEP_QUEUE,
-      CONTACT_IMPORT_SWEEP_CRON,
-    );
-    await runSweep();
-    expect(sweep.execute).toHaveBeenCalled();
   });
 });

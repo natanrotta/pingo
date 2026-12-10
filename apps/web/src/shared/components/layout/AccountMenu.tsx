@@ -1,7 +1,7 @@
+import { flushSync } from "react-dom";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Avatar } from "@/components/ui/avatar";
 import {
   MenuContent,
   MenuItem,
@@ -15,7 +15,10 @@ import {
 import { useColorMode } from "@/components/ui/color-mode";
 import { FiLogOut, FiMoon, FiSettings, FiSun } from "@/shared/components/icons";
 import { AppVersion } from "@/shared/components/layout/AppVersion";
+import { UserAvatar } from "@/shared/components/ui/UserAvatar";
 import { useAuth, useChangeLanguage } from "@/modules/auth";
+import { originOf, playScreenTransition } from "@/shared/lib/motion";
+import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 
 interface AccountMenuProps {
@@ -59,29 +62,12 @@ export function AccountMenu({ placement }: AccountMenuProps) {
             outlineOffset: "2px",
           }}
         >
-          <Avatar
-            boxSize={8}
-            name={user.name}
-            src={user.avatarUrl || undefined}
-            bg="bg.surface"
-            color="text.primary"
-            fontSize="xs"
-            fontWeight="600"
-          />
+          <UserAvatar avatarRef={user.avatarRef} size={32} />
         </chakra.button>
       </MenuTrigger>
       <MenuContent w="248px" data-cy="user-menu">
         <Flex align="center" gap="2.5" px="2.5" pt="2" pb="2.5">
-          <Avatar
-            boxSize="30px"
-            flexShrink={0}
-            name={user.name}
-            src={user.avatarUrl || undefined}
-            bg="bg.hover"
-            color="text.primary"
-            fontSize="2xs"
-            fontWeight="600"
-          />
+          <UserAvatar avatarRef={user.avatarRef} size={30} />
           <Box minW={0}>
             <Text fontSize="sm" fontWeight="600" color="text.primary" truncate>
               {user.name}
@@ -102,7 +88,17 @@ export function AccountMenu({ placement }: AccountMenuProps) {
           </Icon>
           {t("nav.settings")}
         </MenuItem>
-        <MenuItem value="color-mode" onClick={toggleColorMode}>
+        <MenuItem
+          value="color-mode"
+          onClick={(event) =>
+            // The new theme spreads from the item, like ink.
+            void playScreenTransition(
+              "ink",
+              () => flushSync(toggleColorMode),
+              originOf(event.currentTarget),
+            )
+          }
+        >
           <Icon boxSize="15px" aria-hidden>
             {isDark ? <FiSun /> : <FiMoon />}
           </Icon>
@@ -119,7 +115,9 @@ export function AccountMenu({ placement }: AccountMenuProps) {
                 key={option.value}
                 value={option.value}
                 data-cy={`user-menu-language-${option.value}`}
+                gap="2.5"
               >
+                <LanguageFlag language={option.value} />
                 {option.label}
               </MenuRadioItem>
             ))}

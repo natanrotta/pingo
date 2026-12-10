@@ -255,7 +255,7 @@ Frontend mutation
 ### File Uploads
 
 - **Backend:** Multer middleware (`upload.middleware.ts`) + `IStorageProvider` (S3); limits and MIME types come from `packages/shared-types/src/uploads.ts`
-- **Frontend:** reference `ProfilePhoto` (`modules/settings`); the `httpClient` interceptor drops `Content-Type` for `FormData`
+- **Frontend:** reference the device's photo (`useUploadDeviceAvatar`, `DeviceInfoPanel` in `modules/devices`); the `httpClient` interceptor drops `Content-Type` for `FormData`
 
 ---
 

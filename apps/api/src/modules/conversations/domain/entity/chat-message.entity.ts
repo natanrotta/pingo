@@ -1,4 +1,5 @@
 import type {
+  AgentRefDTO,
   ChatMessageDTO,
   MessageDeletedScope,
   MessageMediaDTO,
@@ -41,6 +42,8 @@ export interface ChatMessageProps {
   reactions: MessageReaction[];
   /** Where its file is; null without one. */
   media: MessageMediaDTO | null;
+  /** The agent that sent it, deleted or not; absent or null for any other. */
+  sentByAgent?: AgentRefDTO | null;
 }
 
 export interface MessageReaction {
@@ -148,6 +151,7 @@ export class ChatMessage {
         }),
       ),
       media: this.props.media,
+      sentByAgent: this.props.sentByAgent ?? null,
     };
   }
 }

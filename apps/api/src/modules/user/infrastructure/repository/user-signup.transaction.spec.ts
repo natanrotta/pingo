@@ -26,7 +26,6 @@ function userRow(over: Record<string, unknown> = {}) {
     google_id: null,
     status: "ACTIVE",
     email_verified: false,
-    avatar_url: null,
     language: "pt-BR",
     token_version: 0,
     token_expires_at: null,

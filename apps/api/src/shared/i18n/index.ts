@@ -7,7 +7,7 @@ const i18n = i18next.createInstance();
 i18n.use(Backend).init({
   fallbackLng: "pt-BR",
   supportedLngs: ["en", "pt-BR", "es"],
-  ns: ["errors", "validation"],
+  ns: ["errors", "validation", "actions"],
   defaultNS: "errors",
   preload: ["en", "pt-BR", "es"],
   backend: {

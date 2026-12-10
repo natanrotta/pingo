@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
@@ -14,6 +15,7 @@ import type {
   CreateDeviceInput,
   Device,
   DeviceConnectionResult,
+  DeviceQr,
   DeviceRef,
   DeviceStatus,
   DeviceWebhookHook,
@@ -385,10 +387,27 @@ const PAIRING_STATUSES = new Set<DeviceStatus>(["CONNECTING", "QR_PENDING"]);
  * about this one.
  */
 export function useDeviceQr(id: string, enabled: boolean, attempt = 0) {
+  return useQrPoll(
+    queryKeys.devices.qr(id, attempt),
+    (signal) => repositories.devices.getQr(id, signal),
+    enabled && Boolean(id),
+  );
+}
+
+/**
+ * The status and the QR of a WhatsApp session being paired, read again every
+ * 3 s until it settles. The key and the read come from who owns the session:
+ * a device (`useDeviceQr`) or another number paired the same way.
+ */
+export function useQrPoll(
+  queryKey: QueryKey,
+  fetchQr: (signal: AbortSignal) => Promise<DeviceQr>,
+  enabled: boolean,
+) {
   return useQuery({
-    queryKey: queryKeys.devices.qr(id, attempt),
-    queryFn: ({ signal }) => repositories.devices.getQr(id, signal),
-    enabled: enabled && Boolean(id),
+    queryKey,
+    queryFn: ({ signal }) => fetchQr(signal),
+    enabled,
     refetchInterval: (query) => {
       if (!enabled || query.state.status === "error") return false;
       const status = query.state.data?.status;

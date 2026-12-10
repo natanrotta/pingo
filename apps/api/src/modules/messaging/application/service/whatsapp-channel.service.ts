@@ -121,6 +121,7 @@ export class WhatsAppChannel implements IChannel {
       allowMediaUrls: input.allowMediaUrls,
       lastMessageId: input.lastMessageId,
       userId: input.userId,
+      sentByAgentId: input.sentByAgentId,
     });
   }
 

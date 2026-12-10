@@ -1,8 +1,17 @@
-import { Badge, Box, Button, Flex, Skeleton, Spinner, Stack, Text } from "@chakra-ui/react";
+import {
+  Badge,
+  Box,
+  Button,
+  Flex,
+  Skeleton,
+  Spinner,
+  Stack,
+  Text,
+} from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { DevUserListItemDTO } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
-import { Avatar } from "@/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/UserAvatar";
 import { useDevQuickLogin } from "@/modules/development/presentation/hooks/useDevQuickLogin";
 import { FiRefreshCw } from "@/shared/components/icons";
 import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
@@ -11,7 +20,8 @@ import { useNotify } from "@/shared/hooks/useNotify";
 export function DevQuickLoginPanel() {
   const { t } = useTranslation("auth");
   const { showError } = useNotify();
-  const { users, isLoading, isError, refetch, impersonate, impersonatingId } = useDevQuickLogin();
+  const { users, isLoading, isError, refetch, impersonate, impersonatingId } =
+    useDevQuickLogin();
 
   const handleSelect = async (user: DevUserListItemDTO) => {
     try {
@@ -66,9 +76,14 @@ export function DevQuickLoginPanel() {
           data-cy={`dev-quick-login-user-${user.email}`}
         >
           <Flex align="center" gap={3} w="full" minW={0}>
-            <Avatar size="sm" name={user.name} src={user.avatarUrl ?? undefined} />
+            <UserAvatar avatarRef={user.avatarRef} size={32} />
             <Box flex="1" minW={0}>
-              <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
+              <Text
+                fontSize="sm"
+                fontWeight="500"
+                color="text.primary"
+                truncate
+              >
                 {user.name}
               </Text>
               <Text fontSize="xs" color="text.secondary" truncate>

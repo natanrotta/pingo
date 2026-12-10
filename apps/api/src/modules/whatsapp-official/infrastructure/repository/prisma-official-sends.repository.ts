@@ -168,6 +168,7 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
                 : {}),
             source: data.source,
             sent_by_user_id: data.sentByUserId,
+            sent_by_agent_id: data.sentByAgentId ?? null,
             reply_to_message_id: data.replyToMessageId,
             template_id: data.templateId,
             status: "PENDING",

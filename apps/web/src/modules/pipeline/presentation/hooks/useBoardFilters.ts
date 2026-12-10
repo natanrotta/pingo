@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { DealSort } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
+  type AssigneeChoice,
   BOARD_PARAMS,
   dealFilterOf,
   readBoardFilter,
@@ -11,20 +12,38 @@ import { useDebounce } from "@/shared/hooks/useDebounce";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const isAgentChoice = (choice: AssigneeChoice) =>
+  choice !== "all" && choice !== "user" && choice !== "none";
+
 /**
- * What the board shows: the tags, the status and the order sit in the URL;
- * the search does not. `filter` is what every column and the counts ask for.
+ * What the board shows: the tags, the status, the assignee and the order sit
+ * in the URL; the search does not. `filter` is what every column and the
+ * counts ask for.
  *
  * @param knownTagIds the account's tags, once known: a tag in the URL that is
  *   gone does not filter.
+ * @param knownAgentIds the agents a deal can be with, once known: an agent in
+ *   the URL that is not one of them does not filter.
  */
-export function useBoardFilters(knownTagIds: ReadonlySet<string> | null) {
+export function useBoardFilters(
+  knownTagIds: ReadonlySet<string> | null,
+  knownAgentIds: ReadonlySet<string> | null,
+) {
   const [params, setParams] = useSearchParams();
   const read = useMemo(() => readBoardFilter(params), [params]);
   const tagIds = useMemo(
-    () => (knownTagIds ? read.tagIds.filter((id) => knownTagIds.has(id)) : read.tagIds),
+    () =>
+      knownTagIds
+        ? read.tagIds.filter((id) => knownTagIds.has(id))
+        : read.tagIds,
     [read.tagIds, knownTagIds],
   );
+  const assignee: AssigneeChoice =
+    knownAgentIds &&
+    isAgentChoice(read.assignee) &&
+    !knownAgentIds.has(read.assignee)
+      ? "all"
+      : read.assignee;
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_MS);
 
@@ -65,6 +84,14 @@ export function useBoardFilters(knownTagIds: ReadonlySet<string> | null) {
       }),
     [update],
   );
+  const setAssignee = useCallback(
+    (choice: AssigneeChoice) =>
+      update((next) => {
+        if (choice === "all") next.delete(BOARD_PARAMS.assignee);
+        else next.set(BOARD_PARAMS.assignee, choice);
+      }),
+    [update],
+  );
   const setSort = useCallback(
     (sort: DealSort) =>
       update((next) => {
@@ -75,8 +102,9 @@ export function useBoardFilters(knownTagIds: ReadonlySet<string> | null) {
   );
 
   const filter = useMemo(
-    () => dealFilterOf(debouncedSearch, { tagIds, status: read.status }),
-    [debouncedSearch, tagIds, read.status],
+    () =>
+      dealFilterOf(debouncedSearch, { tagIds, status: read.status, assignee }),
+    [debouncedSearch, tagIds, read.status, assignee],
   );
 
   return {
@@ -87,6 +115,8 @@ export function useBoardFilters(knownTagIds: ReadonlySet<string> | null) {
     clearTags,
     status: read.status,
     setStatus,
+    assignee,
+    setAssignee,
     sort: read.sort,
     setSort,
     filter,

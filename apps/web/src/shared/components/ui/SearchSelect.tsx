@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Box, chakra, Flex, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
+import { FIELD_HEIGHT, fieldBase } from "@pingo/theme";
 import { useTranslation } from "react-i18next";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";
 import { FiCheck, FiChevronDown, FiPlus, FiSearch } from "@/shared/components/icons";
@@ -138,23 +139,19 @@ export function SearchSelect<T>({
             aria-labelledby={labelId}
             aria-invalid={isInvalid || undefined}
             disabled={isDisabled}
+            // The same box as a text input or a select beside it in a form;
+            // it only grows when the chips of a multiple choice wrap.
+            {...fieldBase}
             display="flex"
             alignItems="center"
-            gap="2.5"
+            gap="2"
             w="full"
-            minH="11"
-            px="3"
-            py="1.5"
+            minH={FIELD_HEIGHT}
+            px="2.5"
+            py="1"
             textAlign="start"
-            borderRadius="xl"
-            borderWidth="1px"
             borderColor={isInvalid ? "status.error.fg" : "border.default"}
-            bg="bg.surface"
-            transition="border-color 0.15s, box-shadow 0.15s"
-            _hover={{ borderColor: "border.strong" }}
-            _expanded={{ borderColor: "border.strong", boxShadow: "0 0 0 3px {colors.border.subtle}" }}
-            _disabled={{ opacity: 0.6, cursor: "not-allowed" }}
-            _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "1px" }}
+            _expanded={{ borderColor: "border.focus", boxShadow: "input-focus" }}
             data-cy={dataCy}
           >
             <Flex flex="1" minW={0} align="center" gap="1.5" wrap="wrap">

@@ -246,11 +246,6 @@
     "noResults": "No campaign found",
     "noResultsDescription": "Change the search or the filters."
   },
-  "schedule": {
-    "date": "Date",
-    "time": "Time",
-    "helper": "Brasília time. From 5 minutes to 90 days from now."
-  },
   "detail": {
     "title": "Campaign",
     "progress": "Progress",
@@ -326,7 +321,7 @@
     "sentAt": "Sent at",
     "statusFilter": "Filter recipients by status",
     "all": "All",
-    "none": "No recipient with this status.",
+    "none": "No recipients",
     "deleted": "Deleted contact",
     "statuses": {
       "QUEUED": "Queued",
@@ -366,7 +361,8 @@
     "previous": "Previous page",
     "next": "Next page",
     "opened": "Opened",
-    "clicked": "Clicked"
+    "clicked": "Clicked",
+    "noneDescription": "No recipient with this status."
   },
   "newCampaign": {
     "title": "New campaign",

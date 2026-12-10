@@ -1,4 +1,9 @@
-import { ConflictError, NotFoundError } from "@shared/error";
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
 export const pipelineGroupNameTaken = (): ConflictError =>
@@ -65,6 +70,10 @@ export const pipelineNotFound = (): NotFoundError =>
     ErrorCodes.PIPELINE_NOT_FOUND,
   );
 
+/** A deal is only given to a live user of the account. */
+export const assigneeUserNotFound = (): NotFoundError =>
+  new NotFoundError("User not found", undefined, ErrorCodes.USER_NOT_FOUND);
+
 export const dealNotFound = (): NotFoundError =>
   new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);
 
@@ -74,4 +83,55 @@ export const lostReasonNotFound = (): NotFoundError =>
     "Lost reason not found",
     undefined,
     ErrorCodes.LOST_REASON_NOT_FOUND,
+  );
+
+/** No webhook of the account has this id; on the public URL, none at all. */
+export const pipelineWebhookNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Webhook not found",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_NOT_FOUND,
+  );
+
+export const pipelineWebhookPaused = (): ConflictError =>
+  new ConflictError(
+    "The webhook is paused",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_PAUSED,
+  );
+
+/** The same answer for a missing token and a wrong one. */
+export const pipelineWebhookTokenInvalid = (): UnauthorizedError =>
+  new UnauthorizedError(
+    "Missing or invalid webhook token",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_TOKEN_INVALID,
+  );
+
+export const pipelineWebhookPayloadInvalid = (): ValidationError =>
+  new ValidationError(
+    "The body must be a JSON object",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_PAYLOAD_INVALID,
+  );
+
+export const pipelineWebhookContactUnreachable = (): ValidationError =>
+  new ValidationError(
+    "The submission has neither a valid phone nor an e-mail",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_CONTACT_UNREACHABLE,
+  );
+
+export const pipelineWebhookInvalidMapping = (): ValidationError =>
+  new ValidationError(
+    "Map the phone or the e-mail, each field at most once",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_INVALID_MAPPING,
+  );
+
+export const pipelineWebhookLimit = (): ConflictError =>
+  new ConflictError(
+    "The pipeline has the most webhooks it can",
+    undefined,
+    ErrorCodes.PIPELINE_WEBHOOK_LIMIT,
   );

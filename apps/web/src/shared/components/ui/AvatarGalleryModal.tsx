@@ -60,7 +60,11 @@ export function AvatarGalleryModal({
             transition="background 0.15s ease, border-color 0.15s ease"
             _hover={{ bg: "bg.hover" }}
             _focusVisible={{ borderColor: "border.focus", outline: "none" }}
-            _pressed={{ borderColor: "border.focus", bg: "bg.hover" }}
+            _pressed={{
+              borderColor: "border.brand",
+              bg: "bg.brand.subtle",
+              boxShadow: "inset 0 0 0 1px {colors.border.brand}",
+            }}
             onClick={() => choose(avatarRef)}
             data-cy={`avatar-option-${avatarRef}`}
           >

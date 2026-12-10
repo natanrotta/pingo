@@ -11,7 +11,7 @@ describe("AuthProfileBuilder", () => {
       name: "Dra. Ana",
       email: "ana@test.com",
       emailVerified: true,
-      avatarUrl: "https://cdn/pic.png",
+      avatarRef: "user-17",
       language: "en",
       status: "ACTIVE",
     });
@@ -24,7 +24,7 @@ describe("AuthProfileBuilder", () => {
       email: "ana@test.com",
       emailVerified: true,
       hasPassword: true,
-      avatarUrl: "https://cdn/pic.png",
+      avatarRef: "user-17",
       language: "en",
       status: "ACTIVE",
       createdAt: user.createdAt.toISOString(),

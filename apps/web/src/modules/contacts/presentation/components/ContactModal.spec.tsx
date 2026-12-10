@@ -15,6 +15,7 @@ const repositories = vi.hoisted(() => ({
     bulk: vi.fn(),
   },
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  pipeline: { listContactDeals: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -60,7 +61,9 @@ describe("ContactModal", () => {
       "Um nome e pelo menos um e-mail ou telefone.",
     );
     expect(await field(/^Nome/)).toBeRequired();
-    expect(within(dialog).queryByRole("button", { name: "Excluir" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Excluir" }),
+    ).toBeNull();
   });
 
   it("needs a name and an e-mail or a phone", async () => {
@@ -242,5 +245,59 @@ describe("ContactModal", () => {
 
     await waitFor(() => expect(contacts.delete).toHaveBeenCalledWith("c1"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  describe("the deals tab", () => {
+    const deal = {
+      id: "d1",
+      groupName: "Geral",
+      pipelineId: "p1",
+      pipelineName: "Inbound",
+      stageId: "s1",
+      stageName: "Qualificação",
+      stageColor: "blue" as const,
+      status: "OPEN" as const,
+      stageEnteredAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
+      assignee: {
+        type: "agent" as const,
+        id: "a1",
+        name: "SDR Bot",
+        avatarRef: null,
+      },
+      createdAt: new Date().toISOString(),
+    };
+
+    it("is only on a saved contact", async () => {
+      render();
+      await screen.findByRole("dialog");
+      expect(screen.queryByRole("tab", { name: "Negócios" })).toBeNull();
+    });
+
+    it("lists the contact's deals, each one a link to its board with it open", async () => {
+      repositories.pipeline.listContactDeals.mockResolvedValue([deal]);
+      render(makeContact({ id: "c1" }));
+      await userEvent.click(
+        await screen.findByRole("tab", { name: "Negócios" }),
+      );
+      const link = await screen.findByRole("link", { name: /Qualificação/ });
+      expect(link).toHaveAttribute("href", "/pipeline/p1?deal=d1");
+      expect(link).toHaveTextContent(
+        "Geral › Inbound · há 1d nesta etapa · SDR Bot",
+      );
+      expect(link).toHaveTextContent("Em aberto");
+      expect(repositories.pipeline.listContactDeals).toHaveBeenCalledWith(
+        "c1",
+        expect.anything(),
+      );
+    });
+
+    it("says when the contact has none", async () => {
+      repositories.pipeline.listContactDeals.mockResolvedValue([]);
+      render(makeContact({ id: "c1" }));
+      await userEvent.click(
+        await screen.findByRole("tab", { name: "Negócios" }),
+      );
+      expect(await screen.findByText("Nenhum negócio ainda")).toBeVisible();
+    });
   });
 });

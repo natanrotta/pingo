@@ -97,14 +97,20 @@
     "description": "Un nombre y al menos un e-mail o un teléfono.",
     "namePlaceholder": "Ej.: Ana Souza",
     "emailPlaceholder": "nombre@empresa.com",
-    "save": "Guardar"
+    "save": "Guardar",
+    "tabs": {
+      "label": "Contacto y negocios",
+      "contact": "Contacto",
+      "deals": "Negocios"
+    }
   },
   "source": {
     "CHANNEL": "Bandeja",
     "MANUAL": "Alta manual",
     "MCP": "MCP",
     "API": "API",
-    "IMPORT": "Importación"
+    "IMPORT": "Importación",
+    "WEBHOOK": "Webhook"
   },
   "delete": {
     "title": "¿Eliminar a {{name}}?",
@@ -136,7 +142,9 @@
     "errors": {
       "labelRequired": "Ingresa el nombre de la etiqueta",
       "labelTaken": "Ya existe una etiqueta con este nombre"
-    }
+    },
+    "description": "Filtran contactos y arman el público de las campañas.",
+    "newPlaceholder": "Ej.: Congreso 2026"
   },
   "colors": {
     "blue": "Azul",
@@ -163,9 +171,7 @@
     "retry": "Intentar de nuevo"
   },
   "chat": {
-    "open": "Ver contacto",
-    "openNamed": "Ver el contacto {{name}}",
-    "tags": "Etiquetas del contacto"
+    "title": "Contacto del chat"
   },
   "phone": {
     "country": "País del teléfono: {{country}}",
@@ -360,6 +366,25 @@
       "dismiss": "Cerrar",
       "cancel": "Cancelar",
       "openDetails": "Ver detalles de la importación"
+    }
+  },
+  "deals": {
+    "inStage_zero": "entró hoy en esta etapa",
+    "inStage_one": "hace {{count}}d en esta etapa",
+    "inStage_other": "hace {{count}}d en esta etapa",
+    "status": {
+      "OPEN": "Abierto",
+      "WON": "Ganado",
+      "LOST": "Perdido"
+    },
+    "empty": {
+      "title": "Ningún negocio todavía",
+      "description": "Los negocios de este contacto en el Pipeline aparecen aquí."
+    },
+    "error": {
+      "title": "No se pudieron cargar los negocios",
+      "description": "Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
     }
   }
 }

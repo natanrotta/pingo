@@ -129,6 +129,20 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       expect(chats[0]!.waitingSince).toEqual(ago(30));
     });
 
+    it("only the groups, or only the people", async () => {
+      for (const jid of ["ana@lid", "bia@lid", "team@g.us"]) await addChat(jid);
+      await addMessage("bia@lid", 5);
+      await addMessage("team@g.us", 30);
+      await addMessage("ana@lid", 20);
+      expect(await waiting({ groups: "only" })).toEqual(["team@g.us"]);
+      expect(await waiting({ groups: "exclude" })).toEqual([
+        "ana@lid",
+        "bia@lid",
+      ]);
+      // What is left out is not counted as more to read.
+      expect((await list({ groups: "only", limit: 1 })).hasMore).toBe(false);
+    });
+
     it("not after an answer typed on the phone, until they write again", async () => {
       await addChat("ana@lid");
       await addMessage("ana@lid", 20);

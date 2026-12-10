@@ -17,9 +17,13 @@ const lastMessage = (content: StoredContent | null) =>
 
 describe("ChatPreview", () => {
   it("says which device the chat belongs to, and works with no message", () => {
-    expect(
-      new ChatPreview(makeChat({ deviceId: "d2" }), null).toJSON(),
-    ).toMatchObject({ deviceId: "d2", jid: "ana@lid", lastMessage: null });
+    const preview = new ChatPreview(makeChat({ deviceId: "d2" }), null);
+    expect(preview.toJSON()).toMatchObject({
+      deviceId: "d2",
+      jid: "ana@lid",
+      lastMessage: null,
+    });
+    expect(preview.deviceId).toBe("d2");
   });
 
   it("says since when the person waits, and whether it has comments", () => {
@@ -57,6 +61,29 @@ describe("ChatPreview", () => {
       new ChatPreview(chat, null, null, undefined, "avatar-05").toJSON()
         .avatarRef,
     ).toBe("avatar-05");
+  });
+
+  it("says who the chat is with: nobody, the user or an agent", () => {
+    expect(new ChatPreview(makeChat(), null).toJSON().assignee).toBeNull();
+    const user = {
+      type: "user",
+      id: "user-1",
+      name: "Ana",
+      avatarRef: "user-09",
+    } as const;
+    const withUser = new ChatPreview(makeChat({ assignee: user }), null);
+    expect(withUser.assignee).toEqual(user);
+    expect(withUser.toJSON().assignee).toEqual(user);
+    const agent = {
+      type: "agent",
+      id: "agent-1",
+      key: "vendas",
+      name: "Vendas",
+      color: 3,
+    } as const;
+    expect(
+      new ChatPreview(makeChat({ assignee: agent }), null).toJSON().assignee,
+    ).toEqual({ type: "agent", id: "agent-1", name: "Vendas", color: 3 });
   });
 
   it("has a short text, and no contact card", () => {

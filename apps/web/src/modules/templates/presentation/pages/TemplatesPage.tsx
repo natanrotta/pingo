@@ -5,12 +5,16 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ACCOUNT_TEMPLATES_LIMIT } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import {
+  FiCircleDot,
   FiFileText,
   FiGrid,
   FiHelpCircle,
+  FiLanguages,
   FiList,
   FiPlus,
   FiSearch,
+  FiShapes,
+  FiSmartphone,
 } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
@@ -303,6 +307,7 @@ export function TemplatesPage() {
           <>
             <FilterMenu
               label={t("filter.device")}
+              icon={FiSmartphone}
               value={deviceId ?? ALL}
               allValue={ALL}
               options={deviceOptions}
@@ -311,6 +316,7 @@ export function TemplatesPage() {
             />
             <FilterMenu
               label={t("filter.statusLabel")}
+              icon={FiCircleDot}
               value={status}
               allValue={ALL}
               options={statusOptions}
@@ -319,6 +325,7 @@ export function TemplatesPage() {
             />
             <FilterMenu
               label={t("filter.category")}
+              icon={FiShapes}
               value={category}
               allValue={ALL}
               options={categoryOptions}
@@ -327,6 +334,7 @@ export function TemplatesPage() {
             />
             <FilterMenu
               label={t("filter.language")}
+              icon={FiLanguages}
               value={language}
               allValue={ALL}
               options={languageOptions}
@@ -379,7 +387,6 @@ export function TemplatesPage() {
     <>
       <PageHeader
         icon={FiFileText}
-        accent="purple"
         title={t("title")}
         description={t("description")}
         actions={

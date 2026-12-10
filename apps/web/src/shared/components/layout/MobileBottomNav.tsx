@@ -1,35 +1,45 @@
-import { memo } from "react";
-import { chakra, Flex, Icon } from "@chakra-ui/react";
+import { memo, useRef } from "react";
+import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AccountMenu } from "@/shared/components/layout/AccountMenu";
-import { SlidingHighlight } from "@/shared/components/layout/SlidingHighlight";
+import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
   navigationItems,
+  type NavigationCounts,
   type NavigationItem,
 } from "@/shared/components/layout/navigation";
 import { useArrowKeyFocus } from "@/shared/hooks/useArrowKeyFocus";
+import { useSlidingIndicator } from "@/shared/lib/motion";
 
 const NavItemLink = chakra(Link);
 
-// One bottom bar per app, so one fixed shared-layout id is enough.
-const HIGHLIGHT_ID = "mobile-bottom-nav-highlight";
-
 interface MobileBottomNavProps {
   hasUnread: boolean;
+  counts: NavigationCounts;
 }
 
 /** The rail of a narrow screen, under the panel: the same items (icons only,
  *  the names stay for screen readers) and the account menu at the end. */
 export const MobileBottomNav = memo(function MobileBottomNav({
   hasUnread,
+  counts,
 }: MobileBottomNavProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
   const activeIndex = activeNavigationIndex(pathname);
   const handleKeyDown = useArrowKeyFocus("horizontal");
+  const navRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  // One pill of the panel's color slides under the active item.
+  useSlidingIndicator(
+    navRef,
+    pillRef,
+    '[aria-current="page"] [data-nav-pill]',
+    activeIndex,
+  );
 
   return (
     <Flex
@@ -41,18 +51,34 @@ export const MobileBottomNav = memo(function MobileBottomNav({
       pb="calc(env(safe-area-inset-bottom) + 8px)"
     >
       <Flex
+        ref={navRef}
         as="nav"
         aria-label={t("layout.mainNavigation")}
+        position="relative"
         flex="1"
         minW={0}
         onKeyDown={handleKeyDown}
       >
+        <Box
+          ref={pillRef}
+          aria-hidden
+          data-cy="nav-active-pill"
+          position="absolute"
+          top={0}
+          left={0}
+          h={10}
+          borderRadius="full"
+          bg="bg.shell"
+          pointerEvents="none"
+          opacity={0}
+        />
         {navigationItems.map((item, index) => (
           <NavItem
             key={item.id}
             item={item}
             isActive={index === activeIndex}
             hasDot={Boolean(item.showsUnread) && hasUnread}
+            count={counts[item.id] ?? 0}
           />
         ))}
       </Flex>
@@ -65,12 +91,15 @@ interface NavItemProps {
   item: NavigationItem;
   isActive: boolean;
   hasDot: boolean;
+  /** What waits behind the item; nothing is drawn at zero. */
+  count: number;
 }
 
 const NavItem = memo(function NavItem({
   item,
   isActive,
   hasDot,
+  count,
 }: NavItemProps) {
   const { t } = useTranslation("common");
   const ItemIcon = item.icon;
@@ -80,15 +109,21 @@ const NavItem = memo(function NavItem({
     <NavItemLink
       to={item.to}
       aria-current={isActive ? "page" : undefined}
-      aria-label={hasDot ? t("nav.withUnread", { label }) : label}
+      aria-label={
+        hasDot
+          ? t("nav.withUnread", { label })
+          : count > 0
+            ? t("nav.withPending", { label, count })
+            : label
+      }
       data-cy={`nav-${item.id}`}
       flex="1"
       minW={0}
       display="flex"
       justifyContent="center"
       borderRadius="full"
-      color={isActive ? "text.primary" : "text.rail"}
-      transition="color 0.15s ease"
+      color={isActive ? "text.brand" : "text.rail"}
+      transition="color 0.15s ease, transform 0.2s var(--chakra-easings-bounce)"
       _hover={isActive ? undefined : { color: "text.rail-hover" }}
       _active={{ transform: "scale(0.94)" }}
       _focusVisible={{
@@ -98,6 +133,7 @@ const NavItem = memo(function NavItem({
       }}
     >
       <Flex
+        data-nav-pill=""
         position="relative"
         align="center"
         justify="center"
@@ -106,17 +142,11 @@ const NavItem = memo(function NavItem({
         h={10}
         borderRadius="full"
       >
-        {isActive && (
-          <SlidingHighlight
-            layoutId={HIGHLIGHT_ID}
-            radius="full"
-            style={{ background: "var(--chakra-colors-bg-shell)" }}
-          />
-        )}
         <Icon boxSize="19px" strokeWidth={1.7} position="relative">
           <ItemIcon />
         </Icon>
         {hasDot && <UnreadDot />}
+        {count > 0 && <NavCount count={count} />}
       </Flex>
     </NavItemLink>
   );

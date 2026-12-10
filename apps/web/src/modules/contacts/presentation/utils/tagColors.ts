@@ -36,6 +36,26 @@ export const TAG_TINTS: Readonly<Record<TagColor, string>> = {
   gray: "color-mix(in srgb, {colors.tag.gray} 14%, transparent)",
 };
 
+/** The label of a tag's chip: its color, drawn toward the text so it reads
+ *  (AA) on the wash in both modes. Written out, like `TAG_COLOR_TOKENS`. */
+export const TAG_INKS: Readonly<Record<TagColor, string>> = {
+  blue: "color-mix(in srgb, {colors.tag.blue} 78%, {colors.text.primary})",
+  sky: "color-mix(in srgb, {colors.tag.sky} 78%, {colors.text.primary})",
+  teal: "color-mix(in srgb, {colors.tag.teal} 78%, {colors.text.primary})",
+  green: "color-mix(in srgb, {colors.tag.green} 78%, {colors.text.primary})",
+  purple: "color-mix(in srgb, {colors.tag.purple} 78%, {colors.text.primary})",
+  pink: "color-mix(in srgb, {colors.tag.pink} 78%, {colors.text.primary})",
+  red: "color-mix(in srgb, {colors.tag.red} 78%, {colors.text.primary})",
+  gray: "color-mix(in srgb, {colors.tag.gray} 78%, {colors.text.primary})",
+};
+
+/** The ink of a color; one this build does not know is gray. */
+export function tagInk(color: string): string {
+  return (TAG_COLORS as readonly string[]).includes(color)
+    ? TAG_INKS[color as TagColor]
+    : TAG_INKS.gray;
+}
+
 /** The wash of a color; one this build does not know is gray. */
 export function tagTint(color: string): string {
   return (TAG_COLORS as readonly string[]).includes(color)

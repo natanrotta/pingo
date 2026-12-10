@@ -6,6 +6,7 @@ import {
   FiMail,
   FiMessageCircle,
   FiSmartphone,
+  FiSparkles,
   FiUsers,
 } from "@/shared/components/icons";
 import type { IconType } from "@/shared/components/icons";
@@ -19,6 +20,7 @@ export interface NavigationItem {
     | "emailMarketing"
     | "devices"
     | "templates"
+    | "aiActions"
     | "api";
   labelKey: string;
   to: string;
@@ -26,6 +28,9 @@ export interface NavigationItem {
   /** Wears the dot when a chat of the account has a message not read. */
   showsUnread?: boolean;
 }
+
+/** How many things wait for the user behind an item (Ações da IA). */
+export type NavigationCounts = Partial<Record<NavigationItem["id"], number>>;
 
 /** The rail and the bottom navigation, in this order. Settings is in the
  *  account menu; the Sandbox is a tab of each device. */
@@ -66,6 +71,12 @@ export const navigationItems: NavigationItem[] = [
     labelKey: "nav.templates",
     to: ROUTE_PATHS.templates,
     icon: FiFileText,
+  },
+  {
+    id: "aiActions",
+    labelKey: "nav.aiActions",
+    to: ROUTE_PATHS.aiActions,
+    icon: FiSparkles,
   },
   { id: "api", labelKey: "nav.api", to: ROUTE_PATHS.api, icon: FiCode },
 ];

@@ -20,6 +20,7 @@ import {
   SyncAccountTemplatesUseCase,
 } from "@modules/whatsapp-official/application/use-case/templates";
 import type { ListAccountTemplatesQuery } from "@modules/whatsapp-official/application/dto/template.dto";
+import { ChatTaker } from "@modules/conversations/application/service/chat-taker.service";
 import { BadRequestError } from "@shared/error";
 
 /** The official devices, for the dashboard. */
@@ -86,6 +87,7 @@ export class OfficialController {
       source: "dashboard",
       userId,
     });
+    await container.resolve(ChatTaker).byUser(accountId, userId, data.chatId);
     return res.status(202).json({ ok: true, data });
   }
 

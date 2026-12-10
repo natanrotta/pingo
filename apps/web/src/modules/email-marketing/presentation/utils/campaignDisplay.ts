@@ -6,7 +6,7 @@ import type {
   EmailQuota,
   EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
-import { formatSchedule } from "./scheduleInput";
+import { formatSchedule } from "@/shared/utils/scheduleInput";
 
 /** Statuses of a recipient whose e-mail left. */
 const SENT: EmailRecipientStatus[] = ["SENT", "DELIVERED", "BOUNCED", "COMPLAINED"];

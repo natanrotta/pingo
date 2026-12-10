@@ -12,6 +12,7 @@ import {
 } from "@/shared/components/chat/MessageActionBar";
 import { resolveBubbleKind } from "@/shared/components/chat/bubbleKind";
 import { FiInbox, FiMessageCircle } from "@/shared/components/icons";
+import { AgentAvatar } from "@/shared/components/ui/AgentAvatar";
 import { messageErrorText } from "@/modules/official";
 import {
   usePostPreview,
@@ -402,6 +403,14 @@ export const MessageRow = memo(function MessageRow({
     />
   ) : null;
 
+  // An agent wrote it: its avatar sits beside the bubble, with its name.
+  const sentBy = stored.sentByAgent
+    ? {
+        color: stored.sentByAgent.color,
+        label: t("assignee.sentBy", { name: stored.sentByAgent.name }),
+      }
+    : null;
+
   const { quoted } = entry;
   const bubbleProps: BubbleProps = {
     entry: shown,
@@ -442,18 +451,33 @@ export const MessageRow = memo(function MessageRow({
       {entry.startsDay ? (
         <ChatDaySeparator label={dayLabel(message.sentAt, t, now)} />
       ) : null}
-      <Box
-        display="flex"
-        flexDirection="column"
-        opacity={isDeleting ? 0.55 : 1}
-        transition="opacity 150ms ease"
-        aria-busy={isDeleting || undefined}
-      >
-        {isCard ? (
-          <CardBubble deviceId={deviceId} {...bubbleProps} />
-        ) : (
-          <PlainBubble {...bubbleProps} />
-        )}
+      <Box display="flex" alignItems="flex-end" gap="1.5">
+        <Box
+          display="flex"
+          flexDirection="column"
+          flex="1"
+          minW={0}
+          opacity={isDeleting ? 0.55 : 1}
+          transition="opacity 150ms ease"
+          aria-busy={isDeleting || undefined}
+        >
+          {isCard ? (
+            <CardBubble deviceId={deviceId} {...bubbleProps} />
+          ) : (
+            <PlainBubble {...bubbleProps} />
+          )}
+        </Box>
+        {sentBy ? (
+          <chakra.span
+            display="inline-flex"
+            flexShrink={0}
+            mb="1"
+            title={sentBy.label}
+            data-cy="message-agent"
+          >
+            <AgentAvatar color={sentBy.color} name={sentBy.label} size={22} />
+          </chakra.span>
+        ) : null}
       </Box>
       {isDeleting ? (
         <chakra.span

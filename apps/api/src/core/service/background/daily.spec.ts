@@ -2,6 +2,7 @@ import type { InjectionToken } from "tsyringe";
 import type { Mock } from "vitest";
 import { DI_TOKENS } from "@core/container/tokens";
 import { ExpireInstagramTokensUseCase } from "@modules/instagram/application/use-case/devices";
+import { DiscardStaleContactImportsUseCase } from "@modules/contacts/application/use-case/imports";
 import { ExpireOfficialTokensUseCase } from "@modules/whatsapp-official/application/use-case/devices";
 import { dailyTasks, msUntilDaily, runDailyTasks, startDaily } from "./daily";
 
@@ -129,6 +130,12 @@ describe("dailyTasks", () => {
   it("marks the devices whose token of Meta ended, as of this night", () => {
     expect(called(ExpireOfficialTokensUseCase, "execute")).toEqual([now]);
     expect(called(ExpireInstagramTokensUseCase, "execute")).toEqual([now]);
+  });
+
+  it("drops the uploads of contacts never started, as of this night", () => {
+    expect(called(DiscardStaleContactImportsUseCase, "execute")).toEqual([
+      now.getTime(),
+    ]);
   });
 
   it("deletes the codes and links that expired a day ago", () => {

@@ -1,0 +1,107 @@
+import { randomUUID } from "node:crypto";
+import {
+  Agent,
+  type AgentProps,
+} from "@modules/ai-actions/domain/entity/agent.entity";
+import type {
+  CreateAgentData,
+  IAgentsRepository,
+  UpdateAgentData,
+} from "@modules/ai-actions/domain/repository/agents-repository.interface";
+import { ConflictError } from "@shared/error";
+
+/** In-memory agents for specs. A deleted one frees its key, as in the database. */
+export class InMemoryAgentsRepository implements IAgentsRepository {
+  private readonly rows = new Map<string, AgentProps>();
+  readonly secrets = new Map<string, string | null>();
+
+  seed(overrides: Partial<AgentProps> = {}): Agent {
+    const props: AgentProps = {
+      id: randomUUID(),
+      accountId: "account-1",
+      key: `agent-${this.rows.size + 1}`,
+      name: "Agent",
+      color: 0,
+      active: true,
+      source: "dashboard",
+      policy: {},
+      responseWebhookUrl: null,
+      createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, this.rows.size)),
+      deletedAt: null,
+      ...overrides,
+    };
+    this.rows.set(props.id, props);
+    return new Agent(props);
+  }
+
+  private live(accountId: string): AgentProps[] {
+    return [...this.rows.values()].filter(
+      (row) => row.accountId === accountId && row.deletedAt === null,
+    );
+  }
+
+  async list(accountId: string): Promise<Agent[]> {
+    return this.live(accountId).map((row) => new Agent(row));
+  }
+
+  async count(accountId: string): Promise<number> {
+    return this.live(accountId).length;
+  }
+
+  async findById(accountId: string, id: string): Promise<Agent | null> {
+    const row = this.live(accountId).find((item) => item.id === id);
+    return row ? new Agent(row) : null;
+  }
+
+  async findByKey(accountId: string, key: string): Promise<Agent | null> {
+    const row = this.live(accountId).find((item) => item.key === key);
+    return row ? new Agent(row) : null;
+  }
+
+  async findManyByIds(accountId: string, ids: string[]): Promise<Agent[]> {
+    return [...this.rows.values()]
+      .filter((row) => row.accountId === accountId && ids.includes(row.id))
+      .map((row) => new Agent(row));
+  }
+
+  async create(data: CreateAgentData): Promise<Agent> {
+    if (this.live(data.accountId).some((row) => row.key === data.key)) {
+      throw new ConflictError("Unique constraint violation");
+    }
+    return this.seed({ ...data, id: randomUUID() });
+  }
+
+  async update(
+    accountId: string,
+    id: string,
+    { responseWebhookSecret, ...data }: UpdateAgentData,
+  ): Promise<Agent | null> {
+    const row = this.live(accountId).find((item) => item.id === id);
+    if (!row) return null;
+    const changes = Object.fromEntries(
+      Object.entries(data).filter(([, value]) => value !== undefined),
+    );
+    const next = { ...row, ...changes };
+    this.rows.set(id, next);
+    if (responseWebhookSecret !== undefined) {
+      this.secrets.set(id, responseWebhookSecret);
+    }
+    return new Agent(next);
+  }
+
+  async findWebhookSecret(
+    accountId: string,
+    id: string,
+  ): Promise<string | null> {
+    const row = this.rows.get(id);
+    if (!row || row.accountId !== accountId) return null;
+    return this.secrets.get(id) ?? null;
+  }
+
+  async softDelete(accountId: string, id: string): Promise<boolean> {
+    const row = this.live(accountId).find((item) => item.id === id);
+    if (!row) return false;
+    this.rows.set(id, { ...row, deletedAt: new Date(), active: false });
+    return true;
+  }
+}

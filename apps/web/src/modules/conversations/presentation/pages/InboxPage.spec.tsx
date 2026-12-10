@@ -26,6 +26,7 @@ const repositories = vi.hoisted(() => ({
     startChat: vi.fn(),
   },
   devices: { list: vi.fn() },
+  agents: { list: vi.fn() },
   messaging: { send: vi.fn(), getSent: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -86,6 +87,7 @@ const thread = () => screen.findByRole("log");
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repositories.agents.list.mockResolvedValue([]);
   lastLocation = "";
   devices.list.mockResolvedValue([
     makeWhatsAppDevice({ id: "sales", name: "Vendas" }),

@@ -234,4 +234,12 @@ describe("Deal", () => {
       tagIds: ["tag-1"],
     });
   });
+
+  it("says who it is with, and keeps the assignee through a move", () => {
+    const agent = { type: "agent" as const, id: "ag-1", name: "SDR", color: 3 };
+    expect(makeDeal().toJSON().assignee).toBeNull();
+    const deal = makeDeal({ assignee: agent });
+    expect(deal.assignee).toEqual(agent);
+    expect(deal.moveTo(proposal, "a0", NOW).toJSON().assignee).toEqual(agent);
+  });
 });

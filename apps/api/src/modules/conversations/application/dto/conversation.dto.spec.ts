@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import type { SetAssigneeRequestDTO } from "@pingo/shared-types";
 import {
   chatJidField,
   ListChatMessagesDTOSchema,
@@ -7,6 +9,7 @@ import {
   MarkChatReadDTOSchema,
   SearchInboxMessagesDTOSchema,
   SearchMessagesDTOSchema,
+  SetChatAssigneeDTOSchema,
   StartChatDTOSchema,
 } from "./conversation.dto";
 
@@ -166,6 +169,36 @@ describe("conversation DTOs", () => {
           name: "x",
         }).success,
       ).toBe(false);
+    });
+  });
+
+  describe("SetChatAssigneeDTOSchema", () => {
+    const agentId = "3f0a6f0e-8d58-4a09-9f3f-5d3e1f6a7b21";
+
+    it("is the wire contract of the dashboard", () => {
+      expectTypeOf<
+        z.input<typeof SetChatAssigneeDTOSchema>
+      >().toEqualTypeOf<SetAssigneeRequestDTO>();
+    });
+
+    it.each([
+      { assignee: null },
+      { assignee: { type: "user" } },
+      { assignee: { type: "agent", agentId } },
+    ])("accepts %j", (body) => {
+      expect(SetChatAssigneeDTOSchema.parse(body)).toEqual(body);
+    });
+
+    it.each([
+      {},
+      { assignee: { type: "agent" } },
+      { assignee: { type: "agent", agentId: "sdr-bot" } },
+      // The user is the session's: a body never names one.
+      { assignee: { type: "user", userId: agentId } },
+      { assignee: { type: "team" } },
+      { assignee: null, chatId: agentId },
+    ])("refuses %j", (body) => {
+      expect(SetChatAssigneeDTOSchema.safeParse(body).success).toBe(false);
     });
   });
 });

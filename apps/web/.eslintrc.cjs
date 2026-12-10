@@ -1,3 +1,13 @@
+// GSAP has one entry point, `src/shared/lib/motion` (see .claude/patterns/frontend.md § Animations).
+// Repeated in every override that sets `no-restricted-imports`, since an override replaces the rule.
+const GSAP_PATHS = [
+  {
+    name: 'gsap',
+    message:
+      'Import gsap from @/shared/lib/motion/gsapRuntime: the one runtime with the app config and useGsapScope.',
+  },
+];
+
 module.exports = {
   root: true,
   env: { browser: true, es2020: true },
@@ -30,6 +40,7 @@ module.exports = {
         destructuredArrayIgnorePattern: '^_',
       },
     ],
+    'no-restricted-imports': ['error', { paths: GSAP_PATHS }],
   },
   // ── Module-First import boundaries (Clean Architecture: domain ← infrastructure ← presentation).
   // Warn mode: surfaces layer violations without breaking the build, so existing
@@ -40,6 +51,10 @@ module.exports = {
   // cross-module). It is enforced by convention today; adopting eslint-plugin-boundaries
   // is a possible follow-up.
   overrides: [
+    {
+      files: ['src/shared/lib/motion/**/*.{ts,tsx}'],
+      rules: { 'no-restricted-imports': 'off' },
+    },
     {
       // Chakra UI v3 snippets — design-system primitives that intentionally
       // co-locate hook + component + type exports (the upstream shape). Exempt
@@ -57,6 +72,7 @@ module.exports = {
         'no-restricted-imports': [
           'warn',
           {
+            paths: GSAP_PATHS,
             patterns: [
               {
                 group: [
@@ -85,6 +101,7 @@ module.exports = {
         'no-restricted-imports': [
           'warn',
           {
+            paths: GSAP_PATHS,
             patterns: [
               {
                 group: [

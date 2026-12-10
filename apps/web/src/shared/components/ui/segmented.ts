@@ -5,6 +5,7 @@
  * wear it.
  */
 export const segmentedTrack = {
+  position: "relative",
   display: "inline-flex",
   gap: "2px",
   p: "2px",
@@ -13,8 +14,16 @@ export const segmentedTrack = {
   flexShrink: 0,
 } as const;
 
-export function segmentedItem(isActive: boolean) {
+/**
+ * One option of the track. With `hasThumb` the chip is not drawn here: one
+ * thumb slides under the active option (`SegmentedControl`) and the option
+ * sits over it.
+ */
+export function segmentedItem(isActive: boolean, hasThumb = false) {
+  const chip = isActive && !hasThumb;
   return {
+    position: "relative",
+    zIndex: 1,
     h: "26px",
     px: "2.5",
     borderRadius: "7px",
@@ -22,9 +31,9 @@ export function segmentedItem(isActive: boolean) {
     fontSize: "xs",
     fontWeight: "500",
     whiteSpace: "nowrap",
-    color: isActive ? "text.primary" : "text.muted",
-    bg: isActive ? "bg.surface" : "transparent",
-    boxShadow: isActive ? "shadow.segment" : "none",
+    color: isActive ? "text.brand" : "text.muted",
+    bg: chip ? "bg.surface" : "transparent",
+    boxShadow: chip ? "shadow.segment" : "none",
     transition:
       "background-color 150ms ease, color 150ms ease, box-shadow 150ms ease",
     _hover: { color: "text.primary" },
@@ -91,7 +100,7 @@ export const segmentedCardGrid = {
 } as const;
 
 /** One option card (`.ocard`): a hairline edge on the panel color; the chosen
- *  one is ringed in ink. */
+ *  one is ringed in blue with a soft blue glow. */
 export function segmentedCard(isActive: boolean) {
   return {
     display: "flex",
@@ -102,7 +111,7 @@ export function segmentedCard(isActive: boolean) {
     borderWidth: "1px",
     borderColor: isActive ? "border.brand" : "border.default",
     bg: "bg.surface",
-    boxShadow: isActive ? "0 0 0 1px {colors.border.brand}" : "none",
+    boxShadow: isActive ? "shadow.selected" : "none",
     cursor: "pointer",
     transition: "border-color 150ms ease, box-shadow 150ms ease",
     _hover: isActive ? {} : { borderColor: "border.strong" },

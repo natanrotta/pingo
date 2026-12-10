@@ -25,20 +25,24 @@ const STEPS = ["qr.pair.step1", "qr.pair.step2", "qr.pair.step3"] as const;
 interface QrPairingStepProps {
   state: QrPairingState;
   qrDataUrl: string | null;
-  /** The new device's webhook secret: this is the only time it shows. */
-  secret: string;
+  /** The new device's webhook secret: this is the only time it shows. A
+   *  session that has none (it is no device) leaves it out. */
+  secret?: string;
+  /** A line under the steps, for what only this pairing asks. */
+  hint?: string;
   onRetry: () => void;
 }
 
 /**
  * The last step of a new WhatsApp (`.qr-step`): the code to read with the
  * phone, how to reach the reader, and the status as it changes (polled by
- * `useQrPairing`). The webhook secret sits under it from the moment it exists.
+ * `useQrPairing`). A new device's webhook secret sits under it from the moment it exists.
  */
 export function QrPairingStep({
   state,
   qrDataUrl,
   secret,
+  hint,
   onRetry,
 }: QrPairingStepProps) {
   const { t } = useTranslation("devices");
@@ -140,6 +144,11 @@ export function QrPairingStep({
                   </chakra.li>
                 ))}
               </chakra.ol>
+              {hint ? (
+                <Text fontSize="xs" color="text.secondary">
+                  {hint}
+                </Text>
+              ) : null}
               <Flex align="center" gap="2" color="text.muted" fontSize="xs">
                 <Spinner size="xs" aria-hidden />
                 <Text>
@@ -150,7 +159,7 @@ export function QrPairingStep({
           </Flex>
         )}
       </Box>
-      <WebhookSecretReveal secret={secret} />
+      {secret !== undefined ? <WebhookSecretReveal secret={secret} /> : null}
     </Stack>
   );
 }

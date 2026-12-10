@@ -47,6 +47,8 @@ export const DayRangeCalendar = memo(function DayRangeCalendar({
       <DatePicker.Root
         inline
         selectionMode="range"
+        // The two ends in blue, the days between on the soft blue.
+        colorPalette="brand"
         size="sm"
         locale={i18n.language}
         max={today}

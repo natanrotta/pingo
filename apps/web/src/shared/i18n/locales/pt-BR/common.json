@@ -16,6 +16,7 @@
     "copyFailed": "Não foi possível copiar"
   },
   "nav": {
+    "aiActions": "Ações da IA",
     "devices": "Dispositivos",
     "settings": "Configurações",
     "api": "API e MCP",
@@ -24,7 +25,9 @@
     "pipeline": "Pipeline",
     "emailMarketing": "E-mail",
     "templates": "Modelos",
-    "withUnread": "{{label}}, com mensagens não lidas"
+    "withUnread": "{{label}}, com mensagens não lidas",
+    "withPending_one": "{{label}}, {{count}} pedido esperando você",
+    "withPending_other": "{{label}}, {{count}} pedidos esperando você"
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -224,6 +227,24 @@
     "chooseTitle": "Escolher avatar",
     "chooseDescription": "Ele aparece no lugar da foto.",
     "option": "Avatar {{number}}",
-    "change": "Trocar avatar"
+    "change": "Trocar avatar",
+    "changeDescription": "É como você aparece no painel, nas conversas e nos negócios."
+  },
+  "assignee": {
+    "label": "Responsável",
+    "current": "Responsável: {{name}}",
+    "you": "Você",
+    "nobody": "Sem responsável",
+    "nobodyShort": "Ninguém",
+    "agents": "Agentes"
+  },
+  "schedule": {
+    "date": "Data",
+    "time": "Hora",
+    "helper": "Horário de Brasília. De 5 minutos a 90 dias a partir de agora."
+  },
+  "timeline": {
+    "today": "Hoje",
+    "yesterday": "Ontem"
   }
 }

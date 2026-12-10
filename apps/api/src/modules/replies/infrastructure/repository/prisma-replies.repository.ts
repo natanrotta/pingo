@@ -238,6 +238,10 @@ export class PrismaRepliesRepository implements IRepliesRepository {
   ): Promise<WaitingChatsPage> {
     const { now, allowedRecipients, limit, messagesPerChat, reserveUntil } =
       filter;
+    const groups =
+      filter.groups === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND c.is_group = ${filter.groups === "only"}`;
     const reserve = reserveUntil
       ? Prisma.sql`
         , ${lockedChats(Prisma.sql`SELECT id FROM chosen`)}
@@ -265,6 +269,7 @@ export class PrismaRepliesRepository implements IRepliesRepository {
             JOIN chat c ON c.id = w.chat_id
             -- A deleted chat waits for nobody, for good.
             WHERE c.deleted_at IS NULL
+              ${groups}
               AND (cardinality(${allowedRecipients}::text[]) = 0
                 OR COALESCE(c.jid, c.id) = ANY(${allowedRecipients}::text[])
                 -- A phone the chat's channel gave for the person.

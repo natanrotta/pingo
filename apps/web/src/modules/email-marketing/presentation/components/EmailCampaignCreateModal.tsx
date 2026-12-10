@@ -10,7 +10,7 @@ import type {
 import { CampaignAudiencePicker } from "@/modules/email-marketing/presentation/components/CampaignAudiencePicker";
 import { EmailPreview } from "@/modules/email-marketing/presentation/components/EmailPreview";
 import { EmailTemplateSelect } from "@/modules/email-marketing/presentation/components/EmailTemplateSelect";
-import { ScheduleFields } from "@/modules/email-marketing/presentation/components/ScheduleFields";
+import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
 import { useCreateEmailCampaign } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
 import { useEmailConnection } from "@/modules/email-marketing/presentation/hooks/useEmailConnection";
 import { useEmailTemplates } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
@@ -29,7 +29,7 @@ import {
   defaultSchedule,
   formatSchedule,
   toScheduledAt,
-} from "@/modules/email-marketing/presentation/utils/scheduleInput";
+} from "@/shared/utils/scheduleInput";
 import { FormField } from "@/shared/components/forms/FormField";
 import { FiCalendar, FiSend } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
@@ -271,6 +271,7 @@ function ConfigStep({
               value={state.schedule}
               onChange={(schedule) => onChange({ schedule })}
               error={errors.schedule}
+              dataCy="email-schedule"
             />
           </Stack>
         ) : (

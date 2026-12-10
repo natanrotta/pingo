@@ -1,4 +1,5 @@
 import type {
+  ContactDealDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
   LostReasonPageDTO,
@@ -8,8 +9,11 @@ import type {
   UpdateDealInput,
   CreatePipelineGroupInput,
   CreatePipelineInput,
+  DealAssignee,
+  DealAssigneeTarget,
   DealCard,
   DealFilter,
+  DealHistory,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -24,6 +28,9 @@ import type {
   UpdateDealStatusInput,
   UpdatePipelineGroupInput,
   UpdatePipelineInput,
+  PipelineWebhook,
+  PipelineWebhookTestResult,
+  SavePipelineWebhookInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export interface PipelineRepository {
@@ -57,11 +64,29 @@ export interface PipelineRepository {
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
   /** The deal's own fields: its value, its description. */
   updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
+  /** Hands the deal over; answers who it is with now (`null`: nobody). */
+  setDealAssignee(id: string, assignee: DealAssigneeTarget): Promise<DealAssignee | null>;
+  /** A contact's deals in every origin, the newest first. */
+  listContactDeals(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactDealDTO[]>;
+  /** What happened to the deal, the newest first. */
+  getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;
-  /** The account's latest lost reasons, newest first. */
   /** The account's lost reasons by label, a page at a time. */
   listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO>;
   /** A new reason; the one with the same label when there is one. */
   createLostReason(label: string): Promise<LostReasonDTO>;
+  /** The origin's inbound webhooks. */
+  listWebhooks(pipelineId: string, signal?: AbortSignal): Promise<PipelineWebhook[]>;
+  createWebhook(pipelineId: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook>;
+  /** The whole webhook; `pipelineId` moves it to another origin. */
+  updateWebhook(id: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook>;
+  /** Paused, a webhook refuses what is sent to it. */
+  setWebhookActive(id: string, isActive: boolean): Promise<PipelineWebhook>;
+  deleteWebhook(id: string): Promise<void>;
+  /** What this JSON would make, without making anything. */
+  testWebhook(id: string, payload: Record<string, unknown>): Promise<PipelineWebhookTestResult>;
 }

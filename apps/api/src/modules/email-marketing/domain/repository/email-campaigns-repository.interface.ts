@@ -67,6 +67,13 @@ export interface IEmailCampaignsRepository {
     filter: { status?: EmailCampaignStatus },
     limit: number,
   ): Promise<EmailCampaign[]>;
+  /** The campaigns whose send started in the period (`from` counts, `to`
+   *  does not), the newest start first, at most `limit`. */
+  listStartedBetween(
+    accountId: string,
+    period: { from: Date; to: Date },
+    limit: number,
+  ): Promise<EmailCampaign[]>;
   findById(accountId: string, id: string): Promise<EmailCampaign | null>;
   create(
     accountId: string,

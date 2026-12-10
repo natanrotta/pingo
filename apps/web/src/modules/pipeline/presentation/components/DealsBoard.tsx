@@ -1,6 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
+import { useAgentsList } from "@/modules/ai-actions";
+import { useUserAvatarRef } from "@/modules/auth";
 import { useTags } from "@/modules/contacts";
 import type {
   DealCard,
@@ -29,23 +32,47 @@ interface DealsBoardProps {
   detail: PipelineDetail;
   /** A new deal, in a stage: the "+" of a column. The page owns the form. */
   onCreate: (stageId: string) => void;
+  /** The gear of the toolbar: the page owns the stages editor and the
+   *  webhooks. */
+  onEditStages: () => void;
+  onOpenWebhooks: () => void;
 }
 
 /** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
+/** The search param of a deal to open (`ContactDealsTab` writes it). */
+const DEAL_PARAM = "deal";
+
 type Closing = { deal: DealCard; status: "WON" | "LOST"; dropped?: boolean };
 
 /** The deals of an origin: the filters, the columns, the deal beside them
  *  and every action on a deal but creating and importing (the header's). */
-export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
+export function DealsBoard({
+  detail,
+  onCreate,
+  onEditStages,
+  onOpenWebhooks,
+}: DealsBoardProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
   const pipelineId = detail.pipeline.id;
   const tagsQuery = useTags();
   const knownTagIds = useMemo(
-    () => (tagsQuery.data ? new Set(tagsQuery.data.map((tag) => tag.id)) : null),
+    () =>
+      tagsQuery.data ? new Set(tagsQuery.data.map((tag) => tag.id)) : null,
     [tagsQuery.data],
   );
-  const filters = useBoardFilters(knownTagIds);
+  // A deal goes to an active agent only: the filter and the modal offer those.
+  const agentsQuery = useAgentsList();
+  const userAvatarRef = useUserAvatarRef();
+  const agents = useMemo(
+    () => (agentsQuery.data ?? []).filter((agent) => agent.active),
+    [agentsQuery.data],
+  );
+  const knownAgentIds = useMemo(
+    () => (agentsQuery.data ? new Set(agents.map((agent) => agent.id)) : null),
+    [agentsQuery.data, agents],
+  );
+  const filters = useBoardFilters(knownTagIds, knownAgentIds);
   const boardQuery = usePipelineBoard(pipelineId, filters.filter);
   usePipelineLive(pipelineId);
   const updateStatus = useUpdateDealStatus(pipelineId);
@@ -53,14 +80,33 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
   const moveDeal = useMoveDeal(pipelineId, filters.filter, filters.sort);
   // Days in a stage are counted from when the board opened.
   const [now] = useState(() => Date.now());
-  const [openDealId, setOpenDealId] = useState<string | null>(null);
+  // `?deal=<id>` (a contact's deal, from its modal) opens that deal; the
+  // param leaves the URL once read, so closing the modal is not undone.
+  const [params, setParams] = useSearchParams();
+  const linkedDealId = params.get(DEAL_PARAM);
+  const [openDealId, setOpenDealId] = useState<string | null>(linkedDealId);
+  useEffect(() => {
+    if (!linkedDealId) return;
+    setOpenDealId(linkedDealId);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(DEAL_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linkedDealId, setParams]);
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
 
   const tags = tagsQuery.data ?? [];
   const isFiltered = isBoardFiltered(filters.filter);
 
-  const addToStage = useCallback((stage: PipelineStage) => onCreate(stage.id), [onCreate]);
+  const addToStage = useCallback(
+    (stage: PipelineStage) => onCreate(stage.id),
+    [onCreate],
+  );
   const openDeal = useCallback((deal: DealCard) => setOpenDealId(deal.id), []);
   const closeDeal = useCallback(
     (deal: DealCard, status: "WON" | "LOST") => setClosing({ deal, status }),
@@ -93,7 +139,9 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
           onSuccess: () =>
             showSuccess(
               t("deals.drag.moved", {
-                stage: detail.stages.find((stage) => stage.id === stageId)?.name ?? "",
+                stage:
+                  detail.stages.find((stage) => stage.id === stageId)?.name ??
+                  "",
               }),
             ),
         },
@@ -107,11 +155,16 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
     updateStatus.mutate(
       {
         id: deal.id,
-        input: status === "LOST" && lostReasonId ? { status, lostReasonId } : { status },
+        input:
+          status === "LOST" && lostReasonId
+            ? { status, lostReasonId }
+            : { status },
       },
       {
         onSuccess: () => {
-          showSuccess(t(status === "WON" ? "deals.close.won" : "deals.close.lost"));
+          showSuccess(
+            t(status === "WON" ? "deals.close.won" : "deals.close.lost"),
+          );
           setClosing(null);
           // Closed from its modal: the modal goes with it.
           setOpenDealId((open) => (open === deal.id ? null : open));
@@ -143,9 +196,15 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         onClearTags={filters.clearTags}
         status={filters.status}
         onStatusChange={filters.setStatus}
+        agents={agents}
+        userAvatarRef={userAvatarRef}
+        assignee={filters.assignee}
+        onAssigneeChange={filters.setAssignee}
         sort={filters.sort}
         onSortChange={filters.setSort}
         counts={boardQuery.data}
+        onEditStages={onEditStages}
+        onOpenWebhooks={onOpenWebhooks}
       />
       <PipelineBoard
         pipelineId={pipelineId}
@@ -158,7 +217,6 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         onAdd={addToStage}
         onOpen={openDeal}
         onClose={closeDeal}
-        onReopen={reopen}
         onRemove={remove}
         onMove={moveTo}
         onDropOnExit={dropOnExit}
@@ -169,6 +227,7 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
         stages={detail.stages}
         tags={tags}
         areTagsLoaded={tagsQuery.isSuccess}
+        agents={agents}
         now={now}
         onClose={() => setOpenDealId(null)}
         onCloseDeal={closeDeal}
@@ -178,7 +237,11 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
       />
       {closing ? (
         <CloseDealModal
-          key={closing.dropped ? closing.deal.id : `${closing.deal.id}-${closing.status}`}
+          key={
+            closing.dropped
+              ? closing.deal.id
+              : `${closing.deal.id}-${closing.status}`
+          }
           isOpen
           onClose={() => setClosing(null)}
           status={closing.status}
@@ -187,7 +250,8 @@ export function DealsBoard({ detail, onCreate }: DealsBoardProps) {
           onConfirm={confirmClose}
           onStatusChange={
             closing.dropped
-              ? (status) => setClosing((current) => current && { ...current, status })
+              ? (status) =>
+                  setClosing((current) => current && { ...current, status })
               : undefined
           }
         />

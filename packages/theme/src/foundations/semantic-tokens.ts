@@ -8,8 +8,9 @@ import { defineSemanticTokens } from "@chakra-ui/react";
 // The values are the prototype's (`--panel`, `--bg-2`, `--bg-3`, `--line`,
 // `--line-2`, `--text`, `--text-2`, `--text-3`, `--btn`…). The interface is
 // black and gray. Color means something: a state (`status.*`), the
-// conversation (`chat.*`), never decoration. Attention is violet: there is no
-// yellow, orange or amber.
+// conversation (`chat.*`), and the one accent, electric blue (`*.brand*`):
+// the primary action, a link, what is selected or active. Attention is violet:
+// there is no yellow, orange or amber.
 export const semanticTokens = defineSemanticTokens({
   colors: {
     bg: {
@@ -46,8 +47,15 @@ export const semanticTokens = defineSemanticTokens({
       ink: { value: { _light: "{colors.neutral.900}", _dark: "#09090a" } },
       // The night around the content panel, with a faint glow at the top
       // left. Dark in both modes: the panel is what follows the theme.
-      backdrop: { value: { _light: "#070708", _dark: "#070708" } },
-      "backdrop-glow": { value: { _light: "#17181b", _dark: "#17181b" } },
+      backdrop: { value: { _light: "#060607", _dark: "#060607" } },
+      "backdrop-glow": { value: { _light: "#141518", _dark: "#141518" } },
+      // The blue haze over the top left of the backdrop.
+      "backdrop-tint": {
+        value: {
+          _light: "rgba(60, 120, 255, 0.14)",
+          _dark: "rgba(60, 120, 255, 0.14)",
+        },
+      },
       // The capsule of the rail over the backdrop, and the wash of an item
       // under the pointer.
       rail: {
@@ -62,28 +70,46 @@ export const semanticTokens = defineSemanticTokens({
           _dark: "rgba(255, 255, 255, 0.07)",
         },
       },
-      // The primary action is ink on light and paper on dark (`--btn`).
+      // A streak of light across a raised tile (the empty state's).
+      shine: {
+        value: {
+          _light: "rgba(255, 255, 255, 0.75)",
+          _dark: "rgba(255, 255, 255, 0.12)",
+        },
+      },
+      // The blue that tints the top of the rail's capsule.
+      "rail-tint": {
+        value: {
+          _light: "rgba(47, 107, 255, 0.12)",
+          _dark: "rgba(47, 107, 255, 0.12)",
+        },
+      },
+      // The dot of a nav item (unread, something waiting): light blue, with
+      // its glow in `shadow.navDot`.
+      "nav-dot": { value: { _light: "#6b97ff", _dark: "#8aadff" } },
+      // Electric blue (`--btn`, `--brand-s`): the primary action and what is
+      // picked. The solid stays dark enough for white text to keep AA; the
+      // gradient of the primary button runs from `from` through `solid` to `to`.
       brand: {
         subtle: {
-          value: {
-            _light: "{colors.neutral.100}",
-            _dark: "rgba(255, 255, 255, 0.08)",
-          },
+          value: { _light: "#eaf0ff", _dark: "rgba(91, 140, 255, 0.12)" },
         },
         "subtle-hover": {
+          value: { _light: "#dce6ff", _dark: "rgba(91, 140, 255, 0.18)" },
+        },
+        emphasis: { value: { _light: "#1f55e0", _dark: "#8aadff" } },
+        solid: { value: { _light: "#2b66fa", _dark: "#2a63f5" } },
+        "solid-hover": { value: { _light: "#1f5af0", _dark: "#2b66fa" } },
+        "solid-active": { value: { _light: "#1a4fd6", _dark: "#1f5af0" } },
+        from: { value: { _light: "#6e9bff", _dark: "#7fa6ff" } },
+        to: { value: { _light: "#1a4fd6", _dark: "#1c52e0" } },
+        // The reflection at the top left of a blue tile.
+        sheen: {
           value: {
-            _light: "{colors.neutral.200}",
-            _dark: "rgba(255, 255, 255, 0.12)",
+            _light: "rgba(255, 255, 255, 0.38)",
+            _dark: "rgba(255, 255, 255, 0.30)",
           },
         },
-        emphasis: {
-          value: { _light: "{colors.neutral.900}", _dark: "#ededed" },
-        },
-        solid: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
-        "solid-hover": {
-          value: { _light: "{colors.neutral.700}", _dark: "#ffffff" },
-        },
-        "solid-active": { value: { _light: "#000000", _dark: "#d4d4d4" } },
       },
       // Modal scrim: the page recedes behind a dim, slightly blurred veil.
       overlay: {
@@ -115,8 +141,9 @@ export const semanticTokens = defineSemanticTokens({
       placeholder: { value: { _light: "#757575", _dark: "#7c7c7e" } },
       disabled: { value: { _light: "#c4c4c4", _dark: "#434346" } },
       inverse: { value: { _light: "#ffffff", _dark: "{colors.neutral.900}" } },
-      link: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
-      brand: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
+      // `--brand-ink`: a link, an action in text ("Alterar"), the active item.
+      link: { value: { _light: "#1f55e0", _dark: "#8aadff" } },
+      brand: { value: { _light: "#1f55e0", _dark: "#8aadff" } },
       // Icons of the rail at rest, and under the pointer (on `bg.backdrop`).
       rail: {
         value: {
@@ -127,8 +154,8 @@ export const semanticTokens = defineSemanticTokens({
       "rail-hover": { value: { _light: "#ffffff", _dark: "#ffffff" } },
       // On the ink chip (`bg.ink`).
       onInk: { value: { _light: "{colors.neutral.50}", _dark: "#ededed" } },
-      // On `bg.brand.solid`: it flips with the fill, so never use it on red.
-      onBrand: { value: { _light: "#ffffff", _dark: "{colors.neutral.900}" } },
+      // On `bg.brand.solid`: white in both modes.
+      onBrand: { value: { _light: "#ffffff", _dark: "#ffffff" } },
     },
     border: {
       // `--line`: the hairline between surfaces and rows.
@@ -160,9 +187,12 @@ export const semanticTokens = defineSemanticTokens({
           _dark: "rgba(255, 255, 255, 0.55)",
         },
       },
-      brand: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
-      // The edge of a focused field.
-      focus: { value: { _light: "#8c8c8c", _dark: "#7a7a7c" } },
+      // The keyboard focus ring and the edge of what is picked.
+      brand: { value: { _light: "#2f6bff", _dark: "#5b8cff" } },
+      // The edge of a focused field: the blue, softened into the hairline
+      // (`color-mix(brand 55%, line-2)`, darkened to 3:1), under the
+      // `input-focus` halo.
+      focus: { value: { _light: "#6489ee", _dark: "#4f6fbf" } },
     },
     status: {
       // The only green: connected, delivered, saved.
@@ -309,32 +339,36 @@ export const semanticTokens = defineSemanticTokens({
         },
       },
     },
+    // The avatar of an AI agent, by the index the API stores (0 to 8). The
+    // colour is the agent's identity, so it is the same in both modes; only
+    // the black one lifts off the dark canvas.
+    agent: {
+      "0": { value: { _light: "#2f6bff", _dark: "#2f6bff" } },
+      "1": { value: { _light: "#8b3dff", _dark: "#8b3dff" } },
+      "2": { value: { _light: "#e8358f", _dark: "#e8358f" } },
+      "3": { value: { _light: "#e5322d", _dark: "#e5322d" } },
+      "4": { value: { _light: "#1fb25a", _dark: "#1fb25a" } },
+      "5": { value: { _light: "#13b0a5", _dark: "#13b0a5" } },
+      "6": { value: { _light: "#4b4fe0", _dark: "#4b4fe0" } },
+      "7": { value: { _light: "#111113", _dark: "#4a4a55" } },
+      "8": { value: { _light: "#8a8a94", _dark: "#8a8a94" } },
+    },
     // colorPalette slots: without them, `colorPalette="brand"` renders nothing.
+    // Checkbox, radio, switch and the like fill with them.
     brand: {
-      solid: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
-      contrast: { value: { _light: "#ffffff", _dark: "{colors.neutral.900}" } },
-      fg: { value: { _light: "{colors.neutral.900}", _dark: "#ededed" } },
+      solid: { value: { _light: "#2b66fa", _dark: "#2a63f5" } },
+      contrast: { value: { _light: "#ffffff", _dark: "#ffffff" } },
+      fg: { value: { _light: "#1f55e0", _dark: "#8aadff" } },
       muted: {
-        value: {
-          _light: "{colors.neutral.200}",
-          _dark: "rgba(255, 255, 255, 0.12)",
-        },
+        value: { _light: "#dce6ff", _dark: "rgba(91, 140, 255, 0.24)" },
       },
       subtle: {
-        value: {
-          _light: "{colors.neutral.100}",
-          _dark: "rgba(255, 255, 255, 0.08)",
-        },
+        value: { _light: "#eaf0ff", _dark: "rgba(91, 140, 255, 0.12)" },
       },
       emphasized: {
-        value: {
-          _light: "{colors.neutral.300}",
-          _dark: "rgba(255, 255, 255, 0.18)",
-        },
+        value: { _light: "#c3d4ff", _dark: "rgba(91, 140, 255, 0.32)" },
       },
-      focusRing: {
-        value: { _light: "{colors.neutral.900}", _dark: "#ededed" },
-      },
+      focusRing: { value: { _light: "#2f6bff", _dark: "#5b8cff" } },
     },
   },
   shadows: {
@@ -430,13 +464,31 @@ export const semanticTokens = defineSemanticTokens({
           _dark: "0 1px 1px rgba(0, 0, 0, 0.40)",
         },
       },
-      // The primary button: a light top edge over its contact shadow.
+      // The primary button: a light top edge, a blue rim and a soft blue glow
+      // under it.
       solid: {
         value: {
           _light:
-            "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.18)",
+            "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px #1a4fd6, 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 18px -8px rgba(47, 107, 255, 0.45)",
           _dark:
-            "inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 1px 2px rgba(0, 0, 0, 0.40)",
+            "inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 1px #1c52e0, 0 1px 2px rgba(0, 0, 0, 0.40), 0 8px 18px -8px rgba(62, 120, 255, 0.50)",
+        },
+      },
+      // A card or option that is picked: a blue edge and a faint blue lift.
+      selected: {
+        value: {
+          _light:
+            "0 0 0 1px #2f6bff, 0 8px 20px -12px rgba(47, 107, 255, 0.45)",
+          _dark: "0 0 0 1px #5b8cff, 0 8px 20px -12px rgba(91, 140, 255, 0.40)",
+        },
+      },
+      // The tile of a page header: the blue gradient's rim and drop.
+      tile: {
+        value: {
+          _light:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -2px 4px rgba(0, 0, 0, 0.18), 0 0 0 1px #1a4fd6, 0 1px 2px rgba(0, 0, 0, 0.15), 0 10px 20px -10px rgba(47, 107, 255, 0.45)",
+          _dark:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 0 0 1px #1c52e0, 0 1px 2px rgba(0, 0, 0, 0.40), 0 10px 20px -10px rgba(62, 120, 255, 0.50)",
         },
       },
       // The active chip of a segmented control.
@@ -444,6 +496,31 @@ export const semanticTokens = defineSemanticTokens({
         value: {
           _light: "0 0 0 1px #e2e2e2, 0 1px 2px rgba(0, 0, 0, 0.06)",
           _dark: "0 0 0 1px #2c2c2f, 0 1px 2px rgba(0, 0, 0, 0.40)",
+        },
+      },
+      // The empty state's tile: a hairline, a long soft drop, a lit top edge.
+      emptyTile: {
+        value: {
+          _light:
+            "0 0 0 1px #e2e2e2, 0 1px 2px rgba(0, 0, 0, 0.05), 0 14px 26px -12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.90)",
+          _dark:
+            "0 0 0 1px #2c2c2f, 0 16px 30px -12px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(255, 255, 255, 0.07)",
+        },
+      },
+      // The rail's capsule: a lit top edge and a long soft drop.
+      rail: {
+        value: {
+          _light:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px -20px rgba(0, 0, 0, 0.80)",
+          _dark:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px -20px rgba(0, 0, 0, 0.80)",
+        },
+      },
+      // The dot of a nav item: a ring of the backdrop and a blue glow.
+      navDot: {
+        value: {
+          _light: "0 0 0 2px #060607, 0 0 10px rgba(107, 151, 255, 0.85)",
+          _dark: "0 0 0 2px #060607, 0 0 10px rgba(91, 140, 255, 0.85)",
         },
       },
       // A drawer, against the page it covers.
@@ -491,8 +568,8 @@ export const semanticTokens = defineSemanticTokens({
     // `--focus`: the soft halo around a focused field.
     "input-focus": {
       value: {
-        _light: "0 0 0 3px rgba(10, 10, 10, 0.09)",
-        _dark: "0 0 0 3px rgba(255, 255, 255, 0.10)",
+        _light: "0 0 0 4px rgba(47, 107, 255, 0.18)",
+        _dark: "0 0 0 4px rgba(91, 140, 255, 0.20)",
       },
     },
     "input-error": {

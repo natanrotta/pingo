@@ -145,12 +145,11 @@ export default defineConfig(({ command }) => ({
       output: {
         // Stable vendor chunks: app deploys (route-chunk churn) no longer
         // invalidate the big framework payloads in the browser cache.
-        // framer-motion rides with Chakra (hard peer dep — same graph).
         // Heavy leaf libs (qrcode) are NOT listed: they reach the browser only
         // through lazy route chunks and must keep their own chunks.
         manualChunks: {
           "vendor-react": ["react", "react-dom", "react-router-dom"],
-          "vendor-chakra": ["@chakra-ui/react", "@emotion/react", "framer-motion"],
+          "vendor-chakra": ["@chakra-ui/react", "@emotion/react"],
           "vendor-query": ["@tanstack/react-query", "axios"],
           "vendor-i18n": ["i18next", "react-i18next", "i18next-browser-languagedetector"],
         },

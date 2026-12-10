@@ -1,0 +1,240 @@
+import { randomUUID } from "node:crypto";
+import type { AiActionEventType, AiActionStatus } from "@pingo/shared-types";
+import {
+  AiAction,
+  type AiActionEvent,
+  type AiActionProps,
+} from "@modules/ai-actions/domain/entity/ai-action.entity";
+import type {
+  AgentActionStats,
+  AiActionListFilter,
+  AiActionTransition,
+  CreateAiActionData,
+  IAiActionsRepository,
+} from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+
+const OPEN: AiActionStatus[] = ["pending", "handoff_open"];
+
+export interface Row extends AiActionProps {
+  dedupeHash: string | null;
+}
+
+/** In-memory actions for specs: the same rules the database enforces. */
+export class InMemoryAiActionsRepository implements IAiActionsRepository {
+  readonly rows: Row[] = [];
+  readonly events = new Map<string, AiActionEvent[]>();
+  /** Message of the notifier → action. */
+  readonly notices = new Map<string, string>();
+  private clock = Date.UTC(2026, 11, 1, 10);
+
+  private push(actionId: string, type: AiActionEventType, detail?: object) {
+    const list = this.events.get(actionId) ?? [];
+    list.push({
+      id: randomUUID(),
+      type,
+      detail: (detail as Record<string, unknown>) ?? null,
+      createdAt: new Date((this.clock += 1000)),
+    });
+    this.events.set(actionId, list);
+  }
+
+  async create(data: CreateAiActionData): Promise<AiAction | null> {
+    if (
+      data.dedupeHash &&
+      this.rows.some(
+        (row) =>
+          row.status === "pending" &&
+          row.agent.id === data.agentId &&
+          row.dedupeHash === data.dedupeHash,
+      )
+    ) {
+      return null;
+    }
+    const row: Row = {
+      id: data.id ?? randomUUID(),
+      accountId: data.accountId,
+      agent: { id: data.agentId, key: "agent", name: "Agent", color: 0 },
+      tokenId: data.tokenId,
+      kind: data.kind,
+      mode: data.mode,
+      status: data.status,
+      title: data.title,
+      summary: data.summary ?? null,
+      reason: data.reason ?? null,
+      args: data.args,
+      chatId: data.chatId ?? null,
+      dealId: data.dealId ?? null,
+      contactId: data.contactId ?? null,
+      campaignId: data.campaignId ?? null,
+      pipelineId: data.pipelineId ?? null,
+      targetType: data.targetType ?? null,
+      targetLabel: data.targetLabel ?? null,
+      body: data.body ?? null,
+      result: data.result ?? null,
+      error: data.error ?? null,
+      decidedVia: null,
+      decidedBy: null,
+      decidedAt: null,
+      code: data.code,
+      createdAt: new Date((this.clock += 1000)),
+      dedupeHash: data.dedupeHash ?? null,
+    };
+    this.rows.push(row);
+    this.push(row.id, "requested");
+    if (data.event) this.push(row.id, data.event.type, data.event.detail);
+    return new AiAction(row);
+  }
+
+  private of(accountId: string): Row[] {
+    return this.rows.filter((row) => row.accountId === accountId);
+  }
+
+  async findById(accountId: string, id: string): Promise<AiAction | null> {
+    const row = this.of(accountId).find((item) => item.id === id);
+    return row ? new AiAction(row) : null;
+  }
+
+  async findPendingByDedupe(
+    accountId: string,
+    agentId: string,
+    dedupeHash: string,
+  ): Promise<AiAction | null> {
+    const row = this.of(accountId).find(
+      (item) =>
+        item.status === "pending" &&
+        item.agent.id === agentId &&
+        item.dedupeHash === dedupeHash,
+    );
+    return row ? new AiAction(row) : null;
+  }
+
+  async findEvents(_accountId: string, id: string): Promise<AiActionEvent[]> {
+    return this.events.get(id) ?? [];
+  }
+
+  async list(
+    accountId: string,
+    filter: AiActionListFilter,
+  ): Promise<{ items: AiAction[]; hasMore: boolean }> {
+    const search = filter.search?.toLowerCase();
+    const { cursor } = filter;
+    const rows = this.of(accountId)
+      .filter((row) => OPEN.includes(row.status) === filter.open)
+      .filter(
+        (row) =>
+          !filter.statuses?.length || filter.statuses.includes(row.status),
+      )
+      .filter(
+        (row) =>
+          !filter.agentIds?.length || filter.agentIds.includes(row.agent.id),
+      )
+      .filter((row) => !filter.kinds?.length || filter.kinds.includes(row.kind))
+      .filter(
+        (row) =>
+          !filter.targetTypes?.length ||
+          (row.targetType !== null &&
+            filter.targetTypes.includes(row.targetType)),
+      )
+      .filter((row) => !filter.contactId || row.contactId === filter.contactId)
+      .filter(
+        (row) => !filter.pipelineId || row.pipelineId === filter.pipelineId,
+      )
+      .filter((row) => !filter.chatId || row.chatId === filter.chatId)
+      .filter((row) => !filter.dealId || row.dealId === filter.dealId)
+      .filter((row) => !filter.from || row.createdAt >= filter.from)
+      .filter((row) => !filter.until || row.createdAt < filter.until)
+      .filter(
+        (row) =>
+          !search ||
+          [row.title, row.summary, row.targetLabel].some((text) =>
+            text?.toLowerCase().includes(search),
+          ),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .filter((row) => !cursor || row.createdAt < cursor.createdAt);
+    return {
+      items: rows.slice(0, filter.limit).map((row) => new AiAction(row)),
+      hasMore: rows.length > filter.limit,
+    };
+  }
+
+  async countOpen(accountId: string): Promise<number> {
+    return this.of(accountId).filter((row) => OPEN.includes(row.status)).length;
+  }
+
+  async statsByAgent(
+    accountId: string,
+  ): Promise<Map<string, AgentActionStats>> {
+    const stats = new Map<string, AgentActionStats>();
+    for (const row of this.of(accountId)) {
+      const entry = stats.get(row.agent.id) ?? { actions: 0, pending: 0 };
+      entry.actions += 1;
+      if (OPEN.includes(row.status)) entry.pending += 1;
+      stats.set(row.agent.id, entry);
+    }
+    return stats;
+  }
+
+  async transition(
+    accountId: string,
+    id: string,
+    from: AiActionStatus[],
+    data: AiActionTransition,
+  ): Promise<AiAction | null> {
+    const row = this.of(accountId).find((item) => item.id === id);
+    if (!row || !from.includes(row.status)) return null;
+    row.status = data.status;
+    if (data.result !== undefined) row.result = data.result;
+    if (data.error !== undefined) row.error = data.error;
+    if (data.decidedVia) {
+      row.decidedVia = data.decidedVia;
+      row.decidedBy = data.decidedByUserId
+        ? { id: data.decidedByUserId, name: "User" }
+        : null;
+      row.decidedAt = data.decidedAt ?? new Date(this.clock);
+    }
+    this.push(id, data.event.type, data.event.detail);
+    return new AiAction(row);
+  }
+
+  async addEvent(
+    _accountId: string,
+    actionId: string,
+    type: AiActionEventType,
+    detail?: Record<string, unknown>,
+  ): Promise<void> {
+    this.push(actionId, type, detail);
+  }
+
+  async setNoticeMessage(
+    accountId: string,
+    actionId: string,
+    messageId: string,
+  ): Promise<void> {
+    if (this.of(accountId).some((row) => row.id === actionId)) {
+      this.notices.set(messageId, actionId);
+    }
+  }
+
+  async findByNoticeMessage(
+    accountId: string,
+    messageId: string,
+  ): Promise<AiAction | null> {
+    const id = this.notices.get(messageId);
+    return id ? this.findById(accountId, id) : null;
+  }
+
+  async findOpenHandoffs(
+    accountId: string,
+    target: { chatId: string } | { dealId: string },
+  ): Promise<AiAction[]> {
+    return this.of(accountId)
+      .filter((row) => row.status === "handoff_open")
+      .filter((row) =>
+        "chatId" in target
+          ? row.chatId === target.chatId
+          : row.dealId === target.dealId,
+      )
+      .map((row) => new AiAction(row));
+  }
+}

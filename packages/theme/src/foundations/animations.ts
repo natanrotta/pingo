@@ -35,6 +35,12 @@ export const easings = defineTokens.easings({
   spring: { value: "cubic-bezier(0.3, 1.4, 0.5, 1)" },
   /** The rail highlight's travel (`.34,1.25,.5,1`). */
   glide: { value: "cubic-bezier(0.34, 1.25, 0.5, 1)" },
+  /** What arrives: fast start, long settle (`--e-out`). */
+  out: { value: "cubic-bezier(0.16, 1, 0.3, 1)" },
+  /** A press or a pop with a clear bounce (`--e-spring`). */
+  bounce: { value: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+  /** An indicator travelling to its new place. */
+  slide: { value: "cubic-bezier(0.32, 0.72, 0, 1)" },
 });
 
 export const keyframes = defineKeyframes({
@@ -85,6 +91,60 @@ export const keyframes = defineKeyframes({
   "pingo-ping": {
     "0%": { transform: "scale(1)", opacity: 0.55 },
     "80%, 100%": { transform: "scale(2.8)", opacity: 0 },
+  },
+  // The dot of a nav item breathes while something waits there (`nbPulse`).
+  "pingo-nav-pulse": {
+    "0%, 100%": { transform: "scale(1)" },
+    "50%": { transform: "scale(0.78)" },
+  },
+  // The glyph of a page tile floats a hair (`hxFloat`).
+  "pingo-tile-float": {
+    "0%, 100%": { transform: "translateY(0)" },
+    "50%": { transform: "translateY(-2px)" },
+  },
+  // A streak of light crosses a page tile now and then (`hxShine`).
+  "pingo-tile-shine": {
+    "0%, 60%": { transform: "translateX(-140%) skewX(-18deg)" },
+    "85%, 100%": { transform: "translateX(320%) skewX(-18deg)" },
+  },
+  // A tooltip beside the rail slides in from the item (`tipIn`).
+  "pingo-tip-in": {
+    from: { opacity: 0, transform: "translateX(-4px)" },
+    to: { opacity: 1, transform: "translateX(0)" },
+  },
+  // The empty state (`.es`): its parts rise in one after the other, the halo
+  // breathes, a ring spins, another pulses out, the tile floats and a streak
+  // of light crosses it.
+  "pingo-es-in": {
+    from: { opacity: 0, transform: "translateY(8px)" },
+    to: { opacity: 1, transform: "translateY(0)" },
+  },
+  "pingo-spin": {
+    to: { transform: "rotate(360deg)" },
+  },
+  "pingo-es-pulse": {
+    "0%": { transform: "scale(0.7)", opacity: 0.9 },
+    "100%": { transform: "scale(1.08)", opacity: 0 },
+  },
+  "pingo-es-float": {
+    "0%, 100%": { transform: "translateY(0)" },
+    "50%": { transform: "translateY(-5px)" },
+  },
+  "pingo-es-breath": {
+    "0%, 100%": { opacity: 0.55, transform: "scale(0.9)" },
+    "50%": { opacity: 1, transform: "scale(1.05)" },
+  },
+  "pingo-es-shine": {
+    "0%, 55%": { transform: "translateX(-120%)" },
+    "85%, 100%": { transform: "translateX(120%)" },
+  },
+  // A checkbox that gets checked swells a little (`chkPop`) while its tick
+  // draws itself (`chkDraw`).
+  "pingo-check-pop": {
+    "45%": { transform: "scale(1.16)" },
+  },
+  "pingo-check-draw": {
+    from: { strokeDashoffset: 26 },
   },
   "pingo-typing": {
     "0%, 80%, 100%": { opacity: 0.3 },

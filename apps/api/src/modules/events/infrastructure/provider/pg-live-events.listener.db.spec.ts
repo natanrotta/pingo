@@ -405,6 +405,63 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     expect(tab.events).toEqual([updated, updated]);
   });
 
+  // No trigger watches who a chat is with: the repository's writes tell it.
+  it("tells the chat whose assignee changed, and only when it changed", async () => {
+    const conversations = new PrismaConversationsRepository();
+    const tab = heard();
+    replicas[0].subscribe(device.accountId, tab);
+    await listening(1);
+    const [chat, second] = [await addChat(), await addChat()];
+    const user = await prisma.user.create({
+      data: {
+        account_id: device.accountId,
+        name: "Ana",
+        email: `${randomUUID()}@example.com`,
+      },
+    });
+    const agent = await prisma.agent.create({
+      data: {
+        account_id: device.accountId,
+        key: randomUUID(),
+        name: "Vendas",
+        source: "DASHBOARD",
+      },
+    });
+    await settle(tab);
+    tab.events = [];
+    const updated = (chatId: string) => ({
+      type: "chat.updated",
+      deviceId: device.deviceId,
+      chatId,
+      messageId: null,
+    });
+    const toAgent = { type: "agent", agentId: agent.id } as const;
+
+    await conversations.setAssignee(device.accountId, chat.id, toAgent);
+    // Already so: nothing to tell.
+    await conversations.setAssignee(device.accountId, chat.id, toAgent);
+    await conversations.claimChatForAgent(device.accountId, chat.id, agent.id);
+    await settle(tab);
+    expect(tab.events).toEqual([updated(chat.id)]);
+
+    tab.events = [];
+    await conversations.claimChatForAgent(
+      device.accountId,
+      second.id,
+      agent.id,
+    );
+    await settle(tab);
+    expect(tab.events).toEqual([updated(second.id)]);
+
+    tab.events = [];
+    await conversations.reassignAgentChats(device.accountId, agent.id, user.id);
+    await settle(tab);
+    expect(tab.events).toHaveLength(2);
+    expect(tab.events).toEqual(
+      expect.arrayContaining([updated(chat.id), updated(second.id)]),
+    );
+  });
+
   it("tells the chat of a group whose photo changed", async () => {
     const tab = heard();
     replicas[0].subscribe(device.accountId, tab);

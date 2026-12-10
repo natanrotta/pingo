@@ -78,6 +78,28 @@ describe("ListInboxUseCase", () => {
     ]);
   });
 
+  it("lists only the chats of an agent, of the user or with nobody", async () => {
+    devices.seed({ id: "owned", accountId: "o" });
+    for (const jid of ["bot@lid", "person@lid", "free@lid"]) {
+      conversations.addChat({ accountId: "o", deviceId: "owned", jid });
+    }
+    conversations.addUser("user-1", "Ana", "o");
+    await conversations.claimChatForAgent("o", "chat-bot@lid", "agent-1");
+    await conversations.setAssignee("o", "chat-person@lid", {
+      type: "user",
+      userId: "user-1",
+    });
+    const of = async (assignee: "user" | "none" | { agentId: string }) =>
+      (await sut.execute("o", { tab: "all", limit: 50, assignee })).chats.map(
+        (chat) => chat.jid,
+      );
+
+    expect(await of({ agentId: "agent-1" })).toEqual(["bot@lid"]);
+    expect(await of({ agentId: "agent-2" })).toEqual([]);
+    expect(await of("user")).toEqual(["person@lid"]);
+    expect(await of("none")).toEqual(["free@lid"]);
+  });
+
   it("lists only the device asked for", async () => {
     expect(await list("a", "support")).toEqual([["support", "to support"]]);
   });

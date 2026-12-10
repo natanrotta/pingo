@@ -161,8 +161,90 @@ describe("RelayEventsUseCase", () => {
         senderName: "Ana",
         messageType: "text",
         preview: `${"😀".repeat(160)}…`, // cut between characters, not inside one
+        assignee: null,
       },
     });
+  });
+
+  it("says who answers the chat: the user by its id, an agent by its key and name", async () => {
+    devices.patch(deviceId, {
+      webhooks: { ...ALL_HOOKS, onComment: "https://customer.example/c" },
+    });
+    conversations.addChat({ deviceId, jid: "ana@lid" });
+    conversations.addChat({ deviceId, jid: "bia@lid" });
+    conversations.addUser("user-1", "Ana", "a");
+    conversations.addAgent({
+      id: "agent-1",
+      key: "vendas",
+      name: "Vendas",
+      color: 3,
+    });
+    await conversations.setAssignee("a", "chat-ana@lid", {
+      type: "user",
+      userId: "user-1",
+    });
+    await conversations.setAssignee("a", "chat-bia@lid", {
+      type: "agent",
+      agentId: "agent-1",
+    });
+    const agent = {
+      type: "agent",
+      id: "agent-1",
+      key: "vendas",
+      name: "Vendas",
+    };
+    events.append(deviceId, "message.received", {
+      messageId: "m-1",
+      chatId: "chat-ana@lid",
+      chatJid: "ana@lid",
+      messageType: "text",
+    });
+    events.append(deviceId, "message.sent", {
+      messageId: "m-2",
+      chatId: "chat-bia@lid",
+      chatJid: "bia@lid",
+      messageType: "text",
+      origin: "pingo",
+    });
+    events.append(deviceId, "message.reaction", {
+      chatId: "chat-bia@lid",
+      chatJid: "bia@lid",
+      messageId: "m-2",
+      targetWaMessageId: "WA1",
+      emoji: "👍",
+      fromMe: false,
+      sender: "bia@lid",
+      senderName: "Bia",
+    });
+    events.append(deviceId, "message.updated", {
+      messageId: "m-2",
+      chatId: "chat-bia@lid",
+      chatJid: null,
+      messageType: "text",
+      change: "edited",
+    });
+    events.append(deviceId, "interaction.received", {
+      interactionId: "i-1",
+      kind: "COMMENT",
+      mediaId: null,
+      chatId: "chat-bia@lid",
+      messageId: "m-3",
+    });
+
+    const { deliveries: created } = await relay();
+    expect(
+      created.map(({ event }) => [
+        event.type,
+        (event.data as { assignee: unknown }).assignee,
+      ]),
+    ).toEqual([
+      // Never the user's name: an id is enough to tell a person has it.
+      ["message.received", { type: "user", id: "user-1" }],
+      ["message.sent", agent],
+      ["message.reaction", agent],
+      ["message.updated", agent],
+      ["comment.received", agent],
+    ]);
   });
 
   it("still announces a message that was already purged", async () => {
@@ -285,7 +367,7 @@ describe("RelayEventsUseCase", () => {
       ["onSend", "message.reaction"],
     ]);
     expect(created.map(({ event }) => event.data)).toEqual([
-      { ...reaction, phone: "5511", outboxId: null },
+      { ...reaction, phone: "5511", outboxId: null, assignee: null },
       {
         ...reaction,
         phone: "5511",
@@ -294,6 +376,7 @@ describe("RelayEventsUseCase", () => {
         sender: null,
         senderName: null,
         outboxId: "o1",
+        assignee: null,
       },
     ]);
   });
@@ -451,7 +534,7 @@ describe("RelayEventsUseCase", () => {
       [
         "onReceive",
         "message.updated",
-        { messageId: "m", chatId: "c", change: "deleted" },
+        { messageId: "m", chatId: "c", change: "deleted", assignee: null },
       ],
       [
         "onComment",
@@ -462,12 +545,19 @@ describe("RelayEventsUseCase", () => {
           mediaId: "p1",
           chatId: "c-1",
           messageId: "m-1",
+          assignee: null,
         },
       ],
       [
         "onMention",
         "mention.received",
-        { interactionId: "i-2", mediaId: "p2", chatId: null, messageId: null },
+        {
+          interactionId: "i-2",
+          mediaId: "p2",
+          chatId: null,
+          messageId: null,
+          assignee: null,
+        },
       ],
     ]);
   });

@@ -65,6 +65,22 @@ describe("ListWaitingChatsUseCase", () => {
     });
   });
 
+  it.each(["only", "exclude"] as const)(
+    "asks the repository for the groups filter it got (%s)",
+    async (groups) => {
+      await sut.execute(
+        "a",
+        deviceId,
+        { limit: 5, groups },
+        { canSend: false, allowedRecipients: [] },
+      );
+      expect(replies.listWaiting).toHaveBeenCalledWith(
+        deviceId,
+        expect.objectContaining({ groups, limit: 5 }),
+      );
+    },
+  );
+
   it.each([true, false])(
     "asks to call again only if that returns other chats (%s)",
     async (canSend) => {

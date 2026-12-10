@@ -14,6 +14,7 @@ import { createRateLimitStore } from "./middlewares/rate-limit-store";
 import { isEmailTemplateWrite } from "./email-template-body";
 import { router } from "./routes";
 import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
+import { oauthProtocolRoutes } from "@modules/oauth/infrastructure/route/oauth.routes";
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
 import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/instagram-webhook.routes";
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
@@ -21,6 +22,10 @@ import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/
 import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
 import { EMAIL_WEBHOOK_PATH } from "@modules/email-marketing/infrastructure/provider/public-email-webhook-endpoint.provider";
 import { emailWebhookRoutes } from "@modules/email-marketing/infrastructure/route/email-webhook.routes";
+import {
+  PIPELINE_WEBHOOK_PATH,
+  pipelineWebhookReceiverRoutes,
+} from "@modules/pipeline/infrastructure/route/pipeline-webhook-receiver.routes";
 import { expressRequestHandler } from "../service/error-reporter";
 import { i18n } from "@shared/i18n";
 import { ErrorCodes } from "@shared/error";
@@ -94,6 +99,14 @@ app.use(
   }),
 );
 
+// OAuth's protocol endpoints (`/.well-known/oauth-*`, `/oauth/*`), which agent
+// platforms call from anywhere: before the CORS allowlist, the body parsers
+// and the CSRF check, because each route brings its own (see the router). They
+// never read a cookie. Logged like every route: the query string, where the
+// parameters of an authorization request travel, never reaches a log.
+app.use(["/.well-known", "/oauth"], httpLogger);
+app.use(oauthProtocolRoutes);
+
 const allowedOrigins = env.ALLOWED_ORIGIN.split(",").map((o) => o.trim());
 
 app.use(
@@ -120,6 +133,14 @@ app.use(
     credentials: true,
   }),
 );
+
+// The inbound webhooks of the pipelines (`POST /api/hooks/:publicId`), which
+// form builders and integrators call from anywhere: before the cookie parser,
+// the body parsers and the CSRF check. They never read a cookie; the public id
+// (and the optional token) is the credential. The route brings its own access
+// log (the query string, where a token may travel, and the body, a lead's
+// data, never reach it), its limiters, and its 64 KB JSON parser.
+app.use(PIPELINE_WEBHOOK_PATH, pipelineWebhookReceiverRoutes);
 
 app.use(cookieParser());
 // A 4096-character message in emoji, plus its envelope, does not fit in 10 KB.

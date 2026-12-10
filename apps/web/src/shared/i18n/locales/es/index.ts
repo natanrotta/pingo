@@ -12,6 +12,7 @@ import instagram from "./instagram.json";
 import contacts from "./contacts.json";
 import emailMarketing from "./emailMarketing.json";
 import pipeline from "./pipeline.json";
+import aiActions from "./aiActions.json";
 
 export default {
   common: common,
@@ -26,4 +27,5 @@ export default {
   contacts: contacts,
   emailMarketing: emailMarketing,
   pipeline: pipeline,
+  aiActions: aiActions,
 } as const;

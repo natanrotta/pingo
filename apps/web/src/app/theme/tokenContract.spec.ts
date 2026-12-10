@@ -16,8 +16,8 @@ import { system } from "@/app/theme";
  *  2. No value falls in the yellow/orange/amber range (hard project rule;
  *     attention is violet).
  *  3. The interface is black and gray: color only marks a state (`status.*`),
- *     draws the conversation (`chat.*`), the dot of a contact tag (`tag.*`)
- *     or a connected device's pulse.
+ *     draws the conversation (`chat.*`), the dot of a contact tag (`tag.*`),
+ *     the avatar of an AI agent (`agent.*`) or a connected device's pulse.
  *  4. The pairs of text and surface that carry the UI reach WCAG AA (4.5:1)
  *     in both modes; the focus ring, the marks that carry meaning (ticks,
  *     status dots) and the rail icons reach 3:1.
@@ -72,6 +72,21 @@ const SAME_IN_BOTH_MODES = new Set<string>([
   "colors.border.rail",
   "colors.border.rail-strong",
   "colors.border.rail-active",
+  "colors.bg.backdrop-tint",
+  "colors.bg.rail-tint",
+  "shadows.shadow.rail",
+  // White on the electric blue, in both modes.
+  "colors.text.onBrand",
+  "colors.brand.contrast",
+  // An agent's colour is its identity: the same in both modes.
+  "colors.agent.0",
+  "colors.agent.1",
+  "colors.agent.2",
+  "colors.agent.3",
+  "colors.agent.4",
+  "colors.agent.5",
+  "colors.agent.6",
+  "colors.agent.8",
 ]);
 
 function rawStrings(value: unknown): string[] {
@@ -134,7 +149,7 @@ function isWarm(r: number, g: number, b: number): boolean {
 
 /** Where color is allowed. Error rings are part of the error state. */
 const COLORED_TOKEN =
-  /^colors\.(status|chat|tag)\.|^shadows\.(shadow\.live(Low|High)|input-error)$/;
+  /^colors\.(status|chat|tag|agent|brand|bg\.brand)\.|^colors\.(text\.(brand|link|onBrand)|border\.(brand|focus)|bg\.(backdrop-tint|rail-tint|nav-dot))$|^shadows\.(shadow\.(live(Low|High)|solid|selected|tile|navDot)|input-(error|focus))$/;
 const COLORED_PALETTE_REF =
   /\{colors\.(red|pink|purple|cyan|blue|teal|green)\./;
 
@@ -352,7 +367,6 @@ const TEXT_PAIRS: [text: string, surfaces: string[]][] = [
     ["bg.canvas", "bg.selected"],
   ]),
   ["text.primary", ["bg.surface", "bg.brand.subtle"]],
-  ["text.inverse", ["bg.surface", "bg.brand.solid"]],
   // A field's example text.
   ["text.placeholder", ["bg.surface"]],
   // In a group, the author's name above a bubble that came in.

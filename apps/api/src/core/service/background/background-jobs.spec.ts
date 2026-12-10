@@ -1,9 +1,13 @@
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
+import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
+import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
+import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
+import { startCrmEventJobs } from "@modules/pipeline/infrastructure/job/crm-event.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { startBackgroundJobs } from "./background-jobs";
 
@@ -26,6 +30,7 @@ const stopDaily = vi.hoisted(() =>
 const unsubscribe = vi.hoisted(() => ({
   webhooks: vi.fn(() => calls.push("webhooks.unsubscribe")),
   media: vi.fn(() => calls.push("media.unsubscribe")),
+  notices: vi.fn(() => calls.push("notices.unsubscribe")),
 }));
 const Queue = vi.hoisted(() => class {});
 vi.mock("tsyringe", async (importOriginal) => ({
@@ -46,6 +51,10 @@ vi.mock("@modules/webhooks/infrastructure/job/webhook.job", () => ({
 vi.mock("@modules/conversations/infrastructure/job/media.job", () => ({
   startMediaJobs: vi.fn(async () => unsubscribe.media),
 }));
+vi.mock(
+  "@modules/conversations/infrastructure/job/scheduled-messages.job",
+  () => ({ startScheduledMessageJobs: vi.fn(async () => undefined) }),
+);
 vi.mock("@modules/devices/infrastructure/job/device-profile.job", () => ({
   startDeviceProfileJobs: vi.fn(async () => undefined),
 }));
@@ -54,6 +63,15 @@ vi.mock("@modules/replies/infrastructure/job/replies.job", () => ({
 }));
 vi.mock("@modules/contacts/infrastructure/job/contact-imports.job", () => ({
   startContactImportJobs: vi.fn(async () => undefined),
+}));
+vi.mock("@modules/ai-actions/infrastructure/job/action-webhook.job", () => ({
+  startActionWebhookJobs: vi.fn(async () => undefined),
+}));
+vi.mock("@modules/ai-actions/infrastructure/job/action-notice.job", () => ({
+  startActionNoticeJobs: vi.fn(async () => unsubscribe.notices),
+}));
+vi.mock("@modules/pipeline/infrastructure/job/crm-event.job", () => ({
+  startCrmEventJobs: vi.fn(async () => undefined),
 }));
 
 describe("startBackgroundJobs", () => {
@@ -68,15 +86,24 @@ describe("startBackgroundJobs", () => {
       startEmailSendJobs,
       startWebhookJobs,
       startMediaJobs,
+      startScheduledMessageJobs,
       startDeviceProfileJobs,
       startReplyJobs,
       startContactImportJobs,
+      startCrmEventJobs,
+      startActionWebhookJobs,
     ]) {
       expect(start).toHaveBeenCalledExactlyOnceWith(
         queue,
         ...(start === startReplyJobs ? [] : [expect.anything()]),
       );
     }
+    // Ações da IA is handed how to hear the events of the devices.
+    expect(startActionNoticeJobs).toHaveBeenCalledExactlyOnceWith(
+      queue,
+      expect.anything(),
+      expect.any(Function),
+    );
     expect(PgBossJobQueue).toBeDefined();
   });
 
@@ -86,6 +113,7 @@ describe("startBackgroundJobs", () => {
       "tracker.stopAll",
       "webhooks.unsubscribe",
       "media.unsubscribe",
+      "notices.unsubscribe",
       "daily.stop",
       "queue.stop",
     ]);

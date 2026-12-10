@@ -132,6 +132,27 @@ export class CachedDevicesRepository implements IDevicesRepository {
     return this.inner.rename(accountId, id, name);
   }
 
+  findNotifier(accountId: string): Promise<Device | null> {
+    return this.inner.findNotifier(accountId);
+  }
+
+  ensureNotifier(accountId: string, webhookSecret: string): Promise<Device> {
+    return this.inner.ensureNotifier(accountId, webhookSecret);
+  }
+
+  // No ref of a notifier is ever cached: `findRef` does not find one.
+  deleteNotifier(accountId: string): Promise<void> {
+    return this.inner.deleteNotifier(accountId);
+  }
+
+  listNotifiersInternal(): Promise<{ deviceId: string; accountId: string }[]> {
+    return this.inner.listNotifiersInternal();
+  }
+
+  findNotifierAccountInternal(deviceId: string): Promise<string | null> {
+    return this.inner.findNotifierAccountInternal(deviceId);
+  }
+
   findByIdInternal(id: string): Promise<AnyDevice | null> {
     return this.inner.findByIdInternal(id);
   }

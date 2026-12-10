@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
+import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
+
+const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
+vi.mock("@/core/di/repositories", () => ({ repositories: { aiNotices } }));
 
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
@@ -12,13 +16,11 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
       email: "ana@teste.com",
       emailVerified: true,
       hasPassword: true,
-      avatarUrl: "",
+      avatarRef: "user-01",
       language: "pt-BR",
     },
     isSubmitting: false,
     updateProfile: vi.fn(),
-    uploadAvatar: vi.fn(),
-    removeAvatar: vi.fn(),
     requestPasswordReset: vi.fn(),
   }),
 }));
@@ -29,6 +31,11 @@ function Search() {
   return <output data-testid="search">{useLocation().search}</output>;
 }
 
+const navItem = (name: RegExp) =>
+  within(
+    screen.getByRole("navigation", { name: "Seções das configurações" }),
+  ).getByRole("button", { name });
+
 describe("SettingsPage", () => {
   it("opens on Perfil, under the Configurações header", () => {
     renderWithProviders(<SettingsPage />, { initialEntries: ["/settings"] });
@@ -36,43 +43,65 @@ describe("SettingsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Configurações" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Perfil" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Perfil" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Nome" })).toBeInTheDocument();
     expect(
-      screen.getByRole("textbox", { name: "Nome completo" }),
+      screen.getByRole("button", { name: "Alterar senha" }),
     ).toBeInTheDocument();
   });
 
-  it("opens the tab named in the URL and keeps the chosen one there", async () => {
+  it("opens the section named in the URL and keeps the chosen one there", async () => {
     renderWithProviders(
       <>
         <SettingsPage />
         <Search />
       </>,
-      { initialEntries: ["/settings?tab=security"] },
+      { initialEntries: ["/settings?tab=preferences"] },
     );
-    expect(
-      screen.getByRole("button", { name: "Alterar senha" }),
-    ).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("tab", { name: "Preferências" }));
-
-    expect(screen.getByTestId("search")).toHaveTextContent("?tab=preferences");
     expect(
       screen.getByRole("radiogroup", { name: "Tamanho do texto" }),
     ).toBeInTheDocument();
+
+    await userEvent.click(navItem(/^Perfil/));
+
+    expect(screen.getByTestId("search")).toHaveTextContent("");
+    expect(screen.getByRole("textbox", { name: "Nome" })).toBeInTheDocument();
   });
 
-  it("falls back to Perfil for an unknown tab", () => {
+  it("opens Aprovações from its link, after Perfil and Preferências", async () => {
+    aiNotices.get.mockResolvedValue(makeAiNoticeSettings());
+    aiNotices.preview.mockResolvedValue({ text: "Prévia" });
     renderWithProviders(<SettingsPage />, {
-      initialEntries: ["/settings?tab=nope"],
+      initialEntries: ["/settings?tab=approvals"],
     });
 
-    expect(screen.getByRole("tab", { name: "Perfil" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const nav = screen.getByRole("navigation", {
+      name: "Seções das configurações",
+    });
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "PerfilNome, avatar e senha",
+      "PreferênciasTema, texto e idioma",
+      "AprovaçõesWhatsApp e mensagem",
+    ]);
+    expect(navItem(/^Aprovações/)).toHaveAttribute("aria-current", "page");
+    expect(
+      await screen.findByRole("heading", { name: "WhatsApp de avisos" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens Perfil for an old link to Segurança, or an unknown section", () => {
+    renderWithProviders(<SettingsPage />, {
+      initialEntries: ["/settings?tab=security"],
+    });
+
+    expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("button", { name: "Alterar senha" }),
+    ).toBeInTheDocument();
   });
 });

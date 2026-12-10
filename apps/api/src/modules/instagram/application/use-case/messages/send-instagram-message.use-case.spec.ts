@@ -288,6 +288,7 @@ describe("SendInstagramMessageUseCase", () => {
         requestHash: expect.any(String) as string,
         source: "dashboard",
         sentByUserId: "user-1",
+        sentByAgentId: null,
         outgoing: { kind: "text", text: "oi", replyToMid: "mid-7" },
         contentType: "text",
         content: { text: "oi", quotedWaMessageId: "mid-7" },

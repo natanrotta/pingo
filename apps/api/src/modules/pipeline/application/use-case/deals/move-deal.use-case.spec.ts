@@ -1,10 +1,15 @@
+import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
 import { makePipelineStage } from "@modules/pipeline/test/pipeline.factory";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { MoveDealUseCase } from "./move-deal.use-case";
 
+const origin = userOrigin("u-1");
+
 const setup = async () => {
   const world = await boardWorld();
+  const recorder = fakeCrmEventRecorder();
   const { deals, stages, pipelineId, base } = world;
   const [, proposal] = (await stages.save("a", pipelineId, [
     { name: "Proposta", color: "blue" },
@@ -29,7 +34,8 @@ const setup = async () => {
     b,
     c,
     column,
-    sut: new MoveDealUseCase(deals),
+    recorder,
+    sut: new MoveDealUseCase(deals, stages, recorder.history),
   };
 };
 
@@ -37,6 +43,7 @@ describe("MoveDealUseCase", () => {
   it("puts the card after the one above it, as the column is now", async () => {
     const { sut, base, a, b, c, column } = await setup();
     const moved = await sut.execute({
+      origin,
       accountId: "a",
       id: c.id,
       stageId: base.id,
@@ -46,6 +53,7 @@ describe("MoveDealUseCase", () => {
     expect(await column(base.id)).toEqual([b.id, a.id, c.id]);
 
     await sut.execute({
+      origin,
       accountId: "a",
       id: a.id,
       stageId: base.id,
@@ -56,8 +64,14 @@ describe("MoveDealUseCase", () => {
 
   it("goes to the top of another stage, restarting its time there", async () => {
     const { sut, base, proposal, a, b, column } = await setup();
-    await sut.execute({ accountId: "a", id: a.id, stageId: proposal.id });
+    await sut.execute({
+      origin,
+      accountId: "a",
+      id: a.id,
+      stageId: proposal.id,
+    });
     const moved = await sut.execute({
+      origin,
       accountId: "a",
       id: b.id,
       stageId: proposal.id,
@@ -71,8 +85,14 @@ describe("MoveDealUseCase", () => {
 
   it("takes the top when the card it was dropped by left the stage", async () => {
     const { sut, base, proposal, a, b, c, column } = await setup();
-    await sut.execute({ accountId: "a", id: a.id, stageId: proposal.id });
     await sut.execute({
+      origin,
+      accountId: "a",
+      id: a.id,
+      stageId: proposal.id,
+    });
+    await sut.execute({
+      origin,
       accountId: "a",
       id: c.id,
       stageId: base.id,
@@ -84,7 +104,7 @@ describe("MoveDealUseCase", () => {
   it("refuses an open deal into Concluído, and opens a closed one dragged out", async () => {
     const { sut, deals, done, proposal, a } = await setup();
     await expect(
-      sut.execute({ accountId: "a", id: a.id, stageId: done.id }),
+      sut.execute({ origin, accountId: "a", id: a.id, stageId: done.id }),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH });
 
     await deals.changeStatus(
@@ -94,6 +114,7 @@ describe("MoveDealUseCase", () => {
       new Date(),
     );
     const opened = await sut.execute({
+      origin,
       accountId: "a",
       id: a.id,
       stageId: proposal.id,
@@ -111,11 +132,67 @@ describe("MoveDealUseCase", () => {
       id: "00000000-0000-4000-8000-000000000099",
     });
     await expect(
-      sut.execute({ accountId: "a", id: a.id, stageId: foreign.id }),
+      sut.execute({ origin, accountId: "a", id: a.id, stageId: foreign.id }),
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_STAGE_NOT_FOUND });
     await expect(
-      sut.execute({ accountId: "b", id: a.id, stageId: a.stageId }),
+      sut.execute({ origin, accountId: "b", id: a.id, stageId: a.stageId }),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
+  });
+
+  it("records the stage it left and the one it went to, by name, and nothing for a new order", async () => {
+    const { sut, base, proposal, a, b, recorder } = await setup();
+    await sut.execute({
+      origin,
+      accountId: "a",
+      id: a.id,
+      stageId: base.id,
+      beforeId: b.id,
+    });
+    expect(recorder.jobs()).toEqual([]);
+
+    await sut.execute({
+      origin,
+      accountId: "a",
+      id: a.id,
+      stageId: proposal.id,
+    });
+    expect(recorder.jobs()).toEqual([
+      expect.objectContaining({
+        dealId: a.id,
+        contactId: "c1",
+        type: "stage_moved",
+        actorUserId: "u-1",
+        source: "dashboard",
+        payload: {
+          fromStageId: base.id,
+          fromStageName: base.name,
+          toStageId: proposal.id,
+          toStageName: "Proposta",
+        },
+      }),
+    ]);
+  });
+
+  it("records a closed deal dragged out of Concluído as opened again", async () => {
+    const { sut, deals, proposal, a, recorder } = await setup();
+    await deals.changeStatus(
+      "a",
+      a.id,
+      { status: "WON", lostReason: null },
+      new Date(),
+    );
+    await sut.execute({
+      origin,
+      accountId: "a",
+      id: a.id,
+      stageId: proposal.id,
+    });
+    expect(recorder.jobs()).toEqual([
+      expect.objectContaining({
+        type: "reopened",
+        payload: { stageId: proposal.id, stageName: "Proposta" },
+      }),
+    ]);
   });
 
   it("renumbers the stage when a key gets too long, keeping the order", async () => {
@@ -126,6 +203,7 @@ describe("MoveDealUseCase", () => {
     for (let i = 0; i < 500; i++) {
       const [first, , third] = await column(base.id);
       await sut.execute({
+        origin,
         accountId: "a",
         id: third!,
         stageId: base.id,

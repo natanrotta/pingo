@@ -174,4 +174,19 @@ describe("ChatListRow", () => {
     await userEvent.click(row());
     expect(onOpen).toHaveBeenCalledWith(chat);
   });
+
+  it("shows the agent that answers the chat at the corner of the picture", () => {
+    const { unmount } = render({
+      assignee: { type: "agent", id: "a1", name: "SDR Bot", color: 2 },
+    });
+    const badge = document.querySelector('[data-cy="chat-list-agent"]');
+    expect(badge).toHaveAttribute("title", "SDR Bot está atendendo");
+    expect(badge?.querySelector('[data-cy="agent-avatar"]')).not.toBeNull();
+    expect(row()).toHaveTextContent("SDR Bot está atendendo");
+    unmount();
+
+    // A person or nobody: no badge.
+    render({ assignee: { type: "user", id: "u1", name: "Natan" } });
+    expect(document.querySelector('[data-cy="chat-list-agent"]')).toBeNull();
+  });
 });

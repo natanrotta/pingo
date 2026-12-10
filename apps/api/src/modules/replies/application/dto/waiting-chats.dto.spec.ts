@@ -14,6 +14,20 @@ describe("ListWaitingChatsDTOSchema", () => {
       expect(parse(limit).success).toBe(false);
     }
   });
+
+  it("takes only the groups or only the people, and nothing else", () => {
+    for (const groups of ["only", "exclude"]) {
+      expect(ListWaitingChatsDTOSchema.parse({ groups })).toEqual({
+        limit: 10,
+        groups,
+      });
+    }
+    for (const groups of ["all", "", true, null]) {
+      expect(ListWaitingChatsDTOSchema.safeParse({ groups }).success).toBe(
+        false,
+      );
+    }
+  });
 });
 
 describe("DismissWaitingChatDTOSchema", () => {

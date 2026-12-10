@@ -3,7 +3,7 @@ import { defineTokens } from "@chakra-ui/react";
 /**
  * Two faces carry the Pingo type system:
  *
- * - **Inter** (variable, with its optical sizes) carries every piece of
+ * - **Geist** (variable) carries every piece of
  *   interface text. `heading` is the same family: titles differ by size,
  *   weight and tracking, never by a second face. 500 is the interface weight
  *   (labels, nav, buttons), 400 is reading text and 600 marks titles.
@@ -14,7 +14,7 @@ import { defineTokens } from "@chakra-ui/react";
  * The family names must match the `@font-face` declarations the apps load from
  * `@pingo/theme/fonts`.
  */
-const SANS_STACK = '"Inter Variable", "Inter", system-ui, sans-serif';
+const SANS_STACK = '"Geist Variable", "Geist", system-ui, sans-serif';
 const MONO_STACK =
   '"Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace';
 
@@ -41,7 +41,7 @@ export const fontSizes = defineTokens.fontSizes({
 });
 
 /**
- * Inter is variable, so every weight exists; the extreme names are still
+ * Geist is variable, so every weight exists; the extreme names are still
  * folded onto the four the design uses, so a Chakra recipe that asks for
  * `light` or `extrabold` keeps the interface's rhythm.
  */
@@ -57,11 +57,11 @@ export const fontWeights = defineTokens.fontWeights({
   black: { value: "700" },
 });
 
-// Inter's own tracking at the interface sizes (`-0.011em`), tighter titles.
+// Geist's tracking at the interface sizes (`-0.006em`), tighter titles.
 export const letterSpacings = defineTokens.letterSpacings({
   tighter: { value: "-0.035em" },
   tight: { value: "-0.015em" },
-  normal: { value: "-0.011em" },
+  normal: { value: "-0.006em" },
   wide: { value: "0.02em" },
   wider: { value: "0.08em" },
 });

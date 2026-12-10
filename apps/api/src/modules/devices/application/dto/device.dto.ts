@@ -24,18 +24,19 @@ export const RenameDeviceDTOSchema = z
 // An https URL, or null to clear the hook. Absent key = leave unchanged. What
 // the webhook carries (messages, names, numbers) never travels in clear, and
 // never to a service port under 1024 but 443.
-const webhookUrlField = z
+export const WebhookUrlSchema = z
   .string()
   .trim()
   .url()
   .refine((v) => /^https:\/\//i.test(v), {
     message: "Webhook URL must use https",
   })
-  .refine((v) => isAllowedWebhookPort(new URL(v)), {
+  // A text that is no URL already failed above: it has no port to check.
+  .refine((v) => !URL.canParse(v) || isAllowedWebhookPort(new URL(v)), {
     message: "Webhook URL must use port 443 or 1024 and up",
-  })
-  .nullable()
-  .optional();
+  });
+
+const webhookUrlField = WebhookUrlSchema.nullable().optional();
 
 const webhookUrlFields = Object.fromEntries(
   DEVICE_WEBHOOK_HOOKS.map((hook) => [hook, webhookUrlField]),

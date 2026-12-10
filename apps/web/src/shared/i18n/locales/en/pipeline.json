@@ -83,7 +83,6 @@
     "originNameTaken": "An origin with this name already exists."
   },
   "stages": {
-    "open": "Edit stages",
     "title": "Edit stages",
     "description": "{{group}} › {{name}} · the stages deals move through.",
     "save": "Save stages",
@@ -159,7 +158,6 @@
       "open": "Open",
       "won": "Mark as won",
       "lost": "Mark as lost",
-      "reopen": "Reopen",
       "remove": "Remove from pipeline"
     },
     "remove": {
@@ -216,7 +214,6 @@
       "stage": "Stage",
       "status": "Status",
       "dealTags": "Deal tags",
-      "lostReason": "Lost reason",
       "remove": "Remove from pipeline",
       "notFound": "This deal no longer exists.",
       "loadError": "This deal could not be loaded.",
@@ -225,10 +222,11 @@
       "saved": "Deal saved",
       "inStage": "In stage",
       "tabs": {
-        "label": "Deal and contact",
+        "label": "Deal, contact and history",
         "deal": "Deal",
         "contact": "Contact",
-        "contactError": "The contact has an error"
+        "contactError": "The contact has an error",
+        "history": "History"
       }
     },
     "drag": {
@@ -273,6 +271,223 @@
       "value": "Value",
       "description": "Description",
       "descriptionPlaceholder": "Context, next steps, agreements…"
+    },
+    "assignee": {
+      "changed": "Assignee: {{name}}",
+      "unassigned": "Deal with no assignee",
+      "taken": "You took over this deal",
+      "attending": "{{name}} is handling this deal",
+      "attendingHint": "What needs approval goes to you.",
+      "takeOver": "Take over",
+      "handedOff": "{{name}} handed this deal to you",
+      "handedOffHint": "The agent waits for a person to go on.",
+      "filter": {
+        "all": "All assignees",
+        "user": "Mine"
+      }
+    },
+    "history": {
+      "loadError": "The history could not be loaded.",
+      "empty": {
+        "title": "No history yet",
+        "description": "What happens to this deal shows up here."
+      },
+      "viewAction": "View action",
+      "actionError": "This action could not be opened.",
+      "actor": {
+        "pingo": "Pingo",
+        "contact": "Contact"
+      },
+      "nobody": "nobody",
+      "via": {
+        "dashboard": "in the dashboard",
+        "whatsapp": "on WhatsApp"
+      },
+      "events": {
+        "deal_created": "Deal created in {{pipeline}}, in the {{stage}} stage",
+        "assigned": "{{to}} took the deal",
+        "assignedFrom": "{{to}} took the deal, which was with {{from}}",
+        "passed_on": "Passed on to {{to}}",
+        "passed_on_none": "Left with no assignee",
+        "chat_started": {
+          "contact": "The contact started a chat · {{channel}}",
+          "user": "Chat started by the user · {{channel}}",
+          "agent": "Chat started by an agent · {{channel}}",
+          "device": "Chat started by the device · {{channel}}"
+        },
+        "stage_moved": "Moved from {{from}} to {{to}}",
+        "won": "Marked as won",
+        "lost": "Marked as lost",
+        "lostReason": "Marked as lost: {{reason}}",
+        "reopened": "Reopened in the {{stage}} stage",
+        "action_required": {
+          "approval": "Asked for approval: {{title}}",
+          "handoff": "Handed off to a person: {{title}}"
+        },
+        "action_resolved": {
+          "approved": "Request approved {{via}}",
+          "refused": "Request refused {{via}}",
+          "assumed": "Handoff taken {{via}}"
+        },
+        "action_failed": "The action failed: {{title}}",
+        "removed": "Removed from {{pipeline}} ({{stage}} stage)"
+      }
+    },
+    "card": {
+      "lostReason": "Lost reason: {{reason}}"
+    }
+  },
+  "settings": {
+    "label": "Pipeline settings",
+    "title": "This pipeline",
+    "stages": "Edit stages",
+    "stagesHint": "Column names, colors and order",
+    "webhooks": "Webhooks",
+    "webhooksHint": "Contacts coming in on their own"
+  },
+  "webhooks": {
+    "title": "Inbound webhooks",
+    "description": "Each submission creates a contact, or a contact and a deal in the stage you choose.",
+    "count_one": "{{count}} webhook",
+    "count_other": "{{count}} webhooks",
+    "active_zero": "none active",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "received_one": "{{count}} received",
+    "received_other": "{{count}} received",
+    "lastAt": "last {{ago}}",
+    "lastNow": "last just now",
+    "never": "Nothing received yet",
+    "status": {
+      "active": "Active",
+      "paused": "Paused"
+    },
+    "toggle": "Webhook {{name}} active",
+    "activated": "Webhook turned on",
+    "pausedDone": "Webhook paused",
+    "open": "Open {{name}}",
+    "flow": {
+      "json": "JSON",
+      "fields_one": "{{count}} field",
+      "fields_other": "{{count}} fields",
+      "contact": "Contact",
+      "deal": "Deal"
+    },
+    "footnote": "Each webhook's URL shows when you open it.",
+    "limit": "Up to {{max}} webhooks per pipeline.",
+    "close": "Close",
+    "new": "New webhook",
+    "empty": {
+      "title": "No webhooks yet",
+      "description": "Create a webhook so a form, a landing page or another platform sends contacts straight into this pipeline."
+    },
+    "back": "Webhooks",
+    "fields": {
+      "name": "Contact name",
+      "phone": "Phone",
+      "email": "Email"
+    },
+    "detail": {
+      "receives": "Receives",
+      "post": "POST in JSON",
+      "mapped_one": "{{count}} field mapped",
+      "mapped_other": "{{count}} fields mapped",
+      "contact": "Contact",
+      "reuse": "Reuses the existing one",
+      "always": "Always creates a new one",
+      "deal": "Deal",
+      "noTags": "No tags",
+      "mapping": "Field mapping",
+      "mappingHint": "How each JSON field becomes data in Pingo",
+      "jsonField": "JSON field",
+      "pingoField": "Pingo field",
+      "ignored": "JSON fields not listed here are ignored.",
+      "url": "URL",
+      "copyUrl": "Copy the webhook URL",
+      "token": "Token",
+      "copyToken": "Copy token",
+      "example": "Example request",
+      "copyExample": "Copy example",
+      "delete": "Delete",
+      "edit": "Edit",
+      "test": "Send test"
+    },
+    "form": {
+      "newTitle": "New webhook",
+      "editTitle": "Edit webhook",
+      "name": "Name",
+      "namePlaceholder": "Website form",
+      "mode": "What each submission creates",
+      "modes": {
+        "CONTACT": {
+          "title": "Contact",
+          "hint": "Only creates the contact"
+        },
+        "CONTACT_AND_DEAL": {
+          "title": "Contact and deal",
+          "hint": "Creates the contact and a deal in the stage"
+        }
+      },
+      "pipeline": "Pipeline",
+      "stage": "Entry stage",
+      "stagePlaceholder": "Pick the stage",
+      "mapping": "Field mapping",
+      "mappingHint": "Field of the JSON received → data in Pingo",
+      "keyLabel": "JSON field, line {{n}}",
+      "fieldLabel": "Pingo field, line {{n}}",
+      "removeRow": "Remove line {{n}}",
+      "addRow": "Add field",
+      "inUse": "In use",
+      "contactTags": "Contact tags",
+      "contactTagsPlaceholder": "Pick tags for the contact",
+      "dealTags": "Deal tags",
+      "dealTagsPlaceholder": "Pick tags for the deal",
+      "reuse": "Reuse an existing contact",
+      "reuseHint": "The same phone or email uses the contact that already exists, with no duplicate.",
+      "token": "Require a token",
+      "tokenHint": "Only takes submissions with the token in the Authorization header or in ?token=. Without it, the URL is enough.",
+      "summary": {
+        "contact": "Each submission creates the contact{{tags}}.",
+        "deal": "Each submission creates the contact{{tags}} and a deal in {{place}}{{dealTags}}.",
+        "with": " with {{tags}}"
+      },
+      "save": "Save",
+      "cancel": "Cancel",
+      "created": "Webhook created",
+      "saved": "Webhook saved",
+      "moved": "Webhook moved to {{place}}",
+      "errors": {
+        "name": "Give it a name.",
+        "reachable": "Map the phone or the email: without them there is no way to create the contact.",
+        "key": "Type the JSON field.",
+        "stage": "Pick the stage."
+      }
+    },
+    "delete": {
+      "title": "Delete the webhook {{name}}?",
+      "description": "The URL stops working at once: whatever is sent to it is refused. The contacts and deals already created stay.",
+      "confirm": "Delete webhook",
+      "done": "Webhook deleted"
+    },
+    "test": {
+      "title": "Simulated test",
+      "subtitle": "Nothing was created: this is what the example request would do.",
+      "dismiss": "Close the result",
+      "contact": "Contact",
+      "noName": "No name",
+      "reused": "Reuses {{name}}",
+      "created": "Creates a new contact",
+      "deal": "Deal",
+      "ignored": "Ignored",
+      "failed": "This submission would be refused",
+      "errors": {
+        "PIPELINE_WEBHOOK_PAUSED": "The webhook is paused: turn it on to receive submissions.",
+        "PIPELINE_WEBHOOK_TOKEN_INVALID": "The token is missing or does not match.",
+        "PIPELINE_WEBHOOK_PAYLOAD_INVALID": "The submission is not a JSON object.",
+        "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE": "The mapped fields bring neither a valid phone nor an email.",
+        "PIPELINE_WEBHOOK_INVALID_MAPPING": "The mapping repeats a field or maps neither the phone nor the email.",
+        "fallback": "The submission would be refused ({{code}})."
+      }
     }
   }
 }

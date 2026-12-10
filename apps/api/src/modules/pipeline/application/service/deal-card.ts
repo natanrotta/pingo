@@ -14,5 +14,6 @@ export const dealCardDTO = (card: DealCard): DealCardDTO => ({
   contact: card.contact,
   contactTags: card.contactTags,
   dealTags: card.dealTags,
+  assignee: card.assignee,
   createdAt: card.createdAt.toISOString(),
 });

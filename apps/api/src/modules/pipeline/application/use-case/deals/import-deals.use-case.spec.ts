@@ -1,11 +1,16 @@
+import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
+import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { ImportDealsUseCase } from "./import-deals.use-case";
 
+const origin = userOrigin("u-1", "import");
+
 const setup = async () => {
   const world = await boardWorld();
+  const recorder = fakeCrmEventRecorder();
   const contacts = new InMemoryContactsRepository(new InMemoryTagsRepository());
   /** In the base and on the deals' cards alike. */
   const person = async (name: string, accountId = "a") => {
@@ -30,7 +35,14 @@ const setup = async () => {
     contacts,
     person,
     column,
-    sut: new ImportDealsUseCase(world.deals, contacts),
+    recorder,
+    sut: new ImportDealsUseCase(
+      world.deals,
+      contacts,
+      world.pipelines,
+      world.stages,
+      recorder.history,
+    ),
   };
 };
 
@@ -48,6 +60,7 @@ describe("ImportDealsUseCase", () => {
     const other = await person("Caio", "b");
 
     const result = await sut.execute({
+      origin,
       accountId: "a",
       pipelineId,
       stageId: base.id,
@@ -64,6 +77,7 @@ describe("ImportDealsUseCase", () => {
     await person("Bruno");
     const again = await person("Ana Lima");
     await sut.execute({
+      origin,
       accountId: "a",
       pipelineId,
       stageId: base.id,
@@ -71,6 +85,7 @@ describe("ImportDealsUseCase", () => {
     });
 
     const result = await sut.execute({
+      origin,
       accountId: "a",
       pipelineId,
       stageId: base.id,
@@ -81,11 +96,42 @@ describe("ImportDealsUseCase", () => {
     expect(await column()).toEqual([ana, again, again]);
   });
 
+  it("records one created deal per contact, each in its own job, as an import", async () => {
+    const { sut, pipelineId, base, person, recorder, deals } = await setup();
+    const ana = await person("Ana");
+    const bia = await person("Bia");
+    await sut.execute({
+      origin,
+      accountId: "a",
+      pipelineId,
+      stageId: base.id,
+      contactIds: [ana, bia],
+    });
+    const jobs = recorder.jobs();
+    expect(jobs.map((job) => job.contactId)).toEqual([ana, bia]);
+    expect(new Set(recorder.calls().map(([, , { key }]) => key)).size).toBe(2);
+    for (const job of jobs) {
+      expect(deals.rows.get(job.dealId)?.contactId).toBe(job.contactId);
+      expect(job).toMatchObject({
+        type: "deal_created",
+        source: "import",
+        actorUserId: "u-1",
+        payload: {
+          pipelineId,
+          pipelineName: "Inbound",
+          stageId: base.id,
+          stageName: base.name,
+        },
+      });
+    }
+  });
+
   it("refuses Concluído, a stage of another origin and an origin of another account", async () => {
     const { sut, pipelineId, done, person } = await setup();
     const ana = await person("Ana");
     await expect(
       sut.execute({
+        origin,
         accountId: "a",
         pipelineId,
         stageId: done.id,
@@ -94,6 +140,7 @@ describe("ImportDealsUseCase", () => {
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH });
     await expect(
       sut.execute({
+        origin,
         accountId: "a",
         pipelineId,
         stageId: "00000000-0000-4000-8000-000000000000",
@@ -102,6 +149,7 @@ describe("ImportDealsUseCase", () => {
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_STAGE_NOT_FOUND });
     await expect(
       sut.execute({
+        origin,
         accountId: "b",
         pipelineId,
         stageId: done.id,

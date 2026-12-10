@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Flex,
+  HStack,
   SimpleGrid,
   Stack,
   Text,
@@ -11,6 +12,8 @@ import {
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { AvatarGalleryModal } from "@/shared/components/ui/AvatarGalleryModal";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
+import { UserAvatar } from "@/shared/components/ui/UserAvatar";
+import { UserAvatarGalleryModal } from "@/shared/components/ui/UserAvatarGalleryModal";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmojiPicker } from "@/shared/components/ui/EmojiPicker";
 import { AppDrawer } from "@/shared/components/ui/AppDrawer";
@@ -34,24 +37,16 @@ import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { Tag } from "@/shared/components/ui/Tag";
+import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
+import { Timeline } from "@/shared/components/ui/Timeline";
 import { SecretField } from "@/shared/components/forms/SecretField";
 import { NumberField } from "@/shared/components/forms/NumberField";
+import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
 import { rowMenuPlacement } from "@/shared/utils/menuPlacement";
-import {
-  FiCode,
-  FiFile,
-  FiFilm,
-  FiHeart,
-  FiImage,
-  FiInbox,
-  FiList,
-  FiMessageCircle,
-  FiMic,
-  FiSettings,
-  FiType,
-} from "@/shared/components/icons";
+import { defaultSchedule } from "@/shared/utils/scheduleInput";
+import { FiCircleDot, FiCode, FiFile, FiFilm, FiHeart, FiImage, FiMessageCircle, FiMic, FiType } from "@/shared/components/icons";
 import { StyleguideLabel } from "./StyleguideLabel";
 import { StyleguideSection } from "./StyleguideSection";
 
@@ -166,6 +161,7 @@ function HeaderFilters() {
         </Flex>
         <FilterMenu
           label="Canal"
+          icon={FiMessageCircle}
           value={channel}
           allValue="all"
           onChange={setChannel}
@@ -185,6 +181,7 @@ function HeaderFilters() {
         />
         <FilterMenu
           label="Status"
+          icon={FiCircleDot}
           value={status}
           allValue="all"
           onChange={setStatus}
@@ -302,21 +299,36 @@ function ChatAvatars() {
   );
 }
 
-/** The gallery a contact's illustration is picked from. */
+/** The gallery of a contact's illustrations, and the user's own avatars:
+ *  another style, so a person never looks like a contact or an agent. */
 function AvatarGalleryPreview() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [avatarRef, setAvatarRef] = useState<string>("avatar-09");
+  const [open, setOpen] = useState<"contact" | "user" | null>(null);
+  const [contactRef, setContactRef] = useState<string>("avatar-09");
+  const [userRef, setUserRef] = useState<string>("user-14");
+  const close = () => setOpen(null);
   return (
-    <Flex gap={3} align="center">
-      <ChatAvatar name="Ana Souza" avatarRef={avatarRef} />
-      <Button size="sm" variant="outline" onClick={() => setIsOpen(true)}>
+    <Flex gap={3} align="center" wrap="wrap">
+      <ChatAvatar name="Ana Souza" avatarRef={contactRef} />
+      <Button size="sm" variant="outline" onClick={() => setOpen("contact")}>
         Escolher avatar
       </Button>
       <AvatarGalleryModal
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        selectedRef={avatarRef}
-        onSelect={setAvatarRef}
+        isOpen={open === "contact"}
+        onClose={close}
+        selectedRef={contactRef}
+        onSelect={setContactRef}
+      />
+      <UserAvatar avatarRef={userRef} size={36} />
+      <UserAvatar avatarRef="user-03" size={24} />
+      <UserAvatar size={36} />
+      <Button size="sm" variant="outline" onClick={() => setOpen("user")}>
+        Trocar avatar (usuário)
+      </Button>
+      <UserAvatarGalleryModal
+        isOpen={open === "user"}
+        onClose={close}
+        selectedRef={userRef}
+        onSelect={setUserRef}
       />
     </Flex>
   );
@@ -424,8 +436,8 @@ function Switches() {
         onChange={setTab}
         px={0}
         items={[
-          { value: "overview", label: "Visão geral", icon: <FiInbox /> },
-          { value: "logs", label: "Registros", icon: <FiList />, count: 24 },
+          { value: "overview", label: "Visão geral" },
+          { value: "logs", label: "Registros", count: 24 },
           {
             value: "webhooks",
             label: "Webhooks",
@@ -435,7 +447,6 @@ function Switches() {
           {
             value: "settings",
             label: "Ajustes",
-            icon: <FiSettings />,
             disabled: true,
           },
         ]}
@@ -451,6 +462,7 @@ function Switches() {
 function FieldsAndValues() {
   const [secret, setSecret] = useState("whsec_9f2c41aa07d3");
   const [count, setCount] = useState(3);
+  const [schedule, setSchedule] = useState(defaultSchedule);
   return (
     <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
       <Stack gap={3}>
@@ -482,6 +494,23 @@ function FieldsAndValues() {
           onChange={setCount}
           min={0}
           max={10}
+        />
+      </Stack>
+      <Stack gap={3}>
+        <StyleguideLabel>Data e hora de um agendamento</StyleguideLabel>
+        <ScheduleFields
+          value={schedule}
+          onChange={setSchedule}
+          dataCy="styleguide-schedule"
+        />
+      </Stack>
+      <Stack gap={3}>
+        <StyleguideLabel>Com o erro no lugar da ajuda</StyleguideLabel>
+        <ScheduleFields
+          value={schedule}
+          onChange={setSchedule}
+          error="Agende para daqui a pelo menos 5 minutos."
+          dataCy="styleguide-schedule-error"
         />
       </Stack>
     </SimpleGrid>
@@ -559,6 +588,34 @@ function Code() {
   );
 }
 
+/** Fixed days around now, so "Hoje" and "Ontem" always show. */
+const NOW = Date.now();
+const HOUR = 3_600_000;
+const TIMELINE_ITEMS = [
+  { id: "t1", at: new Date(NOW - HOUR).toISOString(), content: "Moveu para Proposta", meta: "Demo User" },
+  { id: "t2", at: new Date(NOW - 26 * HOUR).toISOString(), content: "Criou o negócio", meta: "SDR Bot", tone: "status.info.fg" },
+  { id: "t3", at: new Date(NOW - 80 * HOUR).toISOString(), content: "Importado de uma planilha" },
+];
+
+function TimelineAndFlags() {
+  return (
+    <Stack gap={3}>
+      <StyleguideLabel>Linha do tempo e bandeiras de idioma</StyleguideLabel>
+      <Box maxW="480px">
+        <Timeline items={TIMELINE_ITEMS} />
+      </Box>
+      <HStack gap={3}>
+        {["pt-BR", "en", "es"].map((language) => (
+          <HStack key={language} gap={1.5}>
+            <LanguageFlag language={language} />
+            <Text fontSize="sm">{language}</Text>
+          </HStack>
+        ))}
+      </HStack>
+    </Stack>
+  );
+}
+
 export function ComponentsSection() {
   const drawer = useDisclosure();
   const [selected, setSelected] = useState<string | null>("1");
@@ -574,6 +631,7 @@ export function ComponentsSection() {
         <HeaderFilters />
         <Progress />
         <Code />
+        <TimelineAndFlags />
         <Stack gap={3}>
           <StyleguideLabel>
             Painel com tabela (cabeçalho fixo) e esqueleto

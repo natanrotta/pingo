@@ -12,8 +12,10 @@ export function UnreadDot() {
       right="7px"
       boxSize="8px"
       borderRadius="full"
-      bg="status.success.onInk"
-      boxShadow="0 0 0 2px {colors.bg.backdrop}"
+      bg="bg.nav-dot"
+      boxShadow="shadow.navDot"
+      animation="pingo-nav-pulse 2.6s ease-in-out infinite"
+      _motionReduce={{ animation: "none" }}
     />
   );
 }

@@ -42,6 +42,8 @@ export interface BeginOfficialSend extends OfficialTarget, OfficialSendContent {
   requestHash: string;
   source: MessageSource;
   sentByUserId: string | null;
+  /** The agent that sends it; absent or null when none does. */
+  sentByAgentId?: string | null | undefined;
   now: Date;
 }
 

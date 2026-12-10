@@ -141,16 +141,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(updatedUser);
   }, []);
 
-  const uploadAvatar = useCallback(async (file: File) => {
-    const updatedUser = await repo.uploadAvatar(file);
-    setUser(updatedUser);
-  }, []);
-
-  const removeAvatar = useCallback(async () => {
-    const updatedUser = await repo.removeAvatar();
-    setUser(updatedUser);
-  }, []);
-
   const requestPasswordReset = useCallback(
     async (input: RequestPasswordResetInput) => {
       await repo.requestPasswordReset(input);
@@ -200,8 +190,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signOut,
       refreshUser,
       updateProfile,
-      uploadAvatar,
-      removeAvatar,
       requestPasswordReset,
       resetPassword,
     }),
@@ -217,8 +205,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signOut,
       refreshUser,
       updateProfile,
-      uploadAvatar,
-      removeAvatar,
       requestPasswordReset,
       resetPassword,
       user,

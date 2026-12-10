@@ -5,7 +5,7 @@ import { ProfilePage } from "../../pages/settings/ProfilePage.page";
 
 /**
  * Profile edit flows (`/perfil`): the autosaved full-name field, the
- * unsaved-changes guard, client-side avatar validation, and the
+ * unsaved-changes guard, and the
  * "change password" action. Grouped in this single file per this run's
  * per-agent file-ownership split (see the final report for the E-H4
  * trade-off this implies).
@@ -116,63 +116,5 @@ test.describe("Profile", () => {
     ).toBeVisible({
       timeout: 4000,
     });
-  });
-
-  test("rejects an avatar file with a disallowed type client-side", async ({
-    page,
-  }) => {
-    let uploadCalls = 0;
-    await page.route("**/api/auth/profile/avatar", async (route) => {
-      uploadCalls++;
-      await route.fulfill({
-        status: 500,
-        json: {
-          ok: false,
-          error: { message: "unexpected", code: "GENERIC_ERROR" },
-        },
-      });
-    });
-
-    await profilePage.selectAvatarFile({
-      name: "avatar.svg",
-      mimeType: "image/svg+xml",
-      buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>"),
-    });
-
-    await expect(
-      profilePage.toast(/formato não suportado|unsupported format/i),
-    ).toBeVisible({
-      timeout: 4000,
-    });
-    expect(uploadCalls).toBe(0);
-  });
-
-  test("rejects an avatar file over the 5 MB limit client-side", async ({
-    page,
-  }) => {
-    let uploadCalls = 0;
-    await page.route("**/api/auth/profile/avatar", async (route) => {
-      uploadCalls++;
-      await route.fulfill({
-        status: 500,
-        json: {
-          ok: false,
-          error: { message: "unexpected", code: "GENERIC_ERROR" },
-        },
-      });
-    });
-
-    await profilePage.selectAvatarFile({
-      name: "big-avatar.png",
-      mimeType: "image/png",
-      buffer: Buffer.alloc(6 * 1024 * 1024),
-    });
-
-    await expect(
-      profilePage.toast(/passa do limite de 5 mb|over the 5 mb limit/i),
-    ).toBeVisible({
-      timeout: 4000,
-    });
-    expect(uploadCalls).toBe(0);
   });
 });

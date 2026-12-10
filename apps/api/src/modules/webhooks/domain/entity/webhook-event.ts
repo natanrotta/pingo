@@ -4,10 +4,13 @@ import type {
   MessageErrorDTO,
   MessageStatus,
   StoredMessageType,
+  WebhookAssigneeDTO,
 } from "@pingo/shared-types";
 
 /** What each webhook type carries. `message.received` and `message.sent` have a
- *  short preview: the full message is fetched through the API or MCP. */
+ *  short preview: the full message is fetched through the API or MCP. One that
+ *  names a chat says who answers it (`assignee`); `chats.waiting` counts many
+ *  chats and names none. */
 export interface WebhookData {
   "device.connected": { identifier: string | null };
   "device.disconnected": { reason: string | null };
@@ -23,6 +26,7 @@ export interface WebhookData {
     senderName: string | null;
     messageType: StoredMessageType;
     preview: string | null;
+    assignee: WebhookAssigneeDTO;
   };
   "message.sent": {
     /** The id the send returned; null for what the owner typed on the phone. */
@@ -34,6 +38,7 @@ export interface WebhookData {
     phone: string | null;
     messageType: StoredMessageType;
     origin: "pingo" | "phone";
+    assignee: WebhookAssigneeDTO;
   };
   /** Somebody reacted to a message, changed it, or removed it (`emoji: ""`).
    *  A reaction is not a message: there is no `message.received` or
@@ -54,6 +59,7 @@ export interface WebhookData {
     senderName: string | null;
     /** Ours, sent through Pingo: the id the send returned. */
     outboxId: string | null;
+    assignee: WebhookAssigneeDTO;
   };
   "message.status": {
     messageId: string;
@@ -70,6 +76,7 @@ export interface WebhookData {
     messageId: string;
     chatId: string;
     change: "edited" | "deleted";
+    assignee: WebhookAssigneeDTO;
   };
   /** Instagram only. Read it with the interactions of the device: it is public,
    *  and only its ids come here. It is a message of the chat of who wrote it
@@ -80,14 +87,16 @@ export interface WebhookData {
     mediaId: string | null;
     chatId: string | null;
     messageId: string | null;
+    assignee: WebhookAssigneeDTO;
   };
   "mention.received": {
     interactionId: string;
     mediaId: string | null;
     chatId: string | null;
     messageId: string | null;
+    assignee: WebhookAssigneeDTO;
   };
-  /** Read the chats with the MCP tool `whatsapp_waiting_chats`. */
+  /** Read the chats with the MCP tool `chats_waiting`. */
   "chats.waiting": DeviceEventPayloads["chats.waiting"];
 }
 

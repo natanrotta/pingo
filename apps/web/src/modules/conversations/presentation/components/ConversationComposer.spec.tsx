@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   makeChat,
@@ -13,6 +13,7 @@ import type { MessagingWindow } from "@/modules/conversations/presentation/hooks
 const repositories = vi.hoisted(() => ({
   instagram: { reply: vi.fn() },
   messaging: { uploadMedia: vi.fn() },
+  scheduledMessages: { list: vi.fn(), create: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -51,6 +52,7 @@ const field = () => screen.getByRole("textbox", { name: "Mensagem" });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repositories.scheduledMessages.list.mockResolvedValue([]);
 });
 
 describe("ConversationComposer", () => {
@@ -74,6 +76,77 @@ describe("ConversationComposer", () => {
     await userEvent.type(field(), "   {Enter}");
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+  });
+
+  it("schedules what is written, and drops the draft once it is scheduled", async () => {
+    repositories.scheduledMessages.create.mockResolvedValue({ id: "s1" });
+    const { onSend } = renderComposer();
+    await userEvent.type(field(), "Bom dia!");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Agendar mensagem" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("textbox", { name: "Mensagem" }),
+    ).toHaveValue("Bom dia!");
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Agendar" }),
+    );
+    await waitFor(() =>
+      expect(repositories.scheduledMessages.create).toHaveBeenCalledWith(
+        makeChat().id,
+        { body: "Bom dia!", scheduledAt: expect.any(String) },
+      ),
+    );
+    await waitFor(() => expect(field()).toHaveValue(""));
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft when the schedule is given up", async () => {
+    renderComposer();
+    await userEvent.type(field(), "Bom dia!");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Agendar mensagem" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancelar" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(field()).toHaveValue("Bom dia!");
+    expect(repositories.scheduledMessages.create).not.toHaveBeenCalled();
+  });
+
+  it("lists what the chat has scheduled above the composer", async () => {
+    repositories.scheduledMessages.list.mockResolvedValue([
+      {
+        id: "s1",
+        chatId: makeChat().id,
+        deviceId: "d1",
+        body: "Bom dia!",
+        scheduledAt: "2099-12-12T12:00:00.000Z",
+        status: "SCHEDULED",
+        messageId: null,
+        error: null,
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+    ]);
+    renderComposer();
+    expect(
+      await screen.findByRole("button", {
+        name: /1 mensagem agendada · 12\/12 às 09:00/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not schedule while the number cannot send", () => {
+    renderComposer({ device: makeWhatsAppDevice({ status: "LOGGED_OUT" }) });
+    expect(
+      screen.getByRole("button", { name: "Agendar mensagem" }),
+    ).toBeDisabled();
   });
 
   it("offers models only on an official number", () => {

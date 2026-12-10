@@ -47,7 +47,9 @@ export const CampaignsFilterMenu = memo(function CampaignsFilterMenu({
   const shown = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
     return term
-      ? campaigns.filter((campaign) => campaign.name.toLocaleLowerCase().includes(term))
+      ? campaigns.filter((campaign) =>
+          campaign.name.toLocaleLowerCase().includes(term),
+        )
       : campaigns;
   }, [campaigns, search]);
   const isFull = value[side].length >= MAX_CONTACT_CAMPAIGN_FILTERS;
@@ -70,7 +72,8 @@ export const CampaignsFilterMenu = memo(function CampaignsFilterMenu({
             isActive ? t("campaignFilter.active", { count }) : undefined
           }
           borderColor={isActive ? "border.brand" : undefined}
-          bg={isActive ? "bg.muted" : undefined}
+          bg={isActive ? "bg.brand.subtle" : undefined}
+          color={isActive ? "text.brand" : undefined}
         >
           <Icon boxSize={3.5} aria-hidden>
             <FiMail />
@@ -84,7 +87,12 @@ export const CampaignsFilterMenu = memo(function CampaignsFilterMenu({
       </PopoverTrigger>
       <PopoverContent w="300px" p="0" overflow="hidden" portalled={portalled}>
         <Box onKeyDown={moveOptionFocus}>
-          <Stack gap="2" p="2" borderBottomWidth="1px" borderColor="border.subtle">
+          <Stack
+            gap="2"
+            p="2"
+            borderBottomWidth="1px"
+            borderColor="border.subtle"
+          >
             <Text textStyle="overline" color="text.muted" px="1" pt="1">
               {t("campaignFilter.title")}
             </Text>
@@ -94,8 +102,14 @@ export const CampaignsFilterMenu = memo(function CampaignsFilterMenu({
               ariaLabel={t("campaignFilter.side")}
               isFitted
               options={[
-                { value: "participated", label: t("campaignFilter.participated") },
-                { value: "notParticipated", label: t("campaignFilter.notParticipated") },
+                {
+                  value: "participated",
+                  label: t("campaignFilter.participated"),
+                },
+                {
+                  value: "notParticipated",
+                  label: t("campaignFilter.notParticipated"),
+                },
               ]}
             />
             <FilterBar

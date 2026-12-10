@@ -1,8 +1,10 @@
+import { CloseHandoffsUseCase } from "@modules/ai-actions/application/use-case/actions";
 import { inject, injectable } from "tsyringe";
 import type { ApiTokenRecipientRule, MessageSource } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { ChannelRegistry } from "@modules/conversations/application/service/channel-registry.service";
 import { assertKnownChat } from "@modules/conversations/application/service/known-recipient";
+import { takeChatOnDashboardSend } from "@modules/conversations/application/service/take-chat";
 import type { ChannelSendResult } from "@modules/conversations/domain/provider/channel.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import type { IDevicesRepository } from "@modules/devices/domain/repository/devices-repository.interface";
@@ -26,6 +28,8 @@ export interface ResendMessageInput {
   recipientRule: ApiTokenRecipientRule;
   /** Who asks from the dashboard, for the audit. */
   userId?: string | undefined;
+  /** The agent that asks, when one does. */
+  sentByAgentId?: string | undefined;
 }
 
 /**
@@ -44,6 +48,8 @@ export class ResendMessageUseCase {
     private readonly conversations: IConversationsRepository,
     @inject(ChannelRegistry)
     private readonly channels: ChannelRegistry,
+    @inject(CloseHandoffsUseCase)
+    private readonly handoffs: CloseHandoffsUseCase,
   ) {}
 
   async execute(input: ResendMessageInput): Promise<ChannelSendResult> {
@@ -69,7 +75,7 @@ export class ResendMessageUseCase {
       );
       assertKnownChat(input.recipientRule, chat);
     }
-    return this.channels.resend(device.type, {
+    const sent = await this.channels.resend(device.type, {
       accountId,
       deviceId: device.id,
       messageId,
@@ -77,6 +83,16 @@ export class ResendMessageUseCase {
       source: input.source,
       allowedRecipients: input.allowedRecipients ?? [],
       ...(input.userId !== undefined && { userId: input.userId }),
+      ...(input.sentByAgentId !== undefined && {
+        sentByAgentId: input.sentByAgentId,
+      }),
     });
+    await takeChatOnDashboardSend(
+      this.conversations,
+      this.handoffs,
+      input,
+      sent,
+    );
+    return sent;
   }
 }

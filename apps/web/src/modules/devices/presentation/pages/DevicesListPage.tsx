@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { DEVICE_TYPES } from "@pingo/shared-types";
 import {
+  FiCircleDot,
+  FiGrid,
   FiList,
+  FiMessageCircle,
   FiPlus,
   FiSmartphone,
-  FiGrid,
 } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Panel } from "@/shared/components/ui/Panel";
@@ -195,7 +197,6 @@ export function DevicesListPage() {
     <>
       <PageHeader
         icon={FiSmartphone}
-        accent="blue"
         title={t("list.title")}
         description={t("list.description")}
         actions={
@@ -211,6 +212,7 @@ export function DevicesListPage() {
             </Box>
             <FilterMenu
               label={t("list.filter.channel")}
+              icon={FiMessageCircle}
               value={channel}
               allValue="all"
               options={channelOptions}
@@ -219,6 +221,7 @@ export function DevicesListPage() {
             />
             <FilterMenu
               label={t("list.filter.status")}
+              icon={FiCircleDot}
               value={status}
               allValue="all"
               options={statusOptions}

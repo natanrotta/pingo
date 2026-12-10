@@ -20,6 +20,23 @@ export const DI_TOKENS = {
   // Account (tenancy + public-API credential)
   ApiTokenRepository: "ApiTokenRepository",
 
+  // OAuth (the authorization server of the MCP connections)
+  OAuthClientsRepository: "OAuthClientsRepository",
+  OAuthGrantsRepository: "OAuthGrantsRepository",
+  /** Reads a client's metadata document from the URL it gave. */
+  ClientMetadataFetcher: "ClientMetadataFetcher",
+  OAuthClientResolver: "OAuthClientResolver",
+  AuthorizationRequestService: "AuthorizationRequestService",
+
+  // Ações da IA
+  AgentsRepository: "AgentsRepository",
+  AiActionsRepository: "AiActionsRepository",
+  AgentWorkGateway: "AgentWorkGateway",
+  AgentActionCatalog: "AgentActionCatalog",
+  ActionWebhookSender: "ActionWebhookSender",
+  NoticeSettingsRepository: "NoticeSettingsRepository",
+  NoticeChannel: "NoticeChannel",
+
   // Contacts
   ContactsRepository: "ContactsRepository",
   TagsRepository: "TagsRepository",
@@ -32,7 +49,13 @@ export const DI_TOKENS = {
   PipelinesRepository: "PipelinesRepository",
   PipelineStagesRepository: "PipelineStagesRepository",
   DealsRepository: "DealsRepository",
+  CrmEventsRepository: "CrmEventsRepository",
+  /** Writes the history of the deals: one `crm-event` job per event. */
+  CrmEventRecorder: "CrmEventRecorder",
   LostReasonsRepository: "LostReasonsRepository",
+  /** The inbound webhooks of the pipelines; resolves to the cache decorator
+   *  (the public receiver reads the config by public id from Redis). */
+  PipelineWebhooksRepository: "PipelineWebhooksRepository",
 
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",
@@ -53,6 +76,9 @@ export const DI_TOKENS = {
   DeviceProfileSource: "DeviceProfileSource",
   ConversationsRepository: "ConversationsRepository",
   MessageMediaRepository: "MessageMediaRepository",
+  ScheduledMessagesRepository: "ScheduledMessagesRepository",
+  /** Asks the queue for the send of a scheduled message, at its time. */
+  ScheduledMessageQueue: "ScheduledMessageQueue",
   /** One per type of device: how it sends, marks as read and opens a file.
    *  Each channel module registers its own; `ChannelRegistry` picks one. */
   Channel: "Channel",

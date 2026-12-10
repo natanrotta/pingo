@@ -205,8 +205,8 @@ export function RichTextField({
                 justifyContent="center"
                 boxSize="7"
                 borderRadius="md"
-                color={isOn ? "text.primary" : "text.muted"}
-                bg={isOn ? "bg.emphasized" : undefined}
+                color={isOn ? "text.brand" : "text.muted"}
+                bg={isOn ? "bg.brand.subtle" : undefined}
                 _hover={{ bg: "bg.muted", color: "text.primary" }}
                 _focusVisible={{
                   outline: "2px solid",

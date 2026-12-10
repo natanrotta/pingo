@@ -1,23 +1,8 @@
-import { memo } from "react";
+import { memo, useRef, type PropsWithChildren } from "react";
 import { Box, type BoxProps } from "@chakra-ui/react";
-import { motion, type MotionProps, type Transition } from "framer-motion";
-import type { ComponentType, PropsWithChildren } from "react";
-import { TRANSITION_SLOW } from "@/shared/constants/animation";
+import { MOTION, useEnterOnMount } from "@/shared/lib/motion";
 
-// framer-motion 12's motion factory and Chakra v3's polymorphic props collide on
-// `transition` (a Chakra token union vs a framer object) and on the drag
-// handlers. Re-typing the wrapper as the Chakra props plus only the framer
-// animation props we actually use sidesteps both clashes without `any`.
-type MotionBoxProps = PropsWithChildren<
-  Omit<BoxProps, keyof MotionProps> &
-    Pick<MotionProps, "initial" | "animate" | "exit" | "transition" | "style">
->;
-
-const MotionBox = motion.create(
-  Box,
-) as unknown as ComponentType<MotionBoxProps>;
-
-interface SectionCardProps extends Omit<BoxProps, keyof MotionProps> {
+interface SectionCardProps extends Omit<BoxProps, "ref"> {
   isInteractive?: boolean;
   accentColor?: string;
   variant?: "default" | "sunken";
@@ -46,21 +31,19 @@ function SectionCardComponent({
   ...props
 }: PropsWithChildren<SectionCardProps>) {
   const styles = variantStyles[variant];
+  const rootRef = useRef<HTMLDivElement>(null);
+  // The card rises 6px into place when it mounts.
+  useEnterOnMount(rootRef, { y: 6, durationMs: MOTION.enter });
 
   return (
-    <MotionBox
+    <Box
+      ref={rootRef}
       {...styles}
       borderRadius="2xl"
       p={{ base: 4, md: 5 }}
       borderLeftWidth={accentColor ? "3px" : undefined}
       borderLeftColor={accentColor}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={TRANSITION_SLOW as Transition}
-      style={{
-        transition:
-          "box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)",
-      }}
+      transition="box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)"
       {...(isInteractive && {
         cursor: "pointer",
         _hover: {
@@ -74,7 +57,7 @@ function SectionCardComponent({
       {...props}
     >
       {children}
-    </MotionBox>
+    </Box>
   );
 }
 

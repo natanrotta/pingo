@@ -172,6 +172,25 @@ export class InMemoryEmailCampaignsRepository
       .map((row) => this.toEntity(row));
   }
 
+  async listStartedBetween(
+    accountId: string,
+    { from, to }: { from: Date; to: Date },
+    limit: number,
+  ): Promise<EmailCampaign[]> {
+    return [...this.campaigns.values()]
+      .flatMap((row) =>
+        row.accountId === accountId &&
+        row.startedAt &&
+        row.startedAt >= from &&
+        row.startedAt < to
+          ? [{ row, startedAt: row.startedAt }]
+          : [],
+      )
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(0, limit)
+      .map(({ row }) => this.toEntity(row));
+  }
+
   async findById(accountId: string, id: string): Promise<EmailCampaign | null> {
     const row = this.of(accountId, id);
     return row ? this.toEntity(row) : null;

@@ -21,10 +21,11 @@ import { BadRequestError } from "@shared/error";
 import { InstagramController } from "./instagram.controller";
 
 const execute = vi.fn();
+const byUser = vi.fn(async () => undefined);
 
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
-  container: { resolve: vi.fn(() => ({ execute })) },
+  container: { resolve: vi.fn(() => ({ execute, byUser })) },
 }));
 
 function setup({
@@ -188,4 +189,21 @@ describe("InstagramController", () => {
       );
     },
   );
+
+  it("a private answer takes its chat for who sent it; a public one takes none", async () => {
+    execute.mockResolvedValue({ chatId: "chat-1" });
+    const answer = (kind: string) =>
+      setup({
+        body: { kind, text: "oi" },
+        params: { interactionId: "i-1" },
+        headers: { "idempotency-key": "key-3" },
+      });
+    const open = answer("PUBLIC");
+    await controller.reply(open.req, open.response);
+    expect(byUser).not.toHaveBeenCalled();
+
+    const closed = answer("PRIVATE");
+    await controller.reply(closed.req, closed.response);
+    expect(byUser).toHaveBeenCalledWith("account-1", "user-1", "chat-1");
+  });
 });

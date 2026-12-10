@@ -11,7 +11,11 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
-    user: { name: "Ana Teste", email: "ana@teste.com", avatarUrl: "" },
+    user: {
+      name: "Ana Teste",
+      email: "ana@teste.com",
+      avatarRef: "user-07",
+    },
     isSubmitting: false,
     ...auth,
   }),
@@ -50,6 +54,17 @@ afterEach(() => {
 });
 
 describe("AccountMenu", () => {
+  it("shows the user's illustration on the button and in the menu", async () => {
+    renderMenu();
+    const drawn = (within: Element) =>
+      within
+        .querySelector('[data-cy="user-avatar"][data-avatar-ref]')
+        ?.getAttribute("data-avatar-ref");
+
+    expect(drawn(trigger())).toContain("user-07");
+    expect(drawn(await openMenu())).toContain("user-07");
+  });
+
   it("shows who is signed in, the build version, and no help or contact", async () => {
     renderMenu();
     await openMenu();

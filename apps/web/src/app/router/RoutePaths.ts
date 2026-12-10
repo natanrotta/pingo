@@ -13,8 +13,13 @@ export const ROUTE_PATHS = {
   emailMarketing: "/email-marketing",
   /** The board of an origin; with no id, the last one opened. */
   pipeline: "/pipeline/:pipelineId?",
+  aiActions: "/ai-actions",
   api: "/api",
+  /** Every REST route and MCP tool, like a Swagger. */
+  apiReference: "/api/reference",
   settings: "/settings",
+  /** The consent of an OAuth connection to the MCP server: outside the shell. */
+  oauthConsent: "/oauth/consent",
 
   notFound: "/404",
 

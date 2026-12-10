@@ -76,6 +76,16 @@ export interface IDevicesRepository {
   rename(accountId: string, id: string, name: string): Promise<AnyDevice>;
   delete(accountId: string, id: string): Promise<void>;
 
+  // ── The notifier of Ações da IA ─────────────────────────────────────────
+  // A session of the connector that is no device of the account: no method
+  // above finds it, lists it or changes it, so nothing that sends, reads or
+  // configures a device can reach it. Only these do.
+  findNotifier(accountId: string): Promise<Device | null>;
+  /** The account's notifier, created when it has none (one per account). */
+  ensureNotifier(accountId: string, webhookSecret: string): Promise<Device>;
+  /** With its chats and messages. Nothing happens when there is none. */
+  deleteNotifier(accountId: string): Promise<void>;
+
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   /** For the webhook jobs, which only know the device id. */
   findByIdInternal(id: string): Promise<AnyDevice | null>;
@@ -85,4 +95,8 @@ export interface IDevicesRepository {
   listWaitingInternal(connectedBefore: Date): Promise<AnyDevice[]>;
   /** The unofficial devices of every account, only counted, for `/health`. */
   countInternal(): Promise<{ total: number; connected: number }>;
+  /** Every notifier, for the job that reads their answers after a restart. */
+  listNotifiersInternal(): Promise<{ deviceId: string; accountId: string }[]>;
+  /** The account a notifier answers for; null when the device is not one. */
+  findNotifierAccountInternal(deviceId: string): Promise<string | null>;
 }

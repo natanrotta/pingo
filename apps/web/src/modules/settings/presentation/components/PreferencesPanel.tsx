@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
+import { flushSync } from "react-dom";
 import { Box, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,7 +14,9 @@ import {
   type SegmentedOption,
 } from "@/shared/components/ui/SegmentedControl";
 import { TEXT_SIZES, type TextSize } from "@/shared/utils/textSize";
+import { originOf, playScreenTransition } from "@/shared/lib/motion";
 import { useChangeLanguage } from "@/modules/auth";
+import { SettingsSection } from "@/modules/settings/presentation/components/SettingsSection";
 import { ThemePreview } from "@/modules/settings/presentation/components/ThemePreview";
 import { useTextSize } from "@/modules/settings/presentation/hooks/useTextSize";
 
@@ -35,6 +38,22 @@ export function PreferencesPanel() {
   const { preference, setPreference } = useColorMode();
   const { textSize, changeTextSize } = useTextSize();
   const { language, languages, changeLanguage } = useChangeLanguage();
+
+  // The control that was picked has the focus: the change spreads from it.
+  const pickTheme = (value: ColorModePreference) =>
+    void playScreenTransition(
+      "ink",
+      () => flushSync(() => setPreference(value)),
+      originOf(document.activeElement),
+    );
+  const pickTextSize = (value: TextSize) =>
+    void playScreenTransition(
+      TEXT_SIZES.indexOf(value) > TEXT_SIZES.indexOf(textSize)
+        ? "zoom-in"
+        : "zoom-out",
+      () => flushSync(() => changeTextSize(value)),
+      originOf(document.activeElement),
+    );
 
   const themeOptions = useMemo<SegmentedOption<ColorModePreference>[]>(
     () =>
@@ -72,11 +91,8 @@ export function PreferencesPanel() {
   );
 
   return (
-    <Panel
-      title={t("preferences.title")}
-      description={t("preferences.description")}
-    >
-      <Section
+    <Panel>
+      <SettingsSection
         title={t("preferences.theme.title")}
         description={t("preferences.theme.description")}
       >
@@ -84,11 +100,11 @@ export function PreferencesPanel() {
           variant="card"
           ariaLabel={t("preferences.theme.title")}
           value={preference}
-          onChange={setPreference}
+          onChange={pickTheme}
           options={themeOptions}
         />
-      </Section>
-      <Section
+      </SettingsSection>
+      <SettingsSection
         title={t("preferences.textSize.title")}
         description={t("preferences.textSize.description")}
       >
@@ -96,11 +112,11 @@ export function PreferencesPanel() {
           variant="card"
           ariaLabel={t("preferences.textSize.title")}
           value={textSize}
-          onChange={changeTextSize}
+          onChange={pickTextSize}
           options={sizeOptions}
         />
-      </Section>
-      <Section
+      </SettingsSection>
+      <SettingsSection
         title={t("preferences.language.title")}
         description={t("preferences.language.description")}
         isLast
@@ -114,42 +130,7 @@ export function PreferencesPanel() {
             data-cy="settings-language"
           />
         </Box>
-      </Section>
+      </SettingsSection>
     </Panel>
-  );
-}
-
-interface SectionProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-  isLast?: boolean;
-}
-
-function Section({
-  title,
-  description,
-  children,
-  isLast = false,
-}: SectionProps) {
-  return (
-    <Box
-      as="section"
-      px="5"
-      pt="18px"
-      pb="22px"
-      borderBottomWidth={isLast ? 0 : "1px"}
-      borderColor="border.subtle"
-    >
-      <Box mb="3.5">
-        <Text as="h3" textStyle="sectionTitle" color="text.primary">
-          {title}
-        </Text>
-        <Text fontSize="xs" color="text.muted" mt="0.5">
-          {description}
-        </Text>
-      </Box>
-      {children}
-    </Box>
   );
 }

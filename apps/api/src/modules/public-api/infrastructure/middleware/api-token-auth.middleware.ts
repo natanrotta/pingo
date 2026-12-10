@@ -1,32 +1,22 @@
 import { Request, Response, NextFunction } from "express";
 import { container } from "tsyringe";
-import {
-  API_TOKEN_RECIPIENT_RULES,
-  type ApiTokenScope,
-} from "@pingo/shared-types";
+import { API_TOKEN_AGENT_ACCESS } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
   apiTokenCacheKey,
   hashApiToken,
 } from "@modules/account/application/service/api-token.generator";
-import {
-  type ApiAccess,
-  canUseDevice,
-} from "@modules/account/domain/entity/api-token.entity";
+import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
 import type { IApiTokenRepository } from "@modules/account/domain/repository/api-token-repository.interface";
 import type { AppConfig } from "@shared/provider/app-config.interface";
 import type { ICacheProvider } from "@shared/provider/cache-provider.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
-import {
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-} from "@shared/error";
+import { UnauthorizedError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
 /**
  * Auth guard of `/api/v1` and `/api/mcp`. Resolves `Authorization: Bearer pgo_…`
- * to what the token may do, in `req.apiAuth`:
+ * to the token's account and the agents it may connect as, in `req.apiAuth`:
  *
  *  - no Bearer header        → 401 API_TOKEN_MISSING
  *  - unknown OR revoked token → 401 API_TOKEN_INVALID (indistinguishable)
@@ -47,8 +37,7 @@ export function apiTokenAuthMiddleware() {
     const key = apiTokenCacheKey(tokenHash);
     // Every cache error counts as a miss.
     const cached = await cache.get<ApiAccess>(key).catch(() => null);
-    // An entry written before a limit existed is read again, never taken
-    // as "no limit".
+    // An entry in an older shape is read again, never trusted.
     if (cached && isComplete(cached)) return cached;
 
     const token = await repository.findActiveByHash(tokenHash);
@@ -103,11 +92,11 @@ export function apiTokenAuthMiddleware() {
   };
 }
 
-/** Every limit that a cached access must carry to be trusted. */
+/** What a cached access must carry to be trusted: an entry written before
+ *  the agents existed has no list of them. */
 const isComplete = (access: ApiAccess): boolean =>
-  (API_TOKEN_RECIPIENT_RULES as readonly unknown[]).includes(
-    access.recipientRule,
-  );
+  (API_TOKEN_AGENT_ACCESS as readonly unknown[]).includes(access.agentAccess) &&
+  Array.isArray(access.agentIds);
 
 const invalidToken = (): UnauthorizedError =>
   new UnauthorizedError(
@@ -128,33 +117,3 @@ export const requireAccess = (req: Request): ApiAccess => {
   }
   return req.apiAuth;
 };
-
-/**
- * Checks a route's scope and, when it has a `:deviceId`, that the token reaches
- * that device. A device out of reach does not exist for the caller (R3).
- */
-export function requireApiScope(scope: ApiTokenScope) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    try {
-      const access = requireAccess(req);
-      if (!access.scopes.includes(scope)) {
-        throw new ForbiddenError(
-          "The token does not have the required scope",
-          undefined,
-          ErrorCodes.API_TOKEN_SCOPE_REQUIRED,
-        );
-      }
-      const { deviceId } = req.params;
-      if (deviceId !== undefined && !canUseDevice(access, deviceId)) {
-        throw new NotFoundError(
-          "Device not found",
-          undefined,
-          ErrorCodes.DEVICE_NOT_FOUND,
-        );
-      }
-      next();
-    } catch (error) {
-      next(error);
-    }
-  };
-}

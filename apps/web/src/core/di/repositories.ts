@@ -2,6 +2,7 @@ import type { AuthRepository } from "@/modules/auth/domain/repositories/AuthRepo
 import type { DeviceRepository } from "@/modules/devices/domain/repositories/DeviceRepository";
 import type { AccountRepository } from "@/modules/account/domain/repositories/AccountRepository";
 import type { ConversationRepository } from "@/modules/conversations/domain/repositories/ConversationRepository";
+import type { ScheduledMessageRepository } from "@/modules/conversations/domain/repositories/ScheduledMessageRepository";
 import type { OfficialRepository } from "@/modules/official/domain/repositories/OfficialRepository";
 import type { TemplateRepository } from "@/modules/templates/domain/repositories/TemplateRepository";
 import type { MessagingRepository } from "@/modules/messaging/domain/repositories/MessagingRepository";
@@ -13,11 +14,15 @@ import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/r
 import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
 import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
+import type { AgentRepository } from "@/modules/ai-actions/domain/repositories/AgentRepository";
+import type { AiActionRepository } from "@/modules/ai-actions/domain/repositories/AiActionRepository";
+import type { AiNoticeRepository } from "@/modules/ai-actions/domain/repositories/AiNoticeRepository";
 
 import { HttpAuthRepository } from "@/modules/auth/infrastructure/repositories/HttpAuthRepository";
 import { HttpDeviceRepository } from "@/modules/devices/infrastructure/repositories/HttpDeviceRepository";
 import { HttpAccountRepository } from "@/modules/account/infrastructure/repositories/HttpAccountRepository";
 import { HttpConversationRepository } from "@/modules/conversations/infrastructure/repositories/HttpConversationRepository";
+import { HttpScheduledMessageRepository } from "@/modules/conversations/infrastructure/repositories/HttpScheduledMessageRepository";
 import { HttpOfficialRepository } from "@/modules/official/infrastructure/repositories/HttpOfficialRepository";
 import { HttpTemplateRepository } from "@/modules/templates/infrastructure/repositories/HttpTemplateRepository";
 import { HttpMessagingRepository } from "@/modules/messaging/infrastructure/repositories/HttpMessagingRepository";
@@ -29,12 +34,17 @@ import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastru
 import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
 import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
 import { HttpPipelineRepository } from "@/modules/pipeline/infrastructure/repositories/HttpPipelineRepository";
+import { HttpAgentRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAgentRepository";
+import { HttpAiActionRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiActionRepository";
+import { HttpAiNoticeRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiNoticeRepository";
 
 export const repositories = {
   auth: new HttpAuthRepository() as AuthRepository,
   devices: new HttpDeviceRepository() as DeviceRepository,
   account: new HttpAccountRepository() as AccountRepository,
   conversations: new HttpConversationRepository() as ConversationRepository,
+  scheduledMessages:
+    new HttpScheduledMessageRepository() as ScheduledMessageRepository,
   official: new HttpOfficialRepository() as OfficialRepository,
   templates: new HttpTemplateRepository() as TemplateRepository,
   messaging: new HttpMessagingRepository() as MessagingRepository,
@@ -46,4 +56,7 @@ export const repositories = {
   emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
   emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
   pipeline: new HttpPipelineRepository() as PipelineRepository,
+  agents: new HttpAgentRepository() as AgentRepository,
+  aiActions: new HttpAiActionRepository() as AiActionRepository,
+  aiNotices: new HttpAiNoticeRepository() as AiNoticeRepository,
 } as const;

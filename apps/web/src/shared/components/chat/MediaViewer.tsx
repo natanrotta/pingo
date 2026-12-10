@@ -1,5 +1,5 @@
 import { Button, chakra, Icon } from "@chakra-ui/react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/shared/lib/motion";
 import { useTranslation } from "react-i18next";
 import { FiDownload } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
@@ -112,7 +112,7 @@ function ViewerMedia({
   title,
   caption,
 }: Pick<MediaViewerProps, "kind" | "src" | "isVideo" | "title" | "caption">) {
-  const isReduced = useReducedMotion() ?? false;
+  const isReduced = useReducedMotion();
   const load = useMediaLoad(src, undefined);
   const isGif = kind === "gif";
 

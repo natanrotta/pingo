@@ -1,5 +1,4 @@
 import { injectable } from "tsyringe";
-import type { ApiTokenScope } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { api_token as PrismaApiToken } from "@generated/prisma/client";
@@ -16,11 +15,8 @@ export class PrismaApiTokenRepository implements IApiTokenRepository {
       id: row.id,
       accountId: row.account_id,
       name: row.name,
-      scopes: row.scopes as ApiTokenScope[],
-      deviceIds: row.device_ids,
-      allowedRecipients: row.allowed_recipients,
-      recipientRule: row.recipient_rule,
-      allowMediaUrls: row.allow_media_urls,
+      agentAccess: row.agent_access === "ALL" ? "all" : "selected",
+      agentIds: row.agent_ids,
       tokenPrefix: row.token_prefix,
       lastUsedAt: row.last_used_at,
       createdAt: row.created_at,
@@ -45,11 +41,8 @@ export class PrismaApiTokenRepository implements IApiTokenRepository {
         data: {
           account_id: data.accountId,
           name: data.name,
-          scopes: data.scopes,
-          device_ids: data.deviceIds,
-          allowed_recipients: data.allowedRecipients,
-          recipient_rule: data.recipientRule,
-          allow_media_urls: data.allowMediaUrls,
+          agent_access: data.agentAccess === "all" ? "ALL" : "SELECTED",
+          agent_ids: data.agentIds,
           token_hash: data.tokenHash,
           token_prefix: data.tokenPrefix,
           created_by_user_id: data.createdByUserId,
