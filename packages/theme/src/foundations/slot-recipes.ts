@@ -1,6 +1,8 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 import {
   cardAnatomy,
+  checkboxAnatomy,
+  switchAnatomy,
   comboboxAnatomy,
   dialogAnatomy,
   drawerAnatomy,
@@ -226,6 +228,40 @@ export const comboboxSlotRecipe = defineSlotRecipe({
   base: {
     content: { ...floatingContent, padding: "1" },
     item: floatingItem,
+  },
+});
+
+// A checkbox that gets checked swells a little with a bounce while its tick
+// draws itself (`.chk.on`); reduced motion collapses both.
+export const checkboxSlotRecipe = defineSlotRecipe({
+  slots: checkboxAnatomy.keys(),
+  base: {
+    control: {
+      transitionProperty: "background-color, border-color, box-shadow",
+      transitionDuration: "150ms",
+      _checked: {
+        animation: "pingo-check-pop 320ms var(--chakra-easings-bounce)",
+        // Whatever draws the tick (Chakra's indicator or a custom glyph).
+        "& svg :is(path, polyline)": {
+          strokeDasharray: "26",
+          animation:
+            "pingo-check-draw 320ms var(--chakra-easings-out) 40ms backwards",
+        },
+      },
+    },
+  },
+});
+
+// The switch's knob travels with a spring (`.sw::after`).
+export const switchSlotRecipe = defineSlotRecipe({
+  slots: switchAnatomy.keys(),
+  base: {
+    control: { transitionDuration: "250ms" },
+    thumb: {
+      transitionProperty: "translate, background-color",
+      transitionDuration: "350ms, 200ms",
+      transitionTimingFunction: "var(--chakra-easings-bounce), ease",
+    },
   },
 });
 

@@ -138,6 +138,14 @@ export const keyframes = defineKeyframes({
     "0%, 55%": { transform: "translateX(-120%)" },
     "85%, 100%": { transform: "translateX(120%)" },
   },
+  // A checkbox that gets checked swells a little (`chkPop`) while its tick
+  // draws itself (`chkDraw`).
+  "pingo-check-pop": {
+    "45%": { transform: "scale(1.16)" },
+  },
+  "pingo-check-draw": {
+    from: { strokeDashoffset: 26 },
+  },
   "pingo-typing": {
     "0%, 80%, 100%": { opacity: 0.3 },
     "40%": { opacity: 1 },

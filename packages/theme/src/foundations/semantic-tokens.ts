@@ -189,8 +189,10 @@ export const semanticTokens = defineSemanticTokens({
       },
       // The keyboard focus ring and the edge of what is picked.
       brand: { value: { _light: "#2f6bff", _dark: "#5b8cff" } },
-      // The edge of a focused field.
-      focus: { value: { _light: "#8c8c8c", _dark: "#7a7a7c" } },
+      // The edge of a focused field: the blue, softened into the hairline
+      // (`color-mix(brand 55%, line-2)`, darkened to 3:1), under the
+      // `input-focus` halo.
+      focus: { value: { _light: "#6489ee", _dark: "#4f6fbf" } },
     },
     status: {
       // The only green: connected, delivered, saved.
@@ -477,8 +479,7 @@ export const semanticTokens = defineSemanticTokens({
         value: {
           _light:
             "0 0 0 1px #2f6bff, 0 8px 20px -12px rgba(47, 107, 255, 0.45)",
-          _dark:
-            "0 0 0 1px #5b8cff, 0 8px 20px -12px rgba(91, 140, 255, 0.40)",
+          _dark: "0 0 0 1px #5b8cff, 0 8px 20px -12px rgba(91, 140, 255, 0.40)",
         },
       },
       // The tile of a page header: the blue gradient's rim and drop.
@@ -567,8 +568,8 @@ export const semanticTokens = defineSemanticTokens({
     // `--focus`: the soft halo around a focused field.
     "input-focus": {
       value: {
-        _light: "0 0 0 3px rgba(47, 107, 255, 0.18)",
-        _dark: "0 0 0 3px rgba(91, 140, 255, 0.20)",
+        _light: "0 0 0 4px rgba(47, 107, 255, 0.18)",
+        _dark: "0 0 0 4px rgba(91, 140, 255, 0.20)",
       },
     },
     "input-error": {

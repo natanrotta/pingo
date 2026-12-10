@@ -19,6 +19,7 @@ import {
 import { semanticTokens } from "./foundations/semantic-tokens";
 import {
   cardSlotRecipe,
+  checkboxSlotRecipe,
   comboboxSlotRecipe,
   dialogSlotRecipe,
   drawerSlotRecipe,
@@ -27,6 +28,7 @@ import {
   numberInputSlotRecipe,
   popoverSlotRecipe,
   selectSlotRecipe,
+  switchSlotRecipe,
   tabsSlotRecipe,
   tooltipSlotRecipe,
 } from "./foundations/slot-recipes";
@@ -81,6 +83,7 @@ export const pingoThemeConfig = defineConfig({
     },
     slotRecipes: {
       card: cardSlotRecipe,
+      checkbox: checkboxSlotRecipe,
       combobox: comboboxSlotRecipe,
       dialog: dialogSlotRecipe,
       drawer: drawerSlotRecipe,
@@ -89,6 +92,7 @@ export const pingoThemeConfig = defineConfig({
       numberInput: numberInputSlotRecipe,
       popover: popoverSlotRecipe,
       select: selectSlotRecipe,
+      switch: switchSlotRecipe,
       tabs: tabsSlotRecipe,
       tooltip: tooltipSlotRecipe,
     },
@@ -121,6 +125,7 @@ export {
 export { semanticTokens } from "./foundations/semantic-tokens";
 export {
   cardSlotRecipe,
+  checkboxSlotRecipe,
   comboboxSlotRecipe,
   dialogSlotRecipe,
   drawerSlotRecipe,
@@ -129,6 +134,7 @@ export {
   numberInputSlotRecipe,
   popoverSlotRecipe,
   selectSlotRecipe,
+  switchSlotRecipe,
   tabsSlotRecipe,
   tooltipSlotRecipe,
 } from "./foundations/slot-recipes";

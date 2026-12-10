@@ -251,10 +251,10 @@ export const fieldBase = {
   fontSize: { base: "16px", md: "sm" },
   letterSpacing: "-0.01em",
   transitionProperty: "border-color, box-shadow, background-color",
-  transitionDuration: "150ms",
+  transitionDuration: "150ms, 200ms, 150ms",
   transitionTimingFunction: EASE,
   _hover: { borderColor: "border.strong" },
-  // Focus darkens the edge and adds a soft 3px halo (`--focus`).
+  // Focus turns the edge blue and opens a soft 4px blue halo (`--focus`).
   _focusVisible: {
     borderColor: "border.focus",
     bg: "bg.surface",
@@ -336,12 +336,19 @@ export const headingRecipe = defineRecipe({
   },
 });
 
-// Skeletons: a soft pulse between the two quiet grays; `pulse` is Chakra's
-// keyframe, and reduced motion collapses it.
+// Skeletons: a soft band of light sweeps across the quiet gray (`.skel`);
+// `shine` is Chakra's, on our grays, and reduced motion collapses it. `pulse`
+// stays for a call site that asks for it.
 export const skeletonRecipe = defineRecipe({
   variants: {
     variant: {
       pulse: { background: "bg.hover" },
+      shine: {
+        "--start-color": "colors.bg.hover",
+        "--end-color": "colors.bg.muted",
+        "--duration": "1.4s",
+      },
     },
   },
+  defaultVariants: { variant: "shine" },
 });
