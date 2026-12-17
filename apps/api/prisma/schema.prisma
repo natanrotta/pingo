@@ -149,11 +149,15 @@ enum webhook_delivery_status {
 /// creates one account per user (1:1), but the model already supports many
 /// users per account — team management is a future evolution.
 model account {
-  id         String    @id @default(uuid())
-  name       String
-  created_at DateTime  @default(now())
-  updated_at DateTime  @updatedAt
-  deleted_at DateTime?
+  features        account_feature[]
+  memberships     account_membership[]
+  invites         account_invite[]
+  feature_version Int                  @default(0)
+  id              String               @id @default(uuid())
+  name            String
+  created_at      DateTime             @default(now())
+  updated_at      DateTime             @updatedAt
+  deleted_at      DateTime?
 
   users                    user[]
   devices                  device[]
@@ -259,10 +263,10 @@ model agent {
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
 
-  account account     @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  chats   chat[]
-  deals   deal[]
-  actions ai_action[]
+  account      account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chats        chat[]
+  deals        deal[]
+  actions      ai_action[]
   oauth_grants oauth_grant[]
 
   @@unique([id, account_id])
@@ -275,32 +279,35 @@ model agent {
 // ============================================================
 
 model user {
-  id                       String      @id @default(uuid())
+  memberships              account_membership[]
+  login_challenges         login_challenge[]
+  sessions                 auth_session[]
+  id                       String               @id @default(uuid())
   account_id               String
   name                     String
-  email                    String      @unique
+  email                    String               @unique
   /// Nullable: Google-only users authenticate via `google_id` and never set
   /// a local password.
   password                 String?
-  google_id                String?     @unique
-  status                   user_status @default(ACTIVE)
+  google_id                String?              @unique
+  status                   user_status          @default(ACTIVE)
   /// Whether the user proved control of `email`. Email+password self-signups
   /// start `false` and must confirm a 6-digit PIN; Google sign-in starts
   /// `true` (the provider already vouches for the address).
-  email_verified           Boolean     @default(false)
+  email_verified           Boolean              @default(false)
   /// The avatar the user shows (`USER_AVATAR_REFS` of shared-types, the
   /// files of `apps/web/src/assets/user-avatars`; never a contact's
   /// illustration, and never an uploaded photo). Drawn at random
   /// on insert; the CHECK `user_avatar_ref_chk` (hand-written) keeps it in
   /// the range.
-  avatar_ref               String      @default(dbgenerated("('user-'::text || lpad((((floor((random() * (45)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
-  language                 String      @default("pt-BR")
-  token_version            Int         @default(0)
+  avatar_ref               String               @default(dbgenerated("('user-'::text || lpad((((floor((random() * (45)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
+  language                 String               @default("pt-BR")
+  token_version            Int                  @default(0)
   token_expires_at         DateTime?
-  refresh_token_hash       String?     @unique
+  refresh_token_hash       String?              @unique
   refresh_token_expires_at DateTime?
-  created_at               DateTime    @default(now())
-  updated_at               DateTime    @updatedAt
+  created_at               DateTime             @default(now())
+  updated_at               DateTime             @updatedAt
   deleted_at               DateTime?
 
   account                  account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
@@ -621,14 +628,14 @@ model chat {
   created_at DateTime @default(now())
   updated_at DateTime @default(now()) @updatedAt
 
-  device         device    @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
+  device             device              @relation(fields: [device_id, type, account_id], references: [id, type, account_id], onDelete: Cascade)
   // A contact is only soft-deleted (a merge too): checked at the end of the
   // statement, so deleting an account still works.
-  contact        contact?  @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
+  contact            contact?            @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: NoAction)
   // An agent is only soft-deleted, and its chats go to the user first.
-  assignee_agent agent?    @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
-  assignee_user  user?     @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
-  messages       message[]
+  assignee_agent     agent?              @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  assignee_user      user?               @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  messages           message[]
   scheduled_messages scheduled_message[]
 
   // For the foreign keys that keep a row in the device and the account of its
@@ -1550,8 +1557,8 @@ model pipeline {
   created_at DateTime @default(now())
   updated_at DateTime @default(now()) @updatedAt
 
-  account account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  group   pipeline_group   @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
+  account  account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  group    pipeline_group     @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
   stages   pipeline_stage[]
   deals    deal[]
   webhooks pipeline_webhook[]
@@ -1575,10 +1582,10 @@ model pipeline_stage {
   created_at  DateTime            @default(now())
   updated_at  DateTime            @default(now()) @updatedAt
 
-  account        account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  pipeline       pipeline @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
-  deals          deal[]   @relation("deal_stage")
-  reopened_deals deal[]   @relation("deal_reopen_stage")
+  account        account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline       pipeline           @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  deals          deal[]             @relation("deal_stage")
+  reopened_deals deal[]             @relation("deal_reopen_stage")
   webhooks       pipeline_webhook[]
 
   @@unique([id, pipeline_id, account_id])
@@ -2005,4 +2012,146 @@ model pipeline_webhook {
 
   @@index([account_id, pipeline_id])
   @@map("pipeline_webhook")
+}
+
+enum membership_role {
+  ADMIN
+  USER
+}
+
+enum invite_status {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+model account_membership {
+  id         String                       @id @default(uuid())
+  account_id String
+  user_id    String
+  role       membership_role              @default(USER)
+  is_owner   Boolean                      @default(false)
+  version    Int                          @default(0)
+  created_at DateTime                     @default(now())
+  deleted_at DateTime?
+  account    account                      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  user       user                         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  features   account_membership_feature[]
+
+  @@unique([account_id, user_id])
+  @@unique([account_id, id])
+  @@index([user_id])
+}
+
+model account_invite {
+  id         String                   @id @default(uuid())
+  account_id String
+  email      String
+  role       membership_role          @default(USER)
+  token_hash String                   @unique
+  invited_by String
+  status     invite_status            @default(PENDING)
+  created_at DateTime                 @default(now())
+  expires_at DateTime
+  updated_at DateTime                 @updatedAt
+  account    account                  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  features   account_invite_feature[]
+
+  @@unique([account_id, id])
+}
+
+model feature {
+  key      String            @id
+  accounts account_feature[]
+}
+
+model account_feature {
+  account_id  String
+  key         String
+  account     account                      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  feature     feature                      @relation(fields: [key], references: [key], onDelete: Restrict)
+  memberships account_membership_feature[]
+  invites     account_invite_feature[]
+
+  @@id([account_id, key])
+}
+
+model account_membership_feature {
+  account_id    String
+  membership_id String
+  key           String
+  membership    account_membership @relation(fields: [account_id, membership_id], references: [account_id, id], onDelete: Cascade)
+  feature       account_feature    @relation(fields: [account_id, key], references: [account_id, key], onDelete: Cascade)
+
+  @@id([account_id, membership_id, key])
+  @@index([account_id, key])
+}
+
+model account_invite_feature {
+  account_id String
+  invite_id  String
+  key        String
+  invite     account_invite  @relation(fields: [account_id, invite_id], references: [account_id, id], onDelete: Cascade)
+  feature    account_feature @relation(fields: [account_id, key], references: [account_id, key], onDelete: Cascade)
+
+  @@id([account_id, invite_id, key])
+  @@index([account_id, key])
+}
+
+model login_challenge {
+  id            String    @id @default(uuid())
+  user_id       String
+  token_version Int
+  code_hash     String
+  attempts      Int       @default(0)
+  sends         Int       @default(1)
+  created_at    DateTime  @default(now())
+  sent_at       DateTime  @default(now())
+  expires_at    DateTime
+  consumed_at   DateTime?
+  user          user      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@index([expires_at])
+}
+
+model auth_session {
+  id            String   @id @default(uuid())
+  user_id       String
+  account_id    String?
+  token_version Int
+  refresh_hash  String   @unique
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+  user          user     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, account_id])
+  @@index([expires_at])
+}
+
+model media_deletion {
+  key       String   @id
+  attempts  Int      @default(0)
+  next_at   DateTime @default(now())
+  created_at DateTime @default(now())
+
+  @@index([next_at, key])
+}
+
+/// Provisioned out of band. Account administration never grants this role.
+model platform_operator {
+  user_id String @id
+  created_at DateTime @default(now())
+}
+
+model account_feature_change {
+  account_id String
+  version Int
+  operator_id String
+  previous String[]
+  selected String[]
+  created_at DateTime @default(now())
+
+  @@id([account_id,version])
 }
