@@ -443,6 +443,8 @@
     "impact": "Members affected: {{members}}. Invitations affected: {{invites}}.",
     "empty": "This account will have no modules.",
     "confirm": "I confirm access removal. Disabled channels will stop receiving messages.",
-    "save": "Save changes"
+    "save": "Save changes",
+    "rollback": "Load previous selection",
+    "rollbackHelp": "Review and save to restore modules. Revoked member and invitation permissions must be granted again."
   }
 }

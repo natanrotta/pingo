@@ -443,6 +443,8 @@
     "impact": "Miembros afectados: {{members}}. Invitaciones afectadas: {{invites}}.",
     "empty": "Esta cuenta quedará sin módulos.",
     "confirm": "Confirmo que se eliminen los accesos. Los canales desactivados dejarán de recibir mensajes.",
-    "save": "Guardar cambios"
+    "save": "Guardar cambios",
+    "rollback": "Cargar selección anterior",
+    "rollbackHelp": "Revisa y guarda para restaurar los módulos. Vuelve a conceder los permisos retirados de miembros e invitaciones."
   }
 }

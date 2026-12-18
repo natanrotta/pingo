@@ -443,6 +443,8 @@
     "impact": "{{members}} membros e {{invites}} convites afetados.",
     "empty": "Esta conta ficará sem módulos.",
     "confirm": "Confirmo a remoção dos acessos. Canais desativados deixam de receber mensagens.",
-    "save": "Salvar alterações"
+    "save": "Salvar alterações",
+    "rollback": "Carregar seleção anterior",
+    "rollbackHelp": "Revise e salve para restaurar os módulos. Permissões removidas de membros e convites precisam ser concedidas novamente."
   }
 }

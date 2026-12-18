@@ -5,6 +5,7 @@ export interface Preview {
   name: string;
   version: number;
   selected: PlatformFeature[];
+  rollbackKeys: PlatformFeature[] | null;
   added: PlatformFeature[];
   removed: PlatformFeature[];
   inactive: PlatformFeature[];

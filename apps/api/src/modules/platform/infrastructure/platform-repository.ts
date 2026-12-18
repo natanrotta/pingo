@@ -28,6 +28,18 @@ export class PlatformRepository {
         },
       });
       if (!account) throw new NotFoundError("Account unavailable");
+      const history =
+        account.feature_version > 0
+          ? await tx.account_feature_change.findUnique({
+              where: {
+                account_id_version: {
+                  account_id: accountId,
+                  version: account.feature_version,
+                },
+              },
+              select: { previous: true },
+            })
+          : null;
       const current = account.features.map((f) => f.key);
       const change = featureSelection(current, selection ?? current);
       const where = { account_id: accountId, key: { in: change.revoked } };
@@ -49,6 +61,7 @@ export class PlatformRepository {
         name: account.name,
         version: account.feature_version,
         ...change,
+        rollbackKeys: history?.previous ?? null,
         affectedMembers: members.length,
         affectedInvitations: invitations.length,
       };
@@ -57,6 +70,7 @@ export class PlatformRepository {
         throw new BadRequestError("Confirm removal");
       if (commit.version !== account.feature_version)
         throw new ConflictError("Reload account features");
+      if (!change.added.length && !change.removed.length) return preview;
       const updated = await tx.account.updateMany({
         where: {
           id: accountId,
@@ -85,7 +99,11 @@ export class PlatformRepository {
           selected: change.selected,
         },
       });
-      return { ...preview, version: commit.version + 1 };
+      return {
+        ...preview,
+        rollbackKeys: change.previous,
+        version: commit.version + 1,
+      };
     });
   }
 }

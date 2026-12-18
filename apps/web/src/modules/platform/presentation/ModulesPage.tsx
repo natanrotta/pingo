@@ -53,6 +53,21 @@ export default function ModulesPage() {
           <Heading size="md">
             {account.name} · v{account.version}
           </Heading>
+          {account.rollbackKeys && (
+            <Stack gap="1">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  reset();
+                  setKeys(account.rollbackKeys ?? []);
+                }}
+              >
+                {t("modules.rollback")}
+              </Button>
+              <Text fontSize="sm">{t("modules.rollbackHelp")}</Text>
+            </Stack>
+          )}
           <Flex wrap="wrap" gap="4">
             {PLATFORM_FEATURES.map((key) => (
               <label key={key}>
