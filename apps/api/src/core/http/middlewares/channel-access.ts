@@ -16,7 +16,7 @@ export function channelsFor(keys: readonly PlatformFeature[]) {
 
 export function canStream(auth: Request["auth"], event: LiveEventDTO) {
   const seat = auth.active;
-  if (!seat) return !auth.sessionId;
+  if (!seat || seat.id !== auth.accountId) return false;
   if (
     event.deviceId &&
     auth.deviceIds &&

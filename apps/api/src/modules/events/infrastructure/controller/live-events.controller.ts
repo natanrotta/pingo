@@ -27,6 +27,8 @@ export class LiveEventsController {
   stream(req: Request, res: Response): void {
     const timers: NodeJS.Timeout[] = [];
     let isDone = false;
+    let checking = false;
+    let missed = false;
     let unsubscribe: () => void = () => undefined;
 
     const finish = (): void => {
@@ -51,7 +53,9 @@ export class LiveEventsController {
       .resolve(OpenLiveStreamUseCase)
       .execute(req.auth.accountId, {
         send: (event) => {
-          if (canStream(req.auth, event)) send(null, event);
+          if (!canStream(req.auth, event)) return;
+          if (checking) missed = true;
+          else send(null, event);
         },
         resync: () => send("resync", {}),
         end: finish,
@@ -75,6 +79,9 @@ export class LiveEventsController {
       setInterval(async () => {
         const { sessionId, userId, tokenVersion, active } = req.auth;
         if (sessionId && tokenVersion !== undefined) {
+          // Do not keep serving stale permissions or stack reads on a stalled DB.
+          if (checking) return finish();
+          checking = true;
           try {
             const context = await container
               .resolve<SessionStore>("SessionStore")
@@ -82,11 +89,19 @@ export class LiveEventsController {
             if (
               !context?.active ||
               context.active.id !== active?.id ||
+              context.active.role !== active.role ||
+              context.active.owner !== active.owner ||
               context.active.features.join() !== active.features.join()
             )
               return finish();
           } catch {
             return finish();
+          } finally {
+            checking = false;
+          }
+          if (missed) {
+            missed = false;
+            send("resync", {});
           }
         }
         send("ping", {});
