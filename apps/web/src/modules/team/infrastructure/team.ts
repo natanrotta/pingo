@@ -12,10 +12,14 @@ export const team = {
     httpClient.get<never, Team>("/team", { params, signal }),
   invite: (input: Invite) => httpClient.post("/team/invitations", input),
   revoke: (id: string) => httpClient.delete("/team/invitations/" + id),
-  preview: (token: string) =>
-    httpClient.post<never, { name: string; role: Role }>("/team/preview", {
-      token,
-    }),
+  preview: (token: string, signal: AbortSignal) =>
+    httpClient.post<never, { name: string; role: Role }>(
+      "/team/preview",
+      {
+        token,
+      },
+      { signal },
+    ),
   accept: (token: string) =>
     httpClient.post<never, { accountId: string }>("/team/accept", { token }),
 };

@@ -1,8 +1,7 @@
 import { useInvitation } from "../application/useInvitation";
 import { Button, Heading, Stack, Text, Spinner } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/modules/auth";
-import { useSelectAccount } from "@/modules/auth/presentation/context/useSelectAccount";
+import { useAuth, useSelectAccount } from "@/modules/auth";
 import { dismissInvitation } from "../application/invitation";
 export function Invitation({ token }: { token: string }) {
   const { user, signOut } = useAuth();

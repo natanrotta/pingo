@@ -1,4 +1,3 @@
-import { useSelectAccount } from "@/modules/auth/presentation/context/useSelectAccount";
 import { flushSync } from "react-dom";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
@@ -17,7 +16,7 @@ import { useColorMode } from "@/components/ui/color-mode";
 import { FiLogOut, FiMoon, FiSettings, FiSun } from "@/shared/components/icons";
 import { AppVersion } from "@/shared/components/layout/AppVersion";
 import { UserAvatar } from "@/shared/components/ui/UserAvatar";
-import { useAuth, useChangeLanguage } from "@/modules/auth";
+import { useAuth, useChangeLanguage, useSelectAccount } from "@/modules/auth";
 import { originOf, playScreenTransition } from "@/shared/lib/motion";
 import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";

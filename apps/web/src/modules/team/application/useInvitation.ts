@@ -12,20 +12,21 @@ export function useInvitation(
   const { team } = repositories;
 
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     setError(false);
     setInfo(undefined);
-    team
-      .preview(token)
-      .then((data) => {
-        if (current) setInfo(data);
-      })
-      .catch(() => {
-        if (current) setError(true);
-      });
-    return () => {
-      current = false;
-    };
+    const { signal } = controller;
+    // Skip the abandoned mount during StrictMode's setup/cleanup cycle.
+    queueMicrotask(async () => {
+      if (signal.aborted || !userId) return;
+      try {
+        const data = await team.preview(token, signal);
+        if (!signal.aborted) setInfo(data);
+      } catch {
+        if (!signal.aborted) setError(true);
+      }
+    });
+    return () => controller.abort();
   }, [token, userId, team]);
   async function accept() {
     setBusy(true);
