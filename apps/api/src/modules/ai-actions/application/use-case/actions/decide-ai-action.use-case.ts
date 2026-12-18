@@ -125,6 +125,14 @@ export class DecideAiActionUseCase {
           ErrorCodes.AGENT_INACTIVE,
         );
       }
+      // Approval cannot override a policy revoked after this request was made.
+      if (agent.modeOf(action.kind as AiActionKind) === "blocked") {
+        throw new ForbiddenError(
+          "This agent may not do this action",
+          { action: action.kind },
+          ErrorCodes.AGENT_ACTION_BLOCKED,
+        );
+      }
       if (action.chatId) {
         await this.work.claimChat(accountId, action.chatId, agentId);
       }
