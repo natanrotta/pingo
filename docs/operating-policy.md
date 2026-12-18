@@ -33,3 +33,37 @@ Use TanStack Query, scoped keys, cancellation, 300 ms search debounce, stable cu
 Target 99.9% monthly availability, p95 of 300 ms for reads, 500 ms for writes, 1,500 ms for heavy queries and 2 s for internal messaging. Target under 0.5% HTTP 5xx, 5 s priority queue delay and 1% permanent job failures. Keep fewer than 50 mounted rows in the reference table. Investigate every duplicate effect and every tenant isolation violation.
 
 Alert on Redis loss, rising queue age, database pool exhaustion, abnormal memory growth, authentication failures, 429 spikes, repeated provider errors, uncertain outcomes, reconciliation failures and grant mismatches. Compare against a control before tuning. These are internal targets pending representative production measurements.
+
+## 02 · Commercial history and audit
+
+The account retains commercial history and authorship during the applicable retention period. Preserve essential events in the same transaction as their source change. Keep a unique operation ID and distinguish users, agents, API calls and automation. Record administrative changes, operator, version and previous assignments. No direct history editing. Show all authorized deals of a contact through pagination.
+
+## 03 · Retention targets
+
+| Data | Target |
+|---|---|
+| Contacts, deals, commercial history and messages | Account lifetime |
+| Media | 12 months, configurable by plan |
+| Administrative changes | 24 months |
+| Security events | 12 months |
+| Technical logs and permanent job failures | 30 days |
+| Detailed processing logs | 15 days |
+| Temporary webhook payloads | 7 days |
+| Temporary imports and completed jobs | 24 hours after completion |
+| Import error reports | 30 days |
+| Expired invitation metadata | 90 days |
+| Authentication codes | Invalidate on consumption or expiry |
+| Operational backups | 30 days |
+| Closed accounts | 30-day recovery window |
+
+Subscription cancellation, disabling a module and closing an account are distinct actions. Retain messages when media expires. Respect applicable obligations and prior deletions on restore. Audit purge batches and allow interruption. These targets require separate lifecycle implementation and review before any destructive run.
+
+## 04 · Revocation
+
+New accounts receive a snapshot of every feature available at creation. Only explicit assignments enable later additions for existing accounts. A membership never exceeds the account grant. Remove only the affected account context, personal OAuth grants and cached tenant state. Preserve other memberships and shared credentials. Recheck invitations when an issuer loses authority. Enforce revocation on the next protected operation, target 5 seconds across tabs and 30 seconds for live streams. Data cache TTL does not confer access.
+
+## 05 · Continuity
+
+Return conversations to the queue, unassign deals and preserve prior ownership history. Pause personal schedules for reassignment and require another authorized approver for pending decisions. Account-approved campaigns, imports and shared integrations may continue after a member leaves while authorized. Suspend personal integrations.
+
+Disabling a channel stops ingestion including history and new sends. Pause disabled schedules, campaigns, AI and module operations. Preserve existing data and credentials. Re-enable ingestion prospectively. Never automatically restore revoked personal grants, backfill missed messages or launch overdue sends or campaigns. Reconcile external work already accepted before any retry.
