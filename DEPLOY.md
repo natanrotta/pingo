@@ -257,3 +257,14 @@ result set. Restart pagination from the first page after changing filters,
 switching accounts or upgrading from unscoped cursors. A cursor mismatch
 returns a client error. Page size and whether to compute a total may change
 between reads without restarting the list.
+
+### Read-only pilot check
+
+Use a read-only connection to the intended environment and run
+`psql -X -v pilot="$PILOT_ID" -v control="$CONTROL_ID" -v module="$FEATURE_KEY" -f infra/rollout-check.sql`.
+Check for two rows and `valid_targets` true before starting. This checks distinct
+accounts, active owners and the module catalog. It does not authorize a change.
+Record both versions and selections. The module editor preview remains authoritative
+for dependencies, effective permissions and revoked grants. Repeat after each change.
+A control version or selection change invalidates the comparison. A rollback is a
+new pilot version and must leave the control unchanged.
