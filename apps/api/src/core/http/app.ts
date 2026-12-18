@@ -1,3 +1,4 @@
+import { operationMetrics } from "./operation-metrics";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -37,6 +38,7 @@ app.set("trust proxy", 1);
 // Error-reporter request context — FIRST middleware so every breadcrumb and
 // metadata entry for the request lifecycle is scoped to this request.
 app.use(expressRequestHandler());
+app.use(operationMetrics);
 
 // Hardened CSP. API responses are JSON, so script/style execution should
 // never happen from an API origin in a normal browser flow.

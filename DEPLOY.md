@@ -206,3 +206,28 @@ blocks removal even if the message was soft-deleted. Active leases expire after 
 Check the storage provider and the daily job if the oldest pending claim survives successive
 sweeps or retries grow. Never remove objects based on a snapshot. References can change
 and a failed acknowledgement can leave a claim for an already removed object.
+
+### Operation inventory and correlation
+
+Use `http operation` records for latency, aborts, 429s and errors by surface,
+resource and method. Keep IDs out of aggregation labels. The API creates a
+request ID and returns it as `X-Request-Id`. Match it to `job enqueued`, then
+join by job ID to attempts and outcomes. A child job records its parent job
+and attempt. CRM jobs also record their internal event UUID. A deduplicated
+enqueue has no new job ID. Deferred jobs and scheduled jobs can start outside
+HTTP. Direct transactional history entries do not go through the queue.
+
+| Owner and operation | Budget and ordering | Refresh and failure behavior | Local measurement |
+|---|---|---|---|
+| Contacts search | 50 by default, max 100, newest creation then ID, search and tag filters | Count on first page, refresh on contact edits, retry the current cursor | 10,000 tied rows in 200 pages |
+| Pipeline contact history of deals | 20 by default, max 50, contact scope, descending creation and ID | Refresh on deal writes, preserve previous rows on continuation errors | Six SQL calls for one and twenty origins |
+| Pipeline board | 30 per column, stage, status, tags and search, manual or selected order with ID | Coalesce live changes, reconcile optimistic moves on failure | Measure drag and scroll on target device |
+| Team membership and invitations | 25 per stream, ascending ID, distinct end markers | Refresh after role, grant or invitation changes, recheck access on the server | Independent stream completion tested |
+| Inbox history | Default 50, max 100, chat and direction, time and ID | Live updates, reconnect and cursor recovery | Measure dense reactions separately |
+| Campaign recipients | 50 per Web request, 10 displayed, status and engagement filters | Keep page until successful continuation, respect Retry-After | Measure with pilot distribution |
+| AI actions | Default 30, max 100, status and action filters | Separate list and detail keys, refresh pending decisions | Measure pending list under load |
+| Cache reads | Per provider and key, source fallback on failure | Invalidate after mutation, enforce security counters separately | 2,000 reads over 20 keys |
+| Job queues | Per-worker concurrency, grouping for account-bearing jobs | Inspect attempts, lease age and outcomes before replay | Restart with 101 jobs across two accounts |
+
+Measurements above are synthetic checks. Compare latency percentiles and memory
+against a control under comparable traffic before changing limits.

@@ -1,3 +1,4 @@
+import { operationContext } from "../operation-context";
 import pino from "pino";
 import pinoHttp from "pino-http";
 import crypto from "node:crypto";
@@ -162,8 +163,12 @@ export function loggableBody(body: unknown, req?: object): unknown {
 
 export const httpLogger = pinoHttp({
   logger,
-  genReqId: (req) =>
-    (req.headers["x-request-id"] as string) || crypto.randomUUID(),
+  genReqId: () => {
+    const source = operationContext.getStore();
+    return source && "requestId" in source
+      ? source.requestId
+      : crypto.randomUUID();
+  },
   redact: { paths: redactPaths, censor: "[REDACTED]" },
   customLogLevel: (_req, res, err) => {
     if (err) return "error";

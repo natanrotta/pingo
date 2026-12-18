@@ -1,3 +1,4 @@
+import { operationContext } from "../../operation-context";
 import type { ILoggerProvider } from "@shared/provider";
 interface Attempt {
   id: string;
@@ -21,7 +22,10 @@ export async function observeJob(
     delayMs: Math.max(0, start - attempt.startAfter.getTime()),
   };
   try {
-    await run();
+    await operationContext.run(
+      { parentJobId: attempt.id, parentAttempt: metrics.attempt },
+      run,
+    );
     logger.info(
       { ...metrics, durationMs: Date.now() - start, outcome: "completed" },
       "job finished",
