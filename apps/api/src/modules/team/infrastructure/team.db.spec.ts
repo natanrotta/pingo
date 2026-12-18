@@ -1,3 +1,7 @@
+import { mockMailProvider, mockAppConfig } from "@test/mocks";
+import { SendInvitation } from "../application/send-invitation";
+import { LoginCode } from "@modules/auth/application/service/login-code";
+import { PrismaLoginChallenge } from "@modules/auth/infrastructure/repository/prisma-login-challenge";
 import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
@@ -32,6 +36,46 @@ describe.skipIf(noTestDatabase)("team isolation", () => {
       where: { id: { in: accountIds.splice(0) } },
     });
   });
+  it("delivers a single-use login code to the local test mailbox", async () => {
+    const user = await signup();
+    await users.update(user.id, { password: "local-hash" });
+    const mail = mockMailProvider();
+    const login = new LoginCode(
+      new PrismaLoginChallenge(),
+      users,
+      mail,
+      mockAppConfig(),
+    );
+    const { challengeId } = await login.send(user);
+    const sent = mail.send.mock.calls[0]![0]!;
+    expect(sent.to).toBe(user.email);
+    const pin = sent.text.match(/\b\d{6}\b/)![0];
+    expect(sent.html).toContain(pin);
+    expect((await login.verify(challengeId, pin)).id).toBe(user.id);
+    await expect(login.verify(challengeId, pin)).rejects.toThrow();
+  });
+  it("revokes a failed invitation and accepts only the replacement delivered locally", async () => {
+    const owner = await signup(),
+      invitee = await signup();
+    const mail = mockMailProvider();
+    const service = new SendInvitation(team, mail, mockAppConfig());
+    const send = () =>
+      service.execute(
+        { accountId: owner.accountId, userId: owner.id },
+        { email: invitee.email, role: "USER", features: ["CONTACTS"] },
+      );
+    mail.send.mockRejectedValueOnce(new Error("unavailable"));
+    await expect(send()).rejects.toThrow();
+    const token = (index: number) =>
+      mail.send.mock.calls[index]![0]!.text.split("#invite=")[1]!;
+    await expect(team.accept(invitee.id, token(0))).rejects.toThrow();
+    await send();
+    expect(token(1)).not.toBe(token(0));
+    expect(await team.accept(invitee.id, token(1))).toEqual({
+      accountId: owner.accountId,
+    });
+  });
+
   it("keeps database feature keys aligned with the public catalog", async () => {
     const catalog = await prisma.feature.findMany();
     expect(catalog.map(({ key }) => key).sort()).toEqual(

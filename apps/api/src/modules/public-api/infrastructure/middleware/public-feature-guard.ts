@@ -1,3 +1,4 @@
+import { restFeatures } from "../../application/service/rest-features";
 import type { RequestHandler } from "express";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ForbiddenError } from "@shared/error";
@@ -48,25 +49,10 @@ export function publicFeatureGuard(mcp: boolean): RequestHandler {
         });
       }
       req.apiAuth = { ...req.apiAuth, features: keys };
-      const required: PlatformFeature[] = [mcp ? "MCP" : "PUBLIC_API"];
-      if (!mcp) {
-        const path = req.path.toLowerCase();
-        if (path.startsWith("/contacts"))
-          required.push(
-            path.startsWith("/contacts/import")
-              ? "CONTACT_IMPORTS"
-              : "CONTACTS",
-          );
-        if (path.startsWith("/tags") || path.startsWith("/contacts/tag"))
-          required.push("TAGS");
-        if (path.includes("/templates")) required.push("TEMPLATES");
-        if (path.includes("/interactions"))
-          required.push("INSTAGRAM_INTERACTIONS");
-        if (/\/(messages|chats|updates|media)(\/|$)/.test(path))
-          required.push("INBOX");
-        if (path.startsWith("/devices")) required.push("DEVICES");
-      }
-      if (!required.every((key) => isFeatureActive(keys, key)))
+      const required: PlatformFeature[] | null = mcp
+        ? ["MCP"]
+        : restFeatures(req.path);
+      if (!required?.every((key) => isFeatureActive(keys, key)))
         throw new ForbiddenError("Module unavailable");
       next();
     } catch (error) {
