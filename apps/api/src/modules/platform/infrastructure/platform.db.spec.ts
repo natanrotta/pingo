@@ -1,3 +1,5 @@
+import { PrismaSessionStore } from "@modules/auth/infrastructure/repository/prisma-session-store";
+import { requireChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { noTestDatabase } from "@test/database";
@@ -109,6 +111,99 @@ describe.skipIf(noTestDatabase)("platform permissions", () => {
       await prisma.account.deleteMany({
         where: { id: { in: [pilot, control] } },
       });
+    }
+  });
+
+  it("isolates channel rollout and rollback across simultaneous sessions of one user", async () => {
+    const pilot = randomUUID(),
+      control = randomUUID(),
+      userId = randomUUID();
+    const accounts = [pilot, control];
+    const platform = new PlatformRepository();
+    const sessions = new PrismaSessionStore();
+    const pilotSession = randomUUID(),
+      controlSession = randomUUID();
+    const features = async (sessionId: string) =>
+      (await sessions.read(sessionId, userId, 0))?.active?.features;
+    const ingest = (id: string) =>
+      prisma.$transaction((tx) => requireChannel(tx, id, "INSTAGRAM"));
+    await prisma.account.createMany({
+      data: accounts.map((id) => ({ id, name: "channel rollout" })),
+    });
+    try {
+      await prisma.user.create({
+        data: {
+          id: userId,
+          account_id: pilot,
+          name: "Test",
+          email: userId + "@example.org",
+          memberships: {
+            create: accounts.map((account_id) => ({
+              account_id,
+              role: "USER" as const,
+              features: {
+                create: [
+                  { key: "INSTAGRAM" },
+                  { key: "INSTAGRAM_INTERACTIONS" },
+                  { key: "INBOX" },
+                ],
+              },
+            })),
+          },
+        },
+      });
+      await prisma.platform_operator.create({ data: { user_id: userId } });
+      await prisma.auth_session.createMany({
+        data: accounts.map((account_id) => ({
+          account_id,
+          id: account_id === pilot ? pilotSession : controlSession,
+          user_id: userId,
+          token_version: 0,
+          refresh_hash: randomUUID(),
+          expires_at: new Date(Date.now() + 60000),
+        })),
+      });
+      const full = await features(controlSession);
+      expect(full).toEqual(
+        expect.arrayContaining([
+          "INSTAGRAM",
+          "INSTAGRAM_INTERACTIONS",
+          "INBOX",
+        ]),
+      );
+      expect(await features(pilotSession)).toEqual(full);
+      const original = await platform.inspect(userId, pilot);
+      const limited = original.selected.filter((key) => key !== "INSTAGRAM");
+      const preview = await platform.inspect(userId, pilot, limited);
+      expect(preview.inactive).toContain("INSTAGRAM_INTERACTIONS");
+      expect(preview.affectedMembers).toBe(1);
+      await ingest(pilot);
+      const change = await platform.inspect(userId, pilot, limited, {
+        version: original.version,
+        confirmed: true,
+      });
+      await expect(ingest(pilot)).rejects.toThrow("Channel unavailable");
+      await ingest(control);
+      expect(await features(pilotSession)).toEqual(["INBOX"]);
+      expect(await features(controlSession)).toEqual(full);
+      await platform.inspect(userId, pilot, change.rollbackKeys!, {
+        version: change.version,
+        confirmed: false,
+      });
+      await ingest(pilot);
+      expect(await features(pilotSession)).toEqual(["INBOX"]);
+      expect(await features(controlSession)).toEqual(full);
+      expect(
+        await prisma.account_feature_change.count({
+          where: { account_id: control },
+        }),
+      ).toBe(0);
+    } finally {
+      await prisma.platform_operator.deleteMany({ where: { user_id: userId } });
+      await prisma.account_feature_change.deleteMany({
+        where: { account_id: pilot },
+      });
+      await prisma.account.deleteMany({ where: { id: { in: accounts } } });
     }
   });
 });
