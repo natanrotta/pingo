@@ -22,7 +22,7 @@ import type {
   DealSort,
   PipelineStage,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useDealColumn } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { FiFlag, FiLock, FiPlus } from "@/shared/components/icons";
 import type { DealActions } from "./DealCardView";
 import { useDragFeedback } from "./dragFeedback";

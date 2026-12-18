@@ -15,7 +15,7 @@ import {
   useContactsList,
 } from "@/modules/contacts";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useImportDeals } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useImportDeals } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { FiCheck, FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";

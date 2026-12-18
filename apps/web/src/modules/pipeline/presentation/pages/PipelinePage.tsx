@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
-import { queryKeys } from "@/core/query/queryKeys";
 import { useTags } from "@/modules/contacts";
 import type {
   Pipeline,
@@ -24,8 +22,9 @@ import {
   useDeletePipeline,
   useDeletePipelineGroup,
   usePipelineDetail,
+  useInvalidatePipelineGroups,
   usePipelineGroups,
-} from "@/modules/pipeline/presentation/hooks/usePipeline";
+} from "@/modules/pipeline/application/query/usePipeline";
 import {
   readLastPipelineId,
   rememberPipelineId,
@@ -70,7 +69,7 @@ export function PipelinePage() {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const invalidateGroups = useInvalidatePipelineGroups();
   const { pipelineId } = useParams<{ pipelineId?: string }>();
   const groupsQuery = usePipelineGroups();
   const tagsQuery = useTags();
@@ -99,9 +98,9 @@ export function PipelinePage() {
   useEffect(() => {
     if (!pipelineId || !isPipelineMissing(detailQuery.error)) return;
     rememberPipelineId(null);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.groups() });
+    void invalidateGroups();
     navigate(pipelinePath(), { replace: true });
-  }, [pipelineId, detailQuery.error, queryClient, navigate]);
+  }, [pipelineId, detailQuery.error, invalidateGroups, navigate]);
 
   const open = (next: Opening) =>
     setOpened((previous) => ({ ...next, opening: (previous?.opening ?? 0) + 1 }));

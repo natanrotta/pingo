@@ -21,8 +21,8 @@ import type {
   PipelineDetail,
   PipelineGroupWithPipelines,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import { usePipelineDetail } from "@/modules/pipeline/presentation/hooks/usePipeline";
-import { useCreateDeal } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { usePipelineDetail } from "@/modules/pipeline/application/query/usePipeline";
+import { useCreateDeal } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { MoneyField } from "@/shared/components/forms/MoneyField";
 import { RichTextField } from "@/shared/components/forms/RichTextField";
 import { FiCheck, FiPlus } from "@/shared/components/icons";

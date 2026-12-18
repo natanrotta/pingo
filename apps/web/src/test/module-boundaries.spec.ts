@@ -29,3 +29,25 @@ it("keeps shared UI independent of application and module imports", () => {
     ),
   ).toEqual([]);
 });
+
+it("keeps pilot repositories and query policies out of presentation", () => {
+  const sources = import.meta.glob<string>(
+    [
+      "../modules/{contacts,pipeline}/presentation/**/*.{ts,tsx}",
+      "!**/*.spec.*",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  );
+  for (const module of ["contacts", "pipeline"]) {
+    expect(
+      Object.keys(sources).some((file) => file.includes("/" + module + "/")),
+    ).toBe(true);
+  }
+  expect(
+    Object.keys(sources).filter((file) =>
+      /["'](?:@tanstack\/react-query|@\/core\/(?:di\/repositories|query\/queryKeys)|[^"']*\/infrastructure\/)/.test(
+        sources[file]!,
+      ),
+    ),
+  ).toEqual([]);
+});

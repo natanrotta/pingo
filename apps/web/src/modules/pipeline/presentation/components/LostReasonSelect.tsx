@@ -6,7 +6,7 @@ import type { LostReason } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
   useCreateLostReason,
   useLostReasonPage,
-} from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+} from "@/modules/pipeline/application/query/usePipelineDeals";
 import { SearchSelect } from "@/shared/components/ui/SearchSelect";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 

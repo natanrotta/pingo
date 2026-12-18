@@ -11,7 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AiActionModal, useAiAction } from "@/modules/ai-actions";
 import type { DealEvent } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useDealHistory } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useDealHistory } from "@/modules/pipeline/application/query/usePipelineDeals";
 import {
   dealEventActor,
   dealEventText,

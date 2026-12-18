@@ -27,7 +27,7 @@ import type {
 import {
   type DropPlace,
   withCardMoved,
-} from "@/modules/pipeline/presentation/utils/dealMove";
+} from "@/modules/pipeline/application/query/dealMove";
 
 /** How many deals match the filter, per stage and per status. */
 export function usePipelineBoard(pipelineId: string, filter: DealFilter) {
