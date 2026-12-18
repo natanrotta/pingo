@@ -153,6 +153,9 @@ let onAuthExpired: (() => void) | null = null;
 
 export function setAuthExpiredHandler(handler: () => void) {
   onAuthExpired = handler;
+  return () => {
+    if (onAuthExpired === handler) onAuthExpired = null;
+  };
 }
 
 function clearAuthAndRedirect() {

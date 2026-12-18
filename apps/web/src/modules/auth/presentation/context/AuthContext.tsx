@@ -1,3 +1,7 @@
+import {
+  observeSessionChange,
+  publishSessionChange,
+} from "@/core/http/sessionBoundary";
 import type { VerifyLoginDTO } from "@pingo/shared-types";
 import {
   useCallback,
@@ -9,7 +13,11 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import i18n from "@/shared/i18n";
-import { setAuthExpiredHandler } from "@/core/http/httpClient";
+import { clearSessionScopedStorage } from "@/shared/utils/sessionStorageCleanup";
+import {
+  setRequestAccount,
+  setAuthExpiredHandler,
+} from "@/core/http/httpClient";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import type {
   AuthUser,
@@ -28,22 +36,23 @@ const repo = repositories.auth;
 export function AuthProvider({ children }: PropsWithChildren) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  useEffect(() => {
-    const changed = (event: StorageEvent) => {
-      if (event.key === "pingo:account-change") {
-        queryClient.clear();
-        window.location.reload();
-      }
-    };
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, [queryClient]);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    setAuthExpiredHandler(() => {
+    return observeSessionChange(() => {
+      setRequestAccount();
+      setUser(null);
+      queryClient.clear();
+      window.location.reload();
+    });
+  }, [queryClient]);
+
+  useEffect(() => {
+    return setAuthExpiredHandler(() => {
+      setRequestAccount();
+      publishSessionChange();
       setUser(null);
       // Wipe every TanStack Query cache entry — the next user (or the same
       // user after a token refresh) must never inherit the previous session's
@@ -80,20 +89,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const signIn = useCallback(async (input: VerifyLoginDTO) => {
-    setIsSubmitting(true);
+  const beginSession = useCallback(
+    (next: AuthUser) => {
+      clearSessionScopedStorage();
+      queryClient.clear();
+      setUser(next);
+      publishSessionChange();
+      if (next.language) void i18n.changeLanguage(next.language);
+    },
+    [queryClient],
+  );
 
-    try {
-      const session = await repo.signIn(input);
-      setUser(session.user);
-      if (session.user.language) {
-        void i18n.changeLanguage(session.user.language);
+  const signIn = useCallback(
+    async (input: VerifyLoginDTO) => {
+      setIsSubmitting(true);
+
+      try {
+        const session = await repo.signIn(input);
+        beginSession(session.user);
+        return session;
+      } finally {
+        setIsSubmitting(false);
       }
-      return session;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+    },
+    [beginSession],
+  );
 
   const signUp = useCallback(async (input: SignUpInput) => {
     setIsSubmitting(true);
@@ -116,35 +136,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
     repo.discardEmailVerification();
   }, []);
 
-  const verifyEmailPin = useCallback(async (pin: string) => {
-    setIsSubmitting(true);
+  const verifyEmailPin = useCallback(
+    async (pin: string) => {
+      setIsSubmitting(true);
 
-    try {
-      const session = await repo.verifyEmailPin(pin);
-      setUser(session.user);
-      if (session.user.language) {
-        void i18n.changeLanguage(session.user.language);
+      try {
+        const session = await repo.verifyEmailPin(pin);
+        beginSession(session.user);
+        return session;
+      } finally {
+        setIsSubmitting(false);
       }
-      return session;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+    },
+    [beginSession],
+  );
 
-  const signInWithGoogle = useCallback(async (input: GoogleSignInInput) => {
-    setIsSubmitting(true);
+  const signInWithGoogle = useCallback(
+    async (input: GoogleSignInInput) => {
+      setIsSubmitting(true);
 
-    try {
-      const session = await repo.signInWithGoogle(input);
-      setUser(session.user);
-      if (session.user.language) {
-        void i18n.changeLanguage(session.user.language);
+      try {
+        const session = await repo.signInWithGoogle(input);
+        beginSession(session.user);
+        return session;
+      } finally {
+        setIsSubmitting(false);
       }
-      return session;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+    },
+    [beginSession],
+  );
 
   const updateProfile = useCallback(async (input: UpdateProfileInput) => {
     const updatedUser = await repo.updateProfile(input);
@@ -176,12 +196,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     try {
       await repo.signOut();
-      localStorage.setItem("pingo:account-change", crypto.randomUUID());
+    } finally {
+      setRequestAccount();
+      publishSessionChange();
       setUser(null);
       // Wipe every TanStack Query cache entry so the next signed-in user never
       // inherits the previous user's cached data.
       queryClient.clear();
-    } finally {
       setIsSubmitting(false);
     }
   }, [queryClient]);

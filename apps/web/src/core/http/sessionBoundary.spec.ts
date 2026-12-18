@@ -1,0 +1,30 @@
+import { expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
+import { observeSessionChange, publishSessionChange } from "./sessionBoundary";
+
+it("clears the receiving tab and preserves device preferences without rebroadcast", () => {
+  const cache = new QueryClient();
+  cache.setQueryData(["contacts"], ["private"]);
+  localStorage.setItem(STORAGE_KEYS.textSize, "lg");
+  localStorage.setItem(STORAGE_KEYS.lastPipeline, "previous");
+  sessionStorage.setItem(STORAGE_KEYS.emailVerifyToken, "private");
+  const reset = vi.fn(() => cache.clear());
+  const dispose = observeSessionChange(reset);
+  publishSessionChange();
+  const key = "pingo:account-change";
+  const marker = localStorage.getItem(key);
+  expect(marker).toBeTruthy();
+  expect(reset).not.toHaveBeenCalled();
+  window.dispatchEvent(new StorageEvent("storage", { key: "other" }));
+  expect(reset).not.toHaveBeenCalled();
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: marker }));
+  dispose();
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(cache.getQueryData(["contacts"])).toBeUndefined();
+  expect(localStorage.getItem(key)).toBe(marker);
+  expect(localStorage.getItem(STORAGE_KEYS.textSize)).toBe("lg");
+  expect(localStorage.getItem(STORAGE_KEYS.lastPipeline)).toBeNull();
+  expect(sessionStorage.getItem(STORAGE_KEYS.emailVerifyToken)).toBeNull();
+});

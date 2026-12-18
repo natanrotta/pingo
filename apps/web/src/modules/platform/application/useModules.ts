@@ -1,3 +1,4 @@
+import { publishSessionChange } from "@/core/http/sessionBoundary";
 import { useState } from "react";
 import { type PlatformFeature } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
@@ -46,7 +47,7 @@ export function useModules() {
   async function save() {
     if (!review) return;
     await platform.commit(review, confirmed);
-    localStorage.setItem("pingo:account-change", crypto.randomUUID());
+    publishSessionChange();
     window.location.reload();
   }
   return {

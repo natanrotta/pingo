@@ -1,3 +1,4 @@
+import { publishSessionChange } from "@/core/http/sessionBoundary";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { repositories } from "@/core/di/repositories";
@@ -8,7 +9,7 @@ export function useSelectAccount() {
     try {
       await repositories.auth.selectAccount(accountId);
       cache.clear();
-      localStorage.setItem("pingo:account-change", crypto.randomUUID());
+      publishSessionChange();
       window.location.replace("/");
     } catch (error) {
       showError(error);
