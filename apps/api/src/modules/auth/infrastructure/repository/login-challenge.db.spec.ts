@@ -41,6 +41,43 @@ describe.skipIf(noTestDatabase)("Login codes", () => {
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
   });
+  it("rejects expired codes and caps a resend at the original window", async () => {
+    const now = Date.now();
+    const created = now - 11 * 60_000;
+    await prisma.login_challenge.update({
+      where: { id },
+      data: {
+        created_at: new Date(created),
+        sent_at: new Date(created),
+        expires_at: new Date(created + 10 * 60_000),
+      },
+    });
+    expect(await store.consume(id, "correct")).toBeNull();
+    const expiry = await store.issue({ userId, version: 0 }, id, "new", true);
+    expect(expiry.getTime()).toBe(created + 15 * 60_000);
+    expect(await store.consume(id, "new")).toEqual({ userId, version: 0 });
+  });
+
+  it("reserves only one remaining send under concurrent resends", async () => {
+    await prisma.login_challenge.update({
+      where: { id },
+      data: { sends: 2, sent_at: new Date(Date.now() - 61_000) },
+    });
+    const results = await Promise.allSettled(
+      ["left", "right"].map((hash) =>
+        store.issue({ userId, version: 0 }, id, hash, true),
+      ),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const row = await prisma.login_challenge.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(row.sends).toBe(3);
+    expect(row.code_hash).toBe(
+      results[0]?.status === "fulfilled" ? "left" : "right",
+    );
+  });
+
   it("keeps failed attempts across resends", async () => {
     await expect(
       store.issue({ userId, version: 0 }, id, "next", true),
