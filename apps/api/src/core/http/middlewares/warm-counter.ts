@@ -1,8 +1,8 @@
 import { MemoryStore, type Store } from "express-rate-limit";
 
-// Auth counts all requests. Keep a warm local window so losing the shared
+// For limiters that count all requests. Keep a warm local window so losing the shared
 // store midway through a burst does not give this process a fresh quota.
-export function authCounter(shared: Store | undefined): Store | undefined {
+export function warmCounter(shared: Store | undefined): Store | undefined {
   if (!shared) return undefined;
   const local = new MemoryStore();
   return {

@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
 import { ErrorCodes } from "@shared/error";
@@ -13,10 +14,10 @@ import { i18n } from "@shared/i18n";
 export const templateSyncRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 10,
-  store: createRateLimitStore("template-sync"),
+  store: warmCounter(createRateLimitStore("template-sync")),
   // Fail-open, like every other limiter: an import that runs in this process
   // is reused, so a burst still runs few imports per WABA.
-  passOnStoreError: true,
+  passOnStoreError: false,
   keyGenerator: (req) => req.auth.accountId,
   handler: (req, res) => {
     const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {

@@ -260,8 +260,10 @@ against a control under comparable traffic before changing limits.
   minute. Public API tokens have 120 per minute. Authentication, login verification,
   resend and refresh use separate 10 per 15 minute IP windows. Check 429 responses
   and Retry-After by surface before increasing any budget.
-- Redis commands have an 800 ms timeout. General HTTP limits fail open on
-  shared counter errors. Each authentication limiter keeps a warm per-process
+- Redis commands have an 800 ms timeout. Global IP and dashboard user limits fail open on
+  shared counter errors. Authentication, OAuth registration and authorization,
+  API tokens, Meta credentials, template sync, notice codes, webhook tests
+  and email limiters each keep a warm per-process
   counter and uses the larger count on recovery. During an outage the aggregate
   allowance may reach the per-process limit times the number of replicas.
   Password login challenges independently enforce their PostgreSQL attempt budget.

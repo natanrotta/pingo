@@ -1,4 +1,4 @@
-import { authCounter } from "./auth-counter";
+import { warmCounter } from "./warm-counter";
 import rateLimit from "express-rate-limit";
 import { env } from "../../config";
 import { i18n } from "@shared/i18n";
@@ -20,7 +20,7 @@ const limit = (name: string) =>
   rateLimit({
     windowMs: env.RATE_LIMIT_AUTH_WINDOW_MS,
     max: env.RATE_LIMIT_AUTH_MAX,
-    store: authCounter(createRateLimitStore(name)),
+    store: warmCounter(createRateLimitStore(name)),
     passOnStoreError: false,
     handler: (req, res) => {
       const locale = req.locale || "pt-BR";
