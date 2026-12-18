@@ -268,3 +268,31 @@ Record both versions and selections. The module editor preview remains authorita
 for dependencies, effective permissions and revoked grants. Repeat after each change.
 A control version or selection change invalidates the comparison. A rollback is a
 new pilot version and must leave the control unchanged.
+
+### Manual feature changes in PostgreSQL
+
+For now, the operator applies feature changes directly in PostgreSQL. Deploying
+the application leaves existing accounts unchanged. Use the read-only check
+above for a pilot with a control account.
+
+1. Confirm the environment, account, authorized operator and current version.
+   Record the full current selection. Use the editor preview or the rules in
+   [featureSelection](apps/api/src/modules/platform/domain/feature-selection.ts)
+   to verify the requested keys, dependencies and affected grants. A selected
+   module can be inactive when a dependency is missing. Confirm removals
+   before proceeding. Disabling a channel stops ingestion, including history.
+2. Mirror the [platform transaction](apps/api/src/modules/platform/infrastructure/platform-repository.ts)
+   in one transaction. Skip unchanged selections. Increment
+   `account.feature_version` once, matching the target ID, expected version
+   and `deleted_at IS NULL`. Roll back unless exactly one account matched.
+3. For that account, remove grants in `account_membership_feature` and
+   `account_invite_feature` for every revoked key, including dependencies'
+   affected modules that remain selected. Apply the selection changes to
+   `account_feature`. Record the account, new version, operator ID and full
+   `previous` and `selected` arrays in `account_feature_change`. Verify the
+   resulting selection and audit entry before committing.
+4. Recheck effective access and channel ingestion after commit. Compare
+   latency, memory, errors and queue health with the baseline. To revert,
+   apply the recorded previous selection through the same steps as a new
+   version. Review revoked member and invitation grants separately. Restoring
+   a module does not automatically restore those grants.
