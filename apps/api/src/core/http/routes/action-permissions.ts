@@ -1,0 +1,31 @@
+import { Router } from "express";
+import { requireFeature } from "../middlewares/account-access";
+
+// Additional action requirements. Module guards still apply on the mount.
+export const actionPermissions = Router();
+const routes = actionPermissions;
+const emailAdmin = requireFeature("EMAIL_MARKETING", true);
+const aiAdmin = requireFeature("AI_ACTIONS", true);
+const contacts = requireFeature("CONTACTS");
+const campaigns = "/email-marketing/campaigns";
+
+routes.use("/email-marketing/connection", emailAdmin);
+routes.post([campaigns, campaigns + "/audience"], contacts);
+routes.patch(campaigns + "/:id", contacts);
+for (const action of ["schedule", "start", "resume"]) {
+  routes.post(campaigns + "/:id/" + action, emailAdmin, contacts);
+}
+for (const action of ["unschedule", "pause", "cancel"]) {
+  routes.post(campaigns + "/:id/" + action, emailAdmin);
+}
+routes.post("/ai/agents", aiAdmin);
+routes.patch("/ai/agents/:id", aiAdmin);
+routes.delete("/ai/agents/:id", aiAdmin);
+routes.post("/ai/actions/:id/approve", aiAdmin);
+routes.use("/ai/notifications", aiAdmin);
+routes.post("/official/templates/sync", requireFeature("TEMPLATES", true));
+routes.post("/official/devices/:id/messages", (req, res, next) =>
+  req.body?.message?.type === "template"
+    ? requireFeature("TEMPLATES")(req, res, next)
+    : next(),
+);

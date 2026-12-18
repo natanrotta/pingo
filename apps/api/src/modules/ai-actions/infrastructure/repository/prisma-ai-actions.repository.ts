@@ -341,11 +341,28 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
     data: AiActionTransition,
   ): Promise<AiAction | null> {
     try {
+      if (data.status === "approved" && !data.decidedByUserId) return null;
       const moved = await prisma.$transaction(async (tx) => {
         const { count } = await tx.ai_action.updateMany({
           where: {
             id,
             account_id: accountId,
+            // Applies to dashboard and delayed phone replies at decision time.
+            ...(data.status === "approved" &&
+              data.decidedByUserId && {
+                account: {
+                  deleted_at: null,
+                  features: { some: { key: "AI_ACTIONS" } },
+                  memberships: {
+                    some: {
+                      user_id: data.decidedByUserId,
+                      deleted_at: null,
+                      role: "ADMIN",
+                      user: { deleted_at: null, status: "ACTIVE" },
+                    },
+                  },
+                },
+              }),
             status: { in: from.map((s) => upper<ai_action_status>(s)) },
           },
           data: {

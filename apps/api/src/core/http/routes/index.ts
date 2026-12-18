@@ -1,3 +1,4 @@
+import { actionPermissions } from "./action-permissions";
 import { channelPermissions } from "./channel-permissions";
 import { platformRoutes } from "@modules/platform/infrastructure/platform.routes";
 import { channelAccess } from "../middlewares/channel-access";
@@ -70,6 +71,7 @@ router.use((req, res, next) =>
     : next(),
 );
 router.use(channelPermissions);
+router.use(actionPermissions);
 router.use(
   ["/chats/:id/scheduled-messages", "/scheduled-messages"],
   requireFeature("SCHEDULED_MESSAGES"),

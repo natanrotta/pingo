@@ -320,3 +320,18 @@ above for a pilot with a control account.
    apply the recorded previous selection through the same steps as a new
    version. Review revoked member and invitation grants separately. Restoring
    a module does not automatically restore those grants.
+
+### Dashboard action permissions
+
+The API checks the active membership and module before each dashboard action.
+Administrative actions require the ADMIN role in that account.
+
+| Area | Additional requirements |
+|---|---|
+| Email connection and bulk campaign commands | ADMIN. Creation, editing, audience preview, scheduling, starting and resuming require CONTACTS. Pausing, cancelling and unscheduling remain available to administrators without CONTACTS. |
+| AI actions | ADMIN for agent writes, notification settings and approvals. Phone and dashboard approvals recheck active administrator membership and AI_ACTIONS in the transition itself. The action catalog checks the target modules before execution. |
+| Official WhatsApp | Template sends require TEMPLATES in addition to the channel and INBOX. Synchronization requires ADMIN and TEMPLATES. |
+| Device operations | Channel and DEVICES administration for pairing and credential changes. Webhook management additionally requires DEVICE_WEBHOOKS. |
+
+Revocation prevents new approvals. It cannot recall an operation already
+accepted by an external service. Check delivery state before any retry.
