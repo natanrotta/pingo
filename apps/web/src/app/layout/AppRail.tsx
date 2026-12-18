@@ -179,7 +179,7 @@ const RailItem = memo(function RailItem({
  *  corners that join it to the panel. */
 function ActiveTab({ index }: { index: number }) {
   const corner = (at: string) =>
-    `radial-gradient(circle at ${at}, transparent 13.5px, {colors.bg.canvas} 14px)`;
+    `radial-gradient(circle at ${at}, transparent 13.5px, var(--page-surface) 14px)`;
 
   return (
     <Box
@@ -187,14 +187,14 @@ function ActiveTab({ index }: { index: number }) {
       data-cy="nav-active-tab"
       position="absolute"
       left="16px"
-      w="60px"
+      right="-1px"
       h="44px"
       top={0}
       // `transform`, not `top`: the slide runs on the compositor.
       transform={`translateY(${Math.max(index, 0) * ITEM_STEP}px)`}
       opacity={index >= 0 ? 1 : 0}
       borderStartRadius="22px"
-      bg="bg.canvas"
+      bg="var(--page-surface)"
       pointerEvents="none"
       transition="transform 0.55s var(--chakra-easings-glide), opacity 0.25s ease"
       _motionReduce={{ transition: "none" }}
