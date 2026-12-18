@@ -207,3 +207,30 @@ describe.skipIf(noTestDatabase)("platform permissions", () => {
     }
   });
 });
+
+it.skipIf(noTestDatabase)(
+  "snapshots all current keys only at account creation",
+  async () => {
+    const key = "TEST_" + randomUUID().replaceAll("-", "");
+    await prisma.$transaction(async (tx) => {
+      const create = () => tx.account.create({ data: { name: "snapshot" } });
+      const first = await create();
+      const keys = async (id: string) =>
+        (await tx.account_feature.findMany({ where: { account_id: id } }))
+          .map((r) => r.key)
+          .sort();
+      const original = (await tx.feature.findMany()).map((r) => r.key).sort();
+      expect(await keys(first.id)).toEqual(original);
+      await tx.feature.create({ data: { key } });
+      const second = await create();
+      expect(await keys(first.id)).toEqual(original);
+      expect(await keys(second.id)).toEqual([...original, key].sort());
+      await tx.account_feature.create({ data: { account_id: first.id, key } });
+      expect(await keys(first.id)).toEqual(await keys(second.id));
+      await tx.account.deleteMany({
+        where: { id: { in: [first.id, second.id] } },
+      });
+      await tx.feature.delete({ where: { key } });
+    });
+  },
+);
