@@ -6,7 +6,7 @@ import axios, {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCodes } from "@pingo/shared-types";
-import { httpClient } from "./httpClient";
+import { httpClient, setRequestAccount } from "./httpClient";
 
 const CSRF_COOKIE = "pingo_csrf";
 
@@ -62,6 +62,7 @@ describe("httpClient silent refresh", () => {
   afterEach(() => {
     httpClient.defaults.adapter = originalAdapter;
     refreshSpy.mockRestore();
+    setRequestAccount();
     setCsrfCookie(null);
   });
 
@@ -94,6 +95,62 @@ describe("httpClient silent refresh", () => {
     expect(attempts).toBe(20);
     expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(refreshSpy.mock.calls[0]?.[2]).toMatchObject({ timeout: 15_000 });
+  });
+
+  it("never replays a write on a generic proxy 401", async () => {
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError("401", "ERR_BAD_REQUEST", config, null, {
+        config,
+        data: "Unauthorized",
+        status: 401,
+        statusText: "Unauthorized",
+        headers: {},
+      });
+    });
+    httpClient.defaults.adapter = adapter;
+    await expect(httpClient.post("/contacts", {})).rejects.toMatchObject({
+      statusCode: 401,
+    });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
+  it("drops a pending write when the active account changes", async () => {
+    setRequestAccount("a");
+    refreshSpy.mockImplementationOnce(async () => {
+      setRequestAccount("b");
+      return { data: {} };
+    });
+    const adapter = vi.fn(expiringAdapter());
+    httpClient.defaults.adapter = adapter;
+    const error = await httpClient
+      .post("/contacts", {})
+      .catch((e: unknown) => e);
+    expect(axios.isCancel(error)).toBe(true);
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels one waiter without interrupting another request", async () => {
+    const controller = new AbortController();
+    let finish!: () => void;
+    refreshSpy.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ data: {} });
+      }),
+    );
+    const a = httpClient
+      .get("/devices", {
+        signal: controller.signal,
+        adapter: expiringAdapter(),
+      })
+      .catch((e: unknown) => e);
+    const b = httpClient.get("/contacts", { adapter: expiringAdapter() });
+    await vi.waitFor(() => expect(refreshSpy).toHaveBeenCalledTimes(1));
+    controller.abort();
+    expect(axios.isCancel(await a)).toBe(true);
+    finish();
+    await expect(b).resolves.toEqual({ retried: true });
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
   });
 
   it("keeps session data on a transient refresh failure", async () => {

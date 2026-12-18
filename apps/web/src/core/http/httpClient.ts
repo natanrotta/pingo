@@ -214,8 +214,11 @@ httpClient.interceptors.response.use(
     // A domain 401 (e.g. wrong password on a sensitive action) must
     // NOT log the user out — it falls through to the generic AppError reject so
     // the caller can show the error inline.
-    const isAppTokenExpiry =
-      !apiError?.code || SESSION_REFRESH_CODES.has(apiError.code);
+    // A proxy's generic 401 is insufficient evidence that a write was
+    // rejected before execution. Only replay it for explicit auth failures.
+    const isAppTokenExpiry = apiError?.code
+      ? SESSION_REFRESH_CODES.has(apiError.code)
+      : ["get", "head", "options"].includes(originalRequest.method ?? "get");
 
     if (status === 401 && !originalRequest._retry && isAppTokenExpiry) {
       // A flagged silent session probe (the `/auth/me` call in getCurrentUser)
@@ -274,6 +277,9 @@ httpClient.interceptors.response.use(
         refresh = null;
       });
       await waitForRefresh(refresh, originalRequest.signal);
+      if (originalRequest.headers["X-Account-Id"] !== accountId) {
+        throw new axios.CanceledError("Account changed during refresh");
+      }
       return httpClient(originalRequest);
     }
 
