@@ -32,6 +32,10 @@ export class ResendMailProvider implements IMailProvider {
   }
 
   async send(input: SendMailInput): Promise<void> {
+    await this.submit(input);
+  }
+
+  async submit(input: SendMailInput, idempotencyKey?: string): Promise<string> {
     const shouldRedirect =
       env.NODE_ENV !== "production" && Boolean(env.MAIL_DEV_REDIRECT_TO);
     const to = shouldRedirect ? env.MAIL_DEV_REDIRECT_TO! : input.to;
@@ -41,27 +45,30 @@ export class ResendMailProvider implements IMailProvider {
 
     if (shouldRedirect) {
       this.logger.warn(
-        { redirectedTo: to },
+        { operation: "mail-redirect" },
         "[ResendMailProvider] Dev redirect active — rerouting outgoing email",
       );
     }
 
     const { data, error } = await this.client.emails
-      .send({
-        from: env.MAIL_FROM,
-        to,
-        subject,
-        html: input.html,
-        text: input.text,
-        ...(input.attachments && input.attachments.length > 0
-          ? {
-              attachments: input.attachments.map((att) => ({
-                filename: att.filename,
-                content: att.content,
-              })),
-            }
-          : {}),
-      })
+      .send(
+        {
+          from: env.MAIL_FROM,
+          to,
+          subject,
+          html: input.html,
+          text: input.text,
+          ...(input.attachments && input.attachments.length > 0
+            ? {
+                attachments: input.attachments.map((att) => ({
+                  filename: att.filename,
+                  content: att.content,
+                })),
+              }
+            : {}),
+        },
+        ...(idempotencyKey ? [{ idempotencyKey }] : []),
+      )
       .catch(() => ({ data: null, error: true }));
 
     if (error || !data?.id) {
@@ -78,8 +85,9 @@ export class ResendMailProvider implements IMailProvider {
     }
 
     this.logger.info(
-      { messageId: data?.id },
-      "[ResendMailProvider] Email sent",
+      { messageId: data.id },
+      "[ResendMailProvider] Email accepted for delivery",
     );
+    return data.id;
   }
 }
