@@ -1,7 +1,14 @@
+import { useAuth } from "@/modules/auth";
 import { useState } from "react";
 import { Box, Button } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { FiCalendar, FiPause, FiPlay, FiSend, FiX } from "@/shared/components/icons";
+import {
+  FiCalendar,
+  FiPause,
+  FiPlay,
+  FiSend,
+  FiX,
+} from "@/shared/components/icons";
 import { SectionCardSkeleton } from "@/shared/components/skeletons/SectionCardSkeleton";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
@@ -97,7 +104,15 @@ export function EmailCampaignModal({
           ? t("detail.actions.discard")
           : t(`detail.actions.${action}`);
 
-  const actions = campaign ? ACTIONS[campaign.status] : [];
+  const active = useAuth().user?.active;
+  const actions =
+    campaign && active?.role === "ADMIN"
+      ? ACTIONS[campaign.status].filter(
+          (action) =>
+            active.features.includes("CONTACTS") ||
+            !["start", "schedule", "resume"].includes(action),
+        )
+      : [];
 
   return (
     <AppModal
@@ -124,7 +139,9 @@ export function EmailCampaignModal({
                   size="sm"
                   variant={isCancel ? "ghost" : "outline"}
                   colorPalette={isCancel ? "red" : undefined}
-                  loading={command.isPending && command.variables?.command === action}
+                  loading={
+                    command.isPending && command.variables?.command === action
+                  }
                   disabled={command.isPending}
                   onClick={() =>
                     action === "schedule"

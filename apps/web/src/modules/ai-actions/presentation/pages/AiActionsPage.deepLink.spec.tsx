@@ -130,3 +130,9 @@ describe("AiActionsPage: the action of the link", () => {
     expect(toasts.create).toHaveBeenCalledTimes(1);
   });
 });
+
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "ADMIN", features: ["CONTACTS"] } },
+  }),
+}));

@@ -1,3 +1,4 @@
+import { useAuth } from "@/modules/auth";
 import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
@@ -72,6 +73,7 @@ export function PendingActionsTab({
     [applied, today],
   );
   const query = useAiActionsList("pending", listFilter);
+  const admin = useAuth().user?.active?.role === "ADMIN";
   const blocked = useRetryBlocked(retryDeadline(query));
   const { approve, refuse, assume, busy } = useAiActionDecisions();
   const rows = useMemo(
@@ -175,17 +177,19 @@ export function PendingActionsTab({
                       <FiX />
                     </Icon>
                   </IconButton>
-                  <Button
-                    size="xs"
-                    onClick={() => approve(action)}
-                    loading={answering === "approve"}
-                    disabled={busy !== null}
-                  >
-                    <Icon boxSize={3.5}>
-                      <FiCheck />
-                    </Icon>
-                    {t("pending.approve")}
-                  </Button>
+                  {admin && (
+                    <Button
+                      size="xs"
+                      onClick={() => approve(action)}
+                      loading={answering === "approve"}
+                      disabled={busy !== null}
+                    >
+                      <Icon boxSize={3.5}>
+                        <FiCheck />
+                      </Icon>
+                      {t("pending.approve")}
+                    </Button>
+                  )}
                 </>
               )}
             </Flex>
@@ -193,7 +197,7 @@ export function PendingActionsTab({
         },
       },
     ],
-    [t, busy, approve, refuse, assume],
+    [admin, t, busy, approve, refuse, assume],
   );
 
   return (

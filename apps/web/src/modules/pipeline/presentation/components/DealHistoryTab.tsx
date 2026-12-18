@@ -1,3 +1,6 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
+import { useAuth } from "@/modules/auth";
 import { memo, useEffect, useState } from "react";
 import {
   Box,
@@ -39,8 +42,10 @@ export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
   const { t: tc } = useTranslation("common");
   const { showError } = useNotify();
   const query = useDealHistory(pipelineId, dealId);
+  const wait = useRetryBlocked(retryDeadline(query));
   const [actionId, setActionId] = useState<string | null>(null);
-  const action = useAiAction(actionId);
+  const canViewAction = useAuth().user?.active?.features.includes("AI_ACTIONS");
+  const action = useAiAction(canViewAction ? actionId : null);
 
   const { isError: isActionError, error: actionError } = action;
   useEffect(() => {
@@ -74,6 +79,7 @@ export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
           type="button"
           size="xs"
           variant="outline"
+          disabled={wait || query.isFetching}
           onClick={() => void query.refetch()}
         >
           {t("error.retry")}
@@ -104,17 +110,18 @@ export function DealHistoryTab({ pipelineId, dealId }: DealHistoryTabProps) {
             content: dealEventText(event, t, tc),
             meta: dealEventActor(event, t),
             marker: <DealEventMarker event={event} />,
-            aside: event.aiActionId ? (
-              <ViewActionButton
-                actionId={event.aiActionId}
-                isOpening={actionId === event.aiActionId && action.isLoading}
-                onOpenAction={setActionId}
-              />
-            ) : undefined,
+            aside:
+              canViewAction && event.aiActionId ? (
+                <ViewActionButton
+                  actionId={event.aiActionId}
+                  isOpening={actionId === event.aiActionId && action.isLoading}
+                  onOpenAction={setActionId}
+                />
+              ) : undefined,
           }))}
         />
       </Box>
-      {actionId && action.data ? (
+      {canViewAction && actionId && action.data ? (
         <AiActionModal action={action.data} onClose={() => setActionId(null)} />
       ) : null}
     </>

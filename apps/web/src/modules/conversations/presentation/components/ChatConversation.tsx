@@ -419,6 +419,7 @@ export function ChatConversation({
             title={t("error.title")}
             description={t("error.description")}
             actionLabel={tc("actions.retry")}
+            actionDisabled={thread.retryBlocked}
             onAction={() => void thread.refetch()}
           />
         </Flex>
@@ -443,6 +444,7 @@ export function ChatConversation({
         label={t("thread", { name: chatTitle(chat, t) })}
         hasOlder={thread.hasOlder}
         isLoadingOlder={thread.isLoadingOlder}
+        retryBlocked={thread.retryBlocked}
         isOlderError={thread.isOlderError}
         onLoadOlder={thread.loadOlder}
         renderEntry={renderEntry}

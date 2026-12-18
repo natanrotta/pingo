@@ -43,22 +43,28 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const canManage = user?.active?.role === "ADMIN";
+  const approvals =
+    canManage && !!user?.active?.features.includes("AI_ACTIONS");
   const section: SettingsSectionKey =
-    isSection(requested) && (requested !== "team" || canManage)
+    isSection(requested) &&
+    (requested !== "team" || canManage) &&
+    (requested !== "approvals" || approvals)
       ? requested
       : "profile";
 
   const items = useMemo<SettingsNavItem<SettingsSectionKey>[]>(
     () =>
-      SECTIONS.filter((value) => value !== "team" || canManage).map(
-        (value) => ({
-          value,
-          icon: ICONS[value],
-          label: t(`page.nav.${value}.label`),
-          hint: t(`page.nav.${value}.hint`),
-        }),
-      ),
-    [t, canManage],
+      SECTIONS.filter(
+        (value) =>
+          (value !== "team" || canManage) &&
+          (value !== "approvals" || approvals),
+      ).map((value) => ({
+        value,
+        icon: ICONS[value],
+        label: t(`page.nav.${value}.label`),
+        hint: t(`page.nav.${value}.hint`),
+      })),
+    [t, canManage, approvals],
   );
 
   const handleSection = useCallback(

@@ -12,6 +12,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
     user: {
       id: "u1",
+      active: { role: "ADMIN", features: ["AI_ACTIONS"] },
       name: "Ana Teste",
       email: "ana@teste.com",
       emailVerified: true,
@@ -87,6 +88,7 @@ describe("SettingsPage", () => {
       "PerfilNome, avatar e senha",
       "PreferênciasTema, texto e idioma",
       "AprovaçõesWhatsApp e mensagem",
+      "EquipePessoas e módulos",
     ]);
     expect(navItem(/^Aprovações/)).toHaveAttribute("aria-current", "page");
     expect(

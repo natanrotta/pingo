@@ -906,3 +906,9 @@ describe("AiActionsPage: the action's modal", () => {
     );
   });
 });
+
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "ADMIN", features: ["CONTACTS"] } },
+  }),
+}));

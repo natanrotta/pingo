@@ -63,6 +63,7 @@ interface ChatListViewProps {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   /** The last next page failed. */
+  retryBlocked?: boolean;
   hasLoadMoreFailed: boolean;
   onLoadMore: () => void;
   onOpen: (chat: Chat) => void;
@@ -83,6 +84,7 @@ export function ChatListView({
   now,
   hasNextPage,
   isFetchingNextPage,
+  retryBlocked,
   hasLoadMoreFailed,
   onLoadMore,
   onOpen,
@@ -226,7 +228,12 @@ export function ChatListView({
       {hasNextPage && hasLoadMoreFailed ? (
         // Out of the listbox: a listbox holds only options.
         <Flex justify="center" py={3}>
-          <Button size="xs" variant="outline" onClick={onLoadMore}>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={retryBlocked || isFetchingNextPage}
+            onClick={onLoadMore}
+          >
             {tc("actions.retry")}
           </Button>
         </Flex>

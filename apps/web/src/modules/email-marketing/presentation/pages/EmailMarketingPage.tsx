@@ -1,3 +1,4 @@
+import { useAuth } from "@/modules/auth";
 import { useCallback, useMemo, useState } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
@@ -40,12 +41,20 @@ const isTab = (value: string | null): value is EmailMarketingTab =>
 export function EmailMarketingPage() {
   const { t } = useTranslation("emailMarketing");
   const [params, setParams] = useSearchParams();
+  const active = useAuth().user?.active;
+  const admin = active?.role === "ADMIN";
+  const canCreate = admin && active?.features.includes("CONTACTS");
   const requested = params.get("tab");
-  const tab: EmailMarketingTab = isTab(requested) ? requested : "campaigns";
+  const tab: EmailMarketingTab =
+    isTab(requested) && (requested !== "connection" || admin)
+      ? requested
+      : "campaigns";
   const campaignId = params.get(CAMPAIGN_PARAM);
   const [isCreating, setCreating] = useState(false);
   /** `null`: a new template; `undefined`: the editor is closed. */
-  const [editing, setEditing] = useState<EmailTemplate | null | undefined>(undefined);
+  const [editing, setEditing] = useState<EmailTemplate | null | undefined>(
+    undefined,
+  );
   const { data: templates } = useEmailTemplates();
   useEmailCampaignsLive();
 
@@ -82,9 +91,11 @@ export function EmailMarketingPage() {
     () => [
       { value: "campaigns", label: t("page.tabs.campaigns") },
       { value: "templates", label: t("page.tabs.templates") },
-      { value: "connection", label: t("page.tabs.connection") },
+      ...(admin
+        ? [{ value: "connection", label: t("page.tabs.connection") }]
+        : []),
     ],
-    [t],
+    [t, admin],
   );
 
   const handleTab = useCallback(
@@ -112,14 +123,22 @@ export function EmailMarketingPage() {
         actions={
           <Flex align="center" gap="2" wrap="wrap">
             <EmailQuotaHeader />
-            {tab === "campaigns" ? (
-              <Button size="sm" onClick={openNewCampaign} data-cy="email-campaign-new">
+            {canCreate && tab === "campaigns" ? (
+              <Button
+                size="sm"
+                onClick={openNewCampaign}
+                data-cy="email-campaign-new"
+              >
                 <FiPlus />
                 {t("campaigns.new")}
               </Button>
             ) : null}
             {tab === "templates" ? (
-              <Button size="sm" onClick={openNewTemplate} data-cy="email-template-new">
+              <Button
+                size="sm"
+                onClick={openNewTemplate}
+                data-cy="email-template-new"
+              >
                 <FiPlus />
                 {t("templates.new")}
               </Button>
@@ -133,7 +152,9 @@ export function EmailMarketingPage() {
         mx={PAGE_GUTTER_X_BLEED}
         mt={PAGE_GUTTER_TOP_BLEED}
         pb={isList ? undefined : "10"}
-        {...(isList ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" } : {})}
+        {...(isList
+          ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" }
+          : {})}
       >
         <PageTabs
           items={items}
@@ -146,12 +167,25 @@ export function EmailMarketingPage() {
           <Box
             px={PAGE_GUTTER_X}
             pt={PAGE_GUTTER_TOP}
-            {...(isList ? { display: "flex", flexDirection: "column", flex: "1", minH: "0" } : {})}
+            {...(isList
+              ? {
+                  display: "flex",
+                  flexDirection: "column",
+                  flex: "1",
+                  minH: "0",
+                }
+              : {})}
           >
             {tab === "campaigns" ? (
-              <EmailCampaignsPanel onOpen={openCampaign} onNew={openNewCampaign} />
+              <EmailCampaignsPanel
+                onOpen={openCampaign}
+                onNew={canCreate ? openNewCampaign : undefined}
+              />
             ) : tab === "templates" ? (
-              <EmailTemplatesPanel onOpen={setEditing} onNew={openNewTemplate} />
+              <EmailTemplatesPanel
+                onOpen={setEditing}
+                onNew={openNewTemplate}
+              />
             ) : (
               <EmailConnectionPanel />
             )}
@@ -163,7 +197,7 @@ export function EmailMarketingPage() {
         onClose={() => setCampaign(null)}
         onOpenTemplate={openTemplateById}
       />
-      {isCreating ? (
+      {canCreate && isCreating ? (
         <EmailCampaignCreateModal
           isOpen
           onClose={() => setCreating(false)}
