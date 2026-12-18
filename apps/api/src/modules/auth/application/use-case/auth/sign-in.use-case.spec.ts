@@ -39,7 +39,7 @@ describe("SignInUseCase", () => {
     );
   });
 
-  it("returns a full session + user profile when credentials are valid", async () => {
+  it("returns only the user when credentials are valid", async () => {
     const user = makeUser({ password: "hashed-pw" });
     userRepository.findByEmail.mockResolvedValue(user);
     hashProvider.compare.mockResolvedValue(true);
@@ -50,14 +50,9 @@ describe("SignInUseCase", () => {
     });
 
     expect(hashProvider.compare).toHaveBeenCalledWith("plain-pw", "hashed-pw");
-    expect(jwtProvider.generateTokenPair).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: user.id }),
-    );
-    expect(result.token).toBe("access-token");
-    expect(result.refreshToken).toBe("refresh-token");
-    expect(result.user.id).toBe(user.id);
-    expect(result.user.email).toBe(user.email);
-    expect(userRepository.setTokenData).toHaveBeenCalled();
+    expect(result).toBe(user);
+    expect(jwtProvider.generateTokenPair).not.toHaveBeenCalled();
+    expect(userRepository.setTokenData).not.toHaveBeenCalled();
   });
 
   it("throws UnauthorizedError when user not found", async () => {

@@ -46,30 +46,32 @@ export class ResendMailProvider implements IMailProvider {
       );
     }
 
-    const { data, error } = await this.client.emails.send({
-      from: env.MAIL_FROM,
-      to,
-      subject,
-      html: input.html,
-      text: input.text,
-      ...(input.attachments && input.attachments.length > 0
-        ? {
-            attachments: input.attachments.map((att) => ({
-              filename: att.filename,
-              content: att.content,
-            })),
-          }
-        : {}),
-    });
+    const { data, error } = await this.client.emails
+      .send({
+        from: env.MAIL_FROM,
+        to,
+        subject,
+        html: input.html,
+        text: input.text,
+        ...(input.attachments && input.attachments.length > 0
+          ? {
+              attachments: input.attachments.map((att) => ({
+                filename: att.filename,
+                content: att.content,
+              })),
+            }
+          : {}),
+      })
+      .catch(() => ({ data: null, error: true }));
 
-    if (error) {
+    if (error || !data?.id) {
       // Recipient address and subject are PII-adjacent — log only opaque data.
       this.logger.error(
-        { error: error.message },
+        { operation: "mail-send" },
         "[ResendMailProvider] Failed to send email",
       );
       throw new ServiceUnavailableError(
-        `Failed to send email: ${error.message}`,
+        "Failed to send email",
         undefined,
         ErrorCodes.MAIL_SEND_FAILED,
       );

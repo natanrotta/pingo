@@ -1,3 +1,5 @@
+import { releaseMemberWork } from "@core/database/active-member";
+import { ConflictError } from "@shared/error";
 import { injectable } from "tsyringe";
 import type { UserAvatarRef } from "@pingo/shared-types";
 import { User } from "@modules/user/domain/entity/user.entity";
@@ -96,6 +98,9 @@ export class PrismaUserRepository implements IUserRepository {
         return tx.user.create({
           data: {
             account_id: accountId,
+            memberships: {
+              create: { account_id: accountId, role: "ADMIN", is_owner: true },
+            },
             name: data.name,
             email: data.email,
             password: data.password ?? null,
@@ -132,18 +137,98 @@ export class PrismaUserRepository implements IUserRepository {
 
   async softDelete(id: string): Promise<void> {
     try {
-      await prisma.user.update({
-        where: { id },
-        data: {
-          deleted_at: new Date(),
-          refresh_token_hash: null,
-          refresh_token_expires_at: null,
-          token_version: { increment: 1 },
-        },
+      await prisma.$transaction(async (tx) => {
+        // Serialize ownership changes and invitation acceptance with account closure.
+        await tx.$queryRaw`SELECT id FROM account WHERE id IN (SELECT account_id FROM account_membership WHERE user_id=${id} AND deleted_at IS NULL) ORDER BY id FOR UPDATE`;
+        const owned = await tx.account_membership.findMany({
+          where: { user_id: id, is_owner: true, deleted_at: null },
+          select: { account_id: true },
+        });
+        const ids = owned.map((m) => m.account_id);
+        const deleted_at = new Date();
+        if (ids.length) {
+          if (
+            await tx.account_membership.findFirst({
+              where: {
+                account_id: { in: ids },
+                user_id: { not: id },
+                deleted_at: null,
+              },
+              select: { id: true },
+            })
+          )
+            throw new ConflictError(
+              "Transfer ownership before deleting your profile",
+            );
+          await tx.account.updateMany({
+            where: { id: { in: ids } },
+            data: { deleted_at },
+          });
+          await tx.account_feature.deleteMany({
+            where: { account_id: { in: ids } },
+          });
+        }
+        const memberships = await tx.account_membership.findMany({
+          where: { user_id: id, deleted_at: null },
+          select: { account_id: true },
+        });
+        await tx.account_membership.updateMany({
+          where: { user_id: id, deleted_at: null },
+          data: { deleted_at, version: { increment: 1 } },
+        });
+        for (const seat of memberships)
+          await releaseMemberWork(tx, seat.account_id, id);
+        await tx.auth_session.deleteMany({ where: { user_id: id } });
+        await tx.user.update({
+          where: { id },
+          data: {
+            deleted_at,
+            refresh_token_hash: null,
+            refresh_token_expires_at: null,
+            token_version: { increment: 1 },
+          },
+        });
       });
     } catch (error) {
+      if (error instanceof ConflictError) throw error;
       throw mapPrismaError(error);
     }
+  }
+
+  async resetPassword(id: string, tokenId: string, password: string) {
+    return prisma.$transaction(async (tx) => {
+      const active = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM "user" WHERE id=${id} AND status='ACTIVE' AND deleted_at IS NULL AND password IS NOT NULL FOR UPDATE`;
+      if (!active.length) return false;
+      const now = new Date();
+      const claimed = await tx.password_reset_token.updateMany({
+        where: {
+          id: tokenId,
+          user_id: id,
+          used_at: null,
+          expires_at: { gt: now },
+        },
+        data: { used_at: now },
+      });
+      if (!claimed.count) return false;
+      await tx.user.update({
+        where: { id },
+        data: {
+          password,
+          token_version: { increment: 1 },
+          refresh_token_hash: null,
+          refresh_token_expires_at: null,
+        },
+      });
+      await tx.password_reset_token.updateMany({
+        where: { user_id: id, used_at: null },
+        data: { used_at: now },
+      });
+      await tx.auth_session.deleteMany({ where: { user_id: id } });
+      await tx.login_challenge.deleteMany({ where: { user_id: id } });
+      return true;
+    });
   }
 
   async incrementTokenVersion(id: string): Promise<void> {
@@ -202,12 +287,19 @@ export class PrismaUserRepository implements IUserRepository {
 
   async setTokenData(id: string, data: SetTokenData): Promise<void> {
     try {
-      await prisma.user.update({
-        where: { id },
+      const seats = await prisma.account_membership.findMany({
+        where: { user_id: id, deleted_at: null, account: { deleted_at: null } },
+        take: 2,
+        select: { account_id: true },
+      });
+      await prisma.auth_session.create({
         data: {
-          token_expires_at: data.tokenExpiresAt,
-          refresh_token_hash: data.refreshTokenHash,
-          refresh_token_expires_at: data.refreshTokenExpiresAt,
+          id: data.sessionId,
+          user_id: id,
+          account_id: seats.length === 1 ? seats[0]?.account_id : null,
+          token_version: data.tokenVersion,
+          refresh_hash: data.refreshTokenHash,
+          expires_at: data.refreshTokenExpiresAt,
         },
       });
     } catch (error) {
@@ -219,7 +311,7 @@ export class PrismaUserRepository implements IUserRepository {
     try {
       const user = await prisma.user.update({
         where: { id },
-        data: { google_id: googleId },
+        data: { google_id: googleId, email_verified: true },
       });
       return this.toEntity(user);
     } catch (error) {
@@ -230,7 +322,12 @@ export class PrismaUserRepository implements IUserRepository {
   async findAccountLanguage(accountId: string): Promise<string | null> {
     try {
       const user = await prisma.user.findFirst({
-        where: { account_id: accountId, deleted_at: null },
+        where: {
+          memberships: {
+            some: { account_id: accountId, is_owner: true, deleted_at: null },
+          },
+          deleted_at: null,
+        },
         orderBy: [{ created_at: "asc" }, { id: "asc" }],
         select: { language: true },
       });
@@ -243,7 +340,12 @@ export class PrismaUserRepository implements IUserRepository {
   async findAccountUserId(accountId: string): Promise<string | null> {
     try {
       const user = await prisma.user.findFirst({
-        where: { account_id: accountId, deleted_at: null },
+        where: {
+          memberships: {
+            some: { account_id: accountId, is_owner: true, deleted_at: null },
+          },
+          deleted_at: null,
+        },
         orderBy: [{ created_at: "asc" }, { id: "asc" }],
         select: { id: true },
       });

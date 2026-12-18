@@ -3,6 +3,7 @@
  * `userId` only — there are no accounts, memberships or roles.
  */
 export interface JwtPayload {
+  sessionId?: string;
   userId: string;
   tokenVersion: number;
   /**

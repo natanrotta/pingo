@@ -121,6 +121,7 @@ app.use(
       "Authorization",
       "Accept-Language",
       "X-CSRF-Token",
+      "X-Account-Id",
       // The sends of the public API and of the dashboard accept this header;
       // browser consumers need it whitelisted for the preflight to pass.
       "Idempotency-Key",

@@ -60,6 +60,7 @@ function getClient(): Redis | null {
 export function createRateLimitStore(prefix: string): Store | undefined {
   const redis = getClient();
   if (!redis) return undefined;
+  let reportAfter = 0;
   return new RedisStore({
     prefix: `rl:${prefix}:`,
     sendCommand: (...args: string[]) => {
@@ -73,7 +74,18 @@ export function createRateLimitStore(prefix: string): Store | undefined {
       if (command?.toUpperCase() === "SCRIPT") {
         return call.catch(() => "" as unknown as RedisReply);
       }
-      return call;
+      return call.catch((error: unknown) => {
+        // Never log command arguments (IP, identity or credential).
+        const now = Date.now();
+        if (now >= reportAfter) {
+          reportAfter = now + 60_000;
+          logger.warn(
+            { service: "rate-limit-redis", limiter: prefix },
+            "Rate limit store unavailable",
+          );
+        }
+        throw error;
+      });
     },
   });
 }

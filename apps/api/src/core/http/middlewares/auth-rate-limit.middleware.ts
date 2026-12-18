@@ -15,24 +15,29 @@ import { createRateLimitStore } from "./rate-limit-store";
  * pre-auth. `app.set("trust proxy", 1)` in `app.ts` keeps the client IP intact
  * behind the load balancer.
  */
-export const authRateLimit = rateLimit({
-  windowMs: env.RATE_LIMIT_AUTH_WINDOW_MS,
-  max: env.RATE_LIMIT_AUTH_MAX,
-  store: createRateLimitStore("auth"),
-  passOnStoreError: true,
-  handler: (req, res) => {
-    const locale = req.locale || "pt-BR";
-    const message = i18n.t(`errors:${ErrorCodes.AUTH_RATE_LIMIT}`, {
-      lng: locale,
-    });
-    res.status(429).json({
-      ok: false,
-      error: { message, code: ErrorCodes.AUTH_RATE_LIMIT },
-    });
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  // Project is behind `app.set("trust proxy", 1)` — opt out of the
-  // upstream startup warning the other rate-limit middlewares also skip.
-  validate: { ip: false, keyGeneratorIpFallback: false },
-});
+const limit = (name: string) =>
+  rateLimit({
+    windowMs: env.RATE_LIMIT_AUTH_WINDOW_MS,
+    max: env.RATE_LIMIT_AUTH_MAX,
+    store: createRateLimitStore(name),
+    passOnStoreError: true,
+    handler: (req, res) => {
+      const locale = req.locale || "pt-BR";
+      const message = i18n.t(`errors:${ErrorCodes.AUTH_RATE_LIMIT}`, {
+        lng: locale,
+      });
+      res.status(429).json({
+        ok: false,
+        error: { message, code: ErrorCodes.AUTH_RATE_LIMIT },
+      });
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    // Project is behind `app.set("trust proxy", 1)` — opt out of the
+    // upstream startup warning the other rate-limit middlewares also skip.
+    validate: { ip: false, keyGeneratorIpFallback: false },
+  });
+export const authRateLimit = limit("auth");
+export const loginVerifyLimit = limit("login-verify");
+export const loginResendLimit = limit("login-resend");
+export const refreshLimit = limit("refresh");

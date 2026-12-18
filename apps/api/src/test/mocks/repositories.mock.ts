@@ -4,7 +4,7 @@ import { IPasswordResetTokenRepository } from "@modules/auth/domain/repository/p
 import { IEmailVerificationPinRepository } from "@modules/auth/domain/repository/email-verification-pin-repository.interface";
 
 type MockOf<T> = {
-  [K in keyof T]: T[K] extends (...args: any[]) => any
+  [K in keyof T]: T[K] extends (...args: never[]) => unknown
     ? ReturnType<typeof vi.fn>
     : T[K];
 };
@@ -20,6 +20,7 @@ export function mockUserRepository(): MockOf<IUserRepository> {
     create: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
+    resetPassword: vi.fn(),
     incrementTokenVersion: vi.fn(),
     markEmailVerified: vi.fn(),
     setRefreshTokenHash: vi.fn(),

@@ -181,6 +181,12 @@ export class CachedUserRepository implements IUserRepository {
     return user;
   }
 
+  async resetPassword(id: string, tokenId: string, password: string) {
+    const changed = await this.inner.resetPassword(id, tokenId, password);
+    if (changed) await this.evict(id);
+    return changed;
+  }
+
   async incrementTokenVersion(id: string): Promise<void> {
     await this.inner.incrementTokenVersion(id);
     await this.evict(id);

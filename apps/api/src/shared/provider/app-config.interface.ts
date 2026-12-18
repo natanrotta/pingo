@@ -11,6 +11,7 @@
 export interface AppConfig {
   FRONTEND_URL: string;
   PASSWORD_RESET_TOKEN_TTL_MINUTES: number;
+  JWT_SECRET: string;
   EMAIL_VERIFICATION_PIN_TTL_MINUTES: number;
 
   // ── WhatsApp ──────────────────────────────────────────────────────────────

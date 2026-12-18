@@ -11,6 +11,8 @@
  */
 export const DI_TOKENS = {
   // ── Repositories ────────────────────────────────────────────────────────
+  SessionStore: "SessionStore",
+  LoginChallenge: "LoginChallenge",
   UserRepository: "UserRepository",
   PasswordResetTokenRepository: "PasswordResetTokenRepository",
   EmailVerificationPinRepository: "EmailVerificationPinRepository",
@@ -51,6 +53,7 @@ export const DI_TOKENS = {
   DealsRepository: "DealsRepository",
   CrmEventsRepository: "CrmEventsRepository",
   /** Writes the history of the deals: one `crm-event` job per event. */
+  DealTransaction: "DealTransaction",
   CrmEventRecorder: "CrmEventRecorder",
   LostReasonsRepository: "LostReasonsRepository",
   /** The inbound webhooks of the pipelines; resolves to the cache decorator

@@ -1,3 +1,9 @@
+import { z } from "zod";
+import {
+  loginVerifyLimit,
+  loginResendLimit,
+  refreshLimit,
+} from "@core/http/middlewares/auth-rate-limit.middleware";
 import { Router } from "express";
 import { container } from "tsyringe";
 import { AuthController } from "../controller/auth.controller";
@@ -36,6 +42,21 @@ authRoutes.post(
   asyncHandler(authController.signIn.bind(authController)),
 );
 
+const challenge = z.object({ challengeId: z.string().uuid() });
+authRoutes.post(
+  "/sign-in/verify",
+  loginVerifyLimit,
+  validateRequest({
+    body: challenge.extend({ code: z.string().regex(/^[0-9]{6}$/) }),
+  }),
+  asyncHandler(authController.verifyLogin.bind(authController)),
+);
+authRoutes.post(
+  "/sign-in/resend",
+  loginResendLimit,
+  validateRequest({ body: challenge }),
+  asyncHandler(authController.resendLogin.bind(authController)),
+);
 authRoutes.post(
   "/google",
   authRateLimit,
@@ -59,7 +80,7 @@ authRoutes.post(
 
 authRoutes.post(
   "/refresh",
-  authRateLimit,
+  refreshLimit,
   validateRequest({ body: RefreshTokenDTOSchema }),
   asyncHandler(authController.refresh.bind(authController)),
 );
@@ -107,4 +128,10 @@ authRoutes.delete(
   asyncHandler(authController.deleteAccount.bind(authController)),
 );
 
+authRoutes.post(
+  "/select-account",
+  authMiddleware(),
+  validateRequest({ body: z.object({ accountId: z.string().uuid() }) }),
+  asyncHandler(authController.selectAccount.bind(authController)),
+);
 export { authRoutes };

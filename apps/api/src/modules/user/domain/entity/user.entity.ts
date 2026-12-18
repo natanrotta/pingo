@@ -67,7 +67,7 @@ export class User {
 
   /** The only status allowed to hold a session (see `user-status.ts`). */
   get isActive(): boolean {
-    return this.props.status === "ACTIVE";
+    return this.props.status === "ACTIVE" && !this.props.deletedAt;
   }
 
   get emailVerified(): boolean {

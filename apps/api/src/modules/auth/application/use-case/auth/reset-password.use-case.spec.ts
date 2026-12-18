@@ -49,18 +49,17 @@ describe("ResetPasswordUseCase", () => {
     tokenRepository.findByTokenHash.mockResolvedValue(makeValidRecord());
     userRepository.findById.mockResolvedValue(user);
     hashProvider.hash.mockResolvedValue("new-hashed");
+    userRepository.resetPassword.mockResolvedValue(true);
 
     await sut.execute({ token: RAW_TOKEN, password: VALID_PASSWORD });
 
     expect(tokenRepository.findByTokenHash).toHaveBeenCalledWith(TOKEN_HASH);
     expect(hashProvider.hash).toHaveBeenCalledWith(VALID_PASSWORD);
-    expect(userRepository.update).toHaveBeenCalledWith("user-1", {
-      password: "new-hashed",
-    });
-    expect(tokenRepository.markAsUsed).toHaveBeenCalledWith("token-1");
-    expect(tokenRepository.invalidateAllForUser).toHaveBeenCalledWith("user-1");
-    expect(userRepository.incrementTokenVersion).toHaveBeenCalledWith("user-1");
-    expect(userRepository.clearRefreshToken).toHaveBeenCalledWith("user-1");
+    expect(userRepository.resetPassword).toHaveBeenCalledWith(
+      "user-1",
+      "token-1",
+      "new-hashed",
+    );
   });
 
   it("throws INVALID when the token does not exist", async () => {

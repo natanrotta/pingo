@@ -25,14 +25,20 @@ export class PrismaPasswordResetTokenRepository implements IPasswordResetTokenRe
   async create(
     data: CreatePasswordResetTokenData,
   ): Promise<PasswordResetToken> {
-    const created = await prisma.password_reset_token.create({
-      data: {
-        user_id: data.userId,
-        token_hash: data.tokenHash,
-        expires_at: data.expiresAt,
-      },
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "user" WHERE id=${data.userId} FOR UPDATE`;
+      await tx.password_reset_token.deleteMany({
+        where: { user_id: data.userId, used_at: null },
+      });
+      const created = await tx.password_reset_token.create({
+        data: {
+          user_id: data.userId,
+          token_hash: data.tokenHash,
+          expires_at: data.expiresAt,
+        },
+      });
+      return this.toEntity(created);
     });
-    return this.toEntity(created);
   }
 
   async findByTokenHash(tokenHash: string): Promise<PasswordResetToken | null> {
@@ -43,8 +49,8 @@ export class PrismaPasswordResetTokenRepository implements IPasswordResetTokenRe
   }
 
   async markAsUsed(id: string): Promise<void> {
-    await prisma.password_reset_token.update({
-      where: { id },
+    await prisma.password_reset_token.updateMany({
+      where: { id, used_at: null },
       data: { used_at: new Date() },
     });
   }

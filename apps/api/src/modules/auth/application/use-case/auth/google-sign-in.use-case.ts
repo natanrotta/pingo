@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { OAuth2Client } from "google-auth-library";
@@ -61,6 +62,7 @@ export class GoogleSignInUseCase {
       email,
       name: userName,
       language: data.language,
+      invitation: data.invitation,
     });
   }
 
@@ -73,7 +75,7 @@ export class GoogleSignInUseCase {
 
       const payload = ticket.getPayload();
 
-      if (!payload || !payload.email) {
+      if (!payload?.email || !payload.email_verified || !payload.sub) {
         throw new UnauthorizedError(
           "Invalid Google token",
           undefined,
@@ -103,13 +105,17 @@ export class GoogleSignInUseCase {
       );
     }
 
+    const sessionId = randomUUID();
     const { token, refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
       this.jwtProvider.generateTokenPair({
+        sessionId,
         userId: user.id,
         tokenVersion: user.tokenVersion,
       });
 
     await this.userRepository.setTokenData(user.id, {
+      sessionId,
+      tokenVersion: user.tokenVersion,
       tokenExpiresAt,
       refreshTokenHash: this.jwtProvider.hashRefreshToken(refreshToken),
       refreshTokenExpiresAt,
@@ -128,13 +134,17 @@ export class GoogleSignInUseCase {
     email: string;
     name: string;
     language?: string;
+    invitation?: string;
   }): Promise<GoogleSignInResult> {
     const { refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
       this.jwtProvider.issueRefreshCredential();
 
     const persistedLanguage = data.language ?? DEFAULT_LOCALE;
 
+    const sessionId = randomUUID();
     const result = await this.userRepository.signUpTransaction({
+      sessionId,
+      invitation: data.invitation,
       name: data.name,
       email: data.email,
       googleId: data.googleId,
@@ -148,6 +158,7 @@ export class GoogleSignInUseCase {
     });
 
     const token = this.jwtProvider.sign({
+      sessionId,
       userId: result.user.id,
       tokenVersion: result.user.tokenVersion,
     });

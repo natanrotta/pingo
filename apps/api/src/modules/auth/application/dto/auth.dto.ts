@@ -41,6 +41,10 @@ export const SignInDTOSchema = z.object({
 export type SignInDTO = z.infer<typeof SignInDTOSchema>;
 
 export const SignUpDTOSchema = z.object({
+  invitation: z
+    .string()
+    .regex(/^[\w-]{43}$/)
+    .optional(),
   name: z.string().trim().min(1, "Name is required"),
   email: z.string().trim().toLowerCase().email("Invalid email format"),
   password: z
@@ -58,6 +62,10 @@ export const SignUpDTOSchema = z.object({
 export type SignUpDTO = z.infer<typeof SignUpDTOSchema>;
 
 export const GoogleSignInDTOSchema = z.object({
+  invitation: z
+    .string()
+    .regex(/^[\w-]{43}$/)
+    .optional(),
   credential: z.string().min(1, "Google credential is required"),
   /** UI-supplied locale at signup time. Same semantics as SignUpDTOSchema. */
   language: z.enum(["en", "pt-BR", "es"]).optional(),

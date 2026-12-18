@@ -97,8 +97,9 @@ describe("ResendMailProvider", () => {
     const logger = makeLogger();
 
     await expect(new ResendMailProvider(logger).send(input)).rejects.toThrow(
-      /Failed to send email: rejected/,
+      /^Failed to send email$/,
     );
     expect(logger.error).toHaveBeenCalled();
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("rejected");
   });
 });

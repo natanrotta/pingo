@@ -11,6 +11,11 @@ declare global {
        * the tenant (`accountId`) every owned-resource query scopes by (R1).
        */
       auth: {
+        deviceIds?: string[];
+        tokenVersion?: number;
+        sessionId?: string;
+        accounts?: import("@modules/auth/domain/repository/session-store").Seat[];
+        active?: import("@modules/auth/domain/repository/session-store").Seat;
         userId: string;
         accountId: string;
         language: string;
@@ -34,6 +39,7 @@ declare global {
        * the token may connect as (`ApiAccess` in the `account` module). Present only there.
        */
       apiAuth?: {
+        features?: import("@pingo/shared-types").PlatformFeature[];
         accountId: string;
         tokenId: string;
         agentAccess: ApiTokenAgentAccess;
