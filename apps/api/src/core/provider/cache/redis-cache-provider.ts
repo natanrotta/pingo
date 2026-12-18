@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import Redis from "ioredis";
@@ -108,11 +109,35 @@ export class RedisCacheProvider implements ICacheProvider {
     }
   }
 
+  async reserveFill(key: string) {
+    if (!this.isAvailable()) return null;
+    const client = this.client!;
+    const token = randomUUID();
+    const reservation = "fill:" + key;
+    // Contenders still read the database. Only the first loader may publish.
+    if (!(await client.set(reservation, token, "EX", 30, "NX"))) return null;
+    return async (value: string, ttl: number) => {
+      await client.eval(
+        `if redis.call('GET', KEYS[1]) == ARGV[1] then
+           redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+           redis.call('DEL', KEYS[1])
+         end
+         return 0`,
+        2,
+        reservation,
+        key,
+        token,
+        value,
+        ttl,
+      );
+    };
+  }
+
   async delete(key: string): Promise<void> {
     if (!this.isAvailable()) return;
 
     try {
-      await this.client!.del(key);
+      await this.client!.del(key, "fill:" + key);
     } catch (error) {
       this.logCommandFailure("delete", key, error);
     }

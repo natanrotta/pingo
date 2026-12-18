@@ -251,7 +251,11 @@ against a control under comparable traffic before changing limits.
 - User and device lookups use `CACHE_ENTITY_TTL_SECONDS` (default 60 s).
   Pipeline webhook lookup entries live for 300 s. Failed reads fall back to
   the database. Writes and invalidations are ordered per key **within one process**.
-  A failed eviction or competing replica can still leave an entry until its TTL.
+  Redis read-through misses reserve a write for up to 30 seconds. Eviction
+  deletes both the value and the reservation atomically across replicas.
+  In-flight readers can finish with their original snapshot. After successful
+  eviction, an earlier loader cannot republish that snapshot. Failed eviction
+  can leave stale data until TTL. Deploy all writers before relying on this.
 - Authenticated dashboard requests recheck the session, user version, membership
   and active account in PostgreSQL. Live streams check again every 25 seconds,
   pause event delivery during the check and close on failure or a missed check.

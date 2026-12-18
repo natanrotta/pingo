@@ -154,7 +154,7 @@ describe("RedisCacheProvider", () => {
     it("should call redis DEL", async () => {
       await sut.delete("key");
 
-      expect(mockRedisInstance.del).toHaveBeenCalledWith("key");
+      expect(mockRedisInstance.del).toHaveBeenCalledWith("key", "fill:key");
     });
 
     it("fails open (no-op) when the command rejects", async () => {

@@ -83,11 +83,14 @@ export async function withCache<T>(
       }
     }
 
+    const publish = cache.reserveFill
+      ? await cache.reserveFill(key).catch(() => null)
+      : (value: string, ttl: number) => cache.set(key, value, ttl);
     const loaded = await loader();
     // An eviction that happened during the read must not be undone.
-    if (loaded != null && entries.get(key) === result) {
+    if (publish && loaded != null && entries.get(key) === result) {
       await mutate(cache, key, () =>
-        cache.set(key, JSON.stringify(codec.serialize(loaded)), ttlSeconds),
+        publish(JSON.stringify(codec.serialize(loaded)), ttlSeconds),
       );
     }
     return loaded;

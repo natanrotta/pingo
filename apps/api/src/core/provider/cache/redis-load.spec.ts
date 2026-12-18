@@ -56,3 +56,48 @@ it.skipIf(!process.env["API_TEST_REDIS_PORT"])(
     }
   },
 );
+
+it.skipIf(!process.env["API_TEST_REDIS_PORT"])(
+  "prevents a delayed replica from restoring an evicted value",
+  async () => {
+    const left = new RedisCacheProvider(mockLoggerProvider());
+    const right = new RedisCacheProvider(mockLoggerProvider());
+    const key = randomUUID();
+    const codec = { serialize: String, deserialize: String };
+    let started!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let finish!: (value: string) => void;
+    const release = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    try {
+      await vi.waitFor(() =>
+        expect(left.isAvailable() && right.isAvailable()).toBe(true),
+      );
+      const late = withCache(
+        left,
+        key,
+        60,
+        () => {
+          started();
+          return release;
+        },
+        codec,
+      );
+      await entered;
+      await invalidateCache(right, key);
+      await withCache(right, key, 60, async () => "current", codec);
+      expect(await left.get(key)).toBe("current");
+      finish("old");
+      await late;
+      expect(await right.get(key)).toBe("current");
+      await invalidateCache(right, key);
+      expect(await left.get(key)).toBeNull();
+    } finally {
+      finish("old");
+      await Promise.all([left.disconnect(), right.disconnect()]);
+    }
+  },
+);
