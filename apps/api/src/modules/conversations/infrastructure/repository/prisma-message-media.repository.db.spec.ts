@@ -325,6 +325,31 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
       expect(await release([key])).toEqual([key]);
     });
 
+    it("continues past a full batch of shared files to lease an orphan", async () => {
+      const shared = "media/" + randomUUID();
+      const orphan = "media/" + randomUUID();
+      const messages = [];
+      for (let i = 0; i < 4; i++) {
+        messages.push(
+          await addMessage({ mediaStatus: "STORED", mediaKey: shared }),
+        );
+      }
+      const ids = messages.map((m) => m.id).sort();
+      // Keep one reference alive. The first two deleted rows share its key.
+      await prisma.message.updateMany({
+        where: { id: { in: ids.slice(0, 3) } },
+        data: deleted,
+      });
+      await prisma.message.update({
+        where: { id: ids[2]! },
+        data: { media_key: orphan },
+      });
+      const batch = await sut.releaseDeletedInternal(2);
+      expect(batch).not.toContain(shared);
+      expect(batch).toContain(orphan);
+      await sut.completeDeletionInternal(orphan);
+    });
+
     it("two deleted at once with the same file give it once", async () => {
       const key = `media/${randomUUID()}`;
       for (let index = 0; index < 2; index += 1) {

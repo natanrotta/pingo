@@ -197,3 +197,12 @@ configured concurrency across replicas suggest saturation. Deferred jobs include
 schedules. If ready work ages with idle workers, check API health, per-account concurrency
 and database connections before increasing capacity. Pause expansion on sustained backlog
 or a rise in failures versus the pre-release window. The report aggregates all accounts.
+
+### Media reconciliation
+
+Run [media-reconciliation.sql](infra/media-reconciliation.sql) with read-only access before
+and after the daily cleanup. The report covers pending database claims only. A reference
+blocks removal even if the message was soft-deleted. Active leases expire after 30 minutes.
+Check the storage provider and the daily job if the oldest pending claim survives successive
+sweeps or retries grow. Never remove objects based on a snapshot. References can change
+and a failed acknowledgement can leave a claim for an already removed object.
