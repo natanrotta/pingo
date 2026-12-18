@@ -16,6 +16,8 @@ export interface CacheCodec<T> {
   deserialize(raw: unknown): T;
 }
 
+const loads = new WeakMap<ICacheProvider, Map<string, Promise<unknown>>>();
+
 /**
  * Read-aside cache helper. Tries the cache first; on a miss (or any cache
  * error) it runs `loader` against the source of truth and back-fills the cache.
@@ -49,15 +51,36 @@ export async function withCache<T>(
     }
   }
 
-  const loaded = await loader();
-  if (loaded !== null && loaded !== undefined) {
-    try {
-      await cache.set(key, JSON.stringify(codec.serialize(loaded)), ttlSeconds);
-    } catch {
-      // fail-open: a failed back-fill just means the next read reloads.
-    }
+  let pending = loads.get(cache);
+  if (!pending) {
+    pending = new Map();
+    loads.set(cache, pending);
   }
-  return loaded;
+  const existing = pending.get(key);
+  if (existing) return existing as Promise<T | null>;
+  const entries = pending;
+  const result = Promise.resolve().then(async () => {
+    const loaded = await loader();
+    // An eviction that happened during the read must not be undone.
+    if (loaded != null && entries.get(key) === result) {
+      try {
+        await cache.set(
+          key,
+          JSON.stringify(codec.serialize(loaded)),
+          ttlSeconds,
+        );
+      } catch {
+        /* caching is optional */
+      }
+    }
+    return loaded;
+  });
+  entries.set(key, result);
+  try {
+    return await result;
+  } finally {
+    if (entries.get(key) === result) entries.delete(key);
+  }
 }
 
 /**
@@ -69,6 +92,7 @@ export async function invalidateCache(
   cache: ICacheProvider,
   key: string,
 ): Promise<void> {
+  loads.get(cache)?.delete(key);
   try {
     await cache.delete(key);
   } catch {

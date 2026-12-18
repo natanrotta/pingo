@@ -71,29 +71,34 @@ export class AssignDealUseCase {
         );
       }
     }
-    const assignment = await this.deals.assign(accountId, dealId, assignee);
-    if (!assignment) throw dealNotFound();
-    const to = assignment.deal.assignee;
-    // Someone else gave it to the same target meanwhile: theirs is the event.
-    if (!assignment.changed) return to;
-    // The user took it: a handoff that waited for this deal is answered.
-    if (assignee?.type === "user") {
-      await this.handoffs.execute({
-        accountId,
-        target: { dealId },
-        userId: assignee.userId,
-      });
+    const updated = await this.history.atomic(async () => {
+      const assignment = await this.deals.assign(accountId, dealId, assignee);
+      if (!assignment) throw dealNotFound();
+      const to = assignment.deal.assignee;
+      // Someone else gave it to the same target meanwhile: theirs is the event.
+      if (!assignment.changed) return assignment;
+      await this.history.record(
+        dealAssignedEvent(
+          accountId,
+          assignment.deal,
+          assignee,
+          { to, from: assignment.from },
+          origin,
+          new Date(),
+        ),
+      );
+      return assignment;
+    });
+    if (updated.changed) {
+      // The user took it: a handoff that waited for this deal is answered.
+      if (assignee?.type === "user") {
+        await this.handoffs.execute({
+          accountId,
+          target: { dealId },
+          userId: assignee.userId,
+        });
+      }
     }
-    await this.history.record(
-      dealAssignedEvent(
-        accountId,
-        assignment.deal,
-        assignee,
-        { to, from: assignment.from },
-        origin,
-        new Date(),
-      ),
-    );
-    return to;
+    return updated.deal.assignee;
   }
 }

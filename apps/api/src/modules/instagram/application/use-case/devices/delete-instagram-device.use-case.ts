@@ -49,7 +49,8 @@ export class DeleteInstagramDeviceUseCase {
     if (token === null) return;
     try {
       // Somebody may have registered it again by now.
-      if (await this.accounts.findByInstagramIdInternal(instagramId)) return;
+      if (await this.accounts.findByInstagramIdInternal(instagramId, true))
+        return;
       await this.graph.unsubscribe({ instagramId, token });
     } catch (error) {
       // The token may not work any more, which must not keep the device here.

@@ -1,3 +1,4 @@
+import type { ContactDealDTO } from "@pingo/shared-types";
 import type {
   AssigneeDTO,
   AssigneeFilter,
@@ -159,7 +160,8 @@ export interface IDealsRepository {
     accountId: string,
     contactId: string,
     limit: number,
-  ): Promise<Deal[]>;
+    before?: { at: Date; id: string },
+  ): Promise<ContactDealDTO[]>;
   /** One page of one column of the pipeline, or of the whole pipeline. */
   listColumn(
     accountId: string,

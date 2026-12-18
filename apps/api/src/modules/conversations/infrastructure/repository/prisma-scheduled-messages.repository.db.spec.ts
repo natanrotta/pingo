@@ -1,3 +1,4 @@
+import { releaseMemberWork } from "@core/database/active-member";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { addWhatsAppChat } from "@test/chats";
@@ -21,6 +22,9 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
     chatId = chat.id;
     const user = await prisma.user.create({
       data: {
+        memberships: {
+          create: { account_id: device.accountId, role: "ADMIN" },
+        },
         account_id: device.accountId,
         name: "db spec",
         email: `${randomUUID()}@example.com`,
@@ -47,6 +51,49 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
   const row = (id: string) =>
     prisma.scheduled_message.findUniqueOrThrow({ where: { id } });
 
+  it("returns chats to the queue and requires manual action on removed authors' schedules", async () => {
+    const saved = await create();
+    await prisma.chat.update({
+      where: { id: chatId },
+      data: { assignee_user_id: userId },
+    });
+    await prisma.$transaction((tx) =>
+      releaseMemberWork(tx, device.accountId, userId),
+    );
+    expect(await row(saved.id)).toMatchObject({
+      status: "FAILED",
+      error: "MEMBERSHIP_REVOKED",
+    });
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
+    expect(
+      (await prisma.chat.findUniqueOrThrow({ where: { id: chatId } }))
+        .assignee_user_id,
+    ).toBeNull();
+  });
+
+  it("rechecks the creator's seat before taking a scheduled job", async () => {
+    const saved = await create();
+    await prisma.account_membership.updateMany({
+      where: { user_id: userId },
+      data: { role: "USER" },
+    });
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
+    expect((await row(saved.id)).claimed_at).toBeNull();
+  });
+
+  it("does not claim or restart messages of a disabled channel", async () => {
+    const saved = await create();
+    await prisma.account_feature.delete({
+      where: {
+        account_id_key: { account_id: device.accountId, key: "WHATSAPP_QR" },
+      },
+    });
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
+    expect((await sut.pendingInternal()).some((x) => x.id === saved.id)).toBe(
+      false,
+    );
+    expect((await row(saved.id)).claimed_at).toBeNull();
+  });
   it("saves one that waits and finds it only in its account", async () => {
     const saved = await create();
     expect(saved).toMatchObject({

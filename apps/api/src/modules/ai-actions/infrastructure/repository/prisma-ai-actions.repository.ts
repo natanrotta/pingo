@@ -95,7 +95,10 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
     ];
     const users = ids.length
       ? await prisma.user.findMany({
-          where: { id: { in: ids }, account_id: accountId },
+          where: {
+            id: { in: ids },
+            memberships: { some: { account_id: accountId } },
+          },
           select: { id: true, name: true },
         })
       : [];

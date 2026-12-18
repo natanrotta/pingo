@@ -340,6 +340,24 @@ describe.skipIf(noTestDatabase)("PrismaMessageMediaRepository", () => {
       expect(await release([key])).toEqual([key]);
     });
 
+    it("retains a claim after failure, retries, and acknowledges success", async () => {
+      const message = await addMessage();
+      const file = stored();
+      const key = file.storageKey;
+      await sut.markStoredInternal(message.id, file);
+      await prisma.message.update({ where: { id: message.id }, data: deleted });
+      expect(await release([key])).toEqual([key]);
+      expect(await release([key])).toEqual([]);
+      await prisma.media_deletion.update({
+        where: { key },
+        data: { next_at: new Date(0) },
+      });
+      expect(await release([key])).toEqual([key]);
+      await sut.completeDeletionInternal(key);
+      expect(
+        await prisma.media_deletion.findUnique({ where: { key } }),
+      ).toBeNull();
+    });
     it("whose file still waited is settled, and never copied", async () => {
       const message = await addMessage();
       await prisma.message.update({

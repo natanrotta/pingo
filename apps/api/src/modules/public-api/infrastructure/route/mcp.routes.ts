@@ -1,3 +1,4 @@
+import { publicFeatureGuard } from "../middleware/public-feature-guard";
 import { Router } from "express";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -20,6 +21,7 @@ const controller = new McpController(
 // the ones it does not serve.
 mcpRoutes.use(mcpAuthMiddleware());
 mcpRoutes.use(apiTokenRateLimit);
+mcpRoutes.use(publicFeatureGuard(true));
 mcpRoutes.all("/", asyncHandler(controller.handle.bind(controller)));
 // The agent's own URL: what the user copies from Ações da IA › Agentes.
 mcpRoutes.all("/a/:agentKey", asyncHandler(controller.handle.bind(controller)));

@@ -1,3 +1,4 @@
+import { allowsTool } from "../../application/service/tool-features";
 import {
   createMcpHandler,
   fromJsonSchema,
@@ -13,7 +14,6 @@ import {
 } from "@modules/public-api/application/service/mcp-prompts";
 import {
   type ToolContent,
-  WHATSAPP_TOOLS,
   type WhatsAppTool,
 } from "@modules/public-api/application/service/whatsapp-tools.service";
 import {
@@ -53,6 +53,11 @@ export async function runTool(
 ): Promise<ToolResult> {
   try {
     // Already filtered by `registerTool`. Checked again, where the call is made.
+    if (
+      access.features &&
+      !allowsTool(access.features, tool.name, tool.readOnly)
+    )
+      return failed("Module unavailable");
     if (!tool.readOnly && !agent) {
       return failed(
         `${ErrorCodes.AGENT_REQUIRED}: ${i18n.t(`errors:${ErrorCodes.AGENT_REQUIRED}`, { lng: "en" })}`,
@@ -107,7 +112,12 @@ export function createWhatsAppMcpHandler(
         { instructions: INSTRUCTIONS },
       );
       if (!identity) return server; // no identity, no tools
-      const offered = TOOLS.filter((tool) => tool.readOnly || identity.agent);
+      const offered = TOOLS.filter(
+        (tool) =>
+          (tool.readOnly || identity.agent) &&
+          (!identity.access.features ||
+            allowsTool(identity.access.features, tool.name, tool.readOnly)),
+      );
       for (const tool of offered) register(server, tool, identity);
       // A ready command is offered only where every tool it names is.
       const names = new Set(offered.map(({ name }) => name));

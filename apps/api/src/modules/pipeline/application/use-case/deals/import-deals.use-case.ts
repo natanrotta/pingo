@@ -66,25 +66,27 @@ export class ImportDealsUseCase {
       this.pipelines.findById(accountId, pipelineId),
       this.stages.listByPipeline(accountId, pipelineId),
     ]);
-    const created = await this.deals.importMany(
-      accountId,
-      pipelineId,
-      stageId,
-      contactIds,
-    );
-    if (created === null || !pipeline) throw pipelineNotFound();
-    const place = {
-      pipelineId,
-      pipelineName: pipeline.name,
-      stageId,
-      stageName: stageNameOf(stages, stageId),
-    };
-    const now = new Date();
-    await this.history.record(
-      created.map((deal) =>
-        dealCreatedEvent(accountId, deal, place, origin, now),
-      ),
-    );
-    return { created: created.length };
+    return this.history.atomic(async () => {
+      const created = await this.deals.importMany(
+        accountId,
+        pipelineId,
+        stageId,
+        contactIds,
+      );
+      if (created === null || !pipeline) throw pipelineNotFound();
+      const place = {
+        pipelineId,
+        pipelineName: pipeline.name,
+        stageId,
+        stageName: stageNameOf(stages, stageId),
+      };
+      const now = new Date();
+      await this.history.record(
+        created.map((deal) =>
+          dealCreatedEvent(accountId, deal, place, origin, now),
+        ),
+      );
+      return { created: created.length };
+    });
   }
 }

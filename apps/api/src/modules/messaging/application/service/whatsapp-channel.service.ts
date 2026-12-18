@@ -5,7 +5,7 @@ import type {
   SentMessageDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import { isCarrier } from "@core/database/reaction-carrier";
+import { isCarrier } from "@shared/util/message-carrier";
 import { AppError, BadRequestError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import {

@@ -46,6 +46,28 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     });
   });
 
+  it("walks 10,000 equal timestamps without gaps, duplicate IDs or repeated totals", async () => {
+    await prisma.$executeRaw`
+      INSERT INTO contact(account_id,name,source,created_at)
+      SELECT ${accountId}, 'Synthetic ' || n, 'MANUAL', TIMESTAMP '2026-01-01'
+      FROM generate_series(1,10000) n`;
+    const seen = new Set<string>();
+    let after: ContactFilter["after"];
+    for (let index = 0; index < 200; index++) {
+      const page = await contacts.list(accountId, {
+        ...all,
+        after,
+        includeTotal: index === 0,
+      });
+      expect(page.total).toBe(index === 0 ? 10000 : undefined);
+      expect(page.contacts).toHaveLength(50);
+      for (const contact of page.contacts) seen.add(contact.id);
+      expect(Boolean(page.next)).toBe(index < 199);
+      after = page.next ?? undefined;
+    }
+    expect(seen.size).toBe(10000);
+  }, 30000);
+
   it("searches name, e-mail and any piece of the phone, folded", async () => {
     await create("João Silva", "joao@x.com", "(48) 99102-3381");
     await create("Maria", "maria@acme.com");

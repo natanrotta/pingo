@@ -34,7 +34,10 @@ export class DeviceController {
 
   async list(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(ListDevicesUseCase);
-    const result = await useCase.execute(req.auth.accountId);
+    const devices = await useCase.execute(req.auth.accountId);
+    const result = req.auth.deviceIds
+      ? devices.filter((d) => req.auth.deviceIds?.includes(d.id))
+      : devices;
     return res.status(200).json({ ok: true, data: result });
   }
 

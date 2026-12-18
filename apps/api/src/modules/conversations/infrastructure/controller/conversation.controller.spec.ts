@@ -105,8 +105,9 @@ describe("ConversationController", () => {
   it("summary reads only the session's account", async () => {
     mockExecute.mockResolvedValue({ unreadChats: 2 });
     const { req, res, json } = mockReqRes();
+    req.auth.deviceIds = ["visible"];
     await controller.summary(req, res);
-    expect(mockExecute).toHaveBeenCalledWith("acc-1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", ["visible"]);
     expect(json).toHaveBeenCalledWith({ ok: true, data: { unreadChats: 2 } });
   });
 

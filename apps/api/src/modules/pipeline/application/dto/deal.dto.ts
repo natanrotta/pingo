@@ -172,3 +172,27 @@ export const ImportDealsDTOSchema = z.union([
 ]);
 
 export type ImportDealsDTO = z.infer<typeof ImportDealsDTOSchema>;
+
+export const ContactDealsQuery = z
+  .object({
+    paged: z.literal("1").optional(),
+    cursor: z
+      .string()
+      .max(256)
+      .transform((raw, ctx) => {
+        try {
+          const [at, id] = z
+            .tuple([z.string().datetime(), z.string().uuid()])
+            .parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
+          return { at: new Date(at), id };
+        } catch {
+          ctx.addIssue({
+            code: "custom",
+            message: "Invalid contact deal cursor",
+          });
+          return z.NEVER;
+        }
+      })
+      .optional(),
+  })
+  .strict();

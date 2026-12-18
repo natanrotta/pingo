@@ -48,6 +48,7 @@ export class ApiToken {
 /** The authenticated context of a token request. A token only authenticates:
  *  what an agent may do is the agent's policy. */
 export interface ApiAccess {
+  features?: import("@pingo/shared-types").PlatformFeature[];
   tokenId: string;
   accountId: string;
   agentAccess: ApiTokenAgentAccess;

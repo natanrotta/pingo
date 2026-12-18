@@ -1,3 +1,4 @@
+import { observeJob } from "./job-observation";
 import type { PgBoss } from "pg-boss" with { "resolution-mode": "import" };
 import { inject, injectable } from "tsyringe";
 import { env } from "@core/config";
@@ -68,6 +69,8 @@ export class PgBossJobQueue implements IJobQueue {
       startAfter,
       retryLimit: RETRY_LIMIT,
       retryDelay: RETRY_DELAY_SECONDS,
+      retryBackoff: true,
+      retryDelayMax: 300,
     });
     // A job with no time is due now: the one waiting is due no later.
     if (id || !runAt) return;
@@ -92,17 +95,16 @@ export class PgBossJobQueue implements IJobQueue {
     handler: JobHandler<T>,
   ): Promise<void> {
     const boss = await this.queue(queue);
-    await boss.work<T>(
-      queue,
-      {
-        localConcurrency: concurrency,
-        batchSize: 1,
-        notifyPollingIntervalSeconds: DUE_POLL_SECONDS,
-      },
-      async ([job]) => {
-        if (job) await handler(job.data);
-      },
-    );
+    const options = {
+      localConcurrency: concurrency,
+      batchSize: 1,
+      includeMetadata: true,
+      notifyPollingIntervalSeconds: DUE_POLL_SECONDS,
+    } as const;
+    await boss.work<T, void, typeof options>(queue, options, async ([job]) => {
+      if (job)
+        await observeJob(queue, job, this.logger, () => handler(job.data));
+    });
   }
 
   /** A job on a clock (cron, UTC): one run per beat, whatever the processes. */
@@ -153,6 +155,8 @@ export class PgBossJobQueue implements IJobQueue {
         schema: SCHEMA,
         max: POOL_MAX,
         useListenNotify: true,
+        persistQueueStats: true,
+        queueStatRetentionDays: 7,
       });
       boss.on("error", (error: Error) =>
         this.logger.error(

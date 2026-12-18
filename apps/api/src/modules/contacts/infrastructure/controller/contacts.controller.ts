@@ -1,3 +1,4 @@
+import { ForbiddenError } from "@shared/error";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
@@ -9,13 +10,40 @@ import {
   UpdateContactUseCase,
 } from "@modules/contacts/application/use-case/contacts";
 
+function contactInput(req: Request) {
+  const seat = req.auth.active;
+  if (!seat) return req.body;
+  if (req.body.campaigns && !seat.features.includes("EMAIL_MARKETING"))
+    throw new ForbiddenError("Campaign filters unavailable");
+  if (seat.tagOptions || seat.features.includes("TAGS")) return req.body;
+  if (req.body.tagId || req.body.tagIds?.length)
+    throw new ForbiddenError("Tag selection unavailable");
+  // Preserve existing associations when the editor cannot read them.
+  return { ...req.body, tagIds: undefined };
+}
+function visibleContact<T extends { tags: unknown[] }>(
+  req: Request,
+  contact: T,
+) {
+  const seat = req.auth.active;
+  return !seat || seat.tagOptions || seat.features.includes("TAGS")
+    ? contact
+    : { ...contact, tags: [] };
+}
+
 /** The account's contacts, in the dashboard. */
 export class ContactsController {
   async list(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(ListContactsUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId });
-    return res.status(200).json({ ok: true, data });
+      .execute({ ...contactInput(req), accountId: req.auth.accountId });
+    return res.status(200).json({
+      ok: true,
+      data: {
+        ...data,
+        contacts: data.contacts.map((contact) => visibleContact(req, contact)),
+      },
+    });
   }
 
   async get(req: Request, res: Response): Promise<Response> {
@@ -23,22 +51,22 @@ export class ContactsController {
     const data = await container
       .resolve(GetContactUseCase)
       .execute(req.auth.accountId, id);
-    return res.status(200).json({ ok: true, data });
+    return res.status(200).json({ ok: true, data: visibleContact(req, data) });
   }
 
   async create(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(CreateContactUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId });
-    return res.status(201).json({ ok: true, data });
+      .execute({ ...contactInput(req), accountId: req.auth.accountId });
+    return res.status(201).json({ ok: true, data: visibleContact(req, data) });
   }
 
   async update(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(UpdateContactUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, id });
-    return res.status(200).json({ ok: true, data });
+      .execute({ ...contactInput(req), accountId: req.auth.accountId, id });
+    return res.status(200).json({ ok: true, data: visibleContact(req, data) });
   }
 
   async delete(req: Request, res: Response): Promise<Response> {
@@ -52,7 +80,7 @@ export class ContactsController {
   async bulk(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(BulkContactsUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId });
+      .execute({ ...contactInput(req), accountId: req.auth.accountId });
     return res.status(200).json({ ok: true, data });
   }
 }

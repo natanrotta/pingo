@@ -414,6 +414,9 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     const [chat, second] = [await addChat(), await addChat()];
     const user = await prisma.user.create({
       data: {
+        memberships: {
+          create: { account_id: device.accountId, role: "ADMIN" },
+        },
         account_id: device.accountId,
         name: "Ana",
         email: `${randomUUID()}@example.com`,

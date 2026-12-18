@@ -241,7 +241,8 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
       const count = await prisma.$executeRaw`
         UPDATE pipeline_webhook
         SET received_count = received_count + 1, last_received_at = ${at}
-        WHERE public_id = ${publicId} AND is_active`;
+        WHERE public_id = ${publicId} AND is_active AND
+ (SELECT count(*) FROM account_feature f WHERE f.account_id=pipeline_webhook.account_id AND f.key IN ('PIPELINE','PIPELINE_WEBHOOKS','CONTACTS'))=3`;
       if (count > 0) return "recorded";
       const row = await prisma.pipeline_webhook.findUnique({
         where: { public_id: publicId },

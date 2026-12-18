@@ -1,3 +1,4 @@
+import { PrismaDealTransaction } from "./deal-transaction";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { sqlStateOf } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -71,6 +72,42 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       tagIds,
     }))!;
 
+  it("commits the history and the deal together, without a queue", async () => {
+    const unit = new PrismaDealTransaction();
+    const create = async (fail: boolean) =>
+      unit.atomic(async () => {
+        const deal = await newDeal(base);
+        const event = {
+          id: deal.id,
+          accountId,
+          dealId: deal.id,
+          contactId,
+          type: "won",
+          source: "system",
+          actorUserId: null,
+          actorAgentId: null,
+          aiActionId: null,
+          payload: {},
+          occurredAt: new Date().toISOString(),
+        } as const;
+        await unit.append([event, event]);
+        if (fail) throw new Error("interrupted");
+        return deal.id;
+      });
+    await expect(create(true)).rejects.toThrow("interrupted");
+    expect(await prisma.deal.count({ where: { account_id: accountId } })).toBe(
+      0,
+    );
+    expect(
+      await prisma.crm_event.count({ where: { account_id: accountId } }),
+    ).toBe(0);
+    const id = await create(false);
+    expect(
+      await prisma.crm_event.count({
+        where: { account_id: accountId, deal_id: id },
+      }),
+    ).toBe(1);
+  });
   const setStatus = (
     id: string,
     status: DealStatus,
@@ -838,6 +875,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       (
         await prisma.user.create({
           data: {
+            memberships: { create: { account_id: account, role: "ADMIN" } },
             account_id: account,
             name,
             email: `${crypto.randomUUID()}@db.spec`,

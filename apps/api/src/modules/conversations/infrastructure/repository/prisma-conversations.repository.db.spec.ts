@@ -7,7 +7,6 @@ import {
 import { prisma } from "@core/database/prisma/prisma-client";
 import { reactionContent } from "@core/database/save-message-reaction";
 import type { chat as PrismaChat, Prisma } from "@generated/prisma/client";
-import { seedInstagram } from "@modules/instagram/test/instagram.seed";
 import {
   noTestDatabase,
   seedDevice,
@@ -91,6 +90,7 @@ describe.skipIf(noTestDatabase)(
       const addUser = ({ accountId }: SeededDevice, name = "Ana") =>
         prisma.user.create({
           data: {
+            memberships: { create: { account_id: accountId, role: "ADMIN" } },
             account_id: accountId,
             name,
             email: `${randomUUID()}@example.com`,
@@ -119,6 +119,30 @@ describe.skipIf(noTestDatabase)(
         { id }: { id: string },
         accountId = device.accountId,
       ) => (await sut.findChatPreviews(accountId, [id]))[0]?.toJSON().assignee;
+
+      it("assigns by active membership and rejects a revoked home seat", async () => {
+        const user = await addUser(other);
+        const chat = await addChat(device, "seat@lid");
+        const target = { type: "user" as const, userId: user.id };
+        await prisma.account_membership.create({
+          data: {
+            account_id: device.accountId,
+            user_id: user.id,
+            role: "ADMIN",
+          },
+        });
+        expect(await sut.setAssignee(device.accountId, chat.id, target)).toBe(
+          "set",
+        );
+        await prisma.account_membership.updateMany({
+          where: { user_id: user.id },
+          data: { deleted_at: new Date() },
+        });
+        const home = await addChat(other, "home@lid");
+        expect(await sut.setAssignee(other.accountId, home.id, target)).toBe(
+          "assignee_not_found",
+        );
+      });
 
       it("is nobody until somebody is given it", async () => {
         const chat = await addChat(device, "ana@lid");

@@ -30,6 +30,21 @@ describe("TagsController", () => {
     mockExecute.mockResolvedValue({ id: "t1" });
   });
 
+  it("only returns picker fields to a contact editor", async () => {
+    const { req, res, json } = mockReqRes();
+    req.auth.active = {
+      id: "acc-1",
+      name: "A",
+      role: "USER",
+      owner: false,
+      features: ["CONTACTS"],
+      tagOptions: true,
+    };
+    const option = { id: "t1", label: "VIP", color: "blue" };
+    mockExecute.mockResolvedValue([{ ...option, contactCount: 88 }]);
+    await controller.list(req, res);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: [option] });
+  });
   it("list → 200", async () => {
     const { req, res, json } = mockReqRes();
     await controller.list(req, res);

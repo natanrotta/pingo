@@ -1,3 +1,4 @@
+import { requireChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import type { StoredMessageType } from "@pingo/shared-types";
@@ -125,6 +126,8 @@ export class PrismaInstagramSendsRepository implements IInstagramSendsRepository
     let to: string | null = null;
     try {
       to = await prisma.$transaction(async (tx) => {
+        await requireChannel(tx, accountId, "INSTAGRAM");
+
         if (!(await lockChat(tx, deviceId, chatId))) {
           throw new NotFoundError(
             "Chat not found",

@@ -148,9 +148,17 @@ export class DealsController {
   /** The deals of a contact, in every origin: the contact modal's tab. */
   async listOfContact(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(ListContactDealsUseCase)
-      .execute({ accountId: req.auth.accountId, contactId: id });
+    const list = container.resolve(ListContactDealsUseCase);
+    const input = { accountId: req.auth.accountId, contactId: id };
+    if (req.query?.["paged"] || req.query?.["cursor"]) {
+      const before = req.query["cursor"] as unknown as
+        { at: Date; id: string } | undefined;
+      return res.status(200).json({
+        ok: true,
+        data: await list.page({ ...input, ...(before && { before }) }),
+      });
+    }
+    const data = await list.execute(input);
     return res.status(200).json({
       ok: true,
       data,

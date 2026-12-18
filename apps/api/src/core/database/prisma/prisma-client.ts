@@ -1,9 +1,9 @@
 import { PrismaClient } from "@generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { OrderedPg } from "./ordered-pg";
 import { env } from "../../config";
 
 const prismaClientSingleton = () => {
-  const adapter = new PrismaPg({
+  const adapter = new OrderedPg({
     connectionString: env.DATABASE_URL,
     max: env.DATABASE_POOL_MAX,
   });

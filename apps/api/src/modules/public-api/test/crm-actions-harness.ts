@@ -186,10 +186,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     .set(GetDealUseCase, new GetDealUseCase(deals))
     .set(GetDealHistoryUseCase, new GetDealHistoryUseCase(deals, events))
     .set(SearchDealsUseCase, new SearchDealsUseCase(stages, deals))
-    .set(
-      ListContactDealsUseCase,
-      new ListContactDealsUseCase(deals, pipelines, stages, groups),
-    )
+    .set(ListContactDealsUseCase, new ListContactDealsUseCase(deals))
     .set(ListContactChatsUseCase, new ListContactChatsUseCase(conversations))
     .set(
       ListPipelineGroupsUseCase,
