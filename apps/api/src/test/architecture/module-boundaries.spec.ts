@@ -11,6 +11,7 @@ const sources = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
 );
 function inspect(file: string, text: string) {
   const errors: string[] = [];
+  const exceptions: string[] = [];
   const dependencies: string[] = [];
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   function visit(node: ts.Node) {
@@ -50,10 +51,19 @@ function inspect(file: string, text: string) {
       ["$queryRawUnsafe", "$executeRawUnsafe"].includes(node.name.text)
     )
       errors.push(node.name.text);
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression.getText(tree).replace(/\s/g, "");
+      if (
+        callee === "Prisma.raw" ||
+        (file.includes("/application/") && callee === "container.resolve")
+      ) {
+        exceptions.push(node.getText(tree).replace(/\s+/g, " "));
+      }
+    }
     ts.forEachChild(node, visit);
   }
   visit(tree);
-  return { errors, dependencies };
+  return { errors, dependencies, exceptions };
 }
 describe("module boundaries", () => {
   it("rejects dependency inversions and unsafe raw queries", () => {
@@ -65,7 +75,22 @@ describe("module boundaries", () => {
     ).toHaveLength(2);
     expect(
       inspect("x/application/a.ts", 'import type {Item} from "../domain/b"'),
-    ).toEqual({ errors: [], dependencies: [] });
+    ).toEqual({ errors: [], dependencies: [], exceptions: [] });
+  });
+  // Module owners remove entries as MCP actions receive explicit dependencies
+  // and SQL fragments become parameterized. Review each change, including
+  // substitutions within existing files, instead of increasing a global cap.
+  it("tracks service location in application code and raw SQL fragments", () => {
+    const exceptions = Object.fromEntries(
+      sources.sort().flatMap((file) => {
+        const { exceptions } = inspect(
+          file,
+          readFileSync(path.join(root, file), "utf8"),
+        );
+        return exceptions.length ? [[file, exceptions]] : [];
+      }),
+    );
+    expect(exceptions).toMatchSnapshot();
   });
   it("keeps adapters outside the domain and application", () => {
     const violations = sources.flatMap((file) =>
