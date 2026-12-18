@@ -9,8 +9,8 @@ import { logger } from "../logger";
  * and hold across replicas — the in-memory default resets both.
  *
  * Fail-open by design: a Redis outage rejects a command within `commandTimeout`
- * and every limiter sets `passOnStoreError`, so it degrades to unthrottled
- * traffic, never to 500s. The security-critical gates (PIN brute force,
+ * and general traffic uses `passOnStoreError`. Auth keeps a local counter
+ * in each process. The security-critical gates (PIN brute force,
  * signature OTP) keep their own fail-closed Redis counters at the use-case layer.
  *
  * Boot safety: `enableOfflineQueue: true` lets the store's init-time SCRIPT LOAD
@@ -51,7 +51,7 @@ function getClient(): Redis | null {
         service: "rate-limit-redis",
         error: error instanceof Error ? error.message : String(error),
       },
-      "Rate-limit Redis connection error — limiters fail open",
+      "Rate-limit Redis connection error — shared counters unavailable",
     );
   });
   return client;

@@ -231,3 +231,23 @@ HTTP. Direct transactional history entries do not go through the queue.
 
 Measurements above are synthetic checks. Compare latency percentiles and memory
 against a control under comparable traffic before changing limits.
+
+### Cache and traffic policy
+
+- User and device lookups use `CACHE_ENTITY_TTL_SECONDS` (default 60 s).
+  Pipeline webhook lookup entries live for 300 s. Failed reads fall back to
+  the database. Writes and invalidations are ordered per key **within one process**.
+  A failed eviction or competing replica can still leave an entry until its TTL.
+- Authenticated dashboard requests recheck the session, user version, membership
+  and active account in PostgreSQL. Live streams check again every 25 seconds,
+  pause event delivery during the check and close on failure or a missed check.
+  Existing external operations may finish after a permission change.
+- HTTP limits default to 1,000 per IP per five minutes and 200 per user per
+  minute. Public API tokens have 120 per minute. Authentication, login verification,
+  resend and refresh use separate 10 per 15 minute IP windows. Check 429 responses
+  and Retry-After by surface before increasing any budget.
+- Redis commands have an 800 ms timeout. General HTTP limits fail open on
+  shared counter errors. Each authentication limiter keeps a warm per-process
+  counter and uses the larger count on recovery. During an outage the aggregate
+  allowance may reach the per-process limit times the number of replicas.
+  Password login challenges independently enforce their PostgreSQL attempt budget.
