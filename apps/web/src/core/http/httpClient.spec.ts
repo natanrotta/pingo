@@ -6,7 +6,11 @@ import axios, {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCodes } from "@pingo/shared-types";
-import { httpClient, setRequestAccount } from "./httpClient";
+import {
+  httpClient,
+  setAuthExpiredHandler,
+  setRequestAccount,
+} from "./httpClient";
 
 const CSRF_COOKIE = "pingo_csrf";
 
@@ -151,6 +155,37 @@ describe("httpClient silent refresh", () => {
     finish();
     await expect(b).resolves.toEqual({ retried: true });
     expect(refreshSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles all waiters on refusal and accepts a later refresh", async () => {
+    const expired = vi.fn();
+    setAuthExpiredHandler(expired);
+    refreshSpy.mockRejectedValueOnce(
+      new AxiosError("denied", "ERR_BAD_REQUEST", undefined, null, {
+        status: 401,
+        statusText: "Unauthorized",
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    );
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () =>
+        httpClient.get("/contacts", { adapter: expiringAdapter() }),
+      ),
+    );
+    for (const result of results) {
+      expect(result).toMatchObject({
+        status: "rejected",
+        reason: { statusCode: 401, code: ErrorCodes.AUTH_TOKEN_EXPIRED },
+      });
+    }
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    await expect(httpClient.get("/devices")).resolves.toEqual({
+      retried: true,
+    });
+    expect(refreshSpy).toHaveBeenCalledTimes(2);
   });
 
   it("keeps session data on a transient refresh failure", async () => {
