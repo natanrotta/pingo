@@ -113,15 +113,21 @@ export class PgBossJobQueue implements IJobQueue {
     } as const;
     // A single-item batch normally sleeps for the polling interval even if
     // more work is ready. Wake only the worker that just settled a job.
+    let active = 0;
     for (let n = 0; n < concurrency; n++) {
       const workerId: string = await boss.work<T, void, typeof options>(
         queue,
         options,
         async ([job]) => {
           if (!job) return;
+          active++;
           try {
-            await observeJob(queue, job, this.logger, () => handler(job.data));
+            await observeJob(queue, job, this.logger, () => handler(job.data), {
+              activeAtStart: active,
+              capacity: concurrency,
+            });
           } finally {
+            active--;
             if (!this.stopped) boss.notifyWorker(workerId);
           }
         },

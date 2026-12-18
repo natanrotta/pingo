@@ -185,6 +185,10 @@ Never point either suite at a shared environment.
 
 ### Queue health during a rollout
 
+Compare `activeAtStart` with `capacity` on job completion and failure logs for
+each local worker pool. A full pool at admission is a sample, not a duration.
+Check sustained growth of ready age and failures before adding workers.
+
 Run [queue-health.sql](infra/queue-health.sql) with a read-only connection to the API database.
 The report uses pg-boss snapshots from the last 15 minutes and does not access job payloads.
 Check the snapshot timestamp and sample count first. Missing rows or stale samples can mean

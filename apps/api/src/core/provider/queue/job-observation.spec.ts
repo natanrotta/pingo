@@ -12,12 +12,23 @@ it("reports the final attempt without job payload or error text", async () => {
   };
   const error = new Error("private");
   await expect(
-    observeJob("queue", attempt, logger, async () => {
-      throw error;
-    }),
+    observeJob(
+      "queue",
+      attempt,
+      logger,
+      async () => {
+        throw error;
+      },
+      { activeAtStart: 2, capacity: 2 },
+    ),
   ).rejects.toBe(error);
   expect(logger.warn).toHaveBeenCalledWith(
-    expect.objectContaining({ attempt: 4, outcome: "failed" }),
+    expect.objectContaining({
+      attempt: 4,
+      activeAtStart: 2,
+      capacity: 2,
+      outcome: "failed",
+    }),
     "job failed",
   );
   expect(JSON.stringify(logger.warn.mock.calls)).not.toContain("private");

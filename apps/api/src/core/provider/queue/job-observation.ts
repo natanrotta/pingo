@@ -12,10 +12,12 @@ export async function observeJob(
   attempt: Attempt,
   logger: ILoggerProvider,
   run: () => Promise<void>,
+  pool?: { activeAtStart: number; capacity: number },
 ) {
   const start = Date.now();
   const metrics = {
     queue,
+    ...pool,
     jobId: attempt.id,
     attempt: attempt.retryCount + 1,
     ageMs: Math.max(0, start - attempt.createdOn.getTime()),
