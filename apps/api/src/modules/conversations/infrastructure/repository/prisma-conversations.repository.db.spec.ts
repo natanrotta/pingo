@@ -956,6 +956,34 @@ describe.skipIf(noTestDatabase)(
           ...data,
         });
 
+      it.each([1, 500])(
+        "reads a page with %i changes from one reactor",
+        async (count) => {
+          const chat = await addChat(device, "a@lid");
+          await add(chat, "first", 1, { wa_message_id: "W1" });
+          await prisma.message.createMany({
+            data: Array.from({ length: count }, (_, n) =>
+              messageOf(chat, "", n + 2, {
+                content_type: "reaction",
+                content: reactionContent(n === count - 1 ? "🔥" : "👍"),
+                raw: null,
+                target_wa_message_id: "W1",
+              }),
+            ),
+          });
+          const read = () =>
+            sut.listMessages(device.accountId, device.deviceId, {
+              chatId: chat.id,
+              limit: 50,
+            });
+          const page = await read();
+          expect(page).toHaveLength(1);
+          expect(page[0]?.toJSON().reactions.map((r) => r.emoji)).toEqual([
+            "🔥",
+          ]);
+        },
+      );
+
       it("the row of a reaction is never shown as a message: only on its target", async () => {
         const chat = await addChat(device, "a@lid");
         const target = await add(chat, "oi", 1, { wa_message_id: "W1" });

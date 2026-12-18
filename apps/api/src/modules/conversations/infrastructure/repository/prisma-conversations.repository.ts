@@ -22,10 +22,9 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import {
   NOT_A_CARRIER,
   notACarrier,
-  REACTION_CARRIER_TYPE,
   shownType,
 } from "@core/database/reaction-carrier";
-import { reactionEmojiOf } from "@core/database/save-message-reaction";
+import { pageReactions, reactionKey } from "./conversation-reactions";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import type { message as PrismaMessage } from "@generated/prisma/client";
@@ -153,9 +152,6 @@ const inOrderOf = <T extends { id: string }>(ids: string[], rows: T[]): T[] => {
   const byId = new Map(rows.map((row) => [row.id, row]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 };
-
-const reactionKey = (chatId: string, waMessageId: string): string =>
-  `${chatId}\u0000${waMessageId}`;
 
 /** The shortest piece of a person's name, e-mail or number that is looked
  *  for: a trigram index needs three characters, and with fewer every contact
@@ -317,74 +313,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     accountId: string,
     rows: MessageRow[],
   ): Promise<ChatMessage[]> {
-    const targets = rows.flatMap((row) =>
-      row.wa_message_id === null ? [] : [row.wa_message_id],
-    );
-    const found =
-      targets.length === 0
-        ? []
-        : await prisma.message.findMany({
-            where: {
-              chat_id: { in: [...new Set(rows.map((row) => row.chat_id))] },
-              content_type: REACTION_CARRIER_TYPE,
-              target_wa_message_id: { in: targets },
-              OR: [
-                { status: null },
-                {
-                  status: {
-                    notIn: ["PENDING", "SENDING", "FAILED", "UNCERTAIN"],
-                  },
-                },
-              ],
-            },
-            select: {
-              chat_id: true,
-              target_wa_message_id: true,
-              type: true,
-              sender_jid: true,
-              sender_name: true,
-              content: true,
-              occurred_at: true,
-              chat: { select: { is_group: true } },
-            },
-            orderBy: [
-              { occurred_at: "asc" },
-              { created_at: "asc" },
-              { id: "asc" },
-            ],
-          });
-    // The newest of each person replaces the older ones.
-    const newest = new Map<string, Map<string, MessageReaction>>();
-    for (const reaction of found) {
-      const key = reactionKey(
-        reaction.chat_id,
-        reaction.target_wa_message_id ?? "",
-      );
-      const reactor =
-        reaction.type === "OUTBOUND"
-          ? "me"
-          : reaction.chat.is_group
-            ? `jid:${reaction.sender_jid ?? ""}`
-            : "them";
-      const ofMessage = newest.get(key) ?? new Map<string, MessageReaction>();
-      // Deleted first, so that it takes the place of the newest in the order.
-      ofMessage.delete(reactor);
-      ofMessage.set(reactor, {
-        emoji: reactionEmojiOf(reaction.content),
-        fromMe: reaction.type === "OUTBOUND",
-        senderName: reaction.sender_name,
-        reactedAt: reaction.occurred_at,
-      });
-      newest.set(key, ofMessage);
-    }
-    const reactions = new Map<string, MessageReaction[]>();
-    for (const [key, ofMessage] of newest) {
-      reactions.set(
-        key,
-        // One without an emoji removed the reaction.
-        [...ofMessage.values()].filter(({ emoji }) => emoji !== ""),
-      );
-    }
+    const reactions = await pageReactions(accountId, rows);
     const agents = await this.sendingAgents(accountId, rows);
     return rows.map((row) => this.toMessage(row, reactions, agents));
   }
