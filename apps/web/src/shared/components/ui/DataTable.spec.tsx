@@ -183,3 +183,31 @@ it("windows 10,000 rows and preserves keyboard activation by row identity", asyn
   await userEvent.keyboard("{Enter}");
   expect(open).toHaveBeenCalledWith(rows[0]);
 });
+
+it("preserves group context and absolute row numbers when windowing groups", async () => {
+  const rows = Array.from({ length: 10000 }, (_, n) => ({
+    id: String(n),
+    name: "Item " + n,
+  }));
+  renderWithProviders(
+    <VirtuosoMockContext.Provider
+      value={{ viewportHeight: 420, itemHeight: 40 }}
+    >
+      <DataTable
+        ariaLabel="Canals"
+        rows={rows}
+        groups={[
+          { key: "a", label: "WhatsApp", rows: rows.slice(0, 2) },
+          { key: "b", label: "Instagram", rows: rows.slice(2) },
+        ]}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "10003");
+  expect(
+    await screen.findByRole("row", { name: /Instagram.*Item 2$/ }),
+  ).toHaveAttribute("aria-rowindex", "6");
+  expect(screen.getAllByRole("row").length).toBeLessThan(50);
+});
