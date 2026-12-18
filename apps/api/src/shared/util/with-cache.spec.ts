@@ -129,3 +129,32 @@ it("releases a failed load for the next reader", async () => {
     thing,
   );
 });
+
+it("orders a late SET, eviction and the next read without blocking other keys", async () => {
+  const cache = new InMemoryCacheProvider();
+  const set = cache.set.bind(cache);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writing = vi
+    .spyOn(cache, "set")
+    .mockImplementationOnce(async (...args) => {
+      await gate;
+      return set(...args);
+    });
+  const original = withCache(cache, "a", 60, async () => thing, codec);
+  await vi.waitFor(() => expect(writing).toHaveBeenCalledTimes(1));
+  const eviction = invalidateCache(cache, "a");
+  const updated = { ...thing, id: "updated" };
+  const next = withCache(cache, "a", 60, async () => updated, codec);
+  expect(await withCache(cache, "b", 60, async () => thing, codec)).toEqual(
+    thing,
+  );
+  release();
+  await Promise.all([original, eviction]);
+  expect(await next).toEqual(updated);
+  expect(await withCache(cache, "a", 60, async () => null, codec)).toEqual(
+    updated,
+  );
+});

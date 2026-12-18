@@ -16,6 +16,27 @@ export interface CacheCodec<T> {
   deserialize(raw: unknown): T;
 }
 
+// Sequence SET and DEL per key in this process. A loader can run for an
+// arbitrary time, so eviction only waits on writes already sent to the store.
+const writes = new WeakMap<ICacheProvider, Map<string, Promise<void>>>();
+
+async function mutate(
+  cache: ICacheProvider,
+  key: string,
+  write: () => Promise<void>,
+) {
+  let pending = writes.get(cache);
+  if (!pending) {
+    pending = new Map();
+    writes.set(cache, pending);
+  }
+  const previous = pending.get(key) ?? Promise.resolve();
+  const operation = previous.then(write).catch(() => undefined);
+  pending.set(key, operation);
+  await operation;
+  if (pending.get(key) === operation) pending.delete(key);
+}
+
 const loads = new WeakMap<ICacheProvider, Map<string, Promise<unknown>>>();
 
 /**
@@ -45,6 +66,8 @@ export async function withCache<T>(
   if (existing) return existing as Promise<T | null>;
   const entries = pending;
   const result = Promise.resolve().then(async () => {
+    const writing = writes.get(cache)?.get(key);
+    if (writing) await writing;
     let raw: unknown = null;
     try {
       raw = await cache.get<unknown>(key);
@@ -63,15 +86,9 @@ export async function withCache<T>(
     const loaded = await loader();
     // An eviction that happened during the read must not be undone.
     if (loaded != null && entries.get(key) === result) {
-      try {
-        await cache.set(
-          key,
-          JSON.stringify(codec.serialize(loaded)),
-          ttlSeconds,
-        );
-      } catch {
-        /* caching is optional */
-      }
+      await mutate(cache, key, () =>
+        cache.set(key, JSON.stringify(codec.serialize(loaded)), ttlSeconds),
+      );
     }
     return loaded;
   });
@@ -93,9 +110,5 @@ export async function invalidateCache(
   key: string,
 ): Promise<void> {
   loads.get(cache)?.delete(key);
-  try {
-    await cache.delete(key);
-  } catch {
-    // fail-open — TTL is the backstop
-  }
+  await mutate(cache, key, () => cache.delete(key));
 }
