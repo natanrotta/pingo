@@ -152,9 +152,26 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
     });
   }
 
-  async pendingInternal(): Promise<{ id: string; scheduledAt: Date }[]> {
+  async pendingInternal(
+    limit: number,
+    after?: { id: string; scheduledAt: Date },
+  ): Promise<{ accountId: string; id: string; scheduledAt: Date }[]> {
     return this.rows
       .filter((row) => row.status === "SCHEDULED")
-      .map(({ id, scheduledAt }) => ({ id, scheduledAt }));
+      .filter(
+        (row) =>
+          !after ||
+          row.scheduledAt > after.scheduledAt ||
+          (+row.scheduledAt === +after.scheduledAt && row.id > after.id),
+      )
+      .sort(
+        (a, b) => +a.scheduledAt - +b.scheduledAt || a.id.localeCompare(b.id),
+      )
+      .slice(0, limit)
+      .map(({ accountId, id, scheduledAt }) => ({
+        accountId,
+        id,
+        scheduledAt,
+      }));
   }
 }

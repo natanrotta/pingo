@@ -72,7 +72,7 @@ export class CreateScheduledMessageUseCase {
     );
     if (!saved) throw scheduledMessageLimitReached();
     try {
-      await this.queue.sendAt(saved.id, saved.scheduledAt);
+      await this.queue.sendAt(accountId, saved.id, saved.scheduledAt);
     } catch (error) {
       // Without its job it would wait on screen and never go: it is taken
       // back, and the user schedules again.

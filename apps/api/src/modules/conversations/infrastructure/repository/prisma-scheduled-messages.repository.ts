@@ -246,14 +246,31 @@ export class PrismaScheduledMessagesRepository implements IScheduledMessagesRepo
     });
   }
 
-  pendingInternal(): Promise<{ id: string; scheduledAt: Date }[]> {
+  pendingInternal(
+    limit: number,
+    after?: { id: string; scheduledAt: Date },
+  ): Promise<{ accountId: string; id: string; scheduledAt: Date }[]> {
     return run(async () => {
       const rows = await prisma.scheduled_message.findMany({
-        where: { status: "SCHEDULED", ...enabled },
-        select: { id: true, scheduled_at: true },
-        orderBy: { scheduled_at: "asc" },
+        where: {
+          status: "SCHEDULED",
+          ...enabled,
+          ...(after && {
+            OR: [
+              { scheduled_at: { gt: after.scheduledAt } },
+              { scheduled_at: after.scheduledAt, id: { gt: after.id } },
+            ],
+          }),
+        },
+        select: { account_id: true, id: true, scheduled_at: true },
+        orderBy: [{ scheduled_at: "asc" }, { id: "asc" }],
+        take: limit,
       });
-      return rows.map((row) => ({ id: row.id, scheduledAt: row.scheduled_at }));
+      return rows.map((row) => ({
+        accountId: row.account_id,
+        id: row.id,
+        scheduledAt: row.scheduled_at,
+      }));
     });
   }
 }

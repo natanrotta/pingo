@@ -89,9 +89,9 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
       },
     });
     expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
-    expect((await sut.pendingInternal()).some((x) => x.id === saved.id)).toBe(
-      false,
-    );
+    expect(
+      (await sut.pendingInternal(100)).some((x) => x.id === saved.id),
+    ).toBe(false);
     expect((await row(saved.id)).claimed_at).toBeNull();
   });
   it("saves one that waits and finds it only in its account", async () => {
@@ -218,16 +218,26 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
     ).toBe("not_found");
   });
 
+  it("recovers equal-time jobs in bounded pages without repeats", async () => {
+    const ids = [(await create()).id, (await create()).id].sort();
+    const first = await sut.pendingInternal(1);
+    const second = await sut.pendingInternal(1, first[0]);
+    expect([...first, ...second].map((row) => row.id)).toEqual(ids);
+    expect(await sut.pendingInternal(1, second[0])).toEqual([]);
+  });
+
   it("cancels what waits, in its account only, and lists what still waits for the boot", async () => {
     const kept = await create();
     const canceled = await create();
     expect(await sut.cancel(randomUUID(), canceled.id, NOW)).toBe(false);
     expect(await sut.cancel(device.accountId, canceled.id, NOW)).toBe(true);
     expect(await sut.cancel(device.accountId, canceled.id, NOW)).toBe(false);
-    const mine = (await sut.pendingInternal()).filter(({ id }) =>
+    const mine = (await sut.pendingInternal(100)).filter(({ id }) =>
       [kept.id, canceled.id].includes(id),
     );
-    expect(mine).toEqual([{ id: kept.id, scheduledAt: AT }]);
+    expect(mine).toEqual([
+      { accountId: device.accountId, id: kept.id, scheduledAt: AT },
+    ]);
   });
 
   it("refuses, in the database, a blank text and a state that contradicts itself", async () => {

@@ -13,9 +13,11 @@ vi.mock("tsyringe", async (importOriginal) => ({
 
 const AT = new Date("2026-12-12T12:00:00.000Z");
 const LATER = new Date("2026-12-12T12:02:00.000Z");
-const JOB = { id: "s1", scheduledAt: AT.toISOString() };
+const JOB = { accountId: "a", id: "s1", scheduledAt: AT.toISOString() };
 
-const setup = async () => {
+const setup = async (
+  rows = [{ accountId: "a", id: "waiting", scheduledAt: LATER }],
+) => {
   let handler: JobHandler<object> | undefined;
   const workers: JobWorkers = {
     work: vi.fn(async (_queue: string, _options, run) => {
@@ -26,16 +28,21 @@ const setup = async () => {
   const queue = new FakeScheduledMessageQueue();
   const send = { execute: vi.fn().mockResolvedValue(null) };
   registry.set(DI_TOKENS.ScheduledMessageQueue, queue);
-  registry.set(DI_TOKENS.ScheduledMessagesRepository, {
-    pendingInternal: vi
-      .fn()
-      .mockResolvedValue([{ id: "waiting", scheduledAt: LATER }]),
-  });
+  const pendingInternal = vi.fn(
+    async (limit: number, after?: { id: string }) => {
+      const start = after
+        ? rows.findIndex((row) => row.id === after.id) + 1
+        : 0;
+      return rows.slice(start, start + limit);
+    },
+  );
+  registry.set(DI_TOKENS.ScheduledMessagesRepository, { pendingInternal });
   registry.set(SendScheduledMessageUseCase, send);
   const logger = { error: vi.fn() };
   await startScheduledMessageJobs(workers, logger);
   return {
     workers,
+    pendingInternal,
     queue,
     send,
     logger,
@@ -44,6 +51,23 @@ const setup = async () => {
 };
 
 describe("scheduled message jobs", () => {
+  it("resumes all pages of tied schedules with their original account", async () => {
+    const rows = Array.from({ length: 201 }, (_, i) => ({
+      id: String(i).padStart(3, "0"),
+      accountId: i % 2 ? "a" : "b",
+      scheduledAt: AT,
+    }));
+    const { pendingInternal, queue } = await setup(rows);
+    expect(pendingInternal.mock.calls).toEqual([
+      [100, undefined],
+      [100, rows[99]],
+      [100, rows[199]],
+    ]);
+    expect(queue.sendAt.mock.calls).toEqual(
+      rows.map((row) => [row.accountId, row.id, AT]),
+    );
+  });
+
   it("works the queue of the sends", async () => {
     const { workers } = await setup();
     expect(workers.work).toHaveBeenCalledExactlyOnceWith(
@@ -55,6 +79,7 @@ describe("scheduled message jobs", () => {
 
   it("asks once, at boot, for every message that still waits", async () => {
     const { queue } = await setup();
+    expect(queue.sendAt).toHaveBeenCalledWith("a", "waiting", LATER);
     expect(queue.asked).toEqual([{ id: "waiting", scheduledAt: LATER }]);
   });
 
@@ -69,6 +94,7 @@ describe("scheduled message jobs", () => {
     const { run, send, queue } = await setup();
     send.execute.mockResolvedValue(LATER);
     await run(JOB);
+    expect(queue.sendAt).toHaveBeenCalledWith("a", "s1", AT, LATER);
     expect(queue.asked.at(-1)).toEqual({
       id: "s1",
       scheduledAt: AT,
