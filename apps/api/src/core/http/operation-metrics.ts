@@ -46,6 +46,14 @@ export function classifyOperation(path: string) {
   };
 }
 
+// Express stores the registered pattern separately from the concrete URL.
+export function routeTemplate(pattern: unknown): string {
+  return typeof pattern === "string" &&
+    /^\/[a-zA-Z0-9_:/.-]{0,127}$/.test(pattern)
+    ? pattern
+    : "other";
+}
+
 export const operationMetrics: RequestHandler = (req, res, next) => {
   const requestId = randomUUID();
   const labels = classifyOperation(req.path);
@@ -67,6 +75,7 @@ export const operationMetrics: RequestHandler = (req, res, next) => {
       {
         requestId,
         ...labels,
+        template: routeTemplate(req.route?.path),
         method,
         status: res.statusCode,
         outcome: res.writableFinished ? "finished" : "aborted",

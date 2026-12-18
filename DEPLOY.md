@@ -209,6 +209,16 @@ and a failed acknowledgement can leave a claim for an already removed object.
 
 ### Operation inventory and correlation
 
+Run `node scripts/operation-inventory.mjs` at the repository root to list router
+declarations by module, method, relative template, inline schema and limiter
+references, including the source location for inherited or dynamic contracts.
+This is a static index. Mounted routers can share relative templates.
+Pipe structured Pino JSON lines to `node scripts/operation-cost.mjs` for cumulative
+and maximum elapsed milliseconds, volume, 429s, aborts and server failures by
+surface, resource, method and registered template. Unmatched requests and
+non-string patterns use `other`. Compare equal windows. Elapsed time includes
+I/O and streaming. Treat missing operations as unmeasured.
+
 Use `http operation` records for latency, aborts, 429s and errors by surface,
 resource and method. Keep IDs out of aggregation labels. The API creates a
 request ID and returns it as `X-Request-Id`. Match it to `job enqueued`, then
@@ -223,9 +233,13 @@ HTTP. Direct transactional history entries do not go through the queue.
 | Pipeline contact history of deals | 20 by default, max 50, contact scope, descending creation and ID | Refresh on deal writes, preserve previous rows on continuation errors | Six SQL calls for one and twenty origins |
 | Pipeline board | 30 per column, stage, status, tags and search, manual or selected order with ID | Coalesce live changes, reconcile optimistic moves on failure | Measure drag and scroll on target device |
 | Team membership and invitations | 25 per stream, ascending ID, distinct end markers | Refresh after role, grant or invitation changes, recheck access on the server | Independent stream completion tested |
-| Inbox history | Default 50, max 100, chat and direction, time and ID | Live updates, reconnect and cursor recovery | Measure dense reactions separately |
+| Inbox history | Default 50, max 100, chat and direction, time and ID | Live updates, reconnect and cursor recovery | 500 reaction updates, median 2.70 ms over 15 local reads |
 | Campaign recipients | 50 per Web request, 10 displayed, status and engagement filters | Keep page until successful continuation, respect Retry-After | Measure with pilot distribution |
 | AI actions | Default 30, max 100, status and action filters | Separate list and detail keys, refresh pending decisions | Measure pending list under load |
+| Contact import history | Default 20, max 50, newest creation then ID | Refresh on import completion, retry after the server deadline | Measure separately from contact search |
+| Instagram interactions | Default 50, max 100, occurrence and ID descending | Refresh on interaction events and reconnect, check channel access | 29 repository cases |
+| Official templates | Account list by name, language and ID, per-device list by name and language | Refresh after import or status webhook, retain prior snapshot on failed import | 14 repository cases |
+| Device inventory | Device creation ascending, account scope | Reconcile connection changes, refresh after edits | 18 repository cases |
 | Cache reads | Per provider and key, source fallback on failure | Invalidate after mutation, enforce security counters separately | 2,000 reads over 20 keys |
 | Job queues | Per-worker concurrency, grouping for account-bearing jobs | Inspect attempts, lease age and outcomes before replay | Restart with 101 jobs across two accounts |
 

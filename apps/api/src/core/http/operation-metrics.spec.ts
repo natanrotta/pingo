@@ -1,4 +1,4 @@
-import { classifyOperation } from "./operation-metrics";
+import { classifyOperation, routeTemplate } from "./operation-metrics";
 import { operationContext, enqueueFields } from "../operation-context";
 import { observeJob } from "../provider/queue/job-observation";
 import { mockLoggerProvider } from "@test/mocks";
@@ -50,4 +50,17 @@ it("isolates concurrent requests and attributes nested jobs to the right attempt
     ),
   );
   expect(operationContext.getStore()).toBeUndefined();
+});
+
+it("uses only registered string templates for cost attribution", () => {
+  expect(routeTemplate("/:id/history")).toBe("/:id/history");
+  for (const pattern of [
+    undefined,
+    /test/,
+    ["/"],
+    "/?secret",
+    "/".repeat(129),
+  ]) {
+    expect(routeTemplate(pattern)).toBe("other");
+  }
 });
