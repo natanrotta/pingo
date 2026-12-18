@@ -64,7 +64,14 @@ export class PgBossJobQueue implements IJobQueue {
     }
     const boss = await this.queue(queue);
     const startAfter = runAt ?? new Date();
+    const group =
+      "accountId" in data &&
+      typeof data.accountId === "string" &&
+      data.accountId
+        ? { id: data.accountId }
+        : undefined;
     const id = await boss.send(queue, data, {
+      ...(group && { group }),
       singletonKey: key,
       startAfter,
       retryLimit: RETRY_LIMIT,
@@ -96,15 +103,28 @@ export class PgBossJobQueue implements IJobQueue {
   ): Promise<void> {
     const boss = await this.queue(queue);
     const options = {
-      localConcurrency: concurrency,
+      // Keep capacity available to another tenant even when one backlog is large.
+      ...(concurrency > 1 && { groupConcurrency: Math.ceil(concurrency / 2) }),
       batchSize: 1,
       includeMetadata: true,
       notifyPollingIntervalSeconds: DUE_POLL_SECONDS,
     } as const;
-    await boss.work<T, void, typeof options>(queue, options, async ([job]) => {
-      if (job)
-        await observeJob(queue, job, this.logger, () => handler(job.data));
-    });
+    // A single-item batch normally sleeps for the polling interval even if
+    // more work is ready. Wake only the worker that just settled a job.
+    for (let n = 0; n < concurrency; n++) {
+      const workerId: string = await boss.work<T, void, typeof options>(
+        queue,
+        options,
+        async ([job]) => {
+          if (!job) return;
+          try {
+            await observeJob(queue, job, this.logger, () => handler(job.data));
+          } finally {
+            if (!this.stopped) boss.notifyWorker(workerId);
+          }
+        },
+      );
+    }
   }
 
   /** A job on a clock (cron, UTC): one run per beat, whatever the processes. */
