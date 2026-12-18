@@ -182,3 +182,18 @@ Use matching API, web and connector builds. The connector must understand disabl
 The Redis load test uses an isolated loopback instance selected by `API_TEST_REDIS_PORT`.
 The database suite uses `API_TEST_DATABASE_URL` and creates disposable accounts and queues.
 Never point either suite at a shared environment.
+
+### Queue health during a rollout
+
+Run [queue-health.sql](infra/queue-health.sql) with a read-only connection to the API database.
+The report uses pg-boss snapshots from the last 15 minutes and does not access job payloads.
+Check the snapshot timestamp and sample count first. Missing rows or stale samples can mean
+the monitor has stopped or has not taken its first sample. A missing failure percentage
+means there were no measured terminal outcomes. Retries are logged separately as `job failed`
+with outcome `retry`. Use the job ID and attempt to follow one delivery.
+
+Compare successive reports. Rising ready counts and oldest wait with active jobs at the
+configured concurrency across replicas suggest saturation. Deferred jobs include future
+schedules. If ready work ages with idle workers, check API health, per-account concurrency
+and database connections before increasing capacity. Pause expansion on sustained backlog
+or a rise in failures versus the pre-release window. The report aggregates all accounts.
