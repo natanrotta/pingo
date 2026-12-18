@@ -58,7 +58,7 @@ type Resolve = <T>(token: InjectionToken<T>) => T;
 
 /** The files of the messages deleted (for everybody, or only in Pingo): the
  *  rows let them go, and the keys no other message has leave the storage
- *  (best-effort: a key the rows no longer name is only unreachable). */
+ *  after a durable claim. Failed attempts remain eligible for retry. */
 async function releaseDeletedFiles(resolve: Resolve): Promise<number> {
   const media = resolve<IMessageMediaRepository>(
     DI_TOKENS.MessageMediaRepository,
@@ -73,8 +73,10 @@ async function releaseDeletedFiles(resolve: Resolve): Promise<number> {
           () => true,
           () => false,
         )
-      )
+      ) {
+        await media.completeDeletionInternal(key);
         deleted++;
+      }
     }
     if (keys.length === 0) return deleted;
   }
