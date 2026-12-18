@@ -89,7 +89,7 @@ function PageHeaderComponent({
             tile,
             { scale: 0.6, rotate: -8, opacity: 0 },
             { scale: 1, rotate: 0, opacity: 1 },
-            { durationMs: 420, easing: EASE.spring },
+            { durationMs: 420, easing: EASE.bounce },
           )
         : []),
       ...playCascade(root.querySelectorAll(":scope > [data-enter]"), {

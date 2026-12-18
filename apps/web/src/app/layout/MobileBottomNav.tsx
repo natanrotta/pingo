@@ -1,16 +1,17 @@
+import { useAuth } from "@/modules/auth";
 import { memo, useRef } from "react";
 import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AccountMenu } from "@/shared/components/layout/AccountMenu";
+import { AccountMenu } from "@/app/layout/AccountMenu";
 import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
-  navigationItems,
+  navigationFor,
   type NavigationCounts,
   type NavigationItem,
-} from "@/shared/components/layout/navigation";
+} from "@/app/layout/navigation";
 import { useArrowKeyFocus } from "@/shared/hooks/useArrowKeyFocus";
 import { useSlidingIndicator } from "@/shared/lib/motion";
 
@@ -29,7 +30,8 @@ export const MobileBottomNav = memo(function MobileBottomNav({
 }: MobileBottomNavProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
-  const activeIndex = activeNavigationIndex(pathname);
+  const navigationItems = navigationFor(useAuth().user?.active);
+  const activeIndex = activeNavigationIndex(pathname, navigationItems);
   const handleKeyDown = useArrowKeyFocus("horizontal");
   const navRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);

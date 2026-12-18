@@ -1,3 +1,4 @@
+import {EASE,MOTION} from "./motion"
 import {
   defineAnimationStyles,
   defineKeyframes,
@@ -26,21 +27,25 @@ import {
  * live dot keeps a soft steady ring (`StatusBadge`), a typing dot sits at full
  * opacity (its own opacity is 1; the keyframe dims it only while it runs).
  */
+export const durations=defineTokens.durations({
+ fast:{value:MOTION.fast+"ms"},base:{value:MOTION.base+"ms"},enter:{value:MOTION.enter+"ms"},slide:{value:MOTION.slide+"ms"}
+})
 export const easings = defineTokens.easings({
+ soft:{value:EASE.soft},
   /** Quick, decelerating, no bounce: hovers, tabs, drawers (`.2,.8,.2,1`). */
   standard: { value: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
   /** What leaves: accelerates out of view. */
   exit: { value: "cubic-bezier(0.4, 0, 1, 1)" },
   /** A small overshoot: a reaction, a switch's knob (`.3,1.4,.5,1`). */
-  spring: { value: "cubic-bezier(0.3, 1.4, 0.5, 1)" },
+  spring: { value: EASE.spring },
   /** The rail highlight's travel (`.34,1.25,.5,1`). */
   glide: { value: "cubic-bezier(0.34, 1.25, 0.5, 1)" },
   /** What arrives: fast start, long settle (`--e-out`). */
-  out: { value: "cubic-bezier(0.16, 1, 0.3, 1)" },
+  out: { value: EASE.out },
   /** A press or a pop with a clear bounce (`--e-spring`). */
-  bounce: { value: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+  bounce: { value: EASE.bounce },
   /** An indicator travelling to its new place. */
-  slide: { value: "cubic-bezier(0.32, 0.72, 0, 1)" },
+  slide: { value: EASE.slide },
 });
 
 export const keyframes = defineKeyframes({

@@ -130,7 +130,7 @@ export function HistoryActionsTab({
       <Panel>
         {query.isPending ? (
           <TableSkeleton rows={6} columns={4} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <Flex p="4">
             <Notice tone="error" title={t("history.error.title")}>
               {t("history.error.description")}
@@ -176,7 +176,9 @@ export function HistoryActionsTab({
                     onClick={() => void query.fetchNextPage()}
                     loading={query.isFetchingNextPage}
                   >
-                    {t("list.loadMore")}
+                    {query.isFetchNextPageError
+                      ? t("common:actions.retry")
+                      : t("list.loadMore")}
                   </Button>
                 ) : null}
               </Flex>

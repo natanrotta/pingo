@@ -5,7 +5,7 @@ import type { TagColor } from "@pingo/shared-types";
 import type { Tag } from "@/modules/contacts/domain/entities/Contact";
 import { TagChip } from "@/modules/contacts/presentation/components/TagChip";
 import { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
-import { useCreateTag } from "@/modules/contacts/presentation/hooks/useTags";
+import { useCreateTag } from "@/modules/contacts/application/query/useTags";
 import { MAX_TAG_LABEL } from "@/modules/contacts/presentation/utils/contactTags";
 import { DEFAULT_TAG_COLOR } from "@/modules/contacts/presentation/utils/tagColors";
 import { tagErrorKey } from "@/modules/contacts/presentation/utils/tagErrors";
@@ -82,10 +82,7 @@ export function TagCreateModal({
           <Text textStyle="overline" color="text.muted">
             {t("tagCreate.preview")}
           </Text>
-          <TagChip
-            color={color}
-            label={name || t("tagCreate.previewEmpty")}
-          />
+          <TagChip color={color} label={name || t("tagCreate.previewEmpty")} />
         </Flex>
       }
     >

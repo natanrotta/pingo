@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { Virtuoso } from "react-virtuoso";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Box, chakra, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +50,7 @@ interface DataTableProps<Row> {
   actionsWidth?: string;
   /** Row height (`.tr`). */
   rowHeight?: string;
+  virtualize?: boolean;
   /** Shown instead of the rows when there is none. */
   empty?: ReactNode;
   /** After the last row, inside the scroll: the "load more" of a long list
@@ -81,12 +83,15 @@ export function DataTable<Row>({
   selectedId,
   renderRowActions,
   actionsWidth = "32px",
+  virtualize = false,
   rowHeight = "52px",
   empty,
   footer,
   minWidth,
 }: DataTableProps<Row>) {
   const { t } = useTranslation("common");
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const windowed = virtualize && !groups && rows.length > 100;
   const template = [
     ...columns.map((column) => column.width ?? "minmax(0, 1fr)"),
     ...(renderRowActions ? [actionsWidth] : []),
@@ -109,13 +114,14 @@ export function DataTable<Row>({
     }
   };
 
-  const renderRow = (row: Row) => {
+  const renderRow = (row: Row, index: number) => {
     const id = getRowId(row);
     const isSelected = id === selectedId;
     return (
       <Box
         key={id}
         role="row"
+        aria-rowindex={windowed ? index + 2 : undefined}
         data-cy="data-table-row"
         data-selected={isSelected || undefined}
         tabIndex={onRowClick ? 0 : undefined}
@@ -187,6 +193,8 @@ export function DataTable<Row>({
 
   return (
     <Box
+      ref={virtualize ? setViewport : undefined}
+      aria-rowcount={windowed ? rows.length + 1 + (footer ? 1 : 0) : undefined}
       role="table"
       aria-label={ariaLabel}
       data-cy="data-table"
@@ -270,7 +278,17 @@ export function DataTable<Row>({
               {group.rows.map(renderRow)}
             </Box>
           ))
-        : rows.map(renderRow)}
+        : windowed
+          ? viewport && (
+              <Virtuoso
+                customScrollParent={viewport}
+                totalCount={rows.length}
+                increaseViewportBy={350}
+                computeItemKey={(index) => getRowId(rows[index]!)}
+                itemContent={(index) => renderRow(rows[index]!, index)}
+              />
+            )
+          : rows.map(renderRow)}
 
       {footer ? (
         <Box role="row" minW={minWidth} data-cy="data-table-footer">

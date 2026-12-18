@@ -90,10 +90,13 @@ export function toCampaignQuery(
   campaigns: ContactCampaignFilter,
 ): ContactListQuery["campaigns"] | undefined {
   const { participated, notParticipated } = campaigns;
-  if (participated.length === 0 && notParticipated.length === 0) return undefined;
+  if (participated.length === 0 && notParticipated.length === 0)
+    return undefined;
   return {
     ...(participated.length > 0 ? { participated: [...participated] } : {}),
-    ...(notParticipated.length > 0 ? { notParticipated: [...notParticipated] } : {}),
+    ...(notParticipated.length > 0
+      ? { notParticipated: [...notParticipated] }
+      : {}),
   };
 }
 

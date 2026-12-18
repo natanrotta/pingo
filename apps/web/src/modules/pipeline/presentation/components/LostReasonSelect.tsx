@@ -1,3 +1,4 @@
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
 import { Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -56,7 +57,9 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
       onSelect={onChange}
       isLoading={page.isPending}
       hasMore={page.hasNextPage}
-      isLoadingMore={page.isFetchingNextPage}
+      loadFailed={page.isFetchNextPageError}
+      retryAt={retryDeadline(page)}
+      isLoadingMore={page.isFetching || page.isPlaceholderData}
       onLoadMore={() => void page.fetchNextPage()}
       createLabel={t("deals.close.newReason")}
       onCreate={async (label) => onChange(await create.mutateAsync(label))}

@@ -20,7 +20,7 @@ import {
   useCancelContactImport,
   useCurrentContactImport,
   useStartContactImport,
-} from "@/modules/contacts/presentation/hooks/useContactImports";
+} from "@/modules/contacts/application/query/useContactImports";
 import { useContactImportModal } from "@/modules/contacts/presentation/hooks/useContactImportModal";
 import { mappedIdentifiers } from "@/modules/contacts/presentation/utils/contactImport";
 import { ContactImportHub } from "@/modules/contacts/presentation/components/ContactImportHub";
@@ -197,7 +197,9 @@ export function ContactImportModal() {
         />
       );
     }
-    return current ? <ContactImportProgressStep contactImport={current} /> : null;
+    return current ? (
+      <ContactImportProgressStep contactImport={current} />
+    ) : null;
   };
 
   return (
@@ -212,7 +214,10 @@ export function ContactImportModal() {
         {...footer}
       >
         {shownView === "hub" ? (
-          <ContactImportHub onNew={goToNew} onHistory={() => setView("history")} />
+          <ContactImportHub
+            onNew={goToNew}
+            onHistory={() => setView("history")}
+          />
         ) : shownView === "history" ? (
           <ContactImportHistory onImportNew={goToNew} />
         ) : (

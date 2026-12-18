@@ -1,3 +1,4 @@
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
 import { Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,10 @@ import { TAG_COLORS } from "@pingo/shared-types";
 import type { Tag } from "@/modules/contacts/domain/entities/Contact";
 import { TagChip } from "@/modules/contacts/presentation/components/TagChip";
 import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
-import { useCreateTag, useTagPage } from "@/modules/contacts/presentation/hooks/useTags";
+import {
+  useCreateTag,
+  useTagPage,
+} from "@/modules/contacts/application/query/useTags";
 import { SearchSelect } from "@/shared/components/ui/SearchSelect";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { useNotify } from "@/shared/hooks/useNotify";
@@ -65,7 +69,11 @@ export function TagPicker({
 
   const toggle = (tag: Tag) => {
     setMet((current) => ({ ...current, [tag.id]: tag }));
-    onChange(value.includes(tag.id) ? value.filter((id) => id !== tag.id) : [...value, tag.id]);
+    onChange(
+      value.includes(tag.id)
+        ? value.filter((id) => id !== tag.id)
+        : [...value, tag.id],
+    );
   };
 
   return (
@@ -75,7 +83,9 @@ export function TagPicker({
       searchPlaceholder={t("tags.searchPlaceholder")}
       value={
         chosen.length > 0
-          ? chosen.map((tag) => <TagChip key={tag.id} label={tag.label} color={tag.color} />)
+          ? chosen.map((tag) => (
+              <TagChip key={tag.id} label={tag.label} color={tag.color} />
+            ))
           : null
       }
       search={search}
@@ -96,19 +106,26 @@ export function TagPicker({
       isMultiple
       isLoading={page.isPending}
       hasMore={page.hasNextPage}
-      isLoadingMore={page.isFetchingNextPage}
+      loadFailed={page.isFetchNextPageError}
+      retryAt={retryDeadline(page)}
+      isLoadingMore={page.isFetching || page.isPlaceholderData}
       onLoadMore={() => void page.fetchNextPage()}
       createLabel={t("tags.new")}
       onCreate={async (name) => {
         try {
-          const color = TAG_COLORS[(known.length + Object.keys(met).length) % TAG_COLORS.length]!;
+          const color =
+            TAG_COLORS[
+              (known.length + Object.keys(met).length) % TAG_COLORS.length
+            ]!;
           toggle(await create.mutateAsync({ label: name, color }));
         } catch (error) {
           showError(error);
         }
       }}
       isCreating={create.isPending}
-      hasLabel={(name) => items.some((tag) => tag.label.toLowerCase() === name.toLowerCase())}
+      hasLabel={(name) =>
+        items.some((tag) => tag.label.toLowerCase() === name.toLowerCase())
+      }
       emptyText={t("tags.noResults")}
       data-cy={dataCy}
     />

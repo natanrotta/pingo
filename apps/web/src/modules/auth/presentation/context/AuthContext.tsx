@@ -1,3 +1,4 @@
+import type { VerifyLoginDTO } from "@pingo/shared-types";
 import {
   useCallback,
   useEffect,
@@ -12,7 +13,6 @@ import { setAuthExpiredHandler } from "@/core/http/httpClient";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import type {
   AuthUser,
-  SignInInput,
   SignUpInput,
   GoogleSignInInput,
   UpdateProfileInput,
@@ -28,6 +28,16 @@ const repo = repositories.auth;
 export function AuthProvider({ children }: PropsWithChildren) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.key === "pingo:account-change") {
+        queryClient.clear();
+        window.location.reload();
+      }
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, [queryClient]);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,7 +80,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const signIn = useCallback(async (input: SignInInput) => {
+  const signIn = useCallback(async (input: VerifyLoginDTO) => {
     setIsSubmitting(true);
 
     try {
@@ -166,6 +176,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     try {
       await repo.signOut();
+      localStorage.setItem("pingo:account-change", crypto.randomUUID());
       setUser(null);
       // Wipe every TanStack Query cache entry so the next signed-in user never
       // inherits the previous user's cached data.

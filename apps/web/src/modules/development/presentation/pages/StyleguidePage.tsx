@@ -1,3 +1,4 @@
+import {useChangeLanguage} from "@/modules/auth/presentation/hooks/useChangeLanguage"
 import { useState, type ReactNode } from "react";
 import {
   Box,
@@ -406,6 +407,7 @@ function StateSection() {
 }
 
 function ControlSection() {
+ const languageOptions=useChangeLanguage()
   const [search, setSearch] = useState("");
   const [device, setDevice] = useState("official");
   return (
@@ -447,7 +449,7 @@ function ControlSection() {
           <SaveButton isDirty={false} isSaving={false} onClick={() => {}} />
           <ColorModeToggle />
           <ColorModeToggle shape="pill" />
-          <LanguageSelector />
+          <LanguageSelector {...languageOptions}/>
         </Flex>
       </Stack>
     </StyleguideSection>

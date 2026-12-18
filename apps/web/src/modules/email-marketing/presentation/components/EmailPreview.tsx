@@ -41,7 +41,6 @@ export const EmailPreview = memo(function EmailPreview({
       borderColor="border.subtle"
       borderRadius="lg"
       overflow="hidden"
-      transition="width 200ms ease"
     >
       <chakra.iframe
         title={title}

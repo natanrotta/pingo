@@ -1,12 +1,12 @@
 import { Box, Flex, type BoxProps } from "@chakra-ui/react";
 import { ShellFrame } from "@/shared/components/layout/ShellFrame";
-import { navigationItems } from "@/shared/components/layout/navigation";
+import { navigationItems } from "@/app/layout/navigation";
 import {
   PAGE_GUTTER_TOP,
   PAGE_GUTTER_X,
   RAIL_WIDTH,
 } from "@/shared/constants/layout";
-import { RouteContentSkeleton } from "./RouteContentSkeleton";
+import { RouteContentSkeleton } from "@/shared/components/skeletons/RouteContentSkeleton";
 
 /**
  * Placeholder for the whole authenticated shell while the session is being

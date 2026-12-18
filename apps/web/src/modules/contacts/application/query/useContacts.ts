@@ -18,17 +18,27 @@ import type {
   CreateContactInput,
   UpdateContactInput,
 } from "@/modules/contacts/domain/entities/Contact";
-import { batchesOf } from "@/modules/contacts/presentation/utils/batches";
-import { toListQuery } from "@/modules/contacts/presentation/utils/contactFilters";
+import { batchesOf } from "@/modules/contacts/application/utils/batches";
+import { toListQuery } from "@/modules/contacts/application/utils/contactFilters";
 
 /** The contacts that match the filter, the newest first, a page at a time
  *  (`limit` a page, the server's own size when not given). */
-export function useContactsList(filter: ContactFilter, enabled = true, limit?: number) {
+export function useContactsList(
+  filter: ContactFilter,
+  enabled = true,
+  limit?: number,
+) {
   return useInfiniteQuery({
-    queryKey: limit ? [...queryKeys.contacts.list(filter), limit] : queryKeys.contacts.list(filter),
+    queryKey: limit
+      ? [...queryKeys.contacts.list(filter), limit]
+      : queryKeys.contacts.list(filter),
     queryFn: ({ pageParam, signal }) =>
       repositories.contacts.list(
-        { ...toListQuery(filter, pageParam), ...(limit ? { limit } : {}) },
+        {
+          ...toListQuery(filter, pageParam),
+          ...(pageParam ? { includeTotal: false } : {}),
+          ...(limit ? { limit } : {}),
+        },
         signal,
       ),
     initialPageParam: null as string | null,
@@ -134,7 +144,11 @@ export function useBulkContacts() {
   const refresh = useRefreshContacts();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: async ({ contactIds, action, tagId }: BulkContactsVariables) => {
+    mutationFn: async ({
+      contactIds,
+      action,
+      tagId,
+    }: BulkContactsVariables) => {
       let affected = 0;
       for (const run of batchesOf(contactIds, MAX_CONTACTS_PER_BATCH)) {
         const result = await repositories.contacts.bulk({

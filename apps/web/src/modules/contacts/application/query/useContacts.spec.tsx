@@ -82,7 +82,10 @@ describe("what a change reads again", () => {
     const { wrapper, keys } = setup();
     const { result } = renderHook(() => useBulkContacts(), { wrapper });
     await act(() =>
-      result.current.mutateAsync({ contactIds: ["c1", "c2"], action: "delete" }),
+      result.current.mutateAsync({
+        contactIds: ["c1", "c2"],
+        action: "delete",
+      }),
     );
     await waitFor(() =>
       expect(keys()).toEqual(

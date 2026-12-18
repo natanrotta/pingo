@@ -1,18 +1,19 @@
+import { useAuth } from "@/modules/auth";
 import { memo } from "react";
 import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
-import { AccountMenu } from "@/shared/components/layout/AccountMenu";
+import { AccountMenu } from "@/app/layout/AccountMenu";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
 import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
-  navigationItems,
+  navigationFor,
   type NavigationCounts,
   type NavigationItem,
-} from "@/shared/components/layout/navigation";
+} from "@/app/layout/navigation";
 import { RAIL_WIDTH } from "@/shared/constants/layout";
 import { useArrowKeyFocus } from "@/shared/hooks/useArrowKeyFocus";
 
@@ -35,7 +36,8 @@ interface AppRailProps {
 export function AppRail({ hasUnread, counts }: AppRailProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
-  const activeIndex = activeNavigationIndex(pathname);
+  const navigationItems = navigationFor(useAuth().user?.active);
+  const activeIndex = activeNavigationIndex(pathname, navigationItems);
   const handleKeyDown = useArrowKeyFocus("vertical");
 
   return (

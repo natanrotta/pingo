@@ -274,7 +274,10 @@ describe("ContactModal", () => {
     });
 
     it("lists the contact's deals, each one a link to its board with it open", async () => {
-      repositories.pipeline.listContactDeals.mockResolvedValue([deal]);
+      repositories.pipeline.listContactDeals.mockResolvedValue({
+        deals: [deal],
+        nextCursor: null,
+      });
       render(makeContact({ id: "c1" }));
       await userEvent.click(
         await screen.findByRole("tab", { name: "Negócios" }),
@@ -292,7 +295,10 @@ describe("ContactModal", () => {
     });
 
     it("says when the contact has none", async () => {
-      repositories.pipeline.listContactDeals.mockResolvedValue([]);
+      repositories.pipeline.listContactDeals.mockResolvedValue({
+        deals: [],
+        nextCursor: null,
+      });
       render(makeContact({ id: "c1" }));
       await userEvent.click(
         await screen.findByRole("tab", { name: "Negócios" }),

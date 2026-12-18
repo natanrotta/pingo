@@ -22,7 +22,7 @@ const SUMMARY_LIVE_DELAY_MS = 1_000;
  *  dot on the menu. Read again when the live stream says that a message came
  *  or a chat changed, when it drops, when it came back, every 30 s while it
  *  stays down, and when the window gets focus. */
-export function useInboxSummary() {
+export function useInboxSummary(enabled = true) {
   const queryClient = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refresh = useCallback(() => {
@@ -55,6 +55,7 @@ export function useInboxSummary() {
   });
 
   return useQuery({
+    enabled,
     queryKey: queryKeys.conversations.summary(),
     queryFn: ({ signal }) => repositories.conversations.getSummary(signal),
     staleTime: STALE_TIMES.volatile,

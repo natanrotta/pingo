@@ -1,5 +1,13 @@
 import { useCallback, useRef, useState, type DragEvent } from "react";
-import { Box, Button, chakra, Flex, Icon, Text, VisuallyHidden } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  chakra,
+  Flex,
+  Icon,
+  Text,
+  VisuallyHidden,
+} from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiDownload, FiUploadCloud } from "@/shared/components/icons";
 import { ProgressBar } from "@/shared/components/ui/ProgressBar";
@@ -10,7 +18,7 @@ import {
   CONTACT_IMPORT_MAX_ROWS,
   type ContactImportPreview,
 } from "@/modules/contacts/domain/entities/ContactImport";
-import { useUploadContactImport } from "@/modules/contacts/presentation/hooks/useContactImports";
+import { useUploadContactImport } from "@/modules/contacts/application/query/useContactImports";
 import { contactImportTemplate } from "@/modules/contacts/presentation/utils/contactImport";
 
 interface ContactImportUploadStepProps {
@@ -40,7 +48,10 @@ export function ContactImportUploadStep({
       }
       try {
         setRatio(0);
-        const preview = await upload.mutateAsync({ file, onProgress: setRatio });
+        const preview = await upload.mutateAsync({
+          file,
+          onProgress: setRatio,
+        });
         onUploaded(preview);
       } catch (error) {
         showError(error, t("import.upload.errors.uploadFailed"));

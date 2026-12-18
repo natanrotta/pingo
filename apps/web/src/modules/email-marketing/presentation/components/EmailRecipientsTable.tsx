@@ -97,7 +97,8 @@ export function EmailRecipientsTable({
 
   const goNext = async () => {
     if ((current + 1) * PAGE_SIZE >= rows.length && query.hasNextPage) {
-      await query.fetchNextPage();
+      const next = await query.fetchNextPage();
+      if (next.isError) return;
     }
     setPage(current + 1);
   };
@@ -226,6 +227,9 @@ export function EmailRecipientsTable({
           />
         </Box>
       </Flex>
+      {query.isFetchNextPageError && (
+        <Text role="alert">{t("common:errors.loadError")}</Text>
+      )}
       <Box flex="1" minH="0" overflowY="auto">
         <DataTable
           columns={columns}
@@ -235,7 +239,15 @@ export function EmailRecipientsTable({
           rowHeight="60px"
           minWidth="720px"
           empty={
-            query.isPending ? null : (
+            query.isPending ? null : query.isError ? (
+              <EmptyState
+                icon={FiSearch}
+                title={t("common:errors.somethingWentWrong")}
+                description={t("common:errors.loadError")}
+                actionLabel={t("common:actions.retry")}
+                onAction={() => void query.refetch()}
+              />
+            ) : (
               <EmptyState
                 icon={FiSearch}
                 title={t("recipients.none")}
@@ -291,7 +303,9 @@ export function EmailRecipientsTable({
               size="xs"
               variant="ghost"
               aria-label={t("recipients.next")}
-              disabled={!view.hasNext || query.isFetchingNextPage}
+              disabled={
+                !view.hasNext || query.isFetching || query.isPlaceholderData
+              }
               onClick={() => void goNext()}
               data-cy="email-recipients-next"
             >

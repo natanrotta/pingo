@@ -19,6 +19,11 @@
         "label": "Aprovações",
         "hint": "WhatsApp e mensagem",
         "description": "Onde os agentes pedem seu aval pelo WhatsApp e como a mensagem chega."
+      },
+      "team": {
+        "label": "Equipe",
+        "hint": "Pessoas e módulos",
+        "description": "Gerencie os convites e acessos desta conta."
       }
     }
   },
@@ -388,5 +393,56 @@
       "reports": "Relatórios",
       "other": "Outras"
     }
+  },
+  "team": {
+    "invite": "Convidar",
+    "resend": "Reenviar",
+    "revoke": "Revogar",
+    "invitation": "Convite para uma conta",
+    "failed": "Convite inválido, expirado ou destinado a outro endereço.",
+    "accept": "Aceitar e abrir a conta",
+    "change": "Trocar de usuário",
+    "cancel": "Cancelar",
+    "ADMIN": "Administrador",
+    "USER": "Membro",
+    "retry": "Tentar novamente",
+    "save": "Salvar",
+    "edit": "Editar",
+    "remove": "Remover",
+    "transfer": "Transferir propriedade"
+  },
+  "features": {
+    "DEVICES": "Dispositivos",
+    "WHATSAPP_QR": "WhatsApp por QR",
+    "WHATSAPP_OFFICIAL": "WhatsApp oficial",
+    "TEMPLATES": "Modelos do WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "INSTAGRAM_INTERACTIONS": "Comentários e menções",
+    "INBOX": "Caixa de entrada",
+    "SCHEDULED_MESSAGES": "Mensagens agendadas",
+    "CONTACTS": "Contatos",
+    "CONTACT_IMPORTS": "Importação de contatos",
+    "TAGS": "Etiquetas",
+    "PIPELINE": "Funil de vendas",
+    "PIPELINE_WEBHOOKS": "Webhooks de entrada do funil",
+    "EMAIL_MARKETING": "E-mail marketing",
+    "AI_ACTIONS": "Ações da IA",
+    "PUBLIC_API": "API pública",
+    "MCP": "Integração MCP",
+    "DEVICE_WEBHOOKS": "Webhooks de saída"
+  },
+  "modules": {
+    "title": "Módulos da conta",
+    "id": "ID da conta",
+    "lookup": "Consultar",
+    "changed": "A conta mudou. Consulte novamente.",
+    "preview": "Revisar alterações",
+    "added": "Inclusões",
+    "removed": "Remoções",
+    "inactive": "Inativos por dependência",
+    "impact": "{{members}} membros e {{invites}} convites afetados.",
+    "empty": "Esta conta ficará sem módulos.",
+    "confirm": "Confirmo a remoção dos acessos. Canais desativados deixam de receber mensagens.",
+    "save": "Salvar alterações"
   }
 }

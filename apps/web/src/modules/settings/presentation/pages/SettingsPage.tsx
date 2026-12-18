@@ -1,3 +1,4 @@
+import { TeamPanel } from "@/modules/team/presentation/TeamPanel";
 import { useCallback, useMemo } from "react";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
@@ -18,7 +19,7 @@ import {
   type SettingsNavItem,
 } from "@/modules/settings/presentation/components/SettingsNav";
 
-const SECTIONS = ["profile", "preferences", "approvals"] as const;
+const SECTIONS = ["profile", "preferences", "approvals", "team"] as const;
 type SettingsSectionKey = (typeof SECTIONS)[number];
 
 const isSection = (value: string | null): value is SettingsSectionKey =>
@@ -26,6 +27,7 @@ const isSection = (value: string | null): value is SettingsSectionKey =>
 
 const ICONS = {
   profile: FiUser,
+  team: FiUser,
   preferences: FiSettings,
   approvals: FiSparkles,
 } as const;
@@ -40,19 +42,23 @@ export function SettingsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const section: SettingsSectionKey = isSection(requested)
-    ? requested
-    : "profile";
+  const canManage = user?.active?.role === "ADMIN";
+  const section: SettingsSectionKey =
+    isSection(requested) && (requested !== "team" || canManage)
+      ? requested
+      : "profile";
 
   const items = useMemo<SettingsNavItem<SettingsSectionKey>[]>(
     () =>
-      SECTIONS.map((value) => ({
-        value,
-        icon: ICONS[value],
-        label: t(`page.nav.${value}.label`),
-        hint: t(`page.nav.${value}.hint`),
-      })),
-    [t],
+      SECTIONS.filter((value) => value !== "team" || canManage).map(
+        (value) => ({
+          value,
+          icon: ICONS[value],
+          label: t(`page.nav.${value}.label`),
+          hint: t(`page.nav.${value}.hint`),
+        }),
+      ),
+    [t, canManage],
   );
 
   const handleSection = useCallback(
@@ -135,7 +141,9 @@ export function SettingsPage() {
                 {t(`page.nav.${section}.description`)}
               </Text>
             </Box>
-            {section === "profile" ? (
+            {section === "team" && user.active ? (
+              <TeamPanel account={user.active} />
+            ) : section === "profile" ? (
               <ProfilePanel user={user} />
             ) : section === "preferences" ? (
               <PreferencesPanel />

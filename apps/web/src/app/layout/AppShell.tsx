@@ -1,9 +1,9 @@
 import type { PropsWithChildren } from "react";
 import { Flex } from "@chakra-ui/react";
-import { AppRail } from "@/shared/components/layout/AppRail";
-import { MobileBottomNav } from "@/shared/components/layout/MobileBottomNav";
+import { AppRail } from "@/app/layout/AppRail";
+import { MobileBottomNav } from "@/app/layout/MobileBottomNav";
 import { ShellFrame } from "@/shared/components/layout/ShellFrame";
-import type { NavigationCounts } from "@/shared/components/layout/navigation";
+import type { NavigationCounts } from "@/app/layout/navigation";
 import { PAGE_GUTTER_TOP, PAGE_GUTTER_X } from "@/shared/constants/layout";
 
 interface AppShellProps extends PropsWithChildren {

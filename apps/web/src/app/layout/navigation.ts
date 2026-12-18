@@ -83,8 +83,31 @@ export const navigationItems: NavigationItem[] = [
 
 /** The item of the page on screen, or -1. A prefix match: `/devices` stays
  *  active on `/devices/:id`. */
-export function activeNavigationIndex(pathname: string): number {
-  return navigationItems.findIndex(
+export function activeNavigationIndex(
+  pathname: string,
+  items = navigationItems,
+): number {
+  return items.findIndex(
     ({ to }) => matchPath({ path: to, end: false }, pathname) !== null,
   );
+}
+
+const required = {
+  inbox: "INBOX",
+  contacts: "CONTACTS",
+  pipeline: "PIPELINE",
+  emailMarketing: "EMAIL_MARKETING",
+  devices: "DEVICES",
+  templates: "TEMPLATES",
+  aiActions: "AI_ACTIONS",
+  api: "PUBLIC_API",
+} as const;
+export function navigationFor(
+  account?: import("@pingo/shared-types").AccountSeatDTO,
+) {
+  return account
+    ? navigationItems.filter((item) =>
+        account.features.includes(required[item.id]),
+      )
+    : navigationItems;
 }

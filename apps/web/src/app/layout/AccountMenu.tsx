@@ -1,3 +1,4 @@
+import { useSelectAccount } from "@/modules/auth/presentation/context/useSelectAccount";
 import { flushSync } from "react-dom";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
@@ -33,6 +34,7 @@ export function AccountMenu({ placement }: AccountMenuProps) {
   const { user, signOut, isSubmitting } = useAuth();
   const { language, languages, changeLanguage } = useChangeLanguage();
   const { colorMode, toggleColorMode } = useColorMode();
+  const selectAccount = useSelectAccount();
   const navigate = useNavigate();
   const isDark = colorMode === "dark";
 
@@ -78,6 +80,16 @@ export function AccountMenu({ placement }: AccountMenuProps) {
           </Box>
         </Flex>
         <MenuSeparator />
+        {user.accounts?.map((account) => (
+          <MenuItem
+            key={account.id}
+            value={account.id}
+            disabled={account.id === user.active?.id}
+            onClick={() => void selectAccount(account.id)}
+          >
+            {account.name}
+          </MenuItem>
+        ))}
         <MenuItem
           value="settings"
           data-cy="user-menu-settings"

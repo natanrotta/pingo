@@ -1,8 +1,8 @@
+import type { VerifyLoginDTO } from "@pingo/shared-types";
 import { createContext } from "react";
 import type {
   AuthSession,
   AuthUser,
-  SignInInput,
   SignUpInput,
   SignUpResult,
   GoogleSignInInput,
@@ -16,8 +16,8 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   isSubmitting: boolean;
-  /** Single-user sign-in — resolves to the authenticated session. */
-  signIn: (input: SignInInput) => Promise<AuthSession>;
+  /** Login code verification — resolves to the authenticated session. */
+  signIn: (input: VerifyLoginDTO) => Promise<AuthSession>;
   /** Email+password signup. Creates an unverified account and returns the
    *  registered e-mail; the caller routes to `/verify-email`. Does NOT set a
    *  session — that happens after `verifyEmailPin`. */

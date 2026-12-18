@@ -6,7 +6,7 @@ import type {
 import {
   useCreateContact,
   useUpdateContact,
-} from "@/modules/contacts/presentation/hooks/useContacts";
+} from "@/modules/contacts/application/query/useContacts";
 import {
   contactErrorOf,
   contactFormOf,

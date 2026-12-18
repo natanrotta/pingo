@@ -124,8 +124,8 @@ export const WindowIndicator = memo(function WindowIndicator({
             h="full"
             borderRadius="2px"
             bg="currentColor"
-            w={`${(isClosed ? 0 : Math.max(MIN_FILL, fraction)) * 100}%`}
-            transition="width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1)"
+            w="full" transformOrigin="left" transform={`scaleX(${isClosed?0:Math.max(MIN_FILL,fraction)})`}
+            transition="transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1)"
             _motionReduce={{ transition: "none" }}
           />
         </chakra.span>

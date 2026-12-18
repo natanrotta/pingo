@@ -1,12 +1,11 @@
 import { Flex, Text } from "@chakra-ui/react";
-import { useChangeLanguage } from "@/modules/auth";
+
 import {
   segmentedItem,
   segmentedTrack,
 } from "@/shared/components/ui/segmented";
 
-export function LanguageSelector() {
-  const { language, languages, changeLanguage } = useChangeLanguage();
+export function LanguageSelector({language,languages,changeLanguage}:{language:string;languages:readonly {label:string;value:string;code:string;flag:string}[];changeLanguage:(language:string)=>Promise<void>}) {
 
   return (
     <Flex align="center" {...segmentedTrack}>

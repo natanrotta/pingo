@@ -25,7 +25,10 @@ function expiringAdapter(): AxiosAdapter {
       const response = {
         data: {
           ok: false,
-          error: { message: "Token expired", code: ErrorCodes.AUTH_TOKEN_EXPIRED },
+          error: {
+            message: "Token expired",
+            code: ErrorCodes.AUTH_TOKEN_EXPIRED,
+          },
         },
         status: 401,
         statusText: "Unauthorized",
@@ -78,6 +81,31 @@ describe("httpClient silent refresh", () => {
     });
   });
 
+  it("shares a bounded refresh and limits every caller to one replay", async () => {
+    let attempts = 0;
+    httpClient.defaults.adapter = (config) => {
+      attempts++;
+      return expiringAdapter()(config);
+    };
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () => httpClient.get("/devices")),
+    );
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(attempts).toBe(20);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(refreshSpy.mock.calls[0]?.[2]).toMatchObject({ timeout: 15_000 });
+  });
+
+  it("keeps session data on a transient refresh failure", async () => {
+    sessionStorage.setItem("@pingo-web:test", "pending");
+    refreshSpy.mockRejectedValueOnce(new AxiosError("timeout"));
+    await expect(httpClient.get("/devices")).rejects.toMatchObject({
+      statusCode: 0,
+    });
+    expect(sessionStorage.getItem("@pingo-web:test")).toBe("pending");
+    sessionStorage.removeItem("@pingo-web:test");
+  });
+
   it("omits the header when there is no CSRF cookie", async () => {
     await httpClient.get("/devices");
 
@@ -111,4 +139,3 @@ describe("httpClient cancellation", () => {
     expect(axios.isCancel(error)).toBe(true);
   });
 });
-

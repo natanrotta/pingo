@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 
@@ -8,10 +8,18 @@ import { queryKeys } from "@/core/query/queryKeys";
  * each time the tab opens, as the board moves them.
  */
 export function useContactDeals(contactId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: queryKeys.pipeline.contactDeals(contactId ?? ""),
-    queryFn: ({ signal }) =>
-      repositories.pipeline.listContactDeals(contactId ?? "", signal),
+    initialPageParam: null as string | null,
+    queryFn: ({ signal, pageParam }) =>
+      pageParam
+        ? repositories.pipeline.listContactDeals(
+            contactId ?? "",
+            signal,
+            pageParam,
+          )
+        : repositories.pipeline.listContactDeals(contactId ?? "", signal),
+    getNextPageParam: (page) => page.nextCursor,
     enabled: contactId !== null,
     staleTime: 0,
   });

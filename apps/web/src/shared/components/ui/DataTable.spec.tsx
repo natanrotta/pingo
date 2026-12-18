@@ -1,3 +1,4 @@
+import { VirtuosoMockContext } from "react-virtuoso";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -151,4 +152,34 @@ describe("DataTable", () => {
     expect(rows).toHaveLength(4);
     expect(rows[3]).toHaveTextContent("Carregando mais");
   });
+});
+
+it("windows 10,000 rows and preserves keyboard activation by row identity", async () => {
+  const rows = Array.from({ length: 10000 }, (_, i) => ({
+    id: String(i),
+    name: "Contact " + i,
+  }));
+  const open = vi.fn();
+  renderWithProviders(
+    <VirtuosoMockContext.Provider
+      value={{ viewportHeight: 400, itemHeight: 40 }}
+    >
+      <DataTable
+        ariaLabel="Contacts"
+        virtualize
+        columns={COLUMNS}
+        rows={rows}
+        getRowId={(row) => row.id}
+        onRowClick={open}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  const table = screen.getByRole("table", { name: "Contacts" });
+  expect(table).toHaveAttribute("aria-rowcount", "10001");
+  const first = await within(table).findByRole("row", { name: "Contact 0" });
+  expect(first).toHaveAttribute("aria-rowindex", "2");
+  expect(within(table).getAllByRole("row").length).toBeLessThan(50);
+  first.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith(rows[0]);
 });

@@ -12,7 +12,9 @@ describe("contactFilters", () => {
   it("reads every filter of the URL, tags unique and sorted", () => {
     expect(
       readContactFilter(
-        params("tag=b&tag=a&tag=b&match=all&email=without&from=2026-11-01&to=2026-11-15"),
+        params(
+          "tag=b&tag=a&tag=b&match=all&email=without&from=2026-11-01&to=2026-11-15",
+        ),
       ),
     ).toEqual({
       tagIds: ["a", "b"],
@@ -55,7 +57,9 @@ describe("contactFilters", () => {
     expect(isFiltered(none)).toBe(false);
 
     const some = contactFilterOf(
-      readContactFilter(params("tag=a&tag=b&match=all&email=with&from=2026-11-01")),
+      readContactFilter(
+        params("tag=a&tag=b&match=all&email=with&from=2026-11-01"),
+      ),
       "(48) 99102",
     );
     expect(toListQuery(some, "next")).toEqual({
@@ -70,8 +74,13 @@ describe("contactFilters", () => {
   });
 
   it("reads the campaigns a contact was and was not in, one side each", () => {
-    const url = readContactFilter(params("camp=c2&camp=c1&nocamp=c1&nocamp=c3"));
-    expect(url.campaigns).toEqual({ participated: ["c1", "c2"], notParticipated: ["c3"] });
+    const url = readContactFilter(
+      params("camp=c2&camp=c1&nocamp=c1&nocamp=c3"),
+    );
+    expect(url.campaigns).toEqual({
+      participated: ["c1", "c2"],
+      notParticipated: ["c3"],
+    });
     const filter = contactFilterOf(url, "");
     expect(isFiltered(filter)).toBe(true);
     expect(toListQuery(filter, null)).toEqual({

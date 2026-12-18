@@ -155,8 +155,13 @@ export function useStartContactImport() {
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: ({ id, mapping }: { id: string; mapping: ContactImportMapping }) =>
-      repositories.contactImports.start(id, mapping),
+    mutationFn: ({
+      id,
+      mapping,
+    }: {
+      id: string;
+      mapping: ContactImportMapping;
+    }) => repositories.contactImports.start(id, mapping),
     onSuccess: (started) => {
       queryClient.setQueryData<ContactImport | null>(CURRENT, started);
       void queryClient.invalidateQueries({

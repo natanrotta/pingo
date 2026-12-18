@@ -1,3 +1,4 @@
+import { useFeature } from "@/core/access/FeatureContext";
 import { Suspense, useEffect, useMemo, type PropsWithChildren } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -8,7 +9,7 @@ import { PublicOnlyRoute } from "@/app/router/guards/PublicOnlyRoute";
 import { NotFoundPage } from "@/app/router/NotFoundPage";
 import { RouteErrorBoundary } from "@/shared/components/ui/RouteErrorBoundary";
 import { PageTransition } from "@/shared/components/animations/PageTransition";
-import { AppShell } from "@/shared/components/layout/AppShell";
+import { AppShell } from "@/app/layout/AppShell";
 import { LiveEventsProvider } from "@/shared/contexts/LiveEventsProvider";
 import { RouteContentSkeleton } from "@/shared/components/skeletons/RouteContentSkeleton";
 import {
@@ -47,6 +48,9 @@ const ResetPasswordPage = lazyWithRetry(() =>
   import("@/modules/auth/presentation/pages/ResetPasswordPage").then((m) => ({
     default: m.ResetPasswordPage,
   })),
+);
+const ModulesPage = lazyWithRetry(
+  () => import("@/modules/platform/presentation/ModulesPage"),
 );
 const loadSettingsPage = () =>
   import("@/modules/settings/presentation/pages/SettingsPage");
@@ -171,8 +175,11 @@ function PublicLayout() {
 // here, because `shared` does not read a module. Mounted only with a session, which is
 // also when the code of the other screens is worth loading ahead.
 function ShellWithInbox({ children }: PropsWithChildren) {
-  const { data: hasUnread = false } = useInboxSummary();
-  const { data: aiSummary } = useAiSummary();
+  const imports = useFeature("CONTACT_IMPORTS");
+  const qr = useFeature("WHATSAPP_QR");
+  const devices = useFeature("DEVICES");
+  const { data: hasUnread = false } = useInboxSummary(useFeature("INBOX"));
+  const { data: aiSummary } = useAiSummary(useFeature("AI_ACTIONS"));
   const counts = useMemo(
     () => ({ aiActions: aiSummary?.pending ?? 0 }),
     [aiSummary?.pending],
@@ -185,8 +192,8 @@ function ShellWithInbox({ children }: PropsWithChildren) {
       {/* The background work over every page: the imports of WhatsApp Web
           history and of contacts. */}
       <CornerStack>
-        <ContactImportWidget />
-        <HistorySyncWidget />
+        {imports && <ContactImportWidget />}
+        {qr && devices && <HistorySyncWidget />}
       </CornerStack>
     </AppShell>
   );
@@ -290,6 +297,7 @@ export function AppRouter() {
         />
         <Route path={ROUTE_PATHS.templates} element={<TemplatesPage />} />
 
+        <Route path="/platform/modules" element={<ModulesPage />} />
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
         <Route path={ROUTE_PATHS.aiActions} element={<AiActionsPage />} />
         <Route path={ROUTE_PATHS.api} element={<ApiPage />} />
