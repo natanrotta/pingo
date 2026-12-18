@@ -51,3 +51,37 @@ it("honors a server cooldown, then allows only a manual retry", () => {
   expect(retry).toBeEnabled();
   expect(load).not.toHaveBeenCalled();
 });
+
+it("ignores a queued observation after unmount and clears a pending retry timer", () => {
+  let notify!: () => void;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (items: { isIntersecting: boolean }[]) => void) {
+        notify = () => callback([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const load = vi.fn();
+  const view = renderWithProviders(
+    <LoadMoreFooter isLoading={false} failed={false} onLoadMore={load} />,
+  );
+  view.unmount();
+  notify();
+  expect(load).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  const pending = renderWithProviders(
+    <LoadMoreFooter
+      isLoading={false}
+      failed
+      retryAt={Date.now() + 10000}
+      onLoadMore={load}
+    />,
+  );
+  const timers = vi.getTimerCount();
+  expect(timers).toBeGreaterThan(0);
+  pending.unmount();
+  expect(vi.getTimerCount()).toBeLessThan(timers);
+});
