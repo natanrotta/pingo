@@ -36,21 +36,6 @@ export async function withCache<T>(
   loader: () => Promise<T | null>,
   codec: CacheCodec<T>,
 ): Promise<T | null> {
-  let raw: unknown = null;
-  try {
-    raw = await cache.get<unknown>(key);
-  } catch {
-    raw = null; // fail-open: treat a cache error as a miss
-  }
-
-  if (raw !== null && raw !== undefined) {
-    try {
-      return codec.deserialize(raw);
-    } catch {
-      // Corrupt/shape-drifted entry — treat as a miss and reload below.
-    }
-  }
-
   let pending = loads.get(cache);
   if (!pending) {
     pending = new Map();
@@ -60,6 +45,21 @@ export async function withCache<T>(
   if (existing) return existing as Promise<T | null>;
   const entries = pending;
   const result = Promise.resolve().then(async () => {
+    let raw: unknown = null;
+    try {
+      raw = await cache.get<unknown>(key);
+    } catch {
+      raw = null; // fail-open: treat a cache error as a miss
+    }
+
+    if (raw !== null && raw !== undefined) {
+      try {
+        return codec.deserialize(raw);
+      } catch {
+        // Corrupt/shape-drifted entry — treat as a miss and reload below.
+      }
+    }
+
     const loaded = await loader();
     // An eviction that happened during the read must not be undone.
     if (loaded != null && entries.get(key) === result) {

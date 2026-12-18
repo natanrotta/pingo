@@ -28,6 +28,9 @@ export class RedisCacheProvider implements ICacheProvider {
         port: env.REDIS_PORT,
         password: env.REDIS_PASSWORD,
         db: env.REDIS_DB,
+        commandTimeout: 800,
+        enableOfflineQueue: false,
+        maxRetriesPerRequest: 1,
         // Reconnect forever with a capped backoff. Returning `null` here
         // would permanently kill the client after a short outage, turning
         // the fail-closed security gates (increment/isAvailable) into a
@@ -174,7 +177,9 @@ export class RedisCacheProvider implements ICacheProvider {
     const pipeline = this.client.multi();
     pipeline.incr(key);
     pipeline.expire(key, ttlSeconds);
-    const results = await pipeline.exec();
+    const results = await pipeline.exec().catch(() => {
+      throw new CacheUnavailableError();
+    });
     if (!results || results.length === 0) {
       throw new CacheUnavailableError("Redis pipeline returned no results");
     }
@@ -184,6 +189,13 @@ export class RedisCacheProvider implements ICacheProvider {
         `Redis INCR failed: ${incrError.message}`,
       );
     }
+    if (
+      !results[1] ||
+      results[1][0] ||
+      results[1][1] !== 1 ||
+      !Number.isSafeInteger(incrValue)
+    )
+      throw new CacheUnavailableError();
     return Number(incrValue);
   }
 
