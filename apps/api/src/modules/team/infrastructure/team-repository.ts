@@ -66,33 +66,62 @@ async function pending(
   return row;
 }
 export class TeamRepository {
-  async list(actor: Actor) {
+  async list(
+    actor: Actor,
+    after: { member?: string; invitation?: string } = {},
+  ) {
+    const size = 25;
     const where = { account_id: actor.accountId };
     return prisma.$transaction(async (tx) => {
       await admin(tx, actor);
-      const members = await tx.account_membership.findMany({
-        where: { ...where, deleted_at: null },
-        select: {
-          id: true,
-          role: true,
-          is_owner: true,
-          user: { select: { name: true, email: true } },
-          features: { select: { key: true } },
-        },
-        orderBy: { id: "asc" },
-      });
-      const invitations = await tx.account_invite.findMany({
-        where: { ...where, status: "PENDING", expires_at: { gt: new Date() } },
-        select: {
-          id: true,
-          email: true,
-          role: true,
-          expires_at: true,
-          features: { select: { key: true } },
-        },
-        orderBy: { created_at: "desc" },
-      });
-      return { members, invitations };
+      const members =
+        after.member === "end"
+          ? []
+          : await tx.account_membership.findMany({
+              take: size + 1,
+              where: {
+                ...where,
+                deleted_at: null,
+                id: { gt: after.member },
+                user: { status: "ACTIVE", deleted_at: null },
+              },
+              select: {
+                id: true,
+                role: true,
+                is_owner: true,
+                user: { select: { name: true, email: true } },
+                features: { select: { key: true } },
+              },
+              orderBy: { id: "asc" },
+            });
+      const invitations =
+        after.invitation === "end"
+          ? []
+          : await tx.account_invite.findMany({
+              take: size + 1,
+              where: {
+                ...where,
+                id: { gt: after.invitation },
+                status: "PENDING",
+                expires_at: { gt: new Date() },
+              },
+              select: {
+                id: true,
+                email: true,
+                role: true,
+                expires_at: true,
+                features: { select: { key: true } },
+              },
+              orderBy: { id: "asc" },
+            });
+      const cursor = (items: { id: string }[]) =>
+        items.length > size ? items[size - 1]!.id : "end";
+      const next = { member: cursor(members), invitation: cursor(invitations) };
+      return {
+        members: members.slice(0, size),
+        invitations: invitations.slice(0, size),
+        next: next.member === "end" && next.invitation === "end" ? null : next,
+      };
     });
   }
   async deliveryFailed(token: string) {

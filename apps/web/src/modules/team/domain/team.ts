@@ -7,6 +7,7 @@ export interface Invite {
   features: PlatformFeature[];
 }
 export interface Team {
+  next: { member: string; invitation: string } | null;
   members: {
     id: string;
     is_owner: boolean;

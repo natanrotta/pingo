@@ -76,6 +76,35 @@ describe.skipIf(noTestDatabase)("team isolation", () => {
     });
   });
 
+  it("pages invitation and member streams without repeating a finished stream", async () => {
+    const owner = await signup();
+    const actor = { userId: owner.id, accountId: owner.accountId };
+    await prisma.account_invite.createMany({
+      data: Array.from({ length: 51 }, () => ({
+        id: randomUUID(),
+        account_id: actor.accountId,
+        email: randomUUID() + "@example.org",
+        invited_by: actor.userId,
+        token_hash: randomUUID(),
+        expires_at: new Date(Date.now() + 90000),
+      })),
+    });
+    const first = await team.list(actor);
+    expect(first.members).toHaveLength(1);
+    expect(first.invitations).toHaveLength(25);
+    const second = await team.list(actor, first.next!);
+    const last = await team.list(actor, second.next!);
+    expect(second.members).toEqual([]);
+    expect(last.members).toEqual([]);
+    expect(last.next).toBeNull();
+    expect(
+      new Set(
+        [first, second, last].flatMap((page) =>
+          page.invitations.map((invite) => invite.id),
+        ),
+      ).size,
+    ).toBe(51);
+  });
   it("keeps database feature keys aligned with the public catalog", async () => {
     const catalog = await prisma.feature.findMany();
     expect(catalog.map(({ key }) => key).sort()).toEqual(

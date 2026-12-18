@@ -8,7 +8,8 @@ export const team = {
     role?: Role;
     features?: PlatformFeature[];
   }) => httpClient.post("/team/members/" + input.id, input),
-  list: () => httpClient.get<never, Team>("/team"),
+  list: (params: Team["next"], signal: AbortSignal) =>
+    httpClient.get<never, Team>("/team", { params, signal }),
   invite: (input: Invite) => httpClient.post("/team/invitations", input),
   revoke: (id: string) => httpClient.delete("/team/invitations/" + id),
   preview: (token: string) =>

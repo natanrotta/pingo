@@ -1,3 +1,5 @@
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useTeam } from "../application/useTeam";
 import { Button, Stack, Text, Input, Flex, Spinner } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -18,12 +20,13 @@ export function TeamPanel({ account }: { account: AccountSeatDTO }) {
     features,
     setFeatures,
     data,
-    isError,
-    refetch,
+    list,
     action,
   } = useTeam(account);
-  if (isError)
-    return <Button onClick={() => void refetch()}>{t("team.retry")}</Button>;
+  if (!data && list.isError)
+    return (
+      <Button onClick={() => void list.refetch()}>{t("team.retry")}</Button>
+    );
   if (!data) return <Spinner />;
   return (
     <Stack gap="5">
@@ -198,6 +201,14 @@ export function TeamPanel({ account }: { account: AccountSeatDTO }) {
           )}
         </Flex>
       ))}
+      {list.hasNextPage && (
+        <LoadMoreFooter
+          failed={list.isFetchNextPageError}
+          retryAt={retryDeadline(list)}
+          isLoading={list.isFetching}
+          onLoadMore={() => void list.fetchNextPage({ cancelRefetch: false })}
+        />
+      )}
     </Stack>
   );
 }

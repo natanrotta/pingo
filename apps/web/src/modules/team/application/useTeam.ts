@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Invite } from "../domain/team";
+import {
+  useMutation,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { Invite, Team } from "../domain/team";
 import { repositories } from "@/core/di/repositories";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { AccountSeatDTO, PlatformFeature } from "@pingo/shared-types";
@@ -14,7 +18,16 @@ export function useTeam(account: AccountSeatDTO) {
   const { showError } = useNotify();
   const queryKey = ["team", account.id];
   const cache = useQueryClient();
-  const { data, isError, refetch } = useQuery({ queryKey, queryFn: team.list });
+  const list = useInfiniteQuery({
+    queryKey,
+    initialPageParam: null as Team["next"],
+    queryFn: ({ pageParam, signal }) => team.list(pageParam, signal),
+    getNextPageParam: (page) => page.next,
+  });
+  const data = list.data && {
+    invitations: list.data.pages.flatMap((page) => page.invitations),
+    members: list.data.pages.flatMap((page) => page.members),
+  };
   const action = useMutation({
     mutationFn: (input: Invite | string | Parameters<typeof team.change>[0]) =>
       typeof input === "string"
@@ -49,8 +62,7 @@ export function useTeam(account: AccountSeatDTO) {
     features,
     setFeatures,
     data,
-    isError,
-    refetch,
+    list,
     action,
   };
 }

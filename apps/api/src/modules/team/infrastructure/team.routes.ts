@@ -36,10 +36,16 @@ teamRoutes.post(
   ),
 );
 teamRoutes.use(activeAccount);
+const cursor = z.union([z.string().uuid(), z.literal("end")]).optional();
+const teamPage = z.object({ member: cursor, invitation: cursor }).strict();
 teamRoutes.get(
   "/",
+  validateRequest({ query: teamPage }),
   asyncHandler(async (req, res) =>
-    res.json({ ok: true, data: await store.list(req.auth) }),
+    res.json({
+      ok: true,
+      data: await store.list(req.auth, req.query as z.infer<typeof teamPage>),
+    }),
   ),
 );
 teamRoutes.post(
