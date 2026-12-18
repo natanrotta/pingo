@@ -181,10 +181,14 @@ export const ContactDealsQuery = z
       .max(256)
       .transform((raw, ctx) => {
         try {
-          const [at, id] = z
-            .tuple([z.string().datetime(), z.string().uuid()])
+          const [at, id, scope] = z
+            .tuple([
+              z.string().datetime(),
+              z.string().uuid(),
+              z.string().regex(/^[a-f0-9]{20}$/),
+            ])
             .parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
-          return { at: new Date(at), id };
+          return { at: new Date(at), id, scope };
         } catch {
           ctx.addIssue({
             code: "custom",

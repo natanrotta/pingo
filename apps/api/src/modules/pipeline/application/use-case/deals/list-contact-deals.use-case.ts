@@ -1,3 +1,4 @@
+import { cursorScope, checkCursorScope } from "@shared/util/page-cursor";
 import { inject, injectable } from "tsyringe";
 import type { ContactDealDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -14,7 +15,7 @@ export interface ListContactDealsInput {
   accountId: string;
   contactId: string;
   limit?: number;
-  before?: { at: Date; id: string };
+  before?: { at: Date; id: string; scope: string };
 }
 
 export type ContactDeal = ContactDealDTO;
@@ -26,6 +27,12 @@ export class ListContactDealsUseCase {
   ) {}
 
   async page(input: ListContactDealsInput): Promise<ContactDealPageDTO> {
+    const scope = cursorScope(
+      "contact-deals",
+      input.accountId,
+      input.contactId,
+    );
+    if (input.before) checkCursorScope(scope, input.before.scope);
     const limit = Math.min(
       Math.max(input.limit ?? CONTACT_DEAL_PAGE_SIZE, 1),
       CONTACT_DEALS_MAX_LIMIT,
@@ -42,9 +49,9 @@ export class ListContactDealsUseCase {
       deals,
       nextCursor:
         rows.length > limit && last
-          ? Buffer.from(JSON.stringify([last.createdAt, last.id])).toString(
-              "base64url",
-            )
+          ? Buffer.from(
+              JSON.stringify([last.createdAt, last.id, scope]),
+            ).toString("base64url")
           : null,
     };
   }

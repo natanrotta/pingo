@@ -88,7 +88,7 @@ describe("ListContactDealsUseCase", () => {
       for (const id of expected) deals.rows.set(id, { ...row, id });
       const ids: string[] = [];
       const input = { accountId: "a", contactId: "c1" };
-      let before: { at: Date; id: string } | undefined;
+      let before: { at: Date; id: string; scope: string } | undefined;
       for (let offset = 0; offset < Math.max(count, 1); offset += 20) {
         const page = await sut.page({ ...input, ...(before && { before }) });
         expect(page.deals).toHaveLength(Math.min(20, count - offset));
@@ -109,6 +109,17 @@ describe("ListContactDealsUseCase", () => {
       );
     },
   );
+
+  it("rejects a cursor from another contact", async () => {
+    const { sut } = await setup();
+    const first = await sut.page({ accountId: "a", contactId: "c1", limit: 1 });
+    const before = ContactDealsQuery.parse({
+      cursor: first.nextCursor,
+    }).cursor!;
+    await expect(
+      sut.page({ accountId: "a", contactId: "c2", before }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
 
   it("is bounded, and scoped to the account", async () => {
     const { sut } = await setup();

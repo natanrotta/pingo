@@ -59,6 +59,27 @@ describe("ListContactsUseCase", () => {
     expect(last.nextCursor).toBeNull();
   });
 
+  it("rejects a continuation for another account or another filter", async () => {
+    const first = await sut.execute({ ...all, limit: 1 });
+    const cursor = first.nextCursor!;
+    for (const changed of [
+      { accountId: "b" },
+      { search: "other" },
+      { email: "with" as const },
+    ]) {
+      await expect(
+        sut.execute({ ...all, ...changed, cursor }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    }
+    const next = await sut.execute({
+      ...all,
+      cursor,
+      includeTotal: false,
+      limit: 1,
+    });
+    expect(next.contacts[0]?.id).not.toBe(first.contacts[0]?.id);
+  });
+
   it("passes the filter on", async () => {
     const page = await sut.execute({ ...all, email: "without", search: "  " });
     expect(page.contacts.map((c) => c.name)).toEqual([

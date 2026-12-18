@@ -251,3 +251,9 @@ against a control under comparable traffic before changing limits.
   counter and uses the larger count on recovery. During an outage the aggregate
   allowance may reach the per-process limit times the number of replicas.
   Password login challenges independently enforce their PostgreSQL attempt budget.
+
+Contact and contact-deal cursors are opaque and tied to the account and
+result set. Restart pagination from the first page after changing filters,
+switching accounts or upgrading from unscoped cursors. A cursor mismatch
+returns a client error. Page size and whether to compute a total may change
+between reads without restarting the list.

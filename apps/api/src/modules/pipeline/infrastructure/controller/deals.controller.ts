@@ -152,7 +152,7 @@ export class DealsController {
     const input = { accountId: req.auth.accountId, contactId: id };
     if (req.query?.["paged"] || req.query?.["cursor"]) {
       const before = req.query["cursor"] as unknown as
-        { at: Date; id: string } | undefined;
+        { at: Date; id: string; scope: string } | undefined;
       return res.status(200).json({
         ok: true,
         data: await list.page({ ...input, ...(before && { before }) }),
