@@ -156,3 +156,29 @@ Activation (once — secrets + `make backup-setup`): **`infra/RUNBOOK.md`** · d
 Architecture + runbook + backlog: **`.claude/skills/devops/reference.md`** · infra artifacts: **`infra/`** (`infra/README.md`) · operations: `make help`.
 
 The dump covers the whole database, including the `whatsmeow` schema, which holds the WhatsApp sessions: whoever opens it controls every paired number. **The messages are not encrypted in it either:** whoever opens it reads the conversations of every account. It does **not** include `MESSAGE_ENCRYPTION_KEY`, which seals the receivers' webhook secrets. Keep a copy of that key in your vault, away from the backups: without it, those secrets have to be set again. Before you restore, read "Restore and the WhatsApp sessions" in `infra/RUNBOOK.md`.
+
+## Account modules and password login
+
+Use a **fresh database** for this release. Apply the schema before opening traffic.
+There is no backfill of owners, memberships or flags. Keep existing environments intact.
+Use matching API, web and connector builds. The connector must understand disabled channels.
+
+1. Check that the mail provider has a configured sender and that the test environment redirects
+   mail to an approved inbox. Never paste codes, invitation links or password reset links in logs.
+   A provider acknowledgement only confirms submission. Check delivery status separately.
+2. Select one pilot account and a separate control account. An operator needs an explicit
+   `platform_operator` entry. Account ownership alone does not grant operator rights.
+3. In `/platform/modules`, look up the pilot account ID. Record the version and selected modules.
+   Review the affected members and invitations. Confirm removals and save. On a version conflict,
+   reload the current selection and review the impact again.
+4. Check the pilot's effective permissions, login delivery failures, pending jobs, retry rate and
+   queue delay. Compare with the control account. A disabled channel stops ingesting new messages.
+   Monitor the connector alongside the API. Expand one cohort at a time after these checks pass.
+5. If access, delivery or queue behavior regresses, stop expansion. Load the previous selection,
+   review it and save as a new version. This restores account modules only. Regrant individual
+   permissions explicitly. Review failed personal schedules before rescheduling. Do not replay
+   external sends with uncertain outcomes or assume messages missed while disabled can be recovered.
+
+The Redis load test uses an isolated loopback instance selected by `API_TEST_REDIS_PORT`.
+The database suite uses `API_TEST_DATABASE_URL` and creates disposable accounts and queues.
+Never point either suite at a shared environment.
