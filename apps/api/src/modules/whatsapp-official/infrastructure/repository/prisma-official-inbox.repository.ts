@@ -1,3 +1,4 @@
+import { lockInboundChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import { toMessageError } from "@modules/conversations/domain/value-object/message-error";
@@ -72,6 +73,8 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const raw = JSON.stringify(message.raw);
     try {
       await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "WHATSAPP_OFFICIAL")))
+          return;
         // For a deleted chat or contact: nothing of it is kept.
         const isDropped = await isInboundDropped(
           tx,
@@ -140,6 +143,10 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const { from, occurredAt } = reaction;
     try {
       await inTransaction(async (tx) => {
+        if (
+          !(await lockInboundChannel(tx, target.deviceId, "WHATSAPP_OFFICIAL"))
+        )
+          return;
         const isDropped = await isInboundDropped(
           tx,
           target.deviceId,
@@ -183,6 +190,8 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
     const { status: to, occurredAt, error } = update;
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "WHATSAPP_OFFICIAL")))
+          return false;
         const found = await this.findSent(tx, deviceId, update);
         if (!found) return false;
         // Only Meta knows the id of somebody we wrote to first.
@@ -247,6 +256,8 @@ export class PrismaOfficialInboxRepository implements IOfficialInboxRepository {
   ): Promise<boolean> {
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "WHATSAPP_OFFICIAL")))
+          return false;
         // The keys `person_chat` takes, before anything is read: what is
         // captured below (the chats, the old phones) cannot change under it.
         const digits = current.phone?.replace(/\D/g, "") || null;

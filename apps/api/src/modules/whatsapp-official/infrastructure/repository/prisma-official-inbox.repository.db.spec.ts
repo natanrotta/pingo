@@ -110,6 +110,18 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
   afterEach(() => device.remove());
 
   describe("the 24 h window", () => {
+    it("rechecks WHATSAPP_OFFICIAL for a previously resolved target and resumes after restoration", async () => {
+      const grant = { account_id: device.accountId, key: "WHATSAPP_OFFICIAL" };
+      const where = { device_id: device.deviceId };
+      await prisma.account_feature.deleteMany({ where: grant });
+      await sut.saveInbound(device, inbound(identity("BR.1")));
+      expect(await prisma.message.count({ where })).toBe(0);
+      expect(await prisma.device_event.count({ where })).toBe(0);
+      await prisma.account_feature.create({ data: grant });
+      await sut.saveInbound(device, inbound(identity("BR.1")));
+      expect(await prisma.message.count({ where })).toBe(1);
+    });
+
     it("opens in the same save as the message, from Meta's time", async () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511")));
       const [chat] = await chats();

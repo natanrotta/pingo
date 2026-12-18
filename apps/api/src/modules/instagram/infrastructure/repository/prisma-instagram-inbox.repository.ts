@@ -1,3 +1,4 @@
+import { lockInboundChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { recordChatActivity } from "@core/database/chat-activity";
 import {
@@ -59,6 +60,8 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<SavedInstagramMessage> {
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, target.deviceId, "INSTAGRAM")))
+          return { outcome: "dropped" };
         // For a deleted chat or contact (an echo too): nothing of it is kept.
         const isDropped = await isInboundDropped(
           tx,
@@ -90,6 +93,8 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<InboxOutcome> {
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "INSTAGRAM")))
+          return "done";
         const isDropped = await isInboundDropped(
           tx,
           deviceId,
@@ -139,6 +144,8 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     const { accountId, deviceId } = target;
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "INSTAGRAM")))
+          return "done";
         const isDropped = () =>
           isInboundDropped(
             tx,
@@ -200,6 +207,8 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
     );
     try {
       return await inTransaction(async (tx): Promise<InboxOutcome> => {
+        if (!(await lockInboundChannel(tx, deviceId, "INSTAGRAM")))
+          return "done";
         const chatId = await lockPersonChat(tx, deviceId, receipt.peer);
         if (!chatId) return "done";
         // The newest of what it names: everything sent before it is covered too.
@@ -232,6 +241,7 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
   ): Promise<void> {
     try {
       await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "INSTAGRAM"))) return;
         // The person's: the username joins the chat of their comments, the
         // name is the contact's while it is the channel's.
         if (profile.username !== null) {

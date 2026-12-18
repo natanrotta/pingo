@@ -32,3 +32,22 @@ export async function requireChannel(
   >`SELECT key FROM account_feature WHERE account_id=${accountId} AND key=${key} FOR KEY SHARE`;
   if (!rows.length) throw new ForbiddenError("Channel unavailable");
 }
+
+// A webhook may have resolved its target before an operator disabled it.
+// Hold the grants until the inbound transaction commits. Removing a grant
+// then either wins before this read or waits for this write to finish.
+export async function lockInboundChannel(
+  tx: Prisma.TransactionClient,
+  deviceId: string,
+  channel: "WHATSAPP_OFFICIAL" | "INSTAGRAM" | "INSTAGRAM_INTERACTIONS",
+) {
+  const type = channel === "INSTAGRAM_INTERACTIONS" ? "INSTAGRAM" : channel;
+  const rows = await tx.$queryRaw<{ key: string }[]>`
+    SELECT f.key FROM device d
+    JOIN account a ON a.id=d.account_id AND a.deleted_at IS NULL
+    JOIN account_feature f ON f.account_id=a.id
+    WHERE d.id=${deviceId} AND d.type::text=${type}
+      AND f.key IN (${type}, ${channel})
+    ORDER BY f.key FOR KEY SHARE OF f`;
+  return rows.length === (channel === type ? 1 : 2);
+}
