@@ -1,3 +1,4 @@
+import { ListContactsUseCase } from "@modules/contacts/application/use-case/contacts/list-contacts.use-case";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
 import type { ContactFilter } from "@modules/contacts/domain/repository/contacts-repository.interface";
@@ -223,6 +224,44 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
         ["Bia", null],
       ]),
     );
+  });
+
+  it("continues an exact page after a new head and deletion of the cursor row", async () => {
+    const list = new ListContactsUseCase(contacts);
+    const input = {
+      accountId,
+      limit: 2,
+      email: "any",
+      tagMatch: "any",
+    } as const;
+    await prisma.contact.createMany({
+      data: Array.from({ length: 4 }, (_, n) => ({
+        name: "original" + n,
+        account_id: accountId,
+        source: "MANUAL" as const,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })),
+    });
+    const expected = await list.execute({ ...input, limit: 4 });
+    const first = await list.execute(input);
+    const cursor = first.nextCursor!;
+    await Promise.all([
+      create("new", null),
+      prisma.contact.delete({ where: { id: first.contacts[1]!.id } }),
+    ]);
+    const second = await list.execute({
+      ...input,
+      cursor,
+      includeTotal: false,
+    });
+    expect([...first.contacts, ...second.contacts].map((c) => c.id)).toEqual(
+      expected.contacts.map((c) => c.id),
+    );
+    expect(second.nextCursor).toBeNull();
+    expect(second.total).toBeUndefined();
+    await expect(
+      list.execute({ ...input, accountId: otherId, cursor }),
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("pages by keyset without skipping or repeating", async () => {
