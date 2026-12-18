@@ -335,3 +335,20 @@ Administrative actions require the ADMIN role in that account.
 
 Revocation prevents new approvals. It cannot recall an operation already
 accepted by an external service. Check delivery state before any retry.
+
+### Isolated dashboard table measurement
+
+Run `node apps/web/scripts/table-sample.mjs` with Node 26 and Chrome installed
+(set `CHROME_BIN` to an alternate Chromium executable). This builds the table
+alone, serves it on loopback and starts a temporary headless profile per size.
+It uses synthetic rows and never starts the application or connects to the API.
+The sample checks focus, Enter and Space handlers, accessible name, row count,
+indices and the rendered window at both ends. It exits unsuccessfully if the
+window reaches 50 rows at either checkpoint or the last row cannot be reached.
+
+On a MacBook Pro M4 Pro at a 1280 × 800 browser window, 10,000 and 100,000 rows
+each rendered 17 rows initially and 18 at the end. After forced collection,
+JavaScript heap grew by about 1.5 and 9.1 MiB respectively at first render,
+then returned to within 0.6 MiB of baseline after unmount. These are samples
+of one component with one text column. They exclude native browser memory,
+full application data and assistive technology testing.
