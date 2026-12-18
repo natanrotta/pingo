@@ -1,4 +1,4 @@
-export {EASE,MOTION} from "@pingo/theme/motion"
+export { EASE, MOTION } from "@pingo/theme/motion";
 /** Off under tests (jsdom has no compositor and specs want the final state). */
 export const motionRuntime = {
   enabled: import.meta.env.MODE !== "test",

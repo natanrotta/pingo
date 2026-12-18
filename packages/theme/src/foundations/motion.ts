@@ -5,6 +5,9 @@
  * `durations`) for CSS.
  */
 export const EASE = {
+  standard: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+  exit: "cubic-bezier(0.4, 0, 1, 1)",
+  glide: "cubic-bezier(0.34, 1.25, 0.5, 1)",
   spring: "cubic-bezier(0.3, 1.4, 0.5, 1)",
   /** Things that arrive: fast start, long settle. */
   out: "cubic-bezier(0.16, 1, 0.3, 1)",
