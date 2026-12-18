@@ -60,7 +60,7 @@ Subscription cancellation, disabling a module and closing an account are distinc
 
 ## 04 · Revocation
 
-New accounts receive a snapshot of every feature available at creation. Only explicit assignments enable later additions for existing accounts. A membership never exceeds the account grant. Remove only the affected account context, personal OAuth grants and cached tenant state. Preserve other memberships and shared credentials. Recheck invitations when an issuer loses authority. Enforce revocation on the next protected operation, target 5 seconds across tabs and 30 seconds for live streams. Data cache TTL does not confer access.
+New accounts receive a snapshot of every feature marked active at creation. New catalog rows default to inactive. The active flag only controls initial provisioning. An explicit account grant works even when the flag is false. Only explicit assignments enable later additions for existing accounts. A membership never exceeds the account grant. Remove only the affected account context, personal OAuth grants and cached tenant state. Preserve other memberships and shared credentials. Recheck invitations when an issuer loses authority. Enforce revocation on the next protected operation, target 5 seconds across tabs and 30 seconds for live streams. Data cache TTL does not confer access.
 
 ## 05 · Continuity
 

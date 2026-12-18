@@ -2062,6 +2062,8 @@ model account_invite {
 }
 
 model feature {
+  /// Initial assignment only. Explicit grants do not depend on this flag.
+  active   Boolean           @default(false)
   key      String            @id
   accounts account_feature[]
 }

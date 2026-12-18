@@ -209,26 +209,60 @@ describe.skipIf(noTestDatabase)("platform permissions", () => {
 });
 
 it.skipIf(noTestDatabase)(
-  "snapshots all current keys only at account creation",
+  "uses active only for provisioning and preserves explicit pilot grants",
   async () => {
     const key = "TEST_" + randomUUID().replaceAll("-", "");
     await prisma.$transaction(async (tx) => {
-      const create = () => tx.account.create({ data: { name: "snapshot" } });
-      const first = await create();
-      const keys = async (id: string) =>
-        (await tx.account_feature.findMany({ where: { account_id: id } }))
+      const create = async () =>
+        (await tx.account.create({ data: { name: "snapshot" } })).id;
+      const keys = async (account_id: string) =>
+        (await tx.account_feature.findMany({ where: { account_id } }))
           .map((r) => r.key)
           .sort();
-      const original = (await tx.feature.findMany()).map((r) => r.key).sort();
-      expect(await keys(first.id)).toEqual(original);
-      await tx.feature.create({ data: { key } });
-      const second = await create();
-      expect(await keys(first.id)).toEqual(original);
-      expect(await keys(second.id)).toEqual([...original, key].sort());
-      await tx.account_feature.create({ data: { account_id: first.id, key } });
-      expect(await keys(first.id)).toEqual(await keys(second.id));
+      const original = (await tx.feature.findMany({ where: { active: true } }))
+        .map((r) => r.key)
+        .sort();
+      const first = await create();
+      expect(await keys(first)).toEqual(original);
+      expect((await tx.feature.create({ data: { key } })).active).toBe(false);
+      const pilot = await create();
+      const channel = await tx.feature.findUniqueOrThrow({
+        where: { key: "INSTAGRAM" },
+      });
+      await tx.feature.update({
+        where: { key: channel.key },
+        data: { active: false },
+      });
+      await tx.account_feature.deleteMany({
+        where: { account_id: pilot, key: channel.key },
+      });
+      await tx.account_feature.create({
+        data: { account_id: pilot, key: channel.key },
+      });
+      await requireChannel(tx, pilot, "INSTAGRAM");
+      await tx.feature.update({
+        where: { key: channel.key },
+        data: { active: channel.active },
+      });
+      if (!channel.active)
+        await tx.account_feature.deleteMany({
+          where: { account_id: pilot, key: channel.key },
+        });
+      expect(await keys(pilot)).toEqual(original);
+      await tx.account_feature.create({ data: { account_id: pilot, key } });
+      const all = [...original, key].sort();
+      expect(await keys(pilot)).toEqual(all);
+      await tx.feature.update({ where: { key }, data: { active: true } });
+      const launched = await create();
+      expect(await keys(launched)).toEqual(all);
+      await tx.feature.update({ where: { key }, data: { active: false } });
+      const later = await create();
+      expect(await keys(later)).toEqual(original);
+      expect(await keys(first)).toEqual(original);
+      expect(await keys(pilot)).toEqual(all);
+      expect(await keys(launched)).toEqual(all);
       await tx.account.deleteMany({
-        where: { id: { in: [first.id, second.id] } },
+        where: { id: { in: [first, pilot, launched, later] } },
       });
       await tx.feature.delete({ where: { key } });
     });

@@ -352,3 +352,12 @@ JavaScript heap grew by about 1.5 and 9.1 MiB respectively at first render,
 then returned to within 0.6 MiB of baseline after unmount. These are samples
 of one component with one text column. They exclude native browser memory,
 full application data and assistive technology testing.
+
+### Feature defaults
+
+`feature.active` controls automatic assignment at account creation only. The
+18 launch keys start active. New keys default to false. Grant a test account
+access through the normal versioned account selection while the key is false.
+Changing this flag never changes existing grants or versions. Setting it to
+true adds the key to future account snapshots. Authorization still requires
+the account grant, dependencies and the applicable membership permissions.
