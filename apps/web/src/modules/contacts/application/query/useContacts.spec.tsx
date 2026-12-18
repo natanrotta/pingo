@@ -38,6 +38,16 @@ beforeEach(() => {
 });
 
 describe("useContact", () => {
+  it("aborts the request when the last consumer leaves", async () => {
+    repositories.contacts.get.mockImplementation(() => new Promise(() => {}));
+    const { wrapper } = setup();
+    const { unmount } = renderHook(() => useContact("c1"), { wrapper });
+    const signal = repositories.contacts.get.mock.calls[0]![1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
+  });
+
   it("does not ask again for a contact that is gone", async () => {
     repositories.contacts.get.mockRejectedValue(
       new AppError("Contact not found", "NOT_FOUND", 404),

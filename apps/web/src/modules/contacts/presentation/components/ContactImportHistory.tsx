@@ -1,3 +1,4 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { retryDeadline } from "@/core/errors/AppError";
 import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useState } from "react";
@@ -53,6 +54,7 @@ export function ContactImportHistory({
     refetch,
     fetchNextPage,
   } = useContactImportHistory();
+  const blocked = useRetryBlocked(retryDeadline({ error, errorUpdatedAt }));
   const remove = useDeleteContactImport();
   const [target, setTarget] = useState<ContactImport | null>(null);
 
@@ -63,6 +65,7 @@ export function ContactImportHistory({
         title={t("common:errors.somethingWentWrong")}
         description={t("common:errors.loadError")}
         actionLabel={t("common:actions.retry")}
+        actionDisabled={blocked || isFetching}
         onAction={() => void refetch()}
       />
     );

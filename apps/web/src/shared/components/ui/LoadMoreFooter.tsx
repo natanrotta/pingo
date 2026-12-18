@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { memo, useEffect, useRef } from "react";
 import { Button, Flex, Spinner } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
@@ -21,18 +22,7 @@ export const LoadMoreFooter = memo(function LoadMoreFooter({
   onLoadMore,
 }: LoadMoreFooterProps) {
   const { t } = useTranslation("common");
-  const deadline = failed ? retryAt : 0;
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!deadline) return;
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      setElapsed(deadline);
-      return;
-    }
-    const timer = setTimeout(() => setElapsed(deadline), remaining);
-    return () => clearTimeout(timer);
-  }, [deadline]);
+  const blocked = useRetryBlocked(failed ? retryAt : 0);
   const ref = useRef<HTMLDivElement>(null);
   const load = useRef(onLoadMore);
   useEffect(() => {
@@ -83,7 +73,7 @@ export const LoadMoreFooter = memo(function LoadMoreFooter({
         />
       ) : (
         <Button
-          disabled={deadline > 0 && elapsed !== deadline}
+          disabled={blocked}
           type="button"
           size="xs"
           variant="ghost"
