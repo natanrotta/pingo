@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
@@ -25,7 +26,7 @@ describe("ImportContactsUseCase", () => {
   beforeEach(() => {
     tags = new InMemoryTagsRepository();
     contacts = new InMemoryContactsRepository(tags);
-    sut = new ImportContactsUseCase(contacts, tags);
+    sut = new ImportContactsUseCase(availableCapacity, contacts, tags);
   });
 
   it("creates new contacts, keyed by e-mail or phone", async () => {

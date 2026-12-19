@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import {
   type ErrorCode,
@@ -155,13 +156,20 @@ const merge = (into: ImportItem, line: ImportItem): void => {
 @injectable()
 export class ImportContactsUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.ContactsRepository)
     private readonly contacts: IContactsRepository,
     @inject(DI_TOKENS.TagsRepository)
     private readonly tags: ITagsRepository,
   ) {}
 
-  async execute({
+  async execute(input: ImportContactsInput): Promise<ImportContactsResultDTO> {
+    return this.capacity.run(input.accountId, "imports", () =>
+      this.perform(input),
+    );
+  }
+
+  private async perform({
     accountId,
     rows,
     source,

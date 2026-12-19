@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import type { PipelineStageKind } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -81,6 +82,7 @@ const sum = (rows: DealTotals[]): DealTotals => ({
 @injectable()
 export class GetPipelineReportUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.PipelinesRepository)
     private readonly pipelines: IPipelinesRepository,
     @inject(DI_TOKENS.PipelineStagesRepository)
@@ -92,6 +94,15 @@ export class GetPipelineReportUseCase {
   ) {}
 
   async execute(
+    accountId: string,
+    input: PipelineReportInput,
+  ): Promise<PipelineReport> {
+    return this.capacity.run(accountId, "reports", () =>
+      this.perform(accountId, input),
+    );
+  }
+
+  private async perform(
     accountId: string,
     { from, to, pipelineId }: PipelineReportInput,
   ): Promise<PipelineReport> {

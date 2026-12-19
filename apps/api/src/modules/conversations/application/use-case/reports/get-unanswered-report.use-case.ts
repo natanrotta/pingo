@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import type { AssigneeDTO, DeviceType } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -46,6 +47,7 @@ export interface UnansweredReport {
 @injectable()
 export class GetUnansweredReportUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.DevicesRepository)
     private readonly devices: IDevicesRepository,
     @inject(DI_TOKENS.ConversationsRepository)
@@ -53,6 +55,15 @@ export class GetUnansweredReportUseCase {
   ) {}
 
   async execute(
+    accountId: string,
+    input: UnansweredReportInput,
+  ): Promise<UnansweredReport> {
+    return this.capacity.run(accountId, "reports", () =>
+      this.perform(accountId, input),
+    );
+  }
+
+  private async perform(
     accountId: string,
     { deviceId, since, includeGroups, limit }: UnansweredReportInput,
   ): Promise<UnansweredReport> {

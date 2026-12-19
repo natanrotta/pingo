@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import type {
   EmailCampaignDTO,
@@ -74,11 +75,21 @@ const totalsOf = (campaigns: EmailCampaignDTO[]): Results => {
 @injectable()
 export class GetEmailCampaignsReportUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.EmailCampaignsRepository)
     private readonly campaigns: IEmailCampaignsRepository,
   ) {}
 
   async execute(
+    accountId: string,
+    input: { from: Date; to: Date },
+  ): Promise<EmailCampaignsReport> {
+    return this.capacity.run(accountId, "reports", () =>
+      this.perform(accountId, input),
+    );
+  }
+
+  private async perform(
     accountId: string,
     { from, to }: { from: Date; to: Date },
   ): Promise<EmailCampaignsReport> {

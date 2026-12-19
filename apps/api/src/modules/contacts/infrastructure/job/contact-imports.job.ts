@@ -1,3 +1,4 @@
+import { TooManyRequestsError } from "@shared/error";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { runOrAskAgain, type JobWorkers } from "@core/provider/queue";
@@ -45,7 +46,17 @@ export async function startContactImportJobs(
         async () => {
           const more = await container
             .resolve(RunContactImportUseCase)
-            .execute({ accountId, id: importId });
+            .execute({ accountId, id: importId })
+            .catch(async (error) => {
+              if (!(error instanceof TooManyRequestsError)) throw error;
+              await queue.run(
+                accountId,
+                importId,
+                new Date(Date.now() + 5000),
+                failures,
+              );
+              return false;
+            });
           if (more) await queue.run(accountId, importId);
         },
         async (runAt) => {

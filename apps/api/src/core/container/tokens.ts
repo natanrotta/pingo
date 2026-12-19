@@ -103,6 +103,7 @@ export const DI_TOKENS = {
   InstagramInteractionsRepository: "InstagramInteractionsRepository",
 
   // ── Providers ──────────────────────────────────────────────────────────
+  WorkCapacity: "WorkCapacity",
   CacheProvider: "CacheProvider",
   /** Read-only Postgres health probe. */
   DatabaseStatusProvider: "DatabaseStatusProvider",

@@ -44,7 +44,7 @@ describe("buildShutdownPlan", () => {
     expect(plan.map((stage) => stage.map((step) => step.name))).toEqual([
       ["http-server", "live-events"],
       ["background-jobs", "device-events"],
-      ["cache", "rate-limit-store"],
+      ["cache", "rate-limit-store", "work-capacity"],
     ]);
   });
 

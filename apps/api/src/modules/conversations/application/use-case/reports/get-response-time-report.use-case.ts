@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type {
@@ -33,6 +34,7 @@ const rounded = (stats: ResponseTimeStats): ResponseTimeStats => ({
 @injectable()
 export class GetResponseTimeReportUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.DevicesRepository)
     private readonly devices: IDevicesRepository,
     @inject(DI_TOKENS.ConversationsRepository)
@@ -40,6 +42,15 @@ export class GetResponseTimeReportUseCase {
   ) {}
 
   async execute(
+    accountId: string,
+    input: ResponseTimeReportInput,
+  ): Promise<ResponseTimeReport> {
+    return this.capacity.run(accountId, "reports", () =>
+      this.perform(accountId, input),
+    );
+  }
+
+  private async perform(
     accountId: string,
     { from, to, deviceId }: ResponseTimeReportInput,
   ): Promise<ResponseTimeReport> {
