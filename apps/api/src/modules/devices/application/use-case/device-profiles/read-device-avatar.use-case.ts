@@ -1,3 +1,4 @@
+import type { ProfilePhoto } from "@modules/devices/domain/value-object/device-profile";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IDeviceProfilesRepository } from "@modules/devices/domain/repository/device-profiles-repository.interface";
@@ -24,15 +25,31 @@ export class ReadDeviceAvatarUseCase {
     private readonly cache: ICacheProvider,
   ) {}
 
-  async execute(accountId: string, deviceId: string): Promise<string> {
+  async execute(
+    accountId: string,
+    deviceId: string,
+  ): Promise<string | ProfilePhoto> {
     const key = await this.profiles.findAvatarKey(accountId, deviceId);
-    if (!key || !this.storage.isConfigured()) {
-      throw new NotFoundError(
-        "The device has no photo",
-        undefined,
-        ErrorCodes.MEDIA_NOT_FOUND,
+    if (key?.startsWith("db/")) {
+      const photo = await this.profiles.readLocalAvatar(
+        accountId,
+        deviceId,
+        key,
+      );
+      if (photo) return photo;
+    } else if (key && this.storage.isConfigured()) {
+      return cachedInlineUrl(
+        this.cache,
+        this.storage,
+        key,
+        AVATAR_LINK_SECONDS,
       );
     }
-    return cachedInlineUrl(this.cache, this.storage, key, AVATAR_LINK_SECONDS);
+
+    throw new NotFoundError(
+      "The device has no photo",
+      undefined,
+      ErrorCodes.MEDIA_NOT_FOUND,
+    );
   }
 }

@@ -15,19 +15,22 @@ const DTO = {
 
 function setup() {
   const context = makeInstagramContext();
+  const refresh = vi.fn().mockResolvedValue(undefined);
   const sut = new RegisterInstagramDeviceUseCase(
     context.accounts,
     context.graph,
     context.instagram,
     context.logger,
+    { refresh },
   );
-  return { ...context, sut };
+  return { ...context, sut, refresh };
 }
 
 describe("RegisterInstagramDeviceUseCase", () => {
   it("saves what Meta confirmed, and subscribes the account", async () => {
-    const { sut, accounts, graph } = setup();
+    const { sut, refresh, accounts, graph } = setup();
     const out = await sut.execute("account-1", "user-1", DTO);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("device-1");
     expect(out.id).toBe("device-1");
     expect(out.webhookSecret).toMatch(/^[0-9a-f]{64}$/);
     expect(accounts.register).toHaveBeenCalledWith(
@@ -96,6 +99,7 @@ describe("RegisterInstagramDeviceUseCase", () => {
       context.graph,
       context.instagram,
       context.logger,
+      { refresh: vi.fn().mockResolvedValue(undefined) },
     );
     await expect(sut.execute("account-1", "user-1", DTO)).rejects.toMatchObject(
       {

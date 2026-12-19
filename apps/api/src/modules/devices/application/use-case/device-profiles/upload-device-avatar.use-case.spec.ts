@@ -35,6 +35,22 @@ describe("UploadDeviceAvatarUseCase", () => {
     return { devices, profiles, storage, sut };
   }
 
+  it("stores a manual upload in Postgres without S3", async () => {
+    const { devices, profiles, storage, sut } = setup();
+    storage.isConfigured.mockReturnValue(false);
+    const device = devices.seedOfficial({ accountId: "a" });
+    const file = image();
+    await sut.execute("a", device.id, file);
+    expect(storage.upload).not.toHaveBeenCalled();
+    expect(profiles.saveUploadedAvatar).toHaveBeenCalledWith(
+      "a",
+      device.id,
+      expect.stringMatching(/^db[/]/),
+      expect.any(Date),
+      { data: file.buffer, mimeType: file.mimetype },
+    );
+  });
+
   it("stores the photo under a new key and returns the device", async () => {
     const { devices, profiles, storage, sut } = setup();
     const device = devices.seedOfficial({ accountId: "a" });
@@ -53,6 +69,7 @@ describe("UploadDeviceAvatarUseCase", () => {
       device.id,
       key,
       expect.any(Date),
+      undefined,
     );
     expect(result).toMatchObject({ id: device.id, type: "WHATSAPP_OFFICIAL" });
   });

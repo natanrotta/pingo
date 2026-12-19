@@ -33,6 +33,42 @@ describe.skipIf(noTestDatabase)(
       await Promise.all([device.remove(), official.remove()]);
     });
 
+    it("atomically replaces local photos and protects a manual upload from a late refresh", async () => {
+      const { accountId, deviceId } = device;
+      const now = new Date();
+      const localPhoto = {
+        data: Buffer.from("provider"),
+        mimeType: "image/jpeg",
+      };
+      const profile = {
+        name: null,
+        about: null,
+        handle: null,
+        avatarKey: "db/first",
+        localPhoto,
+      };
+      await sut.saveInternal(deviceId, profile, now);
+      expect(
+        await sut.readLocalAvatar(accountId, deviceId, "db/first"),
+      ).toEqual(localPhoto);
+      expect(
+        await sut.readLocalAvatar(official.accountId, deviceId, "db/first"),
+      ).toBeNull();
+      const manual = { data: Buffer.from("manual"), mimeType: "image/png" };
+      await sut.saveUploadedAvatar(accountId, deviceId, "db/mine", now, manual);
+      expect(await sut.saveInternal(deviceId, profile, now)).toBe(false);
+      expect(await sut.readLocalAvatar(accountId, deviceId, "db/mine")).toEqual(
+        manual,
+      );
+      expect(
+        await sut.readLocalAvatar(accountId, deviceId, "db/first"),
+      ).toBeNull();
+      await sut.saveUploadedAvatar(accountId, deviceId, "avatars/cloud", now);
+      expect(
+        await prisma.device_avatar.count({ where: { device_id: deviceId } }),
+      ).toBe(0);
+    });
+
     it("scopes the request and the photo by account (R1)", async () => {
       expect(
         await sut.request(official.accountId, device.deviceId, new Date()),

@@ -48,6 +48,7 @@ export interface SavedDeviceProfile {
   about: string | null;
   handle: string | null;
   avatarKey: string | null | undefined;
+  localPhoto?: ProfilePhoto;
 }
 
 export interface DeviceProfileWork {

@@ -85,7 +85,7 @@ describe("RefreshDeviceProfileUseCase", () => {
     });
   });
 
-  it("keeps the photo as it was without a storage, and saves the rest", async () => {
+  it("stores the channel photo in Postgres without S3", async () => {
     const { devices, profiles, storage, sut } = setup();
     storage.isConfigured.mockReturnValue(false);
     const device = devices.seedInstagram({ accountId: "a" });
@@ -95,7 +95,8 @@ describe("RefreshDeviceProfileUseCase", () => {
       name: "Loja",
       about: "Doces",
       handle: "5511988887777",
-      avatarKey: undefined,
+      avatarKey: expect.stringMatching(/^db[/]/),
+      localPhoto: PROFILE.photo,
     });
   });
 
@@ -167,7 +168,7 @@ describe("RefreshDeviceProfileUseCase", () => {
       expect(storage.delete.mock.calls).toEqual([[key]]);
     });
 
-    it("keeps it without a storage, which leaves the photo as it was", async () => {
+    it("does not try to delete an S3 object when storage is disabled", async () => {
       const { devices, storage, sut } = setup();
       storage.isConfigured.mockReturnValue(false);
       const device = withPhoto(devices);

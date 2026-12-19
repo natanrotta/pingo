@@ -17,6 +17,7 @@ function setup() {
   const context = makeOfficialContext();
   const { accounts, meta, official, logger, config } = context;
   const devices = new InMemoryDevicesRepository();
+  const refresh = vi.fn().mockResolvedValue(undefined);
   const sut = new UpdateOfficialCredentialsUseCase(
     accounts,
     devices,
@@ -24,15 +25,16 @@ function setup() {
     new MetaTokenService(meta, config, logger),
     official,
     logger,
+    { refresh },
   );
   const execute = () =>
     sut.execute("account-1", "user-1", "device-1", { code: LOGIN });
-  return { ...context, devices, sut, execute };
+  return { ...context, refresh, devices, sut, execute };
 }
 
 describe("UpdateOfficialCredentialsUseCase", () => {
   it("exchanges the login, checks the token and subscribes again before it changes it", async () => {
-    const { execute, accounts, meta, devices } = setup();
+    const { execute, accounts, meta, devices, refresh } = setup();
     // The old one may be unreadable: this is how it is fixed.
     accounts.findCredentials.mockResolvedValue(
       makeCredentials({ token: null, status: "CREDENTIALS_INVALID" }),
@@ -44,6 +46,7 @@ describe("UpdateOfficialCredentialsUseCase", () => {
     });
 
     const device = await execute();
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("device-1");
 
     expect(callsBeforeSaving).toEqual([
       "exchangeLogin",

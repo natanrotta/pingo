@@ -12,6 +12,7 @@ import {
   useConnectDevice,
   useQrPoll,
   useRefreshDevice,
+  useRefreshDeviceProfile,
 } from "@/modules/devices/presentation/hooks/useDevices";
 
 /** While the session is in one of these, there is something to wait for. */
@@ -50,6 +51,7 @@ export interface QrPairingSource {
   fetchQr: (signal: AbortSignal) => Promise<DeviceQr>;
   /** The session connected or stopped: the screens behind show the result. */
   onSettled: () => void;
+  onConnected?: () => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export interface QrPairingSource {
  */
 export function useQrPairing(deviceId: string, isActive: boolean) {
   const refreshDevice = useRefreshDevice();
+  const { mutate: refreshProfile } = useRefreshDeviceProfile(deviceId);
   const { mutate: connectMutate } = useConnectDevice();
   const source = useMemo<QrPairingSource>(
     () => ({
@@ -65,8 +68,9 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
       qrKey: (attempt) => queryKeys.devices.qr(deviceId, attempt),
       fetchQr: (signal) => repositories.devices.getQr(deviceId, signal),
       onSettled: () => refreshDevice(deviceId),
+      onConnected: () => refreshProfile(),
     }),
-    [connectMutate, deviceId, refreshDevice],
+    [connectMutate, deviceId, refreshDevice, refreshProfile],
   );
   return useQrPairingSession(source, isActive);
 }
@@ -78,7 +82,7 @@ export function useQrPairing(deviceId: string, isActive: boolean) {
  * source's caches are refreshed when it connects or stops.
  */
 export function useQrPairingSession(
-  { connect, qrKey, fetchQr, onSettled }: QrPairingSource,
+  { connect, qrKey, fetchQr, onSettled, onConnected }: QrPairingSource,
   isActive: boolean,
 ) {
   // `started` only after the API accepted the connect: before it, the status is
@@ -137,10 +141,11 @@ export function useQrPairingSession(
   }, [hasStopped, onSettled]);
 
   useEffect(() => {
-    if (status !== "CONNECTED" || hasConnected) return;
+    if (!isActive || status !== "CONNECTED" || hasConnected) return;
     setHasConnected(true);
+    onConnected?.();
     onSettled();
-  }, [status, hasConnected, onSettled]);
+  }, [isActive, status, hasConnected, onSettled, onConnected]);
 
   // Draw the live QR string whenever it rotates.
   const qr = qrQuery.data?.qr ?? null;

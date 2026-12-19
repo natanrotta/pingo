@@ -113,14 +113,22 @@ export class DeviceController {
     return res.status(202).json({ ok: true, data: result });
   }
 
-  /** The device's own photo: a redirect to a link of the storage that expires
-   *  in minutes, so an <img> can point here. */
+  /** Serve a tenant-scoped photo or redirect to a short-lived storage link. */
   async avatar(req: Request, res: Response): Promise<void> {
     const { id } = req.params as { id: string };
-    const url = await container
+    const photo = await container
       .resolve(ReadDeviceAvatarUseCase)
       .execute(req.auth.accountId, id);
-    res.set("Cache-Control", "private, no-store").redirect(302, url);
+    const response = res.set("Cache-Control", "private, no-store");
+    if (typeof photo === "string") {
+      response.redirect(302, photo);
+      return;
+    }
+    response
+      .set("Cross-Origin-Resource-Policy", "same-site")
+      .set("X-Content-Type-Options", "nosniff")
+      .type(photo.mimeType)
+      .send(photo.data);
   }
 
   /** The user's own photo for the device; a profile refresh keeps it. */

@@ -9,14 +9,16 @@ function setup() {
   const context = makeInstagramContext();
   const devices = new InMemoryDevicesRepository();
   devices.seedInstagram({ id: "device-1", accountId: "account-1" });
+  const refresh = vi.fn().mockResolvedValue(undefined);
   const sut = new UpdateInstagramCredentialsUseCase(
     context.accounts,
     devices,
     context.graph,
     context.instagram,
     context.logger,
+    { refresh },
   );
-  return { ...context, sut };
+  return { ...context, refresh, sut };
 }
 
 const LOGIN = "the-code-of-a-new-login";
@@ -25,7 +27,7 @@ const TOKEN = "long-lived-token-0123456789";
 
 describe("UpdateInstagramCredentialsUseCase", () => {
   it("exchanges the login, checks the token against the same account, and subscribes again", async () => {
-    const { sut, accounts, graph } = setup();
+    const { sut, accounts, graph, refresh } = setup();
     graph.inspect.mockResolvedValue({
       username: "x",
       expiresAt: null,
@@ -33,6 +35,7 @@ describe("UpdateInstagramCredentialsUseCase", () => {
     const out = await sut.execute("account-1", "user-1", "device-1", {
       code: LOGIN,
     });
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("device-1");
     expect(graph.exchangeLogin).toHaveBeenCalledExactlyOnceWith(LOGIN);
     expect(graph.inspect).toHaveBeenCalledWith(TOKEN, "17841473733036743");
     expect(graph.subscribe).toHaveBeenCalledWith(

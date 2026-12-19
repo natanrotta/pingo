@@ -1,3 +1,5 @@
+import type { IDeviceProfileQueue } from "@modules/devices/domain/provider/device-profile-queue.interface";
+import { refreshConnectedProfile } from "@modules/devices/application/service/refresh-connected-profile";
 import { randomBytes } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { RegisterDeviceResponseDTO } from "@pingo/shared-types";
@@ -32,6 +34,8 @@ export class RegisterOfficialDeviceUseCase {
     private readonly official: OfficialMetaService,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
+    @inject(DI_TOKENS.DeviceProfileQueue)
+    private readonly profileQueue: IDeviceProfileQueue,
   ) {}
 
   async execute(
@@ -84,6 +88,7 @@ export class RegisterOfficialDeviceUseCase {
       { accountId, userId, deviceId: id },
       "official device registered",
     );
+    await refreshConnectedProfile(this.profileQueue, this.logger, id);
     return { id, webhookSecret };
   }
 

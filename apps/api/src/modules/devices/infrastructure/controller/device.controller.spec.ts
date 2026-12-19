@@ -180,6 +180,22 @@ describe("DeviceController", () => {
     });
   });
 
+  it("serves local photos with the stored content type", async () => {
+    const data = Buffer.from("photo");
+    mockExecute.mockResolvedValue({ data, mimeType: "image/webp" });
+    const res = {
+      set: vi.fn().mockReturnThis(),
+      type: vi.fn().mockReturnThis(),
+      send: vi.fn(),
+    };
+    await controller.avatar(
+      { params: { id: "d" }, auth: { accountId: "a" } } as unknown as Request,
+      res as unknown as Response,
+    );
+    expect(res.type).toHaveBeenCalledWith("image/webp");
+    expect(res.send).toHaveBeenCalledWith(data);
+  });
+
   it("avatar redirects to a link that no cache keeps", async () => {
     mockExecute.mockResolvedValue("https://storage.test/photo?sig=1");
     const redirect = vi.fn();

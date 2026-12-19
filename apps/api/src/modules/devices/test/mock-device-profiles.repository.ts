@@ -2,6 +2,9 @@ import type { IDeviceProfilesRepository } from "@modules/devices/domain/reposito
 
 /** Every method a spy; a device exists, and has no photo, unless told. */
 export const mockDeviceProfilesRepository = () => ({
+  readLocalAvatar: vi
+    .fn<IDeviceProfilesRepository["readLocalAvatar"]>()
+    .mockResolvedValue(null),
   request: vi
     .fn<IDeviceProfilesRepository["request"]>()
     .mockResolvedValue(true),

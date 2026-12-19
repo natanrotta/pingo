@@ -3,7 +3,11 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 
-const devices = vi.hoisted(() => ({ connect: vi.fn(), getQr: vi.fn() }));
+const devices = vi.hoisted(() => ({
+  connect: vi.fn(),
+  refreshProfile: vi.fn(),
+  getQr: vi.fn(),
+}));
 vi.mock("@/core/di/repositories", () => ({ repositories: { devices } }));
 
 const { QrConnectModal } = await import("./QrConnectModal");
@@ -24,6 +28,8 @@ describe("QrConnectModal", () => {
     devices.getQr.mockResolvedValue({ status: "CONNECTED", qr: null });
     renderWithProviders(modal(true));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(devices.refreshProfile).toHaveBeenCalledTimes(1);
+    expect(devices.refreshProfile).toHaveBeenCalledWith("d1");
   });
 
   it("does not close because of the last time it connected", async () => {

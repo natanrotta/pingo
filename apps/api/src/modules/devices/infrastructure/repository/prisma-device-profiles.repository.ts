@@ -2,7 +2,10 @@ import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { IDeviceProfilesRepository } from "@modules/devices/domain/repository/device-profiles-repository.interface";
-import type { SavedDeviceProfile } from "@modules/devices/domain/value-object/device-profile";
+import type {
+  ProfilePhoto,
+  SavedDeviceProfile,
+} from "@modules/devices/domain/value-object/device-profile";
 
 const run = async <T>(work: () => Promise<T>): Promise<T> => {
   try {
@@ -11,6 +14,28 @@ const run = async <T>(work: () => Promise<T>): Promise<T> => {
     throw mapPrismaError(error);
   }
 };
+
+// The device row is locked by the guarded update before changing its photo.
+function storePhoto(
+  tx: Pick<typeof prisma, "device_avatar">,
+  deviceId: string,
+  key: string | null,
+  photo?: ProfilePhoto,
+) {
+  if (!key || !photo)
+    return tx.device_avatar.deleteMany({ where: { device_id: deviceId } });
+  const values = {
+    key,
+    data: new Uint8Array(photo.data),
+    mime_type: photo.mimeType,
+  };
+  return tx.device_avatar.upsert({
+    where: { device_id: deviceId },
+    create: { device_id: deviceId, ...values },
+    update: values,
+    select: { device_id: true },
+  });
+}
 
 @injectable()
 export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository {
@@ -35,19 +60,41 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
     });
   }
 
+  readLocalAvatar(accountId: string, deviceId: string, key: string) {
+    return run(async () => {
+      const row = await prisma.device_avatar.findFirst({
+        where: {
+          device_id: deviceId,
+          key,
+          device: {
+            account_id: accountId,
+            is_notifier: false,
+            avatar_key: key,
+          },
+        },
+        select: { data: true, mime_type: true },
+      });
+      return row && { data: Buffer.from(row.data), mimeType: row.mime_type };
+    });
+  }
+
   saveUploadedAvatar(
     accountId: string,
     deviceId: string,
     avatarKey: string,
     now: Date,
+    localPhoto?: ProfilePhoto,
   ): Promise<boolean> {
-    return run(async () => {
-      const { count } = await prisma.device.updateMany({
-        where: { id: deviceId, account_id: accountId, is_notifier: false },
-        data: { avatar_key: avatarKey, avatar_uploaded_at: now },
-      });
-      return count > 0;
-    });
+    return run(() =>
+      prisma.$transaction(async (tx) => {
+        const { count } = await tx.device.updateMany({
+          where: { id: deviceId, account_id: accountId, is_notifier: false },
+          data: { avatar_key: avatarKey, avatar_uploaded_at: now },
+        });
+        if (count) await storePhoto(tx, deviceId, avatarKey, localPhoto);
+        return count > 0;
+      }),
+    );
   }
 
   saveInternal(
@@ -81,6 +128,13 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
             where: { id: deviceId, avatar_uploaded_at: null },
             data: { avatar_key: profile.avatarKey },
           });
+          if (count)
+            await storePhoto(
+              tx,
+              deviceId,
+              profile.avatarKey,
+              profile.localPhoto,
+            );
           photoKept = count > 0 || profile.avatarKey === null;
         }
         const handle = profile?.handle;

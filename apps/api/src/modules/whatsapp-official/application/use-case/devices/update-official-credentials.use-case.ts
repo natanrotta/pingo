@@ -1,3 +1,5 @@
+import type { IDeviceProfileQueue } from "@modules/devices/domain/provider/device-profile-queue.interface";
+import { refreshConnectedProfile } from "@modules/devices/application/service/refresh-connected-profile";
 import { inject, injectable } from "tsyringe";
 import type { OfficialDeviceDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -28,6 +30,8 @@ export class UpdateOfficialCredentialsUseCase {
     private readonly official: OfficialMetaService,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
+    @inject(DI_TOKENS.DeviceProfileQueue)
+    private readonly profileQueue: IDeviceProfileQueue,
   ) {}
 
   async execute(
@@ -54,6 +58,7 @@ export class UpdateOfficialCredentialsUseCase {
       token,
       expiresAt,
     );
+    await refreshConnectedProfile(this.profileQueue, this.logger, deviceId);
     this.logger.info({ accountId, userId, deviceId }, "official token changed");
 
     const device = await this.devicesRepository.findOfficial(

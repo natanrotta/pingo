@@ -369,6 +369,15 @@ model email_verification_pin {
 // DEVICE (WhatsApp Gateway)
 // ============================================================
 
+/// A bounded fallback for installations without object storage.
+model device_avatar {
+  device_id String @id
+  key       String
+  mime_type String
+  data      Bytes
+  device    device @relation(fields: [device_id], references: [id], onDelete: Cascade)
+}
+
 /// A WhatsApp number, scoped to its owning `account` (BASELINE R1). Only what
 /// both types have is here. The rest is in the table of its type, and the
 /// composite foreign keys on `(id, type)`, with a CHECK in each of those tables,
@@ -393,7 +402,7 @@ model device {
   waiting_messages_per_chat Int    @default(15)
 
   /// The device's own profile, as its provider shows it (the `device-profile`
-  /// job, when a user asks). `name` above is the label the user chose and is never replaced.
+  /// job, on connection or by request). `name` above is the label the user chose and is never replaced.
   /// The photo, copied to the storage. Null: none, or not fetched yet.
   avatar_key           String?
   /// When the user uploaded the photo in `avatar_key` (`POST /devices/:id/avatar`).
@@ -417,6 +426,7 @@ model device {
   updated_at DateTime @updatedAt
 
   account            account                   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  local_avatar       device_avatar?
   whatsapp           device_whatsapp?
   official           device_whatsapp_official?
   instagram          device_instagram?

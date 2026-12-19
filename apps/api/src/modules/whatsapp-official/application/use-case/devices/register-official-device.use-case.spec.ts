@@ -22,19 +22,21 @@ const dto = {
 function setup(config: Partial<AppConfig> = {}) {
   const context = makeOfficialContext(config);
   const { accounts, meta, official, logger } = context;
+  const refresh = vi.fn().mockResolvedValue(undefined);
   const sut = new RegisterOfficialDeviceUseCase(
     accounts,
     meta,
     new MetaTokenService(meta, context.config, logger),
     official,
     logger,
+    { refresh },
   );
-  return { ...context, sut };
+  return { ...context, sut, refresh };
 }
 
 describe("RegisterOfficialDeviceUseCase", () => {
   it("saves only what Meta confirmed, and then asks for the webhooks", async () => {
-    const { sut, accounts, meta } = setup();
+    const { sut, refresh, accounts, meta } = setup();
     const expiresAt = new Date("2025-06-01");
     meta.answer("inspectToken", {
       isValid: true,
@@ -51,6 +53,7 @@ describe("RegisterOfficialDeviceUseCase", () => {
 
     const result = await sut.execute("account-1", "user-1", dto);
 
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("device-1");
     expect(callsBeforeSaving).toEqual(["inspectToken", "listPhoneNumbers"]);
     expect(meta.calls.map(({ method }) => method)).toEqual([
       "inspectToken",
