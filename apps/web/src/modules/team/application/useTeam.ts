@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   useMutation,
   useInfiniteQuery,
@@ -7,14 +6,10 @@ import {
 import type { Invite, Team } from "../domain/team";
 import { repositories } from "@/core/di/repositories";
 import { useNotify } from "@/shared/hooks/useNotify";
-import type { AccountSeatDTO, PlatformFeature } from "@pingo/shared-types";
+import type { AccountSeatDTO } from "@pingo/shared-types";
 export function useTeam(account: AccountSeatDTO) {
   const { team } = repositories;
 
-  const [editing, setEditing] = useState<string>();
-  const [email, setEmail] = useState("");
-  const [admin, setAdmin] = useState(false);
-  const [features, setFeatures] = useState<PlatformFeature[]>([]);
   const { showError } = useNotify();
   const queryKey = ["team", account.id];
   const cache = useQueryClient();
@@ -44,23 +39,11 @@ export function useTeam(account: AccountSeatDTO) {
         window.location.reload();
         return;
       }
-      setEditing(undefined);
-      setEmail("");
-      setFeatures([]);
-      setAdmin(false);
       await cache.invalidateQueries({ queryKey });
     },
     onError: (error) => showError(error),
   });
   return {
-    editing,
-    setEditing,
-    email,
-    setEmail,
-    admin,
-    setAdmin,
-    features,
-    setFeatures,
     data,
     list,
     action,

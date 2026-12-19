@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Box, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { AI_NOTICE_TYPES } from "@pingo/shared-types";
 import { useTranslation } from "react-i18next";
 import { ChatBubble } from "@/shared/components/chat/ChatBubble";
@@ -53,9 +53,11 @@ export function NoticePreview({
 }: NoticePreviewProps) {
   const { t } = useTranslation("settings");
   const [type, setType] = useState<AiNoticeType>("approval");
+  const [reply, setReply] = useState<"approve" | "decline">("approve");
   // One moment for the whole life of the preview.
   const [sentAt] = useState(() => new Date().toISOString());
   const typed = useDebounce(draft, PREVIEW_DEBOUNCE_MS);
+  const replyWord = reply === "approve" ? typed.yesWord : typed.noWord;
   const isApproval = type === "approval";
 
   const input = useMemo(
@@ -83,8 +85,8 @@ export function NoticePreview({
   );
 
   return (
-    <Stack gap="3" minW="0">
-      <Flex align="center" gap="2.5" wrap="wrap">
+    <Stack gap="2" minW="0">
+      <Flex align="center" gap="2" wrap="wrap">
         <Text textStyle="label" color="text.primary" flex="1">
           {t("approvals.preview.title")}
         </Text>
@@ -97,7 +99,7 @@ export function NoticePreview({
       </Flex>
       <Flex
         direction="column"
-        minH="360px"
+        minH="300px"
         bg="chat.bg"
         borderRadius="xl"
         borderWidth="1px"
@@ -110,6 +112,7 @@ export function NoticePreview({
         <Flex
           align="center"
           gap="2.5"
+          bg="bg.surface"
           minH="52px"
           px="4"
           py="2"
@@ -128,7 +131,13 @@ export function NoticePreview({
             ) : null}
           </Flex>
         </Flex>
-        <Flex direction="column" gap="3px" flex="1" p="4">
+        <Flex
+          direction="column"
+          flex="1"
+          p={{ base: 3, md: 4 }}
+          backgroundImage="radial-gradient({colors.border.subtle} 1px, transparent 1px)"
+          backgroundSize="14px 14px"
+        >
           {!canAsk ? (
             <Text fontSize="xs" color="chat.meta" textAlign="center" py="6">
               {t("approvals.preview.incomplete")}
@@ -138,20 +147,22 @@ export function NoticePreview({
               {preview.error instanceof Error ? preview.error.message : null}
             </Notice>
           ) : preview.data ? (
-            <Box opacity={preview.isPlaceholderData ? 0.6 : 1}>
+            <Stack gap="3" opacity={preview.isPlaceholderData ? 0.6 : 1}>
               <ChatBubble
                 message={bubbleOf(preview.data.text, false, sentAt)}
+                compact
                 channel="WHATSAPP"
                 isFirst
               />
-              {isApproval && typed.yesWord ? (
+              {isApproval && replyWord ? (
                 <ChatBubble
-                  message={bubbleOf(typed.yesWord, true, sentAt)}
+                  message={bubbleOf(replyWord, true, sentAt)}
+                  compact
                   channel="WHATSAPP"
                   isFirst
                 />
               ) : null}
-            </Box>
+            </Stack>
           ) : (
             <Stack gap="2" aria-hidden data-cy="approvals-preview-skeleton">
               <Skeleton h="4" w="70%" />
@@ -161,9 +172,34 @@ export function NoticePreview({
           )}
         </Flex>
         {isApproval && canAsk && preview.data ? (
-          <Text fontSize="xs" color="chat.meta" textAlign="center" pb="3" px="4">
-            {t("approvals.preview.replyNote")}
-          </Text>
+          <Stack
+            bg="bg.surface"
+            borderTopWidth="1px"
+            borderColor="border.subtle"
+            p="3"
+            gap="2"
+          >
+            <Flex align="center" wrap="wrap" justify="space-between" gap="2">
+              <Text textStyle="label">{t("approvals.preview.simulate")}</Text>
+              <SegmentedControl<"approve" | "decline">
+                ariaLabel={t("approvals.preview.simulate")}
+                value={reply}
+                onChange={setReply}
+                options={[
+                  { value: "approve", label: t("approvals.preview.approve") },
+                  { value: "decline", label: t("approvals.preview.decline") },
+                ]}
+              />
+            </Flex>
+            <Text fontSize="xs" color="text.muted" aria-live="polite">
+              {replyWord &&
+                t(
+                  reply === "approve"
+                    ? "approvals.preview.replyNote"
+                    : "approvals.preview.declineNote",
+                )}
+            </Text>
+          </Stack>
         ) : null}
       </Flex>
     </Stack>

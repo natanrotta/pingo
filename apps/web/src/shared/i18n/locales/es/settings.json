@@ -167,6 +167,10 @@
         "failure": "Fallo"
       },
       "sender": "Pingo · Avisos",
+      "simulate": "Simular respuesta",
+      "approve": "Aprobar",
+      "decline": "Rechazar",
+      "declineNote": "La solicitud se rechaza en cuanto llega esta respuesta.",
       "replyNote": "El pedido se aprueba en cuanto llega esta respuesta.",
       "incomplete": "La vista previa vuelve cuando el mensaje tenga las variables que faltan.",
       "error": "No se pudo armar la vista previa"
@@ -395,6 +399,18 @@
     }
   },
   "team": {
+    "people": "Personas",
+    "role": "Rol",
+    "modules": "Módulos",
+    "actions": "Acciones",
+    "owner": "Propietario",
+    "pending": "Invitación pendiente",
+    "inviteTitle": "Invitar a una persona",
+    "send": "Enviar invitación",
+    "editTitle": "Editar accesos",
+    "fullAccess": "Acceso a todos los módulos de la cuenta.",
+    "requires": "Requiere {{module}}",
+    "all": "Todos",
     "invite": "Invitar",
     "resend": "Reenviar",
     "revoke": "Revocar",

@@ -167,6 +167,10 @@
         "failure": "Falha"
       },
       "sender": "Pingo · Avisos",
+      "simulate": "Simular resposta",
+      "approve": "Aprovar",
+      "decline": "Recusar",
+      "declineNote": "O pedido é recusado assim que essa resposta chega.",
       "replyNote": "O pedido é aprovado assim que essa resposta chega.",
       "incomplete": "A prévia volta quando a mensagem tiver as variáveis que faltam.",
       "error": "Não foi possível montar a prévia"
@@ -395,6 +399,18 @@
     }
   },
   "team": {
+    "people": "Pessoas",
+    "role": "Perfil",
+    "modules": "Módulos",
+    "actions": "Ações",
+    "owner": "Proprietário",
+    "pending": "Convite pendente",
+    "inviteTitle": "Convidar pessoa",
+    "send": "Enviar convite",
+    "editTitle": "Editar acessos",
+    "fullAccess": "Acesso a todos os módulos da conta.",
+    "requires": "Requer {{module}}",
+    "all": "Todos",
     "invite": "Convidar",
     "resend": "Reenviar",
     "revoke": "Revogar",

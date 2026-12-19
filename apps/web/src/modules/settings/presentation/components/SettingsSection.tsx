@@ -50,7 +50,12 @@ export function SettingsSection({
         <Text as="h3" textStyle="sectionTitle" color="text.primary">
           {title}
         </Text>
-        <Text fontSize="sm" color="text.muted" mt="1" maxW="44ch">
+        <Text
+          fontSize="sm"
+          color="text.muted"
+          mt="1"
+          maxW={layout === "stacked" ? "76ch" : "44ch"}
+        >
           {description}
         </Text>
         {actions ? <Box mt="3">{actions}</Box> : null}

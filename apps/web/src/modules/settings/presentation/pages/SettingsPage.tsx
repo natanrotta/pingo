@@ -148,7 +148,7 @@ export function SettingsPage() {
               </Text>
             </Box>
             {section === "team" && user.active ? (
-              <TeamPanel account={user.active} />
+              <TeamPanel key={user.active.id} account={user.active} />
             ) : section === "profile" ? (
               <ProfilePanel user={user} />
             ) : section === "preferences" ? (

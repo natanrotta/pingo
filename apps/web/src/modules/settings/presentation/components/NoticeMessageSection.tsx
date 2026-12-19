@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Button, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import {
   AI_NOTICE_BODY_MAX,
   AI_NOTICE_VARIABLES,
@@ -62,21 +62,33 @@ export function NoticeMessageSection({ settings }: NoticeMessageSectionProps) {
       {/* The message on the left, the preview of it on the right. */}
       <Grid
         templateColumns={{
-          base: "1fr",
-          lg: "minmax(0, 1.15fr) minmax(320px, 0.85fr)",
+          base: "minmax(0, 1fr)",
+          xl: "minmax(0, 1fr) minmax(360px, 46%)",
         }}
-        gap={{ base: 6, lg: 10 }}
+        gap="6"
         alignItems="start"
       >
         <Stack gap="4" minW="0">
-          <Stack gap="2">
+          <Stack gap="2" position="relative">
+            <Text
+              fontSize="xs"
+              color="text.muted"
+              position="absolute"
+              top="0"
+              right="0"
+              textStyle="numeric"
+            >
+              {draft.body.length} / {AI_NOTICE_BODY_MAX}
+            </Text>
             <TextAreaField
               label={t("approvals.message.bodyLabel")}
               value={draft.body}
               onChange={form.setBody}
               error={missingText}
               helperText={t("approvals.message.bodyHelper")}
-              rows={14}
+              rows={13}
+              lineHeight="1.55"
+              resize="vertical"
               maxLength={AI_NOTICE_BODY_MAX}
               fontSize="sm"
               data-cy="approvals-message-body"
@@ -90,6 +102,7 @@ export function NoticeMessageSection({ settings }: NoticeMessageSectionProps) {
               {AI_NOTICE_VARIABLES.map((variable) => (
                 <Button
                   key={variable}
+                  px="1.5"
                   size="xs"
                   variant="outline"
                   textStyle="mono"
@@ -101,26 +114,33 @@ export function NoticeMessageSection({ settings }: NoticeMessageSectionProps) {
               ))}
             </Flex>
           </Stack>
-          <Grid templateColumns="1fr 1fr" gap="3">
-            <FormField
-              label={t("approvals.message.yesLabel")}
-              value={draft.yesWord}
-              onChange={form.setYesWord}
-              maxLength={AI_NOTICE_WORD_MAX}
-              textStyle="mono"
-            />
-            <FormField
-              label={t("approvals.message.noLabel")}
-              value={draft.noWord}
-              onChange={form.setNoWord}
-              maxLength={AI_NOTICE_WORD_MAX}
-              textStyle="mono"
-            />
-          </Grid>
-          <Text fontSize="xs" color="text.muted">
-            {t("approvals.message.wordsHelper")}
-          </Text>
-          <Box>
+          <Stack
+            gap="2"
+            borderTopWidth="1px"
+            borderColor="border.subtle"
+            pt="4"
+          >
+            <Grid templateColumns="repeat(2, minmax(0, 1fr))" gap="3">
+              <FormField
+                label={t("approvals.message.yesLabel")}
+                value={draft.yesWord}
+                onChange={form.setYesWord}
+                maxLength={AI_NOTICE_WORD_MAX}
+                textStyle="mono"
+              />
+              <FormField
+                label={t("approvals.message.noLabel")}
+                value={draft.noWord}
+                onChange={form.setNoWord}
+                maxLength={AI_NOTICE_WORD_MAX}
+                textStyle="mono"
+              />
+            </Grid>
+            <Text fontSize="xs" color="text.muted">
+              {t("approvals.message.wordsHelper")}
+            </Text>
+          </Stack>
+          <Flex justify="flex-end">
             <SaveButton
               isDirty={form.canSave}
               isSaving={form.isSaving}
@@ -128,7 +148,7 @@ export function NoticeMessageSection({ settings }: NoticeMessageSectionProps) {
                 form.save(() => showSuccess(t("approvals.message.saved")))
               }
             />
-          </Box>
+          </Flex>
         </Stack>
         <NoticePreview
           draft={draft}

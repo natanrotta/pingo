@@ -31,6 +31,8 @@ import {
 } from "./bubbleKind";
 
 interface ChatBubbleProps {
+  /** Narrow previews need more room for the message than a full inbox. */
+  compact?: boolean;
   message: BubbleMessage;
   /** The type of the chat's device (`ChatDTO.type`). Instagram's heart is a
    *  text that is only "❤️": on WhatsApp the same text stays a text. */
@@ -78,6 +80,7 @@ const CARD_KINDS = new Set<BubbleKind>([
  * deleted message keeps its place with a quiet, upright note.
  */
 export function ChatBubble({
+  compact = false,
   message,
   channel,
   isFirst = false,
@@ -151,7 +154,7 @@ export function ChatBubble({
       position: "relative",
       display: "flex",
       alignSelf: fromMe ? "flex-end" : "flex-start",
-      maxW: "min(600px, 70%)",
+      maxW: compact ? "90%" : "min(600px, 70%)",
       mb: reactions.length > 0 ? "3" : undefined,
     } as const;
     if (!toolbar) {

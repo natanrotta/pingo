@@ -437,6 +437,14 @@ describe("ApprovalsPanel: Mensagem de aprovação", () => {
     // The answer that approves, as the person would send it.
     expect(within(preview).getByText("SIM")).toBeInTheDocument();
 
+    await userEvent.click(
+      within(preview).getByRole("radio", { name: "Recusar" }),
+    );
+    expect(within(preview).getByText("NÃO")).toBeInTheDocument();
+    expect(within(preview).queryByText("SIM")).toBeNull();
+    expect(preview).toHaveTextContent("O pedido é recusado");
+    expect(aiNotices.update).not.toHaveBeenCalled();
+
     aiNotices.preview.mockResolvedValue({ text: "Bruno pediu uma pessoa" });
     await userEvent.click(screen.getByRole("radio", { name: "Repasse" }));
     expect(
