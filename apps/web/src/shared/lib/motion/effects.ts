@@ -12,6 +12,16 @@ export type IndicatorAxis = "x" | "y";
 
 /** The box of `active` relative to `root`'s padding box. */
 function boxIn(root: HTMLElement, active: HTMLElement) {
+  // A dialog can still be scaling in. Its visual rect is smaller than the
+  // layout box, but the indicator is sized in the track's local coordinates.
+  if (active.offsetParent === root) {
+    return {
+      left: active.offsetLeft,
+      top: active.offsetTop,
+      width: active.offsetWidth,
+      height: active.offsetHeight,
+    };
+  }
   const rootRect = root.getBoundingClientRect();
   const rect = active.getBoundingClientRect();
   return {
