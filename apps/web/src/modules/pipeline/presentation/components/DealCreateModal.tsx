@@ -126,6 +126,7 @@ export function DealCreateModal({
       height="min(640px, 88dvh)"
       primaryActionLabel={t("deals.create.submit")}
       primaryActionIcon={<FiPlus aria-hidden />}
+      submitOnEnter
       onPrimaryAction={submit}
       isPrimaryLoading={create.isPending}
       isPrimaryDisabled={!stage}
@@ -133,6 +134,7 @@ export function DealCreateModal({
       <Stack gap="5">
         <Stack gap="1.5">
           <ContactPicker
+            tags={tags}
             value={contact}
             onChange={(next) => {
               setContact(next);

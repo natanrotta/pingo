@@ -22,6 +22,8 @@ import { useFormState } from "@/shared/hooks/useFormState";
 import { useNotify } from "@/shared/hooks/useNotify";
 
 interface UseContactFormOptions {
+  initialSearch?: string;
+  onCreated?: (contact: Contact) => void;
   /** The contact to edit; `null` makes a new one. The form starts from it:
    *  mount one per contact (`key`). */
   contact: Contact | null;
@@ -39,14 +41,16 @@ export type ContactSaveResult = "saved" | "unchanged" | "invalid";
  * refusal of the API beside its field (any other in a toast).
  */
 export function useContactForm({
+  initialSearch,
+  onCreated,
   contact,
   tags,
   areTagsLoaded,
 }: UseContactFormOptions) {
   const { showError } = useNotify();
   const initial = useMemo(
-    () => (contact ? contactFormOf(contact) : emptyContactForm()),
-    [contact],
+    () => (contact ? contactFormOf(contact) : emptyContactForm(initialSearch)),
+    [contact, initialSearch],
   );
   const form = useFormState<ContactFormValues>(initial);
   const { formData, setField, setError, clearError, errors } = form;
@@ -118,7 +122,8 @@ export function useContactForm({
     if (Object.keys(found).length > 0) return "invalid";
     try {
       if (!contact) {
-        await createContact.mutateAsync(toCreateInput(values));
+        const created = await createContact.mutateAsync(toCreateInput(values));
+        onCreated?.(created);
       } else if (changes && Object.keys(changes).length > 0) {
         await updateContact.mutateAsync({ id: contact.id, input: changes });
       } else {

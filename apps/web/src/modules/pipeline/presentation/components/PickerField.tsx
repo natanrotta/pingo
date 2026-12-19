@@ -7,6 +7,7 @@ import { FiChevronDown } from "@/shared/components/icons";
 interface PickerFieldProps {
   label: string;
   open: boolean;
+  onExitComplete?: () => void;
   onOpenChange: (open: boolean) => void;
   /** What the field shows closed: the choice, or a placeholder. */
   value: ReactNode;
@@ -24,6 +25,7 @@ export function PickerField({
   label,
   open,
   onOpenChange,
+  onExitComplete,
   value,
   children,
   isInvalid = false,
@@ -38,6 +40,7 @@ export function PickerField({
       </Text>
       <PopoverRoot
         open={open}
+        onExitComplete={onExitComplete}
         onOpenChange={({ open: next }) => onOpenChange(next)}
         // Inside the modal (its focus trap), fixed so its scroll does not clip it.
         positioning={{ placement: "bottom-start", gutter: 6, sameWidth: true, strategy: "fixed" }}

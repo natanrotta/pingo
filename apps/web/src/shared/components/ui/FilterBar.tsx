@@ -60,6 +60,7 @@ function FilterBarComponent({
           <FiSearch />
         </Icon>
         <chakra.input
+          data-search-input=""
           data-cy="filter-bar-search"
           type="text"
           aria-label={searchLabel ?? placeholder}

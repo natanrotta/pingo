@@ -100,6 +100,19 @@ function Tabs() {
 }
 
 describe("useSlidingIndicator", () => {
+  it("uses layout dimensions while the parent dialog scales in", () => {
+    const { getByTestId, getByText } = render(<Tabs />);
+    const stage = getByText("b");
+    Object.defineProperties(stage, {
+      offsetParent: { value: stage.parentElement },
+      offsetWidth: { value: 844 },
+      offsetLeft: { value: 2 },
+    });
+    act(() => stage.click());
+    expect(getByTestId("indicator").style.width).toBe("844px");
+    expect(getByTestId("indicator").style.transform).toContain("translate3d(2px");
+  });
+
   it("places the indicator on the active item and moves without a tween when motion is off", () => {
     const { getByTestId, getByText } = render(<Tabs />);
     const indicator = getByTestId("indicator");

@@ -114,6 +114,7 @@ export function CreateApiTokenModal({
       onClose={handleClose}
       title={t("apiToken.create.title")}
       primaryActionLabel={t("apiToken.create.submit")}
+      submitOnEnter
       onPrimaryAction={handleCreate}
       isPrimaryLoading={createToken.isPending}
       isPrimaryDisabled={isMissing}

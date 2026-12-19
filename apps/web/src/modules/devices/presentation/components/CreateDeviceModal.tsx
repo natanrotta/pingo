@@ -244,6 +244,7 @@ export function CreateDeviceModal({ isOpen, onClose }: CreateDeviceModalProps) {
       title={t(`create.stepTitle.${type}`)}
       titleIcon={<DeviceTypeIcon type={type} />}
       primaryActionLabel={t("create.generateQr")}
+      submitOnEnter
       onPrimaryAction={() => void flow.submit()}
       isPrimaryLoading={flow.isSubmitting}
       // The answer has the secret, which nothing can show or create again.
