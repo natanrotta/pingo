@@ -26,6 +26,7 @@ export const FormField = memo(function FormField({
   required,
   startElement,
   endElement,
+  flex,
   ...props
 }: FormFieldProps) {
   const input = (
@@ -37,6 +38,8 @@ export const FormField = memo(function FormField({
   );
   return (
     <Field
+      flex={flex}
+      minW={0}
       invalid={Boolean(error)}
       label={label}
       errorText={error}

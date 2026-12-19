@@ -13,6 +13,7 @@ const chrome =
   (process.platform === "darwin"
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     : "chromium");
+const fields = process.argv.includes("--fields");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const folder = await mkdtemp(join(tmpdir(), "pingo-table-"));
 try {
@@ -21,7 +22,13 @@ try {
     configFile: false,
     logLevel: "error",
     resolve: {
-      alias: { "@": join(root, "src") },
+      alias: {
+        "@pingo/shared-types": join(
+          root,
+          "../../packages/shared-types/src/index.ts",
+        ),
+        "@": join(root, "src"),
+      },
       dedupe: ["react", "react-dom", "@chakra-ui/react", "@emotion/react"],
     },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
@@ -34,7 +41,10 @@ try {
       },
       write: false,
       lib: {
-        entry: join(root, "scripts/table-sample.jsx"),
+        entry: join(
+          root,
+          fields ? "scripts/field-sample.jsx" : "scripts/table-sample.jsx",
+        ),
         formats: ["iife"],
         name: "sample",
       },
@@ -43,7 +53,7 @@ try {
   const chunk = [built]
     .flat()[0]
     .output.find((item) => item.type === "chunk" && item.isEntry);
-  for (const size of [10000, 100000]) {
+  for (const size of fields ? [390, 1280] : [10000, 100000]) {
     const measurement = Promise.withResolvers();
     const server = createServer((req, res) => {
       if (req.url === "/sample.js") {
@@ -87,7 +97,7 @@ try {
         "--user-data-dir=" + join(folder, "profile-" + size),
         "--js-flags=--expose-gc",
         "--enable-precise-memory-info",
-        "--window-size=1280,800",
+        "--window-size=" + (fields ? size : 1280) + ",800",
         url,
       ],
       { stdio: "ignore" },

@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "./recipes";
 import { defineSlotRecipe } from "@chakra-ui/react";
 import {
   cardAnatomy,
@@ -231,6 +232,7 @@ export const menuSlotRecipe = defineSlotRecipe({
 export const selectSlotRecipe = defineSlotRecipe({
   slots: selectAnatomy.keys(),
   base: {
+    trigger: {h: FIELD_HEIGHT, minH: FIELD_HEIGHT, maxH: FIELD_HEIGHT},
     content: { ...floatingContent, padding: "1" },
     item: floatingItem,
   },
@@ -239,6 +241,7 @@ export const selectSlotRecipe = defineSlotRecipe({
 export const comboboxSlotRecipe = defineSlotRecipe({
   slots: comboboxAnatomy.keys(),
   base: {
+    input: {h: FIELD_HEIGHT, minH: FIELD_HEIGHT, maxH: FIELD_HEIGHT},
     content: { ...floatingContent, padding: "1" },
     item: floatingItem,
   },
@@ -359,6 +362,7 @@ export const tabsSlotRecipe = defineSlotRecipe({
 export const numberInputSlotRecipe = defineSlotRecipe({
   slots: numberInputAnatomy.keys(),
   base: {
+    input: {h: FIELD_HEIGHT, minH: FIELD_HEIGHT, maxH: FIELD_HEIGHT},
     control: {
       "--stepper-width": "28px",
       margin: "0",

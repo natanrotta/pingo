@@ -151,19 +151,18 @@ export function DealCreateModal({
             label={t("deals.create.origin")}
             open={openField === "origin"}
             onOpenChange={(open) => setOpenField(open ? "origin" : null)}
-            isTall
             value={
               originGroup ? (
                 <>
                   <GroupTile emoji={originGroup.emoji} color={originGroup.color} />
-                  <Box minW={0}>
+                  <Flex minW={0} align="center" gap="2">
                     <Text fontSize="sm" fontWeight="semibold" color="text.primary" truncate>
                       {originName}
                     </Text>
                     <Text fontSize="xs" color="text.muted" truncate>
                       {originGroup.name}
                     </Text>
-                  </Box>
+                  </Flex>
                 </>
               ) : null
             }
@@ -200,7 +199,6 @@ export function DealCreateModal({
             label={t("deals.create.stage")}
             open={openField === "stage"}
             onOpenChange={(open) => setOpenField(open ? "stage" : null)}
-            isTall
             value={
               stage ? (
                 <>

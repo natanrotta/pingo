@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "@pingo/theme";
 import { memo, useId, useMemo, useRef, useState } from "react";
 import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -115,7 +116,7 @@ export const TagSelect = memo(function TagSelect({
             data-cy="contact-tag-select"
             align="center"
             gap="2"
-            minH={{ base: "40px", md: "32px" }}
+            minH={FIELD_HEIGHT}
             py="1"
             ps="2.5"
             pe="1.5"

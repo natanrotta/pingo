@@ -48,11 +48,10 @@ export function ContactPicker({
         setOpen(next);
         if (!next) setSearch("");
       }}
-      isTall={value !== null}
       isInvalid={isInvalid}
       value={
         value ? (
-          <ContactLine contact={value} />
+          <ContactLine contact={value} size="sm" note={false} />
         ) : (
           <Text fontSize="sm" color="text.muted">
             {t("deals.create.contactPlaceholder")}
