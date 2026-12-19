@@ -131,32 +131,30 @@ export function SettingsPage() {
           pt={{ base: PAGE_GUTTER_TOP.base, md: 8 }}
           pb="12"
         >
-          <Box maxW="1160px">
-            <Box mb="6">
-              <Heading
-                as="h2"
-                id="settings-section-title"
-                fontSize="xl"
-                fontWeight="semibold"
-                letterSpacing="-0.01em"
-                color="text.primary"
-              >
-                {t(`page.nav.${section}.label`)}
-              </Heading>
-              <Text fontSize="sm" color="text.muted" mt="1">
-                {t(`page.nav.${section}.description`)}
-              </Text>
-            </Box>
-            {section === "team" && user.active ? (
-              <TeamPanel key={user.active.id} account={user.active} />
-            ) : section === "profile" ? (
-              <ProfilePanel user={user} />
-            ) : section === "preferences" ? (
-              <PreferencesPanel />
-            ) : (
-              <ApprovalsPanel />
-            )}
+          <Box mb="6">
+            <Heading
+              as="h2"
+              id="settings-section-title"
+              fontSize="xl"
+              fontWeight="semibold"
+              letterSpacing="-0.01em"
+              color="text.primary"
+            >
+              {t(`page.nav.${section}.label`)}
+            </Heading>
+            <Text fontSize="sm" color="text.muted" mt="1">
+              {t(`page.nav.${section}.description`)}
+            </Text>
           </Box>
+          {section === "team" && user.active ? (
+            <TeamPanel key={user.active.id} account={user.active} />
+          ) : section === "profile" ? (
+            <ProfilePanel user={user} />
+          ) : section === "preferences" ? (
+            <PreferencesPanel />
+          ) : (
+            <ApprovalsPanel />
+          )}
         </Box>
       </Flex>
     </>

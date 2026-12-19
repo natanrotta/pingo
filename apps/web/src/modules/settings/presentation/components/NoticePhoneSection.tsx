@@ -71,7 +71,7 @@ export function NoticePhoneSection({ settings }: NoticePhoneSectionProps) {
             {isNotifierConnected ? null : (
               <Notice tone="info">{t("approvals.phone.needsNotifier")}</Notice>
             )}
-            <Flex gap="2" align="flex-end" wrap="wrap" maxW="560px">
+            <Flex gap="2" align="flex-end" wrap="wrap">
               <Box flex="1" minW="200px">
                 <FormField
                   label={t("approvals.phone.numberLabel")}

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
-import { Box, Icon, Text } from "@chakra-ui/react";
+import { Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   useColorMode,
@@ -121,15 +121,13 @@ export function PreferencesPanel() {
         description={t("preferences.language.description")}
         isLast
       >
-        <Box maxW={{ base: "full", md: "320px" }}>
-          <SelectField
-            aria-label={t("preferences.language.label")}
-            value={language}
-            onChange={(value) => void changeLanguage(value)}
-            options={languages.map(({ value, label }) => ({ value, label }))}
-            data-cy="settings-language"
-          />
-        </Box>
+        <SelectField
+          aria-label={t("preferences.language.label")}
+          value={language}
+          onChange={(value) => void changeLanguage(value)}
+          options={languages.map(({ value, label }) => ({ value, label }))}
+          data-cy="settings-language"
+        />
       </SettingsSection>
     </Panel>
   );
