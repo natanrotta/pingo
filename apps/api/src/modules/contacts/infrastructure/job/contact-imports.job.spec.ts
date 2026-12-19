@@ -1,3 +1,4 @@
+import { TooManyRequestsError } from "@shared/error";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
   FAILED_JOB_RETRY_MS,
@@ -117,7 +118,6 @@ describe("contact import jobs", () => {
 });
 
 it("defers a saturated account without consuming the import failure budget", async () => {
-  const { TooManyRequestsError } = await import("@shared/error");
   const { queue, runImport, run, imports } = await setup();
   runImport.execute.mockRejectedValueOnce(new TooManyRequestsError());
   await run({ accountId: "a", importId: "i2", failures: 1 });

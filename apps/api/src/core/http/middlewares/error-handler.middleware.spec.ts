@@ -341,3 +341,15 @@ describe("errorHandlerMiddleware", () => {
     expect(i18n.t).toHaveBeenCalledWith("errors:NOT_FOUND", { lng: "pt-BR" });
   });
 });
+
+it("returns the remaining wait in the response header", () => {
+  const { req, res, next } = mockReqRes();
+  res.setHeader = vi.fn();
+  errorHandlerMiddleware(
+    new TooManyRequestsError("Wait", { retryAfter: 11.1 }),
+    req,
+    res,
+    next,
+  );
+  expect(res.setHeader).toHaveBeenCalledWith("Retry-After", "12");
+});
