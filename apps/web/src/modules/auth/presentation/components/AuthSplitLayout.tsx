@@ -2,6 +2,7 @@ import type { PropsWithChildren } from "react";
 import { Box, Flex, Heading, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { AuthControls } from "@/modules/auth/presentation/components/AuthControls";
+import { BrandMark } from "@/shared/components/layout/BrandMark";
 
 /**
  * Two-column frame for sign-in and register: the brand hero on the left
@@ -146,13 +147,16 @@ function BrandEyebrow() {
   const { t } = useTranslation("common");
 
   return (
-    <Text
-      fontSize="2xl"
-      fontWeight="700"
-      letterSpacing="-0.04em"
-      color="text.primary"
-    >
-      {t("platform.name")}
-    </Text>
+    <Flex align="center" gap={2}>
+      <BrandMark decorative />
+      <Text
+        fontSize="2xl"
+        fontWeight="700"
+        letterSpacing="-0.04em"
+        color="text.primary"
+      >
+        {t("platform.name")}
+      </Text>
+    </Flex>
   );
 }

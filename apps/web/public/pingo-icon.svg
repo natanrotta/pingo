@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="512" height="512" role="img" aria-label="Pingo">
-  <rect width="40" height="40" rx="12" fill="#2b60ff"/>
-  <path fill="#fff" fill-rule="evenodd" d="M12 31V10h10a7.5 7.5 0 0 1 0 15h-5v6zm5-11h5a2.5 2.5 0 0 0 0-5h-5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="17 17 88 88" width="512" height="512" role="img" aria-label="Pingo">
+  <defs>
+    <linearGradient id="flow" x2=".8" y2="1">
+      <stop stop-color="#27e6ff"/>
+      <stop offset=".53" stop-color="#1532ff"/>
+      <stop offset="1" stop-color="#c083ff"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".32" cy=".15" r=".92">
+      <stop stop-color="#fff" stop-opacity=".96"/>
+      <stop offset=".34" stop-color="#32faff" stop-opacity=".48"/>
+      <stop offset=".75" stop-color="#1532ff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#df90ff" stop-opacity=".6"/>
+    </radialGradient>
+    <path id="drop" d="M21 96Q25 83 22 69C14 41 34 20 60 20A40 40 0 1 1 52 99Q43 97 28 102Q18 105 21 96Z"/>
+  </defs>
+  <use href="#drop" fill="url(#flow)"/>
+  <use href="#drop" opacity=".45" fill="url(#glass)"/>
+  <path d="M32 57Q38 27 68 30Q47 33 32 57" fill="#fff" opacity=".8"/>
+  <circle cx="62" cy="59" r="15" fill="#fff"/>
 </svg>
