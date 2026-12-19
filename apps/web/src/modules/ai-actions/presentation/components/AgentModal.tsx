@@ -145,6 +145,7 @@ export function AgentModal({ isOpen, onClose, agent }: AgentModalProps) {
         title={t(agent ? "agent.editTitle" : "agent.newTitle")}
         size="lg"
         primaryActionLabel={t("agent.save")}
+        submitOnEnter
         onPrimaryAction={handleSave}
         isPrimaryLoading={isSaving}
         isPrimaryDisabled={!formData.name.trim()}

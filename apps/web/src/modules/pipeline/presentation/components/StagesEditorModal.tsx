@@ -110,6 +110,7 @@ export function StagesEditorModal({ isOpen, onClose, detail }: StagesEditorModal
         isBodyFill
         primaryActionLabel={t("stages.save")}
         primaryActionIcon={<FiCheck aria-hidden />}
+        submitOnEnter
         onPrimaryAction={submit}
         isPrimaryDisabled={!isDraftValid(draft)}
         isPrimaryLoading={save.isPending}

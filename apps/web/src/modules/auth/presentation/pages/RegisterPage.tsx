@@ -110,6 +110,7 @@ export function RegisterPage() {
             >
               {/* F-H6 exception: RHF register() needs a ref-spread input; FormField is controlled-only. */}
               <Input
+                autoFocus
                 placeholder={t("register.namePlaceholder")}
                 autoComplete="name"
                 {...register("name")}

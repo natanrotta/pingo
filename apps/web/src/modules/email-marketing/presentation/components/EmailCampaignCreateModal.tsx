@@ -148,6 +148,7 @@ export function EmailCampaignCreateModal({
       primaryActionIcon={
         isLast ? action === "schedule" ? <FiCalendar /> : <FiSend /> : undefined
       }
+      submitOnEnter
       onPrimaryAction={() => (isLast ? submit(action) : goTo(index + 1))}
       isPrimaryLoading={create.isPending && create.variables?.action !== "draft"}
       isPrimaryDisabled={create.isPending}

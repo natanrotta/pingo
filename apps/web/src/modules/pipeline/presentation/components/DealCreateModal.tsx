@@ -126,6 +126,7 @@ export function DealCreateModal({
       height="min(640px, 88dvh)"
       primaryActionLabel={t("deals.create.submit")}
       primaryActionIcon={<FiPlus aria-hidden />}
+      submitOnEnter
       onPrimaryAction={submit}
       isPrimaryLoading={create.isPending}
       isPrimaryDisabled={!stage}

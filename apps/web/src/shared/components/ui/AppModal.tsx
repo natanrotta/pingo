@@ -9,8 +9,19 @@ import {
   DialogRoot,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { PropsWithChildren, ReactNode } from "react";
+import { useRef, type PropsWithChildren, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+function isFormInput(input: HTMLInputElement) {
+  return (
+    ["text", "email", "tel", "url", "password", "number"].includes(input.type) &&
+    !input.matches(":disabled") &&
+    !input.readOnly &&
+    !input.closest(
+      '[hidden], [inert], [aria-hidden="true"], [role="combobox"], [data-scope="popover"]',
+    )
+  );
+}
 
 type ModalSize = "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
 
@@ -74,6 +85,8 @@ interface AppModalProps extends PropsWithChildren {
   /** The primary button submits this form (`<form id>` in the body), so
    *  Enter in a field submits too; `onPrimaryAction` is then optional. */
   primaryActionFormId?: string;
+  /** Creation dialogs without a native form can opt into Enter to save. */
+  submitOnEnter?: boolean;
   /** A glyph before the cancel label (an "×"). */
   cancelActionIcon?: ReactNode;
   /** The card does not clip what hangs past it: a popover of the body (a
@@ -125,6 +138,7 @@ export function AppModal({
   isPrimaryDisabled,
   primaryActionIcon,
   primaryActionFormId,
+  submitOnEnter = false,
   cancelActionIcon,
   allowOverflow = false,
   isLocked = false,
@@ -138,6 +152,11 @@ export function AppModal({
   children,
 }: AppModalProps) {
   const { t } = useTranslation("common");
+  const body = useRef<HTMLDivElement>(null);
+  const initialFocus = () =>
+    Array.from(body.current?.querySelectorAll("input") ?? []).find(
+      isFormInput,
+    ) ?? null;
   const titleLine = titleAfter ? (
     <Flex align="center" gap="2.5" minW={0} wrap="wrap">
       <DialogTitle>{title}</DialogTitle>
@@ -170,6 +189,9 @@ export function AppModal({
     // only the close transition to `onClose` keeps the v2 contract exactly.
     <DialogRoot
       open={isOpen}
+      initialFocusEl={
+        primaryActionFormId || submitOnEnter ? initialFocus : undefined
+      }
       onOpenChange={({ open }) => {
         if (!open && !isLocked) onClose();
       }}
@@ -223,6 +245,35 @@ export function AppModal({
           disabled={isLocked}
         />
         <DialogBody
+          ref={body}
+          onKeyDown={(event) => {
+            const input = event.target;
+            if (
+              !submitOnEnter ||
+              event.key !== "Enter" ||
+              event.defaultPrevented ||
+              event.nativeEvent.isComposing ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              !(input instanceof HTMLInputElement) ||
+              input.form ||
+              !event.currentTarget.contains(input) ||
+              !isFormInput(input) ||
+              input.hasAttribute("data-search-input")
+            )
+              return;
+            event.preventDefault();
+            if (
+              !event.repeat &&
+              !isLocked &&
+              !isPrimaryDisabled &&
+              !isPrimaryLoading
+            ) {
+              onPrimaryAction?.();
+            }
+          }}
           p={isBodyFlush ? "0" : undefined}
           flex="1"
           minH="0"

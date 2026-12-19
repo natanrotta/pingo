@@ -11,6 +11,58 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
  * not the markup underneath.
  */
 describe("AppModal", () => {
+  it("focuses the first editable input and saves once on Enter", async () => {
+    const save = vi.fn();
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Novo"
+        primaryActionLabel="Salvar"
+        onPrimaryAction={save}
+        submitOnEnter
+      >
+        <input disabled />
+        <input readOnly />
+        {/* jsdom has no layout. The dialog checks visibility before focusing. */}
+        <input
+          aria-label="Nome"
+          ref={(input) => {
+            if (input) Object.defineProperty(input, "offsetWidth", { value: 150 });
+          }}
+        />
+        <input aria-label="Busca" data-search-input="" />
+        <textarea aria-label="Notas" />
+      </AppModal>,
+    );
+    await waitFor(() => expect(screen.getByLabelText("Nome")).toHaveFocus());
+    await userEvent.keyboard("Ana{Enter}");
+    expect(save).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByLabelText("Busca"), "Ana{Enter}");
+    await userEvent.type(screen.getByLabelText("Notas"), "Olá{Enter}");
+    expect(screen.getByLabelText("Notas")).toHaveValue("Olá\n");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not bypass disabled actions on Enter", async () => {
+    const save = vi.fn();
+    renderWithProviders(
+      <AppModal
+        isOpen
+        onClose={vi.fn()}
+        title="Novo"
+        primaryActionLabel="Salvar"
+        onPrimaryAction={save}
+        submitOnEnter
+        isPrimaryDisabled
+      >
+        <input aria-label="Nome" />
+      </AppModal>,
+    );
+    await userEvent.type(await screen.findByLabelText("Nome"), "Ana{Enter}");
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("renders the title and body only while open", async () => {
     const { rerender } = renderWithProviders(
       <AppModal isOpen={false} onClose={vi.fn()} title="Novo dispositivo">
@@ -255,9 +307,9 @@ describe("ConfirmDialog", () => {
     const css = injectedCssFor(content).replace(/\s+/g, "");
     expect(css).toContain("min-height:min(560px,min(760px,calc(100dvh-4rem)))");
     expect(css).toContain("max-height:min(760px,calc(100dvh-4rem))");
-    expect(injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement)).toContain(
-      "overflow-y:auto",
-    );
+    expect(
+      injectedCssFor(screen.getByText("corpo").parentElement as HTMLElement),
+    ).toContain("overflow-y:auto");
   });
 
   // The button recipe's `solid` variant ignores `colorPalette`, so the
