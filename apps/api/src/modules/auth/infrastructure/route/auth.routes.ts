@@ -1,3 +1,4 @@
+import { identityBudget } from "@core/http/middlewares/identity-budget";
 import { z } from "zod";
 import {
   loginVerifyLimit,
@@ -39,6 +40,7 @@ authRoutes.post(
   "/sign-in",
   authRateLimit,
   validateRequest({ body: SignInDTOSchema }),
+  identityBudget("password"),
   asyncHandler(authController.signIn.bind(authController)),
 );
 
@@ -68,6 +70,7 @@ authRoutes.post(
   "/password/request-reset",
   authRateLimit,
   validateRequest({ body: RequestPasswordResetDTOSchema }),
+  identityBudget("recovery"),
   asyncHandler(authController.requestPasswordReset.bind(authController)),
 );
 

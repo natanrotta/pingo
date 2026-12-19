@@ -7,6 +7,27 @@ const max = (defaultMax: number) =>
   z.coerce.number().min(1).default(defaultMax);
 
 export const rateLimitSchema = z.object({
+  RATE_LIMIT_PASSWORD_MAX: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1000000)
+    .default(5),
+  RATE_LIMIT_RECOVERY_MAX: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1000000)
+    .default(5),
+  RATE_LIMIT_INVITATION_MAX: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1000000)
+    .default(30),
+  CONCURRENT_IMPORTS: z.coerce.number().int().min(1).max(1000000).default(2),
+  CONCURRENT_EXPORTS: z.coerce.number().int().min(1).max(1000000).default(2),
+  CONCURRENT_REPORTS: z.coerce.number().int().min(1).max(1000000).default(3),
   RATE_LIMIT_GLOBAL_WINDOW_MS: windowMs(5 * 60 * 1000),
   RATE_LIMIT_GLOBAL_MAX: max(1000),
   RATE_LIMIT_USER_WINDOW_MS: windowMs(60 * 1000),

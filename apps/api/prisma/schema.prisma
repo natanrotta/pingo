@@ -2157,3 +2157,12 @@ model account_feature_change {
 
   @@id([account_id,version])
 }
+
+/// Fixed windows shared across replicas. Never stores a raw address.
+model request_budget {
+  digest     String   @id
+  hits       Int
+  expires_at DateTime
+
+  @@index([expires_at])
+}

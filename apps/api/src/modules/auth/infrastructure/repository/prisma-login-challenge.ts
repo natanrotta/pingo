@@ -45,6 +45,18 @@ export class PrismaLoginChallenge implements LoginChallengeStore {
       )
         throw new TooManyRequestsError(
           "Please wait before requesting another code",
+          {
+            retryAfter: Math.max(
+              1,
+              Math.ceil(
+                ((last.sends >= 3 || last.attempts >= 5
+                  ? last.created_at.getTime() + 900000
+                  : last.sent_at.getTime() + 60000) -
+                  now) /
+                  1000,
+              ),
+            ),
+          },
         );
       if (resend && (!last || last.id !== id || last.consumed_at))
         throw new BadRequestError("Invalid login challenge");

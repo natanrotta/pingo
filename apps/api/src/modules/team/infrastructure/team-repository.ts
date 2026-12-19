@@ -1,3 +1,4 @@
+import { consumeBudget } from "@core/database/request-budget";
 import { releaseMemberWork } from "@core/database/active-member";
 import { prisma } from "@core/database/prisma/prisma-client";
 import {
@@ -159,7 +160,14 @@ export class TeamRepository {
       if (previous?.role === "ADMIN" && !sender.is_owner)
         throw new ForbiddenError("Owner required");
       if (previous && Date.now() - previous.updated_at.getTime() < 60000)
-        throw new TooManyRequestsError("Wait one minute");
+        throw new TooManyRequestsError("Wait one minute", {
+          retryAfter: Math.max(
+            1,
+            Math.ceil(
+              (previous.updated_at.getTime() + 60000 - Date.now()) / 1000,
+            ),
+          ),
+        });
       if (previous)
         await tx.account_invite.update({
           where: { id: previous.id, status: "PENDING" },
@@ -167,6 +175,7 @@ export class TeamRepository {
             status: previous.expires_at <= new Date() ? "EXPIRED" : "REVOKED",
           },
         });
+      await consumeBudget(tx, "invitation", account_id);
       await tx.account_invite.create({
         data: {
           account_id,
