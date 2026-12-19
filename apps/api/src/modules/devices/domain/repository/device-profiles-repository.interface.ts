@@ -1,8 +1,10 @@
-import type { SavedDeviceProfile } from "../value-object/device-profile";
+import type {
+  ProfilePhoto,
+  SavedDeviceProfile,
+} from "../value-object/device-profile";
 
 /**
- * The device's own profile and the refreshes of it, which only a person asks
- * for (the `device-profile` job). A refresh is pending while
+ * The device's own profile and the refreshes of it, on connection or by request (the `device-profile` job). A refresh is pending while
  * `profile_requested_at` is set.
  */
 export interface IDeviceProfilesRepository {
@@ -12,14 +14,19 @@ export interface IDeviceProfilesRepository {
   /** The storage key of the device's photo; null when it has none, or when the
    *  device is of another account. */
   findAvatarKey(accountId: string, deviceId: string): Promise<string | null>;
+  readLocalAvatar(
+    accountId: string,
+    deviceId: string,
+    key: string,
+  ): Promise<ProfilePhoto | null>;
   /** Stores the photo the user uploaded, which no refresh replaces after it;
-   *  false for a device of another account, or one that is gone. The file of
-   *  the photo it replaces is deleted by the trigger. */
+   *  false for a device of another account, or one that is gone. Local bytes are replaced in the same transaction. */
   saveUploadedAvatar(
     accountId: string,
     deviceId: string,
     avatarKey: string,
     now: Date,
+    localPhoto?: ProfilePhoto,
   ): Promise<boolean>;
 
   // ── System-triggered (no tenant scope; never reachable from a request) ───

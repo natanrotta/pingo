@@ -17,6 +17,20 @@ describe("ReadDeviceAvatarUseCase", () => {
     };
   }
 
+  it("reads a local photo by tenant, device and version even after enabling S3", async () => {
+    const { profiles, storage, sut } = setup();
+    const photo = { data: Buffer.from("photo"), mimeType: "image/png" };
+    profiles.findAvatarKey.mockResolvedValue("db/version");
+    profiles.readLocalAvatar.mockResolvedValue(photo);
+    expect(await sut.execute("a", "d")).toEqual(photo);
+    expect(profiles.readLocalAvatar).toHaveBeenCalledWith(
+      "a",
+      "d",
+      "db/version",
+    );
+    expect(storage.getSignedUrl).not.toHaveBeenCalled();
+  });
+
   it("signs a short link to the device's photo, of the caller's account", async () => {
     const { profiles, storage, sut } = setup();
     profiles.findAvatarKey.mockResolvedValue("avatars/a/d/device/v1");

@@ -18,17 +18,18 @@ const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const photoType = (photo: ProfilePhoto): string | null => {
   const type = photo.mimeType.split(";")[0]!.trim().toLowerCase();
-  return PHOTO_TYPES.has(type) && photo.data.length <= MAX_DEVICE_AVATAR_BYTES
+  return PHOTO_TYPES.has(type) &&
+    photo.data.length > 0 &&
+    photo.data.length <= MAX_DEVICE_AVATAR_BYTES
     ? type
     : null;
 };
 
 /**
- * Run by the `device-profile` job, when a user asks: reads the device's own profile from the
+ * Run by the `device-profile` job, on connection or by request: reads the device's own profile from the
  * provider of its type and saves it. A new photo gets a new key, and the file
  * it took the place of is deleted here. No photo, or one
- * that is not an image, clears it. A photo the user uploaded is kept, and so is
- * the photo without a storage; the rest is saved.
+ * that is not an image, clears it. A photo the user uploaded is kept, even during a refresh.
  */
 @injectable()
 export class RefreshDeviceProfileUseCase {
@@ -55,13 +56,19 @@ export class RefreshDeviceProfileUseCase {
     }
 
     let avatarKey: string | null | undefined;
-    if (device.profile.avatarUploadedAt || !this.storage.isConfigured()) {
+    let localPhoto: ProfilePhoto | undefined;
+    if (device.profile.avatarUploadedAt) {
       avatarKey = undefined;
     } else {
       const type = fetched.photo && photoType(fetched.photo);
       if (fetched.photo && type) {
-        avatarKey = deviceAvatarKey(device.accountId, deviceId, randomUUID());
-        await this.storage.upload(fetched.photo.data, avatarKey, type);
+        if (this.storage.isConfigured()) {
+          avatarKey = deviceAvatarKey(device.accountId, deviceId, randomUUID());
+          await this.storage.upload(fetched.photo.data, avatarKey, type);
+        } else {
+          avatarKey = `db/${randomUUID()}`;
+          localPhoto = { data: fetched.photo.data, mimeType: type };
+        }
       } else {
         avatarKey = null;
       }
@@ -74,16 +81,24 @@ export class RefreshDeviceProfileUseCase {
         about: fetched.about,
         handle: fetched.handle,
         avatarKey,
+        ...(localPhoto && { localPhoto }),
       },
       now,
     );
     // The device went away, or the user uploaded a photo meanwhile: this one
     // has no row to be found by.
-    if (!saved && avatarKey) await this.storage.delete(avatarKey);
+    if (!saved && avatarKey && !localPhoto)
+      await this.storage.delete(avatarKey);
     // Saved: nothing names the photo it had before any more. A file that
     // stays is only unreachable, so a failure here is not the job's.
     const replaced = device.profile.avatarKey;
-    if (saved && avatarKey !== undefined && replaced) {
+    if (
+      saved &&
+      avatarKey !== undefined &&
+      replaced &&
+      !replaced.startsWith("db/") &&
+      this.storage.isConfigured()
+    ) {
       await this.storage.delete(replaced).catch(() => undefined);
     }
   }
