@@ -1,3 +1,4 @@
+import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeWhatsAppDevice } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
@@ -24,10 +25,23 @@ describe("DeviceAvatar", () => {
         device={makeWhatsAppDevice({ avatarUrl: "/devices/d1/avatar?v=3" })}
       />,
     );
+    expect(avatar().querySelector("img")).toHaveAttribute("loading", "eager");
     expect(avatar().querySelector("img")).toHaveAttribute(
       "src",
       apiUrl("/devices/d1/avatar?v=3"),
     );
+  });
+
+  it("replaces initials after uploading a new photo without reopening the page", async () => {
+    const device = makeWhatsAppDevice({ name: "Vendas Norte" });
+    const { rerender } = renderWithProviders(<DeviceAvatar device={device} />);
+    const avatarUrl = "/devices/d1/avatar?v=uploaded";
+    rerender(<DeviceAvatar device={{ ...device, avatarUrl }} />);
+    const image = avatar().querySelector("img")!;
+    expect(image).toHaveAttribute("src", apiUrl(avatarUrl));
+    expect(image).toHaveAttribute("loading", "eager");
+    fireEvent.load(image);
+    await waitFor(() => expect(image).not.toHaveAttribute("hidden"));
   });
 
   it("dots its state", () => {

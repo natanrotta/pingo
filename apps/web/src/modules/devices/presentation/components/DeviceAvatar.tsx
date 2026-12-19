@@ -53,7 +53,8 @@ export const DeviceAvatar = memo(function DeviceAvatar({
         fontSize={look.fontSize}
         fontWeight="600"
         src={device.avatarUrl ? apiUrl(device.avatarUrl) : undefined}
-        loading="lazy"
+        // Chakra hides the image until load, so a lazy image can wait forever.
+        loading="eager"
         fallback={deviceInitials(device.name)}
       />
       {badge ? (
