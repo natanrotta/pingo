@@ -52,6 +52,7 @@ export function ShellFrame({
     >
       {isWide && rail}
       <Flex
+        isolation="isolate"
         direction="column"
         flex="1"
         minW={0}
