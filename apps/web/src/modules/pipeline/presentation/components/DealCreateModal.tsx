@@ -133,6 +133,7 @@ export function DealCreateModal({
       <Stack gap="5">
         <Stack gap="1.5">
           <ContactPicker
+            tags={tags}
             value={contact}
             onChange={(next) => {
               setContact(next);

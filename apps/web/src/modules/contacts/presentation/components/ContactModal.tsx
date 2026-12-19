@@ -26,6 +26,8 @@ export interface ContactModalExtraTab {
 }
 
 interface ContactModalProps {
+  initialSearch?: string;
+  onCreated?: (contact: Contact) => void;
   isOpen: boolean;
   onClose: () => void;
   /** The contact to edit; `null` makes a new one. Mount one modal per
@@ -47,6 +49,8 @@ interface ContactModalProps {
  * A refusal of the API is said beside its field.
  */
 export function ContactModal({
+  initialSearch,
+  onCreated,
   isOpen,
   onClose,
   contact,
@@ -58,7 +62,13 @@ export function ContactModal({
   const { t } = useTranslation("contacts");
   const { showSuccess } = useNotify();
   const canReadDeals = useFeature("PIPELINE");
-  const form = useContactForm({ contact, tags, areTagsLoaded });
+  const form = useContactForm({
+    contact,
+    tags,
+    areTagsLoaded,
+    initialSearch,
+    onCreated,
+  });
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const [tab, setTab] = useState("contact");
   const [now] = useState(() => Date.now());
@@ -67,7 +77,7 @@ export function ContactModal({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     // A form in a modal opened from this one (a new tag) is not this form.
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || form.isSaving) return;
     if ((await form.save()) !== "saved") return;
     showSuccess(t(contact ? "form.saved" : "form.created"));
     onClose();
@@ -115,6 +125,7 @@ export function ContactModal({
         primaryActionIcon={contact ? undefined : <FiPlus aria-hidden />}
         primaryActionFormId={FORM_ID}
         isPrimaryLoading={form.isSaving}
+        isLocked={form.isSaving}
         isPrimaryDisabled={!form.hasChanges}
         cancelActionIcon={<FiX aria-hidden />}
         footerLeft={

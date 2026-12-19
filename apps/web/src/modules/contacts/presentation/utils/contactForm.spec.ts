@@ -28,6 +28,19 @@ const CONTACT: Contact = {
 };
 
 describe("contactForm", () => {
+  it("uses the search as the matching field of a new contact", () => {
+    expect(emptyContactForm(" Ana ").name).toBe("Ana");
+    expect(emptyContactForm("ana@example.com")).toMatchObject({
+      name: "",
+      email: "ana@example.com",
+    });
+    expect(emptyContactForm("+55 48 99102-3381")).toMatchObject({
+      name: "",
+      country: "BR",
+      phone: "(48) 99102-3381",
+    });
+  });
+
   it("fills the form of a saved contact, the Brazilian number masked", () => {
     expect(contactFormOf(CONTACT)).toEqual({
       name: "Ana Souza",

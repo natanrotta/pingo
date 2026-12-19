@@ -11,7 +11,7 @@ const repositories = vi.hoisted(() => ({
     listLostReasons: vi.fn(),
     createLostReason: vi.fn(),
   },
-  contacts: { list: vi.fn() },
+  contacts: { list: vi.fn(), create: vi.fn() },
   tags: { page: vi.fn(), create: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -81,6 +81,40 @@ beforeEach(() => {
 });
 
 describe("DealCreateModal", () => {
+  it("creates and selects a contact without submitting the deal", async () => {
+    contacts.list.mockResolvedValue({
+      contacts: [],
+      nextCursor: null,
+      total: 0,
+    });
+    contacts.create.mockResolvedValue(ana);
+    renderWithProviders(
+      <DealCreateModal isOpen onClose={vi.fn()} detail={detail} tags={[]} />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Contato" }),
+    );
+    await userEvent.type(
+      await within(dialog).findByRole("textbox", { name: /Buscar nome/ }),
+      "Ana Souza",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Criar contato" }),
+    );
+    const modal = within(
+      await screen.findByRole("dialog", { name: "Novo contato" }),
+    );
+    expect(modal.getByDisplayValue("Ana Souza")).toBeInTheDocument();
+    await userEvent.type(
+      modal.getByRole("textbox", { name: /E-mail/ }),
+      "ana@example.com",
+    );
+    await userEvent.click(modal.getByRole("button", { name: "Criar contato" }));
+    expect(await within(dialog).findByText("Ana Souza")).toBeInTheDocument();
+    expect(pipeline.createDeal).not.toHaveBeenCalled();
+  });
+
   it("asks for a contact before anything is sent", async () => {
     renderWithProviders(
       <DealCreateModal isOpen onClose={vi.fn()} detail={detail} tags={[]} />,

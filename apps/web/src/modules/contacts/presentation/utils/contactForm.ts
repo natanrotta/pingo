@@ -1,3 +1,4 @@
+import { readTypedPhone } from "./phoneInput";
 import { ErrorCodes, type AvatarRef } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import type {
@@ -33,12 +34,16 @@ export type ContactFormErrors = Partial<Record<ContactField | "form", string>>;
 /** Loose on purpose: the API has the last word (`CONTACT_INVALID_EMAIL`). */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function emptyContactForm(): ContactFormValues {
+export function emptyContactForm(search = ""): ContactFormValues {
+  const term = search.trim();
+  const email = EMAIL.test(term);
+  const isPhone = /^\+?[\d ()-]+$/.test(term) && /\d/.test(term);
+  const phone = isPhone ? readTypedPhone(term, DEFAULT_COUNTRY) : null;
   return {
-    name: "",
-    email: "",
-    phone: "",
-    country: DEFAULT_COUNTRY,
+    name: email || isPhone ? "" : term,
+    email: email ? term : "",
+    phone: phone?.number ?? "",
+    country: phone?.country ?? DEFAULT_COUNTRY,
     tagIds: [],
     avatarRef: "",
   };
