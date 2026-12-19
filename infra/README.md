@@ -110,7 +110,7 @@ is only the cache and the rate-limit store.
 | `webhook-relay` (device) | a new event of the device (`LISTEN device_events`); fans the events out into `webhook_delivery` | yes: a stream moves only from the position it read |
 | `webhook-deliver` (device and URL) | the relay, at the earliest due delivery, and a resend; the job asks for itself at the next attempt | yes: each URL is leased, in order |
 | `media-store` (device) | a new event of the device; copies its pending files to S3 (4 a job, a 5 min lease; a failed copy is FAILED and read live) and fetches its due photos (again after 7 days) | yes: `FOR UPDATE SKIP LOCKED` |
-| `device-profile` (device) | a user, `POST /devices/:id/profile-refresh` (name, about and photo) | yes: one job per device |
+| `device-profile` (device) | Meta signup or credential replacement, successful dashboard QR pairing, or manual `POST /devices/:id/profile-refresh`. No periodic refresh. | yes: one job per device |
 | `replies` | a pg-boss cron, every minute: calls the agents of the chats waiting for an answer | yes: one cron for all processes; a chat is announced once (`announced_at`) |
 | daily tasks (not pg-boss) | 03:00 America/Sao_Paulo | yes: `pg_try_advisory_xact_lock`; each task may run twice harmlessly |
 
@@ -157,7 +157,9 @@ credentials from the web's domain).
 
 ## Media in S3 (outside the pg_dump scope)
 
-Files live in `AWS_S3_BUCKET`, **not** in the database backup. Enable **versioning** on the bucket, plus the one
+When S3 is unconfigured, device photos use `device_avatar` (one per device, up to 2 MiB for uploads or 5 MiB for provider photos) and are included in database backups.
+
+Other files live in `AWS_S3_BUCKET`, **not** in the database backup. Enable **versioning** on the bucket, plus the one
 lifecycle rule below. The prefixes the API writes:
 
 | Prefix | What | Who deletes it |

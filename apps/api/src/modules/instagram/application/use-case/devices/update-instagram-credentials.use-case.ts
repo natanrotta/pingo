@@ -1,3 +1,5 @@
+import type { IDeviceProfileQueue } from "@modules/devices/domain/provider/device-profile-queue.interface";
+import { refreshConnectedProfile } from "@modules/devices/application/service/refresh-connected-profile";
 import { inject, injectable } from "tsyringe";
 import type { InstagramDeviceDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -26,6 +28,8 @@ export class UpdateInstagramCredentialsUseCase {
     private readonly instagram: InstagramApiService,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
+    @inject(DI_TOKENS.DeviceProfileQueue)
+    private readonly profileQueue: IDeviceProfileQueue,
   ) {}
 
   async execute(
@@ -56,6 +60,7 @@ export class UpdateInstagramCredentialsUseCase {
     if (status === "CREDENTIALS_INVALID") {
       await this.accounts.recoverInternal(deviceId);
     }
+    await refreshConnectedProfile(this.profileQueue, this.logger, deviceId);
     this.logger.info(
       { accountId, userId, deviceId },
       "Instagram token changed",

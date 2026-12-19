@@ -11,6 +11,7 @@ import { renderWithProviders } from "@/test/render";
 const devices = vi.hoisted(() => ({
   create: vi.fn(),
   connect: vi.fn(),
+  refreshProfile: vi.fn(),
   getQr: vi.fn(),
   getOfficialSetup: vi.fn(),
   getInstagramSetup: vi.fn(),
@@ -582,6 +583,8 @@ describe("CreateDeviceModal", () => {
         await screen.findByText(/começa a receber mensagens/),
       ).toBeInTheDocument();
       expect(showSuccess).toHaveBeenCalledWith("Dispositivo conectado.");
+      expect(devices.refreshProfile).toHaveBeenCalledTimes(1);
+      expect(devices.refreshProfile).toHaveBeenCalledWith(CREATED.id);
 
       await userEvent.click(await button("Abrir dispositivo"));
       expect(screen.getByTestId("location")).toHaveTextContent(

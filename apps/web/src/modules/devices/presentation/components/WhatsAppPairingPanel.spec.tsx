@@ -4,6 +4,7 @@ import { renderWithProviders } from "@/test/render";
 
 const devices = vi.hoisted(() => ({
   connect: vi.fn(),
+  refreshProfile: vi.fn(),
   getQr: vi.fn(),
   getById: vi.fn(),
   list: vi.fn(),
