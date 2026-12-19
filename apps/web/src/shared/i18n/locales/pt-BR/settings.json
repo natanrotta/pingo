@@ -167,6 +167,10 @@
         "failure": "Falha"
       },
       "sender": "Pingo · Avisos",
+      "simulate": "Simular resposta",
+      "approve": "Aprovar",
+      "decline": "Recusar",
+      "declineNote": "O pedido é recusado assim que essa resposta chega.",
       "replyNote": "O pedido é aprovado assim que essa resposta chega.",
       "incomplete": "A prévia volta quando a mensagem tiver as variáveis que faltam.",
       "error": "Não foi possível montar a prévia"

@@ -167,6 +167,10 @@
         "failure": "Failure"
       },
       "sender": "Pingo · Notices",
+      "simulate": "Simulate reply",
+      "approve": "Approve",
+      "decline": "Decline",
+      "declineNote": "The request is declined as soon as this reply arrives.",
       "replyNote": "The request is approved as soon as this answer arrives.",
       "incomplete": "The preview comes back once the message has the missing variables.",
       "error": "Could not build the preview"
