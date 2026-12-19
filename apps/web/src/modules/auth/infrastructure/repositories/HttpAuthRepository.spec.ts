@@ -11,6 +11,7 @@ const { getMock, postMock, putMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/core/http/httpClient", () => ({
+  setRequestAccount: vi.fn(),
   httpClient: { get: getMock, post: postMock, put: putMock },
 }));
 

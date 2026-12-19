@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { retryDeadline } from "@/core/errors/AppError";
+import { useFeature, useTagOptions } from "@/core/access/FeatureContext";
+import { useCallback, useMemo, useState } from "react";
 import { Box, Button, Flex, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -11,15 +13,15 @@ import { ContactsTable } from "@/modules/contacts/presentation/components/Contac
 import { CampaignsFilterMenu } from "@/modules/contacts/presentation/components/CampaignsFilterMenu";
 import { TagsModal } from "@/modules/contacts/presentation/components/TagsModal";
 import { TagsFilterMenu } from "@/modules/contacts/presentation/components/TagsFilterMenu";
-import { useCampaignOptions } from "@/modules/contacts/presentation/hooks/useCampaignOptions";
+import { useCampaignOptions } from "@/modules/contacts/application/query/useCampaignOptions";
 import { useContactFilters } from "@/modules/contacts/presentation/hooks/useContactFilters";
 import {
   useBulkContacts,
   useContactsList,
   useDeleteContact,
   type BulkContactsVariables,
-} from "@/modules/contacts/presentation/hooks/useContacts";
-import { useTags } from "@/modules/contacts/presentation/hooks/useTags";
+} from "@/modules/contacts/application/query/useContacts";
+import { useTags } from "@/modules/contacts/application/query/useTags";
 import { CONTACT_EMAIL_FILTERS } from "@pingo/shared-types";
 import {
   FiAtSign,
@@ -48,8 +50,7 @@ type Opened = { opening: number; contact: Contact | null };
 
 /** What waits for the question before a delete. */
 type PendingDelete =
-  | { kind: "one"; contact: Contact }
-  | { kind: "selected"; count: number };
+  { kind: "one"; contact: Contact } | { kind: "selected"; count: number };
 
 /**
  * Contatos: the people of the account, searched by name, e-mail or a phone
@@ -62,7 +63,11 @@ export function ContactsPage() {
   const { t } = useTranslation("contacts");
   const { showSuccess } = useNotify();
 
-  const tagsQuery = useTags();
+  const canManageTags = useFeature("TAGS");
+  const canTag = useTagOptions();
+  const canImport = useFeature("CONTACT_IMPORTS");
+  const canReadCampaigns = useFeature("EMAIL_MARKETING");
+  const tagsQuery = useTags(canTag);
   const tags = useMemo(() => tagsQuery.data ?? [], [tagsQuery.data]);
   // Without the tags (they failed), a tag of the URL cannot be trusted: the
   // list goes on without it.
@@ -70,22 +75,25 @@ export function ContactsPage() {
     () =>
       tagsQuery.data
         ? new Set(tagsQuery.data.map(({ id }) => id))
-        : tagsQuery.isError
+        : !canTag || tagsQuery.isError
           ? new Set<string>()
           : null,
-    [tagsQuery.data, tagsQuery.isError],
+    [canTag, tagsQuery.data, tagsQuery.isError],
   );
-  const campaignsQuery = useCampaignOptions();
-  const campaignOptions = useMemo(() => campaignsQuery.data ?? [], [campaignsQuery.data]);
+  const campaignsQuery = useCampaignOptions(canReadCampaigns);
+  const campaignOptions = useMemo(
+    () => campaignsQuery.data ?? [],
+    [campaignsQuery.data],
+  );
   // The same for the campaigns of the URL.
   const knownCampaignIds = useMemo(
     () =>
       campaignsQuery.data
         ? new Set(campaignsQuery.data.map(({ id }) => id))
-        : campaignsQuery.isError
+        : !canReadCampaigns || campaignsQuery.isError
           ? new Set<string>()
           : null,
-    [campaignsQuery.data, campaignsQuery.isError],
+    [canReadCampaigns, campaignsQuery.data, campaignsQuery.isError],
   );
   const filters = useContactFilters(knownTagIds, knownCampaignIds);
   const listQuery = useContactsList(filters.filter, filters.isReady);
@@ -99,21 +107,24 @@ export function ContactsPage() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // Another filter is another list: what was selected may not be on it.
+  // Reconcile before committing the toolbar so bulk actions never target a previous filter.
   const filterKey = JSON.stringify(filters.filter);
-  useEffect(() => setSelectedIds(new Set()), [filterKey]);
-  // Only what is on the list stays selected: a contact deleted, or one that
-  // left the filter after a bulk action, is no longer counted.
-  useEffect(
-    () =>
-      setSelectedIds((current) => {
-        if (current.size === 0) return current;
+  const [selectionScope, setSelectionScope] = useState({ filterKey, contacts });
+  if (
+    selectionScope.contacts !== contacts ||
+    selectionScope.filterKey !== filterKey
+  ) {
+    setSelectionScope({ filterKey, contacts });
+    if (selectedIds.size) {
+      if (selectionScope.filterKey !== filterKey) {
+        setSelectedIds(new Set());
+      } else {
         const loaded = new Set(contacts.map(({ id }) => id));
-        const kept = [...current].filter((id) => loaded.has(id));
-        return kept.length === current.size ? current : new Set(kept);
-      }),
-    [contacts],
-  );
+        const kept = [...selectedIds].filter((id) => loaded.has(id));
+        if (kept.length !== selectedIds.size) setSelectedIds(new Set(kept));
+      }
+    }
+  }
 
   const contactModal = useDisclosure();
   const tagsModal = useDisclosure();
@@ -174,7 +185,9 @@ export function ContactsPage() {
         { ...variables, contactIds: [...selectedIds] },
         {
           onSuccess: (affected) => {
-            showSuccess(t(`bulk.done.${variables.action}`, { count: affected }));
+            showSuccess(
+              t(`bulk.done.${variables.action}`, { count: affected }),
+            );
             if (variables.action === "delete") clearSelection();
           },
         },
@@ -255,7 +268,9 @@ export function ContactsPage() {
           onOpen={openContact}
           onDelete={askDelete}
           hasMore={Boolean(hasNextPage)}
-          isLoadingMore={isFetchingNextPage}
+          loadFailed={listQuery.isFetchNextPageError}
+          retryAt={retryDeadline(listQuery)}
+          isLoadingMore={listQuery.isFetching || listQuery.isPlaceholderData}
           onLoadMore={loadMore}
           empty={
             <EmptyState
@@ -289,29 +304,33 @@ export function ContactsPage() {
                 searchLabel={t("searchLabel")}
               />
             </Box>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={tagsModal.onOpen}
-              aria-expanded={tagsModal.open}
-              data-cy="contacts-open-tags"
-            >
-              <Icon boxSize={3.5} aria-hidden>
-                <FiTag />
-              </Icon>
-              {t("tags.open")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={openContactImportModal}
-              data-cy="contacts-import"
-            >
-              <Icon boxSize={3.5} aria-hidden>
-                <FiUploadCloud />
-              </Icon>
-              {t("importButton")}
-            </Button>
+            {canManageTags && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={tagsModal.onOpen}
+                aria-expanded={tagsModal.open}
+                data-cy="contacts-open-tags"
+              >
+                <Icon boxSize={3.5} aria-hidden>
+                  <FiTag />
+                </Icon>
+                {t("tags.open")}
+              </Button>
+            )}
+            {canImport && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openContactImportModal}
+                data-cy="contacts-import"
+              >
+                <Icon boxSize={3.5} aria-hidden>
+                  <FiUploadCloud />
+                </Icon>
+                {t("importButton")}
+              </Button>
+            )}
             <Button size="sm" onClick={openNew} data-cy="contacts-new">
               <Icon boxSize={3.5} aria-hidden>
                 <FiPlus />
@@ -336,14 +355,16 @@ export function ContactsPage() {
         }
         actions={
           <>
-            <TagsFilterMenu
-              tags={tags}
-              tagIds={filters.tagIds}
-              tagMatch={filters.tagMatch}
-              onToggle={filters.toggleTag}
-              onMatchChange={filters.setTagMatch}
-              onClear={filters.clearTags}
-            />
+            {canTag && (
+              <TagsFilterMenu
+                tags={tags}
+                tagIds={filters.tagIds}
+                tagMatch={filters.tagMatch}
+                onToggle={filters.toggleTag}
+                onMatchChange={filters.setTagMatch}
+                onClear={filters.clearTags}
+              />
+            )}
             <FilterMenu<ContactEmailFilter>
               label={t("filter.email")}
               icon={FiAtSign}
@@ -353,11 +374,13 @@ export function ContactsPage() {
               onChange={filters.setEmail}
               dataCy="contacts-email-filter"
             />
-            <CampaignsFilterMenu
-              campaigns={campaignOptions}
-              value={filters.campaigns}
-              onChange={filters.setCampaigns}
-            />
+            {canReadCampaigns && (
+              <CampaignsFilterMenu
+                campaigns={campaignOptions}
+                value={filters.campaigns}
+                onChange={filters.setCampaigns}
+              />
+            )}
             <DayRangeFilterMenu
               label={t("filter.created")}
               from={filters.days.from}
@@ -412,7 +435,10 @@ export function ContactsPage() {
           pendingDelete?.kind === "selected"
             ? t("bulk.deleteTitle", { count: pendingDelete.count })
             : t("delete.title", {
-                name: pendingDelete?.kind === "one" ? pendingDelete.contact.name : "",
+                name:
+                  pendingDelete?.kind === "one"
+                    ? pendingDelete.contact.name
+                    : "",
               })
         }
         description={

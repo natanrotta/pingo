@@ -17,8 +17,8 @@ import {
   usePipelineBoard,
   usePipelineLive,
   useUpdateDealStatus,
-} from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
-import type { DropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
+} from "@/modules/pipeline/application/query/usePipelineDeals";
+import type { DropPlace } from "@/modules/pipeline/application/query/dealMove";
 import { isBoardFiltered } from "@/modules/pipeline/presentation/utils/boardFilters";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";

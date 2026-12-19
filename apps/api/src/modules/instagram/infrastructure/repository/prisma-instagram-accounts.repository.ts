@@ -142,11 +142,29 @@ export class PrismaInstagramAccountsRepository implements IInstagramAccountsRepo
 
   async findByInstagramIdInternal(
     instagramId: string,
+    includeDisabled = false,
   ): Promise<InstagramTarget | null> {
     try {
       const row = await prisma.device_instagram.findUnique({
-        where: { instagram_id: instagramId },
+        where: {
+          instagram_id: instagramId,
+          ...(!includeDisabled && {
+            device: { account: { features: { some: { key: "INSTAGRAM" } } } },
+          }),
+        },
         select: {
+          device: {
+            select: {
+              account: {
+                select: {
+                  features: {
+                    where: { key: "INSTAGRAM_INTERACTIONS" },
+                    select: { key: true },
+                  },
+                },
+              },
+            },
+          },
           device_id: true,
           account_id: true,
           instagram_id: true,
@@ -158,6 +176,7 @@ export class PrismaInstagramAccountsRepository implements IInstagramAccountsRepo
           accountId: row.account_id,
           deviceId: row.device_id,
           instagramId: row.instagram_id,
+          interactionsEnabled: row.device.account.features.length > 0,
           username: row.username,
         }
       );

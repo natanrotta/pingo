@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "@pingo/theme";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +23,7 @@ interface CopyFieldProps {
 
 const SIZES = {
   sm: {
-    h: "6",
+    h: FIELD_HEIGHT,
     ps: "2",
     pe: "1px",
     fontSize: "xs",
@@ -30,7 +31,7 @@ const SIZES = {
     button: "5",
   },
   md: {
-    h: "34px",
+    h: FIELD_HEIGHT,
     ps: "2.5",
     pe: "1",
     fontSize: "xs",

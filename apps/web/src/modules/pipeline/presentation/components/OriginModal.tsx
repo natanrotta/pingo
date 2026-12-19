@@ -9,7 +9,7 @@ import type {
 import {
   useCreatePipeline,
   useUpdatePipeline,
-} from "@/modules/pipeline/presentation/hooks/usePipeline";
+} from "@/modules/pipeline/application/query/usePipeline";
 import { pipelineErrorKey } from "@/modules/pipeline/presentation/utils/pipelineErrors";
 import { FormField } from "@/shared/components/forms/FormField";
 import { SelectField } from "@/shared/components/forms/SelectField";

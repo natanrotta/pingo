@@ -68,26 +68,33 @@ export const crmEventOfJob = (job: CrmEventJob): CrmEvent =>
     occurredAt: new Date(job.occurredAt),
   });
 
-/**
- * Writes the history of the deals, after the change it tells of: one job per
- * event, keyed by the event's id, which inserts the row. Never fails: an
- * event that could not be asked for is logged and reported, and the change it
- * tells of stands.
- */
+export interface DealTransaction {
+  atomic<T>(run: () => Promise<T>): Promise<T>;
+  readonly active: boolean;
+  append(events: CrmEventJob[]): Promise<void>;
+}
+// Deal mutations write the history in the same transaction. Separate notifications
+// (e.g. agent activity) still go through the background worker.
 @injectable()
 export class CrmEventRecorder {
   constructor(
     @inject(DI_TOKENS.JobQueue) private readonly queue: IJobQueue,
     @inject(DI_TOKENS.LoggerProvider) private readonly logger: ILoggerProvider,
     @inject(DI_TOKENS.ErrorReporter) private readonly reporter: IErrorReporter,
+    @inject(DI_TOKENS.DealTransaction) private readonly unit?: DealTransaction,
   ) {}
+  atomic<T>(run: () => Promise<T>): Promise<T> {
+    return this.unit ? this.unit.atomic(run) : run();
+  }
 
   async record(events: NewCrmEvent | NewCrmEvent[]): Promise<void> {
     const now = new Date();
-    await Promise.all([events].flat().map((event) => this.enqueue(event, now)));
+    const jobs = [events].flat().map((event) => this.job(event, now));
+    if (this.unit?.active) return this.unit.append(jobs);
+    await Promise.all(jobs.map((job) => this.enqueue(job)));
   }
 
-  private async enqueue(event: NewCrmEvent, now: Date): Promise<void> {
+  private job(event: NewCrmEvent, now: Date): CrmEventJob {
     const { actor, source } = event.origin;
     const job: CrmEventJob = {
       id: randomUUID(),
@@ -102,6 +109,9 @@ export class CrmEventRecorder {
       payload: event.payload,
       occurredAt: (event.occurredAt ?? now).toISOString(),
     };
+    return job;
+  }
+  private async enqueue(job: CrmEventJob) {
     try {
       await this.queue.enqueue(CRM_EVENT_QUEUE, job, { key: job.id });
     } catch (error) {

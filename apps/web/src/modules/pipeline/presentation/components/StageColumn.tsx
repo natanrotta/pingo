@@ -1,3 +1,5 @@
+import { retryDeadline } from "@/core/errors/AppError";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { Fragment, memo, useLayoutEffect, useMemo, useRef } from "react";
 import {
   Box,
@@ -14,13 +16,13 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, type SortingStrategy } from "@dnd-kit/sortable";
 import { gsap } from "@/shared/lib/motion/gsapRuntime";
 import { useTranslation } from "react-i18next";
-import { LoadMoreFooter, TagDot } from "@/modules/contacts";
+import { TagDot } from "@/modules/contacts";
 import type {
   DealFilter,
   DealSort,
   PipelineStage,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useDealColumn } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useDealColumn } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { FiFlag, FiLock, FiPlus } from "@/shared/components/icons";
 import type { DealActions } from "./DealCardView";
 import { useDragFeedback } from "./dragFeedback";
@@ -261,7 +263,9 @@ export const StageColumn = memo(function StageColumn({
         </SortableContext>
         {column.hasNextPage ? (
           <LoadMoreFooter
-            isLoading={column.isFetchingNextPage}
+            failed={column.isFetchNextPageError}
+            retryAt={retryDeadline(column)}
+            isLoading={column.isFetching || column.isPlaceholderData}
             onLoadMore={() => void column.fetchNextPage()}
           />
         ) : null}

@@ -1,6 +1,6 @@
 import { defineConfig } from "@chakra-ui/react";
 
-import { animationStyles, easings, keyframes } from "./foundations/animations";
+import { animationStyles, durations,easings, keyframes } from "./foundations/animations";
 import { colors } from "./foundations/colors";
 import {
   interactionGlobalCss,
@@ -67,6 +67,7 @@ export const pingoThemeConfig = defineConfig({
       fontWeights,
       letterSpacings,
       radii,
+      durations,
       easings,
     },
     semanticTokens,
@@ -104,7 +105,7 @@ export const pingoThemeConfig = defineConfig({
   },
 });
 
-export { easings } from "./foundations/animations";
+export { durations,easings } from "./foundations/animations";
 export { colors } from "./foundations/colors";
 export {
   interactionGlobalCss,

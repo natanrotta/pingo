@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
 import { ErrorCodes } from "@shared/error";
@@ -12,8 +13,8 @@ export const credentialsRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   // Shared by WhatsApp and Instagram: they use the same Meta app.
-  store: createRateLimitStore("meta-credentials"),
-  passOnStoreError: true,
+  store: warmCounter(createRateLimitStore("meta-credentials")),
+  passOnStoreError: false,
   keyGenerator: (req) => req.auth.accountId,
   handler: (req, res) => {
     const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {

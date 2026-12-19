@@ -40,7 +40,7 @@ vi.mock("@core/http/helpers/auth-cookies", () => ({
 }));
 
 vi.mock("tsyringe", async (importOriginal) => ({
-  ...((await importOriginal()) as any),
+  ...(await importOriginal<typeof import("tsyringe")>()),
   container: {
     resolve: vi.fn(() => ({ execute: mockExecute })),
   },
@@ -80,28 +80,17 @@ describe("AuthController", () => {
     );
   });
 
-  it("signIn should return 200 with data and set the access cookie", async () => {
-    mockExecute.mockResolvedValue({
-      user: { id: "u1" },
-      token: "t",
-      refreshToken: "rt",
-    });
-    const { req, res, status, json } = mockReqRes({
-      body: { email: "a@b.com", password: "x" },
-    });
-
+  it("signIn starts a challenge without session cookies", async () => {
+    const { req, res, status, json } = mockReqRes();
+    const challenge = { challengeId: "challenge" };
+    vi.mocked(container.resolve)
+      .mockReturnValueOnce({ execute: mockExecute } as never)
+      .mockReturnValueOnce({ send: async () => challenge } as never);
     await sut.signIn(req, res);
-
-    expect(status).toHaveBeenCalledWith(200);
-    expect(json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ok: true,
-        data: expect.objectContaining({ token: "t" }),
-      }),
-    );
-    expect(setAccessTokenCookie).toHaveBeenCalledWith(res, "t");
+    expect(status).toHaveBeenCalledWith(202);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: challenge });
+    expect(setAccessTokenCookie).not.toHaveBeenCalled();
   });
-
   it("signUp should return 201 with data", async () => {
     mockExecute.mockResolvedValue({
       requiresEmailVerification: true,

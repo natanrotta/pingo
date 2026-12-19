@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
+import { useRecipientPage } from "../hooks/useRecipientPage";
+import { useMemo, useState } from "react";
 import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -64,7 +67,6 @@ export function EmailRecipientsTable({
   const { t } = useTranslation("emailMarketing");
   const [filter, setFilter] = useState<EmailRecipientFilter | typeof ALL>(ALL);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
   const term = useDebounce(
     search.trim().slice(0, EMAIL_CAMPAIGN_LIMITS.search),
     SEARCH_DEBOUNCE_MS,
@@ -74,6 +76,10 @@ export function EmailRecipientsTable({
     filter === ALL ? null : filter,
     term,
   );
+  const { page, previous, next } = useRecipientPage(
+    JSON.stringify([campaign.id, filter, term]),
+  );
+  const blocked = useRetryBlocked(retryDeadline(query));
   const rows = useMemo(
     () => query.data?.pages.flatMap((item) => item.recipients) ?? [],
     [query.data],
@@ -93,14 +99,13 @@ export function EmailRecipientsTable({
     PAGE_SIZE,
     Boolean(query.hasNextPage),
   );
-  useEffect(() => setPage(0), [filter, term]);
-
-  const goNext = async () => {
-    if ((current + 1) * PAGE_SIZE >= rows.length && query.hasNextPage) {
-      await query.fetchNextPage();
-    }
-    setPage(current + 1);
-  };
+  const goNext = () =>
+    next(
+      current,
+      (current + 1) * PAGE_SIZE >= rows.length && query.hasNextPage
+        ? () => query.fetchNextPage()
+        : undefined,
+    );
 
   const columns = useMemo<DataTableColumn<EmailRecipient>[]>(
     () => [
@@ -226,6 +231,9 @@ export function EmailRecipientsTable({
           />
         </Box>
       </Flex>
+      {query.isFetchNextPageError && (
+        <Text role="alert">{t("common:errors.loadError")}</Text>
+      )}
       <Box flex="1" minH="0" overflowY="auto">
         <DataTable
           columns={columns}
@@ -235,7 +243,16 @@ export function EmailRecipientsTable({
           rowHeight="60px"
           minWidth="720px"
           empty={
-            query.isPending ? null : (
+            query.isPending ? null : query.isError ? (
+              <EmptyState
+                icon={FiSearch}
+                title={t("common:errors.somethingWentWrong")}
+                description={t("common:errors.loadError")}
+                actionLabel={t("common:actions.retry")}
+                actionDisabled={blocked || query.isFetching}
+                onAction={() => void query.refetch()}
+              />
+            ) : (
               <EmptyState
                 icon={FiSearch}
                 title={t("recipients.none")}
@@ -275,7 +292,7 @@ export function EmailRecipientsTable({
               variant="ghost"
               aria-label={t("recipients.previous")}
               disabled={current === 0}
-              onClick={() => setPage(current - 1)}
+              onClick={() => previous(current)}
               data-cy="email-recipients-previous"
             >
               <FiChevronLeft />
@@ -291,7 +308,12 @@ export function EmailRecipientsTable({
               size="xs"
               variant="ghost"
               aria-label={t("recipients.next")}
-              disabled={!view.hasNext || query.isFetchingNextPage}
+              disabled={
+                !view.hasNext ||
+                blocked ||
+                query.isFetching ||
+                query.isPlaceholderData
+              }
               onClick={() => void goNext()}
               data-cy="email-recipients-next"
             >

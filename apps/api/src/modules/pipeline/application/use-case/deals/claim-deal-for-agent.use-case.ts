@@ -34,29 +34,31 @@ export class ClaimDealForAgentUseCase {
     dealId,
     agentId,
   }: ClaimDealForAgentInput): Promise<{ claimed: boolean }> {
-    const result = await this.deals.claimForAgent(accountId, dealId, agentId);
-    if (!result) throw dealNotFound();
-    const { deal, claimed } = result;
-    const owner = deal.assignee;
-    if (owner?.type !== "agent" || owner.id !== agentId) {
-      throw new ForbiddenError(
-        "This deal is with someone else",
-        undefined,
-        ErrorCodes.AGENT_NOT_ASSIGNEE,
-      );
-    }
-    if (claimed) {
-      await this.history.record(
-        dealAssignedEvent(
-          accountId,
-          deal,
-          { type: "agent", agentId },
-          { to: owner, from: null },
-          agentOrigin(agentId),
-          new Date(),
-        ),
-      );
-    }
-    return { claimed };
+    return this.history.atomic(async () => {
+      const result = await this.deals.claimForAgent(accountId, dealId, agentId);
+      if (!result) throw dealNotFound();
+      const { deal, claimed } = result;
+      const owner = deal.assignee;
+      if (owner?.type !== "agent" || owner.id !== agentId) {
+        throw new ForbiddenError(
+          "This deal is with someone else",
+          undefined,
+          ErrorCodes.AGENT_NOT_ASSIGNEE,
+        );
+      }
+      if (claimed) {
+        await this.history.record(
+          dealAssignedEvent(
+            accountId,
+            deal,
+            { type: "agent", agentId },
+            { to: owner, from: null },
+            agentOrigin(agentId),
+            new Date(),
+          ),
+        );
+      }
+      return { claimed };
+    });
   }
 }

@@ -34,8 +34,8 @@ export const ProgressBar = memo(function ProgressBar({
         h="full"
         bg={`status.${tone}.solid`}
         borderRadius="full"
-        transition="width 150ms ease"
-        style={{ width: `${percent}%` }}
+        transitionProperty="transform" transitionDuration="fast" transformOrigin="left" _motionReduce={{transition:"none"}}
+ style={{transform:`scaleX(${percent/100})`}}
       />
     </Box>
   );

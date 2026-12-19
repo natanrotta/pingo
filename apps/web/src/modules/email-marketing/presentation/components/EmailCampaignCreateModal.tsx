@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "@pingo/theme";
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { Box, Button, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -214,7 +215,7 @@ function ConfigStep({
         data-cy="email-campaign-name"
       />
       <Stack gap="1.5">
-        <Text fontSize="sm" fontWeight="500">
+        <Text fontSize="xs" color="text.secondary" fontWeight="500">
           {t("newCampaign.template")}
         </Text>
         <EmailTemplateSelect
@@ -232,7 +233,7 @@ function ConfigStep({
         ) : null}
       </Stack>
       <Stack gap="2">
-        <Text fontSize="sm" fontWeight="500">
+        <Text fontSize="xs" color="text.secondary" fontWeight="500">
           {t("newCampaign.when")}
         </Text>
         <SegmentedControl<NewCampaignState["when"]>
@@ -254,7 +255,8 @@ function ConfigStep({
                 return (
                   <Button
                     key={pick.key}
-                    size="xs"
+                    h={FIELD_HEIGHT}
+                    size="sm"
                     variant="outline"
                     borderColor={isActive ? "border.brand" : undefined}
                     bg={isActive ? "bg.muted" : undefined}

@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
 import { Box, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -25,11 +27,19 @@ interface EmailTemplatesPanelProps {
 
 /** Templates: the account's e-mail templates, the last edited first, found by
  *  name or subject. A row opens the editor. */
-export function EmailTemplatesPanel({ onOpen, onNew }: EmailTemplatesPanelProps) {
+export function EmailTemplatesPanel({
+  onOpen,
+  onNew,
+}: EmailTemplatesPanelProps) {
   const { t } = useTranslation("emailMarketing");
   const [search, setSearch] = useState("");
-  const { data: templates, isPending, isError, refetch } = useEmailTemplates();
-  const shown = useMemo(() => searchTemplates(templates ?? [], search), [templates, search]);
+  const listQuery = useEmailTemplates();
+  const retryBlocked = useRetryBlocked(retryDeadline(listQuery));
+  const { data: templates, isPending, isError, refetch } = listQuery;
+  const shown = useMemo(
+    () => searchTemplates(templates ?? [], search),
+    [templates, search],
+  );
 
   const columns = useMemo<DataTableColumn<EmailTemplate>[]>(
     () => [
@@ -55,7 +65,12 @@ export function EmailTemplatesPanel({ onOpen, onNew }: EmailTemplatesPanelProps)
               </Icon>
             </Flex>
             <Flex direction="column" minW={0} lineHeight="1.35">
-              <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
+              <Text
+                fontSize="sm"
+                fontWeight="500"
+                color="text.primary"
+                truncate
+              >
                 {template.name}
               </Text>
               <Text fontSize="xs" color="text.muted" truncate>
@@ -93,7 +108,11 @@ export function EmailTemplatesPanel({ onOpen, onNew }: EmailTemplatesPanelProps)
         width: "140px",
         align: "end",
         render: (template) => (
-          <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+          <Text
+            fontSize="sm"
+            color="text.secondary"
+            fontVariantNumeric="tabular-nums"
+          >
             {shortDayTime(template.updatedAt)}
           </Text>
         ),
@@ -109,6 +128,7 @@ export function EmailTemplatesPanel({ onOpen, onNew }: EmailTemplatesPanelProps)
         title={t("templates.loadError")}
         description={t("templates.loadErrorDescription")}
         actionLabel={t("campaigns.retry")}
+        actionDisabled={retryBlocked || listQuery.isFetching}
         onAction={() => void refetch()}
       />
     );

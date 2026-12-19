@@ -1,4 +1,6 @@
-import { Suspense } from "react";
+import type { LoginChallengeDTO } from "@pingo/shared-types";
+import { repositories } from "@/core/di/repositories";
+import { Suspense, useState, useEffect } from "react";
 import { Button, Flex, Icon, Input, Link, Stack, Text } from "@chakra-ui/react";
 import { Field } from "@/components/ui/field";
 import { Controller, useForm } from "react-hook-form";
@@ -26,11 +28,14 @@ import {
 // build drops the import (and fails if it ever leaks: see vite.config.ts). The
 // e2e server turns it off to keep the page identical to production.
 const DevQuickLogin =
-  import.meta.env.MODE === "development" && import.meta.env.VITE_DEV_QUICK_LOGIN !== "false"
+  import.meta.env.MODE === "development" &&
+  import.meta.env.VITE_DEV_QUICK_LOGIN !== "false"
     ? lazyWithRetry(() =>
-        import("@/modules/development/presentation/components/DevQuickLogin").then((m) => ({
-          default: m.DevQuickLogin,
-        })),
+        import("@/modules/development/presentation/components/DevQuickLogin").then(
+          (m) => ({
+            default: m.DevQuickLogin,
+          }),
+        ),
       )
     : null;
 
@@ -75,23 +80,123 @@ export function SignInPage() {
     }
   };
 
-  const onSubmit = handleSubmit(async (values) => {
+  const [challenge, setChallenge] = useState<LoginChallengeDTO>();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const [resendAt, setResendAt] = useState(0);
+  useEffect(() => {
+    if (!challenge) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [challenge]);
+  async function requestCode(values?: SignInFormValues) {
+    if (busy) return;
+    setBusy(true);
     try {
-      const session = await signIn({
-        email: values.email,
-        password: values.password,
-      });
-      navigate(resolveSignInRedirect(location.state, session.user), {
-        replace: true,
-      });
+      const next = values
+        ? await repositories.auth.beginLogin(values)
+        : challenge &&
+          (await repositories.auth.resendLogin(challenge.challengeId));
+      setCode("");
+      setNow(Date.now());
+      setResendAt(Date.now() + 60000);
+      setChallenge(next);
     } catch (error) {
-      // Credential failures stay generic; a rate limit tells the user to wait.
       showError(
         isRateLimitError(error) ? error : undefined,
         t("signIn.authError"),
       );
+    } finally {
+      setBusy(false);
     }
-  });
+  }
+  const onSubmit = handleSubmit(requestCode);
+  if (challenge) {
+    const remaining = Math.max(
+      0,
+      Math.ceil((Date.parse(challenge.expiresAt) - now) / 1000),
+    );
+    const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const verify = async () => {
+      try {
+        const session = await signIn({
+          challengeId: challenge.challengeId,
+          code,
+        });
+        navigate(resolveSignInRedirect(location.state, session.user), {
+          replace: true,
+        });
+      } catch (error) {
+        // Credential failures stay generic; a rate limit tells the user to wait.
+        showError(
+          isRateLimitError(error) ? error : undefined,
+          t("signIn.invalidCode"),
+        );
+      }
+    };
+    return (
+      <AuthSplitLayout>
+        <AuthCard
+          variant="split"
+          title={t("signIn.code")}
+          subtitle={challenge.email}
+        >
+          <Stack asChild gap={4}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void verify();
+              }}
+            >
+              <Field label={t("signIn.code")}>
+                <Input
+                  autoFocus
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(e) =>
+                    setCode(e.target.value.replace(/[^0-9]/g, ""))
+                  }
+                />
+              </Field>
+              <Text>{t("signIn.validity", { seconds: remaining })}</Text>
+              <Button
+                type="submit"
+                disabled={!remaining || busy || code.length !== 6}
+                loading={isSubmitting || busy}
+              >
+                {t("signIn.button")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!!cooldown || busy || isSubmitting}
+                onClick={() => void requestCode()}
+              >
+                {t("signIn.resend")}
+                {cooldown ? " (" + cooldown + "s)" : ""}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy || isSubmitting}
+                onClick={() => {
+                  setChallenge(undefined);
+                  setCode("");
+                }}
+              >
+                {t("signIn.back")}
+              </Button>
+            </form>
+          </Stack>
+        </AuthCard>
+      </AuthSplitLayout>
+    );
+  }
 
   return (
     <AuthSplitLayout>
@@ -150,7 +255,7 @@ export function SignInPage() {
             <Button
               type="submit"
               size="lg"
-              loading={isSubmitting}
+              loading={isSubmitting || busy}
               loadingText={t("signIn.loading")}
               mt={2}
             >

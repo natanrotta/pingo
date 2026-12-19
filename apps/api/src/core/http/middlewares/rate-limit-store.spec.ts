@@ -1,20 +1,30 @@
+type RedisOptions = {
+  lazyConnect: boolean;
+  enableOfflineQueue: boolean;
+  commandTimeout: number;
+  retryStrategy: (attempt: number) => number;
+};
+type StoreOptions = {
+  prefix: string;
+  sendCommand: (...args: string[]) => Promise<unknown>;
+};
 const { MockRedis, redisInstances, MockRedisStore, storeInstances } =
   vi.hoisted(() => {
-    const redisInstances: any[] = [];
+    const redisInstances: MockRedis[] = [];
     class MockRedis {
-      options: any;
+      options: RedisOptions;
       call = vi.fn().mockResolvedValue("OK");
       quit = vi.fn().mockResolvedValue("OK");
       on = vi.fn().mockReturnThis();
-      constructor(options: any) {
+      constructor(options: RedisOptions) {
         this.options = options;
         redisInstances.push(this);
       }
     }
-    const storeInstances: any[] = [];
+    const storeInstances: MockRedisStore[] = [];
     class MockRedisStore {
-      options: any;
-      constructor(options: any) {
+      options: StoreOptions;
+      constructor(options: StoreOptions) {
         this.options = options;
         storeInstances.push(this);
       }
@@ -57,7 +67,26 @@ describe("rate-limit-store", () => {
     const store = createRateLimitStore("auth");
 
     expect(store).toBeDefined();
-    expect(storeInstances[0].options.prefix).toBe("rl:auth:");
+    expect(storeInstances[0]!.options.prefix).toBe("rl:auth:");
+  });
+
+  it("reports degraded limits once per window without logging request keys", async () => {
+    vi.doMock("../../config", () => ({ env: { REDIS_HOST: "localhost" } }));
+    const { createRateLimitStore } = await import("./rate-limit-store.js");
+    const { logger } = await import("../logger.js");
+    vi.mocked(logger.warn).mockClear();
+    createRateLimitStore("user");
+    redisInstances[0]!.call.mockRejectedValue(new Error("private"));
+    for (let i = 0; i < 2; i++) {
+      await expect(
+        storeInstances[0]!.options.sendCommand("EVALSHA", "private"),
+      ).rejects.toThrow();
+    }
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      { service: "rate-limit-redis", limiter: "user" },
+      "Rate limit store unavailable",
+    );
   });
 
   it("reuses one shared connection across limiters", async () => {
@@ -90,7 +119,7 @@ describe("rate-limit-store", () => {
 
     createRateLimitStore("user");
 
-    const options = redisInstances[0].options;
+    const options = redisInstances[0]!.options;
     expect(options.lazyConnect).toBe(true);
     // ON so the init-time SCRIPT LOAD waits for the connection instead of
     // rejecting and crashing the boot; commandTimeout keeps fail-open honest.
@@ -112,9 +141,9 @@ describe("rate-limit-store", () => {
     const { createRateLimitStore } = await import("./rate-limit-store.js");
 
     createRateLimitStore("user");
-    await storeInstances[0].options.sendCommand("INCR", "rl:user:abc");
+    await storeInstances[0]!.options.sendCommand("INCR", "rl:user:abc");
 
-    expect(redisInstances[0].call).toHaveBeenCalledWith("INCR", "rl:user:abc");
+    expect(redisInstances[0]!.call).toHaveBeenCalledWith("INCR", "rl:user:abc");
   });
 
   it("swallows a failing SCRIPT LOAD (boot safety) but propagates request-time errors", async () => {
@@ -129,18 +158,18 @@ describe("rate-limit-store", () => {
     const { createRateLimitStore } = await import("./rate-limit-store.js");
 
     createRateLimitStore("user");
-    const send = storeInstances[0].options.sendCommand;
+    const send = storeInstances[0]!.options.sendCommand;
     const boom = new Error(
       "Stream isn't writeable and enableOfflineQueue options is false",
     );
 
     // The store's un-awaited init-time SCRIPT LOAD must never reject — an
     // unhandled rejection there crashed the boot (v1.9). It resolves instead.
-    redisInstances[0].call.mockRejectedValueOnce(boom);
+    redisInstances[0]!.call.mockRejectedValueOnce(boom);
     await expect(send("SCRIPT", "LOAD", "return 1")).resolves.toBe("");
 
     // A request-time increment still rejects so passOnStoreError can fail open.
-    redisInstances[0].call.mockRejectedValueOnce(boom);
+    redisInstances[0]!.call.mockRejectedValueOnce(boom);
     await expect(send("INCR", "rl:user:abc")).rejects.toThrow(boom);
   });
 
@@ -159,6 +188,6 @@ describe("rate-limit-store", () => {
     createRateLimitStore("user");
     await shutdownRateLimitStore();
 
-    expect(redisInstances[0].quit).toHaveBeenCalled();
+    expect(redisInstances[0]!.quit).toHaveBeenCalled();
   });
 });

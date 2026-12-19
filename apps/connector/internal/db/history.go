@@ -16,7 +16,10 @@ import (
 func (d *DB) SyncsHistory(ctx context.Context, deviceID string) (bool, error) {
 	var syncs bool
 	err := d.pool.QueryRow(ctx,
-		`SELECT sync_history FROM device_whatsapp WHERE device_id = $1`, deviceID).Scan(&syncs)
+		`SELECT sync_history AND EXISTS (
+          SELECT 1 FROM device d JOIN account_feature f ON f.account_id = d.account_id
+          WHERE d.id = $1 AND f.key = 'WHATSAPP_QR'
+        ) FROM device_whatsapp WHERE device_id = $1`, deviceID).Scan(&syncs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrNotFound
 	}
@@ -37,7 +40,7 @@ func (d *DB) SaveHistory(ctx context.Context, deviceID string, chat Chat, messag
 		logNotConversation(deviceID, "")
 		return nil
 	}
-	return refusedDrop(deviceID, "", ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, "", ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT set_config('pingo.history_import', 'on', true)`); err != nil {
 			return err
 		}
@@ -102,7 +105,7 @@ func (d *DB) HistoryProgress(ctx context.Context, deviceID string, percent uint3
 	if percent > 100 {
 		percent = 100
 	}
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			WITH moved AS (
 				UPDATE device_whatsapp SET

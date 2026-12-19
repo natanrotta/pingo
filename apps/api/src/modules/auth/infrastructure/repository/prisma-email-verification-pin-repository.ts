@@ -1,3 +1,4 @@
+import { BadRequestError } from "@shared/error";
 import { injectable } from "tsyringe";
 import {
   IEmailVerificationPinRepository,
@@ -77,13 +78,11 @@ export class PrismaEmailVerificationPinRepository implements IEmailVerificationP
 
   async markAsUsed(id: string): Promise<void> {
     try {
-      // Conditional on `used_at: null` so it acts as the race arbitrator: if
-      // two concurrent verifies hit the same PIN, only the first flips it.
-      // Idempotent — a second call updates zero rows without throwing.
-      await prisma.email_verification_pin.updateMany({
-        where: { id, used_at: null },
+      const result = await prisma.email_verification_pin.updateMany({
+        where: { id, used_at: null, expires_at: { gt: new Date() } },
         data: { used_at: new Date() },
       });
+      if (!result.count) throw new BadRequestError("Verification code expired");
     } catch (error) {
       throw mapPrismaError(error);
     }

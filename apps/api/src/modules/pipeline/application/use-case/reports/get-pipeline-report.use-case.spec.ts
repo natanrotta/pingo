@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { InMemoryCrmEventsRepository } from "@modules/pipeline/test/in-memory-crm-events.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -69,6 +70,7 @@ const setup = async () => {
     deal,
     moved,
     sut: new GetPipelineReportUseCase(
+      availableCapacity,
       world.pipelines,
       world.stages,
       world.deals,

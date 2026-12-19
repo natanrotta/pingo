@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { IUserRepository } from "@modules/user/domain/repository/user-repository.interface";
@@ -7,11 +8,7 @@ import { UnauthorizedError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { AuthProfileBuilder } from "@modules/auth/application/service/auth-profile.builder";
 
-/**
- * E-mail + password sign-in. Single-user boilerplate: on a valid credential
- * we mint a final session (token + refresh token) and return the user's
- * profile directly — there is no account picker.
- */
+import type { User } from "@modules/user/domain/entity/user.entity";
 @injectable()
 export class SignInUseCase {
   constructor(
@@ -25,7 +22,7 @@ export class SignInUseCase {
     private readonly profileBuilder: AuthProfileBuilder,
   ) {}
 
-  async execute(data: SignInDTO): Promise<SignInResult> {
+  async execute(data: SignInDTO): Promise<User> {
     const user = await this.userRepository.findByEmail(data.email);
 
     if (!user) {
@@ -64,13 +61,20 @@ export class SignInUseCase {
       );
     }
 
+    return user;
+  }
+  async issue(user: User): Promise<SignInResult> {
+    const sessionId = randomUUID();
     const { token, refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
       this.jwtProvider.generateTokenPair({
+        sessionId,
         userId: user.id,
         tokenVersion: user.tokenVersion,
       });
 
     await this.userRepository.setTokenData(user.id, {
+      sessionId,
+      tokenVersion: user.tokenVersion,
       tokenExpiresAt,
       refreshTokenHash: this.jwtProvider.hashRefreshToken(refreshToken),
       refreshTokenExpiresAt,

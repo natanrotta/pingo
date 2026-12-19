@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import type { Request, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
@@ -12,10 +13,10 @@ const limit = (
   rateLimit({
     windowMs: 60 * 1000,
     max,
-    store: createRateLimitStore(prefix),
+    store: warmCounter(createRateLimitStore(prefix)),
     // Fail-open, like every other limiter: with Redis down, a person can still
     // test, and the sender's guard and timeout still hold every request.
-    passOnStoreError: true,
+    passOnStoreError: false,
     keyGenerator,
     handler: (req, res) => {
       const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {

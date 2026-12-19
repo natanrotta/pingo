@@ -1,3 +1,4 @@
+import { workCapacity } from "@core/provider/work-capacity";
 import type { Server } from "node:http";
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -65,7 +66,7 @@ export function buildShutdownPlan({
             .shutdown(),
       },
     ],
-    // 3. The Redis clients.
+    // 3. Release admission and Redis connections.
     [
       {
         name: "cache",
@@ -75,6 +76,7 @@ export function buildShutdownPlan({
             .disconnect(),
       },
       { name: "rate-limit-store", run: shutdownRateLimitStore },
+      { name: "work-capacity", run: () => workCapacity.close() },
     ],
   ];
 }

@@ -12,7 +12,7 @@ import type {
   CampaignOption,
   ContactCampaignFilter,
 } from "@/modules/contacts/domain/entities/Contact";
-import { toggleCampaign } from "@/modules/contacts/presentation/utils/campaignFilter";
+import { toggleCampaign } from "@/modules/contacts/application/utils/campaignFilter";
 import { moveOptionFocus } from "@/modules/contacts/presentation/utils/optionFocus";
 import { FiChevronDown, FiMail } from "@/shared/components/icons";
 import { CountBadge } from "@/shared/components/ui/CountBadge";

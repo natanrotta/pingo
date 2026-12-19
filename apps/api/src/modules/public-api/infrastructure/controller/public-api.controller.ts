@@ -46,20 +46,28 @@ export class PublicApiController {
       .resolve(ListDevicesUseCase)
       .execute(access.accountId);
     // No webhook config or internal settings.
-    const data = devices.map((device) => ({
-      id: device.id,
-      type: device.type,
-      name: device.name,
-      identifier: device.identifier,
-      status: device.status,
-      statusReason: device.statusReason,
-      capabilities: CHANNEL_CAPABILITIES[device.type],
-      ...(device.type === "WHATSAPP" && {
-        outreachPausedUntil: device.outreachPausedUntil,
-        lastConnectedAt: device.lastConnectedAt,
-      }),
-      createdAt: device.createdAt,
-    }));
+    const data = devices
+      .filter(
+        (d) =>
+          !access.features ||
+          access.features.includes(
+            d.type === "WHATSAPP" ? "WHATSAPP_QR" : d.type,
+          ),
+      )
+      .map((device) => ({
+        id: device.id,
+        type: device.type,
+        name: device.name,
+        identifier: device.identifier,
+        status: device.status,
+        statusReason: device.statusReason,
+        capabilities: CHANNEL_CAPABILITIES[device.type],
+        ...(device.type === "WHATSAPP" && {
+          outreachPausedUntil: device.outreachPausedUntil,
+          lastConnectedAt: device.lastConnectedAt,
+        }),
+        createdAt: device.createdAt,
+      }));
     return res.status(200).json({ ok: true, data });
   }
 

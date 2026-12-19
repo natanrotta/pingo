@@ -28,7 +28,7 @@ const VIP = makeTag({ id: "t1", label: "VIP" });
 beforeEach(() => {
   vi.resetAllMocks();
   tags.list.mockResolvedValue([VIP]);
-  pipeline.listContactDeals.mockResolvedValue([]);
+  pipeline.listContactDeals.mockResolvedValue({ deals: [], nextCursor: null });
 });
 
 const open = (contactId: string | null) =>

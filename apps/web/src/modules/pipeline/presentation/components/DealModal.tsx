@@ -19,7 +19,7 @@ import {
   DealEditor,
   type DealTab,
 } from "@/modules/pipeline/presentation/components/DealEditor";
-import { useDeal } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useDeal } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { FiTrash2, FiX } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 

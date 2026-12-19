@@ -54,12 +54,16 @@ const SENDING: EmailCampaignDetail = {
 
 const render = (campaignId: string | null = "c1") => {
   const props = { onClose: vi.fn(), onOpenTemplate: vi.fn() };
-  const view = renderWithProviders(<EmailCampaignModal campaignId={campaignId} {...props} />);
+  const view = renderWithProviders(
+    <EmailCampaignModal campaignId={campaignId} {...props} />,
+  );
   return { ...props, ...view };
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  seat.role = "ADMIN";
+  seat.features = ["CONTACTS"];
   emailCampaigns.getById.mockResolvedValue(SENDING);
   emailCampaigns.run.mockResolvedValue({ ...SENDING, status: "PAUSED" });
   emailCampaigns.quota.mockResolvedValue({
@@ -70,7 +74,10 @@ beforeEach(() => {
     resetsAt: "2026-12-02T00:00:00.000Z",
     sendingCampaigns: 1,
   });
-  emailCampaigns.recipients.mockResolvedValue({ recipients: [], nextCursor: null });
+  emailCampaigns.recipients.mockResolvedValue({
+    recipients: [],
+    nextCursor: null,
+  });
 });
 
 describe("EmailCampaignModal", () => {
@@ -78,14 +85,20 @@ describe("EmailCampaignModal", () => {
     render();
     expect(await screen.findByText("Black Friday")).toBeInTheDocument();
     expect(screen.getByText("Enviando")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retomar" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Retomar" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Pausar" }));
-    await waitFor(() => expect(emailCampaigns.run).toHaveBeenCalledWith("c1", "pause"));
+    await waitFor(() =>
+      expect(emailCampaigns.run).toHaveBeenCalledWith("c1", "pause"),
+    );
   });
 
   it("asks before canceling a campaign being sent", async () => {
     render();
-    await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Cancelar" }),
+    );
     expect(await screen.findByText("Cancelar a campanha?")).toBeInTheDocument();
     expect(emailCampaigns.run).not.toHaveBeenCalled();
   });
@@ -101,7 +114,10 @@ describe("EmailCampaignModal", () => {
   it("finds a recipient on the API by name or e-mail", async () => {
     render();
     await userEvent.click(await screen.findByRole("tab", { name: "Contatos" }));
-    await userEvent.type(screen.getByPlaceholderText("Buscar contato"), " ana ");
+    await userEvent.type(
+      screen.getByPlaceholderText("Buscar contato"),
+      " ana ",
+    );
     await waitFor(() =>
       expect(emailCampaigns.recipients).toHaveBeenLastCalledWith(
         "c1",
@@ -115,9 +131,39 @@ describe("EmailCampaignModal", () => {
     const { rerender, onClose, onOpenTemplate } = render();
     await screen.findByText("Black Friday");
     rerender(
-      <EmailCampaignModal campaignId={null} onClose={onClose} onOpenTemplate={onOpenTemplate} />,
+      <EmailCampaignModal
+        campaignId={null}
+        onClose={onClose}
+        onOpenTemplate={onOpenTemplate}
+      />,
     );
     // Asked for once: closing does not read another campaign.
     expect(emailCampaigns.getById).toHaveBeenCalledTimes(1);
   });
+});
+
+const seat = vi.hoisted(() => ({ role: "ADMIN", features: ["CONTACTS"] }));
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({ user: { active: seat } }),
+}));
+
+it("allows viewing a campaign without administrative commands", async () => {
+  seat.role = "USER";
+  render();
+  expect(await screen.findByText("Black Friday")).toBeInTheDocument();
+  for (const name of ["Pausar", "Cancelar"]) {
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  }
+});
+
+it("allows stopping but not resuming without the contact grant", async () => {
+  seat.features = [];
+  emailCampaigns.getById.mockResolvedValue({ ...SENDING, status: "PAUSED" });
+  render();
+  expect(
+    await screen.findByRole("button", { name: "Cancelar" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Retomar" }),
+  ).not.toBeInTheDocument();
 });

@@ -18,7 +18,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
 }));
 
 const { PreferencesPanel } = await import("./PreferencesPanel");
-const { AccountMenu } = await import("@/shared/components/layout/AccountMenu");
+const { AccountMenu } = await import("@/app/layout/AccountMenu");
 
 beforeEach(() => {
   vi.clearAllMocks();

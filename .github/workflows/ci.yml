@@ -63,6 +63,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
       postgres:
         image: postgres:15-alpine
         env:
@@ -115,6 +124,11 @@ jobs:
         run: |
           yarn shared:build
           yarn workspace @pingo/api vitest run .db.spec.ts
+
+      - name: Redis load and recovery
+        env:
+          API_TEST_REDIS_PORT: "6379"
+        run: yarn workspace @pingo/api vitest run redis-load.spec.ts
 
       # -p 1: the packages share this database and its one connector lock.
       - name: Tests

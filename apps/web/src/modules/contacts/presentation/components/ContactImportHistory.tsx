@@ -1,10 +1,16 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useState } from "react";
 import { Box, IconButton, Skeleton, Table, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiList, FiTrash2 } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import { StatusBadge, type StatusTone } from "@/shared/components/ui/StatusBadge";
+import {
+  StatusBadge,
+  type StatusTone,
+} from "@/shared/components/ui/StatusBadge";
 import { formatDateTime } from "@/shared/utils/date";
 import type {
   ContactImport,
@@ -13,9 +19,8 @@ import type {
 import {
   useContactImportHistory,
   useDeleteContactImport,
-} from "@/modules/contacts/presentation/hooks/useContactImports";
+} from "@/modules/contacts/application/query/useContactImports";
 import { ContactImportResultSummary } from "@/modules/contacts/presentation/components/ContactImportResultSummary";
-import { LoadMoreFooter } from "@/modules/contacts/presentation/components/LoadMoreFooter";
 
 const SKELETON_ROWS = 5;
 const COLUMN_COUNT = 5;
@@ -33,13 +38,38 @@ interface ContactImportHistoryProps {
 }
 
 /** The imports already made, the most recent first. */
-export function ContactImportHistory({ onImportNew }: ContactImportHistoryProps) {
+export function ContactImportHistory({
+  onImportNew,
+}: ContactImportHistoryProps) {
   const { t } = useTranslation("contacts");
-  const { imports, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useContactImportHistory();
+  const {
+    imports,
+    isLoading,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    error,
+    errorUpdatedAt,
+    isError,
+    refetch,
+    fetchNextPage,
+  } = useContactImportHistory();
+  const blocked = useRetryBlocked(retryDeadline({ error, errorUpdatedAt }));
   const remove = useDeleteContactImport();
   const [target, setTarget] = useState<ContactImport | null>(null);
 
+  if (isError && imports.length === 0) {
+    return (
+      <EmptyState
+        icon={FiList}
+        title={t("common:errors.somethingWentWrong")}
+        description={t("common:errors.loadError")}
+        actionLabel={t("common:actions.retry")}
+        actionDisabled={blocked || isFetching}
+        onAction={() => void refetch()}
+      />
+    );
+  }
   if (!isLoading && imports.length === 0) {
     return (
       <EmptyState
@@ -73,7 +103,12 @@ export function ContactImportHistory({ onImportNew }: ContactImportHistoryProps)
         overflowX="auto"
         data-cy="contact-import-history"
       >
-        <Table.Root size="sm" w="100%" minW="560px" css={{ tableLayout: "fixed" }}>
+        <Table.Root
+          size="sm"
+          w="100%"
+          minW="560px"
+          css={{ tableLayout: "fixed" }}
+        >
           <colgroup>
             <col style={{ width: "34%" }} />
             <col style={{ width: "16%" }} />
@@ -137,10 +172,17 @@ export function ContactImportHistory({ onImportNew }: ContactImportHistoryProps)
                       />
                     </Table.Cell>
                     <Table.Cell py={3}>
-                      <ContactImportResultSummary counters={item.counters} compact />
+                      <ContactImportResultSummary
+                        counters={item.counters}
+                        compact
+                      />
                     </Table.Cell>
                     <Table.Cell py={3}>
-                      <Text fontSize="xs" color="text.secondary" whiteSpace="nowrap">
+                      <Text
+                        fontSize="xs"
+                        color="text.secondary"
+                        whiteSpace="nowrap"
+                      >
                         {formatDateTime(item.createdAt)}
                       </Text>
                     </Table.Cell>
@@ -165,7 +207,9 @@ export function ContactImportHistory({ onImportNew }: ContactImportHistoryProps)
         </Table.Root>
         {hasNextPage ? (
           <LoadMoreFooter
-            isLoading={isFetchingNextPage}
+            failed={isFetchNextPageError}
+            retryAt={retryDeadline({ error, errorUpdatedAt })}
+            isLoading={isFetching}
             onLoadMore={() => void fetchNextPage()}
           />
         ) : null}

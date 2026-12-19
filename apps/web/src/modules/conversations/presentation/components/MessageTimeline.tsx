@@ -30,6 +30,7 @@ interface EdgeContext {
   /** The accessible name of the conversation. */
   label: string;
   isLoadingOlder: boolean;
+  retryBlocked?: boolean;
   isOlderError: boolean;
   onLoadOlder: () => void;
 }
@@ -44,7 +45,12 @@ function Header({ context }: { context?: EdgeContext }) {
         <chakra.span fontSize="xs" color="text.muted">
           {t("timeline.olderError")}
         </chakra.span>
-        <Button size="xs" variant="outline" onClick={context.onLoadOlder}>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={context.retryBlocked || context.isLoadingOlder}
+          onClick={context.onLoadOlder}
+        >
           {tc("actions.retry")}
         </Button>
       </Flex>
@@ -98,6 +104,7 @@ interface MessageTimelineProps {
   label: string;
   hasOlder: boolean;
   isLoadingOlder: boolean;
+  retryBlocked?: boolean;
   isOlderError: boolean;
   onLoadOlder: () => void;
   /** Draws one line. Must be stable. */
@@ -123,6 +130,7 @@ export function MessageTimeline({
   label,
   hasOlder,
   isLoadingOlder,
+  retryBlocked,
   isOlderError,
   onLoadOlder,
   renderEntry,
@@ -242,7 +250,13 @@ export function MessageTimeline({
           followOutput={(atBottom) => (atBottom ? "auto" : false)}
           atBottomStateChange={handleAtBottom}
           startReached={handleStartReached}
-          context={{ label, isLoadingOlder, isOlderError, onLoadOlder }}
+          context={{
+            label,
+            isLoadingOlder,
+            isOlderError,
+            retryBlocked,
+            onLoadOlder,
+          }}
           components={{ Scroller, Header, Footer }}
           itemContent={(_, entry) => renderEntry(entry)}
         />

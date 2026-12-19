@@ -6,6 +6,7 @@ import type { IconType } from "@/shared/components/icons";
 interface EmptyStateProps {
   title: string;
   description: string;
+  actionDisabled?: boolean;
   actionLabel?: string;
   onAction?: () => void;
   /** Secondary action shown as a ghost link next to the primary CTA. */
@@ -60,6 +61,7 @@ const STILL = { _motionReduce: { animation: "none" } } as const;
 function EmptyStateComponent({
   title,
   description,
+  actionDisabled,
   actionLabel,
   onAction,
   secondaryActionLabel,
@@ -211,6 +213,7 @@ function EmptyStateComponent({
             data-cy="empty-state-action"
             size={isSmall ? "xs" : "sm"}
             variant={isSmall ? "outline" : "solid"}
+            disabled={actionDisabled}
             onClick={onAction}
           >
             {actionLabel}

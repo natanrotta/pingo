@@ -8,7 +8,7 @@
 > What checks them: ESLint (`no-restricted-imports` in `apps/web/.eslintrc.cjs`: the layers inside
 > a module — it is set to `warn`, and `yarn lint` runs with `--max-warnings 0`, so it blocks), the
 > edit-time hook `.claude/hooks/post-edit-frontend.sh` (`F-H25`, `F-H26`, `F-H29`, `F-C1`) and code
-> review (`F-H24`–`F-H27`, `F-H29`). There is no structure test.
+> review (`F-H24`–`F-H27`, `F-H29`). Vitest checks shared UI imports and catalog translations in `src/test/module-boundaries.spec.ts`.
 
 ## 1. Top level
 
@@ -46,8 +46,9 @@ render in the styleguide page (§ 2.4). `shared/components/chat` is the message 
 `ReactionPicker`, `ReplyChip`), drawn from the `ChatMessageDTO` of
 `@pingo/shared-types`: the inbox, the sandbox and the template preview all show it, so it is shared
 from the start. It imports no module: what only a module knows (a file's URL, the text of an error
-reason, a retry) comes in as a prop. `shared/components/layout` is the app shell (`AppShell`,
-`ShellFrame`, `AppRail`, `MobileBottomNav`, `AccountMenu`, `navigation.ts`). `shared/components/icons` is the
+reason, a retry) comes in as a prop. `app/layout` owns navigation, the session menu, the shell and its loading state.
+Keep the reusable `ShellFrame` in `shared/components/layout`. Pass language changes to
+`LanguageSelector` as a callback. `shared/components/icons` is the
 only icon source for product code. `shared/lib/error-reporter.ts` is the only file that imports the
 Bugsnag SDK. `shared/lib/motion` is the motion layer and the only place that imports
 GSAP (`gsapRuntime.ts`, imported by its own path so GSAP stays out of the entry chunk; ESLint refuses it elsewhere). The look itself (palettes, semantic tokens, text styles, recipes) lives in
@@ -64,7 +65,8 @@ presentation/pages        one file per route: reads params, calls hooks, compose
 presentation/components   draws; receives data by props, or owns the hook of its own section
 presentation/context      a provider that shares session or UI state (never server data)
         │
-presentation/hooks        the frontend use case: queries, mutations, cache, UI-only state
+application/query         resource queries, mutations, cancellation and cache invalidation
+presentation/hooks        page interactions and UI-only state
 presentation/utils        pure helpers of the module's screens
         │
 core/di/repositories      the registry: the only way to reach a repository
@@ -82,14 +84,22 @@ Value imports only point down (an `import type` is erased and may go either way)
   `shared/i18n` and `shared/utils`).
 - **`infrastructure`** sees `domain` (types only), `core/http`, `core/errors`, `shared/constants`
   and `shared/utils`.
-- **`presentation` never imports `infrastructure`** (`F-H26`). Only `presentation/hooks` reads
-  `core/di`, and every query or mutation is defined there (`F-H29`). `AuthProvider`
+- **`presentation` never imports `infrastructure`** (`F-H26`). New resource hooks read `core/di` in
+  `application`. Older modules still use `presentation/hooks` during adoption. `AuthProvider`
   (`auth/presentation/context`) also reads the registry: it owns the session, which is React
   state and not a TanStack query.
 - A page or component never imports `core/http/httpClient` (`F-C1`).
 
-Pingo has no `application/` layer: the hooks in `presentation/hooks` are the use cases. Do not add
-the folder for one module.
+Follow Contacts for paginated queries. Use a stable filter key, pass the cancellation signal to
+the HTTP repository and ask for the total on the first page only. Keep successful pages on a later
+error. `LoadMoreFooter` suspends automatic loading until retry. `DataTable` windows flat lists
+above 100 rows when `virtualize` is enabled. Use stable resource IDs for selection.
+
+ProtectedRoute supplies the effective seat. Gate requests and actions separately. For example,
+`useTagOptions` allows selection on a contact while `useFeature("TAGS")` controls management.
+The API checks each operation independently. Use `@pingo/theme/motion` for curves and durations
+and honor reduced motion. Cover loading, empty, failure, retry and keyboard interaction in the
+component spec. Keep all feature names in the three settings locales.
 
 ### 2.2 The skeleton
 
@@ -194,8 +204,6 @@ They exist today. Do not copy them, and do not add to the list:
 
 | Where | What it breaks |
 |---|---|
-| `shared/components/layout/AccountMenu.tsx`, `shared/components/ui/LanguageSelector.tsx` | `shared` reads `useAuth` and `useChangeLanguage` from `@/modules/auth` (the shell shows the signed-in user; the language is saved on the profile) |
-| `shared/components/layout/{navigation.ts,AccountMenu.tsx}` | `shared` reads `ROUTE_PATHS` from `app/router` |
 | `auth/presentation/pages/SignInPage.tsx` | reaches into `modules/development` past its barrel: the lazy `import()` of § 2.4 |
 
 ### 3.2 The three types of device

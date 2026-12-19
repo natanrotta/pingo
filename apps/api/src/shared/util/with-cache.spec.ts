@@ -94,3 +94,67 @@ describe("invalidateCache", () => {
     await expect(invalidateCache(cache, "k")).resolves.toBeUndefined();
   });
 });
+it("shares concurrent misses per provider and key without repopulating an invalidation", async () => {
+  const cache = new InMemoryCacheProvider();
+  let resolve!: (v: Thing) => void;
+  const loader = vi.fn(
+    () =>
+      new Promise<Thing>((done) => {
+        resolve = done;
+      }),
+  );
+  const reads = Array.from({ length: 10 }, () =>
+    withCache(cache, "account:a", 60, loader, codec),
+  );
+  await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+  await invalidateCache(cache, "account:a");
+  resolve(thing);
+  expect(await Promise.all(reads)).toEqual(Array(10).fill(thing));
+  expect(cache.has("account:a")).toBe(false);
+});
+it("releases a failed load for the next reader", async () => {
+  const cache = new InMemoryCacheProvider();
+  await expect(
+    withCache(
+      cache,
+      "k",
+      60,
+      async () => {
+        throw new Error("unavailable");
+      },
+      codec,
+    ),
+  ).rejects.toThrow();
+  expect(await withCache(cache, "k", 60, async () => thing, codec)).toEqual(
+    thing,
+  );
+});
+
+it("orders a late SET, eviction and the next read without blocking other keys", async () => {
+  const cache = new InMemoryCacheProvider();
+  const set = cache.set.bind(cache);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writing = vi
+    .spyOn(cache, "set")
+    .mockImplementationOnce(async (...args) => {
+      await gate;
+      return set(...args);
+    });
+  const original = withCache(cache, "a", 60, async () => thing, codec);
+  await vi.waitFor(() => expect(writing).toHaveBeenCalledTimes(1));
+  const eviction = invalidateCache(cache, "a");
+  const updated = { ...thing, id: "updated" };
+  const next = withCache(cache, "a", 60, async () => updated, codec);
+  expect(await withCache(cache, "b", 60, async () => thing, codec)).toEqual(
+    thing,
+  );
+  release();
+  await Promise.all([original, eviction]);
+  expect(await next).toEqual(updated);
+  expect(await withCache(cache, "a", 60, async () => null, codec)).toEqual(
+    updated,
+  );
+});

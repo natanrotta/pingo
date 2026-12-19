@@ -8,8 +8,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./mascot": "./src/brand/PingoMascot.tsx",
     "./channels": "./src/brand/ChannelMarks.tsx",
+    "./motion":"./src/foundations/motion.ts",
     "./fonts": "./src/fonts.ts"
   },
   "scripts": {

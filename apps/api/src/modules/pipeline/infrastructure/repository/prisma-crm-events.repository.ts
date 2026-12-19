@@ -121,7 +121,7 @@ export class PrismaCrmEventsRepository implements ICrmEventsRepository {
                a.name AS agent_name, a.color AS agent_color
         FROM crm_event e
         LEFT JOIN "user" u
-          ON u.id = e.actor_user_id AND u.account_id = e.account_id
+          ON u.id = e.actor_user_id AND EXISTS (SELECT 1 FROM account_membership m WHERE m.user_id=u.id AND m.account_id=e.account_id)
         LEFT JOIN agent a
           ON a.id = e.actor_agent_id AND a.account_id = e.account_id
         WHERE e.account_id = ${accountId} AND e.deal_id = ${dealId}

@@ -1,3 +1,4 @@
+import { Prisma } from "@generated/prisma/client";
 import { injectable } from "tsyringe";
 import type { HistorySyncProgressDTO } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
@@ -22,7 +23,7 @@ interface PairingRow {
   history_progress_at: Date;
 }
 
-const PAIRING_COLUMNS = `
+const PAIRING_COLUMNS = Prisma.sql`
   w.device_id, d.account_id, d.name, d.created_at, w.sync_history,
   w.history_progress, w.history_progress_at`;
 
@@ -69,13 +70,12 @@ export class PrismaHistorySyncsRepository implements IHistorySyncsRepository {
     filter: { active: boolean },
   ): Promise<HistorySync[]> {
     return run(async () => {
-      const rows = await prisma.$queryRawUnsafe<PairingRow[]>(
-        `SELECT ${PAIRING_COLUMNS}
+      const rows = await prisma.$queryRaw<
+        PairingRow[]
+      >`SELECT ${PAIRING_COLUMNS}
          FROM device_whatsapp w JOIN device d ON d.id = w.device_id
-         WHERE d.account_id = $1 AND w.history_progress IS NOT NULL
-         ORDER BY d.created_at DESC`,
-        accountId,
-      );
+         WHERE d.account_id = ${accountId} AND w.history_progress IS NOT NULL
+         ORDER BY d.created_at DESC`;
       return rows
         .map((row) => toEntity(row, idleSince))
         .filter((sync) => !filter.active || sync.isActive);
@@ -89,14 +89,12 @@ export class PrismaHistorySyncsRepository implements IHistorySyncsRepository {
   ): Promise<HistorySync | null> {
     return run(() =>
       prisma.$transaction(async (tx) => {
-        const [before] = await tx.$queryRawUnsafe<PairingRow[]>(
-          `SELECT ${PAIRING_COLUMNS}
+        const [before] = await tx.$queryRaw<
+          PairingRow[]
+        >`SELECT ${PAIRING_COLUMNS}
            FROM device_whatsapp w JOIN device d ON d.id = w.device_id
-           WHERE d.account_id = $1 AND w.device_id = $2
-           FOR UPDATE OF w`,
-          accountId,
-          deviceId,
-        );
+           WHERE d.account_id = ${accountId} AND w.device_id = ${deviceId}
+           FOR UPDATE OF w`;
         if (!before) return null;
         if (before.sync_history) {
           // The connector stops storing what the pairing still sends.

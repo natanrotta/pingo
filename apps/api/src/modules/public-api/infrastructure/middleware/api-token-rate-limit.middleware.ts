@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import rateLimit from "express-rate-limit";
 import { env } from "@core/config";
 import { i18n } from "@shared/i18n";
@@ -13,8 +14,8 @@ import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
 export const apiTokenRateLimit = rateLimit({
   windowMs: env.RATE_LIMIT_API_WINDOW_MS,
   max: env.RATE_LIMIT_API_MAX,
-  store: createRateLimitStore("api"),
-  passOnStoreError: true,
+  store: warmCounter(createRateLimitStore("api")),
+  passOnStoreError: false,
   keyGenerator: (req) => req.apiAuth?.tokenId ?? "unauthenticated",
   handler: (req, res) => {
     const locale = req.locale || "pt-BR";

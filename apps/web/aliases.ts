@@ -23,7 +23,7 @@ export const aliases = {
 };
 
 /**
- * `@pingo/theme` is compiled from source and renders components (the mascot).
+ * `@pingo/theme` is compiled from source and renders components (channel marks).
  * A second copy of any of these would render them without the app's contexts.
  */
 export const dedupe = ["react", "react-dom", "@chakra-ui/react", "@emotion/react"];

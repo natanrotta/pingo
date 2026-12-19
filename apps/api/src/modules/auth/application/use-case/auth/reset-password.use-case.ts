@@ -69,10 +69,18 @@ export class ResetPasswordUseCase {
 
     const newPasswordHash = await this.hashProvider.hash(data.password);
 
-    await this.userRepository.update(user.id, { password: newPasswordHash });
-    await this.tokenRepository.markAsUsed(record.id);
-    await this.tokenRepository.invalidateAllForUser(user.id);
-    await this.userRepository.incrementTokenVersion(user.id);
-    await this.userRepository.clearRefreshToken(user.id);
+    if (
+      !(await this.userRepository.resetPassword(
+        user.id,
+        record.id,
+        newPasswordHash,
+      ))
+    ) {
+      throw new BadRequestError(
+        "Invalid password reset token",
+        undefined,
+        ErrorCodes.AUTH_PASSWORD_RESET_TOKEN_INVALID,
+      );
+    }
   }
 }

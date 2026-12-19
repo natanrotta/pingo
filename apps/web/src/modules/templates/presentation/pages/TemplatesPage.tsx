@@ -1,3 +1,6 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
+import { useAuth } from "@/modules/auth";
 import { useCallback, useMemo, useState } from "react";
 import { Box, Button, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -68,6 +71,7 @@ export function TemplatesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
+  const admin = useAuth().user?.active?.role === "ADMIN";
   const devicesQuery = useDevicesList();
   const devices = useMemo(
     () =>
@@ -86,6 +90,8 @@ export function TemplatesPage() {
     devicesQuery.isSuccess && devices.length > 0,
   );
   const catalog = catalogQuery.data;
+  const deviceWait = useRetryBlocked(retryDeadline(devicesQuery));
+  const catalogWait = useRetryBlocked(retryDeadline(catalogQuery));
   const syncTemplates = useSyncAccountTemplates();
   const isSyncing =
     syncTemplates.isPending && syncTemplates.variables === deviceId;
@@ -231,6 +237,7 @@ export function TemplatesPage() {
           title={t("error.title")}
           description={t("error.description")}
           actionLabel={tc("actions.retry")}
+          actionDisabled={catalogWait || catalogQuery.isFetching}
           onAction={() => void catalogQuery.refetch()}
           size="sm"
         />
@@ -244,7 +251,7 @@ export function TemplatesPage() {
           icon={FiFileText}
           title={t("empty.title")}
           description={t(isSyncing ? "empty.syncing" : "empty.description")}
-          actionLabel={isSyncing ? undefined : t("sync.action")}
+          actionLabel={!admin || isSyncing ? undefined : t("sync.action")}
           onAction={startSync}
           size="sm"
         />
@@ -279,6 +286,7 @@ export function TemplatesPage() {
           title={t("error.title")}
           description={t("error.description")}
           actionLabel={tc("actions.retry")}
+          actionDisabled={deviceWait || devicesQuery.isFetching}
           onAction={() => void devicesQuery.refetch()}
         />
       ) : (
@@ -300,7 +308,7 @@ export function TemplatesPage() {
           <TemplateSyncLine
             sync={catalog?.sync ?? null}
             isSyncing={isSyncing}
-            onSync={startSync}
+            onSync={admin ? startSync : undefined}
           />
         }
         actions={

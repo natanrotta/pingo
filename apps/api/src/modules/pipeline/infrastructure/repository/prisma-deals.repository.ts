@@ -1,12 +1,15 @@
+import { lockMember } from "@core/database/active-member";
+import { bounded } from "@core/database/bounded-read";
+import { board, filterSql } from "./deal-board";
+import type { ContactDealDTO } from "@pingo/shared-types";
 import { injectable } from "tsyringe";
 import type {
   AssigneeDTO,
   AvatarRef,
   UserAvatarRef,
 } from "@pingo/shared-types";
-import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
-import { inTransaction } from "@core/database/transaction";
+import { writeDeal, dealClient } from "./deal-transaction";
 import { Prisma } from "@generated/prisma/client";
 import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
 import {
@@ -17,11 +20,9 @@ import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-sta
 import type {
   CreateDealData,
   DealAssignment,
-  DealBoardCounts,
   DealCard,
   DealColumnPage,
   DealColumnQuery,
-  DealFilter,
   DealPlace,
   DealsReport,
   IDealsRepository,
@@ -40,7 +41,7 @@ import {
   dealStatusStageMismatch,
   pipelineStageNotFound,
 } from "@modules/pipeline/domain/value-object/pipeline-errors";
-import { containsPattern } from "@shared/util/search-terms";
+
 import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
 
 // The assignee by its own foreign keys. An agent is only soft-deleted, so a
@@ -113,7 +114,6 @@ const isPrismaCode = (error: unknown, code: string): boolean =>
 
 /** A search typed as a number ("+55 (48) 9910") is also looked for in the
  *  phones, by its digits. */
-const PHONE_LIKE = /^[\d\s+().-]+$/;
 
 const byLabel = (a: { label: string }, b: { label: string }): number =>
   a.label.localeCompare(b.label);
@@ -122,16 +122,6 @@ const inOrderOf = <T extends { id: string }>(ids: string[], rows: T[]): T[] => {
   const byId = new Map(rows.map((row) => [row.id, row]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 };
-
-/** A search the client wrote can be made slow: it gives up instead of holding
- *  a connection. */
-const bounded = <T>(
-  query: (tx: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> =>
-  prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SET LOCAL statement_timeout = '4s'`;
-    return query(tx);
-  });
 
 /** The pipeline, locked FOR SHARE: a stage save (FOR UPDATE) waits for this
  *  write, and this write for it. False when it is not the account's. */
@@ -330,62 +320,9 @@ export class PrismaDealsRepository implements IDealsRepository {
     };
   }
 
-  /** The deals of the pipeline that match: the contact's trigrams of
-   *  `contact_search_idx` and `phone_search_idx` (the same expressions as
-   *  the contacts' search), any tag of the contact or of the deal. */
-  private filterSql(
-    accountId: string,
-    pipelineId: string,
-    filter: DealFilter,
-  ): Prisma.Sql {
-    const term = filter.search?.trim();
-    const digits = term && PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
-    const search = term
-      ? Prisma.sql`AND EXISTS (SELECT 1 FROM contact c
-          WHERE c.id = d.contact_id AND c.account_id = d.account_id
-            AND (contact_search_text(c.name, c.email) LIKE ${containsPattern(term)}
-            ${
-              digits
-                ? Prisma.sql`OR EXISTS (SELECT 1 FROM phone p
-                    WHERE p.id = c.phone_id AND p.e164 LIKE ${containsPattern(digits)})`
-                : Prisma.empty
-            }))`
-      : Prisma.empty;
-    const tagIds = filter.tagIds ?? [];
-    const tags =
-      tagIds.length > 0
-        ? Prisma.sql`AND (EXISTS (SELECT 1 FROM deal_tag dt
-              WHERE dt.deal_id = d.id AND dt.tag_id = ANY(${tagIds}::text[]))
-            OR EXISTS (SELECT 1 FROM contact_tag ct
-              WHERE ct.contact_id = d.contact_id AND ct.tag_id = ANY(${tagIds}::text[])))`
-        : Prisma.empty;
-    const statuses = filter.statuses ?? [];
-    const status =
-      statuses.length > 0
-        ? Prisma.sql`AND d.status::text = ANY(${statuses}::text[])`
-        : Prisma.empty;
-    const { assignee } = filter;
-    const owner =
-      assignee === undefined
-        ? Prisma.empty
-        : assignee === "user"
-          ? Prisma.sql`AND d.assignee_user_id IS NOT NULL`
-          : assignee === "none"
-            ? Prisma.sql`AND d.assignee_user_id IS NULL AND d.assignee_agent_id IS NULL`
-            : Prisma.sql`AND d.assignee_agent_id = ${assignee.agentId}`;
-    const contact = filter.contactId
-      ? Prisma.sql`AND d.contact_id = ${filter.contactId}`
-      : Prisma.empty;
-    const stopped = filter.enteredBefore
-      ? Prisma.sql`AND d.stage_entered_at <= ${filter.enteredBefore}`
-      : Prisma.empty;
-    return Prisma.sql`d.account_id = ${accountId} AND d.pipeline_id = ${pipelineId}
-      ${status} ${owner} ${contact} ${stopped} ${tags} ${search}`;
-  }
-
   async findById(accountId: string, id: string): Promise<Deal | null> {
     try {
-      const row = await prisma.deal.findFirst({
+      const row = await dealClient().deal.findFirst({
         where: { id, account_id: accountId },
         include,
       });
@@ -397,7 +334,7 @@ export class PrismaDealsRepository implements IDealsRepository {
 
   async findCard(accountId: string, id: string): Promise<DealCard | null> {
     try {
-      const row = await prisma.deal.findFirst({
+      const row = await dealClient().deal.findFirst({
         where: { id, account_id: accountId },
         include: cardInclude,
       });
@@ -409,7 +346,7 @@ export class PrismaDealsRepository implements IDealsRepository {
 
   async listByStage(accountId: string, stageId: string): Promise<Deal[]> {
     try {
-      const rows = await prisma.deal.findMany({
+      const rows = await dealClient().deal.findMany({
         where: { account_id: accountId, stage_id: stageId },
         // The column is `COLLATE "C"`: the order of `deal-position`.
         orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -425,15 +362,50 @@ export class PrismaDealsRepository implements IDealsRepository {
     accountId: string,
     contactId: string,
     limit: number,
-  ): Promise<Deal[]> {
+    before?: { at: Date; id: string },
+  ): Promise<ContactDealDTO[]> {
     try {
-      const rows = await prisma.deal.findMany({
-        where: { account_id: accountId, contact_id: contactId },
+      const rows = await dealClient().deal.findMany({
+        where: {
+          account_id: accountId,
+          contact_id: contactId,
+          ...(before && {
+            OR: [
+              { created_at: { lt: before.at } },
+              { created_at: before.at, id: { lt: before.id } },
+            ],
+          }),
+        },
         orderBy: [{ created_at: "desc" }, { id: "desc" }],
         take: limit,
-        include,
+        select: {
+          id: true,
+          pipeline_id: true,
+          stage_id: true,
+          status: true,
+          stage_entered_at: true,
+          created_at: true,
+          pipeline: {
+            select: { name: true, group: { select: { name: true } } },
+          },
+          stage: { select: { name: true, color: true } },
+          assignee_user: include.assignee_user,
+          assignee_agent: include.assignee_agent,
+        },
       });
-      return rows.map((row) => this.toEntity(row));
+      return rows.map((row) => ({
+        id: row.id,
+        groupName: row.pipeline.group.name,
+        pipelineId: row.pipeline_id,
+        pipelineName: row.pipeline.name,
+        stageId: row.stage_id,
+        stageName: row.stage.name,
+        stageColor: row.stage.color,
+        status: row.status,
+        stageEnteredAt: row.stage_entered_at.toISOString(),
+        createdAt: row.created_at.toISOString(),
+        assignee: assigneeOf(row),
+      }));
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -444,7 +416,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     query: DealColumnQuery,
   ): Promise<DealColumnPage> {
     const { pipelineId, stageId, filter, sort, after, limit } = query;
-    const where = this.filterSql(accountId, pipelineId, filter);
+    const where = filterSql(accountId, pipelineId, filter);
     const byPosition = sortsByPosition(sort);
     const descending = sort === "shortestInStage";
     const stage = stageId
@@ -480,7 +452,7 @@ export class PrismaDealsRepository implements IDealsRepository {
       const cards =
         ids.length === 0
           ? []
-          : await prisma.deal.findMany({
+          : await dealClient().deal.findMany({
               where: { account_id: accountId, id: { in: ids } },
               include: cardInclude,
             });
@@ -499,45 +471,10 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
-  async board(
-    accountId: string,
-    pipelineId: string,
-    filter: DealFilter,
-  ): Promise<DealBoardCounts> {
-    const where = this.filterSql(accountId, pipelineId, filter);
-    try {
-      const rows = await bounded(
-        (tx) => tx.$queryRaw<
-          { stage_id: string; status: Deal["status"]; count: number }[]
-        >`
-          SELECT d.stage_id, d.status, count(*)::int AS count FROM deal d
-          WHERE ${where}
-          GROUP BY d.stage_id, d.status`,
-      );
-      const counts: DealBoardCounts = {
-        byStage: new Map(),
-        open: 0,
-        won: 0,
-        lost: 0,
-      };
-      for (const { stage_id, status, count } of rows) {
-        counts.byStage.set(
-          stage_id,
-          (counts.byStage.get(stage_id) ?? 0) + count,
-        );
-        if (status === "OPEN") counts.open += count;
-        else if (status === "WON") counts.won += count;
-        else counts.lost += count;
-      }
-      return counts;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
+  readonly board = board;
   async create(accountId: string, data: CreateDealData): Promise<Deal | null> {
     try {
-      const row = await inTransaction(async (tx) => {
+      const row = await writeDeal(async (tx) => {
         if (!(await lockPipeline(tx, accountId, data.pipelineId))) return null;
         const stages = await stagesOf(tx, accountId, data.pipelineId);
         const stage = stages.find(({ id }) => id === data.stageId);
@@ -588,7 +525,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     contactIds: string[],
   ): Promise<ImportedDeal[] | null> {
     try {
-      return await inTransaction(async (tx) => {
+      return await writeDeal(async (tx) => {
         if (!(await lockPipeline(tx, accountId, pipelineId))) return null;
         const stage = (await stagesOf(tx, accountId, pipelineId)).find(
           ({ id }) => id === stageId,
@@ -645,7 +582,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     now: Date,
   ): Promise<Deal | null> {
     try {
-      const row = await inTransaction(async (tx) => {
+      const row = await writeDeal(async (tx) => {
         const found = await tx.deal.findFirst({
           where: { id, account_id: accountId },
           select: { pipeline_id: true },
@@ -703,7 +640,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     now: Date,
   ): Promise<Deal | null> {
     try {
-      const row = await inTransaction(async (tx) => {
+      const row = await writeDeal(async (tx) => {
         const found = await tx.deal.findFirst({
           where: { id, account_id: accountId },
           select: { pipeline_id: true },
@@ -759,7 +696,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     data: UpdateDealData,
   ): Promise<boolean> {
     try {
-      const { count } = await prisma.deal.updateMany({
+      const { count } = await dealClient().deal.updateMany({
         where: { id, account_id: accountId },
         data: {
           value_cents: centsField(data.valueCents),
@@ -778,7 +715,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     tagIds: string[],
   ): Promise<boolean> {
     try {
-      await prisma.deal.update({
+      await dealClient().deal.update({
         where: { id_account_id: { id, account_id: accountId } },
         data: {
           tags: {
@@ -799,7 +736,7 @@ export class PrismaDealsRepository implements IDealsRepository {
 
   async delete(accountId: string, id: string): Promise<boolean> {
     try {
-      const { count } = await prisma.deal.deleteMany({
+      const { count } = await dealClient().deal.deleteMany({
         where: { id, account_id: accountId },
       });
       return count > 0;
@@ -814,7 +751,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     target: AssigneeTarget,
   ): Promise<DealAssignment | null> {
     try {
-      return await inTransaction(async (tx) => {
+      return await writeDeal(async (tx) => {
         const locked = await tx.$queryRaw<unknown[]>`
           SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId}
           FOR UPDATE`;
@@ -829,15 +766,8 @@ export class PrismaDealsRepository implements IDealsRepository {
         }
         if (target?.type === "user") {
           // The foreign key knows neither the account nor `deleted_at`.
-          const user = await tx.user.findFirst({
-            where: {
-              id: target.userId,
-              account_id: accountId,
-              deleted_at: null,
-            },
-            select: { id: true },
-          });
-          if (!user) throw assigneeUserNotFound();
+          if (!(await lockMember(tx, accountId, target.userId)))
+            throw assigneeUserNotFound();
         }
         const row = await tx.deal.update({
           where: { id_account_id: { id, account_id: accountId } },
@@ -861,7 +791,7 @@ export class PrismaDealsRepository implements IDealsRepository {
   ): Promise<{ deal: Deal; claimed: boolean } | null> {
     try {
       // One conditional UPDATE: of two agents asking at once, one wins.
-      const { count } = await prisma.deal.updateMany({
+      const { count } = await dealClient().deal.updateMany({
         where: {
           id,
           account_id: accountId,
@@ -870,7 +800,7 @@ export class PrismaDealsRepository implements IDealsRepository {
         },
         data: { assignee_agent_id: agentId },
       });
-      const row = await prisma.deal.findFirst({
+      const row = await dealClient().deal.findFirst({
         where: { id, account_id: accountId },
         include,
       });
@@ -886,7 +816,7 @@ export class PrismaDealsRepository implements IDealsRepository {
     userId: string | null,
   ): Promise<number> {
     try {
-      const { count } = await prisma.deal.updateMany({
+      const { count } = await dealClient().deal.updateMany({
         where: {
           account_id: accountId,
           assignee_agent_id: agentId,
@@ -905,7 +835,7 @@ export class PrismaDealsRepository implements IDealsRepository {
   async countDealsByAgent(accountId: string): Promise<Map<string, number>> {
     try {
       // The index `(account_id, assignee_agent_id)`.
-      const rows = await prisma.deal.groupBy({
+      const rows = await dealClient().deal.groupBy({
         by: ["assignee_agent_id"],
         where: { account_id: accountId, assignee_agent_id: { not: null } },
         _count: { _all: true },

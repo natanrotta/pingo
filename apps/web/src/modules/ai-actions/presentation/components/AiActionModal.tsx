@@ -1,3 +1,4 @@
+import { useAuth } from "@/modules/auth";
 import type { ReactNode } from "react";
 import { Button, Flex, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
@@ -42,6 +43,7 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
   const { t } = useTranslation("aiActions");
   const { t: tCommon } = useTranslation("common");
   const detailQuery = useAiAction(line?.id ?? null);
+  const admin = useAuth().user?.active?.role === "ADMIN";
   const { approve, refuse, assume, busy } = useAiActionDecisions(onClose);
   const detail = detailQuery.data;
   // The detail is the newer of the two: the line may be a poll behind.
@@ -109,21 +111,21 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
       onCancelAction={isApproval ? () => refuse(action) : undefined}
       isCancelLoading={busy?.decision === "refuse"}
       primaryActionLabel={
-        isApproval
+        admin && isApproval
           ? t("pending.approve")
           : isHandoff
             ? t("pending.assume")
             : undefined
       }
       primaryActionIcon={
-        isApproval ? (
+        admin && isApproval ? (
           <Icon boxSize={3.5}>
             <FiCheck />
           </Icon>
         ) : undefined
       }
       onPrimaryAction={
-        isApproval
+        admin && isApproval
           ? () => approve(action)
           : isHandoff
             ? () => assume(action)
@@ -218,13 +220,7 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
   );
 }
 
-function Section({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Stack gap="1.5">
       <Text textStyle="overline" color="text.muted">

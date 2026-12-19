@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
@@ -31,6 +32,7 @@ export type ImportDealsInput = ImportDealsDTO & {
 @injectable()
 export class ImportDealsUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.DealsRepository)
     private readonly deals: IDealsRepository,
     @inject(DI_TOKENS.ContactsRepository)
@@ -44,6 +46,14 @@ export class ImportDealsUseCase {
   ) {}
 
   async execute(input: ImportDealsInput): Promise<ImportDealsResultDTO> {
+    return this.capacity.run(input.accountId, "imports", () =>
+      this.perform(input),
+    );
+  }
+
+  private async perform(
+    input: ImportDealsInput,
+  ): Promise<ImportDealsResultDTO> {
     const { accountId, pipelineId, stageId, origin } = input;
     const contactIds =
       "contactIds" in input
@@ -66,25 +76,27 @@ export class ImportDealsUseCase {
       this.pipelines.findById(accountId, pipelineId),
       this.stages.listByPipeline(accountId, pipelineId),
     ]);
-    const created = await this.deals.importMany(
-      accountId,
-      pipelineId,
-      stageId,
-      contactIds,
-    );
-    if (created === null || !pipeline) throw pipelineNotFound();
-    const place = {
-      pipelineId,
-      pipelineName: pipeline.name,
-      stageId,
-      stageName: stageNameOf(stages, stageId),
-    };
-    const now = new Date();
-    await this.history.record(
-      created.map((deal) =>
-        dealCreatedEvent(accountId, deal, place, origin, now),
-      ),
-    );
-    return { created: created.length };
+    return this.history.atomic(async () => {
+      const created = await this.deals.importMany(
+        accountId,
+        pipelineId,
+        stageId,
+        contactIds,
+      );
+      if (created === null || !pipeline) throw pipelineNotFound();
+      const place = {
+        pipelineId,
+        pipelineName: pipeline.name,
+        stageId,
+        stageName: stageNameOf(stages, stageId),
+      };
+      const now = new Date();
+      await this.history.record(
+        created.map((deal) =>
+          dealCreatedEvent(accountId, deal, place, origin, now),
+        ),
+      );
+      return { created: created.length };
+    });
   }
 }

@@ -1,3 +1,4 @@
+import { useFeature } from "@/core/access/FeatureContext";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Box, Button, chakra, Icon } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,7 @@ import type {
 import { ContactDealsTab } from "@/modules/contacts/presentation/components/ContactDealsTab";
 import { ContactFormFields } from "@/modules/contacts/presentation/components/ContactFormFields";
 import { useContactForm } from "@/modules/contacts/presentation/hooks/useContactForm";
-import { useDeleteContact } from "@/modules/contacts/presentation/hooks/useContacts";
+import { useDeleteContact } from "@/modules/contacts/application/query/useContacts";
 import { FiPlus, FiTrash2, FiX } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
@@ -56,6 +57,7 @@ export function ContactModal({
 }: ContactModalProps) {
   const { t } = useTranslation("contacts");
   const { showSuccess } = useNotify();
+  const canReadDeals = useFeature("PIPELINE");
   const form = useContactForm({ contact, tags, areTagsLoaded });
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const [tab, setTab] = useState("contact");
@@ -134,7 +136,9 @@ export function ContactModal({
           <PageTabs
             items={[
               { value: "contact", label: t("form.tabs.contact") },
-              { value: "deals", label: t("form.tabs.deals") },
+              ...(canReadDeals
+                ? [{ value: "deals" as const, label: t("form.tabs.deals") }]
+                : []),
               ...extraTabs.map(({ value, label }) => ({ value, label })),
             ]}
             value={tab}
@@ -145,7 +149,7 @@ export function ContactModal({
               {/* The form stays mounted under the deals: the footer's save
                   submits it from either tab. */}
               <Box hidden={tab !== "contact"}>{fields}</Box>
-              {tab === "deals" ? (
+              {canReadDeals && tab === "deals" ? (
                 <ContactDealsTab contactId={contact.id} now={now} />
               ) : null}
               {extraTabs.map((extra) =>

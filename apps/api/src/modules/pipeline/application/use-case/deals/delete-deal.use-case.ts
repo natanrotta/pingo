@@ -39,18 +39,20 @@ export class DeleteDealUseCase {
       this.pipelines.findById(accountId, deal.pipelineId),
       this.stages.listByPipeline(accountId, deal.pipelineId),
     ]);
-    if (!(await this.deals.delete(accountId, id))) throw dealNotFound();
-    await this.history.record(
-      dealRemovedEvent(
-        accountId,
-        deal,
-        {
-          pipelineName: pipeline?.name ?? "",
-          stageName: stageNameOf(stages, deal.stageId),
-        },
-        origin,
-        new Date(),
-      ),
-    );
+    return this.history.atomic(async () => {
+      if (!(await this.deals.delete(accountId, id))) throw dealNotFound();
+      await this.history.record(
+        dealRemovedEvent(
+          accountId,
+          deal,
+          {
+            pipelineName: pipeline?.name ?? "",
+            stageName: stageNameOf(stages, deal.stageId),
+          },
+          origin,
+          new Date(),
+        ),
+      );
+    });
   }
 }

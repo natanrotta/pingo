@@ -1,6 +1,6 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
-import { IUserRepository } from "@modules/user/domain/repository/user-repository.interface";
+import { SessionStore } from "../../../domain/repository/session-store";
 import { IJwtProvider } from "@shared/provider";
 import { RefreshTokenResult } from "../../dto/auth.dto";
 import { UnauthorizedError } from "@shared/error";
@@ -14,8 +14,8 @@ import { ErrorCodes } from "@shared/error/error-codes";
 @injectable()
 export class RefreshTokenUseCase {
   constructor(
-    @inject(DI_TOKENS.UserRepository)
-    private readonly userRepository: IUserRepository,
+    @inject(DI_TOKENS.SessionStore)
+    private readonly sessions: SessionStore,
 
     @inject(DI_TOKENS.JwtProvider)
     private readonly jwtProvider: IJwtProvider,
@@ -23,46 +23,21 @@ export class RefreshTokenUseCase {
 
   async execute(currentRefreshToken: string): Promise<RefreshTokenResult> {
     const currentHash = this.jwtProvider.hashRefreshToken(currentRefreshToken);
-    const user = await this.userRepository.findByRefreshTokenHash(currentHash);
-
-    if (!user) {
+    const next = this.jwtProvider.issueRefreshCredential();
+    const session = await this.sessions.rotate(
+      currentHash,
+      this.jwtProvider.hashRefreshToken(next.refreshToken),
+      next.refreshTokenExpiresAt,
+    );
+    if (!session)
       throw new UnauthorizedError(
         "Invalid refresh token",
         undefined,
         ErrorCodes.AUTH_TOKEN_INVALID,
       );
-    }
-
-    if (user.refreshTokenExpiresAt && user.refreshTokenExpiresAt < new Date()) {
-      await this.userRepository.clearRefreshToken(user.id);
-      throw new UnauthorizedError(
-        "Refresh token expired",
-        undefined,
-        ErrorCodes.AUTH_TOKEN_EXPIRED,
-      );
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedError(
-        "Account is not active",
-        undefined,
-        ErrorCodes.AUTH_INVALID_CREDENTIALS,
-      );
-    }
-
-    const { token, refreshToken, refreshTokenExpiresAt } =
-      this.jwtProvider.generateTokenPair({
-        userId: user.id,
-        tokenVersion: user.tokenVersion,
-      });
-
-    const nextHash = this.jwtProvider.hashRefreshToken(refreshToken);
-    await this.userRepository.setRefreshTokenHash(
-      user.id,
-      nextHash,
-      refreshTokenExpiresAt,
-    );
-
-    return { token, refreshToken };
+    return {
+      token: this.jwtProvider.sign(session),
+      refreshToken: next.refreshToken,
+    };
   }
 }

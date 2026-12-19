@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
 import {
   OpenHandoffUseCase,
@@ -153,7 +154,10 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     .set(UpdateContactUseCase, new UpdateContactUseCase(contacts, tags))
     .set(GetContactUseCase, new GetContactUseCase(contacts))
     .set(ListContactsUseCase, new ListContactsUseCase(contacts))
-    .set(ImportContactsUseCase, new ImportContactsUseCase(contacts, tags))
+    .set(
+      ImportContactsUseCase,
+      new ImportContactsUseCase(availableCapacity, contacts, tags),
+    )
     .set(BulkContactsUseCase, new BulkContactsUseCase(contacts, tags))
     .set(ListTagsUseCase, new ListTagsUseCase(tags))
     .set(CreateTagUseCase, new CreateTagUseCase(tags))
@@ -165,7 +169,14 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     )
     .set(
       ImportDealsUseCase,
-      new ImportDealsUseCase(deals, contacts, pipelines, stages, history),
+      new ImportDealsUseCase(
+        availableCapacity,
+        deals,
+        contacts,
+        pipelines,
+        stages,
+        history,
+      ),
     )
     .set(MoveDealUseCase, new MoveDealUseCase(deals, stages, history))
     .set(
@@ -186,10 +197,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     .set(GetDealUseCase, new GetDealUseCase(deals))
     .set(GetDealHistoryUseCase, new GetDealHistoryUseCase(deals, events))
     .set(SearchDealsUseCase, new SearchDealsUseCase(stages, deals))
-    .set(
-      ListContactDealsUseCase,
-      new ListContactDealsUseCase(deals, pipelines, stages, groups),
-    )
+    .set(ListContactDealsUseCase, new ListContactDealsUseCase(deals))
     .set(ListContactChatsUseCase, new ListContactChatsUseCase(conversations))
     .set(
       ListPipelineGroupsUseCase,

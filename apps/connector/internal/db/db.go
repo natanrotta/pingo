@@ -151,3 +151,21 @@ func nullableTime(t time.Time) *time.Time {
 	t = t.UTC()
 	return &t
 }
+
+// Lock the grant until commit so disabling a channel waits for in-flight writes.
+func (d *DB) inInboundTx(ctx context.Context, deviceID string, fn func(pgx.Tx) error) error {
+	return d.inTx(ctx, func(tx pgx.Tx) error {
+		var enabled bool
+		err := tx.QueryRow(ctx, `SELECT true FROM device d
+   JOIN account_feature f ON f.account_id = d.account_id
+   WHERE d.id = $1 AND d.type = 'WHATSAPP' AND f.key = 'WHATSAPP_QR'
+   FOR KEY SHARE OF f`, deviceID).Scan(&enabled)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}

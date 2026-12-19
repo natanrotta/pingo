@@ -1,3 +1,5 @@
+import { retryDeadline } from "@/core/errors/AppError";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useMemo, useState } from "react";
 import { Box, chakra, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +7,6 @@ import { MAX_CONTACTS_PER_BATCH } from "@pingo/shared-types";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   type ContactFilter,
-  LoadMoreFooter,
   NO_CAMPAIGN_FILTER,
   TagChip,
   TagDot,
@@ -14,7 +15,7 @@ import {
   useContactsList,
 } from "@/modules/contacts";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useImportDeals } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useImportDeals } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { FiCheck, FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";
@@ -301,7 +302,9 @@ export function ImportContactsModal({
         )}
         {contacts.hasNextPage ? (
           <LoadMoreFooter
-            isLoading={contacts.isFetchingNextPage}
+            failed={contacts.isFetchNextPageError}
+            retryAt={retryDeadline(contacts)}
+            isLoading={contacts.isFetching || contacts.isPlaceholderData}
             onLoadMore={() => void contacts.fetchNextPage()}
           />
         ) : null}

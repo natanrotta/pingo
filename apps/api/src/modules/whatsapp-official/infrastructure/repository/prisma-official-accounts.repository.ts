@@ -1,3 +1,4 @@
+import { hasModules } from "@core/database/account-features";
 import { inject, injectable } from "tsyringe";
 import type { OfficialDeviceStatus } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -48,7 +49,10 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
         // deletion of its last device, take turns.
         await this.lockWaba(tx, wabaId);
         const existing = await tx.whatsapp_official_account.findUnique({
-          where: { waba_id: wabaId },
+          where: {
+            waba_id: wabaId,
+            account: hasModules("WHATSAPP_OFFICIAL", "TEMPLATES"),
+          },
         });
         if (existing && existing.account_id !== accountId) {
           throw alreadyRegistered();
@@ -214,7 +218,12 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
   ): Promise<OfficialTarget | null> {
     try {
       const row = await prisma.device_whatsapp_official.findUnique({
-        where: { phone_number_id: phoneNumberId },
+        where: {
+          phone_number_id: phoneNumberId,
+          device: {
+            account: { features: { some: { key: "WHATSAPP_OFFICIAL" } } },
+          },
+        },
         select: { device_id: true, device: { select: { account_id: true } } },
       });
       return (
@@ -228,7 +237,10 @@ export class PrismaOfficialAccountsRepository implements IOfficialAccountsReposi
   async findAccountByWabaInternal(wabaId: string): Promise<string | null> {
     try {
       const row = await prisma.whatsapp_official_account.findUnique({
-        where: { waba_id: wabaId },
+        where: {
+          waba_id: wabaId,
+          account: hasModules("WHATSAPP_OFFICIAL", "TEMPLATES"),
+        },
         select: { id: true },
       });
       return row?.id ?? null;

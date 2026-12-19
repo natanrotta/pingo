@@ -2,7 +2,7 @@ import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
   AssigneeResponseDTO,
-  ContactDealDTO,
+  ContactDealPageDTO,
   CreateLostReasonRequestDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
@@ -56,7 +56,10 @@ export class HttpPipelineRepository implements PipelineRepository {
     );
   }
 
-  updateGroup(id: string, input: UpdatePipelineGroupInput): Promise<PipelineGroup> {
+  updateGroup(
+    id: string,
+    input: UpdatePipelineGroupInput,
+  ): Promise<PipelineGroup> {
     return httpClient.patch<UpdatePipelineGroupInput, PipelineGroup>(
       `/pipeline/groups/${id}`,
       input,
@@ -101,7 +104,11 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.delete<never, void>(`/pipeline/pipelines/${id}`);
   }
 
-  getBoard(pipelineId: string, filter: DealFilter, signal?: AbortSignal): Promise<PipelineBoard> {
+  getBoard(
+    pipelineId: string,
+    filter: DealFilter,
+    signal?: AbortSignal,
+  ): Promise<PipelineBoard> {
     return httpClient.post<DealFilter, PipelineBoard>(
       `/pipeline/pipelines/${pipelineId}/board`,
       filter,
@@ -109,7 +116,11 @@ export class HttpPipelineRepository implements PipelineRepository {
     );
   }
 
-  listDeals(pipelineId: string, input: ListDealsInput, signal?: AbortSignal): Promise<DealPage> {
+  listDeals(
+    pipelineId: string,
+    input: ListDealsInput,
+    signal?: AbortSignal,
+  ): Promise<DealPage> {
     return httpClient.post<ListDealsInput, DealPage>(
       `/pipeline/pipelines/${pipelineId}/deals/list`,
       input,
@@ -128,7 +139,10 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.get<never, DealCard>(`/pipeline/deals/${id}`, { signal });
   }
 
-  updateDealStatus(id: string, input: UpdateDealStatusInput): Promise<DealCard> {
+  updateDealStatus(
+    id: string,
+    input: UpdateDealStatusInput,
+  ): Promise<DealCard> {
     return httpClient.patch<UpdateDealStatusInput, DealCard>(
       `/pipeline/deals/${id}/status`,
       input,
@@ -136,10 +150,16 @@ export class HttpPipelineRepository implements PipelineRepository {
   }
 
   moveDeal(id: string, input: MoveDealInput): Promise<DealCard> {
-    return httpClient.patch<MoveDealInput, DealCard>(`/pipeline/deals/${id}/move`, input);
+    return httpClient.patch<MoveDealInput, DealCard>(
+      `/pipeline/deals/${id}/move`,
+      input,
+    );
   }
 
-  importDeals(pipelineId: string, input: ImportDealsInput): Promise<ImportDealsResult> {
+  importDeals(
+    pipelineId: string,
+    input: ImportDealsInput,
+  ): Promise<ImportDealsResult> {
     return httpClient.post<ImportDealsInput, ImportDealsResult>(
       `/pipeline/pipelines/${pipelineId}/deals/import`,
       input,
@@ -147,33 +167,40 @@ export class HttpPipelineRepository implements PipelineRepository {
   }
 
   updateDeal(id: string, input: UpdateDealInput): Promise<DealCard> {
-    return httpClient.patch<UpdateDealInput, DealCard>(`/pipeline/deals/${id}`, input);
+    return httpClient.patch<UpdateDealInput, DealCard>(
+      `/pipeline/deals/${id}`,
+      input,
+    );
   }
 
   setDealTags(id: string, tagIds: string[]): Promise<DealCard> {
-    return httpClient.put<{ tagIds: string[] }, DealCard>(`/pipeline/deals/${id}/tags`, {
-      tagIds,
-    });
+    return httpClient.put<{ tagIds: string[] }, DealCard>(
+      `/pipeline/deals/${id}/tags`,
+      {
+        tagIds,
+      },
+    );
   }
 
   async setDealAssignee(
     id: string,
     assignee: DealAssigneeTarget,
   ): Promise<DealAssignee | null> {
-    const answer = await httpClient.put<SetAssigneeRequestDTO, AssigneeResponseDTO>(
-      `/pipeline/deals/${id}/assignee`,
-      { assignee },
-    );
+    const answer = await httpClient.put<
+      SetAssigneeRequestDTO,
+      AssigneeResponseDTO
+    >(`/pipeline/deals/${id}/assignee`, { assignee });
     return answer.assignee;
   }
 
   listContactDeals(
     contactId: string,
     signal?: AbortSignal,
-  ): Promise<ContactDealDTO[]> {
-    return httpClient.get<never, ContactDealDTO[]>(
+    cursor?: string,
+  ): Promise<ContactDealPageDTO> {
+    return httpClient.get<never, ContactDealPageDTO>(
       `/pipeline/contacts/${contactId}/deals`,
-      { signal },
+      { signal, params: { paged: "1", cursor } },
     );
   }
 
@@ -187,7 +214,10 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.delete<never, void>(`/pipeline/deals/${id}`);
   }
 
-  listLostReasons(query: ListLostReasonsQueryDTO, signal?: AbortSignal): Promise<LostReasonPageDTO> {
+  listLostReasons(
+    query: ListLostReasonsQueryDTO,
+    signal?: AbortSignal,
+  ): Promise<LostReasonPageDTO> {
     return httpClient.get<never, LostReasonPageDTO>("/pipeline/lost-reasons", {
       params: query,
       signal,
@@ -195,12 +225,18 @@ export class HttpPipelineRepository implements PipelineRepository {
   }
 
   createLostReason(label: string): Promise<LostReasonDTO> {
-    return httpClient.post<CreateLostReasonRequestDTO, LostReasonDTO>("/pipeline/lost-reasons", {
-      label,
-    });
+    return httpClient.post<CreateLostReasonRequestDTO, LostReasonDTO>(
+      "/pipeline/lost-reasons",
+      {
+        label,
+      },
+    );
   }
 
-  async listWebhooks(pipelineId: string, signal?: AbortSignal): Promise<PipelineWebhook[]> {
+  async listWebhooks(
+    pipelineId: string,
+    signal?: AbortSignal,
+  ): Promise<PipelineWebhook[]> {
     const answer = await httpClient.get<never, PipelineWebhookListDTO>(
       `/pipeline/pipelines/${pipelineId}/webhooks`,
       { signal },
@@ -208,14 +244,20 @@ export class HttpPipelineRepository implements PipelineRepository {
     return answer.webhooks;
   }
 
-  createWebhook(pipelineId: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook> {
+  createWebhook(
+    pipelineId: string,
+    input: SavePipelineWebhookInput,
+  ): Promise<PipelineWebhook> {
     return httpClient.post<SavePipelineWebhookInput, PipelineWebhook>(
       `/pipeline/pipelines/${pipelineId}/webhooks`,
       input,
     );
   }
 
-  updateWebhook(id: string, input: SavePipelineWebhookInput): Promise<PipelineWebhook> {
+  updateWebhook(
+    id: string,
+    input: SavePipelineWebhookInput,
+  ): Promise<PipelineWebhook> {
     return httpClient.put<SavePipelineWebhookInput, PipelineWebhook>(
       `/pipeline/webhooks/${id}`,
       input,
@@ -223,20 +265,23 @@ export class HttpPipelineRepository implements PipelineRepository {
   }
 
   setWebhookActive(id: string, isActive: boolean): Promise<PipelineWebhook> {
-    return httpClient.patch<SetPipelineWebhookActiveRequestDTO, PipelineWebhook>(
-      `/pipeline/webhooks/${id}/active`,
-      { isActive },
-    );
+    return httpClient.patch<
+      SetPipelineWebhookActiveRequestDTO,
+      PipelineWebhook
+    >(`/pipeline/webhooks/${id}/active`, { isActive });
   }
 
   deleteWebhook(id: string): Promise<void> {
     return httpClient.delete<never, void>(`/pipeline/webhooks/${id}`);
   }
 
-  testWebhook(id: string, payload: Record<string, unknown>): Promise<PipelineWebhookTestResult> {
-    return httpClient.post<TestPipelineWebhookRequestDTO, PipelineWebhookTestResult>(
-      `/pipeline/webhooks/${id}/test`,
-      { payload },
-    );
+  testWebhook(
+    id: string,
+    payload: Record<string, unknown>,
+  ): Promise<PipelineWebhookTestResult> {
+    return httpClient.post<
+      TestPipelineWebhookRequestDTO,
+      PipelineWebhookTestResult
+    >(`/pipeline/webhooks/${id}/test`, { payload });
   }
 }

@@ -1,10 +1,11 @@
+import { retryDeadline } from "@/core/errors/AppError";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { memo, useMemo } from "react";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   canHaveRecipients,
   CampaignsFilterMenu,
-  LoadMoreFooter,
   TagChip,
   TagsFilterMenu,
   useContactsList,
@@ -25,7 +26,10 @@ import { FilterBar } from "@/shared/components/ui/FilterBar";
 interface CampaignAudiencePickerProps {
   filter: AudienceFilter;
   selection: AudienceSelection;
-  onChange: (next: { filter: AudienceFilter; selection: AudienceSelection }) => void;
+  onChange: (next: {
+    filter: AudienceFilter;
+    selection: AudienceSelection;
+  }) => void;
   error?: string;
 }
 
@@ -99,7 +103,9 @@ export function CampaignAudiencePicker({
   );
   const isAll = selection.mode === "filter";
   const allLoadedPicked =
-    total > 0 && !list.hasNextPage && contacts.every((contact) => picked.has(contact.id));
+    total > 0 &&
+    !list.hasNextPage &&
+    contacts.every((contact) => picked.has(contact.id));
   const isAllChecked = isAll || allLoadedPicked;
 
   /** A new filter keeps the contacts ticked one by one, and drops "all of
@@ -107,7 +113,8 @@ export function CampaignAudiencePicker({
   const changeFilter = (next: AudienceFilter) => {
     onChange({
       filter: next,
-      selection: selection.mode === "filter" ? { mode: "ids", ids: [] } : selection,
+      selection:
+        selection.mode === "filter" ? { mode: "ids", ids: [] } : selection,
     });
   };
   const toggleTag = (tagId: string) =>
@@ -132,7 +139,10 @@ export function CampaignAudiencePicker({
       const shown = new Set(contacts.map((contact) => contact.id));
       onChange({
         filter,
-        selection: { mode: "ids", ids: isAll ? [] : [...picked].filter((id) => !shown.has(id)) },
+        selection: {
+          mode: "ids",
+          ids: isAll ? [] : [...picked].filter((id) => !shown.has(id)),
+        },
       });
       return;
     }
@@ -144,7 +154,13 @@ export function CampaignAudiencePicker({
   return (
     // The list fills what the modal leaves under the filters and scrolls
     // inside; the filters, the header and the notes stay in view.
-    <Flex direction="column" gap="3" flex="1" minH="0" data-cy="email-audience-picker">
+    <Flex
+      direction="column"
+      gap="3"
+      flex="1"
+      minH="0"
+      data-cy="email-audience-picker"
+    >
       <Flex gap="2" wrap="wrap" align="center">
         <Box flex="1" minW="220px">
           <FilterBar
@@ -208,12 +224,21 @@ export function CampaignAudiencePicker({
             <RoundCheck checked={isAllChecked} />
             {t("newCampaign.selectAll", { count: total })}
           </chakra.button>
-          <Text fontSize="sm" color="text.secondary" data-cy="email-audience-count">
+          <Text
+            fontSize="sm"
+            color="text.secondary"
+            data-cy="email-audience-count"
+          >
             {t("newCampaign.selected", { count })}
           </Text>
         </Flex>
 
-        <Box flex="1" minH="0" overflowY="auto" data-cy="email-audience-contacts">
+        <Box
+          flex="1"
+          minH="0"
+          overflowY="auto"
+          data-cy="email-audience-contacts"
+        >
           {contacts.length === 0 && !list.isPending ? (
             <Text px="4" py="6" fontSize="sm" color="text.muted">
               {t("newCampaign.noContacts")}
@@ -252,7 +277,14 @@ export function CampaignAudiencePicker({
                     {contact.email}
                   </Text>
                 </Flex>
-                <Flex gap="1" flexShrink={1} minW={0} justify="flex-end" wrap="wrap" maxW="45%">
+                <Flex
+                  gap="1"
+                  flexShrink={1}
+                  minW={0}
+                  justify="flex-end"
+                  wrap="wrap"
+                  maxW="45%"
+                >
                   {contact.tags.slice(0, 3).map((tag) => (
                     <TagChip key={tag.id} label={tag.label} color={tag.color} />
                   ))}
@@ -262,7 +294,9 @@ export function CampaignAudiencePicker({
           })}
           {list.hasNextPage ? (
             <LoadMoreFooter
-              isLoading={list.isFetchingNextPage}
+              failed={list.isFetchNextPageError}
+              retryAt={retryDeadline(list)}
+              isLoading={list.isFetching || list.isPlaceholderData}
               onLoadMore={() => void list.fetchNextPage()}
             />
           ) : null}

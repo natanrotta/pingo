@@ -87,6 +87,7 @@ export interface IMessageMediaRepository {
    * whose file was still pending is settled too.
    */
   releaseDeletedInternal(limit: number): Promise<string[]>;
+  completeDeletionInternal(key: string): Promise<void>;
 
   /** The device's chats of these types whose photo was not asked for since `before`:
    *  a group's, on its chat, and a person's, on its contact, asked through its

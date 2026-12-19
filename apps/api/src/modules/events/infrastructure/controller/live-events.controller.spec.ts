@@ -15,15 +15,17 @@ import {
   STREAM_LIFETIME_MS,
 } from "./live-events.controller";
 
-const { listener } = vi.hoisted(() => ({
+const { listener, read } = vi.hoisted(() => ({
+  read: vi.fn(),
   listener: { current: null as unknown },
 }));
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
   container: {
-    resolve: vi.fn(
-      () =>
-        new OpenLiveStreamUseCase(listener.current as FakeLiveEventsListener),
+    resolve: vi.fn((key: unknown) =>
+      key === "SessionStore"
+        ? { read }
+        : new OpenLiveStreamUseCase(listener.current as FakeLiveEventsListener),
     ),
   },
 }));
@@ -37,7 +39,17 @@ const EVENT: LiveEventDTO = {
 
 function open(accountId = "acc-1") {
   const req = Object.assign(new EventEmitter(), {
-    auth: { userId: "u-1", accountId, language: "pt-BR" },
+    auth: {
+      userId: "u-1",
+      accountId,
+      language: "pt-BR",
+      active: {
+        id: accountId,
+        role: "USER",
+        owner: false,
+        features: ["INBOX"],
+      },
+    },
   }) as unknown as Request & EventEmitter;
   const chunks: string[] = [];
   const res = Object.assign(new EventEmitter(), {
@@ -96,6 +108,45 @@ describe("LiveEventsController", () => {
 
     expect(output()).toContain(`\ndata: ${JSON.stringify(EVENT)}\n\n`);
     expect(output()).not.toContain("other");
+  });
+
+  it.each([
+    null,
+    { active: { id: "other" } },
+    { active: { id: "acc-1", role: "USER", owner: false, features: [] } },
+  ])(
+    "closes a revoked, switched or restricted session on heartbeat",
+    async (context) => {
+      const { req, response, output, res } = open();
+      Object.assign(req.auth, { sessionId: "s", tokenVersion: 0 });
+      read.mockResolvedValueOnce(context);
+      controller.stream(req, response);
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+      fake.emit("acc-1", EVENT);
+      expect(res.end).toHaveBeenCalledTimes(1);
+      expect(output()).not.toContain(EVENT.type);
+      expect(fake.count("acc-1")).toBe(0);
+    },
+  );
+
+  it("pauses delivery during revalidation and asks for a fresh read once", async () => {
+    const { req, response, output } = open();
+    Object.assign(req.auth, {
+      sessionId: "s",
+      tokenVersion: 0,
+      deviceIds: ["d-1"],
+    });
+    read.mockResolvedValueOnce({ active: req.auth.active });
+    controller.stream(req, response);
+    fake.emit("acc-1", { ...EVENT, deviceId: "other" });
+    vi.advanceTimersByTime(HEARTBEAT_MS);
+    fake.emit("acc-1", EVENT);
+    fake.emit("acc-1", EVENT);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(output()).not.toContain(EVENT.type);
+    expect(output().split("event: resync")).toHaveLength(2);
+    fake.emit("acc-1", EVENT);
+    expect(output()).toContain(EVENT.type);
   });
 
   it("asks the browser to read again when events may have been missed", () => {

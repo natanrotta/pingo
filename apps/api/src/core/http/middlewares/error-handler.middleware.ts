@@ -35,6 +35,16 @@ export function errorHandlerMiddleware(
   const log = req.log || logger;
 
   if (err instanceof AppError) {
+    const retryAfter = (err.details as { retryAfter?: unknown } | undefined)
+      ?.retryAfter;
+    if (
+      (err.statusCode === 429 || err.statusCode === 503) &&
+      typeof retryAfter === "number" &&
+      Number.isFinite(retryAfter) &&
+      retryAfter > 0
+    ) {
+      res.setHeader("Retry-After", String(Math.ceil(retryAfter)));
+    }
     const errorContext = {
       errorCode: err.code,
       statusCode: err.statusCode,

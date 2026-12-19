@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import type { RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
@@ -8,10 +9,10 @@ const limit = (prefix: string, windowMs: number, max: number): RequestHandler =>
   rateLimit({
     windowMs,
     max,
-    store: createRateLimitStore(prefix),
+    store: warmCounter(createRateLimitStore(prefix)),
     // Fail-open, like every other limiter: the code still has its own wait
     // between sends and its own count of attempts, both in the database.
-    passOnStoreError: true,
+    passOnStoreError: false,
     keyGenerator: (req) => req.auth.accountId,
     handler: (req, res) => {
       const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {

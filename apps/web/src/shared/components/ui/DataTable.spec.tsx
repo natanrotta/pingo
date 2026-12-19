@@ -1,3 +1,4 @@
+import { VirtuosoMockContext } from "react-virtuoso";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -151,4 +152,65 @@ describe("DataTable", () => {
     expect(rows).toHaveLength(4);
     expect(rows[3]).toHaveTextContent("Carregando mais");
   });
+});
+
+it.each([101, 10_000, 100_000])(
+  "windows %i rows and preserves keyboard activation by row identity",
+  async (count) => {
+    const rows = Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      name: "Contact " + i,
+    }));
+    const open = vi.fn();
+    renderWithProviders(
+      <VirtuosoMockContext.Provider
+        value={{ viewportHeight: 400, itemHeight: 40 }}
+      >
+        <DataTable
+          ariaLabel="Contacts"
+          virtualize
+          columns={COLUMNS}
+          rows={rows}
+          getRowId={(row) => row.id}
+          onRowClick={open}
+        />
+      </VirtuosoMockContext.Provider>,
+    );
+    const table = screen.getByRole("table", { name: "Contacts" });
+    expect(table).toHaveAttribute("aria-rowcount", String(count + 1));
+    const first = await within(table).findByRole("row", { name: "Contact 0" });
+    expect(first).toHaveAttribute("aria-rowindex", "2");
+    expect(within(table).getAllByRole("row").length).toBeLessThan(50);
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(open).toHaveBeenCalledWith(rows[0]);
+  },
+);
+
+it("preserves group context and absolute row numbers when windowing groups", async () => {
+  const rows = Array.from({ length: 10000 }, (_, n) => ({
+    id: String(n),
+    name: "Item " + n,
+  }));
+  renderWithProviders(
+    <VirtuosoMockContext.Provider
+      value={{ viewportHeight: 420, itemHeight: 40 }}
+    >
+      <DataTable
+        ariaLabel="Canals"
+        rows={rows}
+        groups={[
+          { key: "a", label: "WhatsApp", rows: rows.slice(0, 2) },
+          { key: "b", label: "Instagram", rows: rows.slice(2) },
+        ]}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "10003");
+  expect(
+    await screen.findByRole("row", { name: /Instagram.*Item 2$/ }),
+  ).toHaveAttribute("aria-rowindex", "6");
+  expect(screen.getAllByRole("row").length).toBeLessThan(50);
 });

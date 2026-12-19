@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { IUserRepository } from "@modules/user/domain/repository/user-repository.interface";
@@ -33,13 +34,17 @@ export class DevImpersonateUseCase {
       );
     }
 
+    const sessionId = randomUUID();
     const { token, refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
       this.jwtProvider.generateTokenPair({
+        sessionId,
         userId: user.id,
         tokenVersion: user.tokenVersion,
       });
 
     await this.userRepository.setTokenData(user.id, {
+      sessionId,
+      tokenVersion: user.tokenVersion,
       tokenExpiresAt,
       refreshTokenHash: this.jwtProvider.hashRefreshToken(refreshToken),
       refreshTokenExpiresAt,

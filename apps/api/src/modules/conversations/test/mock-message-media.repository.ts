@@ -16,6 +16,7 @@ export function mockMessageMediaRepository(): MockOf<IMessageMediaRepository> {
     findInternal: vi.fn().mockResolvedValue(null),
     markStoredInternal: vi.fn().mockResolvedValue(true),
     settleInternal: vi.fn().mockResolvedValue(undefined),
+    completeDeletionInternal: vi.fn(),
     releaseDeletedInternal: vi.fn().mockResolvedValue([]),
     claimAvatarChecksInternal: vi.fn().mockResolvedValue([]),
     avatarTargetInternal: vi.fn().mockResolvedValue(null),

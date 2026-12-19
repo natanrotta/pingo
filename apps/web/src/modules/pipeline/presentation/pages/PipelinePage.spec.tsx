@@ -101,7 +101,7 @@ describe("PipelinePage", () => {
     render("/pipeline");
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/pipeline/p1"));
     await screen.findByRole("button", { name: "Origem: Geral › Inbound" });
-    expect(localStorage.getItem(STORAGE_KEYS.lastPipeline)).toBe("p1");
+    await waitFor(()=>expect(localStorage.getItem(STORAGE_KEYS.lastPipeline)).toBe("p1"));
   });
 
   it("asks for the first origin when there is none", async () => {

@@ -12,7 +12,7 @@ import { EmojiGrid } from "@/modules/pipeline/presentation/components/EmojiGrid"
 import {
   useCreatePipelineGroup,
   useUpdatePipelineGroup,
-} from "@/modules/pipeline/presentation/hooks/usePipeline";
+} from "@/modules/pipeline/application/query/usePipeline";
 import { pipelineErrorKey } from "@/modules/pipeline/presentation/utils/pipelineErrors";
 import { FormField } from "@/shared/components/forms/FormField";
 import { FiCheck, FiPlus, FiX } from "@/shared/components/icons";

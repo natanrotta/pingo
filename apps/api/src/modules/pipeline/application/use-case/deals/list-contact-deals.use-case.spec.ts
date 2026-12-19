@@ -1,10 +1,11 @@
+import { ContactDealsQuery } from "@modules/pipeline/application/dto/deal.dto";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ListContactDealsUseCase } from "./list-contact-deals.use-case";
 
 describe("ListContactDealsUseCase", () => {
   const setup = async () => {
     const world = await boardWorld();
-    const { deals, pipelines, stages, groups, pipelineId, base } = world;
+    const { deals, pipelines, groups, pipelineId, base } = world;
     const group = await groups.ensureDefault("a");
     const other = await pipelines.create("a", {
       groupId: group.id,
@@ -26,7 +27,7 @@ describe("ListContactDealsUseCase", () => {
       ...deals.rows.get(second.id)!,
       createdAt: new Date("2099-06-01T12:00:00Z"),
     });
-    const sut = new ListContactDealsUseCase(deals, pipelines, stages, groups);
+    const sut = new ListContactDealsUseCase(deals);
     return { ...world, sut, first, second, other, group };
   };
 
@@ -73,6 +74,51 @@ describe("ListContactDealsUseCase", () => {
         createdAt: expect.any(String),
       },
     ]);
+  });
+
+  it.each([0, 1, 20, 21, 50, 51])(
+    "pages through %i tied deals using wire cursors",
+    async (count) => {
+      const { sut, deals, first, pipelineId } = await setup();
+      const row = deals.rows.get(first.id)!;
+      deals.rows.clear();
+      const expected = Array.from({ length: count }, () => crypto.randomUUID())
+        .sort()
+        .reverse();
+      for (const id of expected) deals.rows.set(id, { ...row, id });
+      const ids: string[] = [];
+      const input = { accountId: "a", contactId: "c1" };
+      let before: { at: Date; id: string; scope: string } | undefined;
+      for (let offset = 0; offset < Math.max(count, 1); offset += 20) {
+        const page = await sut.page({ ...input, ...(before && { before }) });
+        expect(page.deals).toHaveLength(Math.min(20, count - offset));
+        for (const deal of page.deals) {
+          expect(deal.pipelineId).toBe(pipelineId);
+          ids.push(deal.id);
+        }
+        expect(Boolean(page.nextCursor)).toBe(offset + 20 < count);
+        if (page.nextCursor)
+          before = ContactDealsQuery.parse({
+            paged: "1",
+            cursor: page.nextCursor,
+          }).cursor;
+      }
+      expect(ids).toEqual(expected);
+      expect((await sut.execute(input)).map((deal) => deal.id)).toEqual(
+        expected.slice(0, 20),
+      );
+    },
+  );
+
+  it("rejects a cursor from another contact", async () => {
+    const { sut } = await setup();
+    const first = await sut.page({ accountId: "a", contactId: "c1", limit: 1 });
+    const before = ContactDealsQuery.parse({
+      cursor: first.nextCursor,
+    }).cursor!;
+    await expect(
+      sut.page({ accountId: "a", contactId: "c2", before }),
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("is bounded, and scoped to the account", async () => {

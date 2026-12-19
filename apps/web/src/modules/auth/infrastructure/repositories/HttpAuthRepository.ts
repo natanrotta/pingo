@@ -1,3 +1,7 @@
+import { invitation } from "@/modules/team/application/invitation";
+import type { LoginChallengeDTO } from "@pingo/shared-types";
+import type { SignInInput } from "@/modules/auth/domain/entities/AuthUser";
+import type { VerifyLoginDTO } from "@pingo/shared-types";
 import type {
   GoogleSignInResponseDTO,
   MeResponseDTO,
@@ -7,12 +11,11 @@ import type {
 } from "@pingo/shared-types";
 import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
-import { httpClient } from "@/core/http/httpClient";
+import { httpClient, setRequestAccount } from "@/core/http/httpClient";
 import type { AuthRepository } from "@/modules/auth/domain/repositories/AuthRepository";
 import type {
   AuthSession,
   AuthUser,
-  SignInInput,
   SignUpInput,
   SignUpResult,
   GoogleSignInInput,
@@ -25,7 +28,10 @@ import { clearSessionScopedStorage } from "@/shared/utils/sessionStorageCleanup"
 
 /** The API profile → the UI's user. */
 function mapToAuthUser(data: MeResponseDTO): AuthUser {
+  setRequestAccount(data.active?.id);
   return {
+    accounts: data.accounts,
+    active: data.active,
     id: data.id,
     name: data.name,
     email: data.email,
@@ -59,15 +65,28 @@ async function fetchSessionUser(): Promise<MeResponseDTO> {
 }
 
 export class HttpAuthRepository implements AuthRepository {
-  async signIn(input: SignInInput): Promise<AuthSession> {
+  async selectAccount(accountId: string) {
+    await httpClient.post("/auth/select-account", { accountId });
+    clearSessionScopedStorage();
+  }
+  beginLogin(input: SignInInput) {
+    return httpClient.post<never, LoginChallengeDTO>("/auth/sign-in", input);
+  }
+  resendLogin(challengeId: string) {
+    return httpClient.post<never, LoginChallengeDTO>("/auth/sign-in/resend", {
+      challengeId,
+    });
+  }
+  async signIn(input: VerifyLoginDTO): Promise<AuthSession> {
     const data = await httpClient.post<never, SignInResponseDTO>(
-      "/auth/sign-in",
-      {
-        email: input.email,
-        password: input.password,
-      },
+      "/auth/sign-in/verify",
+      input,
     );
-    return { user: mapToAuthUser(data.user) };
+    return {
+      user: mapToAuthUser(
+        data.user.accounts ? data.user : await fetchSessionUser(),
+      ),
+    };
   }
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
@@ -77,6 +96,7 @@ export class HttpAuthRepository implements AuthRepository {
         name: input.name,
         email: input.email,
         password: input.password,
+        ...(invitation && { invitation }),
         ...(input.language && { language: input.language }),
       },
     );
@@ -110,7 +130,11 @@ export class HttpAuthRepository implements AuthRepository {
     );
     // The full session cookie is now set by the server — drop the scoped token.
     sessionStorage.removeItem(STORAGE_KEYS.emailVerifyToken);
-    return { user: mapToAuthUser(data.user) };
+    return {
+      user: mapToAuthUser(
+        data.user.accounts ? data.user : await fetchSessionUser(),
+      ),
+    };
   }
 
   async signInWithGoogle(input: GoogleSignInInput): Promise<AuthSession> {
@@ -118,10 +142,15 @@ export class HttpAuthRepository implements AuthRepository {
       "/auth/google",
       {
         credential: input.credential,
+        ...(invitation && { invitation }),
         ...(input.language && { language: input.language }),
       },
     );
-    return { user: mapToAuthUser(data.user) };
+    return {
+      user: mapToAuthUser(
+        data.user.accounts ? data.user : await fetchSessionUser(),
+      ),
+    };
   }
 
   async signOut(): Promise<void> {

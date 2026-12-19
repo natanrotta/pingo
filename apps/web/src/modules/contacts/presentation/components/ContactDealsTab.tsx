@@ -1,3 +1,4 @@
+import { retryDeadline } from "@/core/errors/AppError";
 import { memo } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Flex, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
@@ -5,8 +6,9 @@ import { useTranslation } from "react-i18next";
 import type { ContactDealDTO, DealStatus } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
-import { useContactDeals } from "@/modules/contacts/presentation/hooks/useContactDeals";
+import { useContactDeals } from "@/modules/contacts/application/query/useContactDeals";
 import { FiBriefcase, FiChevronRight } from "@/shared/components/icons";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,7 +54,7 @@ export function ContactDealsTab({ contactId, now }: ContactDealsTabProps) {
       </Stack>
     );
   }
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <EmptyState
         size="sm"
@@ -64,7 +66,8 @@ export function ContactDealsTab({ contactId, now }: ContactDealsTabProps) {
       />
     );
   }
-  if (query.data.length === 0) {
+  const deals = query.data.pages.flatMap((page) => page.deals);
+  if (deals.length === 0) {
     return (
       <EmptyState
         size="sm"
@@ -76,9 +79,21 @@ export function ContactDealsTab({ contactId, now }: ContactDealsTabProps) {
   }
   return (
     <Stack as="ul" gap="1" listStyleType="none" data-cy="contact-deals">
-      {query.data.map((deal) => (
+      {deals.map((deal) => (
         <ContactDealRow key={deal.id} deal={deal} now={now} />
       ))}
+      {query.hasNextPage && (
+        <Box as="li">
+          <LoadMoreFooter
+            failed={query.isFetchNextPageError}
+            retryAt={retryDeadline(query)}
+            isLoading={query.isFetching}
+            onLoadMore={() =>
+              void query.fetchNextPage({ cancelRefetch: false })
+            }
+          />
+        </Box>
+      )}
     </Stack>
   );
 }

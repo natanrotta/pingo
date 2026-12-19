@@ -24,7 +24,7 @@ import type {
   PipelineWebhookField,
   PipelineWebhookMode,
 } from "@/modules/pipeline/domain/entities/Pipeline";
-import { usePipelineDetail } from "@/modules/pipeline/presentation/hooks/usePipeline";
+import { usePipelineDetail } from "@/modules/pipeline/application/query/usePipeline";
 import {
   defaultStageId,
   hasProblems,

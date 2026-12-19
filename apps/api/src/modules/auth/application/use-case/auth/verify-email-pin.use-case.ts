@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createHash, timingSafeEqual } from "crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -38,8 +39,7 @@ function hashesMatch(a: string, b: string): boolean {
  * - PIN is matched against the at-rest SHA-256 hash, constant-time.
  * - After {@link EMAIL_VERIFICATION_MAX_ATTEMPTS} wrong tries the code is
  *   locked (rate-limited) and the user must request a new one.
- * - Idempotent: a second verify on an already-verified user re-issues a fresh
- *   session instead of erroring.
+ * - A consumed confirmation can never authorize another session.
  * - `userId` always comes from the verify-email-scoped JWT, never the body.
  */
 @injectable()
@@ -67,7 +67,13 @@ export class VerifyEmailPinUseCase {
       );
     }
 
-    if (!user.emailVerified) {
+    if (user.emailVerified || !user.isActive)
+      throw new BadRequestError(
+        "Verification unavailable",
+        undefined,
+        ErrorCodes.AUTH_EMAIL_ALREADY_VERIFIED,
+      );
+    {
       const record = await this.pinRepository.findActiveByUserId(user.id);
 
       if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
@@ -106,10 +112,8 @@ export class VerifyEmailPinUseCase {
         );
       }
 
-      // Flip verification BEFORE consuming the PIN so a crash between the two
-      // writes leaves the user verified (the desired end state).
-      await this.userRepository.markEmailVerified(user.id);
       await this.pinRepository.markAsUsed(record.id);
+      await this.userRepository.markEmailVerified(user.id);
       this.logger.info({ userId: user.id }, "Email verified via PIN");
 
       const refreshed = await this.userRepository.findById(user.id);
@@ -123,13 +127,17 @@ export class VerifyEmailPinUseCase {
       user = refreshed;
     }
 
+    const sessionId = randomUUID();
     const { token, refreshToken, tokenExpiresAt, refreshTokenExpiresAt } =
       this.jwtProvider.generateTokenPair({
+        sessionId,
         userId: user.id,
         tokenVersion: user.tokenVersion,
       });
 
     await this.userRepository.setTokenData(user.id, {
+      sessionId,
+      tokenVersion: user.tokenVersion,
       tokenExpiresAt,
       refreshTokenHash: this.jwtProvider.hashRefreshToken(refreshToken),
       refreshTokenExpiresAt,

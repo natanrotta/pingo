@@ -17,6 +17,8 @@ export function pipelineWorld() {
   groups.pipelines = pipelines;
   stages.deals = deals;
   deals.stages = stages;
+  deals.pipelines = pipelines;
+  deals.groups = groups;
   return { groups, stages, deals, pipelines };
 }
 

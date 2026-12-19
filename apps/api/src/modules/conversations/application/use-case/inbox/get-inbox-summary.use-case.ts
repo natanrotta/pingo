@@ -11,9 +11,15 @@ export class GetInboxSummaryUseCase {
     private readonly conversations: IConversationsRepository,
   ) {}
 
-  async execute(accountId: string): Promise<InboxSummaryDTO> {
+  async execute(
+    accountId: string,
+    deviceIds?: string[],
+  ): Promise<InboxSummaryDTO> {
     return {
-      unreadChats: await this.conversations.countUnreadChats(accountId),
+      unreadChats: await this.conversations.countUnreadChats(
+        accountId,
+        deviceIds,
+      ),
       serverTime: new Date().toISOString(),
     };
   }

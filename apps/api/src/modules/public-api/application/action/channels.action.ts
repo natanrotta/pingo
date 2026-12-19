@@ -54,9 +54,18 @@ const deviceFields = (device: DeviceResponseDTO, t: Translate) =>
     [t("channels.field.status"), device.status],
   ] satisfies [string, string | null][];
 
-/** Devices, their templates and webhooks. */
-export const CHANNELS_ACTIONS: readonly AgentAction[] = [
-  defineAction({
+export function templateSyncAction(dependencies: {
+  find: (
+    accountId: string,
+    id: string,
+    type: DeviceType,
+  ) => Promise<Pick<DeviceResponseDTO, "name">>;
+  sync: (
+    accountId: string,
+    id: string | null,
+  ) => ReturnType<SyncAccountTemplatesUseCase["execute"]>;
+}): AgentAction {
+  return defineAction({
     name: "templates_sync",
     title: "Sync WhatsApp templates",
     description:
@@ -72,7 +81,7 @@ export const CHANNELS_ACTIONS: readonly AgentAction[] = [
       const device =
         deviceId === undefined
           ? null
-          : await deviceOf(accountId, deviceId, "WHATSAPP_OFFICIAL");
+          : await dependencies.find(accountId, deviceId, "WHATSAPP_OFFICIAL");
       const label = device?.name ?? t("channels.everyOfficial");
       return {
         kind: "sync_wa_templates",
@@ -83,12 +92,17 @@ export const CHANNELS_ACTIONS: readonly AgentAction[] = [
       };
     },
     execute: async ({ deviceId }, { accountId }) => ({
-      sync: await container
-        .resolve(SyncAccountTemplatesUseCase)
-        .execute(accountId, deviceId ?? null),
+      sync: await dependencies.sync(accountId, deviceId ?? null),
     }),
+  });
+}
+/** Devices, their templates and webhooks. */
+export const CHANNELS_ACTIONS: readonly AgentAction[] = [
+  templateSyncAction({
+    find: deviceOf,
+    sync: (accountId, id) =>
+      container.resolve(SyncAccountTemplatesUseCase).execute(accountId, id),
   }),
-
   defineAction({
     name: "devices_disconnect",
     title: "Disconnect a device",

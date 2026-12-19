@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Box, Button, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -60,7 +62,9 @@ export function DevicesListPage() {
   const navigate = useNavigate();
   const { showSuccess } = useNotify();
 
-  const { data: devices = [], isLoading, isError, refetch } = useDevicesList();
+  const listQuery = useDevicesList();
+  const retryBlocked = useRetryBlocked(retryDeadline(listQuery));
+  const { data: devices = [], isLoading, isError, refetch } = listQuery;
   const deleteDevice = useDeleteDevice();
   const disconnectDevice = useDisconnectDevice();
   const { mutate: disconnect } = disconnectDevice;
@@ -248,6 +252,7 @@ export function DevicesListPage() {
           title={t("list.error.title")}
           description={t("list.error.description")}
           actionLabel={tc("actions.retry")}
+          actionDisabled={retryBlocked || listQuery.isFetching}
           onAction={() => void refetch()}
         />
       ) : !isLoading && devices.length === 0 ? (

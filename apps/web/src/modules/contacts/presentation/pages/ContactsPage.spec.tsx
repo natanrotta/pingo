@@ -1,3 +1,4 @@
+import { FeatureContext } from "@/core/access/FeatureContext";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +18,7 @@ const repositories = vi.hoisted(() => ({
     delete: vi.fn(),
     bulk: vi.fn(),
   },
+  emailCampaigns: { list: vi.fn().mockResolvedValue([]) },
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -132,9 +134,7 @@ describe("ContactsPage", () => {
       "(48) 9910",
     );
 
-    await waitFor(() =>
-      expect(lastQuery()).toEqual({ search: "(48) 9910" }),
-    );
+    await waitFor(() => expect(lastQuery()).toEqual({ search: "(48) 9910" }));
     expect(location()).toBe("/contacts");
   });
 
@@ -338,9 +338,7 @@ describe("ContactsPage", () => {
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Leads" }),
     );
-    await waitFor(() =>
-      expect(rowOf("Bruno Lima")).toHaveTextContent("Leads"),
-    );
+    await waitFor(() => expect(rowOf("Bruno Lima")).toHaveTextContent("Leads"));
 
     await userEvent.click(rowOf("Bruno Lima"));
     expect(
@@ -415,7 +413,9 @@ describe("ContactsPage", () => {
       screen.getByRole("button", { name: "Carregar mais" }),
     );
 
-    await waitFor(() => expect(lastQuery()).toEqual({ cursor: "next" }));
+    await waitFor(() =>
+      expect(lastQuery()).toEqual({ cursor: "next", includeTotal: false }),
+    );
     expect(await screen.findByText("Bruno Lima")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Carregar mais" })).toBeNull();
   });
@@ -423,8 +423,21 @@ describe("ContactsPage", () => {
   it("invites to create the first contact when there is none", async () => {
     contacts.list.mockResolvedValue(page([]));
     render();
-    expect(
-      await screen.findByText("Nenhum contato ainda"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum contato ainda")).toBeInTheDocument();
   });
+});
+
+it("lists contacts without querying disabled modules or showing their actions", async () => {
+  renderWithProviders(
+    <FeatureContext.Provider value={["CONTACTS"]}>
+      <ContactsPage />
+    </FeatureContext.Provider>,
+    { initialEntries: ["/contacts?tag=t1"] },
+  );
+  await table();
+  expect(tags.list).not.toHaveBeenCalled();
+  expect(repositories.emailCampaigns.list).not.toHaveBeenCalled();
+  expect(byCy("contacts-import")).toBeNull();
+  expect(byCy("contacts-open-tags")).toBeNull();
+  expect(lastQuery()?.tagIds).toBeUndefined();
 });

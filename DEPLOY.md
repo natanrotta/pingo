@@ -156,3 +156,252 @@ Activation (once — secrets + `make backup-setup`): **`infra/RUNBOOK.md`** · d
 Architecture + runbook + backlog: **`.claude/skills/devops/reference.md`** · infra artifacts: **`infra/`** (`infra/README.md`) · operations: `make help`.
 
 The dump covers the whole database, including the `whatsmeow` schema, which holds the WhatsApp sessions: whoever opens it controls every paired number. **The messages are not encrypted in it either:** whoever opens it reads the conversations of every account. It does **not** include `MESSAGE_ENCRYPTION_KEY`, which seals the receivers' webhook secrets. Keep a copy of that key in your vault, away from the backups: without it, those secrets have to be set again. Before you restore, read "Restore and the WhatsApp sessions" in `infra/RUNBOOK.md`.
+
+## Account modules and password login
+
+Use a **fresh database** for this release. Apply the schema before opening traffic.
+There is no backfill of owners, memberships or flags. Keep existing environments intact.
+Use matching API, web and connector builds. The connector must understand disabled channels.
+
+1. Check that the mail provider has a configured sender and that the test environment redirects
+   mail to an approved inbox. Never paste codes, invitation links or password reset links in logs.
+   A provider acknowledgement only confirms submission. Check delivery status separately.
+2. Select one pilot account and a separate control account. An operator needs an explicit
+   `platform_operator` entry. Account ownership alone does not grant operator rights.
+3. In `/platform/modules`, look up the pilot account ID. Record the version and selected modules.
+   Review the affected members and invitations. Confirm removals and save. On a version conflict,
+   reload the current selection and review the impact again.
+4. Check the pilot's effective permissions, login delivery failures, pending jobs, retry rate and
+   queue delay. Compare with the control account. A disabled channel stops ingesting new messages.
+   Monitor the connector alongside the API. Expand one cohort at a time after these checks pass.
+5. If access, delivery or queue behavior regresses, stop expansion. Load the previous selection,
+   review it and save as a new version. This restores account modules only. Regrant individual
+   permissions explicitly. Review failed personal schedules before rescheduling. Do not replay
+   external sends with uncertain outcomes or assume messages missed while disabled can be recovered.
+
+The Redis load test uses an isolated loopback instance selected by `API_TEST_REDIS_PORT`.
+The database suite uses `API_TEST_DATABASE_URL` and creates disposable accounts and queues.
+Never point either suite at a shared environment.
+
+### Queue health during a rollout
+
+Compare `activeAtStart` with `capacity` on job completion and failure logs for
+each local worker pool. A full pool at admission is a sample, not a duration.
+Check sustained growth of ready age and failures before adding workers.
+
+Run [queue-health.sql](infra/queue-health.sql) with a read-only connection to the API database.
+The report uses pg-boss snapshots from the last 15 minutes and does not access job payloads.
+Check the snapshot timestamp and sample count first. Missing rows or stale samples can mean
+the monitor has stopped or has not taken its first sample. A missing failure percentage
+means there were no measured terminal outcomes. Retries are logged separately as `job failed`
+with outcome `retry`. Use the job ID and attempt to follow one delivery.
+
+Compare successive reports. Rising ready counts and oldest wait with active jobs at the
+configured concurrency across replicas suggest saturation. Deferred jobs include future
+schedules. If ready work ages with idle workers, check API health, per-account concurrency
+and database connections before increasing capacity. Pause expansion on sustained backlog
+or a rise in failures versus the pre-release window. The report aggregates all accounts.
+
+### Media reconciliation
+
+Run [media-reconciliation.sql](infra/media-reconciliation.sql) with read-only access before
+and after the daily cleanup. The report covers pending database claims only. A reference
+blocks removal even if the message was soft-deleted. Active leases expire after 30 minutes.
+Check the storage provider and the daily job if the oldest pending claim survives successive
+sweeps or retries grow. Never remove objects based on a snapshot. References can change
+and a failed acknowledgement can leave a claim for an already removed object.
+
+### Operation inventory and correlation
+
+Run `node scripts/operation-inventory.mjs` at the repository root to list router
+declarations by module, method, relative template, inline schema and limiter
+references, including the source location for inherited or dynamic contracts.
+This is a static index. Mounted routers can share relative templates.
+Pipe structured Pino JSON lines to `node scripts/operation-cost.mjs` for cumulative
+and maximum elapsed milliseconds, volume, 429s, aborts and server failures by
+surface, resource, method and registered template. Unmatched requests and
+non-string patterns use `other`. Compare equal windows. Elapsed time includes
+I/O and streaming. Treat missing operations as unmeasured.
+
+Use `http operation` records for latency, aborts, 429s and errors by surface,
+resource and method. Keep IDs out of aggregation labels. The API creates a
+request ID and returns it as `X-Request-Id`. Match it to `job enqueued`, then
+join by job ID to attempts and outcomes. A child job records its parent job
+and attempt. CRM jobs also record their internal event UUID. A deduplicated
+enqueue has no new job ID. Deferred jobs and scheduled jobs can start outside
+HTTP. Direct transactional history entries do not go through the queue.
+
+| Owner and operation | Budget and ordering | Refresh and failure behavior | Local measurement |
+|---|---|---|---|
+| Contacts search | 50 by default, max 100, newest creation then ID, search and tag filters | Count on first page, refresh on contact edits, retry the current cursor | 10,000 tied rows in 200 pages |
+| Pipeline contact history of deals | 20 by default, max 50, contact scope, descending creation and ID | Refresh on deal writes, preserve previous rows on continuation errors | Six SQL calls for one and twenty origins |
+| Pipeline board | 30 per column, stage, status, tags and search, manual or selected order with ID | Coalesce live changes, reconcile optimistic moves on failure | Measure drag and scroll on target device |
+| Team membership and invitations | 25 per stream, ascending ID, distinct end markers | Refresh after role, grant or invitation changes, recheck access on the server | Independent stream completion tested |
+| Inbox history | Default 50, max 100, chat and direction, time and ID | Live updates, reconnect and cursor recovery | 500 reaction updates, median 2.70 ms over 15 local reads |
+| Campaign recipients | 50 per Web request, 10 displayed, status and engagement filters | Keep page until successful continuation, respect Retry-After | Measure with pilot distribution |
+| AI actions | Default 30, max 100, status and action filters | Separate list and detail keys, refresh pending decisions | Measure pending list under load |
+| Contact import history | Default 20, max 50, newest creation then ID | Refresh on import completion, retry after the server deadline | Measure separately from contact search |
+| Instagram interactions | Default 50, max 100, occurrence and ID descending | Refresh on interaction events and reconnect, check channel access | 29 repository cases |
+| Official templates | Account list by name, language and ID, per-device list by name and language | Refresh after import or status webhook, retain prior snapshot on failed import | 14 repository cases |
+| Device inventory | Device creation ascending, account scope | Reconcile connection changes, refresh after edits | 18 repository cases |
+| Cache reads | Per provider and key, source fallback on failure | Invalidate after mutation, enforce security counters separately | 2,000 reads over 20 keys |
+| Job queues | Per-worker concurrency, grouping for account-bearing jobs | Inspect attempts, lease age and outcomes before replay | Restart with 101 jobs across two accounts |
+
+Measurements above are synthetic checks. Compare latency percentiles and memory
+against a control under comparable traffic before changing limits.
+
+### Cache and traffic policy
+
+- User and device lookups use `CACHE_ENTITY_TTL_SECONDS` (default 60 s).
+  Pipeline webhook lookup entries live for 300 s. Failed reads fall back to
+  the database. Writes and invalidations are ordered per key **within one process**.
+  Redis read-through misses reserve a write for up to 30 seconds. Eviction
+  deletes both the value and the reservation atomically across replicas.
+  In-flight readers can finish with their original snapshot. After successful
+  eviction, an earlier loader cannot republish that snapshot. Failed eviction
+  can leave stale data until TTL. Deploy all writers before relying on this.
+- Authenticated dashboard requests recheck the session, user version, membership
+  and active account in PostgreSQL. Live streams check again every 25 seconds,
+  pause event delivery during the check and close on failure or a missed check.
+  Existing external operations may finish after a permission change.
+- HTTP limits default to 1,000 per IP per five minutes and 200 per user per
+  minute. Public API tokens have 120 per minute. Authentication, login verification,
+  resend and refresh use separate 10 per 15 minute IP windows. Check 429 responses
+  and Retry-After by surface before increasing any budget.
+- Redis commands and the overall counter increment each have an 800 ms timeout. Global IP and dashboard user limits fail open on
+  shared counter errors. Authentication, OAuth registration and authorization,
+  API tokens, Meta credentials, template sync, notice codes, webhook tests
+  and email limiters each keep a warm per-process
+  counter and use the larger count on recovery. During an outage the aggregate
+  allowance may reach the per-process limit times the number of replicas.
+  Password login challenges independently enforce their PostgreSQL attempt budget.
+
+See the [approved policies](docs/operating-policy.md) for failure modes and
+initial objectives. Deploy database migrations before updating the application.
+Keep quota settings and JWT_SECRET consistent across API replicas. Rotating
+the secret starts new digest-based request windows.
+
+| Operation | Protected resource | Setting and default |
+|---|---|---|
+| Password sign-in | Normalized email, including unknown identities | RATE_LIMIT_PASSWORD_MAX = 5 per 15 minutes |
+| Password recovery | Normalized email | RATE_LIMIT_RECOVERY_MAX = 5 per hour |
+| Invitation and resend | Account, committed invitations only | RATE_LIMIT_INVITATION_MAX = 30 per hour |
+| Contact batches and deal imports | Concurrent work per account | CONCURRENT_IMPORTS = 2 |
+| Five analytical reports including device activity | Concurrent work per account | CONCURRENT_REPORTS = 3 |
+| Future bulk export handlers | Reserved capacity class, no batch export endpoint today | CONCURRENT_EXPORTS = 2 |
+
+PostgreSQL counts fixed windows from the first request. Expired counters reset
+on use and are reclaimed in small batches during subsequent requests. Exhausted
+budgets return 429 with a wait. An unavailable counter returns 503. Login codes
+retain the separate database attempt and resend limits.
+
+Heavy operations use transaction-scoped advisory locks on a separate pool.
+Budget up to WORK_CAPACITY_POOL_MAX (default 8) **additional** connections per
+process alongside Prisma, pg-boss, listeners and the connector. Do not terminate
+idle transactions sooner than the longest admitted operation. Losing a lock
+connection releases its slot and logs a warning. Already started work may still
+finish. Busy import batches are deferred without spending a failure attempt.
+The capacity gate returns 429 for exhausted account slots and 503 for admission
+connection failures, both with five seconds of wait. Inspect HTTP operation
+durations, 429s and 5xx by route template before adjusting budgets.
+
+Contact and contact-deal cursors are opaque and tied to the account and
+result set. Restart pagination from the first page after changing filters,
+switching accounts or upgrading from unscoped cursors. A cursor mismatch
+returns a client error. Page size and whether to compute a total may change
+between reads without restarting the list.
+
+### Read-only pilot check
+
+Use a read-only connection to the intended environment and run
+`psql -X -v pilot="$PILOT_ID" -v control="$CONTROL_ID" -v module="$FEATURE_KEY" -f infra/rollout-check.sql`.
+Check for two rows and `valid_targets` true before starting. This checks distinct
+accounts, active owners and the module catalog. It does not authorize a change.
+Record both versions and selections. The module editor preview remains authoritative
+for dependencies, effective permissions and revoked grants. Repeat after each change.
+A control version or selection change invalidates the comparison. A rollback is a
+new pilot version and must leave the control unchanged.
+
+### Manual feature changes in PostgreSQL
+
+For now, the operator applies feature changes directly in PostgreSQL. Deploying
+the application leaves existing accounts unchanged. Use the read-only check
+above for a pilot with a control account.
+
+1. Confirm the environment, account, authorized operator and current version.
+   Record the full current selection. Use the editor preview or the rules in
+   [featureSelection](apps/api/src/modules/platform/domain/feature-selection.ts)
+   to verify the requested keys, dependencies and affected grants. A selected
+   module can be inactive when a dependency is missing. Confirm removals
+   before proceeding. Disabling a channel stops ingestion, including history.
+2. Mirror the [platform transaction](apps/api/src/modules/platform/infrastructure/platform-repository.ts)
+   in one transaction. Skip unchanged selections. Increment
+   `account.feature_version` once, matching the target ID, expected version
+   and `deleted_at IS NULL`. Roll back unless exactly one account matched.
+3. For that account, remove grants in `account_membership_feature` and
+   `account_invite_feature` for every revoked key, including dependencies'
+   affected modules that remain selected. Apply the selection changes to
+   `account_feature`. Record the account, new version, operator ID and full
+   `previous` and `selected` arrays in `account_feature_change`. Verify the
+   resulting selection and audit entry before committing.
+4. Recheck effective access and channel ingestion after commit. Compare
+   latency, memory, errors and queue health with the baseline. To revert,
+   apply the recorded previous selection through the same steps as a new
+   version. Review revoked member and invitation grants separately. Restoring
+   a module does not automatically restore those grants.
+
+### Dashboard action permissions
+
+The API checks the active membership and module before each dashboard action.
+Administrative actions require the ADMIN role in that account.
+
+| Area | Additional requirements |
+|---|---|
+| Email connection and bulk campaign commands | ADMIN. Creation, editing, audience preview, scheduling, starting and resuming require CONTACTS. Pausing, cancelling and unscheduling remain available to administrators without CONTACTS. |
+| AI actions | ADMIN for agent writes, notification settings and approvals. Phone and dashboard approvals recheck active administrator membership and AI_ACTIONS in the transition itself. The action catalog checks the target modules before execution. |
+| Official WhatsApp | Template sends require TEMPLATES in addition to the channel and INBOX. Synchronization requires ADMIN and TEMPLATES. |
+| Device operations | Channel and DEVICES administration for pairing and credential changes. Webhook management additionally requires DEVICE_WEBHOOKS. |
+
+Revocation prevents new approvals. It cannot recall an operation already
+accepted by an external service. Check delivery state before any retry.
+
+### Isolated dashboard table measurement
+
+Run `node apps/web/scripts/table-sample.mjs` with Node 26 and Chrome installed
+(set `CHROME_BIN` to an alternate Chromium executable). This builds the table
+alone, serves it on loopback and starts a temporary headless profile per size.
+It uses synthetic rows and never starts the application or connects to the API.
+The sample checks focus, Enter and Space handlers, accessible name, row count,
+indices and the rendered window at both ends. It exits unsuccessfully if the
+window reaches 50 rows at either checkpoint or the last row cannot be reached.
+
+On a MacBook Pro M4 Pro at a 1280 × 800 browser window, 10,000 and 100,000 rows
+each rendered 17 rows initially and 18 at the end. After forced collection,
+JavaScript heap grew by about 1.5 and 9.1 MiB respectively at first render,
+then returned to within 0.6 MiB of baseline after unmount. These are samples
+of one component with one text column. They exclude native browser memory,
+full application data and assistive technology testing.
+
+### Feature defaults
+
+`feature.active` controls automatic assignment at account creation only. The
+18 launch keys start active. New keys default to false. Grant a test account
+access through the normal versioned account selection while the key is false.
+Changing this flag never changes existing grants or versions. Setting it to
+true adds the key to future account snapshots. Authorization still requires
+the account grant, dependencies and the applicable membership permissions.
+
+### Local acceptance checks
+
+The B02 checks cover concurrent database windows, independent workers, Redis
+recovery and stalled commands, HTTP wait headers and client retry deadlines.
+Run database specs with a fresh migrated API_TEST_DATABASE_URL and set
+API_TEST_REDIS_PORT to an isolated loopback Redis instance. Run ordinary unit
+tests separately without API_TEST_DATABASE_URL. The full local run passed
+5,429 API tests, 619 database cases and 2,006 Web tests. These are functional
+checks and synthetic measurements. Production traffic remains unmeasured.
+
+Use `node apps/web/scripts/table-sample.mjs --fields` for isolated layout
+measurements. Name, template, send mode, date and time share the responsive
+field height (32 px desktop and 40 px narrow). The date and time share two
+equal columns. Multiline fields and wrapping selections may grow.

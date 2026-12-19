@@ -1,3 +1,4 @@
+import { lockInboundChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import type {
@@ -372,6 +373,8 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
     };
     try {
       return await inTransaction(async (tx) => {
+        if (!(await lockInboundChannel(tx, deviceId, "INSTAGRAM_INTERACTIONS")))
+          return false;
         if (data.isOurs) {
           // Ours, posted here or on the Instagram app: an answer to a comment
           // that is in a chat goes to that chat. Nobody is told about it.

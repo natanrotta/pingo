@@ -37,6 +37,7 @@ export function ShellFrame({
   return (
     <Flex
       data-app-shell=""
+      css={{ "--page-surface": "{colors.bg.canvas}" }}
       data-layout={isWide ? "wide" : "narrow"}
       direction={isWide ? "row" : "column"}
       h="100dvh"
@@ -51,11 +52,12 @@ export function ShellFrame({
     >
       {isWide && rail}
       <Flex
+        isolation="isolate"
         direction="column"
         flex="1"
         minW={0}
         minH={0}
-        bg="bg.shell"
+        bg="var(--page-surface)"
         borderRadius="2xl"
         overflow="hidden"
       >
@@ -68,7 +70,7 @@ export function ShellFrame({
           minH={0}
           overflowY="auto"
           overscrollBehavior="contain"
-          bg="bg.canvas"
+          bg="var(--page-surface)"
         >
           {children}
         </Box>

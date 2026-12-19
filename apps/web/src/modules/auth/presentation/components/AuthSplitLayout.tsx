@@ -2,7 +2,7 @@ import type { PropsWithChildren } from "react";
 import { Box, Flex, Heading, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { AuthControls } from "@/modules/auth/presentation/components/AuthControls";
-import { PingoMascot } from "@pingo/theme/mascot";
+import { BrandMark } from "@/shared/components/layout/BrandMark";
 
 /**
  * Two-column frame for sign-in and register: the brand hero on the left
@@ -63,7 +63,6 @@ function AuthHero() {
       display={{ base: "none", lg: "flex" }}
     >
       <Stack gap={3} position="relative" maxW="520px" w="full">
-        <PingoMascot size="xl" />
         <BrandEyebrow />
 
         <Heading
@@ -139,7 +138,6 @@ function AuthMobileBrand() {
       display={{ base: "flex", lg: "none" }}
       position="relative"
     >
-      <PingoMascot size="lg" />
       <BrandEyebrow />
     </Stack>
   );
@@ -149,8 +147,16 @@ function BrandEyebrow() {
   const { t } = useTranslation("common");
 
   return (
-    <Text textStyle="label" color="text.primary">
-      {t("platform.name")}
-    </Text>
+    <Flex align="center" gap={2}>
+      <BrandMark decorative />
+      <Text
+        fontSize="2xl"
+        fontWeight="700"
+        letterSpacing="-0.04em"
+        color="text.primary"
+      >
+        {t("platform.name")}
+      </Text>
+    </Flex>
   );
 }

@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -38,7 +39,11 @@ describe("GetResponseTimeReportUseCase", () => {
     conversations.addChat({ deviceId: "d1", jid: "ana@lid" });
     conversations.addChat({ deviceId: "d1", jid: "bia@lid" });
     conversations.addChat({ deviceId: "d2", jid: "caio@lid" });
-    sut = new GetResponseTimeReportUseCase(devices, conversations);
+    sut = new GetResponseTimeReportUseCase(
+      availableCapacity,
+      devices,
+      conversations,
+    );
   });
 
   it("measures each wait from the person's first message to our next one", async () => {

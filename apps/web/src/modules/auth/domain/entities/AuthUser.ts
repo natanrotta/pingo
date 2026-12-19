@@ -6,6 +6,8 @@ import type { UserAvatarRef } from "@pingo/shared-types";
  * authenticated user and the inputs the auth flows need.
  */
 export interface AuthUser {
+  accounts?: import("@pingo/shared-types").AccountSeatDTO[];
+  active?: import("@pingo/shared-types").AccountSeatDTO;
   id: string;
   name: string;
   email: string;

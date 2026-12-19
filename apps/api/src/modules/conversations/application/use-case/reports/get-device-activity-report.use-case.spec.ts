@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -36,7 +37,11 @@ describe("GetDeviceActivityReportUseCase", () => {
     conversations.addChat({ deviceId: "d1", jid: "ana@lid" });
     conversations.addChat({ deviceId: "d1", jid: "bia@lid" });
     conversations.addChat({ deviceId: "d2", jid: "caio@lid" });
-    sut = new GetDeviceActivityReportUseCase(devices, conversations);
+    sut = new GetDeviceActivityReportUseCase(
+      availableCapacity,
+      devices,
+      conversations,
+    );
   });
 
   it("counts chats and messages per day of the time zone, per device", async () => {

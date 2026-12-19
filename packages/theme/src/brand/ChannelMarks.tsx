@@ -26,7 +26,7 @@ const SVG_BASE = {
 /**
  * The logos of the channels Pingo speaks through (WhatsApp, its official API,
  * Instagram): the full-color app tile, the one picture of a channel everywhere
- * in the product. They live with the mascot because they are artwork: the raw
+ * in the product. The raw
  * hex values below are the brands' own colors, which the interface never uses
  * and which do not change with the theme. The app reads them only through
  * `@/shared/components/icons`.

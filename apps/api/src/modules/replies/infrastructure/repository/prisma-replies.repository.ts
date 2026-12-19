@@ -43,7 +43,7 @@ type WaitingRow = Pick<
  *  `mention:…`, as `instagram` saves them): it is public, so nobody waits
  *  for a direct message about it, and our public answer is no answer to the
  *  person's direct messages either. */
-const isPostMessage = (alias: string) => Prisma.sql`(
+const isPostMessage = (alias: "o" | "p" | "w") => Prisma.sql`(
   COALESCE(${Prisma.raw(alias)}.wa_message_id, '') LIKE 'comment:%'
   OR COALESCE(${Prisma.raw(alias)}.wa_message_id, '') LIKE 'mention:%')`;
 
@@ -190,7 +190,7 @@ const lockedChats = (ids: Prisma.Sql): Prisma.Sql => Prisma.sql`
 /** Marks as announced, in each locked chat, the messages of `rows` (a CTE with
  *  `chat_id` and `created_at`): the ones stored up to the newest of them. */
 const announcedUpTo = (
-  rows: string,
+  rows: "waiting" | "unannounced",
   also: Prisma.Sql,
 ): Prisma.Sql => Prisma.sql`
   UPDATE chat SET

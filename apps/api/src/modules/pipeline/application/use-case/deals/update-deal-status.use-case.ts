@@ -54,17 +54,26 @@ export class UpdateDealStatusUseCase {
       before.pipelineId,
     );
     const now = new Date();
-    const deal = await this.deals.changeStatus(
-      accountId,
-      id,
-      { status, lostReason },
-      now,
-    );
-    if (!deal) throw dealNotFound();
-    const event = dealChangeEvent(accountId, before, deal, stages, origin, now);
-    if (event) await this.history.record(event);
-    const card = await this.deals.findCard(accountId, id);
-    if (!card) throw dealNotFound();
-    return dealCardDTO(card);
+    return this.history.atomic(async () => {
+      const deal = await this.deals.changeStatus(
+        accountId,
+        id,
+        { status, lostReason },
+        now,
+      );
+      if (!deal) throw dealNotFound();
+      const event = dealChangeEvent(
+        accountId,
+        before,
+        deal,
+        stages,
+        origin,
+        now,
+      );
+      if (event) await this.history.record(event);
+      const card = await this.deals.findCard(accountId, id);
+      if (!card) throw dealNotFound();
+      return dealCardDTO(card);
+    });
   }
 }

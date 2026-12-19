@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   infiniteQueryOptions,
@@ -197,6 +199,7 @@ export function useChatMessages(deviceId: string, chatId: string) {
 
   return {
     messages,
+    retryBlocked: useRetryBlocked(retryDeadline(query)),
     isLoading: query.isLoading,
     isError: query.isError && !query.isFetchNextPageError,
     isGone: isChatGone(query.error),

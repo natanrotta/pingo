@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import {useChangeLanguage} from "@/modules/auth/presentation/hooks/useChangeLanguage"
+import { useState } from "react";
 import {
   Box,
   Button,
@@ -11,11 +12,6 @@ import {
 } from "@chakra-ui/react";
 import { DEVICE_TYPES } from "@pingo/shared-types";
 import { buttonRecipe, semanticTokens, textStyles } from "@pingo/theme";
-import {
-  PingoMascot,
-  type PingoSize,
-  type PingoState,
-} from "@pingo/theme/mascot";
 import { FiEdit2, FiGrid, FiPlus, FiX } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -82,17 +78,6 @@ const shadowTokens = tokenPaths(semanticTokens.shadows);
 const textStyleNames = Object.keys(textStyles);
 const buttonVariants = Object.keys(buttonRecipe.variants?.variant ?? {});
 const BUTTON_SIZES = ["2xs", "xs", "sm", "md", "lg"] as const;
-const MASCOT_SIZES: PingoSize[] = ["md", "lg", "xl"];
-const MASCOT_STATES: PingoState[] = ["idle", "thinking", "speaking", "happy"];
-const MASCOT_QUIRKS = [
-  "wink",
-  "look",
-  "wave",
-  "boing",
-  "waddle",
-  "glasses",
-  "sleepy",
-] as const;
 const STATUSES = ["success", "info", "warning", "error", "neutral"] as const;
 
 function TypographySection() {
@@ -107,48 +92,6 @@ function TypographySection() {
         ))}
       </Stack>
     </StyleguideSection>
-  );
-}
-
-function MascotSection() {
-  return (
-    <StyleguideSection id="mascot" title="Mascote">
-      <Stack gap={6}>
-        <Flex gap={6} align="end" wrap="wrap">
-          <Specimen label="face 28px">
-            <PingoMascot size="sm" crop="face" />
-          </Specimen>
-          {MASCOT_SIZES.map((size) => (
-            <Specimen key={size} label={size}>
-              <PingoMascot size={size} />
-            </Specimen>
-          ))}
-        </Flex>
-        <Flex gap={6} wrap="wrap">
-          {MASCOT_STATES.map((state) => (
-            <Specimen key={state} label={state}>
-              <PingoMascot state={state} quirk="none" />
-            </Specimen>
-          ))}
-        </Flex>
-        <Flex gap={6} wrap="wrap">
-          {MASCOT_QUIRKS.map((quirk) => (
-            <Specimen key={quirk} label={quirk}>
-              <PingoMascot quirk={quirk} />
-            </Specimen>
-          ))}
-        </Flex>
-      </Stack>
-    </StyleguideSection>
-  );
-}
-
-function Specimen({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Stack gap={2} align="center">
-      {children}
-      <StyleguideLabel>{label}</StyleguideLabel>
-    </Stack>
   );
 }
 
@@ -406,6 +349,7 @@ function StateSection() {
 }
 
 function ControlSection() {
+ const languageOptions=useChangeLanguage()
   const [search, setSearch] = useState("");
   const [device, setDevice] = useState("official");
   return (
@@ -447,7 +391,7 @@ function ControlSection() {
           <SaveButton isDirty={false} isSaving={false} onClick={() => {}} />
           <ColorModeToggle />
           <ColorModeToggle shape="pill" />
-          <LanguageSelector />
+          <LanguageSelector {...languageOptions}/>
         </Flex>
       </Stack>
     </StyleguideSection>
@@ -530,7 +474,6 @@ export function StyleguidePage() {
         title="Styleguide"
         description="Primitivos do design system em todos os estados."
       />
-      <MascotSection />
       <TypographySection />
       <ColorSection />
       <ShadowSection />

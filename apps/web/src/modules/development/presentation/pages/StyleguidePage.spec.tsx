@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
@@ -19,11 +20,24 @@ function section(id: string): HTMLElement {
 }
 
 describe("StyleguidePage", () => {
+  it("demonstrates a partial failure followed by a windowed table", async () => {
+    renderWithProviders(<StyleguidePage />);
+    const table = within(section("components")).getByRole("table", {
+      name: "Dispositivos",
+    });
+    const retry = within(table).getByRole("button", {
+      name: "Tentar novamente",
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(table).toHaveAttribute("aria-rowcount", "154");
+    expect(retry).not.toBeInTheDocument();
+  });
+
   it("renders every section", () => {
     renderWithProviders(<StyleguidePage />);
 
     for (const id of [
-      "mascot",
       "typography",
       "colors",
       "shadows",

@@ -42,6 +42,7 @@ export class JsonWebTokenJwtProvider implements IJwtProvider {
       }) as JwtPayload;
       return {
         userId: decoded.userId,
+        sessionId: decoded.sessionId,
         tokenVersion: decoded.tokenVersion,
         scope: decoded.scope,
       };

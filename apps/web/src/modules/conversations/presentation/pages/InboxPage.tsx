@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, Flex, Heading, Icon, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -54,6 +56,7 @@ export function InboxPage() {
   const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
   const devicesQuery = useDevicesList();
+  const wait = useRetryBlocked(retryDeadline(devicesQuery));
   const devices = useMemo(() => devicesQuery.data ?? [], [devicesQuery.data]);
   const deviceNames = useMemo(
     () => new Map(devices.map(({ id, name }) => [id, name])),
@@ -141,6 +144,7 @@ export function InboxPage() {
           title={t("error.title")}
           description={t("error.description")}
           actionLabel={tc("actions.retry")}
+          actionDisabled={wait || devicesQuery.isFetching}
           onAction={() => void devicesQuery.refetch()}
         />
       ) : (
@@ -163,6 +167,7 @@ export function InboxPage() {
             title={t("error.title")}
             description={t("error.description")}
             actionLabel={tc("actions.retry")}
+            actionDisabled={inbox.retryBlocked}
             onAction={() => void inbox.refetch()}
           />
         );
@@ -196,6 +201,7 @@ export function InboxPage() {
         // would be the new list's, and would restart its first load.
         hasNextPage={inbox.hasNextPage && !inbox.isPlaceholderData}
         isFetchingNextPage={inbox.isFetchingNextPage}
+        retryBlocked={inbox.retryBlocked}
         hasLoadMoreFailed={inbox.hasLoadMoreFailed}
         onLoadMore={() => void inbox.fetchNextPage()}
         onOpen={handleOpen}

@@ -40,7 +40,14 @@ export function requireDevice(feature?: ChannelFeature) {
       const device = await container
         .resolve<IDevicesRepository>(DI_TOKENS.DevicesRepository)
         .findRef(accountId, deviceId);
-      if (!device) {
+      const keys = req.apiAuth?.features;
+      if (
+        !device ||
+        (keys &&
+          !keys.includes(
+            device.type === "WHATSAPP" ? "WHATSAPP_QR" : device.type,
+          ))
+      ) {
         throw new NotFoundError(
           "Device not found",
           undefined,

@@ -160,10 +160,9 @@ export class PrismaContactsRepository implements IContactsRepository {
     const where = this.filterSql(accountId, filter);
     const { after, limit } = filter;
     try {
-      const [rows, [{ total }]] = await bounded((tx) =>
-        Promise.all([
-          // One more row tells whether there is another page.
-          tx.$queryRaw<{ id: string; created_at: Date }[]>`
+      const { rows, total } = await bounded(async (tx) => {
+        // One connection in a transaction. Only count when requested.
+        const rows = await tx.$queryRaw<{ id: string; created_at: Date }[]>`
             SELECT c.id, c.created_at FROM contact c
             WHERE ${where}
               ${
@@ -172,18 +171,23 @@ export class PrismaContactsRepository implements IContactsRepository {
                   : Prisma.empty
               }
             ORDER BY c.created_at DESC, c.id DESC
-            LIMIT ${limit + 1}`,
-          tx.$queryRaw<[{ total: number }]>`
-            SELECT count(*)::int AS total FROM contact c WHERE ${where}`,
-        ]),
-      );
+            LIMIT ${limit + 1}`;
+        if (filter.includeTotal === false) return { rows, total: undefined };
+        const [{ total }] = await tx.$queryRaw<[{ total: number }]>`
+          SELECT count(*)::int AS total FROM contact c WHERE ${where}`;
+        return { rows, total };
+      });
       const page = rows.slice(0, limit);
       const ids = page.map(({ id }) => id);
       const contacts =
         ids.length === 0
           ? []
           : await prisma.contact.findMany({
-              where: { account_id: accountId, id: { in: ids } },
+              where: {
+                account_id: accountId,
+                deleted_at: null,
+                id: { in: ids },
+              },
               include,
             });
       const last = page.at(-1);

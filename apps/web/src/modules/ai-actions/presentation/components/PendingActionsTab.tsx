@@ -1,3 +1,6 @@
+import { useAuth } from "@/modules/auth";
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
 import { Button, Flex, Icon, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -70,6 +73,8 @@ export function PendingActionsTab({
     [applied, today],
   );
   const query = useAiActionsList("pending", listFilter);
+  const admin = useAuth().user?.active?.role === "ADMIN";
+  const blocked = useRetryBlocked(retryDeadline(query));
   const { approve, refuse, assume, busy } = useAiActionDecisions();
   const rows = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
@@ -172,17 +177,19 @@ export function PendingActionsTab({
                       <FiX />
                     </Icon>
                   </IconButton>
-                  <Button
-                    size="xs"
-                    onClick={() => approve(action)}
-                    loading={answering === "approve"}
-                    disabled={busy !== null}
-                  >
-                    <Icon boxSize={3.5}>
-                      <FiCheck />
-                    </Icon>
-                    {t("pending.approve")}
-                  </Button>
+                  {admin && (
+                    <Button
+                      size="xs"
+                      onClick={() => approve(action)}
+                      loading={answering === "approve"}
+                      disabled={busy !== null}
+                    >
+                      <Icon boxSize={3.5}>
+                        <FiCheck />
+                      </Icon>
+                      {t("pending.approve")}
+                    </Button>
+                  )}
                 </>
               )}
             </Flex>
@@ -190,7 +197,7 @@ export function PendingActionsTab({
         },
       },
     ],
-    [t, busy, approve, refuse, assume],
+    [admin, t, busy, approve, refuse, assume],
   );
 
   return (
@@ -223,11 +230,19 @@ export function PendingActionsTab({
       <Panel>
         {query.isPending ? (
           <TableSkeleton rows={4} columns={4} />
-        ) : query.isError ? (
-          <Flex p="4">
+        ) : query.isError && !query.data ? (
+          <Flex p="4" direction="column" gap="2" align="start">
             <Notice tone="error" title={t("pending.error.title")}>
               {t("pending.error.description")}
             </Notice>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={blocked || query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              {t("common:actions.retry")}
+            </Button>
           </Flex>
         ) : rows.length === 0 ? (
           isFiltered ? (
@@ -262,10 +277,15 @@ export function PendingActionsTab({
                   <Button
                     size="xs"
                     variant="outline"
+                    disabled={
+                      blocked || query.isFetching || query.isPlaceholderData
+                    }
                     onClick={() => void query.fetchNextPage()}
                     loading={query.isFetchingNextPage}
                   >
-                    {t("list.loadMore")}
+                    {query.isFetchNextPageError
+                      ? t("common:actions.retry")
+                      : t("list.loadMore")}
                   </Button>
                 </Flex>
               ) : undefined

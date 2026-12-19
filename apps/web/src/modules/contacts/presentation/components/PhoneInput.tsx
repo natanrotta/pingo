@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "@pingo/theme";
 import { memo, useId, useMemo, useRef, useState } from "react";
 import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -96,7 +97,7 @@ export const PhoneInput = memo(function PhoneInput({
             data-invalid={error ? "" : undefined}
             align="center"
             w="full"
-            h={{ base: "40px", md: "32px" }}
+            h={FIELD_HEIGHT}
             bg="bg.surface"
             borderWidth="1px"
             borderColor={error ? "status.error.fg" : "border.default"}

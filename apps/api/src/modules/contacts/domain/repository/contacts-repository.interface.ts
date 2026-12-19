@@ -23,6 +23,7 @@ export interface ContactFilter {
   createdFrom?: Date;
   createdTo?: Date;
   campaigns?: ContactCampaignFilter;
+  includeTotal?: boolean;
   after?: PagePosition;
   limit: number;
 }
@@ -30,7 +31,7 @@ export interface ContactFilter {
 export interface ContactPage {
   contacts: Contact[];
   next: PagePosition | null;
-  total: number;
+  total?: number;
 }
 
 export interface CreateContactData {

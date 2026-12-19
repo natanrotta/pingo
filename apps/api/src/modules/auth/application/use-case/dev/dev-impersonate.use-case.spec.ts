@@ -34,6 +34,7 @@ describe("DevImpersonateUseCase", () => {
 
     expect(jwtProvider.generateTokenPair).toHaveBeenCalledWith({
       userId: user.id,
+      sessionId: expect.any(String),
       tokenVersion: user.tokenVersion,
     });
     expect(userRepository.setTokenData).toHaveBeenCalledWith(

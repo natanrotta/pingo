@@ -171,7 +171,9 @@ export function SegmentedControl<T extends string>({
                   borderRadius="full"
                   borderWidth={isActive ? "5px" : "1px"}
                   borderColor={isActive ? "border.brand" : "border.strong"}
-                  transition="border-width 150ms ease, border-color 150ms ease"
+                  transitionProperty="border-color"
+                  transitionDuration="fast"
+                  transitionTimingFunction="standard"
                 />
               </Flex>
             </chakra.button>

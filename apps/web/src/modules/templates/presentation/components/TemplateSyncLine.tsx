@@ -10,7 +10,7 @@ interface TemplateSyncLineProps {
   sync: TemplateSync | null;
   /** The import was asked for and has not answered yet. */
   isSyncing: boolean;
-  onSync: () => void;
+  onSync?: () => void;
 }
 
 /** When the templates were last brought from Meta, and how to bring them now
@@ -37,19 +37,21 @@ export const TemplateSyncLine = memo(function TemplateSyncLine({
       <chakra.span aria-live="polite" truncate>
         {text}
       </chakra.span>
-      <Button
-        variant="ghost"
-        size="xs"
-        onClick={onSync}
-        loading={isSyncing}
-        aria-label={t("sync.label")}
-        flexShrink={0}
-      >
-        <Icon boxSize="3" aria-hidden>
-          <FiRefreshCw />
-        </Icon>
-        {t("sync.action")}
-      </Button>
+      {onSync && (
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={onSync}
+          loading={isSyncing}
+          aria-label={t("sync.label")}
+          flexShrink={0}
+        >
+          <Icon boxSize="3" aria-hidden>
+            <FiRefreshCw />
+          </Icon>
+          {t("sync.action")}
+        </Button>
+      )}
     </chakra.span>
   );
 });

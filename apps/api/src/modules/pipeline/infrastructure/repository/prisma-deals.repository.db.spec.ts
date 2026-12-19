@@ -1,3 +1,5 @@
+import { Client } from "pg";
+import { PrismaDealTransaction } from "./deal-transaction";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { sqlStateOf } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -71,6 +73,42 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       tagIds,
     }))!;
 
+  it("commits the history and the deal together, without a queue", async () => {
+    const unit = new PrismaDealTransaction();
+    const create = async (fail: boolean) =>
+      unit.atomic(async () => {
+        const deal = await newDeal(base);
+        const event = {
+          id: deal.id,
+          accountId,
+          dealId: deal.id,
+          contactId,
+          type: "won",
+          source: "system",
+          actorUserId: null,
+          actorAgentId: null,
+          aiActionId: null,
+          payload: {},
+          occurredAt: new Date().toISOString(),
+        } as const;
+        await unit.append([event, event]);
+        if (fail) throw new Error("interrupted");
+        return deal.id;
+      });
+    await expect(create(true)).rejects.toThrow("interrupted");
+    expect(await prisma.deal.count({ where: { account_id: accountId } })).toBe(
+      0,
+    );
+    expect(
+      await prisma.crm_event.count({ where: { account_id: accountId } }),
+    ).toBe(0);
+    const id = await create(false);
+    expect(
+      await prisma.crm_event.count({
+        where: { account_id: accountId, deal_id: id },
+      }),
+    ).toBe(1);
+  });
   const setStatus = (
     id: string,
     status: DealStatus,
@@ -780,6 +818,69 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(2);
   });
 
+  it("keeps the SQL count constant across one and twenty origins on a contact page", async () => {
+    const read = async () => {
+      const sql = vi.spyOn(Client.prototype, "query");
+      try {
+        const rows = await deals.listByContact(accountId, contactId, 20);
+        return { rows, count: sql.mock.calls.length };
+      } finally {
+        sql.mockRestore();
+      }
+    };
+    const first = await newDeal(base);
+    const one = await read();
+    expect(one.count).toBeGreaterThan(0);
+    const names = new Map([[first.id, "Inbound"]]);
+    const group = await groups.create(accountId, {
+      name: "Outbound",
+      color: "gray",
+      emoji: "🚀",
+    });
+    for (let n = 1; n < 20; n++) {
+      const name = "Origin " + n;
+      const created = await pipelines.create(accountId, {
+        groupId: group.id,
+        name,
+      });
+      const deal = await deals.create(accountId, {
+        pipelineId: created.pipeline.id,
+        stageId: created.stages[0]!.id,
+        contactId,
+        tagIds: [],
+      });
+      names.set(deal!.id, name);
+    }
+    await prisma.deal.updateMany({
+      where: { account_id: accountId },
+      data: { created_at: new Date("2026-01-01T00:00:00Z") },
+    });
+    const many = await read();
+    expect(many.count).toBe(one.count);
+    expect(many.count).toBeLessThanOrEqual(6);
+    expect(many.rows.map((row) => row.id)).toEqual(
+      [...names.keys()].sort().reverse(),
+    );
+    for (const row of many.rows) {
+      expect(row).toMatchObject({
+        pipelineName: names.get(row.id),
+        groupName: row.id === first.id ? "Geral" : "Outbound",
+        stageName: base.name,
+        assignee: null,
+      });
+    }
+    const edge = many.rows[9]!;
+    expect(
+      await deals.listByContact(accountId, contactId, 10, {
+        at: new Date(edge.createdAt),
+        id: edge.id,
+      }),
+    ).toEqual(many.rows.slice(10));
+    expect(await deals.listByContact(otherAccountId, contactId, 20)).toEqual(
+      [],
+    );
+  });
+
   it("lists a whole pipeline, one contact's deals and the ones that stopped", async () => {
     const other = await newContact(accountId, { name: "Bia" });
     const mine = await newDeal(base);
@@ -838,6 +939,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       (
         await prisma.user.create({
           data: {
+            memberships: { create: { account_id: account, role: "ADMIN" } },
             account_id: account,
             name,
             email: `${crypto.randomUUID()}@db.spec`,

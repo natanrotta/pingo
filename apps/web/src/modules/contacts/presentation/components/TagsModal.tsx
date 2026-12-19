@@ -5,7 +5,7 @@ import type { TagColor } from "@pingo/shared-types";
 import type { TagWithCount } from "@/modules/contacts/domain/entities/Contact";
 import { TagColorPicker } from "@/modules/contacts/presentation/components/TagColorPicker";
 import { TagRow } from "@/modules/contacts/presentation/components/TagRow";
-import { useCreateTag } from "@/modules/contacts/presentation/hooks/useTags";
+import { useCreateTag } from "@/modules/contacts/application/query/useTags";
 import {
   filterTags,
   MAX_TAG_LABEL,
