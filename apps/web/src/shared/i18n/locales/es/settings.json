@@ -395,6 +395,18 @@
     }
   },
   "team": {
+    "people": "Personas",
+    "role": "Rol",
+    "modules": "Módulos",
+    "actions": "Acciones",
+    "owner": "Propietario",
+    "pending": "Invitación pendiente",
+    "inviteTitle": "Invitar a una persona",
+    "send": "Enviar invitación",
+    "editTitle": "Editar accesos",
+    "fullAccess": "Acceso a todos los módulos de la cuenta.",
+    "requires": "Requiere {{module}}",
+    "all": "Todos",
     "invite": "Invitar",
     "resend": "Reenviar",
     "revoke": "Revocar",

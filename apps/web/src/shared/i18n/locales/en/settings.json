@@ -395,6 +395,18 @@
     }
   },
   "team": {
+    "people": "People",
+    "role": "Role",
+    "modules": "Modules",
+    "actions": "Actions",
+    "owner": "Owner",
+    "pending": "Pending invitation",
+    "inviteTitle": "Invite someone",
+    "send": "Send invitation",
+    "editTitle": "Edit access",
+    "fullAccess": "Access to all account modules.",
+    "requires": "Requires {{module}}",
+    "all": "All",
     "invite": "Invite",
     "resend": "Resend",
     "revoke": "Revoke",
