@@ -1316,7 +1316,7 @@ describe("useRefreshDeviceProfile", () => {
     });
     await act(() => result.current.mutateAsync());
 
-    expect(devicesRepository.refreshProfile).toHaveBeenCalledWith("a");
+    expect(devicesRepository.refreshProfile).toHaveBeenCalledWith("a", false);
     expect(queryClient.getQueryData(queryKeys.devices.detail("a"))).toEqual(
       refreshing,
     );

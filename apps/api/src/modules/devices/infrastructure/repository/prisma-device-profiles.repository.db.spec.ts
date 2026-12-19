@@ -148,7 +148,40 @@ describe.skipIf(noTestDatabase)(
       expect(await sut.saveInternal("gone", null, now)).toBe(false);
     });
 
-    it("stores an uploaded photo, scoped by account, that no refresh replaces", async () => {
+    it("only replaces the upload that preceded the click and clears its manual flag", async () => {
+      const { accountId, deviceId } = device;
+      const first = new Date(1000);
+      const second = new Date(3000);
+      const photo = { mimeType: "image/png", data: Buffer.from("photo") };
+      await sut.saveUploadedAvatar(accountId, deviceId, "db/old", first, photo);
+      const profile = {
+        name: null,
+        about: null,
+        handle: null,
+        avatarKey: "db/channel",
+        localPhoto: photo,
+        replaceUploadedAt: first,
+      };
+      expect(await sut.saveInternal(deviceId, profile, new Date())).toBe(true);
+      expect(await row(deviceId)).toMatchObject({
+        avatar_key: "db/channel",
+        avatar_uploaded_at: null,
+      });
+      await sut.saveUploadedAvatar(
+        accountId,
+        deviceId,
+        "db/new",
+        second,
+        photo,
+      );
+      expect(await sut.saveInternal(deviceId, profile, new Date())).toBe(false);
+      expect(await row(deviceId)).toMatchObject({
+        avatar_key: "db/new",
+        avatar_uploaded_at: second,
+      });
+    });
+
+    it("stores an uploaded photo, scoped by account, that pairing preserves", async () => {
       const now = new Date();
       expect(
         await sut.saveUploadedAvatar(

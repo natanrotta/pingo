@@ -130,3 +130,13 @@ it("starts, lists and cancels history imports on their routes", async () => {
     signal: undefined,
   });
 });
+
+it("requests photo replacement only for an explicit refresh", async () => {
+  const repository = new HttpDeviceRepository();
+  await repository.refreshProfile("d1");
+  await repository.refreshProfile("d1", true);
+  expect(http.post.mock.calls.map(([url]) => url)).toEqual([
+    "/devices/d1/profile-refresh",
+    "/devices/d1/profile-refresh?replaceAvatar=true",
+  ]);
+});

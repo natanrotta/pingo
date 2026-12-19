@@ -39,7 +39,7 @@ export interface DeviceRepository {
   updateWebhooks(id: string, input: UpdateDeviceWebhooksInput): Promise<Device>;
   /** Any type. Queues a new read of the device's own profile (name, about,
    *  photo); answers at once with `profile.refreshing`. */
-  refreshProfile(id: string): Promise<Device>;
+  refreshProfile(id: string, replaceAvatar?: boolean): Promise<Device>;
   /** Any type. The photo the user chose: a later profile read keeps it. */
   uploadAvatar(id: string, file: File): Promise<Device>;
   connect(id: string): Promise<DeviceConnectionResult>;

@@ -242,7 +242,7 @@ describe("the device's own profile", () => {
           name: "Atualizar dados do dispositivo",
         }),
       );
-      expect(devices.refreshProfile).toHaveBeenCalledWith(device.id);
+      expect(devices.refreshProfile).toHaveBeenCalledWith(device.id, true);
       expect(showSuccess).toHaveBeenCalledWith(
         "Atualizando os dados do dispositivo. Eles aparecem aqui assim que chegarem.",
       );

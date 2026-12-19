@@ -584,7 +584,7 @@ describe("CreateDeviceModal", () => {
       ).toBeInTheDocument();
       expect(showSuccess).toHaveBeenCalledWith("Dispositivo conectado.");
       expect(devices.refreshProfile).toHaveBeenCalledTimes(1);
-      expect(devices.refreshProfile).toHaveBeenCalledWith(CREATED.id);
+      expect(devices.refreshProfile).toHaveBeenCalledWith(CREATED.id, false);
 
       await userEvent.click(await button("Abrir dispositivo"));
       expect(screen.getByTestId("location")).toHaveTextContent(

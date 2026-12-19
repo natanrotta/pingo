@@ -58,8 +58,9 @@ export class HttpDeviceRepository implements DeviceRepository {
     );
   }
 
-  refreshProfile(id: string): Promise<Device> {
-    return httpClient.post<never, Device>(`/devices/${id}/profile-refresh`);
+  refreshProfile(id: string, replaceAvatar = false): Promise<Device> {
+    const query = replaceAvatar ? "?replaceAvatar=true" : "";
+    return httpClient.post<never, Device>(`/devices/${id}/profile-refresh${query}`);
   }
 
   uploadAvatar(id: string, file: File): Promise<Device> {

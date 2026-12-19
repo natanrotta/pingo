@@ -100,6 +100,54 @@ describe("RefreshDeviceProfileUseCase", () => {
     });
   });
 
+  it.each([true, false])(
+    "replaces an earlier manual upload on click (S3 %s)",
+    async (useS3) => {
+      const { devices, profiles, storage, sut } = setup();
+      storage.isConfigured.mockReturnValue(useS3);
+      storage.delete.mockResolvedValue(undefined);
+      const uploaded = new Date(1000);
+      const device = devices.seedOfficial({
+        accountId: "a",
+        profile: {
+          avatarKey: useS3 ? "avatars/old" : "db/old",
+          avatarUploadedAt: uploaded,
+          name: null,
+          about: null,
+          requestedAt: new Date(2000),
+          checkedAt: null,
+        },
+      });
+      await sut.execute({ deviceId: device.id, replaceAvatarBefore: 2000 });
+      const saved = profiles.saveInternal.mock.calls[0]![1];
+      expect(saved?.replaceUploadedAt).toEqual(uploaded);
+      expect(saved?.avatarKey).toMatch(useS3 ? /^avatars[/]/ : /^db[/]/);
+      if (useS3) expect(storage.delete).toHaveBeenCalledWith("avatars/old");
+      else expect(saved?.localPhoto).toEqual(PROFILE.photo);
+    },
+  );
+
+  it("keeps the current image when a manual refresh has no provider photo", async () => {
+    const { devices, profiles, storage, sut } = setup({
+      ...PROFILE,
+      photo: null,
+    });
+    const device = devices.seed({
+      accountId: "a",
+      profile: {
+        avatarKey: "avatars/old",
+        avatarUploadedAt: new Date(1000),
+        name: null,
+        about: null,
+        requestedAt: new Date(2000),
+        checkedAt: null,
+      },
+    });
+    await sut.execute({ deviceId: device.id, replaceAvatarBefore: 2000 });
+    expect(profiles.saveInternal.mock.calls[0]![1]?.avatarKey).toBeUndefined();
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
   it("keeps a photo the user uploaded, and saves the rest", async () => {
     const { devices, profiles, storage, sut } = setup();
     const device = devices.seed({

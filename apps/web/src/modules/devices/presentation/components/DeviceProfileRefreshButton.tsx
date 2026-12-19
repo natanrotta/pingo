@@ -17,7 +17,7 @@ export function DeviceProfileRefreshButton({
 }: DeviceProfileRefreshButtonProps) {
   const { t } = useTranslation("devices");
   const { showSuccess } = useNotify();
-  const refresh = useRefreshDeviceProfile(device.id);
+  const refresh = useRefreshDeviceProfile(device.id, true);
   const isRefreshing = refresh.isPending || device.profile.refreshing;
 
   return (

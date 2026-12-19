@@ -30,9 +30,19 @@ describe("RequestDeviceProfileRefreshUseCase", () => {
         device.id,
         expect.any(Date),
       );
-      expect(queue.refresh).toHaveBeenCalledWith(device.id);
+      expect(queue.refresh).toHaveBeenCalledWith(device.id, undefined);
     },
   );
+
+  it("sends the time of the click to the worker", async () => {
+    const { devices, profiles, queue, sut } = setup();
+    const device = devices.seed({ accountId: "a" });
+    await sut.execute("a", device.id, true);
+    expect(queue.refresh).toHaveBeenCalledWith(
+      device.id,
+      profiles.request.mock.calls[0]![2].getTime(),
+    );
+  });
 
   it("never touches another account's device", async () => {
     const { profiles, queue, sut } = setup();

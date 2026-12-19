@@ -19,7 +19,7 @@ export interface IDeviceProfilesRepository {
     deviceId: string,
     key: string,
   ): Promise<ProfilePhoto | null>;
-  /** Stores the photo the user uploaded, which no refresh replaces after it;
+  /** Stores the photo the user uploaded, which takes precedence on reconnect;
    *  false for a device of another account, or one that is gone. Local bytes are replaced in the same transaction. */
   saveUploadedAvatar(
     accountId: string,
@@ -31,8 +31,7 @@ export interface IDeviceProfilesRepository {
 
   // ── System-triggered (no tenant scope; never reachable from a request) ───
   /** Ends the refresh with what the provider told. A `handle` updates the
-   *  number or the username of the type. A photo the user uploaded is never
-   *  replaced. False when the device is gone, or when the `avatarKey` given
+   *  number or the username of the type. Only a manual refresh may replace an earlier upload. False when the device is gone, or when the `avatarKey` given
    *  was not stored because the user uploaded one: its file is then the
    *  caller's to delete. */
   saveInternal(

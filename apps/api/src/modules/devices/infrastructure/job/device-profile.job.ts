@@ -15,11 +15,12 @@ export const DEVICE_PROFILE_CONCURRENCY = 2;
 /** The `device-profile` job: the refresh a person asked for. One that fails
  *  ends with the old profile in place, and is not tried again by itself. */
 export async function runDeviceProfile(
-  { deviceId }: DeviceProfileJob,
+  job: DeviceProfileJob,
   logger: Pick<ILoggerProvider, "warn">,
 ): Promise<void> {
+  const { deviceId } = job;
   try {
-    await container.resolve(RefreshDeviceProfileUseCase).execute({ deviceId });
+    await container.resolve(RefreshDeviceProfileUseCase).execute(job);
   } catch (error) {
     await container
       .resolve<IDeviceProfilesRepository>(DI_TOKENS.DeviceProfilesRepository)

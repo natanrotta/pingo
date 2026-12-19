@@ -109,7 +109,11 @@ export class DeviceController {
   async refreshProfile(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const useCase = container.resolve(RequestDeviceProfileRefreshUseCase);
-    const result = await useCase.execute(req.auth.accountId, id);
+    const result = await useCase.execute(
+      req.auth.accountId,
+      id,
+      req.query?.["replaceAvatar"] === "true",
+    );
     return res.status(202).json({ ok: true, data: result });
   }
 

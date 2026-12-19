@@ -20,7 +20,7 @@ const UPLOAD_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
  * "Imagem do dispositivo": the user's own photo for a device of any type. It
  * gets a new key, so its `avatarUrl` changes and no browser shows the old one;
  * the old file is deleted here. From
- * then on a profile refresh never replaces it. Scoped by account (R1). Without
+ * then on only a manual refresh can replace it. Scoped by account (R1). Without
  * object storage the photo is saved in the same transaction as its key.
  */
 @injectable()

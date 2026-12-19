@@ -28,8 +28,8 @@ const photoType = (photo: ProfilePhoto): string | null => {
 /**
  * Run by the `device-profile` job, on connection or by request: reads the device's own profile from the
  * provider of its type and saves it. A new photo gets a new key, and the file
- * it took the place of is deleted here. No photo, or one
- * that is not an image, clears it. A photo the user uploaded is kept, even during a refresh.
+ * it took the place of is deleted here. A manual refresh keeps the current
+ * photo if the provider returns no usable image.
  */
 @injectable()
 export class RefreshDeviceProfileUseCase {
@@ -44,7 +44,10 @@ export class RefreshDeviceProfileUseCase {
     private readonly storage: IStorageProvider,
   ) {}
 
-  async execute({ deviceId }: DeviceProfileWork): Promise<void> {
+  async execute({
+    deviceId,
+    replaceAvatarBefore,
+  }: DeviceProfileWork): Promise<void> {
     const device = await this.devicesRepository.findByIdInternal(deviceId);
     if (!device) return;
     const source = this.sources.find(({ type }) => type === device.type);
@@ -57,7 +60,12 @@ export class RefreshDeviceProfileUseCase {
 
     let avatarKey: string | null | undefined;
     let localPhoto: ProfilePhoto | undefined;
-    if (device.profile.avatarUploadedAt) {
+    const uploadedAt = device.profile.avatarUploadedAt;
+    const manual = replaceAvatarBefore !== undefined;
+    if (
+      uploadedAt &&
+      (!manual || uploadedAt.getTime() >= replaceAvatarBefore)
+    ) {
       avatarKey = undefined;
     } else {
       const type = fetched.photo && photoType(fetched.photo);
@@ -70,7 +78,7 @@ export class RefreshDeviceProfileUseCase {
           localPhoto = { data: fetched.photo.data, mimeType: type };
         }
       } else {
-        avatarKey = null;
+        avatarKey = manual ? undefined : null;
       }
     }
 
@@ -82,6 +90,7 @@ export class RefreshDeviceProfileUseCase {
         handle: fetched.handle,
         avatarKey,
         ...(localPhoto && { localPhoto }),
+        ...(avatarKey && uploadedAt && { replaceUploadedAt: uploadedAt }),
       },
       now,
     );

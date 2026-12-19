@@ -5,16 +5,14 @@ import type { IJobQueue } from "@shared/provider";
 
 export const DEVICE_PROFILE_QUEUE = "device-profile";
 
-export interface DeviceProfileJob {
-  deviceId: string;
-}
+export type { DeviceProfileWork as DeviceProfileJob } from "@modules/devices/domain/value-object/device-profile";
 
 @injectable()
 export class JobDeviceProfileQueue implements IDeviceProfileQueue {
   constructor(@inject(DI_TOKENS.JobQueue) private readonly queue: IJobQueue) {}
 
-  refresh(deviceId: string): Promise<void> {
-    const job: DeviceProfileJob = { deviceId };
+  refresh(deviceId: string, replaceAvatarBefore?: number): Promise<void> {
+    const job = { deviceId, replaceAvatarBefore };
     return this.queue.enqueue(DEVICE_PROFILE_QUEUE, job, { key: deviceId });
   }
 }

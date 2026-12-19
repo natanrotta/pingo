@@ -110,11 +110,11 @@ export function useDeviceDetail(id: string) {
 
 /** "Refresh device data": the device comes back with `profile.refreshing`
  *  and is put in the cache; the new profile arrives by `device.updated`. */
-export function useRefreshDeviceProfile(id: string) {
+export function useRefreshDeviceProfile(id: string, replaceAvatar = false) {
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: () => repositories.devices.refreshProfile(id),
+    mutationFn: () => repositories.devices.refreshProfile(id, replaceAvatar),
     onSuccess: async (device) => {
       await queryClient.cancelQueries({
         queryKey: queryKeys.devices.detail(id),

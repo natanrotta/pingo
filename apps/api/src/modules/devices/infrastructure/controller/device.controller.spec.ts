@@ -151,12 +151,21 @@ describe("DeviceController", () => {
 
     await controller.refreshProfile(req, res);
 
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1", false);
     expect(status).toHaveBeenCalledWith(202);
     expect(json).toHaveBeenCalledWith({
       ok: true,
       data: { id: "d1", profile: { refreshing: true } },
     });
+  });
+
+  it("forwards an explicit avatar replacement", async () => {
+    const { req, res } = mockReqRes({
+      params: { id: "d1" },
+      query: { replaceAvatar: "true" },
+    });
+    await controller.refreshProfile(req, res);
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "d1", true);
   });
 
   it("uploadAvatar → 200 with the device, passing the uploaded file", async () => {

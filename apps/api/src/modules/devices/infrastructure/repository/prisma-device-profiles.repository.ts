@@ -120,13 +120,15 @@ export class PrismaDeviceProfilesRepository implements IDeviceProfilesRepository
             }),
           },
         });
-        // Its own statement, guarded by the row: a photo the user uploaded,
-        // even while this refresh ran, is never replaced.
+        // A newer upload wins even if it landed during the provider request.
         let photoKept = true;
         if (profile && profile.avatarKey !== undefined) {
           const { count } = await tx.device.updateMany({
-            where: { id: deviceId, avatar_uploaded_at: null },
-            data: { avatar_key: profile.avatarKey },
+            where: {
+              id: deviceId,
+              avatar_uploaded_at: profile.replaceUploadedAt ?? null,
+            },
+            data: { avatar_key: profile.avatarKey, avatar_uploaded_at: null },
           });
           if (count)
             await storePhoto(

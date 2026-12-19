@@ -29,7 +29,7 @@ describe("QrConnectModal", () => {
     renderWithProviders(modal(true));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(devices.refreshProfile).toHaveBeenCalledTimes(1);
-    expect(devices.refreshProfile).toHaveBeenCalledWith("d1");
+    expect(devices.refreshProfile).toHaveBeenCalledWith("d1", false);
   });
 
   it("does not close because of the last time it connected", async () => {
