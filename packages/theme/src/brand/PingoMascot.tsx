@@ -6,8 +6,8 @@ import { useIdleQuirk } from "./mascotQuirks";
 import { LID_CLOSED, PINGO_QUIRKS, pingoQuirkCss, type PingoQuirk } from "./pingoQuirks";
 
 /**
- * Pingo, the face of the product: a plump penguin with a messy tuft and
- * oversized glasses, whose eyes follow the cursor. ONE component draws him
+ * Pingo, the face of the product: a penguin in high-tops and a backwards
+ * snapback, whose eyes follow the cursor. ONE component draws him
  * everywhere, from the logo tile to the sign-in screen.
  *
  * The 3D read comes entirely from gradients, so it is the same picture at 28px
@@ -46,13 +46,13 @@ export interface PingoMascotProps {
 
 const SIZES: Record<PingoSize, number> = { xs: 20, sm: 28, md: 44, lg: 96, xl: 160 };
 
-const VIEW_BOX = { full: "0 0 100 100", face: "14 -1 72 72" } as const;
+const VIEW_BOX = { full: "0 0 100 100", face: "8 -5 72 72" } as const;
 /** Where the eyes sit, as a fraction of each frame's height. */
-const EYE_LINE = { full: 0.41, face: 0.58 } as const;
+const EYE_LINE = { full: 0.27, face: 0.61 } as const;
 
 /** How far the eyes travel toward the cursor, in viewBox units. */
 const GAZE_REACH = 2.6;
-/** The glasses follow the eyes at a fraction of their travel: the parallax is the depth. */
+/** The cheeks follow the eyes at a fraction of their travel: the parallax is the depth. */
 const FACE_PARALLAX = 0.45;
 /** Pixels from the mascot at which the eyes are fully turned. */
 const GAZE_FULL_AT = 160;
@@ -83,12 +83,12 @@ const hop = keyframes`
   75%      { transform: translateY(0) scale(1, 1); }
 `;
 const flapLeft = keyframes`
-  0%, 100% { transform: rotate(25deg); }
-  50%      { transform: rotate(70deg); }
+  0%, 100% { transform: rotate(110deg); }
+  50%      { transform: rotate(162deg); }
 `;
 const flapRight = keyframes`
   0%, 100% { transform: rotate(0deg); }
-  50%      { transform: rotate(-16deg); }
+  50%      { transform: rotate(-44deg); }
 `;
 const blink = keyframes`
   0%, 92%, 100% { transform: translateY(0); }
@@ -96,8 +96,8 @@ const blink = keyframes`
 `;
 const wiggle = keyframes`
   0%, 100% { transform: rotate(0deg); }
-  25%      { transform: rotate(-9deg); }
-  75%      { transform: rotate(9deg); }
+  25%      { transform: rotate(-4deg); }
+  75%      { transform: rotate(4deg); }
 `;
 const talk = keyframes`
   0%, 100% { transform: translateY(0); }
@@ -161,17 +161,17 @@ export function PingoMascot({
       css={{
         "& [data-part]": { transformBox: "fill-box", transformOrigin: "center" },
         "& [data-part='body']": { transformOrigin: "50% 100%", animation: loop(bodyMotion) },
-        "& [data-part='pose'], & [data-part='tuft']": { transformOrigin: "50% 100%" },
-        "& [data-part='tuft']": {
+        "& [data-part='pose'], & [data-part='cap']": { transformOrigin: "50% 100%" },
+        "& [data-part='cap']": {
           animation: state === "speaking" || isHappy ? loop(wiggle) : "none",
         },
         // Flippers pivot at the shoulder.
         "& [data-part='flipper-left']": {
-          transformOrigin: "84% 22%",
+          transformOrigin: "14% 29%",
           animation: isHappy ? loop(flapLeft) : "none",
         },
         "& [data-part='flipper-right']": {
-          transformOrigin: "70% 0%",
+          transformOrigin: "61% 17%",
           animation: isHappy ? loop(flapRight) : "none",
         },
         "& [data-part='lid-left'], & [data-part='lid-right']": { animation: loop(blink, BLINK) },
@@ -206,130 +206,130 @@ export function PingoMascot({
         <Paints uid={uid} />
 
         {/* Contact shadow: what puts him ON the page, not over it. */}
-        <ellipse cx="50" cy="94.5" rx="31" ry="4" fill={ref("ground")} />
+        {crop === "full" && <ellipse cx="51" cy="94.5" rx="34" ry="4" fill={ref("ground")} />}
 
         <g data-part="body">
           <g data-part="pose">
-            <path data-part="foot-left" d={FOOT_LEFT} fill={ref("beak")} />
-            <path data-part="foot-right" d={FOOT_RIGHT} fill={ref("beak")} />
-
-            <g data-part="flipper-left">
-              <path d={FLIPPER_LEFT} fill={ref("wing")} stroke={RIM} {...RIM_STROKE} />
-            </g>
-            <g data-part="tuft">
-              <path d={TUFT} fill={ref("wing")} stroke={RIM} {...RIM_STROKE} />
-            </g>
-
-            {/* The rim is a hairline of light: without it, a black penguin
-                disappears on a black page. */}
-            <path d={BODY} fill={ref("coat")} stroke={RIM} {...RIM_STROKE} />
-            <ellipse
-              cx="35"
-              cy="21.5"
-              rx="11"
-              ry="4.6"
-              transform="rotate(-28 35 21.5)"
-              fill={ref("sheen")}
-            />
-
-            <g clipPath={ref("clip-body")}>
-              <path d={BELLY} fill={ref("belly")} />
-              <path d={BELLY} fill={ref("shade")} />
-              <path
-                d={FLIPPER_RIGHT}
-                fill="#5b2b4a"
-                opacity="0.22"
-                transform="translate(-1.4 -1)"
-              />
-            </g>
-            <g data-part="flipper-right">
-              <path d={FLIPPER_RIGHT} fill={ref("wing")} stroke={RIM} {...RIM_STROKE} />
-            </g>
-
-            <g fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round">
-              <path d="M29 24.6 Q33 21.6 38 22.4" />
-              <path d="M62 21 Q67 19.8 71 23" />
-            </g>
-
-            <g ref={faceRef} data-part="face">
-              <g data-part="glasses">
-                {/* Worn crooked. The tilt sits on a plain group: a CSS
-                    transform on a `data-part` would replace the attribute. */}
-                <g transform="rotate(-4 50 40)">
-                  <g fill="#23273f" opacity="0.2">
-                    <rect {...LENS_LEFT} y="29.6" />
-                    <rect {...LENS_RIGHT} y="29.6" />
-                  </g>
-                  <rect {...LENS_LEFT} fill={ref("lens")} />
-                  <rect {...LENS_RIGHT} fill={ref("lens")} />
-
-                  <g clipPath={ref("clip-lenses")}>
-                    <g ref={eyesRef} data-part="eyes">
-                      {isHappy ? (
-                        // Eyes squeezed shut in a grin, "^ ^".
-                        <g
-                          fill="none"
-                          stroke={ref("pupil")}
-                          strokeWidth="3.2"
-                          strokeLinecap="round"
-                        >
-                          <path d="M28 45 Q34.5 35.5 41 45" />
-                          <path d="M59 45 Q65.5 35.5 72 45" />
-                        </g>
-                      ) : (
-                        // `look` darts the eyes on a quirk, on top of the gaze.
-                        <g data-part="look">
-                          <Eye cx={35.5} iris={ref("iris")} pupil={ref("pupil")} />
-                          <Eye cx={64.5} iris={ref("iris")} pupil={ref("pupil")} />
-                        </g>
-                      )}
-                    </g>
-
-                    {/* Half-lowered lids give him the unimpressed look. A
-                        blink, a wink and sleep all slide the same lids. */}
-                    {!isHappy && (
-                      <>
-                        <Lid part="lid-left" x={19} edge={36.2} fill={ref("lid")} />
-                        <Lid part="lid-right" x={50} edge={35} fill={ref("lid")} />
-                      </>
-                    )}
-
-                    <g data-part="glint" fill="#ffffff" opacity="0">
-                      <path d="M32 55 L40 26 L44 26 L36 55 Z" />
-                      <path d="M63 55 L71 26 L75 26 L67 55 Z" />
-                    </g>
-                  </g>
-
-                  <g fill="none" stroke={ref("frame")} strokeWidth="4.4">
-                    <rect {...LENS_LEFT} />
-                    <rect {...LENS_RIGHT} />
-                  </g>
-                  <g
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeOpacity="0.4"
-                    strokeWidth="0.9"
-                    strokeLinecap="round"
-                  >
-                    <path d="M22 35 Q22.5 29 29 28.4" />
-                    <path d="M53 35 Q53.5 29 60 28.4" />
+            {crop === "full" && (
+              <>
+                <g data-part="foot-right">
+                  <Sneaker paint={ref} />
+                </g>
+                <g data-part="foot-left">
+                  <g transform="translate(-18 2) rotate(4 62 87)">
+                    <Sneaker paint={ref} />
                   </g>
                 </g>
+                <path
+                  d="M33 34C31 44 30 67 23 76Q20 80 16 80Q22 84 32 82C40 93 63 90 69 77Q78 64 63 32Z"
+                  fill={ref("coat")}
+                  {...rim}
+                />
+                <path d="M45 35C48 49 39 62 40 76C41 92 64 89 70 72Q75 60 59 32Z" fill={ref("belly")} />
+                <path d="M39 48Q50 66 68 56L67 52Z" fill="#374264" opacity=".21" />
+                <g data-part="flipper-right">
+                  <path
+                    d="M62 39C70 38 78 51 74 55C71 58 62 51 52 57Q49 47 65 47Q59 42 62 39"
+                    fill={ref("wing")}
+                    {...rim}
+                  />
+                </g>
+                <g data-part="flipper-left">
+                  <path
+                    d="M35 43C29 51 51 62 64 57C72 54 68 49 61 50C48 51 43 36 35 43Z"
+                    fill={ref("wing")}
+                    {...rim}
+                  />
+                  <path d="M45 44Q54 52 64 51Q54 54 45 44" fill="#607498" opacity=".46" />
+                </g>
+              </>
+            )}
+            <g transform={crop === "face" ? undefined : "translate(17 1) scale(.65)"}>
+              <g transform="rotate(5 50 37)">
+                <path d="M28 26Q4 32 10 37Q15 41 32 38Z" fill={ref("gold")} {...rim} />
+                <path d="M11 37Q16 34 29 34L28 40Q15 40 11 37" fill="#a4510c" />
+                <path
+                  d="M22 36C22 16 35 11 51 11C70 11 77 23 78 39C81 54 68 60 52 60C34 60 18 55 22 36Z"
+                  fill={ref("coat")}
+                  {...rim}
+                />
+                <g data-part="face" ref={faceRef}>
+                  <path
+                    d="M52 36C48 22 31 23 30 39C20 46 30 58 50 60C68 62 82 50 73 41C74 25 59 24 52 36"
+                    fill={ref("belly")}
+                  />
+                  <g fill={ref("blush")}>
+                    <ellipse cx="34" cy="46" rx="6" ry="3.5" />
+                    <ellipse cx="70" cy="46" rx="5" ry="3" />
+                  </g>
+                  <path d="M33 34Q39 28 46 34Q39 31 33 34M59 34Q65 30 70 34Q65 33 59 34" fill="#151c30" />
+                  <g clipPath={ref("eyes")}>
+                    <rect x="30" y="31" width="44" height="17" fill={ref("sclera")} />
+                    <g data-part="eyes" ref={eyesRef}>
+                      <g data-part="look">
+                        {[42, 62].map((x) => (
+                          <g key={x}>
+                            <circle
+                              cx={x}
+                              cy="39.4"
+                              r="4.4"
+                              fill={ref("iris")}
+                              stroke="#291821"
+                              strokeWidth=".6"
+                            />
+                            <circle cx={x} cy="39" r="3.2" fill="#080d1b" />
+                            <circle cx={x - 1.5} cy="39" r="1" fill="white" />
+                            <circle cx={x + 1.8} cy="40.2" r=".65" fill="#fff" />
+                          </g>
+                        ))}
+                      </g>
+                    </g>
+                    <g data-part="glint" opacity="0" fill="#fff">
+                      <path d="M39 32H43L38 47H34ZM60 32H64L59 47H55Z" />
+                    </g>
+                    {["left", "right"].map((side, i) => (
+                      <g key={side} data-part={`lid-${side}`}>
+                        <rect x={31 + i * 22} y="15" width="21" height="17" fill={ref("belly")} />
+                      </g>
+                    ))}
+                  </g>
+                  <path d="M33 36Q41 36 48 39Q37 38 33 36M57 39Q63 36 71 36Q66 38 57 39" fill="#11172a" />
+                  <g transform="translate(2 1) rotate(4 53 46)">
+                    <path d="M43 47Q53 63 63 46Z" fill="#79505e" opacity=".18" />
+                    <path data-part="beak-lower" d="M42 46Q53 62 64 44Z" fill={ref("orange")} />
+                    <path d="M42 46Q52 57 64 44Q53 48 42 46" fill="#67221c" />
+                    <path
+                      d="M41 45.5C47 46 48 41 53 41S59 45 64 43.5Q64 46 55 49Q51 50 41 45.5"
+                      fill={ref("gold")}
+                    />
+                    <path d="M41 45Q49 49 54 48.5Q61 47 64 43.5Q64 46 55 49.6Q49 51 41 45" fill="#6b2a15" />
+                    <path d="M49 45Q52 41 56 44Q53 43 49 45" fill="#fff3af" />
+                  </g>
+                </g>
+                <g data-part="cap">
+                  <path d="M21 33C19 14 29 5 47 5Q73 4 77 31Q49 19 21 33Z" fill={ref("cap")} {...rim} />
+                  <path d="M21 33C19 14 29 5 47 5Q32 9 34 28Z" fill={ref("gold")} />
+                  <path d="M35 28Q33 10 47 5Q60 6 65 19" fill="none" stroke="#12192b" strokeWidth=".65" />
+                  <path d="M47 25C47 10 70 12 72 29Z" fill="#090e1b" stroke="#57647b" strokeWidth=".65" />
+                  <path d="M47 21Q59 20 72 24L73 29Q60 25 47 26Z" fill={ref("gold")} />
+                  {[51, 55, 59, 63, 67].map((x, i) => (
+                    <circle key={x} cx={x} cy={23.3 + i * i * 0.12} r=".85" fill="#7e400d" />
+                  ))}
+                  <path d="M21 33Q47 18 77 31" fill="none" stroke="#0b1123" strokeWidth="1.6" />
+                  <path
+                    d="M23 30Q32 25 44 24"
+                    stroke="#fff"
+                    strokeOpacity=".4"
+                    strokeWidth=".55"
+                    fill="none"
+                    strokeDasharray="1 1"
+                  />
+                  <ellipse cx="46" cy="5" rx="3.2" ry="1.5" fill={ref("gold")} />
+                  <circle cx="40" cy="16" r="1.25" fill="#172039" stroke="#69758e" strokeWidth=".5" />
+                </g>
               </g>
-
-              <path data-part="beak-lower" d={BEAK_LOWER} fill="#b4530b" />
-              <path d={BEAK} fill={ref("beak")} />
-              <path
-                d="M44.5 54.2 Q50 56.6 55.5 54.2"
-                fill="none"
-                stroke="#b4530b"
-                strokeWidth="1.1"
-                strokeLinecap="round"
-              />
-              <ellipse cx="48" cy="51" rx="2.6" ry="0.9" fill="#ffffff" opacity="0.6" />
+              <Snore />
             </g>
-
-            <Snore />
           </g>
         </g>
       </svg>
@@ -337,36 +337,26 @@ export function PingoMascot({
   );
 }
 
-function Eye({ cx, iris, pupil }: { cx: number; iris: string; pupil: string }) {
+const rim = { stroke: "#a8c7ff", strokeWidth: 0.6, strokeOpacity: 0.42 };
+
+function Sneaker({ paint }: { paint: (name: string) => string }) {
   return (
     <>
-      <circle cx={cx} cy="42" r="9.6" fill={iris} />
-      <circle cx={cx} cy="42" r="6.2" fill={pupil} />
-      <circle cx={cx + 2.7} cy="39" r="2.2" fill="#ffffff" />
-      <circle cx={cx - 2.5} cy="45.4" r="1" fill="#ffffff" opacity="0.7" />
+      <path d="M52 83Q61 85 67 81L71 86Q81 86 80 94Q69 97 52 94Z" fill={paint("wing")} stroke="#0d1528" />
+      <path d="M68 92Q70 86 77 88Q81 89 80 94Q65 97 52 94V91Z" fill={paint("belly")} />
+      <path d="M52 93Q68 95 80 93" stroke="#374259" strokeWidth=".7" fill="none" />
+      <path
+        d="M64 86L68 84M66 88L70 86M68 90L72 88"
+        stroke="#ffc442"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <circle cx="58" cy="88" r="2.3" fill="#fff" />
+      <path d="M58 86L59.5 89H56.5Z" fill="#273550" />
     </>
   );
 }
 
-/** An eyelid, tall enough to cover the lens once it slides down by `LID_CLOSED`. */
-function Lid({ part, x, edge, fill }: { part: string; x: number; edge: number; fill: string }) {
-  return (
-    <g data-part={part}>
-      <rect x={x} y={edge - 26} width="31" height="26" fill={fill} />
-      <path d={`M${x} ${edge} h31`} stroke="#1c2036" strokeWidth="1.2" />
-      {/* The closed eye, "◡". Behind the frame until the lid comes down. */}
-      <path
-        d={`M${x + 9} ${edge - 9} q6.5 5 13 0`}
-        fill="none"
-        stroke="#1c2036"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-    </g>
-  );
-}
-
-/** The Zzz floating up off the tuft while he sleeps. */
 function Snore() {
   const z = (x: number, y: number, s: number) => `M${x} ${y} h${s} l-${s} ${s} h${s}`;
   return (
@@ -390,104 +380,58 @@ function Snore() {
 function Paints({ uid }: { uid: string }) {
   return (
     <defs>
-      <radialGradient id={`${uid}-coat`} cx="0.38" cy="0.3" r="0.85" fx="0.3" fy="0.16">
-        <stop offset="0" stopColor="#66708f" />
-        <stop offset="0.35" stopColor="#343b57" />
-        <stop offset="0.72" stopColor="#1c2036" />
-        <stop offset="1" stopColor="#0e1020" />
+      <radialGradient id={`${uid}-coat`} cx=".34" cy=".24" r=".81">
+        <stop stopColor="#455679" />
+        <stop offset=".52" stopColor="#19253d" />
+        <stop offset=".9" stopColor="#080f21" />
+        <stop offset="1" stopColor="#26324a" />
       </radialGradient>
-      <radialGradient id={`${uid}-wing`} cx="0.5" cy="0.5" r="0.7" fx="0.35" fy="0.2">
-        <stop offset="0" stopColor="#4b5475" />
-        <stop offset="0.6" stopColor="#262b45" />
-        <stop offset="1" stopColor="#12152a" />
+      <radialGradient id={`${uid}-wing`} cx=".36" cy=".23" r=".78">
+        <stop stopColor="#40506c" />
+        <stop offset=".7" stopColor="#172137" />
+        <stop offset="1" stopColor="#070f21" />
       </radialGradient>
-      <linearGradient id={`${uid}-belly`} x1="0.45" y1="0" x2="0.55" y2="1">
-        <stop offset="0" stopColor="#ffffff" />
-        <stop offset="0.5" stopColor="#fff6f1" />
-        <stop offset="0.78" stopColor="#ffd3c1" />
-        <stop offset="1" stopColor="#f39c86" />
+      <radialGradient id={`${uid}-belly`} cx=".45" cy=".4" r=".65">
+        <stop stopColor="white" />
+        <stop offset=".56" stopColor="#fffdf9" />
+        <stop offset=".88" stopColor="#d9e2ef" />
+        <stop offset="1" stopColor="#99afca" />
+      </radialGradient>
+      <radialGradient id={`${uid}-cap`} cx=".32" cy=".06" r=".85">
+        <stop stopColor="#687691" />
+        <stop offset=".65" stopColor="#34435e" />
+        <stop offset="1" stopColor="#19243a" />
+      </radialGradient>
+      <radialGradient id={`${uid}-blush`}>
+        <stop stopColor="#ff9671" stopOpacity=".24" />
+        <stop offset="1" stopColor="#ff9471" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${uid}-sclera`} x2="0" y2="1">
+        <stop stopColor="#72829d" />
+        <stop offset=".64" stopColor="#fff" />
       </linearGradient>
-      <radialGradient id={`${uid}-shade`} cx="0.4" cy="0.35" r="0.75">
-        <stop offset="0.6" stopColor="#5b2b4a" stopOpacity="0" />
-        <stop offset="1" stopColor="#5b2b4a" stopOpacity="0.28" />
-      </radialGradient>
-      <radialGradient id={`${uid}-sheen`}>
-        <stop offset="0" stopColor="#ffffff" stopOpacity="0.5" />
-        <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id={`${uid}-lens`} cx="0.5" cy="0.6" r="0.7">
-        <stop offset="0" stopColor="#ffffff" />
-        <stop offset="1" stopColor="#dfe4ee" />
-      </radialGradient>
-      <radialGradient id={`${uid}-iris`} cx="0.5" cy="0.62" r="0.55">
-        <stop offset="0" stopColor="#ffd166" />
-        <stop offset="0.6" stopColor="#f7a325" />
-        <stop offset="1" stopColor="#c9660e" />
-      </radialGradient>
-      <radialGradient id={`${uid}-pupil`} cx="0.4" cy="0.35" r="0.7">
-        <stop offset="0" stopColor="#35304a" />
-        <stop offset="1" stopColor="#0b0912" />
-      </radialGradient>
-      <linearGradient id={`${uid}-frame`} x1="0" y1="0" x2="0.6" y2="1">
-        <stop offset="0" stopColor="#3a3f52" />
-        <stop offset="0.4" stopColor="#14151d" />
-        <stop offset="1" stopColor="#07080c" />
+      <linearGradient id={`${uid}-iris`} x2="0" y2="1">
+        <stop stopColor="#131526" />
+        <stop offset=".6" stopColor="#663113" />
+        <stop offset="1" stopColor="#ffa530" />
       </linearGradient>
-      <linearGradient id={`${uid}-beak`} x1="0.2" y1="0" x2="0.7" y2="1">
-        <stop offset="0" stopColor="#ffd05a" />
-        <stop offset="0.5" stopColor="#ffa62b" />
-        <stop offset="1" stopColor="#e87412" />
+      <linearGradient id={`${uid}-gold`} x2=".35" y2="1">
+        <stop stopColor="#fff0a1" />
+        <stop offset=".35" stopColor="#ffca3c" />
+        <stop offset=".75" stopColor="#ff9d0e" />
+        <stop offset="1" stopColor="#e86b0a" />
       </linearGradient>
-      <linearGradient id={`${uid}-lid`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#7682ab" />
-        <stop offset="1" stopColor="#a9b4d6" />
+      <linearGradient id={`${uid}-orange`} x2="0" y2="1">
+        <stop stopColor="#b4390d" />
+        <stop offset="1" stopColor="#ff921d" />
       </linearGradient>
       <radialGradient id={`${uid}-ground`}>
-        <stop offset="0" stopColor="#15172a" stopOpacity="0.32" />
+        <stop stopColor="#15172a" stopOpacity=".5" />
         <stop offset="1" stopColor="#15172a" stopOpacity="0" />
       </radialGradient>
-      <clipPath id={`${uid}-clip-body`}>
-        <path d={BODY} />
-      </clipPath>
-      <clipPath id={`${uid}-clip-lenses`}>
-        <rect {...LENS_LEFT} />
-        <rect {...LENS_RIGHT} />
+      <clipPath id={`${uid}-eyes`}>
+        <path d="M34 37Q42 37 48 39C48 47 34 46 34 37M57 39Q64 37 70 37C69 46 57 46 57 39" />
       </clipPath>
     </defs>
   );
 }
-
-const RIM = "#aab4d8";
-const RIM_STROKE = { strokeOpacity: 0.3, strokeWidth: 0.6 } as const;
-
-const LENS_LEFT = { x: 21, y: 28, width: 27, height: 25, rx: 8.5 } as const;
-const LENS_RIGHT = { ...LENS_LEFT, x: 52 } as const;
-
-/** An egg, wide at the bottom. */
-const BODY =
-  "M50 14 C68 14 78 25 81 42 C83 54 88 62 87 74 C85 87 70 91 50 91 " +
-  "C30 91 15 87 13 74 C12 62 17 54 19 42 C22 25 32 14 50 14 Z";
-/** The white of the face and the belly, one shape pinched at the neck. */
-const BELLY =
-  "M47 30 C62 27 75 33 75 45 C75 52 73 55 70 58 C77 68 77 80 70 92 " +
-  "L28 92 C18 82 19 66 27 57 C24 53 23 50 23.5 45 C24.5 36 34 31 47 30 Z";
-const TUFT =
-  "M42 19 C39 13 36 10.5 31 9.5 C36 8 41 8.8 44.5 11 C43 7 43.5 3.6 45.5 0.5 " +
-  "C47 4 49.5 6.4 51.5 8 C53 4.2 56.5 1.8 61 1.6 C58 4.4 57 7.4 57.2 10 " +
-  "C60.4 8.6 64.5 8.8 68 11 C63 11.8 59.5 14.5 58 19 Z";
-const FLIPPER_LEFT =
-  "M19 50 C10 55 3.5 67 5 78 C5.8 83 11 82.5 14.5 78.5 C19 73 22 64 23 55 Z";
-/** Folded over the belly. */
-const FLIPPER_RIGHT =
-  "M80.5 52 C91 60 92.5 77 83 85.5 C75 92 63 90 57.5 82.5 " +
-  "C68 83.5 74.5 76.5 75.5 66 C76 60 77 55 80.5 52 Z";
-const FOOT_LEFT =
-  "M24 92.5 C23 88 30 85 35 86 C42 84 48 88 46.5 92.5 C45.5 95.6 42.5 95.4 41 93.8 " +
-  "C39.5 96.2 36.2 96.2 34.8 94 C33 96.2 30 96 29 93.8 C27.5 95.4 24.6 95.2 24 92.5 Z";
-const FOOT_RIGHT =
-  "M76 92.5 C77 88 70 85 65 86 C58 84 52 88 53.5 92.5 C54.5 95.6 57.5 95.4 59 93.8 " +
-  "C60.5 96.2 63.8 96.2 65.2 94 C67 96.2 70 96 71 93.8 C72.5 95.4 75.4 95.2 76 92.5 Z";
-const BEAK =
-  "M42.8 51.2 C46 48.2 54 48.2 57.2 51.2 C58.6 53 54 60.8 50 61.6 C46 60.8 41.4 53 42.8 51.2 Z";
-/** Hidden behind the beak until he speaks. */
-const BEAK_LOWER = "M44.5 54 C47 52.6 53 52.6 55.5 54 C55.6 57 53 60.8 50 61.4 C47 60.8 44.4 57 44.5 54 Z";

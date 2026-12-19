@@ -8,13 +8,13 @@ import { keyframes } from "@emotion/react";
  *   wink     one eyelid drops while the head tilts
  *   look     the eyes dart left, right and up, curious
  *   wave     the left flipper goes up and waves hello
- *   boing    a little hop, the tuft wobbling like a spring
+ *   boing    a little hop, the cap wobbling like a spring
  *   waddle   a penguin walk on the spot, feet lifting in turn
- *   glasses  the glasses slip down the beak and he tosses them back up
- *   sleepy   (after the mouse and keyboard rest) eyelids close, the tuft droops, Zzz
+ *   cap      he tips his cap with a nod
+ *   sleepy   (after the mouse and keyboard rest) eyelids close, the cap droops, Zzz
  */
 
-export type PingoQuirk = "wink" | "look" | "wave" | "boing" | "waddle" | "glasses";
+export type PingoQuirk = "wink" | "look" | "wave" | "boing" | "waddle" | "cap";
 
 /** Seconds of one run of each quirk. */
 export const PINGO_QUIRKS: Record<PingoQuirk, number> = {
@@ -23,14 +23,14 @@ export const PINGO_QUIRKS: Record<PingoQuirk, number> = {
   wave: 2.8,
   boing: 1.6,
   waddle: 3.2,
-  glasses: 2.8,
+  cap: 2.8,
 };
 /** Seconds the eyelids take to close when he falls asleep; the snore then loops. */
 const FALL_ASLEEP = 1.8;
 const BREATHE = 3.4;
 
-/** How far an eyelid travels to cover the lens, in viewBox units. */
-export const LID_CLOSED = 15;
+/** How far an eyelid travels to cover the eye, in viewBox units. */
+export const LID_CLOSED = 13;
 
 const winkLid = keyframes`
   0%, 18%, 62%, 100% { transform: translateY(0); }
@@ -53,12 +53,12 @@ const lookLean = keyframes`
 `;
 const waveHello = keyframes`
   0%, 100% { transform: rotate(0deg); }
-  15%      { transform: rotate(110deg); }
-  27%      { transform: rotate(85deg); }
-  39%      { transform: rotate(118deg); }
-  51%      { transform: rotate(85deg); }
-  63%      { transform: rotate(118deg); }
-  80%      { transform: rotate(98deg); }
+  15%      { transform: rotate(188deg); }
+  27%      { transform: rotate(162deg); }
+  39%      { transform: rotate(204deg); }
+  51%      { transform: rotate(162deg); }
+  63%      { transform: rotate(204deg); }
+  80%      { transform: rotate(180deg); }
 `;
 const waveLean = keyframes`
   0%, 100% { transform: rotate(0deg); }
@@ -71,10 +71,10 @@ const boingHop = keyframes`
   66%      { transform: translateY(0) scale(1.06, 0.94); }
   80%      { transform: translateY(0) scale(1, 1); }
 `;
-const boingTuft = keyframes`
+const boingCap = keyframes`
   0%, 100% { transform: rotate(0deg); }
-  30%      { transform: rotate(-14deg); }
-  45%      { transform: rotate(12deg); }
+  30%      { transform: rotate(-7deg); }
+  45%      { transform: rotate(6deg); }
   60%      { transform: rotate(-8deg); }
   75%      { transform: rotate(5deg); }
   88%      { transform: rotate(-2deg); }
@@ -98,13 +98,13 @@ const waddleFlipper = keyframes`
   12%, 37%, 62% { transform: rotate(8deg); }
   25%, 50%, 75% { transform: rotate(30deg); }
 `;
-const glassesSlip = keyframes`
+const capSlip = keyframes`
   0%, 100%  { transform: translateY(0) rotate(0deg); }
-  30%, 52%  { transform: translateY(4px) rotate(3deg); }
+  30%, 52%  { transform: translateY(2px) rotate(6deg); }
   64%       { transform: translateY(-1.5px) rotate(-1deg); }
   74%       { transform: translateY(0) rotate(0deg); }
 `;
-const glassesNod = keyframes`
+const capNod = keyframes`
   0%, 100%  { transform: rotate(0deg) translateY(0); }
   30%, 52%  { transform: rotate(2deg) translateY(1px); }
   64%       { transform: rotate(-2deg) translateY(-2px); }
@@ -118,7 +118,7 @@ const lidClose = keyframes`
 `;
 const droop = keyframes`
   0%   { transform: rotate(0deg); }
-  100% { transform: rotate(22deg); }
+  100% { transform: rotate(7deg); }
 `;
 const breathe = keyframes`
   0%, 100% { transform: rotate(-3deg) translateY(0) scale(1, 1); }
@@ -148,19 +148,19 @@ export function pingoQuirkCss() {
     [when("wave", "pose")]: { animation: run(waveLean, PINGO_QUIRKS.wave) },
 
     [when("boing", "pose")]: { animation: run(boingHop, PINGO_QUIRKS.boing) },
-    [when("boing", "tuft")]: { animation: run(boingTuft, PINGO_QUIRKS.boing) },
+    [when("boing", "cap")]: { animation: run(boingCap, PINGO_QUIRKS.boing) },
 
     [when("waddle", "pose")]: { animation: run(waddleSway, PINGO_QUIRKS.waddle) },
     [when("waddle", "foot-left")]: { animation: run(waddleFootLeft, PINGO_QUIRKS.waddle) },
     [when("waddle", "foot-right")]: { animation: run(waddleFootRight, PINGO_QUIRKS.waddle) },
     [when("waddle", "flipper-left")]: { animation: run(waddleFlipper, PINGO_QUIRKS.waddle) },
 
-    [when("glasses", "glasses")]: { animation: run(glassesSlip, PINGO_QUIRKS.glasses) },
-    [when("glasses", "pose")]: { animation: run(glassesNod, PINGO_QUIRKS.glasses) },
+    [when("cap", "cap")]: { animation: run(capSlip, PINGO_QUIRKS.cap) },
+    [when("cap", "pose")]: { animation: run(capNod, PINGO_QUIRKS.cap) },
 
     [when("sleepy", "pose")]: { animation: run(breathe, BREATHE) },
     [when("sleepy", "lid-left", "lid-right")]: { animation: once(lidClose, FALL_ASLEEP) },
-    [when("sleepy", "tuft")]: { animation: once(droop, FALL_ASLEEP) },
+    [when("sleepy", "cap")]: { animation: once(droop, FALL_ASLEEP) },
     [when("sleepy", "zzz")]: { opacity: 1 },
     [when("sleepy", "z1", "z2", "z3")]: {
       opacity: 0,

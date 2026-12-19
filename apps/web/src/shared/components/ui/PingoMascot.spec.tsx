@@ -133,7 +133,7 @@ describe("the gaze", () => {
     expect(offset("eyes")).toEqual({ x: 0, y: 0 });
   });
 
-  it("moves the glasses less than the eyes, so the face has depth", async () => {
+  it("moves the face less than the eyes, so the face has depth", async () => {
     renderWithProviders(<PingoMascot />);
     await pointerTo(600, 0);
     expect(offset("face").x).toBeGreaterThan(0);
@@ -223,7 +223,7 @@ describe("the states", () => {
     expect(animationSeconds(mascot("idle"), "beak-lower")).toBe(0);
   });
 
-  it("glints the lenses only while thinking", () => {
+  it("glints the eyes only while thinking", () => {
     renderWithProviders(
       <>
         <PingoMascot state="idle" />

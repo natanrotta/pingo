@@ -91,7 +91,7 @@ const MASCOT_QUIRKS = [
   "wave",
   "boing",
   "waddle",
-  "glasses",
+  "cap",
   "sleepy",
 ] as const;
 const STATUSES = ["success", "info", "warning", "error", "neutral"] as const;
