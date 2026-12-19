@@ -7,6 +7,9 @@ import { ErrorCodes } from "@shared/error/error-codes";
 import { JWT_SCOPES } from "@modules/auth/constant/jwt-scopes";
 import { extractRequestToken } from "../helpers/extract-request-token";
 
+// Root and module guards can both run during one dashboard request.
+const verifiedSessions = new WeakSet<Request>();
+
 /**
  * Session auth guard. Verifies the JWT, checks the token version against the
  * user row (revocation), and populates `req.auth`.
@@ -24,6 +27,7 @@ export function authMiddleware(options: { allowScopes?: string[] } = {}) {
     next: NextFunction,
   ): Promise<void> => {
     try {
+      if (verifiedSessions.has(req)) return next();
       const token = extractRequestToken(req);
 
       if (!token) {
@@ -66,13 +70,31 @@ export function authMiddleware(options: { allowScopes?: string[] } = {}) {
         );
       }
 
+      const context = payload.sessionId
+        ? await container
+            .resolve<
+              import("@modules/auth/domain/repository/session-store").SessionStore
+            >("SessionStore")
+            .read(payload.sessionId, payload.userId, payload.tokenVersion)
+        : null;
+      if (!payload.scope && !context)
+        throw new UnauthorizedError(
+          "Session expired",
+          undefined,
+          ErrorCodes.AUTH_TOKEN_REVOKED,
+        );
       req.auth = {
+        sessionId: payload.sessionId,
+        tokenVersion: payload.tokenVersion,
+        accounts: context?.accounts,
+        active: context?.active,
         userId: payload.userId,
-        accountId: user.accountId,
+        accountId: context?.active?.id ?? "",
         language: user.language,
         scope: payload.scope,
       };
 
+      if (!payload.scope) verifiedSessions.add(req);
       next();
     } catch (error) {
       next(error);

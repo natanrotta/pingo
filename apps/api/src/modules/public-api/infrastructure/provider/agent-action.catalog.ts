@@ -1,3 +1,5 @@
+import { prisma } from "@core/database/prisma/prisma-client";
+import { allowsTool } from "../../application/service/tool-features";
 import { injectable } from "tsyringe";
 import type {
   ApprovedActionCall,
@@ -9,7 +11,15 @@ import { runApprovedAction } from "@modules/public-api/application/action/agent-
 /** The catalog of Ações da IA, over the actions the MCP serves. */
 @injectable()
 export class AgentActionCatalog implements IAgentActionCatalog {
-  runApproved(call: ApprovedActionCall): Promise<unknown> {
-    return runApprovedAction(AGENT_ACTIONS, call);
+  async runApproved(call: ApprovedActionCall): Promise<unknown> {
+    const features = await prisma.account_feature.findMany({
+      where: { account_id: call.accountId, account: { deleted_at: null } },
+      select: { key: true },
+    });
+    const keys = features.map((f) => f.key);
+    return runApprovedAction(
+      AGENT_ACTIONS.filter((a) => allowsTool(keys, a.name, false)),
+      call,
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Flex, Text } from "@chakra-ui/react";
+import { Flex, Grid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FormField } from "@/shared/components/forms/FormField";
 import type { ScheduleInput } from "@/shared/utils/scheduleInput";
@@ -24,14 +24,13 @@ export const ScheduleFields = memo(function ScheduleFields({
   const { t } = useTranslation("common");
   return (
     <Flex direction="column" gap="1">
-      <Flex gap="3" wrap="wrap">
+      <Grid templateColumns="repeat(2, minmax(0, 1fr))" gap="3">
         <FormField
           type="date"
           label={t("schedule.date")}
           value={value.date}
           onChange={(date) => onChange({ ...value, date })}
           data-cy={`${dataCy}-date`}
-          flex="1"
         />
         <FormField
           type="time"
@@ -39,9 +38,8 @@ export const ScheduleFields = memo(function ScheduleFields({
           value={value.time}
           onChange={(time) => onChange({ ...value, time })}
           data-cy={`${dataCy}-time`}
-          flex="1"
         />
-      </Flex>
+      </Grid>
       {error ? (
         <Text fontSize="sm" color="status.error.fg" role="alert">
           {error}

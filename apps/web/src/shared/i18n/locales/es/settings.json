@@ -19,6 +19,11 @@
         "label": "Aprobaciones",
         "hint": "WhatsApp y mensaje",
         "description": "Dónde los agentes piden tu aprobación por WhatsApp y cómo llega el mensaje."
+      },
+      "team": {
+        "label": "Equipo",
+        "hint": "Personas y módulos",
+        "description": "Administra invitaciones y accesos a esta cuenta."
       }
     }
   },
@@ -388,5 +393,58 @@
       "reports": "Informes",
       "other": "Otras"
     }
+  },
+  "team": {
+    "invite": "Invitar",
+    "resend": "Reenviar",
+    "revoke": "Revocar",
+    "invitation": "Invitación a una cuenta",
+    "failed": "Invitación no válida, caducada o para otro correo.",
+    "accept": "Aceptar y abrir la cuenta",
+    "change": "Cambiar usuario",
+    "cancel": "Cancelar",
+    "ADMIN": "Administrador",
+    "USER": "Miembro",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "edit": "Editar",
+    "remove": "Eliminar",
+    "transfer": "Transferir propiedad"
+  },
+  "features": {
+    "DEVICES": "Dispositivos",
+    "WHATSAPP_QR": "WhatsApp por QR",
+    "WHATSAPP_OFFICIAL": "WhatsApp oficial",
+    "TEMPLATES": "Plantillas de WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "INSTAGRAM_INTERACTIONS": "Comentarios y menciones",
+    "INBOX": "Bandeja de entrada",
+    "SCHEDULED_MESSAGES": "Mensajes programados",
+    "CONTACTS": "Contactos",
+    "CONTACT_IMPORTS": "Importación de contactos",
+    "TAGS": "Etiquetas",
+    "PIPELINE": "Embudo de ventas",
+    "PIPELINE_WEBHOOKS": "Webhooks de entrada del embudo",
+    "EMAIL_MARKETING": "Email marketing",
+    "AI_ACTIONS": "Acciones de IA",
+    "PUBLIC_API": "API pública",
+    "MCP": "Integración MCP",
+    "DEVICE_WEBHOOKS": "Webhooks de salida"
+  },
+  "modules": {
+    "title": "Módulos de la cuenta",
+    "id": "ID de la cuenta",
+    "lookup": "Consultar",
+    "changed": "La cuenta cambió. Vuelve a consultarla.",
+    "preview": "Revisar cambios",
+    "added": "Altas",
+    "removed": "Bajas",
+    "inactive": "Inactivos por dependencia",
+    "impact": "Miembros afectados: {{members}}. Invitaciones afectadas: {{invites}}.",
+    "empty": "Esta cuenta quedará sin módulos.",
+    "confirm": "Confirmo que se eliminen los accesos. Los canales desactivados dejarán de recibir mensajes.",
+    "save": "Guardar cambios",
+    "rollback": "Cargar selección anterior",
+    "rollbackHelp": "Revisa y guarda para restaurar los módulos. Vuelve a conceder los permisos retirados de miembros e invitaciones."
   }
 }

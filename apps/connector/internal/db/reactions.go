@@ -79,7 +79,7 @@ func (d *DB) SaveReaction(ctx context.Context, deviceID string, r Reaction) erro
 		logNotConversation(deviceID, r.WaID)
 		return nil
 	}
-	return refusedDrop(deviceID, r.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, r.WaID, ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 		dropped, err := inboundDropped(ctx, tx, deviceID, r.Chat)
 		if err != nil || dropped {
 			if dropped {

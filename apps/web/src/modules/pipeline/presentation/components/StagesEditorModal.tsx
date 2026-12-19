@@ -6,7 +6,7 @@ import { MAX_STAGE_NAME_LENGTH, MAX_STAGES_PER_PIPELINE, type TagColor } from "@
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui/popover";
 import { TagColorPicker, tagColorToken } from "@/modules/contacts";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useSavePipelineStages } from "@/modules/pipeline/presentation/hooks/usePipeline";
+import { useSavePipelineStages } from "@/modules/pipeline/application/query/usePipeline";
 import {
   addStageAfter,
   canAddStage,

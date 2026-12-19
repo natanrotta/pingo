@@ -197,34 +197,49 @@ export class PrismaMessageMediaRepository implements IMessageMediaRepository {
   }
 
   releaseDeletedInternal(limit: number): Promise<string[]> {
-    return run(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`
-          UPDATE message SET media_status = 'UNAVAILABLE', media_next_at = NULL
-          WHERE media_status = 'PENDING' AND deleted_at IS NOT NULL`;
-        const freed = await tx.$queryRaw<{ media_key: string }[]>`
-          WITH gone AS (
-            SELECT id, media_key FROM message
-            WHERE deleted_at IS NOT NULL AND media_key IS NOT NULL
-            ORDER BY id
-            LIMIT ${limit}
-            FOR UPDATE SKIP LOCKED)
-          UPDATE message m
-          SET media_key = NULL, media_status = 'UNAVAILABLE', media_next_at = NULL
-          FROM gone WHERE m.id = gone.id
-          RETURNING gone.media_key`;
-        const keys = [...new Set(freed.map((row) => row.media_key))];
-        if (keys.length === 0) return [];
-        // A message sent again has the file of the one that failed.
-        const kept = await tx.message.findMany({
-          where: { media_key: { in: keys } },
-          select: { media_key: true },
-          distinct: ["media_key"],
+    return run(async () => {
+      if (limit <= 0) return [];
+      // Drain references independently of the number of distinct orphaned files.
+      for (;;) {
+        const processed = await prisma.$transaction(async (tx) => {
+          const freed = await tx.$queryRaw<{ media_key: string | null }[]>`
+ WITH gone AS (
+ SELECT id, media_key FROM message
+ WHERE deleted_at IS NOT NULL AND (media_key IS NOT NULL OR media_status='PENDING')
+ ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED)
+ UPDATE message m SET media_key=NULL,media_status='UNAVAILABLE',media_next_at=NULL
+ FROM gone WHERE m.id=gone.id RETURNING gone.media_key`;
+          const keys = [
+            ...new Set(
+              freed.flatMap((row) => (row.media_key ? [row.media_key] : [])),
+            ),
+          ].sort();
+          if (keys.length)
+            await tx.media_deletion.createMany({
+              data: keys.map((key) => ({ key, next_at: new Date(0) })),
+              skipDuplicates: true,
+            });
+          return freed.length;
         });
-        const inUse = new Set(kept.map((row) => row.media_key));
-        return keys.filter((key) => !inUse.has(key));
-      }),
-    );
+        if (processed < limit) break;
+      }
+      // A crash or a failed delete leaves a timed lease for the next sweep.
+      return prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`DELETE FROM media_deletion d WHERE next_at<=now()
+ AND EXISTS (SELECT 1 FROM message m WHERE m.media_key=d.key)`;
+        const leased = await tx.$queryRaw<{ key: string }[]>`
+ WITH due AS (
+ SELECT key FROM media_deletion d WHERE next_at<=now()
+ AND NOT EXISTS (SELECT 1 FROM message m WHERE m.media_key=d.key)
+ ORDER BY next_at,key LIMIT ${limit} FOR UPDATE SKIP LOCKED)
+ UPDATE media_deletion d SET attempts=attempts+1,next_at=now()+interval '30 minutes'
+ FROM due WHERE due.key=d.key RETURNING d.key`;
+        return leased.map((r) => r.key);
+      });
+    });
+  }
+  async completeDeletionInternal(key: string): Promise<void> {
+    await prisma.media_deletion.deleteMany({ where: { key } });
   }
 
   claimAvatarChecksInternal(

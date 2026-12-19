@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import type { Request, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
@@ -20,8 +21,8 @@ function limiter(
   return rateLimit({
     windowMs: 60 * 1000,
     max,
-    store: createRateLimitStore(prefix),
-    passOnStoreError: true,
+    store: warmCounter(createRateLimitStore(prefix)),
+    passOnStoreError: false,
     keyGenerator,
     handler: (req, res) => {
       const message = i18n.t(`errors:${ErrorCodes.RATE_LIMIT}`, {
@@ -97,8 +98,8 @@ function webhookLimiter(
   return rateLimit({
     windowMs: 60 * 1000,
     max,
-    store: createRateLimitStore(prefix),
-    passOnStoreError: true,
+    store: warmCounter(createRateLimitStore(prefix)),
+    passOnStoreError: false,
     keyGenerator,
     handler: (_req, res) => {
       res.sendStatus(429);

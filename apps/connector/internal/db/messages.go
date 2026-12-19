@@ -81,7 +81,7 @@ func (d *DB) SaveMessage(ctx context.Context, deviceID string, m Message) error 
 		logNotConversation(deviceID, m.WaID)
 		return nil
 	}
-	return refusedDrop(deviceID, m.WaID, ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return refusedDrop(deviceID, m.WaID, ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 		dropped, err := inboundDropped(ctx, tx, deviceID, m.Chat)
 		if err != nil {
 			return err
@@ -513,7 +513,7 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 		for _, chat := range groups {
 			jids = append(jids, chat.JID)
 		}
-		err := ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+		err := ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, `
 				SELECT id FROM chat WHERE device_id = $1 AND jid = ANY($2)
 				ORDER BY id FOR UPDATE`, deviceID, jids); err != nil {
@@ -539,7 +539,7 @@ func (d *DB) SeedChats(ctx context.Context, deviceID string, chats []KnownChat) 
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		err := ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+		err := ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 			return seedChat(ctx, tx, deviceID, chat)
 		}))
 		if err == nil {

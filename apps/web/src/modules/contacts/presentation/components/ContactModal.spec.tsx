@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { VirtuosoMockContext } from "react-virtuoso";
+import { ContactsTable } from "./ContactsTable";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -274,7 +277,10 @@ describe("ContactModal", () => {
     });
 
     it("lists the contact's deals, each one a link to its board with it open", async () => {
-      repositories.pipeline.listContactDeals.mockResolvedValue([deal]);
+      repositories.pipeline.listContactDeals.mockResolvedValue({
+        deals: [deal],
+        nextCursor: null,
+      });
       render(makeContact({ id: "c1" }));
       await userEvent.click(
         await screen.findByRole("tab", { name: "Negócios" }),
@@ -292,7 +298,10 @@ describe("ContactModal", () => {
     });
 
     it("says when the contact has none", async () => {
-      repositories.pipeline.listContactDeals.mockResolvedValue([]);
+      repositories.pipeline.listContactDeals.mockResolvedValue({
+        deals: [],
+        nextCursor: null,
+      });
       render(makeContact({ id: "c1" }));
       await userEvent.click(
         await screen.findByRole("tab", { name: "Negócios" }),
@@ -300,4 +309,60 @@ describe("ContactModal", () => {
       expect(await screen.findByText("Nenhum negócio ainda")).toBeVisible();
     });
   });
+});
+
+it("retains bulk selection and keyboard focus when returning to a windowed contact", async () => {
+  const rows = Array.from({ length: 10_000 }, (_, n) =>
+    makeContact({ id: String(n), name: "Pessoa " + n }),
+  );
+  function List() {
+    const [selected, setSelected] = useState(new Set<string>());
+    const [current, setCurrent] = useState<Contact | null>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <VirtuosoMockContext.Provider
+          value={{ viewportHeight: 400, itemHeight: 56 }}
+        >
+          <ContactsTable
+            contacts={rows}
+            selectedIds={selected}
+            onToggleAll={() => setSelected(new Set(rows.map((row) => row.id)))}
+            onToggle={vi.fn()}
+            onOpen={(row) => {
+              setCurrent(row);
+              setOpen(true);
+            }}
+            onDelete={vi.fn()}
+            hasMore={false}
+            loadFailed={false}
+            isLoadingMore={false}
+            onLoadMore={vi.fn()}
+          />
+        </VirtuosoMockContext.Provider>
+        <ContactModal
+          key={current?.id}
+          isOpen={open}
+          contact={current}
+          onClose={() => setOpen(false)}
+          tags={[]}
+          areTagsLoaded
+        />
+      </>
+    );
+  }
+  renderWithProviders(<List />);
+  const table = screen.getByRole("table");
+  const row = await within(table).findByRole("row", { name: /Pessoa 0/ });
+  expect(within(table).getAllByRole("row").length).toBeLessThan(50);
+  const selectAll = within(table).getAllByRole("checkbox")[0]!;
+  selectAll.focus();
+  await userEvent.keyboard(" ");
+  expect(within(row).getByRole("checkbox")).toBeChecked();
+  row.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(await field(/^Nome/)).toHaveValue("Pessoa 0");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(row).toHaveFocus());
+  expect(within(row).getByRole("checkbox")).toBeChecked();
 });

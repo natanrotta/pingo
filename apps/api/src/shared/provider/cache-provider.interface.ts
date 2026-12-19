@@ -9,6 +9,10 @@ export interface CacheStatus {
 }
 
 export interface ICacheProvider {
+  /** Reserve a read-through write before loading. Deletion cancels the reservation. */
+  reserveFill?(
+    key: string,
+  ): Promise<((value: string, ttl: number) => Promise<void>) | null>;
   get<T = string>(key: string): Promise<T | null>;
   set(key: string, value: string, ttlSeconds?: number): Promise<void>;
   delete(key: string): Promise<void>;

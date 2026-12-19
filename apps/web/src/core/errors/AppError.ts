@@ -45,3 +45,12 @@ export function retryAfterSeconds(error: unknown): number | null {
     ? Math.ceil(retryAfter)
     : null;
 }
+
+/** An absolute deadline survives remounts without restarting the server's wait. */
+export function retryDeadline(query: {
+  error: unknown;
+  errorUpdatedAt: number;
+}): number {
+  const seconds = retryAfterSeconds(query.error);
+  return seconds ? query.errorUpdatedAt + seconds * 1000 : 0;
+}

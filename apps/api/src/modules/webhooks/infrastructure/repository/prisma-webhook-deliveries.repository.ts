@@ -1,3 +1,7 @@
+import {
+  canDeliverWebhook,
+  activeDevice,
+} from "@core/database/account-features";
 import { injectable } from "tsyringe";
 import type { DeviceWebhooks } from "@pingo/shared-types";
 import { deleteInBatches } from "@core/database/delete-in-batches";
@@ -167,7 +171,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
             ORDER BY event_seq
             LIMIT 1)
           AND status = 'PENDING'
-          AND next_attempt_at <= ${now}
+          AND ${canDeliverWebhook} AND next_attempt_at <= ${now}
         RETURNING id`;
       if (!claimed) return null;
       const row = await prisma.webhook_delivery.findUnique({
@@ -182,7 +186,12 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
   async nextAttemptAt({ deviceId, hook }: DeliveryWork): Promise<Date | null> {
     try {
       const row = await prisma.webhook_delivery.findFirst({
-        where: { device_id: deviceId, hook, status: "PENDING" },
+        where: {
+          device_id: deviceId,
+          hook,
+          status: "PENDING",
+          device: activeDevice("DEVICE_WEBHOOKS"),
+        },
         orderBy: { event_seq: "asc" },
         select: { next_attempt_at: true },
       });
@@ -202,7 +211,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
       >`
         SELECT DISTINCT ON (device_id, hook) device_id, hook, next_attempt_at
         FROM webhook_delivery
-        WHERE status = 'PENDING'
+        WHERE status = 'PENDING' AND ${canDeliverWebhook}
           AND (${deviceId ?? null}::text IS NULL OR device_id = ${deviceId ?? null})
         ORDER BY device_id, hook, event_seq
         LIMIT ${limit}`;

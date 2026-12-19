@@ -1,3 +1,4 @@
+import { warmCounter } from "@core/http/middlewares/warm-counter";
 import rateLimit from "express-rate-limit";
 import { env } from "@core/config";
 import { createRateLimitStore } from "@core/http/middlewares/rate-limit-store";
@@ -13,8 +14,8 @@ const limiter = (store: string) =>
   rateLimit({
     windowMs: env.RATE_LIMIT_PUBLIC_WINDOW_MS,
     max: env.RATE_LIMIT_PUBLIC_MAX,
-    store: createRateLimitStore(store),
-    passOnStoreError: true,
+    store: warmCounter(createRateLimitStore(store)),
+    passOnStoreError: false,
     // OAuth's own error body: these endpoints never speak the API's envelope.
     handler: (_req, res) => {
       res.status(429).json({

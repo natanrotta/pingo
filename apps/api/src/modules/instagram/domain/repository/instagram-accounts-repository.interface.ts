@@ -25,6 +25,7 @@ export interface InstagramCredentials {
 
 /** A device, found by what Meta calls it. */
 export interface InstagramTarget {
+  interactionsEnabled?: boolean;
   accountId: string;
   deviceId: string;
   instagramId: string;
@@ -59,6 +60,7 @@ export interface IInstagramAccountsRepository {
   ): Promise<InstagramCredentials | null>;
   findByInstagramIdInternal(
     instagramId: string,
+    includeDisabled?: boolean,
   ): Promise<InstagramTarget | null>;
   /** Only when it changes, and then the customer is told too (the device's
    *  event log). */

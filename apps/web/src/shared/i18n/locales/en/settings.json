@@ -19,6 +19,11 @@
         "label": "Approvals",
         "hint": "WhatsApp and message",
         "description": "Where agents ask for your approval on WhatsApp and how the message arrives."
+      },
+      "team": {
+        "label": "Team",
+        "hint": "Members and modules",
+        "description": "Manage invitations and account access."
       }
     }
   },
@@ -388,5 +393,58 @@
       "reports": "Reports",
       "other": "Other"
     }
+  },
+  "team": {
+    "invite": "Invite",
+    "resend": "Resend",
+    "revoke": "Revoke",
+    "invitation": "Account invitation",
+    "failed": "Invalid, expired or addressed to another email.",
+    "accept": "Accept and open account",
+    "change": "Switch user",
+    "cancel": "Cancel",
+    "ADMIN": "Administrator",
+    "USER": "Member",
+    "retry": "Retry",
+    "save": "Save",
+    "edit": "Edit",
+    "remove": "Remove",
+    "transfer": "Transfer ownership"
+  },
+  "features": {
+    "DEVICES": "Devices",
+    "WHATSAPP_QR": "WhatsApp via QR",
+    "WHATSAPP_OFFICIAL": "Official WhatsApp",
+    "TEMPLATES": "WhatsApp templates",
+    "INSTAGRAM": "Instagram",
+    "INSTAGRAM_INTERACTIONS": "Comments and mentions",
+    "INBOX": "Inbox",
+    "SCHEDULED_MESSAGES": "Scheduled messages",
+    "CONTACTS": "Contacts",
+    "CONTACT_IMPORTS": "Contact imports",
+    "TAGS": "Tags",
+    "PIPELINE": "Sales pipeline",
+    "PIPELINE_WEBHOOKS": "Incoming pipeline webhooks",
+    "EMAIL_MARKETING": "Email marketing",
+    "AI_ACTIONS": "AI actions",
+    "PUBLIC_API": "Public API",
+    "MCP": "MCP integration",
+    "DEVICE_WEBHOOKS": "Outgoing webhooks"
+  },
+  "modules": {
+    "title": "Account modules",
+    "id": "Account ID",
+    "lookup": "Look up",
+    "changed": "The account changed. Look it up again.",
+    "preview": "Review changes",
+    "added": "Added",
+    "removed": "Removed",
+    "inactive": "Inactive due to dependencies",
+    "impact": "Members affected: {{members}}. Invitations affected: {{invites}}.",
+    "empty": "This account will have no modules.",
+    "confirm": "I confirm access removal. Disabled channels will stop receiving messages.",
+    "save": "Save changes",
+    "rollback": "Load previous selection",
+    "rollbackHelp": "Review and save to restore modules. Revoked member and invitation permissions must be granted again."
   }
 }

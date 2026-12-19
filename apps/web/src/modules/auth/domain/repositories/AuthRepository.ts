@@ -1,7 +1,9 @@
+import type { LoginChallengeDTO } from "@pingo/shared-types";
+import type { SignInInput } from "@/modules/auth/domain/entities/AuthUser";
+import type { VerifyLoginDTO } from "@pingo/shared-types";
 import type {
   AuthSession,
   AuthUser,
-  SignInInput,
   SignUpInput,
   SignUpResult,
   GoogleSignInInput,
@@ -11,8 +13,11 @@ import type {
 } from "@/modules/auth/domain/entities/AuthUser";
 
 export interface AuthRepository {
-  /** Single-user sign-in — returns the authenticated session directly. */
-  signIn(input: SignInInput): Promise<AuthSession>;
+  /** Login code verification — returns the authenticated session directly. */
+  selectAccount(accountId: string): Promise<void>;
+  beginLogin(input: SignInInput): Promise<LoginChallengeDTO>;
+  resendLogin(challengeId: string): Promise<LoginChallengeDTO>;
+  signIn(input: VerifyLoginDTO): Promise<AuthSession>;
   /** Email+password signup. The account starts unverified — instead of a
    *  session this stores a scoped token and returns the registered e-mail so
    *  the caller routes to `/verify-email`. */

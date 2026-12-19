@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   keepPreviousData,
@@ -178,6 +180,7 @@ export function useInboxChats(filter: InboxFilter, enabled = true) {
   const first = pages?.[0];
   return {
     chats,
+    retryBlocked: useRetryBlocked(retryDeadline(query)),
     isLoading: query.isLoading,
     isError: query.isError,
     /** The old list is on screen while this one loads. */

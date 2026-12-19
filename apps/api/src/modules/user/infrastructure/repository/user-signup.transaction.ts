@@ -1,3 +1,5 @@
+import { invitationHash } from "@modules/team/domain/invitation";
+import { BadRequestError } from "@shared/error";
 import type { UserAvatarRef } from "@pingo/shared-types";
 import type {
   SignUpTransactionData,
@@ -38,11 +40,42 @@ export async function executeSignUpTransaction(
 ): Promise<SignUpTransactionResult> {
   try {
     const user = await prisma.$transaction(async (tx) => {
-      const accountId = await provisionAccountForUser(tx, data.name);
+      const invite = data.invitation
+        ? await tx.account_invite.findFirst({
+            where: {
+              token_hash: invitationHash(data.invitation),
+              email: { equals: data.email, mode: "insensitive" },
+              status: "PENDING",
+              expires_at: { gt: new Date() },
+              account: { deleted_at: null },
+            },
+            select: { account_id: true },
+          })
+        : null;
+      if (data.invitation && !invite)
+        throw new BadRequestError("Invalid invitation");
+      const accountId =
+        invite?.account_id ?? (await provisionAccountForUser(tx, data.name));
 
       return tx.user.create({
         data: {
           account_id: accountId,
+          ...(data.sessionId && {
+            sessions: {
+              create: {
+                id: data.sessionId,
+                account_id: invite ? null : accountId,
+                token_version: 0,
+                refresh_hash: data.refreshTokenHash,
+                expires_at: data.refreshTokenExpiresAt,
+              },
+            },
+          }),
+          ...(!invite && {
+            memberships: {
+              create: { account_id: accountId, role: "ADMIN", is_owner: true },
+            },
+          }),
           name: data.name,
           email: data.email,
           ...(data.password && { password: data.password }),

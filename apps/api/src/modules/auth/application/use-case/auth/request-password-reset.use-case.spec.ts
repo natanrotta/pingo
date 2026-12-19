@@ -45,7 +45,6 @@ describe("RequestPasswordResetUseCase", () => {
 
     await sut.execute({ email: user.email });
 
-    expect(tokenRepository.deleteUnusedForUser).toHaveBeenCalledWith(user.id);
     expect(tokenRepository.create).toHaveBeenCalledTimes(1);
     const createArgs = tokenRepository.create.mock.calls[0]![0]!;
     expect(createArgs.userId).toBe(user.id);
@@ -101,5 +100,15 @@ describe("RequestPasswordResetUseCase", () => {
 
     expect(tokenRepository.create).not.toHaveBeenCalled();
     expect(mailProvider.send).not.toHaveBeenCalled();
+  });
+
+  it("invalidates only the undelivered link without revealing account status", async () => {
+    const user = makeUser({ password: "old" });
+    userRepository.findByEmail.mockResolvedValue(user);
+    tokenRepository.create.mockResolvedValue({ id: "attempt" });
+    mailProvider.send.mockRejectedValue(new Error("private"));
+    await expect(sut.execute({ email: user.email })).resolves.toBeUndefined();
+    expect(tokenRepository.markAsUsed).toHaveBeenCalledWith("attempt");
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain("private");
   });
 });

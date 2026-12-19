@@ -1735,3 +1735,19 @@ func TestASendToNoConversationEndsFailed(t *testing.T) {
 		t.Errorf("%d chats", n)
 	}
 }
+
+func TestDisabledChannelDoesNotIngest(t *testing.T) {
+	d, deviceID := testDB(t)
+	ctx := t.Context()
+	exec(t, d, `DELETE FROM account_feature WHERE account_id = (SELECT account_id FROM device WHERE id = $1) AND key = 'WHATSAPP_QR'`, deviceID)
+	msg := inbound("WA1", "a@lid", "5511")
+	if err := d.SaveMessage(ctx, deviceID, msg); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveHistory(ctx, deviceID, msg.Chat, []Message{msg}); err != nil {
+		t.Fatal(err)
+	}
+	if got := one[int](t, d, `SELECT count(*) FROM chat WHERE device_id = $1`, deviceID); got != 0 {
+		t.Fatalf("disabled channel created %d chats", got)
+	}
+}

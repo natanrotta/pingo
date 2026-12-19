@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { QueryKey } from "@tanstack/react-query";
-import QRCode from "qrcode";
 import { ErrorCodes } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { AppError } from "@/core/errors/AppError";
@@ -151,7 +150,7 @@ export function useQrPairingSession(
       return;
     }
     let cancelled = false;
-    QRCode.toDataURL(qr, { width: 240, margin: 1 })
+    import("qrcode").then(({default:QRCode})=>QRCode.toDataURL(qr, { width: 240, margin: 1 }))
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })

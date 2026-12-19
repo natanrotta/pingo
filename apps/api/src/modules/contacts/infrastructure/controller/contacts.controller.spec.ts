@@ -34,9 +34,42 @@ describe("ContactsController", () => {
     const { req, res, json } = mockReqRes({
       body: { limit: 10, accountId: "someone-else" },
     });
+    const page = {
+      contacts: [{ id: "c1", tags: [] }],
+      nextCursor: null,
+      total: 1,
+    };
+    mockExecute.mockResolvedValue(page);
     await controller.list(req, res);
     expect(mockExecute).toHaveBeenCalledWith({ limit: 10, accountId: "acc-1" });
-    expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "c1" } });
+    expect(json).toHaveBeenCalledWith({ ok: true, data: page });
+  });
+
+  it("hides disabled tags, preserves associations and rejects restricted filters", async () => {
+    const { req, res, json } = mockReqRes({ body: { tagIds: [] } });
+    req.auth.active = {
+      id: "acc-1",
+      name: "A",
+      role: "USER",
+      owner: false,
+      features: ["CONTACTS"],
+    };
+    mockExecute.mockResolvedValue({ id: "c1", tags: [{ label: "private" }] });
+    await controller.update(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      id: "c1",
+      tagIds: undefined,
+    });
+    expect(json).toHaveBeenCalledWith({
+      ok: true,
+      data: { id: "c1", tags: [] },
+    });
+    req.body = { tagIds: ["t1"] };
+    await expect(controller.update(req, res)).rejects.toThrow("Tag selection");
+    req.body = { campaigns: { participated: ["campaign"] } };
+    await expect(controller.list(req, res)).rejects.toThrow("Campaign filters");
+    expect(mockExecute).toHaveBeenCalledTimes(1);
   });
 
   it("get → 200", async () => {

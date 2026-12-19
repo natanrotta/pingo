@@ -21,7 +21,7 @@ import { TagColorPicker } from "@/modules/contacts/presentation/components/TagCo
 import {
   useDeleteTag,
   useUpdateTag,
-} from "@/modules/contacts/presentation/hooks/useTags";
+} from "@/modules/contacts/application/query/useTags";
 import { tagColorToken } from "@/modules/contacts/presentation/utils/tagColors";
 import { tagErrorKey } from "@/modules/contacts/presentation/utils/tagErrors";
 import { FormField } from "@/shared/components/forms/FormField";

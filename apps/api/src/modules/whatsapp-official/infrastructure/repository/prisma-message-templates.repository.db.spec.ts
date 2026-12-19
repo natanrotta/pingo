@@ -99,12 +99,19 @@ describe.skipIf(noTestDatabase)("PrismaMessageTemplatesRepository", () => {
       [template("c")],
       [template("d"), template("e"), template("f")],
     ];
-    const saved = await Promise.all(sets.map((set) => run(set)));
+    // Equal snapshot times isolate locking from the newer-import guard.
+    const saved = await Promise.all(sets.map((set) => run(set, NOW)));
     expect(saved.every((sync) => sync?.status === "DONE")).toBe(true);
     const found = await names();
     expect(sets.map((set) => set.map(({ name }) => name))).toContainEqual(
       found,
     );
+  });
+
+  it("keeps templates read by a newer import when an older one finishes last", async () => {
+    await run([template("new")], new Date(NOW.getTime() + 1));
+    await run([template("old")], NOW);
+    expect(await names()).toEqual(["t_new", "t_old"]);
   });
 
   it("is null for a WABA that is gone", async () => {

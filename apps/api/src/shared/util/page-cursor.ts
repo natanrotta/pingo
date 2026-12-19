@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BadRequestError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
@@ -39,3 +40,21 @@ export const decodeCursor = (value: string): PagePosition => {
   }
   return { at: new Date(ms), id };
 };
+
+// Detect accidental reuse across lists, accounts and filters. This is not
+// authorization: every repository still scopes the read to its account.
+export function cursorScope(resource: string, ...filters: unknown[]) {
+  return createHash("sha256")
+    .update(JSON.stringify([resource, ...filters]))
+    .digest("hex")
+    .slice(0, 20);
+}
+
+export function checkCursorScope(expected: string, actual: string | undefined) {
+  if (expected !== actual)
+    throw new BadRequestError(
+      "Cursor does not match this list",
+      undefined,
+      ErrorCodes.BAD_REQUEST,
+    );
+}

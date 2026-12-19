@@ -1,3 +1,5 @@
+import { enqueueFields } from "../../operation-context";
+import { observeJob } from "./job-observation";
 import type { PgBoss } from "pg-boss" with { "resolution-mode": "import" };
 import { inject, injectable } from "tsyringe";
 import { env } from "@core/config";
@@ -63,13 +65,23 @@ export class PgBossJobQueue implements IJobQueue {
     }
     const boss = await this.queue(queue);
     const startAfter = runAt ?? new Date();
+    const group =
+      "accountId" in data &&
+      typeof data.accountId === "string" &&
+      data.accountId
+        ? { id: data.accountId }
+        : undefined;
     const id = await boss.send(queue, data, {
+      ...(group && { group }),
       singletonKey: key,
       startAfter,
       retryLimit: RETRY_LIMIT,
       retryDelay: RETRY_DELAY_SECONDS,
+      retryBackoff: true,
+      retryDelayMax: 300,
     });
     // A job with no time is due now: the one waiting is due no later.
+    if (id) this.logger.info(enqueueFields(queue, id, data), "job enqueued");
     if (id || !runAt) return;
     // One already waits for this key: it runs at the earlier of the two.
     const [waiting] = await boss.findJobs<object>(queue, {
@@ -92,17 +104,35 @@ export class PgBossJobQueue implements IJobQueue {
     handler: JobHandler<T>,
   ): Promise<void> {
     const boss = await this.queue(queue);
-    await boss.work<T>(
-      queue,
-      {
-        localConcurrency: concurrency,
-        batchSize: 1,
-        notifyPollingIntervalSeconds: DUE_POLL_SECONDS,
-      },
-      async ([job]) => {
-        if (job) await handler(job.data);
-      },
-    );
+    const options = {
+      // Keep capacity available to another tenant even when one backlog is large.
+      ...(concurrency > 1 && { groupConcurrency: Math.ceil(concurrency / 2) }),
+      batchSize: 1,
+      includeMetadata: true,
+      notifyPollingIntervalSeconds: DUE_POLL_SECONDS,
+    } as const;
+    // A single-item batch normally sleeps for the polling interval even if
+    // more work is ready. Wake only the worker that just settled a job.
+    let active = 0;
+    for (let n = 0; n < concurrency; n++) {
+      const workerId: string = await boss.work<T, void, typeof options>(
+        queue,
+        options,
+        async ([job]) => {
+          if (!job) return;
+          active++;
+          try {
+            await observeJob(queue, job, this.logger, () => handler(job.data), {
+              activeAtStart: active,
+              capacity: concurrency,
+            });
+          } finally {
+            active--;
+            if (!this.stopped) boss.notifyWorker(workerId);
+          }
+        },
+      );
+    }
   }
 
   /** A job on a clock (cron, UTC): one run per beat, whatever the processes. */
@@ -153,6 +183,8 @@ export class PgBossJobQueue implements IJobQueue {
         schema: SCHEMA,
         max: POOL_MAX,
         useListenNotify: true,
+        persistQueueStats: true,
+        queueStatRetentionDays: 7,
       });
       boss.on("error", (error: Error) =>
         this.logger.error(

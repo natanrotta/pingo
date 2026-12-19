@@ -1,3 +1,9 @@
+import { actionPermissions } from "./action-permissions";
+import { channelPermissions } from "./channel-permissions";
+import { platformRoutes } from "@modules/platform/infrastructure/platform.routes";
+import { channelAccess } from "../middlewares/channel-access";
+import { teamRoutes } from "@modules/team/infrastructure/team.routes";
+import { activeAccount, requireFeature } from "../middlewares/account-access";
 import { Router } from "express";
 import { env } from "@core/config";
 import { authRoutes } from "@modules/auth/infrastructure/route/auth.routes";
@@ -20,7 +26,7 @@ import { messageRoutes } from "@modules/messaging/infrastructure/route/message.r
 import { liveEventsRoutes } from "@modules/events/infrastructure/route/live-events.routes";
 import { pipelineRoutes } from "@modules/pipeline/infrastructure/route/pipeline.routes";
 import { getGatewayHealth } from "@modules/devices/infrastructure/health/gateway-health";
-import { userRateLimit } from "../middlewares";
+import { authMiddleware, userRateLimit } from "../middlewares";
 import { logger } from "../logger";
 import { container, DI_TOKENS } from "@core/container";
 
@@ -46,6 +52,8 @@ router.get("/health", async (_req, res) => {
 });
 
 router.use("/auth", authRoutes);
+router.use("/team", teamRoutes);
+router.use("/platform/modules", platformRoutes);
 
 // Passwordless local login. Both conditions are required: NODE_ENV defaults to
 // "local", so relying on it alone would fail open on a misconfigured host.
@@ -56,28 +64,81 @@ if (env.NODE_ENV === "local" && env.DEV_QUICK_LOGIN_ENABLED) {
   );
 }
 
-router.use(userRateLimit);
+router.use(authMiddleware(), userRateLimit, activeAccount);
+router.use((req, res, next) =>
+  /^\/(events|devices|chats|scheduled-messages|media)(\/|$)/i.test(req.path)
+    ? channelAccess(req, res, next)
+    : next(),
+);
+router.use(channelPermissions);
+router.use(actionPermissions);
+router.use(
+  ["/chats/:id/scheduled-messages", "/scheduled-messages"],
+  requireFeature("SCHEDULED_MESSAGES"),
+);
+router.use(
+  ["/chats", "/media", "/devices/:id/chats", "/devices/:id/messages"],
+  requireFeature("INBOX"),
+);
+router.use(
+  ["/official/templates", "/official/devices/:id/templates"],
+  requireFeature("TEMPLATES"),
+);
+router.use(
+  ["/history-syncs", "/devices/:id/history-sync", "/devices/:id/messages"],
+  requireFeature("WHATSAPP_QR"),
+);
+router.use("/pipeline/webhooks", requireFeature("PIPELINE_WEBHOOKS"));
 
 // Account settings (API-token generation) — auth-guarded inside account.routes.
-router.use("/account", accountRoutes);
-router.use("/ai", aiActionsRoutes);
+router.use("/account", requireFeature("PUBLIC_API", true), accountRoutes);
+router.use("/ai", requireFeature("AI_ACTIONS"), aiActionsRoutes);
 // The reference of the MCP server, for the "API e MCP" page.
-router.use("/developer", developerRoutes);
+router.use("/developer", requireFeature("PUBLIC_API"), developerRoutes);
 // The consent screen and the authorizations given; the protocol endpoints
 // themselves are mounted at the root, in app.ts.
-router.use("/oauth", oauthRoutes);
-router.use("/contacts/imports", contactImportRoutes);
-router.use("/contacts", contactRoutes);
-router.use("/tags", tagRoutes);
-router.use("/email-marketing", emailMarketingRoutes);
-router.use("/pipeline", pipelineRoutes);
+router.use("/oauth", requireFeature("MCP"), oauthRoutes);
+router.use(
+  "/contacts/imports",
+  requireFeature("CONTACT_IMPORTS"),
+  contactImportRoutes,
+);
+router.use("/contacts", requireFeature("CONTACTS"), contactRoutes);
+router.use(
+  "/tags",
+  (req, res, next) => {
+    if (req.method === "GET" && req.auth.active?.tagOptions) return next();
+    return requireFeature("TAGS")(req, res, next);
+  },
+  tagRoutes,
+);
+router.use(
+  "/email-marketing",
+  requireFeature("EMAIL_MARKETING"),
+  emailMarketingRoutes,
+);
+router.use("/pipeline", requireFeature("PIPELINE"), pipelineRoutes);
 
 // WhatsApp. Every router guards its own routes with the session. The last four
 // hold paths under both /devices/:id and elsewhere, so they mount at the root.
 router.use("/events", liveEventsRoutes);
-router.use("/devices", deviceRoutes);
-router.use("/official", officialRoutes);
-router.use("/instagram", instagramRoutes);
+router.use(
+  "/devices",
+  (req, res, next) => {
+    const inboxPath = /^\/[^/]+\/(chats|messages)(\/|$)/i.test(req.path);
+    if (inboxPath) return next();
+    if (
+      req.method === "GET" &&
+      req.path === "/" &&
+      req.auth.active?.features.includes("INBOX")
+    )
+      return next();
+    return requireFeature("DEVICES", req.method !== "GET")(req, res, next);
+  },
+  deviceRoutes,
+);
+router.use("/official", requireFeature("WHATSAPP_OFFICIAL"), officialRoutes);
+router.use("/instagram", requireFeature("INSTAGRAM"), instagramRoutes);
 router.use(conversationRoutes);
 router.use(webhookDeliveryRoutes);
 router.use(historySyncRoutes);

@@ -28,7 +28,7 @@ import type {
   PipelineStage,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { useFillHeight } from "@/modules/pipeline/presentation/hooks/useFillHeight";
-import { type DropPlace, dropPlace } from "@/modules/pipeline/presentation/utils/dealMove";
+import { type DropPlace, dropPlace } from "@/modules/pipeline/application/query/dealMove";
 import { type DealActions, DealCardView } from "./DealCardView";
 import { DragFeedbackContext, type DropSlot, type Landing, slotIndexAt } from "./dragFeedback";
 import type { DragData } from "./SortableDealCard";

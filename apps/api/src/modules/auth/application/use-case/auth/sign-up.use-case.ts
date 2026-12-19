@@ -54,6 +54,7 @@ export class SignUpUseCase {
     const persistedLanguage = data.language ?? DEFAULT_LOCALE;
 
     const result = await this.userRepository.signUpTransaction({
+      invitation: data.invitation,
       name: data.name,
       email: data.email,
       password: hashedPassword,

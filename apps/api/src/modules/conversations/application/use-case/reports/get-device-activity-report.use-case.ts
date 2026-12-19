@@ -1,3 +1,4 @@
+import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type {
@@ -38,6 +39,7 @@ export interface DeviceActivityReport {
 @injectable()
 export class GetDeviceActivityReportUseCase {
   constructor(
+    @inject(DI_TOKENS.WorkCapacity) private readonly capacity: WorkCapacity,
     @inject(DI_TOKENS.DevicesRepository)
     private readonly devices: IDevicesRepository,
     @inject(DI_TOKENS.ConversationsRepository)
@@ -45,6 +47,15 @@ export class GetDeviceActivityReportUseCase {
   ) {}
 
   async execute(
+    accountId: string,
+    input: DeviceActivityReportInput,
+  ): Promise<DeviceActivityReport> {
+    return this.capacity.run(accountId, "reports", () =>
+      this.perform(accountId, input),
+    );
+  }
+
+  private async perform(
     accountId: string,
     { from, to, timeZone, deviceId }: DeviceActivityReportInput,
   ): Promise<DeviceActivityReport> {

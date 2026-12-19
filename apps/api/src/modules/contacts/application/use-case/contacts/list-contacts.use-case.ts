@@ -3,7 +3,12 @@ import type { ContactPageDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ListContactsDTO } from "@modules/contacts/application/dto/contact.dto";
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
-import { decodeCursor, encodeCursor } from "@shared/util/page-cursor";
+import {
+  cursorScope,
+  checkCursorScope,
+  decodeCursor,
+  encodeCursor,
+} from "@shared/util/page-cursor";
 
 export interface ListContactsInput extends ListContactsDTO {
   accountId: string;
@@ -24,14 +29,28 @@ export class ListContactsUseCase {
     search,
     ...filter
   }: ListContactsInput): Promise<ContactPageDTO> {
+    const term = search?.trim() || undefined;
+    const scope = cursorScope(
+      "contacts",
+      accountId,
+      term,
+      filter.email,
+      filter.tagMatch,
+      filter.tagIds?.slice().sort(),
+      filter.createdFrom,
+      filter.createdTo,
+      filter.campaigns?.participated?.slice().sort(),
+      filter.campaigns?.notParticipated?.slice().sort(),
+    );
+    if (cursor !== undefined) checkCursorScope(scope, cursor.split(".", 1)[0]);
     const page = await this.contacts.list(accountId, {
       ...filter,
-      search: search?.trim() || undefined,
-      after: cursor ? decodeCursor(cursor) : undefined,
+      search: term,
+      after: cursor ? decodeCursor(cursor.slice(scope.length + 1)) : undefined,
     });
     return {
       contacts: page.contacts.map((contact) => contact.toJSON()),
-      nextCursor: page.next ? encodeCursor(page.next) : null,
+      nextCursor: page.next ? scope + "." + encodeCursor(page.next) : null,
       total: page.total,
     };
   }

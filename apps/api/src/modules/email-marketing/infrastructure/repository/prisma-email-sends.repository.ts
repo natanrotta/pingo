@@ -1,3 +1,4 @@
+import { hasModules } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import type { EmailCampaignPauseReason } from "@pingo/shared-types";
@@ -25,7 +26,7 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
       const rows = await prisma.$queryRaw<{ account_id: string }[]>`
         UPDATE email_campaign SET status = 'SENDING', started_at = ${now},
           updated_at = ${now}
-        WHERE id = ${campaignId} AND status = 'SCHEDULED'
+        WHERE id = ${campaignId} AND status = 'SCHEDULED' AND EXISTS(SELECT 1 FROM account_feature f WHERE f.account_id=email_campaign.account_id AND f.key='EMAIL_MARKETING')
           AND scheduled_at <= ${now}
         RETURNING account_id`;
       return rows[0]?.account_id ?? null;
@@ -56,12 +57,16 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
     try {
       const [sending, scheduled] = await Promise.all([
         prisma.email_campaign.findMany({
-          where: { status: "SENDING" },
+          where: { status: "SENDING", account: hasModules("EMAIL_MARKETING") },
           select: { account_id: true },
           distinct: ["account_id"],
         }),
         prisma.email_campaign.findMany({
-          where: { status: "SCHEDULED", scheduled_at: { not: null } },
+          where: {
+            status: "SCHEDULED",
+            account: hasModules("EMAIL_MARKETING"),
+            scheduled_at: { not: null },
+          },
           select: { id: true, scheduled_at: true },
         }),
       ]);
@@ -120,7 +125,11 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
   ): Promise<SendingCampaign[]> {
     try {
       const rows = await prisma.email_campaign.findMany({
-        where: { account_id: accountId, status: "SENDING" },
+        where: {
+          account_id: accountId,
+          status: "SENDING",
+          account: hasModules("EMAIL_MARKETING"),
+        },
         orderBy: [{ started_at: "asc" }, { id: "asc" }],
         select: {
           id: true,
@@ -167,7 +176,7 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
       return await prisma.$queryRaw<SendCandidate[]>`
         WITH campaigns AS (
           SELECT id, started_at FROM email_campaign
-          WHERE account_id = ${accountId} AND status = 'SENDING'
+          WHERE account_id = ${accountId} AND status = 'SENDING' AND EXISTS(SELECT 1 FROM account_feature WHERE account_id=${accountId} AND key='EMAIL_MARKETING')
         ),
         offered AS (
           SELECT r.id, r.campaign_id, r.contact_id, r.status, c.started_at,
@@ -271,7 +280,11 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
   ): Promise<number> {
     try {
       const { count } = await prisma.email_campaign.updateMany({
-        where: { account_id: accountId, status: "SENDING" },
+        where: {
+          account_id: accountId,
+          status: "SENDING",
+          account: hasModules("EMAIL_MARKETING"),
+        },
         data: { status: "PAUSED", paused_reason: reason },
       });
       return count;

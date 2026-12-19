@@ -6,5 +6,10 @@
 export interface IScheduledMessageQueue {
   /** The message is sent at `scheduledAt`. `runAt` is only for the job of
    *  that time asking for itself again, later. */
-  sendAt(id: string, scheduledAt: Date, runAt?: Date): Promise<void>;
+  sendAt(
+    accountId: string,
+    id: string,
+    scheduledAt: Date,
+    runAt?: Date,
+  ): Promise<void>;
 }

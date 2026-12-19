@@ -56,6 +56,21 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
     ...overrides,
   });
 
+  it("rechecks INSTAGRAM_INTERACTIONS for a previously resolved target and resumes after restoration", async () => {
+    const grant = {
+      account_id: target.accountId,
+      key: "INSTAGRAM_INTERACTIONS",
+    };
+    const where = { device_id: target.deviceId };
+    await prisma.account_feature.deleteMany({ where: grant });
+    await sut.save(target, comment());
+    expect(await prisma.message.count({ where })).toBe(0);
+    expect(await prisma.device_event.count({ where })).toBe(0);
+    await prisma.account_feature.create({ data: grant });
+    await sut.save(target, comment());
+    expect(await prisma.message.count({ where })).toBe(1);
+  });
+
   it("saves each one once, as a message, and tells only about the others' ones", async () => {
     expect(await sut.save(target, comment())).toBe(true);
     expect(await sut.save(target, comment())).toBe(false);

@@ -69,7 +69,7 @@ export class UpdateScheduledMessageUseCase {
     if (saved === "limit_reached") throw scheduledMessageLimitReached();
     // Asked for again even when the time did not move: harmless, and it puts
     // back a job that was lost.
-    await this.queue.sendAt(saved.id, saved.scheduledAt);
+    await this.queue.sendAt(accountId, saved.id, saved.scheduledAt);
     return saved.toJSON(failureTextIn(language));
   }
 }

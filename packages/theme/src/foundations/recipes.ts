@@ -293,7 +293,7 @@ const fieldOutlineVariant = { ...fieldBase, focusVisibleRing: "none" } as const;
 export const FIELD_HEIGHT = { base: "40px", md: "32px" } as const;
 
 export const inputRecipe = defineRecipe({
-  base: { ...fieldBase, h: FIELD_HEIGHT, px: "2.5" },
+  base: { ...fieldBase, h: FIELD_HEIGHT, minH: FIELD_HEIGHT, maxH: FIELD_HEIGHT, flexShrink: 0, px: "2.5" },
   variants: { variant: { outline: fieldOutlineVariant } },
   defaultVariants: { variant: "outline" },
 });

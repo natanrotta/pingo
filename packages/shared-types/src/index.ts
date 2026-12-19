@@ -26,3 +26,4 @@ export * from "./email-marketing.js";
 export * from "./uploads.js";
 export * from "./samples.js";
 export * from "./assignee.js";
+export * from "./features.js";

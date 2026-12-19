@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { workCapacity } from "@core/provider/work-capacity";
 import { randomBytes } from "node:crypto";
 import { container } from "tsyringe";
 import { env } from "@core/config";
@@ -78,6 +79,7 @@ registerInstagramModule(container);
 registerPublicApiModule(container);
 
 // ── Providers ──
+container.registerInstance(DI_TOKENS.WorkCapacity, workCapacity);
 container.registerSingleton<ICacheProvider>(
   DI_TOKENS.CacheProvider,
   RedisCacheProvider,

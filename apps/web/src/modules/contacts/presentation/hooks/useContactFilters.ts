@@ -10,8 +10,8 @@ import {
   contactFilterOf,
   isFiltered,
   readContactFilter,
-} from "@/modules/contacts/presentation/utils/contactFilters";
-import { knownCampaignsOf } from "@/modules/contacts/presentation/utils/campaignFilter";
+} from "@/modules/contacts/application/utils/contactFilters";
+import { knownCampaignsOf } from "@/modules/contacts/application/utils/campaignFilter";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { parseDay } from "@/shared/utils/dayRange";
 

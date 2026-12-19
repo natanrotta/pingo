@@ -1,34 +1,18 @@
-import { vi } from "vitest";
 import { SignOutUseCase } from "./sign-out.use-case";
-import { mockUserRepository } from "@test/mocks";
-
 describe("SignOutUseCase", () => {
-  let sut: SignOutUseCase;
-  let userRepository: ReturnType<typeof mockUserRepository>;
-
-  beforeEach(() => {
-    userRepository = mockUserRepository();
-    sut = new SignOutUseCase(userRepository);
+  const revoke = vi.fn();
+  const sut = new SignOutUseCase({
+    revoke,
+    read: vi.fn(),
+    select: vi.fn(),
+    rotate: vi.fn(),
   });
-
-  it("should increment token version and clear refresh token", async () => {
-    userRepository.incrementTokenVersion.mockResolvedValue(undefined);
-    userRepository.clearRefreshToken.mockResolvedValue(undefined);
-
-    await sut.execute("user-1");
-
-    expect(userRepository.incrementTokenVersion).toHaveBeenCalledWith("user-1");
-    expect(userRepository.clearRefreshToken).toHaveBeenCalledWith("user-1");
+  it("only revokes the calling session", async () => {
+    await sut.execute("u", "s");
+    expect(revoke).toHaveBeenCalledWith("s", "u");
   });
-
-  it("rejects and does not clear the refresh token if incrementTokenVersion fails", async () => {
-    const err = new Error("increment failed");
-    userRepository.incrementTokenVersion.mockRejectedValue(err);
-    userRepository.clearRefreshToken.mockResolvedValue(undefined);
-
-    await expect(sut.execute("user-1")).rejects.toBe(err);
-
-    expect(userRepository.incrementTokenVersion).toHaveBeenCalledWith("user-1");
-    expect(userRepository.clearRefreshToken).not.toHaveBeenCalled();
+  it("reports a failed revocation", async () => {
+    revoke.mockRejectedValueOnce(new Error("unavailable"));
+    await expect(sut.execute("u", "s")).rejects.toThrow("unavailable");
   });
 });

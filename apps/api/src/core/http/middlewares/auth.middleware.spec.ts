@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response } from "express";
 import { authMiddleware } from "./auth.middleware";
 import { UnauthorizedError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -11,6 +11,8 @@ vi.mock("tsyringe", () => ({
     resolve: vi.fn((token: string) => {
       if (token === "JwtProvider") return mockJwtProvider;
       if (token === "UserRepository") return mockUserRepository;
+      if (token === "SessionStore")
+        return { read: async () => ({ accounts: [] }) };
       return {};
     }),
   },
@@ -23,7 +25,7 @@ function mockReqResNext(
 ) {
   const req = { headers, originalUrl, cookies } as unknown as Request;
   const res = {} as Response;
-  const next = vi.fn() as unknown as NextFunction;
+  const next = vi.fn();
   return { req, res, next };
 }
 
@@ -32,7 +34,11 @@ describe("authMiddleware", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockJwtProvider.verify.mockReturnValue({ userId: "u1", tokenVersion: 0 });
+    mockJwtProvider.verify.mockReturnValue({
+      userId: "u1",
+      tokenVersion: 0,
+      sessionId: "s",
+    });
     mockUserRepository.findById.mockResolvedValue({
       tokenVersion: 0,
       language: "pt-BR",
@@ -47,7 +53,7 @@ describe("authMiddleware", () => {
     await middleware(req, res, next);
 
     expect(mockJwtProvider.verify).toHaveBeenCalledWith("valid-token");
-    expect(req.auth).toEqual({
+    expect(req.auth).toMatchObject({
       userId: "u1",
       language: "pt-BR",
       scope: undefined,
@@ -61,7 +67,7 @@ describe("authMiddleware", () => {
     await middleware(req, res, next);
 
     expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
-    const error = (next as any).mock.calls[0][0] as UnauthorizedError;
+    const error = next.mock.calls[0]?.[0] as UnauthorizedError;
     expect(error.code).toBe(ErrorCodes.AUTH_NO_TOKEN);
   });
 
@@ -117,7 +123,7 @@ describe("authMiddleware", () => {
 
     await middleware(req, res, next);
 
-    const error = (next as any).mock.calls[0][0] as UnauthorizedError;
+    const error = next.mock.calls[0]?.[0] as UnauthorizedError;
     expect(error.code).toBe(ErrorCodes.AUTH_TOKEN_INVALID);
   });
 
@@ -133,7 +139,7 @@ describe("authMiddleware", () => {
 
     await middleware(req, res, next);
 
-    const error = (next as any).mock.calls[0][0] as UnauthorizedError;
+    const error = next.mock.calls[0]?.[0] as UnauthorizedError;
     expect(error.code).toBe(ErrorCodes.AUTH_TOKEN_REVOKED);
   });
 
@@ -153,7 +159,7 @@ describe("authMiddleware", () => {
 
       await middleware(req, res, next);
 
-      const error = (next as any).mock.calls[0][0] as UnauthorizedError;
+      const error = next.mock.calls[0]?.[0] as UnauthorizedError;
       expect(error.code).toBe(ErrorCodes.AUTH_TOKEN_INVALID);
     });
 
@@ -181,7 +187,7 @@ describe("authMiddleware", () => {
 
       await scopedMiddleware(req, res, next);
 
-      const error = (next as any).mock.calls[0][0] as UnauthorizedError;
+      const error = next.mock.calls[0]?.[0] as UnauthorizedError;
       expect(error.code).toBe(ErrorCodes.AUTH_TOKEN_INVALID);
     });
   });

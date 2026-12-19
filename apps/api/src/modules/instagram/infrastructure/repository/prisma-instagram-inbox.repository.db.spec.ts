@@ -63,6 +63,18 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
       orderBy: { occurred_at: "asc" },
     });
 
+  it("rechecks INSTAGRAM for a previously resolved target and resumes after restoration", async () => {
+    const grant = { account_id: target.accountId, key: "INSTAGRAM" };
+    const where = { device_id: target.deviceId };
+    await prisma.account_feature.deleteMany({ where: grant });
+    await sut.saveMessage(target, instagramMessage({ mid: "delayed" }));
+    expect(await prisma.message.count({ where })).toBe(0);
+    expect(await prisma.device_event.count({ where })).toBe(0);
+    await prisma.account_feature.create({ data: grant });
+    await sut.saveMessage(target, instagramMessage({ mid: "delayed" }));
+    expect(await prisma.message.count({ where })).toBe(1);
+  });
+
   it("the person waits since their message, until the account answers", async () => {
     const minute = (m: number) => new Date(Date.UTC(2026, 0, 1, 12, m));
     const chatOf = (id: string) =>

@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo } from "react";
 import { Button, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +58,7 @@ export function HistoryActionsTab({
     [applied, today],
   );
   const query = useAiActionsList("history", listFilter);
+  const blocked = useRetryBlocked(retryDeadline(query));
   const rows = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data],
@@ -130,11 +133,19 @@ export function HistoryActionsTab({
       <Panel>
         {query.isPending ? (
           <TableSkeleton rows={6} columns={4} />
-        ) : query.isError ? (
-          <Flex p="4">
+        ) : query.isError && !query.data ? (
+          <Flex p="4" direction="column" gap="2" align="start">
             <Notice tone="error" title={t("history.error.title")}>
               {t("history.error.description")}
             </Notice>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={blocked || query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              {t("common:actions.retry")}
+            </Button>
           </Flex>
         ) : (
           <DataTable
@@ -173,10 +184,15 @@ export function HistoryActionsTab({
                   <Button
                     size="xs"
                     variant="outline"
+                    disabled={
+                      blocked || query.isFetching || query.isPlaceholderData
+                    }
                     onClick={() => void query.fetchNextPage()}
                     loading={query.isFetchingNextPage}
                   >
-                    {t("list.loadMore")}
+                    {query.isFetchNextPageError
+                      ? t("common:actions.retry")
+                      : t("list.loadMore")}
                   </Button>
                 ) : null}
               </Flex>

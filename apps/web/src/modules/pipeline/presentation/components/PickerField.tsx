@@ -12,8 +12,6 @@ interface PickerFieldProps {
   value: ReactNode;
   /** The list (and anything over it, a search) the field opens on. */
   children: ReactNode;
-  /** Taller, for a choice on two lines (a contact, an origin). */
-  isTall?: boolean;
   isInvalid?: boolean;
   /** The label is only said, not shown: a row whose header names it. */
   isLabelHidden?: boolean;
@@ -28,7 +26,6 @@ export function PickerField({
   onOpenChange,
   value,
   children,
-  isTall = false,
   isInvalid = false,
   isLabelHidden = false,
   "data-cy": dataCy,
@@ -53,16 +50,14 @@ export function PickerField({
             aria-haspopup="listbox"
             aria-labelledby={labelId}
             aria-invalid={isInvalid || undefined}
-            // The same box as the inputs and selects beside it in a form; a
-            // tall one holds two lines (a contact's name and e-mail).
             {...fieldBase}
             display="flex"
             alignItems="center"
             gap="2"
             w="full"
-            minH={isTall ? "14" : FIELD_HEIGHT}
+            h={FIELD_HEIGHT}
             px="2.5"
-            py="1"
+            py="0"
             textAlign="start"
             borderColor={isInvalid ? "status.error.fg" : "border.default"}
             _expanded={{ borderColor: "border.focus", boxShadow: "input-focus" }}

@@ -56,6 +56,7 @@ describe("dailyTasks", () => {
   const names = Object.keys(dailyTasks(resolve, now));
 
   const media = {
+    completeDeletionInternal: vi.fn(),
     releaseDeletedInternal: vi.fn(),
   };
   const storage = { delete: vi.fn() };
@@ -168,6 +169,7 @@ describe("runDailyTasks", () => {
     registry.clear();
     for (const token of tokens) registry.set(token, fakeRepository(0));
     registry.set(DI_TOKENS.MessageMediaRepository, {
+      completeDeletionInternal: vi.fn(),
       releaseDeletedInternal: vi.fn().mockResolvedValue([]),
     });
     registry.set(DI_TOKENS.StorageProvider, { delete: vi.fn() });

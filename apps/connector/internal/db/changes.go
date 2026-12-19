@@ -45,7 +45,7 @@ type MessageChange struct {
 // an older edit that arrives after a newer one, changes nothing: WhatsApp still
 // gets its ack.
 func (d *DB) ApplyChange(ctx context.Context, deviceID string, change MessageChange) error {
-	return ignoreGone(d.inTx(ctx, func(tx pgx.Tx) error {
+	return ignoreGone(d.inInboundTx(ctx, deviceID, func(tx pgx.Tx) error {
 		return applyChange(ctx, tx, deviceID, change, "")
 	}))
 }

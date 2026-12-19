@@ -32,13 +32,13 @@ export async function startScheduledMessageJobs(
   await workers.work<ScheduledMessageSendJob>(
     SCHEDULED_MESSAGE_SEND_QUEUE,
     { concurrency: SEND_CONCURRENCY },
-    async ({ id, scheduledAt }) => {
+    async ({ accountId, id, scheduledAt }) => {
       const at = new Date(scheduledAt);
       try {
         const again = await container
           .resolve(SendScheduledMessageUseCase)
           .execute(id, at);
-        if (again) await queue.sendAt(id, at, again);
+        if (again) await queue.sendAt(accountId, id, at, again);
       } catch (error) {
         logger.error(
           {
@@ -52,12 +52,17 @@ export async function startScheduledMessageJobs(
       }
     },
   );
-  const pending = await container
-    .resolve<IScheduledMessagesRepository>(
-      DI_TOKENS.ScheduledMessagesRepository,
-    )
-    .pendingInternal();
-  for (const { id, scheduledAt } of pending) {
-    await queue.sendAt(id, scheduledAt);
+  const repository = container.resolve<IScheduledMessagesRepository>(
+    DI_TOKENS.ScheduledMessagesRepository,
+  );
+  const batchSize = 100;
+  let after: { id: string; scheduledAt: Date } | undefined;
+  for (;;) {
+    const pending = await repository.pendingInternal(batchSize, after);
+    for (const { accountId, id, scheduledAt } of pending) {
+      await queue.sendAt(accountId, id, scheduledAt);
+    }
+    if (pending.length < batchSize) break;
+    after = pending.at(-1);
   }
 }

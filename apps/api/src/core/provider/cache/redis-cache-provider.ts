@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import Redis from "ioredis";
@@ -28,6 +29,9 @@ export class RedisCacheProvider implements ICacheProvider {
         port: env.REDIS_PORT,
         password: env.REDIS_PASSWORD,
         db: env.REDIS_DB,
+        commandTimeout: 800,
+        enableOfflineQueue: false,
+        maxRetriesPerRequest: 1,
         // Reconnect forever with a capped backoff. Returning `null` here
         // would permanently kill the client after a short outage, turning
         // the fail-closed security gates (increment/isAvailable) into a
@@ -105,11 +109,35 @@ export class RedisCacheProvider implements ICacheProvider {
     }
   }
 
+  async reserveFill(key: string) {
+    if (!this.isAvailable()) return null;
+    const client = this.client!;
+    const token = randomUUID();
+    const reservation = "fill:" + key;
+    // Contenders still read the database. Only the first loader may publish.
+    if (!(await client.set(reservation, token, "EX", 30, "NX"))) return null;
+    return async (value: string, ttl: number) => {
+      await client.eval(
+        `if redis.call('GET', KEYS[1]) == ARGV[1] then
+           redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+           redis.call('DEL', KEYS[1])
+         end
+         return 0`,
+        2,
+        reservation,
+        key,
+        token,
+        value,
+        ttl,
+      );
+    };
+  }
+
   async delete(key: string): Promise<void> {
     if (!this.isAvailable()) return;
 
     try {
-      await this.client!.del(key);
+      await this.client!.del(key, "fill:" + key);
     } catch (error) {
       this.logCommandFailure("delete", key, error);
     }
@@ -174,7 +202,9 @@ export class RedisCacheProvider implements ICacheProvider {
     const pipeline = this.client.multi();
     pipeline.incr(key);
     pipeline.expire(key, ttlSeconds);
-    const results = await pipeline.exec();
+    const results = await pipeline.exec().catch(() => {
+      throw new CacheUnavailableError();
+    });
     if (!results || results.length === 0) {
       throw new CacheUnavailableError("Redis pipeline returned no results");
     }
@@ -184,6 +214,13 @@ export class RedisCacheProvider implements ICacheProvider {
         `Redis INCR failed: ${incrError.message}`,
       );
     }
+    if (
+      !results[1] ||
+      results[1][0] ||
+      results[1][1] !== 1 ||
+      !Number.isSafeInteger(incrValue)
+    )
+      throw new CacheUnavailableError();
     return Number(incrValue);
   }
 

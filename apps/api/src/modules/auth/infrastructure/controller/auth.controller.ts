@@ -1,3 +1,5 @@
+import type { SessionStore } from "../../domain/repository/session-store";
+import { LoginCode } from "../../application/service/login-code";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import { randomUUID } from "crypto";
@@ -50,7 +52,22 @@ function carriesSessionCookie(req: Request): boolean {
 export class AuthController {
   async signIn(req: Request, res: Response): Promise<Response> {
     const signInUseCase = container.resolve(SignInUseCase);
-    const result = await signInUseCase.execute(req.body);
+    const user = await signInUseCase.execute(req.body);
+    return res
+      .status(202)
+      .json({ ok: true, data: await container.resolve(LoginCode).send(user) });
+  }
+  async resendLogin(req: Request, res: Response) {
+    return res.status(202).json({
+      ok: true,
+      data: await container.resolve(LoginCode).resend(req.body.challengeId),
+    });
+  }
+  async verifyLogin(req: Request, res: Response) {
+    const user = await container
+      .resolve(LoginCode)
+      .verify(req.body.challengeId, req.body.code);
+    const result = await container.resolve(SignInUseCase).issue(user);
 
     const csrfToken = randomUUID();
     setAuthCookies(res, result.refreshToken, csrfToken);
@@ -125,23 +142,47 @@ export class AuthController {
 
   async signOut(req: Request, res: Response): Promise<Response> {
     const signOutUseCase = container.resolve(SignOutUseCase);
-    await signOutUseCase.execute(req.auth.userId);
+    await signOutUseCase.execute(req.auth.userId, req.auth.sessionId);
     clearAuthCookies(res);
     return res.status(204).send();
   }
 
+  async selectAccount(req: Request, res: Response) {
+    if (
+      !req.auth.sessionId ||
+      !(await container
+        .resolve<SessionStore>("SessionStore")
+        .select(req.auth.sessionId, req.auth.userId, req.body.accountId))
+    )
+      throw new UnauthorizedError("Invalid account");
+    return res.status(204).send();
+  }
   async me(req: Request, res: Response): Promise<Response> {
     const getMeUseCase = container.resolve(GetMeUseCase);
     const result = await getMeUseCase.execute(req.auth.userId);
 
-    return res.status(200).json({ ok: true, data: result });
+    return res.status(200).json({
+      ok: true,
+      data: {
+        ...result,
+        accounts: req.auth.accounts,
+        active: req.auth.active,
+      },
+    });
   }
 
   async updateProfile(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(UpdateProfileUseCase);
     const result = await useCase.execute(req.auth.userId, req.body);
 
-    return res.status(200).json({ ok: true, data: result });
+    return res.status(200).json({
+      ok: true,
+      data: {
+        ...result,
+        accounts: req.auth.accounts,
+        active: req.auth.active,
+      },
+    });
   }
 
   async googleSignIn(req: Request, res: Response): Promise<Response> {

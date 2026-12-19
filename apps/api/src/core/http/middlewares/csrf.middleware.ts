@@ -14,6 +14,8 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const PUBLIC_CREDENTIAL_PATHS = new Set([
   "/api/auth/sign-up",
   "/api/auth/sign-in",
+  "/api/auth/sign-in/verify",
+  "/api/auth/sign-in/resend",
   "/api/auth/google",
   "/api/auth/password/request-reset",
   "/api/auth/password/reset",

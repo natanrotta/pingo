@@ -51,6 +51,8 @@ func (d *DB) ClaimNext(ctx context.Context, deviceID, newWaID string) (*OutboxIt
 		WHERE id = (
 			SELECT m.id FROM message m
 			JOIN device_whatsapp w ON w.device_id = m.device_id
+			JOIN device d ON d.id = m.device_id
+			JOIN account_feature f ON f.account_id = d.account_id AND f.key = 'WHATSAPP_QR'
 			WHERE m.device_id = $1
 			  AND m.type = 'OUTBOUND'
 			  AND m.status = 'PENDING'

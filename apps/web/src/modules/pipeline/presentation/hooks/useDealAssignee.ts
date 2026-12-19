@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { DealAssigneeTarget } from "@/modules/pipeline/domain/entities/Pipeline";
-import { useSetDealAssignee } from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+import { useSetDealAssignee } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { useNotify } from "@/shared/hooks/useNotify";
 
 /**

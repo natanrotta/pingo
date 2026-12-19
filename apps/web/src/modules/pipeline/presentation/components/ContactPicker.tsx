@@ -1,7 +1,9 @@
+import { retryDeadline } from "@/core/errors/AppError";
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useMemo, useState } from "react";
 import { Box, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { type Contact, LoadMoreFooter, useContactsList } from "@/modules/contacts";
+import { type Contact, useContactsList } from "@/modules/contacts";
 import {
   CONTACT_PAGE_SIZE,
   contactSearchFilter,
@@ -19,12 +21,20 @@ interface ContactPickerProps {
 
 /** The contact of a new deal: a field that opens the base, searched on the
  *  server and read 20 at a time as the list scrolls. */
-export function ContactPicker({ value, onChange, isInvalid }: ContactPickerProps) {
+export function ContactPicker({
+  value,
+  onChange,
+  isInvalid,
+}: ContactPickerProps) {
   const { t } = useTranslation("pipeline");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300).trim();
-  const contacts = useContactsList(contactSearchFilter(debounced), open, CONTACT_PAGE_SIZE);
+  const contacts = useContactsList(
+    contactSearchFilter(debounced),
+    open,
+    CONTACT_PAGE_SIZE,
+  );
   const rows = useMemo(
     () => contacts.data?.pages.flatMap((page) => page.contacts) ?? [],
     [contacts.data],
@@ -38,11 +48,10 @@ export function ContactPicker({ value, onChange, isInvalid }: ContactPickerProps
         setOpen(next);
         if (!next) setSearch("");
       }}
-      isTall={value !== null}
       isInvalid={isInvalid}
       value={
         value ? (
-          <ContactLine contact={value} />
+          <ContactLine contact={value} size="sm" note={false} />
         ) : (
           <Text fontSize="sm" color="text.muted">
             {t("deals.create.contactPlaceholder")}
@@ -98,7 +107,9 @@ export function ContactPicker({ value, onChange, isInvalid }: ContactPickerProps
         )}
         {contacts.hasNextPage ? (
           <LoadMoreFooter
-            isLoading={contacts.isFetchingNextPage}
+            failed={contacts.isFetchNextPageError}
+            retryAt={retryDeadline(contacts)}
+            isLoading={contacts.isFetching || contacts.isPlaceholderData}
             onLoadMore={() => void contacts.fetchNextPage()}
           />
         ) : null}

@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import {
   ACCOUNT,
   emailCampaignWorld,
@@ -25,7 +26,7 @@ const setup = () => {
   return {
     ...world,
     happened,
-    sut: new GetEmailCampaignsReportUseCase(world.campaigns),
+    sut: new GetEmailCampaignsReportUseCase(availableCapacity, world.campaigns),
   };
 };
 

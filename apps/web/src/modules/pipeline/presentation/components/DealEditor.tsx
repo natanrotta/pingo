@@ -24,7 +24,7 @@ import {
   useSetDealTags,
   useUpdateDeal,
   useUpdateDealStatus,
-} from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+} from "@/modules/pipeline/application/query/usePipelineDeals";
 import {
   draftOf,
   sameIds,

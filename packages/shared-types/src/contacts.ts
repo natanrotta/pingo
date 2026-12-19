@@ -133,6 +133,7 @@ export interface ListContactsRequestDTO {
   createdFrom?: string;
   createdTo?: string;
   /** Up to `MAX_CONTACT_CAMPAIGN_FILTERS` ids in each list. */
+  includeTotal?:boolean;
   campaigns?: ContactCampaignFilterDTO;
   /** `nextCursor` of the previous page. */
   cursor?: string;
@@ -143,8 +144,8 @@ export interface ListContactsRequestDTO {
 export interface ContactPageDTO {
   contacts: ContactDTO[];
   nextCursor: string | null;
-  /** Contacts that match the filter, on every page. */
-  total: number;
+  /** Omitted only when includeTotal is explicitly false. */
+  total?: number;
 }
 
 /** `POST /contacts` body. */

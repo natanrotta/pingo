@@ -1,8 +1,8 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ContactModal } from "@/modules/contacts/presentation/components/ContactModal";
-import { useContact } from "@/modules/contacts/presentation/hooks/useContacts";
-import { useTags } from "@/modules/contacts/presentation/hooks/useTags";
+import { useContact } from "@/modules/contacts/application/query/useContacts";
+import { useTags } from "@/modules/contacts/application/query/useTags";
 import { FiX } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 

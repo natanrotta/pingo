@@ -9,8 +9,8 @@ import { logger } from "../logger";
  * and hold across replicas — the in-memory default resets both.
  *
  * Fail-open by design: a Redis outage rejects a command within `commandTimeout`
- * and every limiter sets `passOnStoreError`, so it degrades to unthrottled
- * traffic, never to 500s. The security-critical gates (PIN brute force,
+ * and general traffic uses `passOnStoreError`. Auth keeps a local counter
+ * in each process. The security-critical gates (PIN brute force,
  * signature OTP) keep their own fail-closed Redis counters at the use-case layer.
  *
  * Boot safety: `enableOfflineQueue: true` lets the store's init-time SCRIPT LOAD
@@ -20,6 +20,26 @@ import { logger } from "../logger";
  * `commandTimeout` still bounds every command so the offline queue can neither
  * pile up nor hang a request.
  */
+const COUNTER_TIMEOUT_MS = 800;
+
+// RedisStore retries a failed EVALSHA after loading its script. Bound the
+// caller's entire wait even if that retry takes several command timeouts.
+export async function counterDeadline<T>(result: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      result,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Rate counter deadline exceeded")),
+          COUNTER_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 let client: Redis | null = null;
 
 function getClient(): Redis | null {
@@ -42,7 +62,7 @@ function getClient(): Redis | null {
     // let commands accumulate there: a command rejects within this window →
     // express-rate-limit's passOnStoreError lets the request through (fail
     // open). Generous vs a healthy round-trip; only an outage ever trips it.
-    commandTimeout: 800,
+    commandTimeout: COUNTER_TIMEOUT_MS,
     retryStrategy: (times) => Math.min(times * 200, 5000),
   });
   client.on("error", (error) => {
@@ -51,7 +71,7 @@ function getClient(): Redis | null {
         service: "rate-limit-redis",
         error: error instanceof Error ? error.message : String(error),
       },
-      "Rate-limit Redis connection error — limiters fail open",
+      "Rate-limit Redis connection error — shared counters unavailable",
     );
   });
   return client;
@@ -60,7 +80,8 @@ function getClient(): Redis | null {
 export function createRateLimitStore(prefix: string): Store | undefined {
   const redis = getClient();
   if (!redis) return undefined;
-  return new RedisStore({
+  let reportAfter = 0;
+  const store = new RedisStore({
     prefix: `rl:${prefix}:`,
     sendCommand: (...args: string[]) => {
       const [command, ...rest] = args;
@@ -73,9 +94,23 @@ export function createRateLimitStore(prefix: string): Store | undefined {
       if (command?.toUpperCase() === "SCRIPT") {
         return call.catch(() => "" as unknown as RedisReply);
       }
-      return call;
+      return call.catch((error: unknown) => {
+        // Never log command arguments (IP, identity or credential).
+        const now = Date.now();
+        if (now >= reportAfter) {
+          reportAfter = now + 60_000;
+          logger.warn(
+            { service: "rate-limit-redis", limiter: prefix },
+            "Rate limit store unavailable",
+          );
+        }
+        throw error;
+      });
     },
   });
+  const increment = store.increment;
+  store.increment = (key) => counterDeadline(increment.call(store, key));
+  return store;
 }
 
 /** Closes the shared connection. Called from the graceful-shutdown path. */

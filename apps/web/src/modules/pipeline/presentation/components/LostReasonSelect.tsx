@@ -1,3 +1,4 @@
+import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo, useState } from "react";
 import { Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import type { LostReason } from "@/modules/pipeline/domain/entities/Pipeline";
 import {
   useCreateLostReason,
   useLostReasonPage,
-} from "@/modules/pipeline/presentation/hooks/usePipelineDeals";
+} from "@/modules/pipeline/application/query/usePipelineDeals";
 import { SearchSelect } from "@/shared/components/ui/SearchSelect";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 
@@ -56,7 +57,9 @@ export function LostReasonSelect({ value, onChange }: LostReasonSelectProps) {
       onSelect={onChange}
       isLoading={page.isPending}
       hasMore={page.hasNextPage}
-      isLoadingMore={page.isFetchingNextPage}
+      loadFailed={page.isFetchNextPageError}
+      retryAt={retryDeadline(page)}
+      isLoadingMore={page.isFetching || page.isPlaceholderData}
       onLoadMore={() => void page.fetchNextPage()}
       createLabel={t("deals.close.newReason")}
       onCreate={async (label) => onChange(await create.mutateAsync(label))}

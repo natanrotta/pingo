@@ -1,5 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Box, Button, chakra, CloseButton, Flex, Icon, Text } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  chakra,
+  CloseButton,
+  Flex,
+  Icon,
+  Text,
+} from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   FiAlertCircle,
@@ -18,7 +26,7 @@ import {
   useCancelContactImport,
   useContactImportSync,
   useCurrentContactImport,
-} from "@/modules/contacts/presentation/hooks/useContactImports";
+} from "@/modules/contacts/application/query/useContactImports";
 import { openContactImportModal } from "@/modules/contacts/presentation/hooks/useContactImportModal";
 import { ContactImportResultSummary } from "@/modules/contacts/presentation/components/ContactImportResultSummary";
 import { ContactImportModal } from "@/modules/contacts/presentation/components/ContactImportModal";
@@ -143,7 +151,11 @@ interface RunningCardProps {
   isCancelling: boolean;
 }
 
-function RunningCard({ contactImport, onCancel, isCancelling }: RunningCardProps) {
+function RunningCard({
+  contactImport,
+  onCancel,
+  isCancelling,
+}: RunningCardProps) {
   const { t, i18n } = useTranslation("contacts");
   const done = rowsDoneOf(contactImport.counters);
   const total = contactImport.totalRows;
@@ -165,7 +177,12 @@ function RunningCard({ contactImport, onCancel, isCancelling }: RunningCardProps
       >
         <Icon as={FiUploadCloud} boxSize={5} color="text.brand" mt={0.5} />
         <Box flex="1" minW={0}>
-          <Text fontSize="sm" fontWeight="500" color="text.primary" lineClamp={1}>
+          <Text
+            fontSize="sm"
+            fontWeight="500"
+            color="text.primary"
+            lineClamp={1}
+          >
             {t("import.widget.running")}
           </Text>
           <Box mt={2}>
@@ -204,7 +221,13 @@ interface EndedCardProps {
   children: ReactNode;
 }
 
-function EndedCard({ icon, color, title, onDismiss, children }: EndedCardProps) {
+function EndedCard({
+  icon,
+  color,
+  title,
+  onDismiss,
+  children,
+}: EndedCardProps) {
   const { t } = useTranslation("contacts");
   return (
     <Flex align="flex-start" gap={3} role="status">

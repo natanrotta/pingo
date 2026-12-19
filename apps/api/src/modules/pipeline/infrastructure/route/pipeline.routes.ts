@@ -16,6 +16,7 @@ import {
 import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/pipeline-stages.dto";
 import {
   CreateDealDTOSchema,
+  ContactDealsQuery,
   DealFilterDTOSchema,
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
@@ -171,7 +172,7 @@ pipelineRoutes.post(
 );
 pipelineRoutes.get(
   "/contacts/:id/deals",
-  validateRequest({ params: UuidParamSchema }),
+  validateRequest({ params: UuidParamSchema, query: ContactDealsQuery }),
   asyncHandler(deals.listOfContact.bind(deals)),
 );
 pipelineRoutes.get(

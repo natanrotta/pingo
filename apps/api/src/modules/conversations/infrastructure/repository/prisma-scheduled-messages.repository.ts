@@ -1,3 +1,4 @@
+import { activeDevice } from "@core/database/account-features";
 import { injectable } from "tsyringe";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -41,6 +42,9 @@ const run = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 
 /** No job is sending it: never claimed, or its lease ran out. */
+const enabled: Prisma.scheduled_messageWhereInput = {
+  chat: { device: activeDevice("INBOX", "SCHEDULED_MESSAGES") },
+};
 const notBeingSent = (now: Date): Prisma.scheduled_messageWhereInput => ({
   OR: [
     { claimed_at: null },
@@ -188,24 +192,44 @@ export class PrismaScheduledMessagesRepository implements IScheduledMessagesRepo
     scheduledAt: Date,
     now: Date,
   ): Promise<ScheduledMessageClaim> {
-    return run(async () => {
-      const due = {
-        id,
-        status: "SCHEDULED",
-        scheduled_at: scheduledAt,
-      } as const;
-      const { count } = await prisma.scheduled_message.updateMany({
-        where: { ...due, ...notBeingSent(now) },
-        data: { claimed_at: now },
-      });
-      const row = await prisma.scheduled_message.findFirst({ where: due });
-      if (!row) return null;
-      const message = toEntity(row);
-      if (count === 1) return { message };
-      const busyUntil = message.busyUntil(now);
-      // Its lease ran out between the two statements: look again at once.
-      return { busyUntil: busyUntil ?? now };
-    });
+    return run(() =>
+      prisma.$transaction(async (tx) => {
+        // A schedule belongs to its creator. A revoked seat must not send,
+        // including when the worker is restarting an expired lease.
+        const eligible = await tx.$queryRaw<{ id: string }[]>`
+        SELECT m.id FROM scheduled_message s
+        JOIN device d ON d.id=s.device_id AND d.account_id=s.account_id
+        JOIN account_membership m ON m.user_id=s.created_by_user_id AND m.account_id=s.account_id
+        JOIN "user" u ON u.id=m.user_id
+        WHERE s.id=${id} AND s.status='SCHEDULED' AND m.deleted_at IS NULL
+          AND u.status='ACTIVE' AND u.deleted_at IS NULL
+          AND (m.role='ADMIN' OR NOT EXISTS (
+            SELECT 1 FROM unnest(ARRAY['INBOX','SCHEDULED_MESSAGES',
+              CASE WHEN d.type='WHATSAPP' THEN 'WHATSAPP_QR' ELSE d.type::text END]) AS required(key)
+            WHERE NOT EXISTS (SELECT 1 FROM account_membership_feature f
+              WHERE f.account_id=m.account_id AND f.membership_id=m.id AND f.key=required.key)
+          ))
+        FOR SHARE OF m`;
+        if (!eligible.length) return null;
+        const due = {
+          id,
+          status: "SCHEDULED",
+          scheduled_at: scheduledAt,
+          ...enabled,
+        } as const;
+        const { count } = await tx.scheduled_message.updateMany({
+          where: { ...due, ...notBeingSent(now) },
+          data: { claimed_at: now },
+        });
+        const row = await tx.scheduled_message.findFirst({ where: due });
+        if (!row) return null;
+        const message = toEntity(row);
+        if (count === 1) return { message };
+        const busyUntil = message.busyUntil(now);
+        // Its lease ran out between the two statements: look again at once.
+        return { busyUntil: busyUntil ?? now };
+      }),
+    );
   }
 
   settleInternal(id: string, outcome: ScheduledMessageOutcome): Promise<void> {
@@ -222,14 +246,31 @@ export class PrismaScheduledMessagesRepository implements IScheduledMessagesRepo
     });
   }
 
-  pendingInternal(): Promise<{ id: string; scheduledAt: Date }[]> {
+  pendingInternal(
+    limit: number,
+    after?: { id: string; scheduledAt: Date },
+  ): Promise<{ accountId: string; id: string; scheduledAt: Date }[]> {
     return run(async () => {
       const rows = await prisma.scheduled_message.findMany({
-        where: { status: "SCHEDULED" },
-        select: { id: true, scheduled_at: true },
-        orderBy: { scheduled_at: "asc" },
+        where: {
+          status: "SCHEDULED",
+          ...enabled,
+          ...(after && {
+            OR: [
+              { scheduled_at: { gt: after.scheduledAt } },
+              { scheduled_at: after.scheduledAt, id: { gt: after.id } },
+            ],
+          }),
+        },
+        select: { account_id: true, id: true, scheduled_at: true },
+        orderBy: [{ scheduled_at: "asc" }, { id: "asc" }],
+        take: limit,
       });
-      return rows.map((row) => ({ id: row.id, scheduledAt: row.scheduled_at }));
+      return rows.map((row) => ({
+        accountId: row.account_id,
+        id: row.id,
+        scheduledAt: row.scheduled_at,
+      }));
     });
   }
 }

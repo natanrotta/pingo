@@ -6,9 +6,7 @@ export const STORAGE_KEYS = {
    *  requests — see httpClient. The real session never uses this; it lives in
    *  the httpOnly access cookie. */
   emailVerifyToken: "@pingo-web:email-verify-token",
-  /** Recently used Sandbox recipient numbers (raw digits, most-recent first),
-   *  surfaced as suggestions when the recipient input is focused. Convenience
-   *  only — cleared safely at any time, never contains sensitive data. */
+  /** Obsolete key, removed at startup. */
   sandboxRecentRecipients: "@pingo-web:sandbox-recent-recipients",
   /** Device list layout (`list` | `grouped` by type). A browser preference:
    *  it survives a sign-out. */

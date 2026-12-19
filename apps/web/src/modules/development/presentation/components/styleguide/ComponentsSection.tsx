@@ -1,3 +1,5 @@
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
   Box,
@@ -616,7 +618,20 @@ function TimelineAndFlags() {
   );
 }
 
+const MORE_DEVICES = Array.from({ length: 150 }, (_, index) => {
+  const sample = DEVICES[index % DEVICES.length]!;
+  return {
+    ...sample,
+    id: String(index + 4),
+    name: sample.name + " " + (index + 4),
+  };
+});
+
+const RECOVERED_DEVICES = [...DEVICES, ...MORE_DEVICES];
+
 export function ComponentsSection() {
+  const { t } = useTranslation("common");
+  const [recovered, setRecovered] = useState(false);
   const drawer = useDisclosure();
   const [selected, setSelected] = useState<string | null>("1");
 
@@ -649,19 +664,23 @@ export function ComponentsSection() {
               <DataTable
                 ariaLabel="Dispositivos"
                 columns={COLUMNS}
-                rows={DEVICES}
+                rows={recovered ? RECOVERED_DEVICES : DEVICES}
                 getRowId={(row) => row.id}
                 selectedId={selected}
                 onRowClick={(row) => setSelected(row.id)}
                 footer={
-                  <Text
-                    py="3"
-                    textAlign="center"
-                    fontSize="xs"
-                    color="text.muted"
-                  >
-                    Rodapé: carregar mais ao rolar
-                  </Text>
+                  recovered ? undefined : (
+                    <Box textAlign="center" py="2">
+                      <Text role="status" fontSize="xs" color="text.muted">
+                        {t("errors.loadError")}
+                      </Text>
+                      <LoadMoreFooter
+                        failed
+                        isLoading={false}
+                        onLoadMore={() => setRecovered(true)}
+                      />
+                    </Box>
+                  )
                 }
               />
             </Panel>

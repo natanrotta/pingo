@@ -1,3 +1,5 @@
+import {platform} from "@/modules/platform/infrastructure/modules"
+import {team} from "@/modules/team/infrastructure/team"
 import type { AuthRepository } from "@/modules/auth/domain/repositories/AuthRepository";
 import type { DeviceRepository } from "@/modules/devices/domain/repositories/DeviceRepository";
 import type { AccountRepository } from "@/modules/account/domain/repositories/AccountRepository";
@@ -39,6 +41,8 @@ import { HttpAiActionRepository } from "@/modules/ai-actions/infrastructure/repo
 import { HttpAiNoticeRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiNoticeRepository";
 
 export const repositories = {
+ platform,
+ team,
   auth: new HttpAuthRepository() as AuthRepository,
   devices: new HttpDeviceRepository() as DeviceRepository,
   account: new HttpAccountRepository() as AccountRepository,

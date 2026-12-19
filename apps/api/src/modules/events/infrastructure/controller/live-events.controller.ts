@@ -1,3 +1,5 @@
+import { canStream } from "@core/http/middlewares/channel-access";
+import type { SessionStore } from "@modules/auth/domain/repository/session-store";
 import type { Request, Response } from "express";
 import { container } from "tsyringe";
 import { LIVE_HEARTBEAT_MS, type LiveReadyDTO } from "@pingo/shared-types";
@@ -25,6 +27,8 @@ export class LiveEventsController {
   stream(req: Request, res: Response): void {
     const timers: NodeJS.Timeout[] = [];
     let isDone = false;
+    let checking = false;
+    let missed = false;
     let unsubscribe: () => void = () => undefined;
 
     const finish = (): void => {
@@ -48,7 +52,11 @@ export class LiveEventsController {
     unsubscribe = container
       .resolve(OpenLiveStreamUseCase)
       .execute(req.auth.accountId, {
-        send: (event) => send(null, event),
+        send: (event) => {
+          if (!canStream(req.auth, event)) return;
+          if (checking) missed = true;
+          else send(null, event);
+        },
         resync: () => send("resync", {}),
         end: finish,
       });
@@ -68,7 +76,36 @@ export class LiveEventsController {
     timers.push(
       // A named event, not a comment: the browser never sees a comment, and
       // needs to know that the stream still works.
-      setInterval(() => send("ping", {}), HEARTBEAT_MS),
+      setInterval(async () => {
+        const { sessionId, userId, tokenVersion, active } = req.auth;
+        if (sessionId && tokenVersion !== undefined) {
+          // Do not keep serving stale permissions or stack reads on a stalled DB.
+          if (checking) return finish();
+          checking = true;
+          try {
+            const context = await container
+              .resolve<SessionStore>("SessionStore")
+              .read(sessionId, userId, tokenVersion);
+            if (
+              !context?.active ||
+              context.active.id !== active?.id ||
+              context.active.role !== active.role ||
+              context.active.owner !== active.owner ||
+              context.active.features.join() !== active.features.join()
+            )
+              return finish();
+          } catch {
+            return finish();
+          } finally {
+            checking = false;
+          }
+          if (missed) {
+            missed = false;
+            send("resync", {});
+          }
+        }
+        send("ping", {});
+      }, HEARTBEAT_MS),
       setTimeout(finish, lifetime()),
     );
     // The browser may have left already, while the session was checked.

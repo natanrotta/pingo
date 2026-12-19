@@ -238,6 +238,13 @@ export interface DealCardDTO {
 /** A deal of a contact, with the names of where it is.
  *  `GET /pipeline/contacts/:id/deals` 200 is a list of them, the newest
  *  first. */
+export const CONTACT_DEAL_PAGE_SIZE = 20;
+
+export interface ContactDealPageDTO {
+  deals: ContactDealDTO[];
+  nextCursor: string | null;
+}
+
 export interface ContactDealDTO {
   id: string;
   groupName: string;

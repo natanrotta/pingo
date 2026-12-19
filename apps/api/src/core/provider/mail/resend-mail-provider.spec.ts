@@ -92,13 +92,30 @@ describe("ResendMailProvider", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
+  it("returns the provider receipt and passes a stable retry key", async () => {
+    sendMock.mockResolvedValue({ data: { id: "receipt" }, error: null });
+    const provider = new ResendMailProvider(makeLogger());
+    await expect(provider.submit(input, "pilot-1")).resolves.toBe("receipt");
+    expect(sendMock).toHaveBeenCalledWith(expect.any(Object), {
+      idempotencyKey: "pilot-1",
+    });
+  });
+
+  it("rejects an acknowledgement with no receipt", async () => {
+    sendMock.mockResolvedValue({ data: null, error: null });
+    await expect(
+      new ResendMailProvider(makeLogger()).send(input),
+    ).rejects.toThrow("Failed to send email");
+  });
+
   it("logs and throws when Resend returns an error", async () => {
     sendMock.mockResolvedValue({ data: null, error: { message: "rejected" } });
     const logger = makeLogger();
 
     await expect(new ResendMailProvider(logger).send(input)).rejects.toThrow(
-      /Failed to send email: rejected/,
+      /^Failed to send email$/,
     );
     expect(logger.error).toHaveBeenCalled();
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("rejected");
   });
 });

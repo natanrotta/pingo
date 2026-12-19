@@ -175,7 +175,7 @@ export function usePopIn(nodeRef: RefObject<Element | null>, active: boolean) {
       { scale: 1, opacity: 1 },
       {
         durationMs: MOTION.enter,
-        easing: EASE.spring,
+        easing: EASE.bounce,
       },
     );
     return () => cancelAll(animations);

@@ -1,3 +1,5 @@
+import {STORAGE_KEYS} from "@/shared/constants/storageKeys"
+import "./modules/team/application/invitation";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -9,6 +11,7 @@ import "@pingo/theme/fonts";
 import "./shared/i18n";
 import { App } from "./app/App";
 
+try{localStorage.removeItem(STORAGE_KEYS.sandboxRecentRecipients)}catch{/* Storage may be disabled. */}
 initErrorReporter();
 // Self-heal a stale chunk graph (a new deploy in prod / a Vite re-optimize in
 // dev) by reloading once when a dynamic import fails outside a lazy boundary.

@@ -143,15 +143,31 @@ export default defineConfig(({ command }) => ({
   build: {
     rollupOptions: {
       output: {
-        // Stable vendor chunks: app deploys (route-chunk churn) no longer
-        // invalidate the big framework payloads in the browser cache.
-        // Heavy leaf libs (qrcode) are NOT listed: they reach the browser only
-        // through lazy route chunks and must keep their own chunks.
-        manualChunks: {
-          "vendor-react": ["react", "react-dom", "react-router-dom"],
-          "vendor-chakra": ["@chakra-ui/react", "@emotion/react"],
-          "vendor-query": ["@tanstack/react-query", "axios"],
-          "vendor-i18n": ["i18next", "react-i18next", "i18next-browser-languagedetector"],
+        // Keep optional editor engines out of the startup graph. Match resolved
+        // paths so subpaths and hoisted workspace dependencies share a chunk.
+        manualChunks(id) {
+          const name = id.split("/node_modules/").pop();
+          if (id.includes("/src/shared/components/") && !/\/(RichTextField|CodeView)\./.test(id)) return "shared-ui";
+          if (id.includes("/packages/theme/src/")) return "theme";
+          if (!name || name === id) return;
+          const groups: [string, RegExp][] = [
+            ["react", /^(react|react-dom|scheduler|react-router(-dom)?)\//],
+            ["chakra", /^(@chakra-ui|@emotion)\//],
+            ["widgets", /^(@zag-js|@ark-ui|@floating-ui|@internationalized)\//],
+            ["query", /^(@tanstack|axios)\//],
+            ["i18n", /^i18next|^react-i18next/],
+            ["phone", /^libphonenumber-js\//],
+            ["editor", /^@tiptap\/|^prosemirror-/],
+            ["code", /^@codemirror\//],
+            ["syntax", /^@lezer\/|^js-beautify\//],
+            ["drag", /^@dnd-kit\/|^gsap\//],
+            ["monitoring", /^@bugsnag\//],
+            ["lists", /^react-virtuoso\//],
+            ["qr", /^qrcode\//],
+            ["validation", /^zod\//],
+          ];
+          const group = groups.find(([,match])=>match.test(name));
+          return group ? "vendor-"+group[0] : undefined;
         },
       },
     },

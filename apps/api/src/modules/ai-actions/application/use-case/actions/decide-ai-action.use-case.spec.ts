@@ -66,6 +66,20 @@ describe("DecideAiActionUseCase", () => {
     expect(taken.runApproved).not.toHaveBeenCalled();
   });
 
+  it("refuses an approval if the current policy blocks it before claiming resources", async () => {
+    const { agents, work, decide, runApproved, who } = await setup();
+    await agents.update(ACCOUNT, "agent-1", {
+      policy: { move_deal: "blocked" },
+    });
+    const chat = vi.spyOn(work, "claimChat");
+    const deal = vi.spyOn(work, "claimDeal");
+    const result = await decide.execute({ ...who, decision: "approved" });
+    expect(result.status).toBe("failed");
+    expect(runApproved).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
+    expect(deal).not.toHaveBeenCalled();
+  });
+
   it("a yes runs exactly what was asked, as the agent", async () => {
     const { decide, runApproved, who, work } = await setup();
     const detail = await decide.execute({ ...who, decision: "approved" });

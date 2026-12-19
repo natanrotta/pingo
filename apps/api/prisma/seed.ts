@@ -59,7 +59,8 @@ async function main(): Promise<void> {
 
   console.log(`Seeded demo user: ${user.email} (password: ${DEMO_PASSWORD})`);
 
-  await seedEmailMarketing(user.account_id);
+  await prisma.account_membership.upsert({where:{account_id_user_id:{account_id:user.account_id,user_id:user.id}},create:{account_id:user.account_id,user_id:user.id,role:"ADMIN",is_owner:true},update:{}})
+ await seedEmailMarketing(user.account_id);
 }
 
 /** Creates what is missing; what exists (edited or not) is left alone. */

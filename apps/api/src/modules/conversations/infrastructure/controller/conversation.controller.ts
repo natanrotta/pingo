@@ -35,10 +35,21 @@ const queued = (sent: ChannelSendResult) => ({
 });
 
 /** The inbox, for the dashboard. */
+function inboxFilter(req: Request) {
+  const allowed = req.auth.deviceIds;
+  if (!allowed) return req.body;
+  const requested: string[] | undefined = req.body.deviceIds;
+  return {
+    ...req.body,
+    deviceIds: requested
+      ? requested.filter((id) => allowed.includes(id))
+      : allowed,
+  };
+}
 export class ConversationController {
   async listChats(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(ListInboxUseCase);
-    const data = await useCase.execute(req.auth.accountId, req.body);
+    const data = await useCase.execute(req.auth.accountId, inboxFilter(req));
     return res.status(200).json({ ok: true, data });
   }
 
@@ -79,13 +90,13 @@ export class ConversationController {
 
   async summary(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(GetInboxSummaryUseCase);
-    const data = await useCase.execute(req.auth.accountId);
+    const data = await useCase.execute(req.auth.accountId, req.auth.deviceIds);
     return res.status(200).json({ ok: true, data });
   }
 
   async searchMessages(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(SearchInboxMessagesUseCase);
-    const data = await useCase.execute(req.auth.accountId, req.body);
+    const data = await useCase.execute(req.auth.accountId, inboxFilter(req));
     return res.status(200).json({ ok: true, data });
   }
 

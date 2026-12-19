@@ -62,6 +62,7 @@ export const ListContactsDTOSchema = z
     createdFrom: instantField.optional(),
     createdTo: instantField.optional(),
     campaigns: ContactCampaignFilterSchema.optional(),
+    includeTotal: z.boolean().optional(),
     cursor: z.string().max(100).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })

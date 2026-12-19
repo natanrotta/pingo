@@ -22,7 +22,9 @@ const CSRF_COOKIE = "pingo_csrf";
 
 /** Double-submit CSRF cookie reader (`pingo_csrf` → `X-CSRF-Token`). */
 function getCsrfToken(): string | null {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${CSRF_COOKIE}=([^;]*)`));
+  const match = document.cookie.match(
+    new RegExp(`(?:^|; )${CSRF_COOKIE}=([^;]*)`),
+  );
   return match ? decodeURIComponent(match[1]) : null;
 }
 
@@ -33,14 +35,22 @@ export const httpClient = axios.create({
   withCredentials: true,
 });
 
+let accountId: string | undefined;
+export function setRequestAccount(id?: string) {
+  accountId = id;
+}
 httpClient.interceptors.request.use((config) => {
+  if (accountId && !config.headers["X-Account-Id"])
+    config.headers["X-Account-Id"] = accountId;
   // The session JWT rides the httpOnly `pingo_at` cookie (sent automatically
   // because `withCredentials` is true) — it is never read from JS. The only
   // Bearer we still attach is the scoped `email:verify` token during signup,
   // and ONLY on its own routes, so it can't shadow the session cookie elsewhere
   // (the API reads the Bearer header before the cookie).
   if (config.url?.includes("/auth/email-verification/")) {
-    const emailVerifyToken = sessionStorage.getItem(STORAGE_KEYS.emailVerifyToken);
+    const emailVerifyToken = sessionStorage.getItem(
+      STORAGE_KEYS.emailVerifyToken,
+    );
     if (emailVerifyToken) {
       config.headers.Authorization = `Bearer ${emailVerifyToken}`;
     }
@@ -52,7 +62,10 @@ httpClient.interceptors.request.use((config) => {
     config.headers["X-CSRF-Token"] = csrf;
   }
 
-  const language = localStorage.getItem(STORAGE_KEYS.language) || navigator.language || "pt-BR";
+  const language =
+    localStorage.getItem(STORAGE_KEYS.language) ||
+    navigator.language ||
+    "pt-BR";
   config.headers["Accept-Language"] = language;
 
   if (config.data instanceof FormData) {
@@ -61,22 +74,55 @@ httpClient.interceptors.request.use((config) => {
   return config;
 });
 
-let isRefreshing = false;
-let failedQueue: { resolve: () => void; reject: (err: unknown) => void }[] = [];
+let refresh: Promise<void> | null = null;
 
-// With cookie-based auth there is no token to hand back to queued requests —
-// the refreshed `pingo_at` cookie is already on the browser, so each queued
-// request just retries. Resolve on success, reject (the original error) on a
-// failed refresh.
-function processQueue(error: unknown) {
-  for (const prom of failedQueue) {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve();
+async function renewSession(): Promise<void> {
+  const csrf = getCsrfToken();
+  try {
+    await axios.post(
+      `${httpClient.defaults.baseURL}/auth/refresh`,
+      {},
+      {
+        timeout: 15_000,
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf && { "X-CSRF-Token": csrf }),
+        },
+        withCredentials: true,
+      },
+    );
+  } catch (error) {
+    const response = axios.isAxiosError(error) ? error.response : undefined;
+    if (response?.status === 401) {
+      clearAuthAndRedirect();
+      throw new AppError(
+        i18n.t("errors.sessionExpiredLogin", { ns: "common" }),
+        ErrorCodes.AUTH_TOKEN_EXPIRED,
+        401,
+      );
     }
+    throw new AppError(
+      i18n.t("errors.networkError", { ns: "common" }),
+      response?.status === 429 ? ErrorCodes.RATE_LIMIT : "NETWORK_ERROR",
+      response?.status ?? 0,
+      { retryAfter: Number(response?.headers["retry-after"]) || undefined },
+    );
   }
-  failedQueue = [];
+}
+
+function waitForRefresh(
+  pending: Promise<void>,
+  signal: InternalAxiosRequestConfig["signal"],
+) {
+  if (!signal) return pending;
+  return new Promise<void>((resolve, reject) => {
+    const cancel = () => reject(new axios.CanceledError());
+    pending
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener?.("abort", cancel));
+    if (signal.aborted) cancel();
+    else signal.addEventListener?.("abort", cancel);
+  });
 }
 
 /**
@@ -107,6 +153,9 @@ let onAuthExpired: (() => void) | null = null;
 
 export function setAuthExpiredHandler(handler: () => void) {
   onAuthExpired = handler;
+  return () => {
+    if (onAuthExpired === handler) onAuthExpired = null;
+  };
 }
 
 function clearAuthAndRedirect() {
@@ -128,7 +177,13 @@ function clearAuthAndRedirect() {
 httpClient.interceptors.response.use(
   (response) => {
     const body = response.data;
-    if (body && typeof body === "object" && "ok" in body && body.ok && "data" in body) {
+    if (
+      body &&
+      typeof body === "object" &&
+      "ok" in body &&
+      body.ok &&
+      "data" in body
+    ) {
       return body.data;
     }
     return body;
@@ -140,22 +195,33 @@ httpClient.interceptors.response.use(
     }
     if (!axios.isAxiosError(error) || !error.response) {
       return Promise.reject(
-        new AppError(i18n.t("errors.networkError", { ns: "common" }), "NETWORK_ERROR", 0)
+        new AppError(
+          i18n.t("errors.networkError", { ns: "common" }),
+          "NETWORK_ERROR",
+          0,
+        ),
       );
     }
 
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+    };
     const { status } = error.response;
     // Every API error body is the shared envelope; a proxy/CDN error page may
     // not be, hence the optional chaining on `apiError` below.
     const errorBody = await readErrorBody(error.response.data);
-    const apiError = (errorBody as Partial<ApiErrorResponse> | undefined)?.error;
+    const apiError = (errorBody as Partial<ApiErrorResponse> | undefined)
+      ?.error;
 
     // Only an APP-token 401 (expired/invalid JWT) should attempt refresh/logout.
     // A domain 401 (e.g. wrong password on a sensitive action) must
     // NOT log the user out — it falls through to the generic AppError reject so
     // the caller can show the error inline.
-    const isAppTokenExpiry = !apiError?.code || SESSION_REFRESH_CODES.has(apiError.code);
+    // A proxy's generic 401 is insufficient evidence that a write was
+    // rejected before execution. Only replay it for explicit auth failures.
+    const isAppTokenExpiry = apiError?.code
+      ? SESSION_REFRESH_CODES.has(apiError.code)
+      : ["get", "head", "options"].includes(originalRequest.method ?? "get");
 
     if (status === 401 && !originalRequest._retry && isAppTokenExpiry) {
       // A flagged silent session probe (the `/auth/me` call in getCurrentUser)
@@ -168,10 +234,11 @@ httpClient.interceptors.response.use(
       if (originalRequest.skipSessionExpiredRedirect) {
         return Promise.reject(
           new AppError(
-            apiError?.message || i18n.t("errors.sessionExpired", { ns: "common" }),
+            apiError?.message ||
+              i18n.t("errors.sessionExpired", { ns: "common" }),
             apiError?.code || ErrorCodes.AUTH_TOKEN_EXPIRED,
-            401
-          )
+            401,
+          ),
         );
       }
 
@@ -181,14 +248,17 @@ httpClient.interceptors.response.use(
       // `/auth/` branch below and wipe auth + redirect to /sign-in. Instead,
       // let the /verify-email page surface the error (and offer "back to sign
       // up") — don't clear auth, don't attempt a refresh.
-      const isEmailVerification = originalRequest.url?.includes("/auth/email-verification/");
+      const isEmailVerification = originalRequest.url?.includes(
+        "/auth/email-verification/",
+      );
       if (isEmailVerification) {
         return Promise.reject(
           new AppError(
-            apiError?.message || i18n.t("errors.sessionExpired", { ns: "common" }),
+            apiError?.message ||
+              i18n.t("errors.sessionExpired", { ns: "common" }),
             apiError?.code || ErrorCodes.AUTH_TOKEN_EXPIRED,
-            401
-          )
+            401,
+          ),
         );
       }
 
@@ -197,81 +267,42 @@ httpClient.interceptors.response.use(
         clearAuthAndRedirect();
         return Promise.reject(
           new AppError(
-            apiError?.message || i18n.t("errors.sessionExpired", { ns: "common" }),
+            apiError?.message ||
+              i18n.t("errors.sessionExpired", { ns: "common" }),
             apiError?.code || ErrorCodes.AUTH_TOKEN_EXPIRED,
-            401
-          )
+            401,
+          ),
         );
-      }
-
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({
-            // The refreshed cookie is already on the browser — just retry.
-            resolve: () => resolve(httpClient(originalRequest)),
-            reject: (err: unknown) => {
-              reject(err);
-            },
-          });
-        });
       }
 
       originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        // Refresh token rides the httpOnly cookie; the backend sets a fresh
-        // `pingo_at` cookie on success. We don't touch the token in JS —
-        // replay the queued + original requests with the new cookie attached.
-        // Raw axios skips the request interceptor, so the CSRF double-submit
-        // header is attached here — the API rejects the refresh without it
-        // whenever the (expired) session cookie is still present.
-        const csrf = getCsrfToken();
-        await axios.post(
-          `${httpClient.defaults.baseURL}/auth/refresh`,
-          {},
-          {
-            headers: {
-              "Content-Type": "application/json",
-              ...(csrf && { "X-CSRF-Token": csrf }),
-            },
-            withCredentials: true,
-          }
-        );
-
-        processQueue(null);
-
-        return httpClient(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError);
-        clearAuthAndRedirect();
-        return Promise.reject(
-          new AppError(
-            i18n.t("errors.sessionExpiredLogin", { ns: "common" }),
-            ErrorCodes.AUTH_TOKEN_EXPIRED,
-            401
-          )
-        );
-      } finally {
-        isRefreshing = false;
+      refresh ??= renewSession().finally(() => {
+        refresh = null;
+      });
+      await waitForRefresh(refresh, originalRequest.signal);
+      if (originalRequest.headers["X-Account-Id"] !== accountId) {
+        throw new axios.CanceledError("Account changed during refresh");
       }
+      return httpClient(originalRequest);
     }
 
     if (status === 429) {
       const retryAfter = error.response.headers["retry-after"];
-      const message = apiError?.message || i18n.t("errors.rateLimited", { ns: "common" });
+      const message =
+        apiError?.message || i18n.t("errors.rateLimited", { ns: "common" });
       const code = apiError?.code || ErrorCodes.RATE_LIMIT;
       return Promise.reject(
         new AppError(message, code, 429, {
           retryAfter: retryAfter ? Number(retryAfter) : undefined,
-        })
+        }),
       );
     }
 
-    const message = apiError?.message || i18n.t("errors.unexpectedError", { ns: "common" });
+    const message =
+      apiError?.message || i18n.t("errors.unexpectedError", { ns: "common" });
     const code = apiError?.code || "UNKNOWN_ERROR";
     const details = apiError?.details;
 
     return Promise.reject(new AppError(message, code, status, details));
-  }
+  },
 );

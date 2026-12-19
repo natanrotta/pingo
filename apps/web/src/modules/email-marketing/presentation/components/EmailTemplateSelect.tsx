@@ -1,5 +1,6 @@
+import { FIELD_HEIGHT, fieldBase } from "@pingo/theme";
 import { memo, useMemo, useState } from "react";
-import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   PopoverContent,
@@ -54,45 +55,29 @@ export const EmailTemplateSelect = memo(function EmailTemplateSelect({
           type="button"
           aria-label={label}
           aria-invalid={error ? true : undefined}
+          {...fieldBase}
           display="flex"
           alignItems="center"
           gap="3"
           w="full"
-          minH="12"
-          px="3"
-          py="2"
-          textAlign="left"
-          bg="bg.surface"
-          borderWidth="1px"
-          borderColor={error ? "status.error.border" : "border.default"}
-          borderRadius="md"
-          boxShadow="shadow.control"
-          _focusVisible={{ borderColor: "border.focus", outline: "none" }}
+          h={FIELD_HEIGHT}
+          px="2.5"
+          textAlign="start"
+          borderColor={error ? "status.error.fg" : "border.default"}
+          _expanded={{borderColor:"border.focus",boxShadow:"input-focus"}}
           data-cy="email-template-select"
         >
-          <Flex
-            align="center"
-            justify="center"
-            boxSize="8"
-            borderRadius="md"
-            bg="bg.sunken"
-            color="text.secondary"
-            flexShrink={0}
-          >
-            <Icon boxSize="4" aria-hidden>
-              <FiFileText />
-            </Icon>
-          </Flex>
+          <Icon boxSize="4" color="text.secondary" aria-hidden><FiFileText /></Icon>
           <Box flex="1" minW={0}>
             {selected ? (
-              <>
+              <Box display="flex" alignItems="center" gap="2" title={selected.subject}>
                 <Text fontSize="sm" fontWeight="500" truncate>
                   {selected.name}
                 </Text>
                 <Text fontSize="xs" color="text.muted" truncate>
                   {selected.subject}
                 </Text>
-              </>
+              </Box>
             ) : (
               <Text fontSize="sm" color="text.muted">
                 {isLoading ? t("newCampaign.templateLoading") : t("newCampaign.templatePlaceholder")}

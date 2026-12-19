@@ -134,14 +134,13 @@ describe("VerifyEmailPinUseCase", () => {
     });
   });
 
-  it("is idempotent — an already-verified user gets a fresh session without PIN checks", async () => {
-    const verified = makeUser({ id: "u-1", emailVerified: true });
-    userRepository.findById.mockResolvedValue(verified);
-
-    const result = await sut.execute({ userId: "u-1", pin: "000000" });
-
-    expect(pinRepository.findActiveByUserId).not.toHaveBeenCalled();
-    expect(pinRepository.markAsUsed).not.toHaveBeenCalled();
-    expect(result.token).toBe("final-token");
+  it("rejects replay of the sign-up credential after confirmation", async () => {
+    userRepository.findById.mockResolvedValue(
+      makeUser({ emailVerified: true }),
+    );
+    await expect(
+      sut.execute({ userId: "u-1", pin: "000000" }),
+    ).rejects.toMatchObject({ code: ErrorCodes.AUTH_EMAIL_ALREADY_VERIFIED });
+    expect(jwtProvider.generateTokenPair).not.toHaveBeenCalled();
   });
 });

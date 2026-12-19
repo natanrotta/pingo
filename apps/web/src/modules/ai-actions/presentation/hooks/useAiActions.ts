@@ -19,8 +19,9 @@ export const AI_ACTIONS_POLL_MS = 30_000;
 
 /** How many approvals and handoffs wait for the user: the badge of the menu
  *  and of the Pendentes tab. */
-export function useAiSummary() {
+export function useAiSummary(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.aiActions.summary(),
     queryFn: ({ signal }) => repositories.aiActions.summary(signal),
     refetchInterval: AI_ACTIONS_POLL_MS,

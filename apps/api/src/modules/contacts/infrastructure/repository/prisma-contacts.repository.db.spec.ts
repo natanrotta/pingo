@@ -1,3 +1,4 @@
+import { ListContactsUseCase } from "@modules/contacts/application/use-case/contacts/list-contacts.use-case";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
 import type { ContactFilter } from "@modules/contacts/domain/repository/contacts-repository.interface";
@@ -45,6 +46,28 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
       where: { id: { in: [accountId, otherId] } },
     });
   });
+
+  it("walks 10,000 equal timestamps without gaps, duplicate IDs or repeated totals", async () => {
+    await prisma.$executeRaw`
+      INSERT INTO contact(account_id,name,source,created_at)
+      SELECT ${accountId}, 'Synthetic ' || n, 'MANUAL', TIMESTAMP '2026-01-01'
+      FROM generate_series(1,10000) n`;
+    const seen = new Set<string>();
+    let after: ContactFilter["after"];
+    for (let index = 0; index < 200; index++) {
+      const page = await contacts.list(accountId, {
+        ...all,
+        after,
+        includeTotal: index === 0,
+      });
+      expect(page.total).toBe(index === 0 ? 10000 : undefined);
+      expect(page.contacts).toHaveLength(50);
+      for (const contact of page.contacts) seen.add(contact.id);
+      expect(Boolean(page.next)).toBe(index < 199);
+      after = page.next ?? undefined;
+    }
+    expect(seen.size).toBe(10000);
+  }, 30000);
 
   it("searches name, e-mail and any piece of the phone, folded", async () => {
     await create("João Silva", "joao@x.com", "(48) 99102-3381");
@@ -201,6 +224,44 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
         ["Bia", null],
       ]),
     );
+  });
+
+  it("continues an exact page after a new head and deletion of the cursor row", async () => {
+    const list = new ListContactsUseCase(contacts);
+    const input = {
+      accountId,
+      limit: 2,
+      email: "any",
+      tagMatch: "any",
+    } as const;
+    await prisma.contact.createMany({
+      data: Array.from({ length: 4 }, (_, n) => ({
+        name: "original" + n,
+        account_id: accountId,
+        source: "MANUAL" as const,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })),
+    });
+    const expected = await list.execute({ ...input, limit: 4 });
+    const first = await list.execute(input);
+    const cursor = first.nextCursor!;
+    await Promise.all([
+      create("new", null),
+      prisma.contact.delete({ where: { id: first.contacts[1]!.id } }),
+    ]);
+    const second = await list.execute({
+      ...input,
+      cursor,
+      includeTotal: false,
+    });
+    expect([...first.contacts, ...second.contacts].map((c) => c.id)).toEqual(
+      expected.contacts.map((c) => c.id),
+    );
+    expect(second.nextCursor).toBeNull();
+    expect(second.total).toBeUndefined();
+    await expect(
+      list.execute({ ...input, accountId: otherId, cursor }),
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("pages by keyset without skipping or repeating", async () => {

@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
@@ -47,7 +48,11 @@ describe("GetUnansweredReportUseCase", () => {
       jid: "dora@lid",
       waitingSince: at(1),
     });
-    sut = new GetUnansweredReportUseCase(devices, conversations);
+    sut = new GetUnansweredReportUseCase(
+      availableCapacity,
+      devices,
+      conversations,
+    );
   });
 
   it("counts who waits and lists the longest waits first", async () => {

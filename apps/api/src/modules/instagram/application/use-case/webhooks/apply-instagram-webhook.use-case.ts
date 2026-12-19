@@ -179,7 +179,8 @@ export class ApplyInstagramWebhookUseCase {
     }
     const target = await find(item.accountId);
     // Not an account of Pingo's.
-    if (!target) return "done";
+    if (!target || (asksMeta(item) && target.interactionsEnabled === false))
+      return "done";
     switch (item.kind) {
       case "message":
         return this.saveMessage(target, item);

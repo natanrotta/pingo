@@ -17,3 +17,4 @@ export {
   getPostAuthDestination,
   resolveSignInRedirect,
 } from "@/modules/auth/presentation/utils/postAuthDestination";
+export { useSelectAccount } from "./presentation/context/useSelectAccount";

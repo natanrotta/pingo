@@ -1,3 +1,5 @@
+import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
+import { retryDeadline } from "@/core/errors/AppError";
 import { memo, useMemo, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -47,12 +49,15 @@ const getRowId = (campaign: EmailCampaign) => campaign.id;
 
 interface EmailCampaignsPanelProps {
   onOpen: (campaign: EmailCampaign) => void;
-  onNew: () => void;
+  onNew?: () => void;
 }
 
 /** Todas as campanhas: one table, narrowed by name, status, template and the
  *  day it went out. A row opens the campaign. */
-export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps) {
+export function EmailCampaignsPanel({
+  onOpen,
+  onNew,
+}: EmailCampaignsPanelProps) {
   const { t } = useTranslation("emailMarketing");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<Status | typeof ALL>(ALL);
@@ -61,7 +66,9 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
     from: null,
     to: null,
   });
-  const { data: campaigns, isPending, isError, refetch } = useEmailCampaigns();
+  const listQuery = useEmailCampaigns();
+  const retryBlocked = useRetryBlocked(retryDeadline(listQuery));
+  const { data: campaigns, isPending, isError, refetch } = listQuery;
   const { data: templates = [] } = useEmailTemplates();
   const { data: quota } = useEmailQuota();
 
@@ -100,7 +107,9 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
         key: "status",
         header: t("campaigns.table.status"),
         width: "minmax(130px, 1fr)",
-        render: (campaign) => <EmailCampaignStatus campaign={campaign} quota={quota} />,
+        render: (campaign) => (
+          <EmailCampaignStatus campaign={campaign} quota={quota} />
+        ),
       },
       {
         key: "progress",
@@ -134,7 +143,11 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
         render: (campaign) => {
           const at = sentAtOf(campaign);
           return (
-            <Text fontSize="sm" color="text.secondary" fontVariantNumeric="tabular-nums">
+            <Text
+              fontSize="sm"
+              color="text.secondary"
+              fontVariantNumeric="tabular-nums"
+            >
               {at ? shortDayTime(at) : "—"}
             </Text>
           );
@@ -157,7 +170,10 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
   const templateOptions = useMemo(
     () => [
       { value: ALL, label: t("campaigns.allTemplates") },
-      ...templates.map((template) => ({ value: template.id, label: template.name })),
+      ...templates.map((template) => ({
+        value: template.id,
+        label: template.name,
+      })),
     ],
     [t, templates],
   );
@@ -169,6 +185,7 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
         title={t("campaigns.loadError")}
         description={t("templates.loadErrorDescription")}
         actionLabel={t("campaigns.retry")}
+        actionDisabled={retryBlocked || listQuery.isFetching}
         onAction={() => void refetch()}
       />
     );
@@ -225,7 +242,9 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
             label={t("campaigns.table.sentAt")}
             from={days.from}
             to={days.to}
-            onChange={(from, to) => setDays({ from: from || null, to: to || null })}
+            onChange={(from, to) =>
+              setDays({ from: from || null, to: to || null })
+            }
             onClear={() => setDays({ from: null, to: null })}
             dataCy="email-campaigns-sent"
           />
@@ -263,10 +282,15 @@ export function EmailCampaignsPanel({ onOpen, onNew }: EmailCampaignsPanelProps)
 
 /** The ring of what was sent, "160 de 240" and "67% enviado"; a draft has
  *  not started. */
-const SendProgress = memo(function SendProgress({ campaign }: { campaign: EmailCampaign }) {
+const SendProgress = memo(function SendProgress({
+  campaign,
+}: {
+  campaign: EmailCampaign;
+}) {
   const { t } = useTranslation("emailMarketing");
   const total = campaign.counts.total;
-  const isDraft = campaign.status === "DRAFT" || campaign.status === "SCHEDULED";
+  const isDraft =
+    campaign.status === "DRAFT" || campaign.status === "SCHEDULED";
   return (
     <Flex align="center" gap="2.5" minW={0}>
       <RingProgress
@@ -275,7 +299,12 @@ const SendProgress = memo(function SendProgress({ campaign }: { campaign: EmailC
         ariaLabel={t("campaigns.table.progress")}
       />
       <Flex direction="column" minW={0} lineHeight="1.3">
-        <Text fontSize="sm" color="text.primary" truncate fontVariantNumeric="tabular-nums">
+        <Text
+          fontSize="sm"
+          color="text.primary"
+          truncate
+          fontVariantNumeric="tabular-nums"
+        >
           {isDraft
             ? t("campaigns.notStarted")
             : t("campaigns.sentOf", { sent: sentCount(campaign), total })}
@@ -283,7 +312,9 @@ const SendProgress = memo(function SendProgress({ campaign }: { campaign: EmailC
         <Text fontSize="xs" color="text.muted" truncate>
           {isDraft
             ? t("campaigns.ofContacts", { count: total })
-            : t("campaigns.sentShare", { rate: formatRate(sentShare(campaign)) })}
+            : t("campaigns.sentShare", {
+                rate: formatRate(sentShare(campaign)),
+              })}
         </Text>
       </Flex>
     </Flex>

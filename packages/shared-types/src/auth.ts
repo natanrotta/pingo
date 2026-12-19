@@ -26,7 +26,17 @@ export type UserStatus = "ACTIVE" | "PENDING";
  * `GET /auth/me` response — the authenticated user's profile. Single-user
  * boilerplate: no accounts, memberships, roles, subscriptions or onboarding.
  */
+export interface AccountSeatDTO {
+  tagOptions?: boolean;
+  id: string;
+  name: string;
+  role: "ADMIN" | "USER";
+  owner: boolean;
+  features: import("./features.js").PlatformFeature[];
+}
 export interface MeResponseDTO {
+  accounts?: AccountSeatDTO[];
+  active?: AccountSeatDTO;
   id: string;
   name: string;
   email: string;
@@ -114,4 +124,15 @@ export type DevImpersonateResponseDTO = SessionResponseDTO;
 export interface RefreshTokenResponseDTO {
   token: string;
   csrfToken: string;
+}
+
+export interface LoginChallengeDTO {
+  challengeId: string;
+  expiresAt: string;
+  email: string;
+}
+
+export interface VerifyLoginDTO {
+  challengeId: string;
+  code: string;
 }

@@ -60,6 +60,7 @@ describe.skipIf(noTestDatabase)("crm events repository (Postgres)", () => {
   it("lists the newest first with who did it, a deleted agent too, only for the account", async () => {
     const user = await prisma.user.create({
       data: {
+        memberships: { create: { account_id: accountId, role: "ADMIN" } },
         account_id: accountId,
         name: "Ana",
         email: `${randomUUID()}@db.spec`,

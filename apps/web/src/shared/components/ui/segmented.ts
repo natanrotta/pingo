@@ -1,3 +1,4 @@
+import { FIELD_HEIGHT } from "@pingo/theme";
 /**
  * The look of every segmented control (`.seg`): a gray track with a 2px
  * gutter, and the panel-colored chip, ringed by a hairline, under the active
@@ -9,6 +10,7 @@ export const segmentedTrack = {
   display: "inline-flex",
   gap: "2px",
   p: "2px",
+  h: FIELD_HEIGHT,
   bg: "bg.hover",
   borderRadius: "9px",
   flexShrink: 0,
@@ -24,7 +26,7 @@ export function segmentedItem(isActive: boolean, hasThumb = false) {
   return {
     position: "relative",
     zIndex: 1,
-    h: "26px",
+    h: "full",
     px: "2.5",
     borderRadius: "7px",
     cursor: "pointer",
@@ -57,7 +59,7 @@ export const segmentedGrid = {
  *  primary ink under the chosen one. */
 export function segmentedTile(isActive: boolean) {
   return {
-    h: "34px",
+    h: FIELD_HEIGHT,
     px: "2.5",
     gap: "7px",
     justifyContent: "flex-start",

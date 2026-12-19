@@ -54,19 +54,13 @@ export class RequestPasswordResetUseCase {
       return;
     }
 
-    // Drop any previously-issued tokens so only the newest link is valid.
-    // Using delete (not markAsUsed) means a subsequent attempt with an old
-    // link surfaces as INVALID ("link inválido — solicite um novo") instead
-    // of USED, which is a clearer UX (the old token was never actually used).
-    await this.tokenRepository.deleteUnusedForUser(user.id);
-
     const rawToken = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(
       Date.now() + this.config.PASSWORD_RESET_TOKEN_TTL_MINUTES * 60 * 1000,
     );
 
-    await this.tokenRepository.create({
+    const issued = await this.tokenRepository.create({
       userId: user.id,
       tokenHash,
       expiresAt,
@@ -83,11 +77,16 @@ export class RequestPasswordResetUseCase {
       locale: user.language,
     });
 
-    await this.mailProvider.send({
-      to: user.email,
-      subject,
-      html,
-      text,
-    });
+    try {
+      await this.mailProvider.send({
+        to: user.email,
+        subject,
+        html,
+        text,
+      });
+    } catch {
+      await this.tokenRepository.markAsUsed(issued.id);
+      this.logger.warn({ operation: "password-reset" }, "Mail delivery failed");
+    }
   }
 }

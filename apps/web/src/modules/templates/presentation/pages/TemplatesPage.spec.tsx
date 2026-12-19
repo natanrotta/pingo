@@ -450,3 +450,9 @@ describe("TemplatesPage", () => {
     });
   });
 });
+
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "ADMIN", features: ["CONTACTS"] } },
+  }),
+}));

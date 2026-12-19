@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { InMemoryContactImportsRepository } from "@modules/contacts/test/in-memory-contact-imports.repository";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
@@ -23,7 +24,7 @@ describe("RunContactImportUseCase", () => {
     contacts = new InMemoryContactsRepository(tags);
     sut = new RunContactImportUseCase(
       imports,
-      new ImportContactsUseCase(contacts, tags),
+      new ImportContactsUseCase(availableCapacity, contacts, tags),
     );
   });
 

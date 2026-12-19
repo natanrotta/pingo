@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { Virtuoso } from "react-virtuoso";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Box, chakra, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +50,7 @@ interface DataTableProps<Row> {
   actionsWidth?: string;
   /** Row height (`.tr`). */
   rowHeight?: string;
+  virtualize?: boolean;
   /** Shown instead of the rows when there is none. */
   empty?: ReactNode;
   /** After the last row, inside the scroll: the "load more" of a long list
@@ -81,12 +83,29 @@ export function DataTable<Row>({
   selectedId,
   renderRowActions,
   actionsWidth = "32px",
+  virtualize = true,
   rowHeight = "52px",
   empty,
   footer,
   minWidth,
 }: DataTableProps<Row>) {
   const { t } = useTranslation("common");
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const windowed = virtualize && rows.length > 100;
+  type Entry =
+    | { kind: "header"; group: DataTableGroup<Row> }
+    | { kind: "row"; row: Row; label?: string };
+  const items = useMemo<Entry[]>(() => {
+    if (!windowed) return [];
+    if (!groups) return rows.map((row) => ({ kind: "row", row }));
+    const entries: Entry[] = [];
+    for (const group of groups) {
+      entries.push({ kind: "header", group });
+      for (const row of group.rows)
+        entries.push({ kind: "row", row, label: group.label });
+    }
+    return entries;
+  }, [groups, rows, windowed]);
   const template = [
     ...columns.map((column) => column.width ?? "minmax(0, 1fr)"),
     ...(renderRowActions ? [actionsWidth] : []),
@@ -109,13 +128,14 @@ export function DataTable<Row>({
     }
   };
 
-  const renderRow = (row: Row) => {
+  const renderRow = (row: Row, index: number, groupLabel?: string) => {
     const id = getRowId(row);
     const isSelected = id === selectedId;
     return (
       <Box
         key={id}
         role="row"
+        aria-rowindex={windowed ? index + 2 : undefined}
         data-cy="data-table-row"
         data-selected={isSelected || undefined}
         tabIndex={onRowClick ? 0 : undefined}
@@ -160,6 +180,9 @@ export function DataTable<Row>({
             fontSize="sm"
             color="text.primary"
           >
+            {groupLabel && index === 0 && (
+              <chakra.span srOnly>{groupLabel} · </chakra.span>
+            )}
             {isSelected && index === 0 ? (
               <chakra.span srOnly>{`${t("table.selected")}: `}</chakra.span>
             ) : null}
@@ -185,8 +208,44 @@ export function DataTable<Row>({
     );
   };
 
+  const renderHeader = (group: DataTableGroup<Row>, index?: number) => (
+    <Box
+      role="row"
+      aria-rowindex={index !== undefined ? index + 2 : undefined}
+      minW={minWidth}
+    >
+      <Flex
+        role="rowheader"
+        align="center"
+        gap="2"
+        px="5"
+        pt="4"
+        pb="1.5"
+        textStyle="overline"
+        color="text.secondary"
+      >
+        {group.icon ? (
+          <chakra.span display="inline-flex" boxSize="3.5" aria-hidden>
+            {group.icon}
+          </chakra.span>
+        ) : null}
+        {group.label}
+        <chakra.span
+          textStyle="numeric"
+          fontSize="2xs"
+          color="text.muted"
+          aria-hidden
+        >
+          {group.rows.length}
+        </chakra.span>
+      </Flex>
+    </Box>
+  );
   return (
     <Box
+      ref={windowed ? setViewport : undefined}
+      maxH={windowed ? "75dvh" : undefined}
+      aria-rowcount={windowed ? items.length + 1 + (footer ? 1 : 0) : undefined}
       role="table"
       aria-label={ariaLabel}
       data-cy="data-table"
@@ -197,6 +256,7 @@ export function DataTable<Row>({
     >
       <Box
         role="row"
+        aria-rowindex={windowed ? 1 : undefined}
         {...gridRow}
         position="sticky"
         top={0}
@@ -228,52 +288,44 @@ export function DataTable<Row>({
         </Box>
       ) : null}
 
-      {groups
-        ? groups.map((group) => (
-            <Box
-              key={group.key}
-              role="rowgroup"
-              aria-label={group.label}
-              data-cy="data-table-group"
-            >
-              <Box role="row" minW={minWidth}>
-                <Flex
-                  role="rowheader"
-                  align="center"
-                  gap="2"
-                  px="5"
-                  pt="4"
-                  pb="1.5"
-                  textStyle="overline"
-                  color="text.secondary"
-                >
-                  {group.icon ? (
-                    <chakra.span
-                      display="inline-flex"
-                      boxSize="3.5"
-                      aria-hidden
-                    >
-                      {group.icon}
-                    </chakra.span>
-                  ) : null}
-                  {group.label}
-                  <chakra.span
-                    textStyle="numeric"
-                    fontSize="2xs"
-                    color="text.muted"
-                    aria-hidden
-                  >
-                    {group.rows.length}
-                  </chakra.span>
-                </Flex>
+      {windowed
+        ? viewport && (
+            <Virtuoso<Entry>
+              customScrollParent={viewport}
+              data={items}
+              increaseViewportBy={350}
+              computeItemKey={(_, item) =>
+                item.kind === "header"
+                  ? "group:" + item.group.key
+                  : "row:" + getRowId(item.row)
+              }
+              itemContent={(index, item) =>
+                item.kind === "header"
+                  ? renderHeader(item.group, index)
+                  : renderRow(item.row, index, item.label)
+              }
+            />
+          )
+        : groups
+          ? groups.map((group) => (
+              <Box
+                key={group.key}
+                role="rowgroup"
+                aria-label={group.label}
+                data-cy="data-table-group"
+              >
+                {renderHeader(group)}
+                {group.rows.map((row, index) => renderRow(row, index))}
               </Box>
-              {group.rows.map(renderRow)}
-            </Box>
-          ))
-        : rows.map(renderRow)}
-
+            ))
+          : rows.map((row, index) => renderRow(row, index))}
       {footer ? (
-        <Box role="row" minW={minWidth} data-cy="data-table-footer">
+        <Box
+          role="row"
+          aria-rowindex={windowed ? items.length + 2 : undefined}
+          minW={minWidth}
+          data-cy="data-table-footer"
+        >
           <Box role="cell">{footer}</Box>
         </Box>
       ) : null}

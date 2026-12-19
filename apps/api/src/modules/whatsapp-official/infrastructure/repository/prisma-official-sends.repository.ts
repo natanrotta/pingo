@@ -1,3 +1,4 @@
+import { requireChannel } from "@core/database/account-features";
 import { randomUUID } from "node:crypto";
 import { injectable } from "tsyringe";
 import type { StoredMessageType } from "@pingo/shared-types";
@@ -129,6 +130,8 @@ export class PrismaOfficialSendsRepository implements IOfficialSendsRepository {
     let to: OfficialIdentity | null = null;
     try {
       to = await inTransaction(async (tx) => {
+        await requireChannel(tx, accountId, "WHATSAPP_OFFICIAL");
+
         const chatId = await this.chatFor(tx, data);
         // Undoes the chat too, if this created it.
         const used = await tx.message.count({

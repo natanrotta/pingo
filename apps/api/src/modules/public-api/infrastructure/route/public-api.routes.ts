@@ -1,3 +1,4 @@
+import { publicFeatureGuard } from "../middleware/public-feature-guard";
 import { type RequestHandler, Router } from "express";
 import type { z } from "zod";
 import { asyncHandler, validateRequest } from "@core/http/middlewares";
@@ -47,6 +48,7 @@ const agents = new PublicAgentsController();
 // Every route: authenticate the token, limit its rate, then check the device. (No cookies here, so no CSRF: see app.ts.)
 publicApiRoutes.use(apiTokenAuthMiddleware());
 publicApiRoutes.use(apiTokenRateLimit);
+publicApiRoutes.use(publicFeatureGuard(false));
 
 interface DeviceRoute {
   method: "get" | "post" | "delete";

@@ -1,3 +1,6 @@
+import type { InMemoryPipelinesRepository } from "./in-memory-pipelines.repository";
+import type { InMemoryPipelineGroupsRepository } from "./in-memory-pipeline-groups.repository";
+import type { ContactDealDTO } from "@pingo/shared-types";
 import { randomUUID } from "node:crypto";
 import type {
   AssigneeDTO,
@@ -92,6 +95,8 @@ export class InMemoryDealsRepository implements IDealsRepository {
     { accountId: string; name: string; color: number }
   >();
   stages?: InMemoryPipelineStagesRepository;
+  pipelines?: InMemoryPipelinesRepository;
+  groups?: InMemoryPipelineGroupsRepository;
 
   addContact(contact: Partial<InMemoryContact> & { id: string }): void {
     this.contacts.set(contact.id, {
@@ -122,10 +127,18 @@ export class InMemoryDealsRepository implements IDealsRepository {
     accountId: string,
     contactId: string,
     limit: number,
-  ): Promise<Deal[]> {
+    before?: { at: Date; id: string },
+  ): Promise<ContactDealDTO[]> {
     return [...this.rows.values()]
       .filter(
         (row) => row.accountId === accountId && row.contactId === contactId,
+      )
+      .filter(
+        (row) =>
+          !before ||
+          row.createdAt < before.at ||
+          (row.createdAt.getTime() === before.at.getTime() &&
+            row.id < before.id),
       )
       .sort(
         (a, b) =>
@@ -133,7 +146,23 @@ export class InMemoryDealsRepository implements IDealsRepository {
           (a.id < b.id ? 1 : -1),
       )
       .slice(0, limit)
-      .map((row) => new Deal(row));
+      .map((row) => {
+        const pipeline = this.pipelines?.rows.get(row.pipelineId);
+        const stage = this.stages?.rows.get(row.stageId);
+        return {
+          id: row.id,
+          groupName: this.groups?.rows.get(pipeline?.groupId ?? "")?.name ?? "",
+          pipelineId: row.pipelineId,
+          pipelineName: pipeline?.name ?? "",
+          stageId: row.stageId,
+          stageName: stage?.name ?? "",
+          stageColor: stage?.color ?? "gray",
+          status: row.status,
+          stageEnteredAt: row.stageEnteredAt.toISOString(),
+          createdAt: row.createdAt.toISOString(),
+          assignee: row.assignee ?? null,
+        };
+      });
   }
 
   async listColumn(

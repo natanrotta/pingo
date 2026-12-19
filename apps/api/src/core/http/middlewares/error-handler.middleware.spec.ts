@@ -6,13 +6,16 @@ import {
   InternalError,
   NotFoundError,
   TooManyRequestsError,
+  ServiceUnavailableError,
   UnauthorizedError,
   type ErrorCode,
 } from "@shared/error";
 
-vi.mock("../../config", () => ({
+const { env, translate } = vi.hoisted(() => ({
   env: { NODE_ENV: "development", LOG_LEVEL: "silent" },
+  translate: vi.fn((key: string) => key),
 }));
+vi.mock("../../config", () => ({ env }));
 
 vi.mock("../../service/error-reporter", () => ({
   errorReporter: { notify: vi.fn() },
@@ -20,12 +23,12 @@ vi.mock("../../service/error-reporter", () => ({
 
 vi.mock("@shared/i18n", () => ({
   i18n: {
-    t: vi.fn((key: string) => key),
+    t: translate,
   },
 }));
 
 import { errorReporter } from "../../service/error-reporter";
-import { env } from "../../config";
+
 import { i18n } from "@shared/i18n";
 
 /**
@@ -49,24 +52,25 @@ function runNotifyCallback(call: unknown[]) {
 }
 
 function mockReqRes() {
+  const log = { error: vi.fn(), warn: vi.fn() };
   const req = {
     originalUrl: "/api/test",
     method: "GET",
     locale: "pt-BR",
-    log: { error: vi.fn(), warn: vi.fn() },
+    log,
   } as unknown as Request;
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ json });
   const res = { status, json } as unknown as Response;
   const next = vi.fn() as unknown as NextFunction;
-  return { req, res, next, status, json };
+  return { req, res, next, status, json, log };
 }
 
 describe("errorHandlerMiddleware", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Default mock: return key as-is (triggers fallback to original message)
-    vi.mocked(i18n.t).mockImplementation(((key: string) => key) as any);
+    translate.mockImplementation((key) => key);
   });
 
   it("should return correct status and fallback message for AppError (4xx)", () => {
@@ -89,8 +93,8 @@ describe("errorHandlerMiddleware", () => {
 
     errorHandlerMiddleware(error, req, res, next);
 
-    expect((req.log as any).warn).toHaveBeenCalled();
-    expect((req.log as any).error).not.toHaveBeenCalled();
+    expect(req.log.warn).toHaveBeenCalled();
+    expect(req.log.error).not.toHaveBeenCalled();
   });
 
   it("should log error and report 5xx AppError with error severity", () => {
@@ -99,7 +103,7 @@ describe("errorHandlerMiddleware", () => {
 
     errorHandlerMiddleware(error, req, res, next);
 
-    expect((req.log as any).error).toHaveBeenCalled();
+    expect(req.log.error).toHaveBeenCalled();
     expect(errorReporter.notify).toHaveBeenCalledWith(
       error,
       expect.any(Function),
@@ -120,8 +124,8 @@ describe("errorHandlerMiddleware", () => {
   });
 
   it("strips the query string from the logged URL on a 5xx AppError (SEC-C7)", () => {
-    const { req } = mockReqRes();
-    (req as any).originalUrl = "/api/patients?search=joao+silva&cpf=123";
+    const { req, log } = mockReqRes();
+    req.originalUrl = "/api/patients?search=joao+silva&cpf=123";
     const next = vi.fn() as unknown as NextFunction;
     const res = {
       status: vi.fn().mockReturnValue({ json: vi.fn() }),
@@ -129,7 +133,7 @@ describe("errorHandlerMiddleware", () => {
 
     errorHandlerMiddleware(new InternalError("boom"), req, res, next);
 
-    const [logContext] = (req.log as any).error.mock.calls[0];
+    const [logContext] = log.error.mock.calls[0]!;
     expect(logContext.url).toBe("/api/patients");
     expect(logContext.url).not.toContain("?");
     // Reporter metadata stays query-free too.
@@ -143,8 +147,8 @@ describe("errorHandlerMiddleware", () => {
   });
 
   it("strips the query string from the logged URL on an unhandled (non-App) error (SEC-C7)", () => {
-    const { req } = mockReqRes();
-    (req as any).originalUrl = "/api/consultations?note=secret";
+    const { req, log } = mockReqRes();
+    req.originalUrl = "/api/consultations?note=secret";
     const next = vi.fn() as unknown as NextFunction;
     const res = {
       status: vi.fn().mockReturnValue({ json: vi.fn() }),
@@ -152,7 +156,7 @@ describe("errorHandlerMiddleware", () => {
 
     errorHandlerMiddleware(new Error("raw"), req, res, next);
 
-    const [logContext] = (req.log as any).error.mock.calls[0];
+    const [logContext] = log.error.mock.calls[0]!;
     expect(logContext.url).toBe("/api/consultations");
     expect(logContext.url).not.toContain("?");
   });
@@ -239,7 +243,7 @@ describe("errorHandlerMiddleware", () => {
   });
 
   it("should hide debug stack in production for non-AppError", () => {
-    (env as any).NODE_ENV = "production";
+    env.NODE_ENV = "production";
     const { req, res, next, json } = mockReqRes();
     const error = new Error("raw error");
 
@@ -248,7 +252,7 @@ describe("errorHandlerMiddleware", () => {
     const body = json.mock.calls[0]![0];
     expect(body.error).not.toHaveProperty("debug");
 
-    (env as any).NODE_ENV = "development";
+    env.NODE_ENV = "development";
   });
 
   it("should report non-AppError instances of Error", () => {
@@ -281,10 +285,10 @@ describe("errorHandlerMiddleware", () => {
   });
 
   it("should use translated message when i18n returns valid translation", () => {
-    vi.mocked(i18n.t).mockImplementation(((key: string) => {
+    translate.mockImplementation((key) => {
       if (key === "errors:NOT_FOUND") return "Recurso não encontrado";
       return key;
-    }) as any);
+    });
 
     const { req, res, next, json } = mockReqRes();
     const error = new NotFoundError("Not found");
@@ -340,4 +344,29 @@ describe("errorHandlerMiddleware", () => {
 
     expect(i18n.t).toHaveBeenCalledWith("errors:NOT_FOUND", { lng: "pt-BR" });
   });
+});
+
+it("returns the remaining wait in the response header", () => {
+  const { req, res, next } = mockReqRes();
+  res.setHeader = vi.fn();
+  errorHandlerMiddleware(
+    new TooManyRequestsError("Wait", { retryAfter: 11.1 }),
+    req,
+    res,
+    next,
+  );
+  expect(res.setHeader).toHaveBeenCalledWith("Retry-After", "12");
+});
+
+it("keeps unavailable dependencies distinct from exhausted budgets", () => {
+  const { req, res, next, status } = mockReqRes();
+  res.setHeader = vi.fn();
+  errorHandlerMiddleware(
+    new ServiceUnavailableError("Unavailable", { retryAfter: 5 }),
+    req,
+    res,
+    next,
+  );
+  expect(status).toHaveBeenCalledWith(503);
+  expect(res.setHeader).toHaveBeenCalledWith("Retry-After", "5");
 });

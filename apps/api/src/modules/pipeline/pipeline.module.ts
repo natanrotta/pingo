@@ -1,3 +1,4 @@
+import { PrismaDealTransaction } from "./infrastructure/repository/deal-transaction";
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
@@ -42,6 +43,7 @@ export function registerPipelineModule(container: DependencyContainer): void {
     DI_TOKENS.CrmEventsRepository,
     PrismaCrmEventsRepository,
   );
+  container.registerSingleton(DI_TOKENS.DealTransaction, PrismaDealTransaction);
   container.registerSingleton<CrmEventRecorder>(
     DI_TOKENS.CrmEventRecorder,
     CrmEventRecorder,

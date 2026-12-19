@@ -1,3 +1,4 @@
+import { useAuth } from "@/modules/auth";
 import { useCallback, useEffect, useState } from "react";
 import { Box } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
@@ -43,8 +44,12 @@ const isTab = (value: string | null): value is AiActionsTab =>
 export function AiActionsPage() {
   const { t } = useTranslation("aiActions");
   const [params, setParams] = useSearchParams();
+  const admin = useAuth().user?.active?.role === "ADMIN";
   const requested = params.get(TAB_PARAM);
-  const tab: AiActionsTab = isTab(requested) ? requested : "pending";
+  const tab: AiActionsTab =
+    isTab(requested) && (requested !== "agents" || admin)
+      ? requested
+      : "pending";
   const { data: summary } = useAiSummary();
   const { filters, applied, change, clear, showAgent } = useAiActionFilters();
   const { showError } = useNotify();
@@ -117,7 +122,7 @@ export function AiActionsPage() {
       count: pending > 0 ? pending : undefined,
     },
     { value: "history", label: t("page.tabs.history") },
-    { value: "agents", label: t("page.tabs.agents") },
+    ...(admin ? [{ value: "agents", label: t("page.tabs.agents") }] : []),
   ];
 
   return (

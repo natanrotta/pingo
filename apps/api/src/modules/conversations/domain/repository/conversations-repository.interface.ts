@@ -190,7 +190,7 @@ export interface IConversationsRepository {
     chatIds: string[],
   ): Promise<ChatPreview[]>;
   /** The chats with a message not read, in every device of the account. */
-  countUnreadChats(accountId: string): Promise<number>;
+  countUnreadChats(accountId: string, deviceIds?: string[]): Promise<number>;
   /**
    * "Apagar conversa": the chat leaves every list, search and count of the
    * account, for good: its messages stay, what the person sends afterwards

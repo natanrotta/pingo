@@ -1,3 +1,4 @@
+import { availableCapacity } from "@test/work-capacity";
 import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
@@ -37,6 +38,7 @@ const setup = async () => {
     column,
     recorder,
     sut: new ImportDealsUseCase(
+      availableCapacity,
       world.deals,
       contacts,
       world.pipelines,

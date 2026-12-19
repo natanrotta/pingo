@@ -22,6 +22,8 @@ export interface UpdateUserData {
  * ONLY the user row (no account / membership / professional / onboarding).
  */
 export interface SignUpTransactionData {
+  sessionId?: string;
+  invitation?: string;
   name: string;
   email: string;
   password?: string;
@@ -47,6 +49,8 @@ export interface SignUpTransactionResult {
 }
 
 export interface SetTokenData {
+  sessionId: string;
+  tokenVersion: number;
   tokenExpiresAt: Date;
   /** SHA-256 hash of the refresh token. */
   refreshTokenHash: string;
@@ -78,6 +82,11 @@ export interface IUserRepository {
   create(data: CreateUserData): Promise<User>;
   update(id: string, data: UpdateUserData): Promise<User>;
   softDelete(id: string): Promise<void>;
+  resetPassword(
+    id: string,
+    tokenId: string,
+    password: string,
+  ): Promise<boolean>;
   incrementTokenVersion(id: string): Promise<void>;
   /** Flips `email_verified` to true after a successful PIN confirmation. */
   markEmailVerified(id: string): Promise<void>;

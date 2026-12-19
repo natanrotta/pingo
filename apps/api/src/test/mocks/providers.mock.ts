@@ -12,7 +12,7 @@ import { AppConfig } from "@shared/provider/app-config.interface";
 import type { IJobQueue } from "@shared/provider/job-queue.interface";
 
 type MockOf<T> = {
-  [K in keyof T]: T[K] extends (...args: any[]) => any
+  [K in keyof T]: T[K] extends (...args: never[]) => unknown
     ? ReturnType<typeof vi.fn>
     : T[K];
 };
@@ -129,6 +129,7 @@ export function mockAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
     FRONTEND_URL: "http://localhost:3000",
     PASSWORD_RESET_TOKEN_TTL_MINUTES: 60,
+    JWT_SECRET: "test-login-secret",
     EMAIL_VERIFICATION_PIN_TTL_MINUTES: 15,
     WHATSAPP_ENABLED: false,
     CONNECTOR_URL: "http://connector.test",

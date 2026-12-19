@@ -42,6 +42,7 @@ describe("GoogleSignInUseCase", () => {
     mockVerifyIdToken.mockResolvedValue({
       getPayload: () => ({
         sub: "google-123",
+        email_verified: true,
         email: "google@test.com",
         name: "Google User",
         picture: "https://photo.url/pic.jpg",

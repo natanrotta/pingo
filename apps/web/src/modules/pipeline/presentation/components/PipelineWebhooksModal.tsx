@@ -16,7 +16,7 @@ import {
   useSetPipelineWebhookActive,
   useTestPipelineWebhook,
   useUpdatePipelineWebhook,
-} from "@/modules/pipeline/presentation/hooks/usePipelineWebhooks";
+} from "@/modules/pipeline/application/query/usePipelineWebhooks";
 import {
   newWebhookDraft,
   samplePayload,

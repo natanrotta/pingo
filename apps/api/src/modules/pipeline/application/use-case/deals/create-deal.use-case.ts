@@ -77,54 +77,56 @@ export class CreateDealUseCase {
       this.pipelines.findById(accountId, pipelineId),
       this.stages.listByPipeline(accountId, pipelineId),
     ]);
-    const deal = await this.deals.create(accountId, {
-      pipelineId,
-      stageId,
-      contactId,
-      tagIds,
-      valueCents,
-      description,
-      close: status === "OPEN" ? undefined : { status, lostReason },
+    return this.history.atomic(async () => {
+      const deal = await this.deals.create(accountId, {
+        pipelineId,
+        stageId,
+        contactId,
+        tagIds,
+        valueCents,
+        description,
+        close: status === "OPEN" ? undefined : { status, lostReason },
+      });
+      if (!deal || !pipeline) throw pipelineNotFound();
+
+      const created = new Date();
+      const events: NewCrmEvent[] = [
+        dealCreatedEvent(
+          accountId,
+          deal,
+          {
+            pipelineId,
+            pipelineName: pipeline.name,
+            stageId,
+            stageName: stageNameOf(stages, stageId),
+          },
+          origin,
+          created,
+        ),
+      ];
+      if (deal.status !== "OPEN") {
+        // A moment later: the history sorts by time, and it closed after it
+        // was made.
+        const closed = new Date(created.getTime() + 1);
+        const common = {
+          accountId,
+          dealId: deal.id,
+          contactId: deal.contactId,
+          origin,
+          occurredAt: closed,
+        };
+        events.push(
+          deal.status === "WON"
+            ? { ...common, type: "won", payload: {} }
+            : { ...common, type: "lost", payload: { reason: deal.lostReason } },
+        );
+      }
+      await this.history.record(events);
+
+      const card = await this.deals.findCard(accountId, deal.id);
+      // Removed right after it was made: gone for the caller too.
+      if (!card) throw dealNotFound();
+      return dealCardDTO(card);
     });
-    if (!deal || !pipeline) throw pipelineNotFound();
-
-    const created = new Date();
-    const events: NewCrmEvent[] = [
-      dealCreatedEvent(
-        accountId,
-        deal,
-        {
-          pipelineId,
-          pipelineName: pipeline.name,
-          stageId,
-          stageName: stageNameOf(stages, stageId),
-        },
-        origin,
-        created,
-      ),
-    ];
-    if (deal.status !== "OPEN") {
-      // A moment later: the history sorts by time, and it closed after it
-      // was made.
-      const closed = new Date(created.getTime() + 1);
-      const common = {
-        accountId,
-        dealId: deal.id,
-        contactId: deal.contactId,
-        origin,
-        occurredAt: closed,
-      };
-      events.push(
-        deal.status === "WON"
-          ? { ...common, type: "won", payload: {} }
-          : { ...common, type: "lost", payload: { reason: deal.lostReason } },
-      );
-    }
-    await this.history.record(events);
-
-    const card = await this.deals.findCard(accountId, deal.id);
-    // Removed right after it was made: gone for the caller too.
-    if (!card) throw dealNotFound();
-    return dealCardDTO(card);
   }
 }

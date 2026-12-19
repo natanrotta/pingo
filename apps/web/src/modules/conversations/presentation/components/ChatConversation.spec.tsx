@@ -274,7 +274,9 @@ describe("ChatConversation", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Modelos" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Ver contato e conversa" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ver contato e conversa" }),
+    );
     const details = await screen.findByRole("dialog");
     expect(within(details).getByText("Vendas")).toBeInTheDocument();
     expect(within(details).getByText("Abrir dispositivo")).toBeInTheDocument();
@@ -299,7 +301,10 @@ describe("ChatConversation", () => {
       makeContact({ id: "ct1", name: "Ana Souza" }),
     );
     repositories.tags.list.mockResolvedValue([]);
-    repositories.pipeline.listContactDeals.mockResolvedValue([]);
+    repositories.pipeline.listContactDeals.mockResolvedValue({
+      deals: [],
+      nextCursor: null,
+    });
     renderConversation(
       <ChatConversation
         device={makeWhatsAppDevice({ id: "d1", name: "Vendas" })}
@@ -318,7 +323,9 @@ describe("ChatConversation", () => {
       expect.anything(),
     );
     const dialog = screen.getByRole("dialog", { name: "Contato do chat" });
-    await userEvent.click(within(dialog).getByRole("tab", { name: "Conversa" }));
+    await userEvent.click(
+      within(dialog).getByRole("tab", { name: "Conversa" }),
+    );
     expect(within(dialog).getByText("Vendas")).toBeInTheDocument();
   });
 
@@ -786,7 +793,9 @@ describe("ChatConversation", () => {
 
   describe("deleting the conversation", () => {
     const openDelete = async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Ver contato e conversa" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Ver contato e conversa" }),
+      );
       const details = await screen.findByRole("dialog");
       await userEvent.click(
         within(details).getByRole("button", { name: "Apagar conversa" }),

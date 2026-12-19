@@ -1,3 +1,5 @@
+import { PrismaSessionStore } from "./infrastructure/repository/prisma-session-store";
+import { PrismaLoginChallenge } from "./infrastructure/repository/prisma-login-challenge";
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { IPasswordResetTokenRepository } from "@modules/auth/domain/repository/password-reset-token-repository.interface";
@@ -14,6 +16,8 @@ import { AuthProfileBuilder } from "@modules/auth/application/service/auth-profi
  * chassis (core), not here — they are cross-cutting.
  */
 export function registerAuthModule(container: DependencyContainer): void {
+  container.registerSingleton(DI_TOKENS.SessionStore, PrismaSessionStore);
+  container.registerSingleton(DI_TOKENS.LoginChallenge, PrismaLoginChallenge);
   container.registerSingleton<IPasswordResetTokenRepository>(
     DI_TOKENS.PasswordResetTokenRepository,
     PrismaPasswordResetTokenRepository,

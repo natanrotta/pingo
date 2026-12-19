@@ -1,10 +1,10 @@
+import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { memo, useMemo, type ReactNode } from "react";
 import { Box, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Contact } from "@/modules/contacts/domain/entities/Contact";
 import { ContactTagsCell } from "@/modules/contacts/presentation/components/ContactTagsCell";
-import { LoadMoreFooter } from "@/modules/contacts/presentation/components/LoadMoreFooter";
 import { FiEdit2, FiTrash2 } from "@/shared/components/icons";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
@@ -25,6 +25,8 @@ interface ContactsTableProps {
   onOpen: (contact: Contact) => void;
   onDelete: (contact: Contact) => void;
   hasMore: boolean;
+  loadFailed: boolean;
+  retryAt?: number;
   isLoadingMore: boolean;
   onLoadMore: () => void;
   /** Shown in place of the rows when the filters leave none. */
@@ -73,6 +75,8 @@ export const ContactsTable = memo(function ContactsTable({
   onOpen,
   onDelete,
   hasMore,
+  loadFailed,
+  retryAt,
   isLoadingMore,
   onLoadMore,
   empty,
@@ -89,6 +93,10 @@ export const ContactsTable = memo(function ContactsTable({
         ? true
         : "indeterminate";
 
+  const indexes = useMemo(
+    () => new Map(contacts.map((row, index) => [row.id, index])),
+    [contacts],
+  );
   const columns = useMemo<DataTableColumn<Contact>[]>(
     () => [
       {
@@ -183,6 +191,7 @@ export const ContactsTable = memo(function ContactsTable({
 
   return (
     <DataTable
+      virtualize
       columns={columns}
       rows={contacts}
       getRowId={getRowId}
@@ -195,7 +204,7 @@ export const ContactsTable = memo(function ContactsTable({
         <ActionMenu
           triggerLabel={t("table.actions", { name: contact.name })}
           placement={rowMenuPlacement(
-            contacts.indexOf(contact),
+            indexes.get(contact.id) ?? 0,
             contacts.length,
           )}
           items={[
@@ -215,7 +224,12 @@ export const ContactsTable = memo(function ContactsTable({
       )}
       footer={
         hasMore ? (
-          <LoadMoreFooter isLoading={isLoadingMore} onLoadMore={onLoadMore} />
+          <LoadMoreFooter
+            failed={loadFailed}
+            retryAt={retryAt}
+            isLoading={isLoadingMore}
+            onLoadMore={onLoadMore}
+          />
         ) : null
       }
     />
