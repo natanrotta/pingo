@@ -18,7 +18,7 @@ export function warmCounter(shared: Store | undefined): Store | undefined {
     try {
       if (previous) await previous;
       const { totalHits, resetTime } = await local.increment(key);
-      return { totalHits, resetTime: new Date(resetTime) };
+      return { totalHits, resetTime: resetTime && new Date(resetTime) };
     } finally {
       release();
       if (pending.get(key) === current) pending.delete(key);
