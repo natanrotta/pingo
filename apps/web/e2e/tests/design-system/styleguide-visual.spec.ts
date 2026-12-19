@@ -16,7 +16,6 @@ import type { Page } from "@playwright/test";
 
 const STYLEGUIDE_PATH = "/dev/styleguide";
 const SECTIONS = [
-  "mascot",
   "typography",
   "colors",
   "shadows",
@@ -36,7 +35,6 @@ async function openStyleguide(page: Page) {
   await waitForSettledUi(page);
 }
 
-// The mascot blinks, looks around and naps on timers: hold it still.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 for (const scheme of SCHEMES) {

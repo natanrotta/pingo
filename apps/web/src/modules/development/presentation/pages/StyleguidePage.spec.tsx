@@ -38,7 +38,6 @@ describe("StyleguidePage", () => {
     renderWithProviders(<StyleguidePage />);
 
     for (const id of [
-      "mascot",
       "typography",
       "colors",
       "shadows",

@@ -29,7 +29,7 @@ Import the font once, at the app's entry: `import "@pingo/theme/fonts";`
 | `src/foundations/radii.ts` · `animations.ts` | Radii · easings, keyframes and the motion of floating layers, dialogs and drawers |
 | `src/foundations/recipes.ts` | `button`, `badge` (the pill), `heading`, `input`, `textarea`, `skeleton` and the shared `fieldBase` / `FIELD_HEIGHT` |
 | `src/foundations/slot-recipes.ts` | `card`, `combobox`, `dialog`, `drawer`, `hoverCard`, `menu`, `numberInput`, `popover`, `select`, `tabs`, `tooltip` |
-| `src/brand/` | `PingoMascot` (`@pingo/theme/mascot`) and its gaze and quirk engines. The consumer dedupes `react`, `react-dom`, `@chakra-ui/react` and `@emotion/react` |
+| `src/brand/` | Channel logos (`@pingo/theme/channels`) |
 | `src/fonts.ts` | The self-hosted Inter (variable, optical sizing) and Geist Mono (400, 500) files (`@pingo/theme/fonts`) |
 | `src/index.ts` | `pingoThemeConfig` plus the individual foundations |
 
