@@ -103,8 +103,8 @@ export function TeamAccessModal({
                 return (
                   <Flex
                     key={key}
-                    minH="48px"
-                    py="2"
+                    minH="44px"
+                    py="1"
                     align="center"
                     gap="2"
                     borderTopWidth="1px"
