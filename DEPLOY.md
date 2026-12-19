@@ -268,13 +268,42 @@ against a control under comparable traffic before changing limits.
   minute. Public API tokens have 120 per minute. Authentication, login verification,
   resend and refresh use separate 10 per 15 minute IP windows. Check 429 responses
   and Retry-After by surface before increasing any budget.
-- Redis commands have an 800 ms timeout. Global IP and dashboard user limits fail open on
+- Redis commands and the overall counter increment each have an 800 ms timeout. Global IP and dashboard user limits fail open on
   shared counter errors. Authentication, OAuth registration and authorization,
   API tokens, Meta credentials, template sync, notice codes, webhook tests
   and email limiters each keep a warm per-process
-  counter and uses the larger count on recovery. During an outage the aggregate
+  counter and use the larger count on recovery. During an outage the aggregate
   allowance may reach the per-process limit times the number of replicas.
   Password login challenges independently enforce their PostgreSQL attempt budget.
+
+See the [approved policies](docs/operating-policy.md) for failure modes and
+initial objectives. Deploy database migrations before updating the application.
+Keep quota settings and JWT_SECRET consistent across API replicas. Rotating
+the secret starts new digest-based request windows.
+
+| Operation | Protected resource | Setting and default |
+|---|---|---|
+| Password sign-in | Normalized email, including unknown identities | RATE_LIMIT_PASSWORD_MAX = 5 per 15 minutes |
+| Password recovery | Normalized email | RATE_LIMIT_RECOVERY_MAX = 5 per hour |
+| Invitation and resend | Account, committed invitations only | RATE_LIMIT_INVITATION_MAX = 30 per hour |
+| Contact batches and deal imports | Concurrent work per account | CONCURRENT_IMPORTS = 2 |
+| Five analytical reports including device activity | Concurrent work per account | CONCURRENT_REPORTS = 3 |
+| Future bulk export handlers | Reserved capacity class, no batch export endpoint today | CONCURRENT_EXPORTS = 2 |
+
+PostgreSQL counts fixed windows from the first request. Expired counters reset
+on use and are reclaimed in small batches during subsequent requests. Exhausted
+budgets return 429 with a wait. An unavailable counter returns 503. Login codes
+retain the separate database attempt and resend limits.
+
+Heavy operations use transaction-scoped advisory locks on a separate pool.
+Budget up to WORK_CAPACITY_POOL_MAX (default 8) **additional** connections per
+process alongside Prisma, pg-boss, listeners and the connector. Do not terminate
+idle transactions sooner than the longest admitted operation. Losing a lock
+connection releases its slot and logs a warning. Already started work may still
+finish. Busy import batches are deferred without spending a failure attempt.
+The capacity gate returns 429 for exhausted account slots and 503 for admission
+connection failures, both with five seconds of wait. Inspect HTTP operation
+durations, 429s and 5xx by route template before adjusting budgets.
 
 Contact and contact-deal cursors are opaque and tied to the account and
 result set. Restart pagination from the first page after changing filters,
@@ -361,3 +390,18 @@ access through the normal versioned account selection while the key is false.
 Changing this flag never changes existing grants or versions. Setting it to
 true adds the key to future account snapshots. Authorization still requires
 the account grant, dependencies and the applicable membership permissions.
+
+### Local acceptance checks
+
+The B02 checks cover concurrent database windows, independent workers, Redis
+recovery and stalled commands, HTTP wait headers and client retry deadlines.
+Run database specs with a fresh migrated API_TEST_DATABASE_URL and set
+API_TEST_REDIS_PORT to an isolated loopback Redis instance. Run ordinary unit
+tests separately without API_TEST_DATABASE_URL. The full local run passed
+5,429 API tests, 619 database cases and 2,006 Web tests. These are functional
+checks and synthetic measurements. Production traffic remains unmeasured.
+
+Use `node apps/web/scripts/table-sample.mjs --fields` for isolated layout
+measurements. Name, template, send mode, date and time share the responsive
+field height (32 px desktop and 40 px narrow). The date and time share two
+equal columns. Multiline fields and wrapping selections may grow.
