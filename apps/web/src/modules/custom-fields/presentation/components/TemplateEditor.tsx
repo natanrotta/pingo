@@ -1,0 +1,145 @@
+import { useState } from "react";
+import { Button, chakra, Grid, Stack } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import { MAX_CUSTOM_FIELDS_PER_TEMPLATE } from "@pingo/shared-types";
+import type { CustomFieldTemplateDetail } from "@/modules/custom-fields/domain/entities/CustomField";
+import { FieldModal } from "@/modules/custom-fields/presentation/components/FieldModal";
+import { TemplateAutoLinkPanel } from "@/modules/custom-fields/presentation/components/TemplateAutoLinkPanel";
+import { TemplateFieldsPanel } from "@/modules/custom-fields/presentation/components/TemplateFieldsPanel";
+import { TemplateInfoPanel } from "@/modules/custom-fields/presentation/components/TemplateInfoPanel";
+import { TemplatePreviewModal } from "@/modules/custom-fields/presentation/components/TemplatePreviewModal";
+import { useTemplateEditor } from "@/modules/custom-fields/presentation/hooks/useTemplateEditor";
+import type { FieldDraft } from "@/modules/custom-fields/presentation/utils/templateDraft";
+import { TEMPLATES_PATH } from "@/modules/custom-fields/presentation/utils/templatePath";
+import { FiEye } from "@/shared/components/icons";
+import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
+import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { SaveButton } from "@/shared/components/ui/SaveButton";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
+
+interface TemplateEditorProps {
+  /** `null` for a new one. */
+  template: CustomFieldTemplateDetail | null;
+  onCreated?: (id: string) => void;
+}
+
+/** A template of custom fields: its fields, what it is called and what gets
+ *  it by itself. Nothing is kept before Salvar. */
+export function TemplateEditor({ template, onCreated }: TemplateEditorProps) {
+  const { t } = useTranslation("customFields");
+  const editor = useTemplateEditor(template, onCreated);
+  const { saved, draft, isDirty, isSaving } = editor;
+  const [isPreviewing, setPreviewing] = useState(false);
+  // `field: null` is a new one; the number mounts a fresh modal each time.
+  const [editing, setEditing] = useState<{
+    field: FieldDraft | null;
+    key: number;
+  }>({ field: null, key: 0 });
+  const [isFieldOpen, setFieldOpen] = useState(false);
+  const [removing, setRemoving] = useState<FieldDraft | null>(null);
+  const openField = (field: FieldDraft | null) => {
+    setEditing(({ key }) => ({ field, key: key + 1 }));
+    setFieldOpen(true);
+  };
+
+  return (
+    <>
+      <PageHeader
+        parent={{ label: t("title"), to: TEMPLATES_PATH }}
+        title={draft.name.trim() || t("editor.untitled")}
+        titleAfter={
+          saved ? (
+            <StatusBadge
+              status={isSaving ? "neutral" : isDirty ? "warning" : "success"}
+              label={t(
+                isSaving
+                  ? "editor.statusSaving"
+                  : isDirty
+                    ? "editor.statusUnsaved"
+                    : "editor.statusSaved",
+              )}
+            />
+          ) : undefined
+        }
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={t("editor.preview")}
+              disabled={draft.fields.length === 0}
+              onClick={() => setPreviewing(true)}
+              data-cy="custom-template-preview"
+            >
+              <FiEye aria-hidden />
+              <chakra.span hideBelow="sm">{t("editor.preview")}</chakra.span>
+            </Button>
+            <SaveButton
+              isDirty={isDirty}
+              isSaving={isSaving}
+              onClick={editor.submit}
+            />
+          </>
+        }
+      />
+      <Grid
+        templateColumns={{ base: "1fr", lg: "minmax(0, 1fr) 360px" }}
+        gap="4"
+        alignItems="start"
+        pb="10"
+        // The saved copy takes the place of the draft: nothing changes under it.
+        inert={isSaving}
+        data-cy="custom-template-editor"
+      >
+        {/* A phone starts by the name. */}
+        <Stack gap="4" minW={0} order={{ lg: 1 }}>
+          <TemplateInfoPanel editor={editor} />
+          <TemplateAutoLinkPanel editor={editor} />
+        </Stack>
+        <TemplateFieldsPanel
+          editor={editor}
+          onAdd={() => openField(null)}
+          onEdit={openField}
+          onRemove={(field) =>
+            // One nobody answered just leaves the draft.
+            field.answerCount > 0
+              ? setRemoving(field)
+              : editor.removeField(field.key)
+          }
+        />
+      </Grid>
+
+      {editing.key > 0 ? (
+        <FieldModal
+          key={editing.key}
+          field={editing.field}
+          remaining={MAX_CUSTOM_FIELDS_PER_TEMPLATE - draft.fields.length}
+          isOpen={isFieldOpen}
+          onClose={() => setFieldOpen(false)}
+          onSubmit={(field) => {
+            editor.putField(field);
+            setFieldOpen(false);
+          }}
+        />
+      ) : null}
+      <TemplatePreviewModal
+        draft={draft}
+        isOpen={isPreviewing}
+        onClose={() => setPreviewing(false)}
+      />
+      <ConfirmDialog
+        isOpen={removing !== null}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) editor.removeField(removing.key);
+          setRemoving(null);
+        }}
+        title={t("field.removeTitle", { name: removing?.label ?? "" })}
+        description={t("field.removeAnswered", {
+          count: removing?.answerCount ?? 0,
+        })}
+        confirmLabel={t("editor.remove")}
+      />
+    </>
+  );
+}

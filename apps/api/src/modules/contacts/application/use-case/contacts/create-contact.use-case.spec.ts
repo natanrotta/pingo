@@ -1,17 +1,20 @@
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { CreateContactUseCase } from "./create-contact.use-case";
 
 describe("CreateContactUseCase", () => {
   let tags: InMemoryTagsRepository;
   let contacts: InMemoryContactsRepository;
+  let templates: InMemoryCustomFieldTemplatesRepository;
   let sut: CreateContactUseCase;
 
   beforeEach(() => {
     tags = new InMemoryTagsRepository();
     contacts = new InMemoryContactsRepository(tags);
-    sut = new CreateContactUseCase(contacts, tags);
+    templates = new InMemoryCustomFieldTemplatesRepository();
+    sut = new CreateContactUseCase(contacts, tags, templates);
   });
 
   it("creates a manual contact with its phone in E.164 and its tags", async () => {
@@ -79,6 +82,47 @@ describe("CreateContactUseCase", () => {
     await expect(
       sut.execute({ accountId: "a", name: "Bia", phone }),
     ).rejects.toMatchObject({ code: ErrorCodes.CONTACT_PHONE_TAKEN });
+  });
+
+  it("creates it with the templates picked and their answers", async () => {
+    const template = templates.seed({
+      accountId: "a",
+      fields: [{ id: "cpf", label: "CPF", isRequired: true }],
+    });
+    const create = vi.spyOn(contacts, "create");
+    const input = { accountId: "a", name: "Ana", email: "ana@example.com" };
+    await sut.execute({
+      ...input,
+      customFields: { templateIds: [template.id], values: { cpf: " 123 " } },
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customFields: {
+          templateIds: [template.id],
+          values: [{ fieldId: "cpf", type: "TEXT", value: "123" }],
+        },
+      }),
+    );
+  });
+
+  it("creates nothing while a required field is blank", async () => {
+    const template = templates.seed({
+      accountId: "a",
+      fields: [{ id: "cpf", label: "CPF", isRequired: true }],
+    });
+    await expect(
+      sut.execute({
+        accountId: "a",
+        name: "Ana",
+        email: "ana@example.com",
+        customFields: { templateIds: [template.id], values: {} },
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: ErrorCodes.CUSTOM_FIELD_REQUIRED,
+      details: { fields: ["CPF"] },
+    });
+    expect(contacts.rows.size).toBe(0);
   });
 
   it("refuses another account's tag as not found", async () => {

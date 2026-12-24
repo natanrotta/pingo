@@ -13,6 +13,9 @@ import { createElement, forwardRef } from "react";
 import type { ComponentType, SVGProps } from "react";
 import {
   Activity,
+  AlignLeft,
+  DollarSign,
+  Hash,
   UserRound,
   Shapes,
   LayoutTemplate,
@@ -246,6 +249,9 @@ export const FiSun = lucide(Sun, "FiSun");
 export const FiTag = lucide(Tag, "FiTag");
 export const FiTerminal = lucide(Terminal, "FiTerminal");
 export const FiTrash2 = lucide(Trash2, "FiTrash2");
+export const FiAlignLeft = lucide(AlignLeft, "FiAlignLeft");
+export const FiHash = lucide(Hash, "FiHash");
+export const FiDollarSign = lucide(DollarSign, "FiDollarSign");
 export const FiType = lucide(Type, "FiType");
 export const FiUploadCloud = lucide(CloudUpload, "FiUploadCloud");
 export const FiUser = lucide(User, "FiUser");

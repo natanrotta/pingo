@@ -1,5 +1,6 @@
 import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
@@ -17,8 +18,10 @@ describe("CreateDealUseCase", () => {
     const reasons = new InMemoryLostReasonsRepository();
     const price = reasons.seed({ label: "Preço" });
     const recorder = fakeCrmEventRecorder();
+    const templates = new InMemoryCustomFieldTemplatesRepository();
     return {
       ...world,
+      templates,
       tags,
       vip,
       reasons,
@@ -31,6 +34,7 @@ describe("CreateDealUseCase", () => {
         world.pipelines,
         world.stages,
         recorder.history,
+        templates,
       ),
     };
   };
@@ -262,5 +266,41 @@ describe("CreateDealUseCase", () => {
       }),
     ).rejects.toMatchObject({ code: ErrorCodes.CONTACT_NOT_FOUND });
     expect(recorder.jobs()).toEqual([]);
+  });
+
+  it("creates it with the templates picked, or not at all while a required field is blank", async () => {
+    const { sut, pipelineId, base, deals, templates } = await setup();
+    const template = templates.seed({
+      fields: [{ id: "due", label: "Prazo", type: "DATE", isRequired: true }],
+    });
+    const create = vi.spyOn(deals, "create");
+    const input = {
+      accountId: "a",
+      origin,
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "OPEN" as const,
+      tagIds: [],
+    };
+    const templateIds = [template.id];
+    await expect(
+      sut.execute({ ...input, customFields: { templateIds, values: {} } }),
+    ).rejects.toMatchObject({ code: ErrorCodes.CUSTOM_FIELD_REQUIRED });
+    expect(create).not.toHaveBeenCalled();
+
+    await sut.execute({
+      ...input,
+      customFields: { templateIds, values: { due: "2026-12-31" } },
+    });
+    expect(create).toHaveBeenCalledWith(
+      "a",
+      expect.objectContaining({
+        customFields: {
+          templateIds,
+          values: [{ fieldId: "due", type: "DATE", value: "2026-12-31" }],
+        },
+      }),
+    );
   });
 });

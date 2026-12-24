@@ -14,6 +14,7 @@ import templatesPtBR from "./locales/pt-BR/templates.json";
 import instagramPtBR from "./locales/pt-BR/instagram.json";
 import contactsPtBR from "./locales/pt-BR/contacts.json";
 import emailMarketingPtBR from "./locales/pt-BR/emailMarketing.json";
+import customFieldsPtBR from "./locales/pt-BR/customFields.json";
 import pipelinePtBR from "./locales/pt-BR/pipeline.json";
 import aiActionsPtBR from "./locales/pt-BR/aiActions.json";
 
@@ -29,6 +30,7 @@ const NAMESPACES = [
   "instagram",
   "contacts",
   "emailMarketing",
+  "customFields",
   "pipeline",
   "aiActions",
 ] as const;
@@ -53,6 +55,7 @@ i18n
         instagram: instagramPtBR,
         contacts: contactsPtBR,
         emailMarketing: emailMarketingPtBR,
+        customFields: customFieldsPtBR,
         pipeline: pipelinePtBR,
         aiActions: aiActionsPtBR,
       },

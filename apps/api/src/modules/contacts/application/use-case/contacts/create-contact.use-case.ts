@@ -7,6 +7,8 @@ import {
   assertAccountTags,
   readPhone,
 } from "@modules/contacts/application/service/contact-input";
+import { readNewRecordFields } from "@modules/custom-fields/application/service/new-record-fields";
+import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
 
@@ -23,6 +25,8 @@ export class CreateContactUseCase {
     private readonly contacts: IContactsRepository,
     @inject(DI_TOKENS.TagsRepository)
     private readonly tags: ITagsRepository,
+    @inject(DI_TOKENS.CustomFieldTemplatesRepository)
+    private readonly templates: ICustomFieldTemplatesRepository,
   ) {}
 
   async execute({
@@ -31,10 +35,14 @@ export class CreateContactUseCase {
     email,
     phone,
     tagIds = [],
+    customFields,
   }: CreateContactInput): Promise<ContactDTO> {
     if (!email && !phone) throw contactNeedsEmailOrPhone();
     const read = phone ? readPhone(phone) : null;
     await assertAccountTags(this.tags, accountId, tagIds);
+    const fields =
+      customFields &&
+      (await readNewRecordFields(this.templates, accountId, customFields));
     const contact = await this.contacts.create({
       accountId,
       name,
@@ -43,6 +51,7 @@ export class CreateContactUseCase {
       phone: read,
       tagIds,
       source: "MANUAL",
+      customFields: fields,
     });
     return contact.toJSON();
   }

@@ -226,7 +226,9 @@
         "deal": "Negócio",
         "contact": "Contato",
         "contactError": "O contato tem um erro",
-        "history": "Histórico"
+        "history": "Histórico",
+        "fields": "Campos personalizados",
+        "fieldsMissing": "há campos obrigatórios em branco"
       }
     },
     "drag": {

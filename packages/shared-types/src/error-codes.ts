@@ -313,6 +313,27 @@ export const ErrorCodes = {
   /** The pipeline already has the most webhooks it can. */
   PIPELINE_WEBHOOK_LIMIT: "PIPELINE_WEBHOOK_LIMIT",
 
+  // Custom fields
+  /** No live model of the account has this id. */
+  CUSTOM_FIELD_TEMPLATE_NOT_FOUND: "CUSTOM_FIELD_TEMPLATE_NOT_FOUND",
+  CUSTOM_FIELD_TEMPLATE_NAME_TAKEN: "CUSTOM_FIELD_TEMPLATE_NAME_TAKEN",
+  /** 409: the model changed since it was read. */
+  CUSTOM_FIELD_TEMPLATE_CHANGED: "CUSTOM_FIELD_TEMPLATE_CHANGED",
+  /** 409: the account has its most models (`details.max`). */
+  CUSTOM_FIELD_TEMPLATE_LIMIT: "CUSTOM_FIELD_TEMPLATE_LIMIT",
+  /** 409: the record has its most models, or that many already apply by
+   *  themselves to new ones (`details.max`). */
+  CUSTOM_FIELD_RECORD_LIMIT: "CUSTOM_FIELD_RECORD_LIMIT",
+  /** The field is not one of a model linked to the record. */
+  CUSTOM_FIELD_NOT_FOUND: "CUSTOM_FIELD_NOT_FOUND",
+  /** 409: a field with answers keeps its type (`details.fieldIds`). */
+  CUSTOM_FIELD_TYPE_LOCKED: "CUSTOM_FIELD_TYPE_LOCKED",
+  /** 422: an answer or a default value does not fit the field
+   *  (`details.fields`: their labels). */
+  CUSTOM_FIELD_VALUE_INVALID: "CUSTOM_FIELD_VALUE_INVALID",
+  /** 422: required fields left blank on a new record (`details.fields`). */
+  CUSTOM_FIELD_REQUIRED: "CUSTOM_FIELD_REQUIRED",
+
   // E-mail marketing
   /** MillionSend refused the API key. */
   EMAIL_PROVIDER_KEY_INVALID: "EMAIL_PROVIDER_KEY_INVALID",

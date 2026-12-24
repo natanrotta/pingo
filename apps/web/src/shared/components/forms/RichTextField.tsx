@@ -69,6 +69,9 @@ interface RichTextFieldProps {
   maxLength?: number;
   /** The text left the field (the drawer saves then). */
   onBlur?: () => void;
+  error?: string;
+  /** Marks the label with the red asterisk. */
+  required?: boolean;
   minH?: string;
   "data-cy"?: string;
 }
@@ -86,6 +89,8 @@ export function RichTextField({
   placeholder,
   maxLength,
   onBlur,
+  error,
+  required,
   minH = "28",
   "data-cy": dataCy,
 }: RichTextFieldProps) {
@@ -166,10 +171,15 @@ export function RichTextField({
         color="text.secondary"
       >
         {label}
+        {required ? (
+          <Text as="span" color="status.error.fg" ms="1" aria-hidden>
+            *
+          </Text>
+        ) : null}
       </Text>
       <Box
         borderWidth="1px"
-        borderColor={isTooLong ? "status.error.fg" : "border.default"}
+        borderColor={isTooLong || error ? "status.error.fg" : "border.default"}
         borderRadius="xl"
         bg="bg.surface"
         overflow="hidden"
@@ -259,9 +269,9 @@ export function RichTextField({
           <EditorContent editor={editor} />
         </Box>
       </Box>
-      {isTooLong ? (
+      {isTooLong || error ? (
         <Text fontSize="xs" color="status.error.fg" role="alert">
-          {t("richText.tooLong")}
+          {isTooLong ? t("richText.tooLong") : error}
         </Text>
       ) : null}
     </Stack>

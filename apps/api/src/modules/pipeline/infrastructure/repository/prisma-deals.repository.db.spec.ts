@@ -109,6 +109,47 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       }),
     ).toBe(1);
   });
+
+  it("creates a deal and its custom fields together, or neither", async () => {
+    const template = await prisma.custom_field_template.create({
+      data: {
+        account_id: accountId,
+        name: "Dados",
+        fields: { create: { label: "Prazo", type: "DATE", position: 0 } },
+      },
+      include: { fields: true },
+    });
+    const createWith = (templateId: string) =>
+      deals.create(accountId, {
+        pipelineId,
+        stageId: base.id,
+        contactId,
+        tagIds: [],
+        customFields: {
+          templateIds: [templateId],
+          values: [
+            {
+              fieldId: template.fields[0]!.id,
+              type: "DATE",
+              value: "2026-12-31",
+            },
+          ],
+        },
+      });
+    await expect(createWith("gone")).rejects.toMatchObject({
+      code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
+    });
+    expect(await prisma.deal.count({ where: { account_id: accountId } })).toBe(
+      0,
+    );
+    const deal = await createWith(template.id);
+    expect(
+      await prisma.deal_custom_value.findMany({
+        where: { deal_id: deal!.id },
+        select: { value: true },
+      }),
+    ).toEqual([{ value: "2026-12-31" }]);
+  });
   const setStatus = (
     id: string,
     status: DealStatus,

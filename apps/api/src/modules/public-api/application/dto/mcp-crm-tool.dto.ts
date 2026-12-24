@@ -44,7 +44,10 @@ const sent = (body: Record<string, unknown>): boolean =>
 
 export const ContactsGetArgsSchema = z.object({ contactId: id }).strict();
 
-export const ContactsCreateArgsSchema = CreateContactDTOSchema;
+/** No tool reads or writes custom fields yet. */
+export const ContactsCreateArgsSchema = CreateContactDTOSchema.omit({
+  customFields: true,
+}).strict();
 
 /** The avatar is the user's to pick: an agent changes who the contact is. */
 export const ContactsUpdateArgsSchema = UpdateContactDTOSchema.omit({
@@ -117,6 +120,7 @@ export const DealsLostReasonsArgsSchema = PickerPageQuerySchema;
 export const DealsCreateArgsSchema = CreateDealDTOSchema.omit({
   status: true,
   lostReasonId: true,
+  customFields: true,
 })
   .extend({ pipelineId: id })
   .strict();

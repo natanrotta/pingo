@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import type { AvatarRef } from "@pingo/shared-types";
+import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
@@ -330,6 +331,12 @@ export class PrismaContactsRepository implements IContactsRepository {
           select: { id: true },
         });
         await this.addTags(tx, data.accountId, id, data.tagIds);
+        if (data.customFields)
+          await replaceCustomFields(
+            tx,
+            { kind: "contact", accountId: data.accountId, id },
+            data.customFields,
+          );
         return this.toEntity(
           await tx.contact.findUniqueOrThrow({ where: { id }, include }),
         );

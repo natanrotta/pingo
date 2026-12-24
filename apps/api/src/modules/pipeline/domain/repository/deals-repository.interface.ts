@@ -8,6 +8,7 @@ import type {
   TagColor,
 } from "@pingo/shared-types";
 import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import type { NewRecordFields } from "@modules/custom-fields/domain/value-object/custom-field-value";
 import type { Deal } from "../entity/deal.entity";
 import type { DealPagePosition } from "../value-object/deal-cursor";
 
@@ -25,6 +26,8 @@ export interface CreateDealData {
   description?: string | null;
   /** Created won or lost. */
   close?: { status: Exclude<DealStatus, "OPEN">; lostReason: string | null };
+  /** Absent, it gets the templates that apply to every new deal. */
+  customFields?: NewRecordFields | undefined;
 }
 
 /** The deal's own fields: absent leaves one as it is, null clears it. */

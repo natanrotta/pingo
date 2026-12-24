@@ -14,14 +14,14 @@ import {
   dialCodeOf,
   filterCountries,
   flagOf,
-} from "@/modules/contacts/presentation/utils/countries";
-import { moveOptionFocus } from "@/modules/contacts/presentation/utils/optionFocus";
+} from "@/shared/utils/countries";
+import { moveOptionFocus } from "@/shared/utils/optionFocus";
 import {
   BR_PHONE_PLACEHOLDER,
   formatNational,
   readTypedPhone,
   type TypedPhone,
-} from "@/modules/contacts/presentation/utils/phoneInput";
+} from "@/shared/utils/phoneInput";
 import { FiCheck, FiChevronDown } from "@/shared/components/icons";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 
@@ -33,6 +33,7 @@ interface PhoneInputProps {
   number: string;
   onChange: (phone: TypedPhone) => void;
   error?: string;
+  required?: boolean;
 }
 
 /**
@@ -47,8 +48,9 @@ export const PhoneInput = memo(function PhoneInput({
   number,
   onChange,
   error,
+  required,
 }: PhoneInputProps) {
-  const { t, i18n } = useTranslation("contacts");
+  const { t, i18n } = useTranslation("common");
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setOpen] = useState(false);
@@ -79,6 +81,7 @@ export const PhoneInput = memo(function PhoneInput({
   return (
     <Field
       invalid={Boolean(error)}
+      required={required}
       label={label}
       errorText={error}
       id={inputId}

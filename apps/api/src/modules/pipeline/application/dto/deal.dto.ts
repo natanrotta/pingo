@@ -9,6 +9,7 @@ import {
   MAX_DEAL_VALUE_CENTS,
   TAG_MATCHES,
 } from "@pingo/shared-types";
+import { NewRecordCustomFieldsDTOSchema } from "@modules/custom-fields/application/dto/custom-field.dto";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
@@ -91,6 +92,7 @@ export const CreateDealDTOSchema = z
     tagIds: tagIdsField.default([]),
     valueCents: valueCentsField,
     description: descriptionField,
+    customFields: NewRecordCustomFieldsDTOSchema.optional(),
   })
   .strict();
 

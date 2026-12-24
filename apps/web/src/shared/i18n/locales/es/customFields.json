@@ -1,0 +1,173 @@
+{
+  "title": "Campos personalizados",
+  "loadError": {
+    "title": "No se pudieron cargar los campos personalizados",
+    "description": "Revisa la conexión e inténtalo de nuevo.",
+    "retry": "Reintentar"
+  },
+  "types": {
+    "TEXT": "Texto",
+    "RICH_TEXT": "Texto enriquecido",
+    "NUMBER": "Número",
+    "MONETARY": "Monetario",
+    "PHONE": "Teléfono",
+    "OPTION": "Selección",
+    "MULTI_OPTION": "Selección múltiple",
+    "DATE": "Fecha",
+    "HOUR": "Hora"
+  },
+  "examples": {
+    "TEXT": "Una línea",
+    "RICH_TEXT": "Párrafos y listas",
+    "NUMBER": "12, 37.5",
+    "MONETARY": "R$ 150,00",
+    "PHONE": "(11) 90000-0000",
+    "OPTION": "Una opción",
+    "MULTI_OPTION": "Varias opciones",
+    "DATE": "29/07/2026",
+    "HOUR": "14:30"
+  },
+  "errors": {
+    "required": "Campo obligatorio",
+    "invalid": "Valor incompleto o no válido"
+  },
+  "fields": {
+    "noOption": "Ninguna",
+    "archivedOption": "{{label}} (eliminada)",
+    "filled": "{{filled}} de {{total}} completados",
+    "archived": "Campos que salieron del modelo",
+    "count_one": "{{count}} campo",
+    "count_other": "{{count}} campos"
+  },
+  "record": {
+    "description": "Vincula modelos para guardar más información aquí.",
+    "link": "Vincular modelo",
+    "unlink": "Desvincular {{name}}",
+    "full": "El límite es de {{count}} modelos",
+    "search": "Buscar modelo…",
+    "templates": "Modelos",
+    "noneToLink": "Ningún modelo para vincular",
+    "missing": "Hay campos obligatorios en blanco. Puedes guardar igualmente.",
+    "empty": {
+      "title": "Ningún modelo vinculado",
+      "description": "Vincula un modelo para completar sus campos. Los administradores crean modelos en Configuración."
+    },
+    "confirmUnlink": {
+      "title": "¿Desvincular {{name}}?",
+      "description": "Los campos dejan de aparecer aquí. Las respuestas guardadas se conservan y vuelven si vinculas el modelo de nuevo.",
+      "confirm": "Desvincular"
+    },
+    "linkHint": {
+      "contact": "Los modelos agregan campos personalizados al contacto.",
+      "deal": "Los modelos agregan campos personalizados al negocio."
+    },
+    "linkSome_one": "Vincular {{count}}",
+    "linkSome_other": "Vincular {{count}}",
+    "linkConfirm": "Vincular",
+    "slots": "{{free}} de {{total}} lugares libres",
+    "create": "Crear modelo"
+  },
+  "panel": {
+    "title": "Modelos",
+    "description": "Cada modelo es un conjunto de campos para contactos y negocios",
+    "new": "Nuevo modelo",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "actions": "Acciones de {{name}}",
+    "contacts": "Nuevos contactos",
+    "deals": "Nuevos negocios",
+    "empty": {
+      "title": "Aún no hay modelos",
+      "description": "Crea un modelo con los campos que te faltan y vincúlalo a contactos y negocios."
+    }
+  },
+  "delete": {
+    "title": "¿Eliminar {{name}}?",
+    "description": "El modelo ya no se podrá vincular. Esta acción no se puede deshacer.",
+    "used": "Los campos y las respuestas desaparecen de {{contacts}} y {{deals}}. Esta acción no se puede deshacer.",
+    "contacts_one": "{{count}} contacto",
+    "contacts_other": "{{count}} contactos",
+    "deals_one": "{{count}} negocio",
+    "deals_other": "{{count}} negocios",
+    "done": "Modelo eliminado"
+  },
+  "editor": {
+    "untitled": "Modelo sin nombre",
+    "ofMax": "{{count}} de {{max}} campos",
+    "required_one": "{{count}} obligatorio",
+    "required_other": "{{count}} obligatorios",
+    "statusSaved": "Guardado",
+    "statusUnsaved": "Sin guardar",
+    "statusSaving": "Guardando",
+    "preview": "Vista previa",
+    "created": "Modelo creado",
+    "saved": "Modelo guardado",
+    "info": "Información",
+    "name": "Nombre del modelo",
+    "namePlaceholder": "Ej.: Datos de la empresa",
+    "descriptionLabel": "Descripción",
+    "autoApply": "Vincular automáticamente",
+    "autoApplyHint": "Los existentes no cambian.",
+    "contacts": "En nuevos contactos",
+    "contactsHint": "Se agrega al registrar",
+    "deals": "En nuevos negocios",
+    "dealsHint": "Se agrega al crear",
+    "autoApplyFull": "Hasta {{count}} modelos pueden vincularse solos. Desactiva uno para cambiar.",
+    "fields": "Campos",
+    "all": "Todos",
+    "filter": "Tipo",
+    "empty": "Aún no hay campos",
+    "addField": "Agregar campo",
+    "isRequired": "Obligatorio",
+    "defaultLabel": "Predeterminado",
+    "actions": "Acciones de {{name}}",
+    "edit": "Editar",
+    "moveUp": "Mover arriba",
+    "moveDown": "Mover abajo",
+    "remove": "Eliminar",
+    "errors": {
+      "name": "Ponle un nombre al modelo",
+      "fields": "Agrega al menos un campo"
+    },
+    "emptyHint": "Agrega el primero para armar el modelo."
+  },
+  "field": {
+    "add": "Agregar campo",
+    "edit": "Editar campo",
+    "description": "Elige el tipo correcto: define cómo se completa el dato.",
+    "label": "Nombre del campo",
+    "labelPlaceholder": "Ej.: Sector",
+    "type": "Tipo del campo",
+    "typeLocked": "El tipo no puede cambiar porque el campo ya tiene respuestas.",
+    "answers_one": "{{count}} registro ya respondió este campo. Quitar o renombrar opciones no borra esa respuesta.",
+    "answers_other": "{{count}} registros ya respondieron este campo. Quitar o renombrar opciones no borra esas respuestas.",
+    "options": "Opciones de selección",
+    "optionLabel": "Opción {{number}}",
+    "newOption": "Nueva opción",
+    "addOption": "Agregar opción",
+    "removeOption": "Quitar {{label}}",
+    "defaultValue": "Valor predeterminado",
+    "defaultHint": "Opcional. Ya viene completo cuando se usa el modelo.",
+    "required": "Campo obligatorio",
+    "requiredHint": "Exigirlo al crear el contacto o el negocio aquí en el panel",
+    "remaining_one": "{{count}} campo restante en este modelo",
+    "remaining_other": "{{count}} campos restantes en este modelo",
+    "submit": "Agregar",
+    "save": "Guardar",
+    "errors": {
+      "label": "Ponle un nombre al campo",
+      "noOptions": "Agrega al menos una opción",
+      "blankOption": "Hay una opción sin nombre",
+      "sameOption": "Hay opciones repetidas"
+    },
+    "removeTitle": "¿Eliminar {{name}}?",
+    "removeAnswered_one": "{{count}} registro tiene una respuesta en este campo y la sigue viendo, como campo archivado.",
+    "removeAnswered_other": "{{count}} registros tienen respuestas en este campo y las siguen viendo, como campo archivado."
+  },
+  "preview": {
+    "title": "Vista previa del modelo",
+    "description": "Así aparece en un contacto o negocio",
+    "disclaimer": "Nada de esto se guarda: es solo para ver y probar los campos.",
+    "close": "Cerrar"
+  }
+}

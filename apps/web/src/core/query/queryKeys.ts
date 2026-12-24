@@ -93,6 +93,19 @@ export const queryKeys = {
     /** A picker's pages, by its search. */
     page: (search: string) => [...queryKeys.tags.all, "page", search] as const,
   },
+  customFields: {
+    all: ["custom-fields"] as const,
+    /** Every template of the account, by name. */
+    templates: () => [...queryKeys.customFields.all, "templates"] as const,
+    /** One template with how much it is used. Not under the list: a save
+     *  leaves the open editor alone. */
+    template: (id: string) =>
+      [...queryKeys.customFields.all, "template", id] as const,
+    records: () => [...queryKeys.customFields.all, "record"] as const,
+    /** What a contact or a deal answered. */
+    record: (kind: "contact" | "deal", id: string) =>
+      [...queryKeys.customFields.records(), kind, id] as const,
+  },
   pipeline: {
     all: ["pipeline"] as const,
     /** The groups with their origins and counts (the selector). */

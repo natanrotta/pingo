@@ -226,7 +226,9 @@
         "deal": "Deal",
         "contact": "Contact",
         "contactError": "The contact has an error",
-        "history": "History"
+        "history": "History",
+        "fields": "Custom fields",
+        "fieldsMissing": "some required fields are blank"
       }
     },
     "drag": {

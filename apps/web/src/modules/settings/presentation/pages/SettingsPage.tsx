@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   FiCode,
+  FiListOrdered,
   FiSettings,
   FiSparkles,
   FiUser,
@@ -18,6 +19,7 @@ import {
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { useAuth } from "@/modules/auth";
+import { TemplatesPanel, useCanManageTemplates } from "@/modules/custom-fields";
 import { ApprovalsPanel } from "@/modules/settings/presentation/components/ApprovalsPanel";
 import { PreferencesPanel } from "@/modules/settings/presentation/components/PreferencesPanel";
 import { ProfilePanel } from "@/modules/settings/presentation/components/ProfilePanel";
@@ -35,6 +37,7 @@ const ApiPanel = lazyWithRetry(() =>
 const SECTIONS = [
   "profile",
   "preferences",
+  "custom-fields",
   "approvals",
   "team",
   "api",
@@ -46,6 +49,7 @@ const ICONS = {
   profile: FiUser,
   team: FiUser,
   preferences: FiSettings,
+  "custom-fields": FiListOrdered,
   approvals: FiSparkles,
 } as const;
 
@@ -62,6 +66,7 @@ export function SettingsPage() {
   const approvals =
     canManage && !!user?.active?.features.includes("AI_ACTIONS");
   const api = user?.active?.features.includes("PUBLIC_API");
+  const customFields = useCanManageTemplates();
 
   const items = useMemo<SettingsNavItem<SettingsSectionKey>[]>(
     () =>
@@ -69,6 +74,7 @@ export function SettingsPage() {
         (value) =>
           (value !== "team" || canManage) &&
           (value !== "approvals" || approvals) &&
+          (value !== "custom-fields" || customFields) &&
           (value !== "api" || api),
       ).map((value) => ({
         value,
@@ -76,7 +82,7 @@ export function SettingsPage() {
         label: t(`page.nav.${value}.label`),
         hint: t(`page.nav.${value}.hint`),
       })),
-    [t, canManage, approvals, api],
+    [t, canManage, approvals, customFields, api],
   );
   const section =
     items.find(({ value }) => value === requested)?.value ?? "profile";
@@ -167,6 +173,8 @@ export function SettingsPage() {
             <ProfilePanel user={user} />
           ) : section === "preferences" ? (
             <PreferencesPanel />
+          ) : section === "custom-fields" ? (
+            <TemplatesPanel />
           ) : (
             <ApprovalsPanel />
           )}

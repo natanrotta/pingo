@@ -194,7 +194,8 @@ function PageHeaderComponent({
   );
 }
 
-/** The way back: a chevron button and the parent's name, then a slash. */
+/** The way back: a chevron button and the parent's name, then a slash. A phone
+ *  keeps only the chevron, so the title has room. */
 function ParentCrumb({ parent }: { parent: { label: string; to: string } }) {
   const { t } = useTranslation("common");
   return (
@@ -213,13 +214,20 @@ function ParentCrumb({ parent }: { parent: { label: string; to: string } }) {
       </IconButton>
       <Link
         asChild
+        hideBelow="md"
         fontSize="sm"
         color="text.muted"
         _hover={{ color: "text.primary" }}
       >
         <RouterLink to={parent.to}>{parent.label}</RouterLink>
       </Link>
-      <Text as="span" aria-hidden color="border.strong" fontSize="sm">
+      <Text
+        as="span"
+        aria-hidden
+        hideBelow="md"
+        color="border.strong"
+        fontSize="sm"
+      >
         /
       </Text>
     </Flex>

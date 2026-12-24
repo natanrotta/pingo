@@ -18,6 +18,8 @@ export const ROUTE_PATHS = {
   /** Every REST route and MCP tool, like a Swagger. */
   apiReference: "/api/reference",
   settings: "/settings",
+  /** The editor of a template of custom fields; `new` is one not saved yet. */
+  customFieldTemplate: "/settings/custom-fields/:templateId",
   /** The consent of an OAuth connection to the MCP server: outside the shell. */
   oauthConsent: "/oauth/consent",
 

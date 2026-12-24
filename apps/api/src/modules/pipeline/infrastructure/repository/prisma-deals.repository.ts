@@ -8,6 +8,7 @@ import type {
   AvatarRef,
   UserAvatarRef,
 } from "@pingo/shared-types";
+import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { writeDeal, dealClient } from "./deal-transaction";
 import { Prisma } from "@generated/prisma/client";
@@ -491,7 +492,7 @@ export class PrismaDealsRepository implements IDealsRepository {
         if (live.length === 0) throw dealContactNotFound();
         const close = data.close;
         const target = close ? Deal.exitOf(stages) : stage;
-        return tx.deal.create({
+        const deal = await tx.deal.create({
           data: {
             account_id: accountId,
             pipeline_id: data.pipelineId,
@@ -511,6 +512,13 @@ export class PrismaDealsRepository implements IDealsRepository {
           },
           include,
         });
+        if (data.customFields)
+          await replaceCustomFields(
+            tx,
+            { kind: "deal", accountId, id: deal.id },
+            data.customFields,
+          );
+        return deal;
       });
       return row ? this.toEntity(row) : null;
     } catch (error) {

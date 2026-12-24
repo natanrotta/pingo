@@ -3,6 +3,7 @@
 // ------------------------------------------------------------------
 
 import type { AvatarRef } from "./avatars.js";
+import type { NewRecordCustomFieldsDTO } from "./custom-fields.js";
 import type { ErrorCode } from "./error-codes.js";
 
 /** The keys of the tag palette: the web picks the shade for each theme. */
@@ -154,6 +155,7 @@ export interface CreateContactRequestDTO {
   email?: string;
   phone?: ContactPhoneInputDTO;
   tagIds?: string[];
+  customFields?: NewRecordCustomFieldsDTO;
 }
 
 /** `PATCH /contacts/:id` body: what is absent stays; `null` clears. */

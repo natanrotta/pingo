@@ -1,32 +1,96 @@
 import { useEffect } from "react";
+import i18n from "@/shared/i18n";
 
+/** Marks the history entry the guard adds: a copy of the page's own, so the
+ *  first Back stays here and can ask. */
+const COPY = "unsavedCopy";
+/** How many forms of the page have something to lose. */
+let unsavedForms = 0;
+/** The page sits on the copy. */
+let isOnCopy = false;
+
+const isCopy = () =>
+  (window.history.state as Record<string, unknown> | null)?.[COPY] === true;
+const pushCopy = () => {
+  if (!isCopy())
+    window.history.pushState(
+      { ...(window.history.state as object | null), [COPY]: true },
+      "",
+      window.location.href,
+    );
+  isOnCopy = true;
+};
+
+/** Asks when something unsaved would be lost; `true` is free to go. For what
+ *  leaves the page without a link (a menu that navigates, signing out). */
+export const confirmLeaving = () =>
+  unsavedForms === 0 || window.confirm(i18n.t("common:unsavedChanges"));
+
+/** Asks before unsaved changes are lost: closing the tab, a link of the app,
+ *  the browser's Back. */
 export function useUnsavedChangesGuard(isDirty: boolean) {
   // Block browser close / tab close
   useEffect(() => {
     if (!isDirty) return;
+    unsavedForms += 1;
 
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
 
     window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
+    return () => {
+      unsavedForms -= 1;
+      window.removeEventListener("beforeunload", handler);
+    };
   }, [isDirty]);
 
-  // Block browser back/forward navigation
+  // Block the links of the app: the way back in the header, the rail
   useEffect(() => {
     if (!isDirty) return;
 
-    window.history.pushState(null, "", window.location.href);
+    const handler = (event: MouseEvent) => {
+      const link =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      // Another tab leaves this one where it is.
+      if (
+        !link ||
+        link.target === "_blank" ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey
+      )
+        return;
+      if (confirmLeaving()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
 
-    const handlePopState = () => {
-      const confirmed = window.confirm("Você tem alterações não salvas. Deseja sair mesmo assim?");
-      if (!confirmed) {
-        window.history.pushState(null, "", window.location.href);
-      }
+    document.addEventListener("click", handler, true);
+    return () => document.removeEventListener("click", handler, true);
+  }, [isDirty]);
+
+  // Block the browser's Back
+  useEffect(() => {
+    isOnCopy = isCopy();
+  }, []);
+  useEffect(() => {
+    if (isDirty) pushCopy();
+  }, [isDirty]);
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (!isOnCopy) return;
+      // One form answers for all of the page.
+      event.stopImmediatePropagation();
+      isOnCopy = false;
+      if (confirmLeaving()) window.history.back();
+      else pushCopy();
     };
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [isDirty]);
+  }, []);
 }

@@ -24,6 +24,7 @@ import {
 import { ListContactChatsUseCase } from "@modules/conversations/application/use-case/conversations";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import {
   AssignDealUseCase,
@@ -104,6 +105,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
   const tags = new InMemoryTagsRepository();
   const contacts = new InMemoryContactsRepository(tags);
   const reasons = new InMemoryLostReasonsRepository();
+  const templates = new InMemoryCustomFieldTemplatesRepository();
   const agents = new InMemoryAgentsRepository();
   const events = new InMemoryCrmEventsRepository();
   const conversations = new InMemoryConversationsRepository(ACCOUNT);
@@ -150,7 +152,10 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     .set(DI_TOKENS.LostReasonsRepository, reasons)
     .set(DI_TOKENS.AgentsRepository, agents)
     .set(DI_TOKENS.PipelineGroupsRepository, groups)
-    .set(CreateContactUseCase, new CreateContactUseCase(contacts, tags))
+    .set(
+      CreateContactUseCase,
+      new CreateContactUseCase(contacts, tags, templates),
+    )
     .set(UpdateContactUseCase, new UpdateContactUseCase(contacts, tags))
     .set(GetContactUseCase, new GetContactUseCase(contacts))
     .set(ListContactsUseCase, new ListContactsUseCase(contacts))
@@ -165,7 +170,15 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     .set(DeleteTagUseCase, new DeleteTagUseCase(tags))
     .set(
       CreateDealUseCase,
-      new CreateDealUseCase(deals, tags, reasons, pipelines, stages, history),
+      new CreateDealUseCase(
+        deals,
+        tags,
+        reasons,
+        pipelines,
+        stages,
+        history,
+        templates,
+      ),
     )
     .set(
       ImportDealsUseCase,

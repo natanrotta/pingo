@@ -245,5 +245,14 @@
   "timeline": {
     "today": "Hoy",
     "yesterday": "Ayer"
-  }
+  },
+  "phone": {
+    "country": "País del teléfono: {{country}}",
+    "countries": "Países",
+    "search": "Buscar país…",
+    "searchLabel": "Buscar país",
+    "noResults": "Ningún país encontrado",
+    "numberPlaceholder": "Número"
+  },
+  "unsavedChanges": "Tienes cambios sin guardar. ¿Quieres salir de todos modos?"
 }

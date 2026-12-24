@@ -15,6 +15,7 @@ import {
   tagColorToken,
   tagTint,
 } from "@/modules/contacts";
+import { NewRecordFields, useNewRecordFields } from "@/modules/custom-fields";
 import type {
   DealStatus,
   LostReason,
@@ -50,7 +51,8 @@ interface DealCreateModalProps {
 }
 
 /** A contact of the base into an origin: which stage, which status (lost
- *  with a reason) and the deal's own tags, besides the contact's. Its size is
+ *  with a reason), the deal's own tags, besides the contact's, and its custom
+ *  fields. Its size is
  *  fixed: nothing jumps as the form changes. */
 export function DealCreateModal({
   isOpen,
@@ -82,15 +84,15 @@ export function DealCreateModal({
   const [showRequired, setShowRequired] = useState(false);
   const [openField, setOpenField] = useState<"origin" | "stage" | null>(null);
   const create = useCreateDeal(originId);
+  const newFields = useNewRecordFields("deal", isOpen);
 
   const contactTagIds = useMemo(() => new Set(contact?.tags.map((tag) => tag.id) ?? []), [contact]);
 
   const submit = () => {
-    if (!contact) {
-      setShowRequired(true);
-      return;
-    }
-    if (!stage) return;
+    // Both say what is missing at once.
+    const customFields = newFields.read();
+    if (!contact) setShowRequired(true);
+    if (!contact || !stage || customFields === "invalid") return;
     if ((description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH) return;
     create.mutate(
       {
@@ -101,6 +103,7 @@ export function DealCreateModal({
         tagIds: tagIds.filter((id) => !contactTagIds.has(id)),
         ...(valueCents !== null ? { valueCents } : {}),
         ...(description !== null ? { description } : {}),
+        ...(customFields ? { customFields } : {}),
       },
       {
         onSuccess: () => {
@@ -129,7 +132,7 @@ export function DealCreateModal({
       submitOnEnter
       onPrimaryAction={submit}
       isPrimaryLoading={create.isPending}
-      isPrimaryDisabled={!stage}
+      isPrimaryDisabled={!stage || !newFields.isReady}
     >
       <Stack gap="5">
         <Stack gap="1.5">
@@ -296,6 +299,7 @@ export function DealCreateModal({
           maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
           data-cy="pipeline-deal-description"
         />
+        <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>
   );

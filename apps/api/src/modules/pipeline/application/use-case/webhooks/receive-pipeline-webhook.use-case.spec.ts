@@ -3,6 +3,7 @@ import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-
 import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { fakeContentCipher } from "@test/mocks";
 import { CreateDealUseCase } from "../deals/create-deal.use-case";
@@ -38,6 +39,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       world.pipelines,
       world.stages,
       recorder.history,
+      new InMemoryCustomFieldTemplatesRepository(),
     );
     const sut = new ReceivePipelineWebhookUseCase(
       world.webhooks,

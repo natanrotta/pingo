@@ -134,7 +134,7 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 ### 2.3 Names
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
-`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
+`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `custom-fields` (the templates of custom fields and the answers of a contact or a deal; its one page is the editor of a template, `/settings/custom-fields/:templateId`, opened from the list Configurações draws), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
 name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` and `/oauth/consent` are `account`: the tokens and the OAuth authorizations are the two ways a system connects, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
@@ -192,6 +192,9 @@ quick login of the sign-in page. Three rules keep it out of production:
   like one: `ai-actions` gives its own connect and QR routes to the devices' `useQrPairingSession`
   (a `QrPairingSource`), and `settings` draws the devices' `QrPairingStep`. Neither `devices` nor
   `ai-actions` imports `settings`, and `devices` never imports `ai-actions`.
+- **`contacts`, `pipeline` and `settings` → `custom-fields`**: the contact and deal forms show the
+  fields of their linked templates, and Settings holds the template editor; `custom-fields` imports
+  none of them.
 - **`email-marketing` → `contacts`**: the campaign wizard picks its audience with the contacts
   list's own hooks (`useContactsList`, `useTags` from the `contacts` barrel); `contacts` never
   imports `email-marketing`.

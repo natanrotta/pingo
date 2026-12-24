@@ -5,19 +5,24 @@ import { useLocation } from "react-router-dom";
 import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
-const features = vi.hoisted(() => ["AI_ACTIONS"]);
 vi.mock("@/modules/account/presentation/pages/ApiPage", () => ({
   ApiPage: () => <button>Novo token</button>,
 }));
 
 const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
-vi.mock("@/core/di/repositories", () => ({ repositories: { aiNotices } }));
+const customFields = vi.hoisted(() => ({ listTemplates: vi.fn() }));
+const seat = vi.hoisted(() => ({
+  active: { role: "ADMIN", features: ["AI_ACTIONS"] },
+}));
+vi.mock("@/core/di/repositories", () => ({
+  repositories: { aiNotices, customFields },
+}));
 
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
     user: {
       id: "u1",
-      active: { role: "ADMIN", features },
+      active: seat.active,
       name: "Ana Teste",
       email: "ana@teste.com",
       emailVerified: true,
@@ -52,7 +57,7 @@ describe("SettingsPage", () => {
   });
 
   it("opens API e MCP from settings when PUBLIC_API is enabled", async () => {
-    features.push("PUBLIC_API");
+    seat.active.features.push("PUBLIC_API");
     try {
       renderWithProviders(
         <>
@@ -67,7 +72,7 @@ describe("SettingsPage", () => {
       ).toBeVisible();
       expect(screen.getByTestId("search")).toHaveTextContent("?tab=api");
     } finally {
-      features.pop();
+      seat.active.features.pop();
     }
   });
 
@@ -127,6 +132,25 @@ describe("SettingsPage", () => {
     expect(
       await screen.findByRole("heading", { name: "WhatsApp de avisos" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens Campos personalizados for an admin with contacts or deals only", async () => {
+    customFields.listTemplates.mockResolvedValue([]);
+    const at = { initialEntries: ["/settings?tab=custom-fields"] };
+    seat.active = { role: "ADMIN", features: ["PIPELINE"] };
+    const { unmount } = renderWithProviders(<SettingsPage />, at);
+    expect(navItem(/^Campos personalizados/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(await screen.findByText("Nenhum modelo ainda")).toBeInTheDocument();
+    unmount();
+
+    seat.active = { role: "MEMBER", features: ["PIPELINE", "CONTACTS"] };
+    renderWithProviders(<SettingsPage />, at);
+    expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText(/^Campos personalizados/)).toBeNull();
+    seat.active = { role: "ADMIN", features: ["AI_ACTIONS"] };
   });
 
   it("opens Perfil for an old link to Segurança, or an unknown section", () => {

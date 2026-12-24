@@ -1,0 +1,153 @@
+// ------------------------------------------------------------------
+// Custom fields — models of fields, linked to contacts and to deals.
+// ------------------------------------------------------------------
+
+export const CUSTOM_FIELD_TYPES = [
+  "TEXT",
+  "RICH_TEXT",
+  "NUMBER",
+  "MONETARY",
+  "PHONE",
+  "OPTION",
+  "MULTI_OPTION",
+  "DATE",
+  "HOUR",
+] as const;
+
+export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
+
+/** The most models a contact or a deal has, and so the most that apply by
+ *  themselves to each. */
+export const MAX_CUSTOM_TEMPLATES_PER_RECORD = 5;
+export const MAX_CUSTOM_TEMPLATES_PER_ACCOUNT = 100;
+export const MAX_CUSTOM_FIELDS_PER_TEMPLATE = 60;
+export const MAX_CUSTOM_FIELD_OPTIONS = 100;
+export const MAX_CUSTOM_TEMPLATE_NAME_LENGTH = 80;
+export const MAX_CUSTOM_TEMPLATE_DESCRIPTION_LENGTH = 500;
+export const MAX_CUSTOM_FIELD_LABEL_LENGTH = 120;
+export const MAX_CUSTOM_FIELD_TEXT_LENGTH = 5_000;
+export const MAX_CUSTOM_FIELD_RICH_TEXT_LENGTH = 20_000;
+/** Of a number, either side of zero. */
+export const MAX_CUSTOM_FIELD_NUMBER = 999_999_999_999_999;
+/** Of money, in cents. */
+export const MAX_CUSTOM_FIELD_CENTS = 9_999_999_999_999;
+
+/** An answer, by the field's type. `TEXT`: plain text. `RICH_TEXT`: HTML.
+ *  `NUMBER`: a number. `MONETARY`: integer cents. `PHONE`: E.164
+ *  (`+5548991023381`). `OPTION`: the option's id. `MULTI_OPTION`: ids, at
+ *  least one. `DATE`: `YYYY-MM-DD`. `HOUR`: `HH:MM`. */
+export type CustomFieldValue = string | number | string[];
+
+/** Answers by field id; `null` clears one. */
+export type CustomFieldValuesDTO = Record<string, CustomFieldValue | null>;
+
+export interface CustomFieldOptionDTO {
+  id: string;
+  label: string;
+  /** Removed from the field: shown where it was picked, never offered. */
+  isArchived: boolean;
+}
+
+export interface CustomFieldDTO {
+  id: string;
+  label: string;
+  type: CustomFieldType;
+  options: CustomFieldOptionDTO[];
+  isRequired: boolean;
+  defaultValue: CustomFieldValue | null;
+}
+
+/** `GET /custom-fields/templates` item, by name. */
+export interface CustomFieldTemplateDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Linked by itself to every new contact, whatever creates it. */
+  appliesToContacts: boolean;
+  appliesToDeals: boolean;
+  /** In order. */
+  fields: CustomFieldDTO[];
+  updatedAt: string;
+}
+
+export interface CustomFieldWithAnswersDTO extends CustomFieldDTO {
+  /** Contacts and deals that answered it. Its type is locked above zero. */
+  answerCount: number;
+}
+
+/** `GET /custom-fields/templates/:id` 200, and what a save answers. */
+export interface CustomFieldTemplateDetailDTO extends Omit<
+  CustomFieldTemplateDTO,
+  "fields"
+> {
+  fields: CustomFieldWithAnswersDTO[];
+  /** Records it is linked to now. */
+  contactCount: number;
+  dealCount: number;
+}
+
+export interface SaveCustomFieldDTO {
+  /** Of a field the model has; absent on a new one. */
+  id?: string;
+  label: string;
+  type: CustomFieldType;
+  /** Only for the two option types, in order. The client makes the id of a
+   *  new one (a UUID); one the field had and is not here is archived, and
+   *  sending an archived one brings it back. */
+  options?: { id: string; label: string }[];
+  isRequired?: boolean;
+  defaultValue?: CustomFieldValue | null;
+}
+
+/** `POST /custom-fields/templates` body. Answers 201 with the detail. */
+export interface CreateCustomFieldTemplateRequestDTO {
+  name: string;
+  description?: string | null;
+  appliesToContacts?: boolean;
+  appliesToDeals?: boolean;
+  /** In order. */
+  fields: SaveCustomFieldDTO[];
+}
+
+/** `PUT /custom-fields/templates/:id` body: the whole model. A field it does
+ *  not name is deleted. */
+export interface UpdateCustomFieldTemplateRequestDTO extends CreateCustomFieldTemplateRequestDTO {
+  /** As last read: 409 `CUSTOM_FIELD_TEMPLATE_CHANGED` when it is another. */
+  updatedAt: string;
+}
+
+export interface RecordCustomFieldDTO extends CustomFieldDTO {
+  value: CustomFieldValue | null;
+  /** Deleted from the model after it was answered here: read only. */
+  isArchived: boolean;
+}
+
+export interface RecordCustomTemplateDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  fields: RecordCustomFieldDTO[];
+}
+
+/** `GET /contacts/:id/custom-fields` and
+ *  `GET /pipeline/deals/:id/custom-fields` 200, and what linking
+ *  (`PUT …/templates/:templateId`), unlinking (`DELETE`) and answering
+ *  (`PUT …/values`) give back. */
+export interface RecordCustomFieldsDTO {
+  /** In the order they were linked. */
+  templates: RecordCustomTemplateDTO[];
+}
+
+/** `PUT …/custom-fields/values` body: the fields it does not name stay. */
+export interface SaveCustomFieldValuesRequestDTO {
+  values: CustomFieldValuesDTO;
+}
+
+/** The custom fields of a record being created. The models are exactly these:
+ *  one that applies by itself and is not here stays out. Every required field
+ *  must be answered (422 `CUSTOM_FIELD_REQUIRED`). Absent, the models that
+ *  apply by themselves are linked with their default values. */
+export interface NewRecordCustomFieldsDTO {
+  templateIds: string[];
+  values: CustomFieldValuesDTO;
+}

@@ -3,6 +3,8 @@ import { DI_TOKENS } from "@core/container/tokens";
 import type { DealCardDTO } from "@pingo/shared-types";
 import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { assertAccountTags } from "@modules/contacts/application/service/contact-input";
+import { readNewRecordFields } from "@modules/custom-fields/application/service/new-record-fields";
+import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
 import type { CreateDealDTO } from "@modules/pipeline/application/dto/deal.dto";
 import type {
@@ -50,6 +52,8 @@ export class CreateDealUseCase {
     private readonly stages: IPipelineStagesRepository,
     @inject(DI_TOKENS.CrmEventRecorder)
     private readonly history: CrmEventRecorder,
+    @inject(DI_TOKENS.CustomFieldTemplatesRepository)
+    private readonly templates: ICustomFieldTemplatesRepository,
   ) {}
 
   async execute({
@@ -63,6 +67,7 @@ export class CreateDealUseCase {
     tagIds,
     valueCents,
     description,
+    customFields,
   }: CreateDealInput): Promise<DealCardDTO> {
     await assertAccountTags(this.tags, accountId, tagIds);
     const lostReason = await lostReasonLabel(
@@ -71,6 +76,9 @@ export class CreateDealUseCase {
       status,
       lostReasonId,
     );
+    const fields =
+      customFields &&
+      (await readNewRecordFields(this.templates, accountId, customFields));
     // The names of the moment, read before the write: nothing that can fail
     // comes between the deal and its history.
     const [pipeline, stages] = await Promise.all([
@@ -85,6 +93,7 @@ export class CreateDealUseCase {
         tagIds,
         valueCents,
         description,
+        customFields: fields,
         close: status === "OPEN" ? undefined : { status, lostReason },
       });
       if (!deal || !pipeline) throw pipelineNotFound();

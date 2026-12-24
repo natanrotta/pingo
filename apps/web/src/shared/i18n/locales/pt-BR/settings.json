@@ -29,6 +29,11 @@
         "label": "Equipe",
         "hint": "Pessoas e módulos",
         "description": "Gerencie os convites e acessos desta conta."
+      },
+      "custom-fields": {
+        "label": "Campos personalizados",
+        "hint": "Modelos para contatos e negócios",
+        "description": "Crie modelos de campos e vincule a contatos e negócios."
       }
     }
   },

@@ -101,7 +101,9 @@
     "tabs": {
       "label": "Contato e negócios",
       "contact": "Contato",
-      "deals": "Negócios"
+      "deals": "Negócios",
+      "fields": "Campos personalizados",
+      "fieldsMissing": "há campos obrigatórios em branco"
     }
   },
   "source": {
@@ -172,14 +174,6 @@
   },
   "chat": {
     "title": "Contato do chat"
-  },
-  "phone": {
-    "country": "País do telefone: {{country}}",
-    "countries": "Países",
-    "search": "Buscar país…",
-    "searchLabel": "Buscar país",
-    "noResults": "Nenhum país encontrado",
-    "numberPlaceholder": "Número"
   },
   "tagSelect": {
     "placeholder": "Selecione etiquetas para o contato",

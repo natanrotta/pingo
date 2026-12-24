@@ -47,6 +47,46 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
     });
   });
 
+  it("creates a contact and its custom fields together, or neither", async () => {
+    const template = await prisma.custom_field_template.create({
+      data: {
+        account_id: accountId,
+        name: "Dados",
+        fields: { create: { label: "CPF", type: "TEXT", position: 0 } },
+      },
+      include: { fields: true },
+    });
+    const createWith = (templateId: string) =>
+      contacts.create({
+        accountId,
+        name: "Ana",
+        nameSource: "USER",
+        email: "ana@example.com",
+        phone: null,
+        tagIds: [],
+        source: "MANUAL",
+        customFields: {
+          templateIds: [templateId],
+          values: [
+            { fieldId: template.fields[0]!.id, type: "TEXT", value: "123" },
+          ],
+        },
+      });
+    await expect(createWith("gone")).rejects.toMatchObject({
+      code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
+    });
+    expect(
+      await prisma.contact.count({ where: { account_id: accountId } }),
+    ).toBe(0);
+    const { id } = await createWith(template.id);
+    expect(
+      await prisma.contact_custom_value.findMany({
+        where: { contact_id: id },
+        select: { value: true },
+      }),
+    ).toEqual([{ value: "123" }]);
+  });
+
   it("walks 10,000 equal timestamps without gaps, duplicate IDs or repeated totals", async () => {
     await prisma.$executeRaw`
       INSERT INTO contact(account_id,name,source,created_at)

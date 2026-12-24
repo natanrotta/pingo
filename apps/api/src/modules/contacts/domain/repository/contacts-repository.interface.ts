@@ -4,6 +4,7 @@ import type {
   ContactSource,
   TagMatch,
 } from "@pingo/shared-types";
+import type { NewRecordFields } from "@modules/custom-fields/domain/value-object/custom-field-value";
 import type { PagePosition } from "@shared/util/page-cursor";
 import type { Contact, ContactNameSource } from "../entity/contact.entity";
 import type { Phone } from "../value-object/phone";
@@ -42,6 +43,8 @@ export interface CreateContactData {
   phone: Phone | null;
   tagIds: string[];
   source: ContactSource;
+  /** Absent, it gets the templates that apply to every new contact. */
+  customFields?: NewRecordFields | undefined;
 }
 
 /** What is absent stays; `null` clears. */

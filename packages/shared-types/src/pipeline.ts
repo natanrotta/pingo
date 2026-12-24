@@ -3,6 +3,7 @@
 // that put a contact in one of them.
 // ------------------------------------------------------------------
 
+import type { NewRecordCustomFieldsDTO } from "./custom-fields.js";
 import type { AssigneeDTO, AssigneeFilter } from "./assignee.js";
 import type { AvatarRef } from "./avatars.js";
 import type { TagColor, TagDTO, TagMatch } from "./contacts.js";
@@ -278,6 +279,7 @@ export interface CreateDealRequestDTO {
   tagIds?: string[];
   valueCents?: number | null;
   description?: string | null;
+  customFields?: NewRecordCustomFieldsDTO;
 }
 
 /** `PATCH /pipeline/deals/:id` body: the deal's own fields, at least one;

@@ -13,6 +13,7 @@ import { repositories } from "@/core/di/repositories";
 import { AppError } from "@/core/errors/AppError";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
+import { refreshRefusedTemplates } from "@/modules/custom-fields";
 import type {
   ContactFilter,
   CreateContactInput,
@@ -95,13 +96,15 @@ function useRefreshContacts() {
     ]);
 }
 
-/** No `onError`: the drawer says a refusal beside its field, or in a toast
+/** The drawer says a refusal beside its field, or in a toast
  *  (`contactErrorOf`). */
 export function useCreateContact() {
   const refresh = useRefreshContacts();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateContactInput) =>
       repositories.contacts.create(input),
+    onError: (error) => refreshRefusedTemplates(queryClient, error),
     onSuccess: () => {
       void refresh("none");
     },

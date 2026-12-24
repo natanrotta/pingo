@@ -1,0 +1,173 @@
+{
+  "title": "Custom fields",
+  "loadError": {
+    "title": "Could not load the custom fields",
+    "description": "Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "types": {
+    "TEXT": "Text",
+    "RICH_TEXT": "Rich text",
+    "NUMBER": "Number",
+    "MONETARY": "Currency",
+    "PHONE": "Phone",
+    "OPTION": "Select",
+    "MULTI_OPTION": "Multi-select",
+    "DATE": "Date",
+    "HOUR": "Time"
+  },
+  "examples": {
+    "TEXT": "One line",
+    "RICH_TEXT": "Paragraphs and lists",
+    "NUMBER": "12, 37.5",
+    "MONETARY": "R$ 150,00",
+    "PHONE": "(11) 90000-0000",
+    "OPTION": "One option",
+    "MULTI_OPTION": "Several options",
+    "DATE": "29/07/2026",
+    "HOUR": "14:30"
+  },
+  "errors": {
+    "required": "Required field",
+    "invalid": "Incomplete or invalid value"
+  },
+  "fields": {
+    "noOption": "None",
+    "archivedOption": "{{label}} (removed)",
+    "filled": "{{filled}} of {{total}} filled",
+    "archived": "Fields removed from the template",
+    "count_one": "{{count}} field",
+    "count_other": "{{count}} fields"
+  },
+  "record": {
+    "description": "Link templates to keep more information here.",
+    "link": "Link template",
+    "unlink": "Unlink {{name}}",
+    "full": "The limit is {{count}} templates",
+    "search": "Search template…",
+    "templates": "Templates",
+    "noneToLink": "No template to link",
+    "missing": "Some required fields are blank. You can save anyway.",
+    "empty": {
+      "title": "No template linked",
+      "description": "Link a template to fill in its fields. Admins create templates in Settings."
+    },
+    "confirmUnlink": {
+      "title": "Unlink {{name}}?",
+      "description": "The fields no longer show here. Saved answers are kept and come back if you link the template again.",
+      "confirm": "Unlink"
+    },
+    "linkHint": {
+      "contact": "Templates add custom fields to the contact.",
+      "deal": "Templates add custom fields to the deal."
+    },
+    "linkSome_one": "Link {{count}}",
+    "linkSome_other": "Link {{count}}",
+    "linkConfirm": "Link",
+    "slots": "{{free}} of {{total}} slots free",
+    "create": "Create template"
+  },
+  "panel": {
+    "title": "Templates",
+    "description": "Each template is a set of fields for contacts and deals",
+    "new": "New template",
+    "edit": "Edit",
+    "delete": "Delete",
+    "actions": "Actions for {{name}}",
+    "contacts": "New contacts",
+    "deals": "New deals",
+    "empty": {
+      "title": "No templates yet",
+      "description": "Create a template with the fields you are missing and link it to contacts and deals."
+    }
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "description": "The template can no longer be linked. This cannot be undone.",
+    "used": "The fields and answers disappear from {{contacts}} and {{deals}}. This cannot be undone.",
+    "contacts_one": "{{count}} contact",
+    "contacts_other": "{{count}} contacts",
+    "deals_one": "{{count}} deal",
+    "deals_other": "{{count}} deals",
+    "done": "Template deleted"
+  },
+  "editor": {
+    "untitled": "Untitled template",
+    "ofMax": "{{count}} of {{max}} fields",
+    "required_one": "{{count}} required",
+    "required_other": "{{count}} required",
+    "statusSaved": "Saved",
+    "statusUnsaved": "Unsaved",
+    "statusSaving": "Saving",
+    "preview": "Preview",
+    "created": "Template created",
+    "saved": "Template saved",
+    "info": "Information",
+    "name": "Template name",
+    "namePlaceholder": "E.g. Company details",
+    "descriptionLabel": "Description",
+    "autoApply": "Link automatically",
+    "autoApplyHint": "Existing ones do not change.",
+    "contacts": "On new contacts",
+    "contactsHint": "Added when a contact is created",
+    "deals": "On new deals",
+    "dealsHint": "Added when a deal is created",
+    "autoApplyFull": "Up to {{count}} templates can be linked automatically. Turn one off to swap.",
+    "fields": "Fields",
+    "all": "All",
+    "filter": "Type",
+    "empty": "No fields yet",
+    "addField": "Add field",
+    "isRequired": "Required",
+    "defaultLabel": "Default",
+    "actions": "Actions for {{name}}",
+    "edit": "Edit",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Delete",
+    "errors": {
+      "name": "Give the template a name",
+      "fields": "Add at least one field"
+    },
+    "emptyHint": "Add the first one to build the template."
+  },
+  "field": {
+    "add": "Add field",
+    "edit": "Edit field",
+    "description": "Pick the right type: it defines how the data is filled in.",
+    "label": "Field name",
+    "labelPlaceholder": "E.g. Industry",
+    "type": "Field type",
+    "typeLocked": "The type cannot change because the field already has answers.",
+    "answers_one": "{{count}} record already answered this field. Removing or renaming options does not erase that answer.",
+    "answers_other": "{{count}} records already answered this field. Removing or renaming options does not erase those answers.",
+    "options": "Select options",
+    "optionLabel": "Option {{number}}",
+    "newOption": "New option",
+    "addOption": "Add option",
+    "removeOption": "Remove {{label}}",
+    "defaultValue": "Default value",
+    "defaultHint": "Optional. Filled in when the template is used.",
+    "required": "Required field",
+    "requiredHint": "Ask for it when creating the contact or the deal here in the dashboard",
+    "remaining_one": "{{count}} field left in this template",
+    "remaining_other": "{{count}} fields left in this template",
+    "submit": "Add",
+    "save": "Save",
+    "errors": {
+      "label": "Give the field a name",
+      "noOptions": "Add at least one option",
+      "blankOption": "One option has no name",
+      "sameOption": "Some options are repeated"
+    },
+    "removeTitle": "Delete {{name}}?",
+    "removeAnswered_one": "{{count}} record has an answer in this field and still sees it, as an archived field.",
+    "removeAnswered_other": "{{count}} records have answers in this field and still see them, as an archived field."
+  },
+  "preview": {
+    "title": "Template preview",
+    "description": "This is how it looks on a contact or a deal",
+    "disclaimer": "Nothing here is saved: it is only for you to see and try the fields.",
+    "close": "Close"
+  }
+}

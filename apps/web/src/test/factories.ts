@@ -1,4 +1,8 @@
-import { DEFAULT_AGENT_POLICY } from "@pingo/shared-types";
+import {
+  DEFAULT_AGENT_POLICY,
+  type CustomFieldDTO,
+  type CustomFieldTemplateDTO,
+} from "@pingo/shared-types";
 import type {
   AgentDTO,
   AiActionDetailDTO,
@@ -277,6 +281,31 @@ export const makeContact = (
   source: "MANUAL",
   createdAt: DATE,
   updatedAt: DATE,
+  ...overrides,
+});
+
+/** Its fields may leave out what does not matter to the test. */
+export const makeCustomTemplate = ({
+  fields = [{}],
+  ...overrides
+}: Partial<Omit<CustomFieldTemplateDTO, "fields">> & {
+  fields?: Partial<CustomFieldDTO>[];
+} = {}): CustomFieldTemplateDTO => ({
+  id: "t1",
+  name: "Dados pessoais",
+  description: null,
+  appliesToContacts: false,
+  appliesToDeals: false,
+  updatedAt: "2026-12-24T12:00:00.000Z",
+  fields: fields.map((field, index) => ({
+    id: `f${index + 1}`,
+    label: `Campo ${index + 1}`,
+    type: "TEXT",
+    options: [],
+    isRequired: false,
+    defaultValue: null,
+    ...field,
+  })),
   ...overrides,
 });
 

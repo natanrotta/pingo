@@ -13,6 +13,11 @@ import { accountRoutes } from "@modules/account/infrastructure/route/account.rou
 import { aiActionsRoutes } from "@modules/ai-actions/infrastructure/route/ai-actions.routes";
 import { oauthRoutes } from "@modules/oauth/infrastructure/route/oauth.routes";
 import { contactImportRoutes } from "@modules/contacts/infrastructure/route/contact-imports.routes";
+import { customFieldTemplateRoutes } from "@modules/custom-fields/infrastructure/route/custom-field-templates.routes";
+import {
+  contactCustomFieldRoutes,
+  dealCustomFieldRoutes,
+} from "@modules/custom-fields/infrastructure/route/record-custom-fields.routes";
 import { contactRoutes } from "@modules/contacts/infrastructure/route/contacts.routes";
 import { tagRoutes } from "@modules/contacts/infrastructure/route/tags.routes";
 import { emailMarketingRoutes } from "@modules/email-marketing/infrastructure/route/email-marketing.routes";
@@ -103,7 +108,23 @@ router.use(
   requireFeature("CONTACT_IMPORTS"),
   contactImportRoutes,
 );
+router.use(
+  "/contacts/:id/custom-fields",
+  requireFeature("CONTACTS"),
+  contactCustomFieldRoutes,
+);
 router.use("/contacts", requireFeature("CONTACTS"), contactRoutes);
+// Whoever fills a contact or a deal picks a template; only an admin changes one.
+router.use(
+  "/custom-fields/templates",
+  (req, res, next) =>
+    requireFeature(["CONTACTS", "PIPELINE"], req.method !== "GET")(
+      req,
+      res,
+      next,
+    ),
+  customFieldTemplateRoutes,
+);
 router.use(
   "/tags",
   (req, res, next) => {
@@ -116,6 +137,11 @@ router.use(
   "/email-marketing",
   requireFeature("EMAIL_MARKETING"),
   emailMarketingRoutes,
+);
+router.use(
+  "/pipeline/deals/:id/custom-fields",
+  requireFeature("PIPELINE"),
+  dealCustomFieldRoutes,
 );
 router.use("/pipeline", requireFeature("PIPELINE"), pipelineRoutes);
 

@@ -14,7 +14,7 @@ import type {
 } from "@/modules/contacts/domain/entities/Contact";
 import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
 import { filterTags } from "@/modules/contacts/presentation/utils/contactTags";
-import { moveOptionFocus } from "@/modules/contacts/presentation/utils/optionFocus";
+import { moveOptionFocus } from "@/shared/utils/optionFocus";
 import { FiChevronDown, FiTag } from "@/shared/components/icons";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
 import { FilterBar } from "@/shared/components/ui/FilterBar";

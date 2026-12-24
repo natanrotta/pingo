@@ -1,0 +1,26 @@
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
+import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
+import { ErrorCodes } from "@shared/error/error-codes";
+import { UnlinkCustomFieldTemplateUseCase } from "./unlink-custom-field-template.use-case";
+
+describe("UnlinkCustomFieldTemplateUseCase", () => {
+  const templates = new InMemoryCustomFieldTemplatesRepository();
+  const records = new InMemoryRecordCustomFieldsRepository(templates);
+  const sut = new UnlinkCustomFieldTemplateUseCase(records);
+  const template = templates.seed({ fields: [{ id: "cpf" }] });
+  const deal = { kind: "deal" as const, accountId: "a", id: "d1" };
+
+  it("takes a template off a deal and keeps its answers", async () => {
+    records.addRecord(deal, [template.id], { cpf: "1" });
+    const { templates: shown } = await sut.execute(deal, template.id);
+    expect(shown).toEqual([]);
+    // The answer waits for the template to be linked again.
+    expect((await records.find(deal))?.values.get("cpf")).toBe("1");
+  });
+
+  it("does not find a deal of another account", async () => {
+    await expect(
+      sut.execute({ ...deal, accountId: "b" }, template.id),
+    ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
+  });
+});

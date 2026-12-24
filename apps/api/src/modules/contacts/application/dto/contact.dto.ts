@@ -7,6 +7,7 @@ import {
   MAX_CONTACTS_PER_BATCH,
   TAG_MATCHES,
 } from "@pingo/shared-types";
+import { NewRecordCustomFieldsDTOSchema } from "@modules/custom-fields/application/dto/custom-field.dto";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
@@ -76,6 +77,7 @@ export const CreateContactDTOSchema = z
     email: emailField.optional(),
     phone: phoneField.optional(),
     tagIds: tagIdsField.optional(),
+    customFields: NewRecordCustomFieldsDTOSchema.optional(),
   })
   .strict();
 

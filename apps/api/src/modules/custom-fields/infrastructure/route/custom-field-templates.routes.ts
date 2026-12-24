@@ -1,0 +1,51 @@
+import { Router } from "express";
+import {
+  asyncHandler,
+  authMiddleware,
+  validateRequest,
+} from "@core/http/middlewares";
+import {
+  CreateCustomFieldTemplateDTOSchema,
+  UpdateCustomFieldTemplateDTOSchema,
+} from "@modules/custom-fields/application/dto/custom-field.dto";
+import { UuidParamSchema } from "@shared/dto/common.dto";
+import { CustomFieldTemplatesController } from "../controller/custom-field-templates.controller";
+
+const customFieldTemplateRoutes = Router();
+const controller = new CustomFieldTemplatesController();
+
+customFieldTemplateRoutes.use(authMiddleware());
+
+customFieldTemplateRoutes.get(
+  "/",
+  asyncHandler(controller.list.bind(controller)),
+);
+
+customFieldTemplateRoutes.post(
+  "/",
+  validateRequest({ body: CreateCustomFieldTemplateDTOSchema }),
+  asyncHandler(controller.create.bind(controller)),
+);
+
+customFieldTemplateRoutes.get(
+  "/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.get.bind(controller)),
+);
+
+customFieldTemplateRoutes.put(
+  "/:id",
+  validateRequest({
+    params: UuidParamSchema,
+    body: UpdateCustomFieldTemplateDTOSchema,
+  }),
+  asyncHandler(controller.update.bind(controller)),
+);
+
+customFieldTemplateRoutes.delete(
+  "/:id",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.delete.bind(controller)),
+);
+
+export { customFieldTemplateRoutes };
