@@ -30,7 +30,7 @@ export function TypographyDoc() {
               borderColor="border.subtle"
               pb={3}
             >
-              <Text textStyle="caption" color="text.muted" fontFamily="mono">
+              <Text fontSize="xs" color="text.muted" textStyle="mono">
                 textStyle={JSON.stringify(style)}
               </Text>
               <Text textStyle={style}>
@@ -50,7 +50,7 @@ export function TypographyDoc() {
             <Text key={size} fontSize={size}>
               <Text
                 as="span"
-                fontFamily="mono"
+                textStyle="mono"
                 color="text.muted"
                 fontSize="xs"
                 mr={3}

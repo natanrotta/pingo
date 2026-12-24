@@ -62,7 +62,7 @@ export function ColorsDoc() {
               >
                 {name}
               </Text>
-              <Text color="text.muted" fontSize="xs" fontFamily="mono">
+              <Text color="text.muted" fontSize="xs" textStyle="mono">
                 {Object.keys(steps)[0]} – {Object.keys(steps).slice(-1)[0]}
               </Text>
             </Flex>

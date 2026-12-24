@@ -46,7 +46,7 @@ export function SpacingDoc() {
                 gap={2}
                 px={2}
                 py={3}
-                fontFamily="mono"
+                textStyle="mono"
                 fontSize="xs"
                 borderRadius="md"
                 aria-pressed={gap === value}
@@ -133,7 +133,7 @@ export function SpacingDoc() {
                 as="span"
                 color="text.muted"
                 fontSize="xs"
-                fontFamily="mono"
+                textStyle="mono"
               >
                 {String(token.value)}
               </Text>

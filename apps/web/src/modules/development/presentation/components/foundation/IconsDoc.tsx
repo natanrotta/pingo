@@ -53,7 +53,7 @@ export function IconsDoc() {
             <Text
               mt={2}
               fontSize="2xs"
-              fontFamily="mono"
+              textStyle="mono"
               color="text.muted"
               overflowWrap="anywhere"
             >

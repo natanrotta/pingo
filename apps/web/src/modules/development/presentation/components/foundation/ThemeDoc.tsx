@@ -32,7 +32,7 @@ export function ThemeDoc() {
               p={4}
               minH={20}
             >
-              <Text fontFamily="mono" fontSize="xs" color="text.secondary">
+              <Text textStyle="mono" fontSize="xs" color="text.secondary">
                 {surface}
               </Text>
             </Box>

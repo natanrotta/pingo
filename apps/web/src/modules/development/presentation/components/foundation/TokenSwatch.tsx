@@ -51,7 +51,7 @@ export const TokenSwatch = memo(function TokenSwatch({
         borderColor="border.default"
       />
       <Flex p={3} justify="space-between" align="center" gap={1}>
-        <Box minW={0} fontFamily="mono" fontSize="xs">
+        <Box minW={0} textStyle="mono" fontSize="xs">
           <Text overflowWrap="anywhere" fontWeight="medium">
             {token}
           </Text>
