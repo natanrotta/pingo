@@ -27,7 +27,10 @@ const palettes = Object.entries(colors).flatMap(([name, steps]) =>
   Object.keys(steps).map((step) => name + "." + step),
 );
 const sections = [
-  ...groups.map((id) => ({ id, items: flatten(tokens[id] as TokenTree, id) })),
+  ...groups.map((id) => ({
+    id: id === "bg" ? "backgrounds" : id,
+    items: flatten(tokens[id] as TokenTree, id),
+  })),
   { id: "palette", items: palettes },
 ];
 

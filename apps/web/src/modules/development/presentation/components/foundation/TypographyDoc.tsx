@@ -31,7 +31,7 @@ export function TypographyDoc() {
               pb={3}
             >
               <Text textStyle="caption" color="text.muted" fontFamily="mono">
-                textStyle="{style}"
+                textStyle={JSON.stringify(style)}
               </Text>
               <Text textStyle={style}>
                 Uma caixa de entrada para todos os canais
