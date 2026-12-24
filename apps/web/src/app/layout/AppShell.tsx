@@ -32,7 +32,7 @@ export function AppShell({
         flex="1 0 auto"
         px={PAGE_GUTTER_X}
         pt={PAGE_GUTTER_TOP}
-        pb={6}
+        pb={PAGE_GUTTER_TOP}
       >
         {children}
       </Flex>

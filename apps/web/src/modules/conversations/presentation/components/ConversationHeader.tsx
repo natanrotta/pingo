@@ -1,3 +1,4 @@
+import { PAGE_GUTTER_X } from "@/shared/constants/layout";
 import { chakra, Flex, Icon, IconButton } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiArrowLeft, FiUser } from "@/shared/components/icons";
@@ -46,10 +47,9 @@ export function ConversationHeader({
       as="header"
       align="center"
       gap="11px"
-      h="76px"
+      h="64px"
       flexShrink={0}
-      ps={{ base: 3, md: 6 }}
-      pe={{ base: 3, md: 6 }}
+      px={PAGE_GUTTER_X}
       pt="1"
       borderBottomWidth="1px"
       borderColor="border.subtle"

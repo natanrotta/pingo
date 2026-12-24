@@ -35,9 +35,23 @@ describe("interaction contract", () => {
       "[role='option']",
       "[role='switch']",
       "[role='checkbox']",
+      "[role='combobox']:not(input",
+      "[role='slider']",
     ]) {
       expect(pointerSelector).toContain(target);
     }
+  });
+
+  it.each([
+    "button",
+    "checkbox",
+    "radio",
+    "menuitem",
+    "option",
+    "slider",
+    "switch",
+  ])("keeps Chakra's %s recipe on the pointer cursor", (control) => {
+    expect(system.token(`cursor.${control}`)).toBe("pointer");
   });
 
   it("shows not-allowed on a disabled control", () => {

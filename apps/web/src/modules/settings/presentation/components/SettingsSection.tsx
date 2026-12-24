@@ -36,13 +36,13 @@ export function SettingsSection({
         base: "minmax(0, 1fr)",
         lg:
           layout === "split"
-            ? "minmax(0, 1fr) minmax(0, 1.25fr)"
+            ? "minmax(0, 1fr) minmax(0, 1.5fr)"
             : "minmax(0, 1fr)",
       }}
-      columnGap="12"
+      columnGap="6"
       rowGap={layout === "split" ? "4" : "5"}
-      px={{ base: 5, md: 8 }}
-      py="7"
+      px={{ base: 3, md: 5 }}
+      py="4"
       borderBottomWidth={isLast ? 0 : "1px"}
       borderColor="border.subtle"
     >

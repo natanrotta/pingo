@@ -5,6 +5,11 @@ import { useLocation } from "react-router-dom";
 import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
+const features = vi.hoisted(() => ["AI_ACTIONS"]);
+vi.mock("@/modules/account/presentation/pages/ApiPage", () => ({
+  ApiPage: () => <button>Novo token</button>,
+}));
+
 const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
 vi.mock("@/core/di/repositories", () => ({ repositories: { aiNotices } }));
 
@@ -12,7 +17,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
     user: {
       id: "u1",
-      active: { role: "ADMIN", features: ["AI_ACTIONS"] },
+      active: { role: "ADMIN", features },
       name: "Ana Teste",
       email: "ana@teste.com",
       emailVerified: true,
@@ -38,6 +43,34 @@ const navItem = (name: RegExp) =>
   ).getByRole("button", { name });
 
 describe("SettingsPage", () => {
+  it("hides API e MCP and falls back to Perfil without PUBLIC_API", () => {
+    renderWithProviders(<SettingsPage />, {
+      initialEntries: ["/settings?tab=api"],
+    });
+    expect(screen.queryByRole("button", { name: /^API e MCP/ })).toBeNull();
+    expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens API e MCP from settings when PUBLIC_API is enabled", async () => {
+    features.push("PUBLIC_API");
+    try {
+      renderWithProviders(
+        <>
+          <SettingsPage />
+          <Search />
+        </>,
+        { initialEntries: ["/settings"] },
+      );
+      await userEvent.click(navItem(/^API e MCP/));
+      expect(
+        await screen.findByRole("button", { name: "Novo token" }),
+      ).toBeVisible();
+      expect(screen.getByTestId("search")).toHaveTextContent("?tab=api");
+    } finally {
+      features.pop();
+    }
+  });
+
   it("opens on Perfil, under the Configurações header", () => {
     renderWithProviders(<SettingsPage />, { initialEntries: ["/settings"] });
 

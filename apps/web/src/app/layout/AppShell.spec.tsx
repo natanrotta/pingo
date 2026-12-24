@@ -68,7 +68,7 @@ describe("AppShell on a wide screen", () => {
     useWideScreen();
     renderShell(ROUTE_PATHS.settings);
 
-    expect(within(nav()).getAllByRole("link")).toHaveLength(9);
+    expect(within(nav()).getAllByRole("link")).toHaveLength(8);
     expect(document.querySelector("[aria-current]")).not.toBeInTheDocument();
   });
 
@@ -88,6 +88,9 @@ describe("AppShell on a wide screen", () => {
     useWideScreen();
     renderShell("/inbox");
 
+    const links = within(nav()).getAllByRole("link");
+    expect(links).toHaveLength(7);
+    expect(links[links.length - 1]).toHaveAccessibleName("Ações da IA");
     expect(
       within(nav()).queryByRole("link", { name: "Styleguide" }),
     ).toBeNull();
@@ -109,7 +112,6 @@ describe("AppShell on a wide screen", () => {
       "Dispositivos",
       "Modelos",
       "Ações da IA",
-      "API e MCP",
       "Styleguide",
     ]);
     expect(screen.getByRole("button", { name: "Sua conta" })).toBeVisible();
