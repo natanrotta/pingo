@@ -1,16 +1,18 @@
 import { useAuth } from "@/modules/auth";
 import { memo } from "react";
-import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
-import { Link, useLocation } from "react-router-dom";
+import { Box, chakra, Flex, Icon, Separator } from "@chakra-ui/react";
+import { Link, useLocation, useMatch } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import { FiSwatchBook } from "@/shared/components/icons";
 import { AccountMenu } from "@/app/layout/AccountMenu";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
 import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
-  railItemsFor,
+  navigationFor,
   type NavigationCounts,
   type NavigationItem,
 } from "@/app/layout/navigation";
@@ -36,7 +38,7 @@ interface AppRailProps {
 export function AppRail({ hasUnread, counts }: AppRailProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
-  const navigationItems = railItemsFor(useAuth().user?.active);
+  const navigationItems = navigationFor(useAuth().user?.active);
   const activeIndex = activeNavigationIndex(pathname, navigationItems);
   const handleKeyDown = useArrowKeyFocus("vertical");
 
@@ -75,6 +77,20 @@ export function AppRail({ hasUnread, counts }: AppRailProps) {
         align="center"
         gap={2}
         mt="26px"
+        css={
+          import.meta.env.DEV
+            ? {
+                "@media (max-height: 660px)": {
+                  mt: "18px",
+                  pb: "6px",
+                  scrollPaddingBlock: "6px",
+                  overflowY: "auto",
+                  scrollbarWidth: "none",
+                  "& > *": { flexShrink: 0 },
+                },
+              }
+            : undefined
+        }
         onKeyDown={handleKeyDown}
       >
         <ActiveTab index={activeIndex} />
@@ -87,6 +103,14 @@ export function AppRail({ hasUnread, counts }: AppRailProps) {
             count={counts[item.id] ?? 0}
           />
         ))}
+        {import.meta.env.DEV && (
+          <>
+            {navigationItems.length > 0 && (
+              <Separator w="28px" my={1} borderColor="border.rail-strong" />
+            )}
+            <StyleguideShortcut />
+          </>
+        )}
       </Flex>
 
       <Box flex="1" />
@@ -94,6 +118,52 @@ export function AppRail({ hasUnread, counts }: AppRailProps) {
         <AccountMenu placement="right-end" />
       </Box>
     </Flex>
+  );
+}
+
+function StyleguideShortcut() {
+  const { t } = useTranslation("common");
+  const label = t("nav.styleguide");
+  const active = useMatch(`${ROUTE_PATHS.styleguide}/*`);
+
+  return (
+    <Tooltip
+      content={label}
+      positioning={{ placement: "right" }}
+      openDelay={200}
+    >
+      <RailLink
+        to={ROUTE_PATHS.styleguide}
+        data-cy="nav-styleguide"
+        aria-current={active ? "page" : undefined}
+        aria-label={label}
+        display="grid"
+        placeItems="center"
+        boxSize="44px"
+        borderRadius="14px"
+        color="text.onBrand"
+        _focusVisible={{ outline: "2px solid", outlineColor: "border.focus" }}
+        _motionSafe={{
+          "& > svg": { transition: "transform 0.2s ease" },
+          _hover: {
+            "& > svg": { transform: "translateY(-2px) rotate(-6deg)" },
+          },
+          _active: { "& > svg": { transform: "scale(0.94)" } },
+        }}
+      >
+        <Icon
+          as={FiSwatchBook}
+          boxSize="34px"
+          p="7px"
+          strokeWidth={1.9}
+          borderRadius="10px"
+          bgImage="linear-gradient(135deg, {colors.bg.brand.from}, {colors.agent.6} 50%, {colors.agent.1})"
+          boxShadow="inset 0 1px 0 {colors.bg.brand.sheen}"
+          outline={active ? "2px solid" : undefined}
+          outlineOffset="2px"
+        />
+      </RailLink>
+    </Tooltip>
   );
 }
 

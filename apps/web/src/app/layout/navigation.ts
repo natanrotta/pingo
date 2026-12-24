@@ -1,4 +1,3 @@
-import type { AccountSeatDTO } from "@pingo/shared-types";
 import { matchPath } from "react-router-dom";
 import {
   FiCode,
@@ -6,7 +5,6 @@ import {
   FiKanban,
   FiMail,
   FiMessageCircle,
-  FiShapes,
   FiSmartphone,
   FiSparkles,
   FiUsers,
@@ -14,19 +12,16 @@ import {
 import type { IconType } from "@/shared/components/icons";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 
-const required = {
-  inbox: "INBOX",
-  contacts: "CONTACTS",
-  pipeline: "PIPELINE",
-  emailMarketing: "EMAIL_MARKETING",
-  devices: "DEVICES",
-  templates: "TEMPLATES",
-  aiActions: "AI_ACTIONS",
-  api: "PUBLIC_API",
-} as const;
-
 export interface NavigationItem {
-  id: keyof typeof required | "styleguide";
+  id:
+    | "inbox"
+    | "contacts"
+    | "pipeline"
+    | "emailMarketing"
+    | "devices"
+    | "templates"
+    | "aiActions"
+    | "api";
   labelKey: string;
   to: string;
   icon: IconType;
@@ -39,7 +34,7 @@ export type NavigationCounts = Partial<Record<NavigationItem["id"], number>>;
 
 /** The rail and the bottom navigation, in this order. Settings is in the
  *  account menu; the Sandbox is a tab of each device. */
-export const navigationItems = [
+export const navigationItems: NavigationItem[] = [
   {
     id: "inbox",
     labelKey: "nav.inbox",
@@ -84,38 +79,35 @@ export const navigationItems = [
     icon: FiSparkles,
   },
   { id: "api", labelKey: "nav.api", to: ROUTE_PATHS.api, icon: FiCode },
-] satisfies NavigationItem[];
+];
 
 /** The item of the page on screen, or -1. A prefix match: `/devices` stays
  *  active on `/devices/:id`. */
 export function activeNavigationIndex(
   pathname: string,
-  items: NavigationItem[] = navigationItems,
+  items = navigationItems,
 ): number {
   return items.findIndex(
     ({ to }) => matchPath({ path: to, end: false }, pathname) !== null,
   );
 }
 
-export function navigationFor(account?: AccountSeatDTO): NavigationItem[] {
+const required = {
+  inbox: "INBOX",
+  contacts: "CONTACTS",
+  pipeline: "PIPELINE",
+  emailMarketing: "EMAIL_MARKETING",
+  devices: "DEVICES",
+  templates: "TEMPLATES",
+  aiActions: "AI_ACTIONS",
+  api: "PUBLIC_API",
+} as const;
+export function navigationFor(
+  account?: import("@pingo/shared-types").AccountSeatDTO,
+) {
   return account
     ? navigationItems.filter((item) =>
         account.features.includes(required[item.id]),
       )
     : navigationItems;
-}
-
-export function railItemsFor(account?: AccountSeatDTO): NavigationItem[] {
-  const items = navigationFor(account);
-  if (!import.meta.env.DEV) return items;
-
-  return [
-    ...items,
-    {
-      id: "styleguide",
-      labelKey: "nav.styleguide",
-      to: ROUTE_PATHS.styleguide,
-      icon: FiShapes,
-    },
-  ];
 }

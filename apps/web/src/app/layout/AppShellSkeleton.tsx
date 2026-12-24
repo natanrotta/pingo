@@ -1,6 +1,6 @@
 import { Box, Flex, type BoxProps } from "@chakra-ui/react";
 import { ShellFrame } from "@/shared/components/layout/ShellFrame";
-import { navigationItems, railItemsFor } from "@/app/layout/navigation";
+import { navigationItems } from "@/app/layout/navigation";
 import {
   PAGE_GUTTER_TOP,
   PAGE_GUTTER_X,
@@ -22,9 +22,17 @@ export function AppShellSkeleton() {
         <Flex w={RAIL_WIDTH} flexShrink={0} direction="column" align="center">
           <Placeholder boxSize={9} borderRadius="lg" mt={2} />
           <Flex direction="column" gap={2} mt="26px">
-            {railItemsFor().map((item) => (
+            {navigationItems.map((item) => (
               <Placeholder key={item.id} boxSize="44px" />
             ))}
+            {import.meta.env.DEV && (
+              <Placeholder
+                alignSelf="center"
+                mt="22px"
+                boxSize="34px"
+                borderRadius="10px"
+              />
+            )}
           </Flex>
           <Box flex="1" />
           <Placeholder boxSize={9} mb={2} />
