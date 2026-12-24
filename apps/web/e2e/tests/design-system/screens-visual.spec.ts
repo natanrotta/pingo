@@ -197,8 +197,12 @@ for (const scheme of SCHEMES) {
       await page.route("**/api/account/api-tokens", (route) =>
         fulfillData(route, API_TOKENS),
       );
-      await openSettled(page, "/api", /^api e mcp$/i);
-      await expect(page.getByTestId("api-token")).toBeVisible();
+      await page.route("**/api/auth/me", (route) =>
+        fulfillData(route, { ...USER, active: { id: "visual", role: "ADMIN", features: ["PUBLIC_API"] } }),
+      );
+      await openSettled(page, "/api", /^configurações$/i);
+      await expect(page).toHaveURL(/settings\?tab=api$/);
+      await expect(page.getByTestId("api-tokens-panel")).toBeVisible();
       await expect(page).toHaveScreenshot(`api-${scheme}.png`);
     });
 

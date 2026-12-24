@@ -227,7 +227,7 @@ export function InboxPage() {
         minH="420px"
         mx={PAGE_GUTTER_X_BLEED}
         mt={PAGE_GUTTER_TOP_BLEED}
-        mb={-6}
+        mb={PAGE_GUTTER_TOP_BLEED}
         overflow="hidden"
       >
         <Flex
@@ -249,7 +249,7 @@ export function InboxPage() {
           <Flex
             align="center"
             gap="2.5"
-            minH={{ base: "60px", md: "76px" }}
+            minH={{ base: "60px", md: "64px" }}
             px={PAGE_GUTTER_X}
             pt={{ base: 2.5, md: 3 }}
             pb={{ base: 2.5, md: 2 }}

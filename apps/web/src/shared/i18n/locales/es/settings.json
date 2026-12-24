@@ -20,6 +20,11 @@
         "hint": "WhatsApp y mensaje",
         "description": "Dónde los agentes piden tu aprobación por WhatsApp y cómo llega el mensaje."
       },
+      "api": {
+        "label": "API y MCP",
+        "hint": "Tokens e integraciones",
+        "description": "Tokens de acceso y cómo conectar tu sistema a Pingo."
+      },
       "team": {
         "label": "Equipo",
         "hint": "Personas y módulos",
@@ -177,8 +182,6 @@
     }
   },
   "apiPage": {
-    "title": "API y MCP",
-    "description": "Tokens de acceso y cómo conectar tu sistema a Pingo.",
     "newToken": "Nuevo token",
     "collection": {
       "button": "Descargar collection",

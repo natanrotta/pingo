@@ -44,7 +44,6 @@ function SelectFieldComponent({
         <NativeSelectField
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          cursor="pointer"
           color={value ? undefined : "text.muted"}
           {...props}
         >

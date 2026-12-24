@@ -44,10 +44,10 @@ export function ShellFrame({
       overflow="hidden"
       bg="bg.backdrop"
       backgroundImage={BACKDROP}
-      pt={isWide ? "22px" : 2}
-      pe={isWide ? 5 : 2}
-      pb={isWide ? 5 : 0}
-      ps={isWide ? 0 : 2}
+      pt={isWide ? 2 : 1}
+      pe={isWide ? 2 : 1}
+      pb={isWide ? 2 : 0}
+      ps={isWide ? 0 : 1}
       aria-busy={isBusy || undefined}
     >
       {isWide && rail}

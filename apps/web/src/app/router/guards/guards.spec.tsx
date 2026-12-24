@@ -7,7 +7,10 @@ const auth = vi.hoisted(() => ({
   state: {
     isAuthenticated: false,
     isLoading: false,
-    user: null as { emailVerified: boolean } | null,
+    user: null as {
+      emailVerified: boolean;
+      active?: { features: string[] };
+    } | null,
   },
 }));
 vi.mock("@/modules/auth", async () => {
@@ -39,6 +42,14 @@ const renderApp = (entry: string | { pathname: string; state: unknown }) =>
         }
       />
       <Route
+        path="/api/reference"
+        element={
+          <ProtectedRoute>
+            <Where />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/oauth/consent"
         element={
           <ProtectedRoute>
@@ -55,6 +66,22 @@ describe("route guards", () => {
   beforeEach(() => {
     auth.state = { isAuthenticated: false, isLoading: false, user: null };
   });
+
+  it.each([
+    { features: [], destination: "/settings" },
+    { features: ["PUBLIC_API"], destination: "/api/reference" },
+  ])(
+    "checks API reference access for $features",
+    ({ features, destination }) => {
+      auth.state = {
+        isAuthenticated: true,
+        isLoading: false,
+        user: { emailVerified: true, active: { features } },
+      };
+      renderApp("/api/reference");
+      expect(screen.getByTestId("where")).toHaveTextContent(destination);
+    },
+  );
 
   it("a visit with no session goes to sign-in", () => {
     renderApp(CONSENT);

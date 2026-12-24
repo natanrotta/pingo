@@ -134,7 +134,7 @@ export function ApiReferencePage() {
     <>
       <PageHeader
         icon={FiBookOpen}
-        parent={{ label: t("apiPage.title"), to: ROUTE_PATHS.api }}
+        parent={{ label: t("page.nav.api.label"), to: ROUTE_PATHS.api }}
         title={t("apiReference.title")}
         description={t("apiReference.description")}
         actions={
@@ -170,7 +170,7 @@ export function ApiReferencePage() {
           </>
         }
       />
-      <Stack gap="5" maxW="1180px" data-cy="api-reference">
+      <Stack gap="5" data-cy="api-reference">
         {surface === "rest" ? (
           <Text fontSize="sm" color="text.secondary">
             {t("apiReference.restIntro")}{" "}
