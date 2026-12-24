@@ -80,7 +80,7 @@ const DEVICES: DemoDevice[] = [
   },
   {
     id: "3",
-    name: "@cuidda",
+    name: "@loja.centro",
     type: "INSTAGRAM",
     status: "error",
     statusLabel: "Desconectado",

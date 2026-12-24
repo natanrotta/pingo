@@ -75,6 +75,8 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Maximize2,
+  Minimize2,
   MessageCircle,
   Mic,
   Monitor,
@@ -222,6 +224,8 @@ export const FiStrikethrough = lucide(Strikethrough, "FiStrikethrough");
 export const FiLogOut = lucide(LogOut, "FiLogOut");
 export const FiMail = lucide(Mail, "FiMail");
 export const FiMapPin = lucide(MapPin, "FiMapPin");
+export const FiMaximize2 = lucide(Maximize2, "FiMaximize2");
+export const FiMinimize2 = lucide(Minimize2, "FiMinimize2");
 export const FiMessageCircle = lucide(MessageCircle, "FiMessageCircle");
 export const FiMic = lucide(Mic, "FiMic");
 export const FiMonitor = lucide(Monitor, "FiMonitor");

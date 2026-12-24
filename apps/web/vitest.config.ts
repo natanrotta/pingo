@@ -1,3 +1,4 @@
+import { guideUsage } from "./config/guideUsage";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { aliases, dedupe } from "./aliases";
@@ -10,7 +11,7 @@ import { aliases, dedupe } from "./aliases";
  * Tests live alongside source as `*.spec.ts` / `*.spec.tsx`.
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), guideUsage()],
   // Mirror vite.config.ts so __APP_VERSION__ exists under test (see appVersion.ts).
   define: {
     __APP_VERSION__: JSON.stringify("test"),

@@ -50,7 +50,7 @@ const POST = {
   permalink: "https://www.instagram.com/p/demo/",
   username: "ana.pilates",
   productType: "FEED",
-  title: "Primeira aula de pilates na Cuidda",
+  title: "Primeira aula de pilates no Estúdio Central",
 };
 
 export const BUBBLE_SAMPLES: BubbleSample[] = [
@@ -331,7 +331,7 @@ export const BUBBLE_SAMPLES: BubbleSample[] = [
         location: {
           latitude: -23.5613,
           longitude: -46.6565,
-          name: "Cuidda Pilates",
+          name: "Estúdio Central",
           address: "Av. Paulista, 1000",
         },
       },
@@ -368,7 +368,7 @@ export const BUBBLE_SAMPLES: BubbleSample[] = [
         template: {
           name: "lembrete_aula",
           header: "Lembrete",
-          footer: "Cuidda Pilates",
+          footer: "Estúdio Central",
           buttons: ["Confirmar", "Remarcar"],
         },
       },
@@ -500,7 +500,7 @@ export const BUBBLE_SAMPLES: BubbleSample[] = [
     message: message({
       type: "mention",
       content: {
-        text: "@cuidda melhor estúdio!",
+        text: "@estudio.central melhor estúdio!",
         instagram: { post: { ...POST, kind: "MENTION" } },
       },
     }),
