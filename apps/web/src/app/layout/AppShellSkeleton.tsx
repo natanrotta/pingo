@@ -25,6 +25,14 @@ export function AppShellSkeleton() {
             {navigationItems.map((item) => (
               <Placeholder key={item.id} boxSize="44px" />
             ))}
+            {import.meta.env.DEV && (
+              <Placeholder
+                alignSelf="center"
+                mt="22px"
+                boxSize="34px"
+                borderRadius="10px"
+              />
+            )}
           </Flex>
           <Box flex="1" />
           <Placeholder boxSize={9} mb={2} />

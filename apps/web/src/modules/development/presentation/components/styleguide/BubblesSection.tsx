@@ -6,7 +6,7 @@ import { MessageActionBar } from "@/shared/components/chat/MessageActionBar";
 import { ReactionPicker } from "@/shared/components/chat/ReactionPicker";
 import { ReplyChip } from "@/shared/components/chat/ReplyChip";
 import { StyleguideSection } from "./StyleguideSection";
-import { BUBBLE_SAMPLES } from "./bubbleSamples";
+import { BUBBLE_SAMPLES } from "@/shared/components/chat/bubbleSamples.catalog";
 
 /** One conversation wall with every specimen, in one appearance. */
 function BubbleWall({ appearance }: { appearance: "light" | "dark" }) {

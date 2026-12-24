@@ -28,6 +28,7 @@ function useWideScreen() {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   window.matchMedia = originalMatchMedia;
 });
 
@@ -67,11 +68,35 @@ describe("AppShell on a wide screen", () => {
     useWideScreen();
     renderShell(ROUTE_PATHS.settings);
 
-    expect(within(nav()).getAllByRole("link")).toHaveLength(7);
+    expect(within(nav()).getAllByRole("link")).toHaveLength(8);
     expect(document.querySelector("[aria-current]")).not.toBeInTheDocument();
   });
 
-  it("lists Conversas, Contatos, Pipeline, E-mail, Dispositivos, Modelos and Ações da IA (the Sandbox is a tab of a device), and the account menu", () => {
+  it("links to the styleguide and highlights its gallery in development", () => {
+    useWideScreen();
+    renderShell(`${ROUTE_PATHS.styleguide}/gallery`);
+
+    expect(link(/^Styleguide$/)).toHaveAttribute(
+      "href",
+      ROUTE_PATHS.styleguide,
+    );
+    expect(link(/^Styleguide$/)).toHaveAttribute("aria-current", "page");
+  });
+
+  it("omits the styleguide outside development", () => {
+    vi.stubEnv("DEV", false);
+    useWideScreen();
+    renderShell("/inbox");
+
+    const links = within(nav()).getAllByRole("link");
+    expect(links).toHaveLength(7);
+    expect(links[links.length - 1]).toHaveAccessibleName("Ações da IA");
+    expect(
+      within(nav()).queryByRole("link", { name: "Styleguide" }),
+    ).toBeNull();
+  });
+
+  it("lists the main links, the development shortcut and the account menu", () => {
     useWideScreen();
     renderShell("/inbox");
 
@@ -87,6 +112,7 @@ describe("AppShell on a wide screen", () => {
       "Dispositivos",
       "Modelos",
       "Ações da IA",
+      "Styleguide",
     ]);
     expect(screen.getByRole("button", { name: "Sua conta" })).toBeVisible();
     expect(screen.getByText("page")).toBeInTheDocument();
@@ -100,11 +126,11 @@ describe("AppShell on a wide screen", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(link(/^Contatos$/)).toHaveFocus();
     await userEvent.keyboard("{End}");
-    expect(link(/^Ações da IA$/)).toHaveFocus();
+    expect(link(/^Styleguide$/)).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(link(/^Conversas$/)).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
-    expect(link(/^Ações da IA$/)).toHaveFocus();
+    expect(link(/^Styleguide$/)).toHaveFocus();
     await userEvent.keyboard("{Home}");
     expect(link(/^Conversas$/)).toHaveFocus();
     await userEvent.keyboard("{Enter}");
@@ -177,7 +203,7 @@ describe("AppShell on a wide screen", () => {
 });
 
 describe("AppShell on a narrow screen", () => {
-  it("drops the rail for the bottom navigation, with the same items and the account menu", async () => {
+  it("drops the rail for the bottom navigation, with the account menu and no styleguide", async () => {
     const { container } = renderShell("/templates", true);
 
     expect(container.querySelector("[data-app-shell]")).toHaveAttribute(
@@ -188,6 +214,9 @@ describe("AppShell on a narrow screen", () => {
       screen.queryByRole("img", { name: "Pingo" }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    expect(
+      within(nav()).queryByRole("link", { name: "Styleguide" }),
+    ).toBeNull();
     expect(link(/^Modelos$/)).toHaveAttribute("aria-current", "page");
     expect(link(/não lidas$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sua conta" })).toBeVisible();

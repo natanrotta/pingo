@@ -141,6 +141,14 @@ const PROTECTED_PAGES = [
 // Dev-only styleguide: excluded from production builds, so the chunk never
 // ships and the route never mounts outside local development (and e2e, which
 // runs against the Vite dev server).
+const StyleguideGallery = import.meta.env.DEV
+  ? lazyWithRetry(() =>
+      import("@/modules/development/presentation/pages/StyleguideGallery").then(
+        (m) => ({ default: m.StyleguideGallery }),
+      ),
+    )
+  : null;
+
 const StyleguidePage = import.meta.env.DEV
   ? lazyWithRetry(() =>
       import("@/modules/development/presentation/pages/StyleguidePage").then(
@@ -256,6 +264,16 @@ export function AppRouter() {
           path={ROUTE_PATHS.resetPassword}
           element={<ResetPasswordPage />}
         />
+        {StyleguidePage && (
+          <Route
+            path={ROUTE_PATHS.styleguide + "/:group?/:item?"}
+            element={
+              <ProtectedRoute>
+                <StyleguidePage />
+              </ProtectedRoute>
+            }
+          />
+        )}
         {/* The consent of an OAuth connection: with a session, and with no
             shell. Without one, sign-in brings the user back to this URL. */}
         <Route
@@ -300,9 +318,9 @@ export function AppRouter() {
         />
         <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
-        {StyleguidePage ? (
-          <Route path={ROUTE_PATHS.styleguide} element={<StyleguidePage />} />
-        ) : null}
+        {StyleguideGallery && (
+          <Route path={ROUTE_PATHS.styleguide + "/gallery"} element={<StyleguideGallery />} />
+        )}
 
         <Route path={ROUTE_PATHS.notFound} element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />

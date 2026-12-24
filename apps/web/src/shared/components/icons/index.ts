@@ -15,6 +15,7 @@ import {
   Activity,
   UserRound,
   Shapes,
+  SwatchBook,
   LayoutTemplate,
   Languages,
   CircleDot,
@@ -75,6 +76,8 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Maximize2,
+  Minimize2,
   MessageCircle,
   Mic,
   Monitor,
@@ -155,6 +158,7 @@ function lucide(Base: IconType, displayName: string): IconType {
 export const FiActivity = lucide(Activity, "FiActivity");
 export const FiUserRound = lucide(UserRound, "FiUserRound");
 export const FiShapes = lucide(Shapes, "FiShapes");
+export const FiSwatchBook = lucide(SwatchBook, "FiSwatchBook");
 export const FiLayoutTemplate = lucide(LayoutTemplate, "FiLayoutTemplate");
 export const FiLanguages = lucide(Languages, "FiLanguages");
 export const FiCircleDot = lucide(CircleDot, "FiCircleDot");
@@ -222,6 +226,8 @@ export const FiStrikethrough = lucide(Strikethrough, "FiStrikethrough");
 export const FiLogOut = lucide(LogOut, "FiLogOut");
 export const FiMail = lucide(Mail, "FiMail");
 export const FiMapPin = lucide(MapPin, "FiMapPin");
+export const FiMaximize2 = lucide(Maximize2, "FiMaximize2");
+export const FiMinimize2 = lucide(Minimize2, "FiMinimize2");
 export const FiMessageCircle = lucide(MessageCircle, "FiMessageCircle");
 export const FiMic = lucide(Mic, "FiMic");
 export const FiMonitor = lucide(Monitor, "FiMonitor");

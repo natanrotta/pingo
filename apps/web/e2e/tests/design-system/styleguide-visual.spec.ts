@@ -3,7 +3,7 @@ import { waitForSettledUi } from "../../fixtures/visual";
 import type { Page } from "@playwright/test";
 
 /**
- * Visual regression for the design system. The DEV-only `/dev/styleguide`
+ * Visual regression for the design system. The DEV-only `/dev/styleguide/gallery`
  * gallery renders every shared primitive in every state; each section and each
  * overlay is compared against a versioned baseline in light and dark.
  *
@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
  * assertion is "nothing moved that was not meant to".
  */
 
-const STYLEGUIDE_PATH = "/dev/styleguide";
+const STYLEGUIDE_PATH = "/dev/styleguide/gallery";
 const SECTIONS = [
   "typography",
   "colors",

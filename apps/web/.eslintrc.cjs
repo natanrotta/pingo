@@ -51,6 +51,11 @@ module.exports = {
   // cross-module). It is enforced by convention today; adopting eslint-plugin-boundaries
   // is a possible follow-up.
   overrides: [
+    // Dev catalog modules export metadata and render functions, not refresh boundaries.
+    {
+      files: ['src/shared/**/*.catalog.tsx'],
+      rules: { 'react-refresh/only-export-components': 'off' },
+    },
     {
       files: ['src/shared/lib/motion/**/*.{ts,tsx}'],
       rules: { 'no-restricted-imports': 'off' },
