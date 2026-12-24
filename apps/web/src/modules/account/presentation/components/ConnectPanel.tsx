@@ -134,7 +134,7 @@ export const ConnectPanel = memo(function ConnectPanel({
     <Panel
       as="aside"
       data-cy="connect-panel"
-      w={{ base: "full", xl: "440px" }}
+      w={{ base: "full", "2xl": "440px" }}
       flexShrink={0}
       alignSelf="flex-start"
       title={t("connect.title")}

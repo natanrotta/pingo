@@ -3,13 +3,7 @@ import { Button, Flex, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
-import {
-  FiBookOpen,
-  FiCode,
-  FiDownload,
-  FiPlus,
-} from "@/shared/components/icons";
-import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { FiBookOpen, FiDownload, FiPlus } from "@/shared/components/icons";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { downloadJson } from "@/shared/utils/download";
 import { useAgentsList } from "@/modules/ai-actions";
@@ -67,41 +61,34 @@ export function ApiPage() {
 
   return (
     <>
-      <PageHeader
-        icon={FiCode}
-        title={t("apiPage.title")}
-        description={t("apiPage.description")}
-        actions={
-          <>
-            <Button variant="outline" asChild>
-              <RouterLink
-                to={ROUTE_PATHS.apiReference}
-                data-cy="api-reference-link"
-              >
-                <Icon boxSize={3.5}>
-                  <FiBookOpen />
-                </Icon>
-                {t("apiPage.reference")}
-              </RouterLink>
-            </Button>
-            <Button variant="outline" onClick={handleDownloadCollection}>
-              <Icon boxSize={3.5}>
-                <FiDownload />
-              </Icon>
-              {t("apiPage.collection.button")}
-            </Button>
-            <Button onClick={createModal.onOpen}>
-              <Icon boxSize={3.5}>
-                <FiPlus />
-              </Icon>
-              {t("apiPage.newToken")}
-            </Button>
-          </>
-        }
-      />
+      <Flex gap="2" wrap="wrap" mb="4">
+        <Button variant="outline" asChild>
+          <RouterLink
+            to={ROUTE_PATHS.apiReference}
+            data-cy="api-reference-link"
+          >
+            <Icon boxSize={3.5}>
+              <FiBookOpen />
+            </Icon>
+            {t("apiPage.reference")}
+          </RouterLink>
+        </Button>
+        <Button variant="outline" onClick={handleDownloadCollection}>
+          <Icon boxSize={3.5}>
+            <FiDownload />
+          </Icon>
+          {t("apiPage.collection.button")}
+        </Button>
+        <Button onClick={createModal.onOpen}>
+          <Icon boxSize={3.5}>
+            <FiPlus />
+          </Icon>
+          {t("apiPage.newToken")}
+        </Button>
+      </Flex>
       <Flex
-        direction={{ base: "column", xl: "row" }}
-        align={{ base: "stretch", xl: "flex-start" }}
+        direction={{ base: "column", "2xl": "row" }}
+        align={{ base: "stretch", "2xl": "flex-start" }}
         gap="4"
       >
         <Flex direction="column" gap="4" flex="1" minW={0}>

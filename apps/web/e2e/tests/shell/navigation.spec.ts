@@ -18,18 +18,15 @@ test.describe("Shell Navigation", () => {
         heading: /^conversas$|^inbox$/i,
       },
       {
-        name: /^comentários e menções$|^comments and mentions$/i,
-        url: /\/comments$/,
-        heading: /^comentários e menções$|^comments and mentions$/i,
+        name: /^contatos$|^contacts$/i,
+        url: /\/contacts$/,
+        heading: /^contatos$|^contacts$/i,
       },
       {
         name: /^modelos$|^templates$/i,
         url: /\/templates$/,
         heading: /^modelos$|^templates$/i,
       },
-      { name: /^sandbox$/i, url: /\/sandbox$/, heading: /^sandbox$/i },
-      { name: /^perfil$|^profile$/i, url: /\/perfil$/, heading: /^perfil$|^profile$/i },
-      { name: /^api$/i, url: /\/api$/, heading: /^api e mcp$|^api and mcp$/i },
       { name: /dispositivos|devices/i, url: /\/devices$/, heading: /dispositivos|devices/i },
     ];
 
@@ -42,13 +39,13 @@ test.describe("Shell Navigation", () => {
   });
 
   test("shows the name of a rail icon on hover and on keyboard focus", async ({ page }) => {
-    await shell.navLink(/^sandbox$/i).hover();
-    await expect(shell.navTooltip(/^sandbox$/i)).toBeVisible();
+    await shell.navLink(/^conversas$|^inbox$/i).hover();
+    await expect(shell.navTooltip(/^conversas$|^inbox$/i)).toBeVisible();
 
-    await shell.navLink(/^sandbox$/i).focus();
+    await shell.navLink(/^conversas$|^inbox$/i).focus();
     await page.keyboard.press("Tab");
-    await expect(shell.navLink(/^api$/i)).toBeFocused();
-    await expect(shell.navTooltip(/^api$/i)).toBeVisible();
+    await expect(shell.navLink(/^contatos$|^contacts$/i)).toBeFocused();
+    await expect(shell.navTooltip(/^contatos$|^contacts$/i)).toBeVisible();
   });
 
   test("toggles color mode from the user menu", async () => {
@@ -120,10 +117,10 @@ test.describe("Shell Navigation", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("navigates via the bottom nav", async ({ page }) => {
-      await shell.clickNav(/^sandbox$/i);
+      await shell.clickNav(/^conversas$|^inbox$/i);
 
       await expect(page).toHaveURL(/\/sandbox$/);
-      await expect(page.getByRole("heading", { level: 1, name: /^sandbox$/i })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: /^conversas$|^inbox$/i })).toBeVisible();
     });
 
     test("shows every item, inside the bar", async () => {

@@ -128,7 +128,7 @@ function PageHeaderComponent({
       wrap={{ base: "wrap", md: "nowrap" }}
       columnGap="2.5"
       rowGap={3}
-      minH={{ base: "60px", md: "76px" }}
+      minH={{ base: "60px", md: "64px" }}
       mx={PAGE_GUTTER_X_BLEED}
       mt={PAGE_GUTTER_TOP_BLEED}
       mb={PAGE_GUTTER_TOP}

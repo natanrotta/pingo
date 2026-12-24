@@ -62,11 +62,6 @@ const loadAiActionsPage = () =>
 const AiActionsPage = lazyWithRetry(() =>
   loadAiActionsPage().then((m) => ({ default: m.AiActionsPage })),
 );
-const loadApiPage = () =>
-  import("@/modules/account/presentation/pages/ApiPage");
-const ApiPage = lazyWithRetry(() =>
-  loadApiPage().then((m) => ({ default: m.ApiPage })),
-);
 const loadApiReferencePage = () =>
   import("@/modules/account/presentation/pages/ApiReferencePage");
 const ApiReferencePage = lazyWithRetry(() =>
@@ -139,7 +134,6 @@ const PROTECTED_PAGES = [
   loadDeviceSandbox,
   loadTemplatesPage,
   loadAiActionsPage,
-  loadApiPage,
   loadApiReferencePage,
   loadSettingsPage,
 ];
@@ -300,7 +294,10 @@ export function AppRouter() {
         <Route path="/platform/modules" element={<ModulesPage />} />
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
         <Route path={ROUTE_PATHS.aiActions} element={<AiActionsPage />} />
-        <Route path={ROUTE_PATHS.api} element={<ApiPage />} />
+        <Route
+          path="/api"
+          element={<Navigate to={ROUTE_PATHS.api} replace />}
+        />
         <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
         {StyleguidePage ? (

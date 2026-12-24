@@ -5,7 +5,7 @@ import {
   expect,
 } from "@playwright/test";
 
-/** Page Object for `/api` (Account module): the API tokens (create, reveal
+/** Page Object for `/settings?tab=api` (Account module): the API tokens (create, reveal
  *  once, revoke), the connection guide and the Postman collection. */
 export class ApiTokenPage {
   readonly page: Page;
@@ -42,7 +42,7 @@ export class ApiTokenPage {
   constructor(page: Page) {
     this.page = page;
     this.pageTitle = page.getByRole("heading", {
-      level: 1,
+      level: 2,
       name: /^api e mcp$|^api and mcp$/i,
     });
     this.newTokenButton = page.getByRole("button", {
@@ -91,7 +91,7 @@ export class ApiTokenPage {
   }
 
   async goto() {
-    await this.page.goto("/api");
+    await this.page.goto("/settings?tab=api");
   }
 
   cardByName(name: string): Locator {

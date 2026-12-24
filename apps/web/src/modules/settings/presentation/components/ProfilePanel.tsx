@@ -58,12 +58,12 @@ export function ProfilePanel({ user }: ProfilePanelProps) {
   };
 
   return (
-    <Stack gap="5">
+    <Stack gap="4">
       <Panel overflow="hidden" data-cy="profile-hero">
         {/* A tinted band with a faint grid, under the avatar's top half. */}
         <Box
           aria-hidden
-          h="116px"
+          h="80px"
           bgColor="bg.subtle"
           bgImage="linear-gradient(115deg, {colors.bg.brand.subtle} 0%, transparent 70%), linear-gradient({colors.border.subtle} 1px, transparent 1px), linear-gradient(90deg, {colors.border.subtle} 1px, transparent 1px)"
           bgSize="auto, 28px 28px, 28px 28px"
@@ -74,8 +74,8 @@ export function ProfilePanel({ user }: ProfilePanelProps) {
           align={{ base: "flex-start", md: "flex-end" }}
           direction={{ base: "column", md: "row" }}
           gap={{ base: 3, md: 5 }}
-          px={{ base: 5, md: 8 }}
-          pb="6"
+          px={{ base: 3, md: 5 }}
+          pb="4"
           mt="-58px"
         >
           <ProfileAvatar user={user} />

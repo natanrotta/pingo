@@ -62,6 +62,14 @@ export const pingoThemeConfig = defineConfig({
   theme: {
     tokens: {
       colors,
+      // Chakra recipes override the global cursor on these controls.
+      cursor: {
+        checkbox: { value: "pointer" },
+        radio: { value: "pointer" },
+        menuitem: { value: "pointer" },
+        option: { value: "pointer" },
+        slider: { value: "pointer" },
+      },
       fonts,
       fontSizes,
       fontWeights,

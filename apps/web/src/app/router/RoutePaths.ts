@@ -14,7 +14,7 @@ export const ROUTE_PATHS = {
   /** The board of an origin; with no id, the last one opened. */
   pipeline: "/pipeline/:pipelineId?",
   aiActions: "/ai-actions",
-  api: "/api",
+  api: "/settings?tab=api",
   /** Every REST route and MCP tool, like a Swagger. */
   apiReference: "/api/reference",
   settings: "/settings",

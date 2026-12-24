@@ -1,6 +1,5 @@
 import { matchPath } from "react-router-dom";
 import {
-  FiCode,
   FiFileText,
   FiKanban,
   FiMail,
@@ -20,8 +19,7 @@ export interface NavigationItem {
     | "emailMarketing"
     | "devices"
     | "templates"
-    | "aiActions"
-    | "api";
+    | "aiActions";
   labelKey: string;
   to: string;
   icon: IconType;
@@ -78,7 +76,6 @@ export const navigationItems: NavigationItem[] = [
     to: ROUTE_PATHS.aiActions,
     icon: FiSparkles,
   },
-  { id: "api", labelKey: "nav.api", to: ROUTE_PATHS.api, icon: FiCode },
 ];
 
 /** The item of the page on screen, or -1. A prefix match: `/devices` stays
@@ -100,7 +97,6 @@ const required = {
   devices: "DEVICES",
   templates: "TEMPLATES",
   aiActions: "AI_ACTIONS",
-  api: "PUBLIC_API",
 } as const;
 export function navigationFor(
   account?: import("@pingo/shared-types").AccountSeatDTO,
