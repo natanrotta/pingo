@@ -10,7 +10,7 @@ import { NavCount } from "@/shared/components/layout/NavCount";
 import { UnreadDot } from "@/shared/components/layout/UnreadDot";
 import {
   activeNavigationIndex,
-  navigationFor,
+  railItemsFor,
   type NavigationCounts,
   type NavigationItem,
 } from "@/app/layout/navigation";
@@ -36,7 +36,7 @@ interface AppRailProps {
 export function AppRail({ hasUnread, counts }: AppRailProps) {
   const { t } = useTranslation("common");
   const { pathname } = useLocation();
-  const navigationItems = navigationFor(useAuth().user?.active);
+  const navigationItems = railItemsFor(useAuth().user?.active);
   const activeIndex = activeNavigationIndex(pathname, navigationItems);
   const handleKeyDown = useArrowKeyFocus("vertical");
 

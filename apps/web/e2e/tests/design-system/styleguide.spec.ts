@@ -3,7 +3,8 @@ import { test, expect } from "../../fixtures/auth.fixture";
 test("explores the Pingo catalog and loads the usage index and source on demand", async ({
   page,
 }) => {
-  await page.goto("/dev/styleguide");
+  await page.goto("/devices");
+  await page.getByTestId("nav-styleguide").click();
   await expect(
     page.getByRole("heading", { name: "Botão", level: 1 }),
   ).toBeVisible();
