@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Button, chakra, Grid, Stack } from "@chakra-ui/react";
+import { Box, Button, chakra, Grid, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { MAX_CUSTOM_FIELDS_PER_TEMPLATE } from "@pingo/shared-types";
 import type { CustomFieldTemplateDetail } from "@/modules/custom-fields/domain/entities/CustomField";
 import { FieldModal } from "@/modules/custom-fields/presentation/components/FieldModal";
+import { SaveScopeModal } from "@/modules/custom-fields/presentation/components/SaveScopeModal";
 import { TemplateAutoLinkPanel } from "@/modules/custom-fields/presentation/components/TemplateAutoLinkPanel";
 import { TemplateFieldsPanel } from "@/modules/custom-fields/presentation/components/TemplateFieldsPanel";
 import { TemplateInfoPanel } from "@/modules/custom-fields/presentation/components/TemplateInfoPanel";
 import { TemplatePreviewModal } from "@/modules/custom-fields/presentation/components/TemplatePreviewModal";
+import { TemplateStatusNotice } from "@/modules/custom-fields/presentation/components/TemplateStatusNotice";
 import { useTemplateEditor } from "@/modules/custom-fields/presentation/hooks/useTemplateEditor";
 import type { FieldDraft } from "@/modules/custom-fields/presentation/utils/templateDraft";
 import { TEMPLATES_PATH } from "@/modules/custom-fields/presentation/utils/templatePath";
@@ -28,7 +30,8 @@ interface TemplateEditorProps {
 export function TemplateEditor({ template, onCreated }: TemplateEditorProps) {
   const { t } = useTranslation("customFields");
   const editor = useTemplateEditor(template, onCreated);
-  const { saved, draft, isDirty, isSaving } = editor;
+  const { saved, current, draft, isDirty, isSaving } = editor;
+  const isArchived = saved?.isArchived ?? false;
   const [isPreviewing, setPreviewing] = useState(false);
   // `field: null` is a new one; the number mounts a fresh modal each time.
   const [editing, setEditing] = useState<{
@@ -50,13 +53,21 @@ export function TemplateEditor({ template, onCreated }: TemplateEditorProps) {
         titleAfter={
           saved ? (
             <StatusBadge
-              status={isSaving ? "neutral" : isDirty ? "warning" : "success"}
+              status={
+                isSaving || isArchived
+                  ? "neutral"
+                  : isDirty
+                    ? "warning"
+                    : "success"
+              }
               label={t(
                 isSaving
                   ? "editor.statusSaving"
-                  : isDirty
-                    ? "editor.statusUnsaved"
-                    : "editor.statusSaved",
+                  : isArchived
+                    ? "panel.archived"
+                    : isDirty
+                      ? "editor.statusUnsaved"
+                      : "editor.statusSaved",
               )}
             />
           ) : undefined
@@ -74,21 +85,30 @@ export function TemplateEditor({ template, onCreated }: TemplateEditorProps) {
               <FiEye aria-hidden />
               <chakra.span hideBelow="sm">{t("editor.preview")}</chakra.span>
             </Button>
-            <SaveButton
-              isDirty={isDirty}
-              isSaving={isSaving}
-              onClick={editor.submit}
-            />
+            {isArchived ? null : (
+              <SaveButton
+                isDirty={isDirty}
+                isSaving={isSaving}
+                onClick={editor.submit}
+              />
+            )}
           </>
         }
       />
+      {current ? (
+        <Box mb="4" _empty={{ display: "none" }}>
+          <TemplateStatusNotice template={current} onChange={editor.refresh} />
+        </Box>
+      ) : null}
       <Grid
         templateColumns={{ base: "1fr", lg: "minmax(0, 1fr) 360px" }}
         gap="4"
         alignItems="start"
         pb="10"
-        // The saved copy takes the place of the draft: nothing changes under it.
-        inert={isSaving}
+        // The saved copy takes the place of the draft: nothing changes under
+        // it. An archived one is only to read.
+        inert={isSaving || isArchived}
+        opacity={isArchived ? 0.6 : undefined}
         data-cy="custom-template-editor"
       >
         {/* A phone starts by the name. */}
@@ -120,6 +140,15 @@ export function TemplateEditor({ template, onCreated }: TemplateEditorProps) {
             editor.putField(field);
             setFieldOpen(false);
           }}
+        />
+      ) : null}
+      {editor.asking ? (
+        <SaveScopeModal
+          template={editor.asking}
+          changes={editor.changes}
+          isSaving={isSaving}
+          onClose={editor.stopAsking}
+          onSave={editor.send}
         />
       ) : null}
       <TemplatePreviewModal

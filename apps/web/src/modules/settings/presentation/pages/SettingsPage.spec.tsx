@@ -134,10 +134,10 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens Campos personalizados for an admin with contacts or deals only", async () => {
+  it("opens Campos personalizados for who has contacts or deals only", async () => {
     customFields.listTemplates.mockResolvedValue([]);
     const at = { initialEntries: ["/settings?tab=custom-fields"] };
-    seat.active = { role: "ADMIN", features: ["PIPELINE"] };
+    seat.active = { role: "MEMBER", features: ["PIPELINE"] };
     const { unmount } = renderWithProviders(<SettingsPage />, at);
     expect(navItem(/^Campos personalizados/)).toHaveAttribute(
       "aria-current",
@@ -146,11 +146,10 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("Nenhum modelo ainda")).toBeInTheDocument();
     unmount();
 
-    seat.active = { role: "MEMBER", features: ["PIPELINE", "CONTACTS"] };
+    seat.active = { role: "ADMIN", features: ["AI_ACTIONS"] };
     renderWithProviders(<SettingsPage />, at);
     expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(/^Campos personalizados/)).toBeNull();
-    seat.active = { role: "ADMIN", features: ["AI_ACTIONS"] };
   });
 
   it("opens Perfil for an old link to Segurança, or an unknown section", () => {

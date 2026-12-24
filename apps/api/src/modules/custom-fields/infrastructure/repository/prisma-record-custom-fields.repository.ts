@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import {
+  type CustomFieldOptionDTO,
   type CustomFieldValue,
   MAX_CUSTOM_TEMPLATES_PER_RECORD,
 } from "@pingo/shared-types";
@@ -15,13 +16,52 @@ import type {
   IRecordCustomFieldsRepository,
   RecordCustomFields,
   RecordRef,
+  RecordTemplate,
 } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
+import type { VersionField } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import {
+  customFieldNotFound,
   customRecordLimit,
+  customTemplateArchived,
   customTemplateNotFound,
 } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 import type { CustomValueWrite } from "@modules/custom-fields/domain/value-object/custom-field-value";
-import { toTemplate } from "./prisma-custom-field-templates.repository";
+
+type LinkRow = Awaited<
+  ReturnType<ReturnType<typeof customFieldTables>["links"]>
+>[number];
+
+/** The version the record has, then the template's other fields: one of those
+ *  shows where it was answered. */
+const toRecordTemplate = ({
+  template,
+  linked_version,
+  hidden_field_ids,
+}: LinkRow): RecordTemplate => {
+  const own = linked_version.fields as unknown as VersionField[];
+  const ownIds = new Set(own.map(({ id }) => id));
+  const fields = [
+    ...own.map((field) => ({ ...field, isArchived: false })),
+    ...template.fields
+      .filter(({ id }) => !ownIds.has(id))
+      .map((field) => ({
+        id: field.id,
+        label: field.label,
+        type: field.type,
+        options: field.options as unknown as CustomFieldOptionDTO[],
+        isRequired: field.is_required,
+        isArchived: true,
+      })),
+  ];
+  return {
+    id: template.id,
+    name: linked_version.name,
+    description: linked_version.description,
+    isOutdated: linked_version.number < template.version,
+    isArchived: template.archived_at !== null,
+    fields: fields.filter(({ id }) => !hidden_field_ids.includes(id)),
+  };
+};
 
 @injectable()
 export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRepository {
@@ -35,7 +75,7 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
       ]);
       if (!exists) return null;
       return {
-        templates: links.map(({ template }) => toTemplate(template)),
+        templates: links.map(toRecordTemplate),
         values: new Map(
           values.map((row) => [row.field_id, row.value as CustomFieldValue]),
         ),
@@ -48,11 +88,7 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
   link(record: RecordRef, templateId: string): Promise<boolean> {
     return this.write(record, async (tx) => {
       const tables = customFieldTables(tx, record);
-      // Held, like in the triggers: a save that changes a type waits for it.
-      await tx.$queryRaw`
-        SELECT 1 FROM custom_field_template
-        WHERE id = ${templateId} AND account_id = ${record.accountId}
-        FOR SHARE`;
+      await this.holdTemplate(tx, record, templateId);
       const template = await tx.custom_field_template.findFirst({
         where: {
           id: templateId,
@@ -64,14 +100,19 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
       if (!template) throw customTemplateNotFound();
       const before = await tables.linkOf(templateId);
       if (before && !before.deleted_at) return;
+      if (template.archived_at) throw customTemplateArchived();
       if ((await tables.links()).length >= MAX_CUSTOM_TEMPLATES_PER_RECORD)
         throw customRecordLimit(MAX_CUSTOM_TEMPLATES_PER_RECORD);
-      const now = new Date();
+      const link = { version: template.version, created_at: new Date() };
       if (before) {
-        await tables.setLink(templateId, { deleted_at: null, created_at: now });
+        await tables.setLink(templateId, {
+          ...link,
+          deleted_at: null,
+          hidden_field_ids: [],
+        });
         return;
       }
-      await tables.createLinks([{ template_id: templateId, created_at: now }]);
+      await tables.createLinks([{ ...link, template_id: templateId }]);
       await tables.createValues(
         template.fields.flatMap(({ id, default_value }) =>
           default_value === null
@@ -95,8 +136,57 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
     });
   }
 
+  upgrade(record: RecordRef, templateId: string): Promise<boolean> {
+    return this.write(record, async (tx) => {
+      await this.holdTemplate(tx, record, templateId);
+      const link = await this.linkOf(tx, record, templateId);
+      await customFieldTables(tx, record).setLink(templateId, {
+        version: link.template.version,
+      });
+    });
+  }
+
+  hideField(
+    record: RecordRef,
+    templateId: string,
+    fieldId: string,
+  ): Promise<boolean> {
+    return this.write(record, async (tx) => {
+      const link = await this.linkOf(tx, record, templateId);
+      if (!link.template.fields.some(({ id }) => id === fieldId))
+        throw customFieldNotFound();
+      await customFieldTables(tx, record).setLink(templateId, {
+        hidden_field_ids: [...new Set([...link.hidden_field_ids, fieldId])],
+      });
+    });
+  }
+
   saveValues(record: RecordRef, writes: CustomValueWrite[]): Promise<boolean> {
     return this.write(record, (tx) => writeCustomValues(tx, record, writes));
+  }
+
+  /** Held, like in the triggers: a save waits, so its version and its fields
+   *  are of the same one. */
+  private holdTemplate(
+    tx: Prisma.TransactionClient,
+    { accountId }: RecordRef,
+    templateId: string,
+  ): Promise<unknown> {
+    return tx.$queryRaw`
+      SELECT 1 FROM custom_field_template
+      WHERE id = ${templateId} AND account_id = ${accountId}
+      FOR SHARE`;
+  }
+
+  private async linkOf(
+    tx: Prisma.TransactionClient,
+    record: RecordRef,
+    templateId: string,
+  ): Promise<LinkRow> {
+    const links = await customFieldTables(tx, record).links();
+    const link = links.find(({ template_id }) => template_id === templateId);
+    if (!link) throw customTemplateNotFound();
+    return link;
   }
 
   /** Holds the record while `run` writes; false when there is no such one. */

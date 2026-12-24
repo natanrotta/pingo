@@ -34,7 +34,7 @@ interface SegmentedControlProps<T extends string> {
   isFitted?: boolean;
   /** `track`: side by side on a gray track (`.seg`). `grid`: tiles, three a
    *  row, for many choices with an icon each (`.tyg`). `card`: option cards,
-   *  three a row, with a description or a preview and a radio dot (`.ocard`),
+   *  three a row (two when that is all), with a description or a preview and a radio dot (`.ocard`),
    *  for a preference whose choices need showing. */
   variant?: "track" | "grid" | "card";
 }
@@ -91,7 +91,7 @@ export function SegmentedControl<T extends string>({
       data-cy="segmented-control"
       data-variant={variant}
       {...(isCard
-        ? segmentedCardGrid
+        ? segmentedCardGrid(options.length)
         : isGrid
           ? segmentedGrid
           : segmentedTrack)}

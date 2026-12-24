@@ -1,6 +1,7 @@
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
 import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
+import { startCustomFieldRolloutJobs } from "@modules/custom-fields/infrastructure/job/custom-field-rollout.job";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
@@ -64,6 +65,10 @@ vi.mock("@modules/replies/infrastructure/job/replies.job", () => ({
 vi.mock("@modules/contacts/infrastructure/job/contact-imports.job", () => ({
   startContactImportJobs: vi.fn(async () => undefined),
 }));
+vi.mock(
+  "@modules/custom-fields/infrastructure/job/custom-field-rollout.job",
+  () => ({ startCustomFieldRolloutJobs: vi.fn(async () => undefined) }),
+);
 vi.mock("@modules/ai-actions/infrastructure/job/action-webhook.job", () => ({
   startActionWebhookJobs: vi.fn(async () => undefined),
 }));
@@ -90,6 +95,7 @@ describe("startBackgroundJobs", () => {
       startDeviceProfileJobs,
       startReplyJobs,
       startContactImportJobs,
+      startCustomFieldRolloutJobs,
       startCrmEventJobs,
       startActionWebhookJobs,
     ]) {

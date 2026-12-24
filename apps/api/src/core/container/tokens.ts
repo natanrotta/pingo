@@ -44,6 +44,7 @@ export const DI_TOKENS = {
   TagsRepository: "TagsRepository",
   CustomFieldTemplatesRepository: "CustomFieldTemplatesRepository",
   RecordCustomFieldsRepository: "RecordCustomFieldsRepository",
+  CustomFieldRolloutQueue: "CustomFieldRolloutQueue",
   ContactImportsRepository: "ContactImportsRepository",
   /** Asks the queue for the next turn of an import of contacts. */
   ContactImportQueue: "ContactImportQueue",

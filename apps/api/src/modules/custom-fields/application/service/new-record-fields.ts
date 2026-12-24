@@ -3,6 +3,7 @@ import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/dom
 import { planAnswers } from "@modules/custom-fields/domain/value-object/custom-answers";
 import {
   customFieldRequired,
+  customTemplateArchived,
   customTemplateNotFound,
 } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 import type { NewRecordFields } from "@modules/custom-fields/domain/value-object/custom-field-value";
@@ -16,6 +17,8 @@ export async function readNewRecordFields(
 ): Promise<NewRecordFields> {
   const found = await templates.findByIds(accountId, templateIds);
   if (found.length !== templateIds.length) throw customTemplateNotFound();
+  if (found.some((template) => template.isArchived))
+    throw customTemplateArchived();
   const fields = found.flatMap((template) => template.fields);
   const writes = planAnswers(fields, values);
   const answered = new Set(

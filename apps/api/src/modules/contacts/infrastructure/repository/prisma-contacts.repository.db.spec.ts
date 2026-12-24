@@ -56,6 +56,15 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
       },
       include: { fields: true },
     });
+    await prisma.custom_field_template_version.create({
+      data: {
+        account_id: accountId,
+        template_id: template.id,
+        number: 1,
+        name: template.name,
+        fields: [{ id: template.fields[0]!.id }],
+      },
+    });
     const createWith = (templateId: string) =>
       contacts.create({
         accountId,
@@ -67,9 +76,7 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
         source: "MANUAL",
         customFields: {
           templateIds: [templateId],
-          values: [
-            { fieldId: template.fields[0]!.id, type: "TEXT", value: "123" },
-          ],
+          values: [{ fieldId: template.fields[0]!.id, value: "123" }],
         },
       });
     await expect(createWith("gone")).rejects.toMatchObject({

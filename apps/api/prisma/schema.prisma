@@ -1318,6 +1318,10 @@ enum custom_field_type {
 /// marked `applies_to_contacts` / `applies_to_deals` to every record inserted,
 /// with their default values. Not modeled by Prisma:
 /// `custom_field_template_name_key`, one live name per account whatever its case.
+/// `version` is the last one, whose fields are the live rows of `custom_field`.
+/// `rollout_version` is the one a job is taking to the records that have an
+/// earlier one. An archived model is linked to nothing new, nor applies by itself
+/// (`custom_field_template_archived_check`, hand-written).
 model custom_field_template {
   id                  String    @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id          String
@@ -1325,11 +1329,16 @@ model custom_field_template {
   description         String?   @db.VarChar(500)
   applies_to_contacts Boolean   @default(false)
   applies_to_deals    Boolean   @default(false)
+  version             Int       @default(1)
+  rollout_version     Int?
+  rollout_failed      Boolean   @default(false)
   created_at          DateTime  @default(now())
   updated_at          DateTime  @default(now()) @updatedAt
+  archived_at         DateTime?
   deleted_at          DateTime?
 
-  account  account                   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account  account                         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  versions custom_field_template_version[]
   fields   custom_field[]
   contacts contact_custom_template[]
   deals    deal_custom_template[]
@@ -1339,9 +1348,30 @@ model custom_field_template {
   @@map("custom_field_template")
 }
 
-/// `options` is `[{ id, label, isArchived }]`: an answer keeps the option's id,
-/// so renaming one rewrites nothing. A deleted field still shows, read only,
-/// where it was answered.
+/// What a model was at one save, never changed: the records linked to it then
+/// keep it. `fields` is the fields in order, without their default values: those
+/// only matter to a new link.
+model custom_field_template_version {
+  account_id  String
+  template_id String
+  number      Int
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(500)
+  fields      Json
+  created_at  DateTime @default(now())
+
+  template custom_field_template     @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contacts contact_custom_template[]
+  deals    deal_custom_template[]
+
+  @@id([template_id, number])
+  @@map("custom_field_template_version")
+}
+
+/// A field, the same in every version that has it: its answers are found by its
+/// id whatever the version. The columns are what it last was. `options` is
+/// `[{ id, label, isArchived }]`: an answer keeps the option's id, so renaming
+/// one rewrites nothing. Its type never changes: another type is another field.
 model custom_field {
   id            String            @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id    String
@@ -1366,38 +1396,49 @@ model custom_field {
   @@map("custom_field")
 }
 
-/// A model on a contact. Unlinking sets `deleted_at` and keeps the answers:
+/// A model on a contact, in the version it was linked with until somebody moves
+/// it to a later one. Unlinking sets `deleted_at` and keeps the answers:
 /// linking again brings them back. The trigger `contact_custom_fields`
 /// (hand-written) moves links and answers when the contact is merged, and
 /// erases them when it is deleted.
 model contact_custom_template {
-  account_id  String
-  contact_id  String
-  template_id String
-  created_at  DateTime  @default(now())
-  deleted_at  DateTime?
+  account_id       String
+  contact_id       String
+  template_id      String
+  version          Int
+  /// Fields taken out of this record alone. Their answers stay stored.
+  /// NOT NULL is hand-written.
+  hidden_field_ids String[]  @default([])
+  created_at       DateTime  @default(now())
+  deleted_at       DateTime?
 
-  contact  contact               @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
-  template custom_field_template @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact        contact                       @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  template       custom_field_template         @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  linked_version custom_field_template_version @relation(fields: [template_id, version], references: [template_id, number], onDelete: NoAction)
 
   @@id([contact_id, template_id])
-  @@index([template_id])
+  @@index([template_id, version])
   @@map("contact_custom_template")
 }
 
 /// The same, on a deal.
 model deal_custom_template {
-  account_id  String
-  deal_id     String
-  template_id String
-  created_at  DateTime  @default(now())
-  deleted_at  DateTime?
+  account_id       String
+  deal_id          String
+  template_id      String
+  version          Int
+  /// Fields taken out of this record alone. Their answers stay stored.
+  /// NOT NULL is hand-written.
+  hidden_field_ids String[]  @default([])
+  created_at       DateTime  @default(now())
+  deleted_at       DateTime?
 
-  deal     deal                  @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
-  template custom_field_template @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  deal           deal                          @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  template       custom_field_template         @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  linked_version custom_field_template_version @relation(fields: [template_id, version], references: [template_id, number], onDelete: NoAction)
 
   @@id([deal_id, template_id])
-  @@index([template_id])
+  @@index([template_id, version])
   @@map("deal_custom_template")
 }
 

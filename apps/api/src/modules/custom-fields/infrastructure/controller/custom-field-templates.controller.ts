@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
+  ArchiveCustomFieldTemplateUseCase,
   CreateCustomFieldTemplateUseCase,
   DeleteCustomFieldTemplateUseCase,
   GetCustomFieldTemplateUseCase,
   ListCustomFieldTemplatesUseCase,
+  StartCustomFieldRolloutUseCase,
   UpdateCustomFieldTemplateUseCase,
 } from "@modules/custom-fields/application/use-case/templates";
 
@@ -37,6 +39,34 @@ export class CustomFieldTemplatesController {
     const data = await container
       .resolve(UpdateCustomFieldTemplateUseCase)
       .execute({ ...req.body, accountId: req.auth.accountId, id });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async apply(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(StartCustomFieldRolloutUseCase)
+      .execute(req.auth.accountId, id);
+    return res.status(202).json({ ok: true, data });
+  }
+
+  async archive(req: Request, res: Response): Promise<Response> {
+    return this.setArchived(req, res, true);
+  }
+
+  async unarchive(req: Request, res: Response): Promise<Response> {
+    return this.setArchived(req, res, false);
+  }
+
+  private async setArchived(
+    req: Request,
+    res: Response,
+    isArchived: boolean,
+  ): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(ArchiveCustomFieldTemplateUseCase)
+      .execute(req.auth.accountId, id, isArchived);
     return res.status(200).json({ ok: true, data });
   }
 

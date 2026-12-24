@@ -1,4 +1,7 @@
-import { makeTemplate } from "@modules/custom-fields/test/custom-field.factory";
+import {
+  makeField,
+  makeTemplate,
+} from "@modules/custom-fields/test/custom-field.factory";
 
 describe("CustomFieldTemplate", () => {
   const template = makeTemplate({
@@ -12,6 +15,7 @@ describe("CustomFieldTemplate", () => {
       description: null,
       appliesToContacts: false,
       appliesToDeals: false,
+      isArchived: false,
       updatedAt: "2026-12-24T12:00:00.000Z",
       fields: [
         {
@@ -32,8 +36,37 @@ describe("CustomFieldTemplate", () => {
       answers: new Map([["f1", 3]]),
       contactCount: 2,
       dealCount: 1,
+      outdatedCount: 1,
+      isInUse: true,
     });
-    expect(detail).toMatchObject({ contactCount: 2, dealCount: 1 });
+    expect(detail).toMatchObject({
+      contactCount: 2,
+      dealCount: 1,
+      outdatedCount: 1,
+      isInUse: true,
+      rollout: null,
+    });
     expect(detail.fields[0]?.answerCount).toBe(3);
+  });
+
+  it("knows a structure by what a record shows of it", () => {
+    const { name, description, fields } = template;
+    const same = { name, description, fields };
+    const [field] = fields;
+    const withDefault = makeField({ ...field!, defaultValue: "x" });
+    expect(template.hasStructure(same)).toBe(true);
+    expect(
+      template.hasStructure({
+        ...same,
+        fields: [withDefault],
+      }),
+    ).toBe(true);
+    for (const other of [
+      { ...same, name: "Outro" },
+      { ...same, fields: [] },
+      { ...same, fields: [{ ...field!, label: "Outro" }] },
+      { ...same, fields: [{ ...field!, id: undefined }] },
+    ])
+      expect(template.hasStructure(other)).toBe(false);
   });
 });

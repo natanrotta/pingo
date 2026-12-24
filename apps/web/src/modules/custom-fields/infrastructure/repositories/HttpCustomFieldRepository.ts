@@ -56,6 +56,21 @@ export class HttpCustomFieldRepository implements CustomFieldRepository {
     return httpClient.delete<never, void>(`${TEMPLATES}/${id}`);
   }
 
+  archiveTemplate(
+    id: string,
+    isArchived: boolean,
+  ): Promise<CustomFieldTemplateDetail> {
+    return httpClient.post<never, CustomFieldTemplateDetail>(
+      `${TEMPLATES}/${id}/${isArchived ? "archive" : "unarchive"}`,
+    );
+  }
+
+  applyTemplate(id: string): Promise<CustomFieldTemplateDetail> {
+    return httpClient.post<never, CustomFieldTemplateDetail>(
+      `${TEMPLATES}/${id}/apply`,
+    );
+  }
+
   getRecord(
     kind: RecordKind,
     recordId: string,
@@ -84,6 +99,27 @@ export class HttpCustomFieldRepository implements CustomFieldRepository {
   ): Promise<RecordCustomFields> {
     return httpClient.delete<never, RecordCustomFields>(
       `${recordPath(kind, recordId)}/templates/${templateId}`,
+    );
+  }
+
+  upgradeTemplate(
+    kind: RecordKind,
+    recordId: string,
+    templateId: string,
+  ): Promise<RecordCustomFields> {
+    return httpClient.put<never, RecordCustomFields>(
+      `${recordPath(kind, recordId)}/templates/${templateId}/version`,
+    );
+  }
+
+  hideField(
+    kind: RecordKind,
+    recordId: string,
+    templateId: string,
+    fieldId: string,
+  ): Promise<RecordCustomFields> {
+    return httpClient.delete<never, RecordCustomFields>(
+      `${recordPath(kind, recordId)}/templates/${templateId}/fields/${fieldId}`,
     );
   }
 

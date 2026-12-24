@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
   GetRecordCustomFieldsUseCase,
+  HideCustomFieldUseCase,
   LinkCustomFieldTemplateUseCase,
   SaveCustomFieldValuesUseCase,
   UnlinkCustomFieldTemplateUseCase,
+  UpgradeCustomFieldTemplateUseCase,
 } from "@modules/custom-fields/application/use-case/records";
 import type { RecordRef } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
 import type { RecordKind } from "@modules/custom-fields/domain/value-object/record-kind";
@@ -33,6 +35,25 @@ export class RecordCustomFieldsController {
     const data = await container
       .resolve(UnlinkCustomFieldTemplateUseCase)
       .execute(this.recordOf(req), templateId);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async upgrade(req: Request, res: Response): Promise<Response> {
+    const { templateId } = req.params as { templateId: string };
+    const data = await container
+      .resolve(UpgradeCustomFieldTemplateUseCase)
+      .execute(this.recordOf(req), templateId);
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async hideField(req: Request, res: Response): Promise<Response> {
+    const { templateId, fieldId } = req.params as {
+      templateId: string;
+      fieldId: string;
+    };
+    const data = await container
+      .resolve(HideCustomFieldUseCase)
+      .execute(this.recordOf(req), templateId, fieldId);
     return res.status(200).json({ ok: true, data });
   }
 

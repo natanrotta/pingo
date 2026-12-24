@@ -5,6 +5,7 @@ import {
   validateRequest,
 } from "@core/http/middlewares";
 import {
+  RecordTemplateFieldParamsSchema,
   RecordTemplateParamsSchema,
   SaveCustomFieldValuesDTOSchema,
 } from "@modules/custom-fields/application/dto/custom-field.dto";
@@ -44,6 +45,18 @@ function routesOf(kind: RecordKind): Router {
     "/templates/:templateId",
     validateRequest({ params: RecordTemplateParamsSchema }),
     asyncHandler(controller.unlink.bind(controller)),
+  );
+
+  routes.put(
+    "/templates/:templateId/version",
+    validateRequest({ params: RecordTemplateParamsSchema }),
+    asyncHandler(controller.upgrade.bind(controller)),
+  );
+
+  routes.delete(
+    "/templates/:templateId/fields/:fieldId",
+    validateRequest({ params: RecordTemplateFieldParamsSchema }),
+    asyncHandler(controller.hideField.bind(controller)),
   );
 
   return routes;

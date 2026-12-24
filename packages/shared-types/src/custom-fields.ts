@@ -65,13 +65,15 @@ export interface CustomFieldTemplateDTO {
   /** Linked by itself to every new contact, whatever creates it. */
   appliesToContacts: boolean;
   appliesToDeals: boolean;
+  /** Out of use: linked to nothing new, unchanged where it is linked. */
+  isArchived: boolean;
   /** In order. */
   fields: CustomFieldDTO[];
   updatedAt: string;
 }
 
 export interface CustomFieldWithAnswersDTO extends CustomFieldDTO {
-  /** Contacts and deals that answered it. Its type is locked above zero. */
+  /** Contacts and deals that answered it. */
   answerCount: number;
 }
 
@@ -84,12 +86,23 @@ export interface CustomFieldTemplateDetailDTO extends Omit<
   /** Records it is linked to now. */
   contactCount: number;
   dealCount: number;
+  /** Of those, the ones with an earlier version of it. */
+  outdatedCount: number;
+  /** Linked to a record now or before: it is archived, never deleted. */
+  isInUse: boolean;
+  /** Its last version on the way to the records that have an earlier one.
+   *  `null` when nothing is. `FAILED` stops until it is asked for again. */
+  rollout: CustomFieldRollout | null;
 }
+
+export type CustomFieldRollout = "RUNNING" | "FAILED";
 
 export interface SaveCustomFieldDTO {
   /** Of a field the model has; absent on a new one. */
   id?: string;
   label: string;
+  /** Another type makes it another field, with an id of its own: the answers
+   *  stay with the one it was. */
   type: CustomFieldType;
   /** Only for the two option types, in order. The client makes the id of a
    *  new one (a UUID); one the field had and is not here is archived, and
@@ -110,28 +123,46 @@ export interface CreateCustomFieldTemplateRequestDTO {
 }
 
 /** `PUT /custom-fields/templates/:id` body: the whole model. A field it does
- *  not name is deleted. */
+ *  not name leaves it. The records it is linked to keep the version they have,
+ *  unless `applyToLinked`: a job then takes this one to them.
+ *  `POST …/:id/apply` asks for the same without a save, `POST …/:id/archive`
+ *  and `POST …/:id/unarchive` take it out of use and back; the three answer
+ *  the detail. */
 export interface UpdateCustomFieldTemplateRequestDTO extends CreateCustomFieldTemplateRequestDTO {
   /** As last read: 409 `CUSTOM_FIELD_TEMPLATE_CHANGED` when it is another. */
   updatedAt: string;
+  /** Default: false. */
+  applyToLinked?: boolean;
 }
 
-export interface RecordCustomFieldDTO extends CustomFieldDTO {
+export interface RecordCustomFieldDTO extends Omit<
+  CustomFieldDTO,
+  "defaultValue"
+> {
   value: CustomFieldValue | null;
-  /** Deleted from the model after it was answered here: read only. */
+  /** Answered here, and not in the version the record has: read only. */
   isArchived: boolean;
 }
 
+/** A model as the record has it: the version it was linked with, without the
+ *  fields taken out of this record. */
 export interface RecordCustomTemplateDTO {
   id: string;
   name: string;
   description: string | null;
+  /** The model has a later version. */
+  isOutdated: boolean;
+  /** The model is out of use: taken out of here, it cannot be linked again
+   *  until it is back. */
+  isArchived: boolean;
   fields: RecordCustomFieldDTO[];
 }
 
 /** `GET /contacts/:id/custom-fields` and
  *  `GET /pipeline/deals/:id/custom-fields` 200, and what linking
- *  (`PUT …/templates/:templateId`), unlinking (`DELETE`) and answering
+ *  (`PUT …/templates/:templateId`), unlinking (`DELETE`), moving to the last
+ *  version (`PUT …/templates/:templateId/version`), taking out one field
+ *  (`DELETE …/templates/:templateId/fields/:fieldId`) and answering
  *  (`PUT …/values`) give back. */
 export interface RecordCustomFieldsDTO {
   /** In the order they were linked. */

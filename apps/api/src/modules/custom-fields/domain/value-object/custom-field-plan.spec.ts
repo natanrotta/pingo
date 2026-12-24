@@ -23,7 +23,7 @@ describe("planFields", () => {
   });
 
   it("archives an option left out, renames by id and brings one back", () => {
-    const { fields, retyped } = planFields(
+    const { fields } = planFields(
       [plan],
       [
         draft({
@@ -46,11 +46,10 @@ describe("planFields", () => {
         { id: "silver", label: "Silver", isArchived: true },
       ],
     });
-    expect(retyped).toEqual([]);
   });
 
-  it("names the fields that change type, and drops options of other types", () => {
-    const { fields, retyped } = planFields(
+  it("makes another field of one that changes type, without its options", () => {
+    const { fields } = planFields(
       [plan],
       [
         draft({
@@ -60,8 +59,8 @@ describe("planFields", () => {
         }),
       ],
     );
-    expect(retyped).toEqual(["plan"]);
-    expect(fields[0]?.options).toEqual([]);
+    expect(fields).toMatchObject([{ type: "NUMBER", options: [] }]);
+    expect(fields[0]).not.toHaveProperty("id");
   });
 
   it("refuses a default value that does not fit, or an archived one", () => {

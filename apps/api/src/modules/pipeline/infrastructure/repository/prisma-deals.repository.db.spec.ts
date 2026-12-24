@@ -119,6 +119,15 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       },
       include: { fields: true },
     });
+    await prisma.custom_field_template_version.create({
+      data: {
+        account_id: accountId,
+        template_id: template.id,
+        number: 1,
+        name: template.name,
+        fields: [{ id: template.fields[0]!.id }],
+      },
+    });
     const createWith = (templateId: string) =>
       deals.create(accountId, {
         pipelineId,
@@ -130,7 +139,6 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
           values: [
             {
               fieldId: template.fields[0]!.id,
-              type: "DATE",
               value: "2026-12-31",
             },
           ],

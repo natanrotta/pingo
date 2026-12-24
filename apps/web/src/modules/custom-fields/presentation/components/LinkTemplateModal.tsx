@@ -54,8 +54,10 @@ export function LinkTemplateModal({
   const offered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (query.data ?? []).filter(
-      ({ id, name }) =>
-        !linkedIds.includes(id) && name.toLowerCase().includes(term),
+      ({ id, name, isArchived }) =>
+        !isArchived &&
+        !linkedIds.includes(id) &&
+        name.toLowerCase().includes(term),
     );
   }, [linkedIds, query.data, search]);
 

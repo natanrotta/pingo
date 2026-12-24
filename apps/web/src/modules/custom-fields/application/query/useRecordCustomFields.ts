@@ -14,6 +14,7 @@ import type {
 export function useRecordCustomFields(
   kind: RecordKind,
   recordId: string | null,
+  { isTyping = false } = {},
 ) {
   return useQuery({
     queryKey: queryKeys.customFields.record(kind, recordId ?? ""),
@@ -22,10 +23,14 @@ export function useRecordCustomFields(
     enabled: recordId !== null,
     // Anyone of the team may be filling it too.
     staleTime: STALE_TIMES.volatile,
+    // A field that left meanwhile would take what is typed in it, unsaid.
+    refetchOnWindowFocus: !isTyping,
+    refetchOnReconnect: !isTyping,
   });
 }
 
-/** What links, unlinks and answers: each write brings the record back. */
+/** What links, unlinks, updates, takes out a field and answers: each write
+ *  brings the record back. */
 export function useRecordCustomFieldsMutations(
   kind: RecordKind,
   recordId: string | null,
@@ -60,5 +65,20 @@ export function useRecordCustomFieldsMutations(
       repositories.customFields.saveValues(kind, id, values),
     ...shared,
   });
-  return { link, unlink, saveValues };
+  const upgrade = useMutation({
+    mutationFn: (templateId: string) =>
+      repositories.customFields.upgradeTemplate(kind, id, templateId),
+    ...shared,
+  });
+  const hideField = useMutation({
+    mutationFn: (field: { templateId: string; fieldId: string }) =>
+      repositories.customFields.hideField(
+        kind,
+        id,
+        field.templateId,
+        field.fieldId,
+      ),
+    ...shared,
+  });
+  return { link, unlink, upgrade, hideField, saveValues };
 }

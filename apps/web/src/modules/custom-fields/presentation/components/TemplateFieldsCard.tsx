@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { Box, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
-  CustomField,
   CustomFieldValue,
+  ShownField,
 } from "@/modules/custom-fields/domain/entities/CustomField";
 import { FieldsGrid } from "@/modules/custom-fields/presentation/components/FieldsGrid";
 import {
@@ -13,7 +14,7 @@ import {
 import { FiX } from "@/shared/components/icons";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 
-interface TemplateFieldsCardProps<F extends CustomField> {
+interface TemplateFieldsCardProps<F extends ShownField> {
   template: {
     id: string;
     name: string;
@@ -25,19 +26,25 @@ interface TemplateFieldsCardProps<F extends CustomField> {
   onChange: (fieldId: string, value: CustomFieldValue | null) => void;
   /** Without it, the template stays (a preview). */
   onUnlink?: () => void;
+  /** Takes one field out of this record. Without it, every field stays. */
+  onRemoveField?: (field: F) => void;
+  /** Said under the header: what the template of this record needs. */
+  notice?: ReactNode;
   isDisabled?: boolean;
 }
 
 /** A template linked to a record: its fields, two by two, and how many are
- *  answered. A field deleted from it shows what was answered, read only. */
+ *  answered. A field outside its version shows what was answered, read only. */
 export function TemplateFieldsCard<
-  F extends CustomField & { isArchived?: boolean },
+  F extends ShownField & { isArchived?: boolean },
 >({
   template,
   valueOf,
   errorOf,
   onChange,
   onUnlink,
+  onRemoveField,
+  notice,
   isDisabled = false,
 }: TemplateFieldsCardProps<F>) {
   const { t } = useTranslation("customFields");
@@ -100,13 +107,25 @@ export function TemplateFieldsCard<
           </IconButton>
         ) : null}
       </Flex>
+      {notice ? (
+        <Box px="4" pt="4">
+          {notice}
+        </Box>
+      ) : null}
       <Box p="4">
-        <FieldsGrid
-          fields={live}
-          valueOf={valueOf}
-          errorOf={errorOf}
-          onChange={onChange}
-        />
+        {live.length === 0 ? (
+          <Text fontSize="sm" color="text.muted">
+            {t("record.noFields")}
+          </Text>
+        ) : (
+          <FieldsGrid
+            fields={live}
+            valueOf={valueOf}
+            errorOf={errorOf}
+            onChange={onChange}
+            onRemove={onRemoveField}
+          />
+        )}
       </Box>
       {archived.length > 0 ? (
         <Stack
@@ -122,10 +141,24 @@ export function TemplateFieldsCard<
           {archived.map((field) => {
             const value = valueOf(field);
             return (
-              <Text key={field.id} color="text.secondary" lineClamp={3}>
-                {field.label}:{" "}
-                {value === null ? "" : displayValue(field, value)}
-              </Text>
+              <Flex key={field.id} align="center" gap="2">
+                <Text flex="1" minW={0} color="text.secondary" lineClamp={3}>
+                  {field.label}:{" "}
+                  {value === null ? "" : displayValue(field, value)}
+                </Text>
+                {onRemoveField ? (
+                  <IconButton
+                    type="button"
+                    aria-label={t("record.hideField", { name: field.label })}
+                    title={t("record.hideField", { name: field.label })}
+                    variant={"quiet" as "ghost"}
+                    size="2xs"
+                    onClick={() => onRemoveField(field)}
+                  >
+                    <FiX />
+                  </IconButton>
+                ) : null}
+              </Flex>
             );
           })}
         </Stack>

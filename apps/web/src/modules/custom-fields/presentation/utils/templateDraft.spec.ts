@@ -11,6 +11,7 @@ import {
   newField,
   newId,
   removeOption,
+  templateChangesOf,
   templateErrorsOf,
   toTemplateInput,
 } from "./templateDraft";
@@ -95,6 +96,46 @@ describe("templateDraft", () => {
     const draft = { ...emptyTemplate(), name: "Dados", fields: [field()] };
     expect(isSameTemplate(draft, { ...draft, name: "Dados " })).toBe(true);
     expect(isSameTemplate(draft, { ...draft, fields: [] })).toBe(false);
+  });
+
+  it("says what a save changes in the records, and only that", () => {
+    const saved = (id: string, overrides: Partial<FieldDraft> = {}) =>
+      field({ key: id, id, label: id, ...overrides });
+    const base = {
+      ...emptyTemplate(),
+      name: "Dados",
+      fields: ["a", "b", "c", "d"].map((id) => saved(id, { answerCount: 2 })),
+    };
+    expect(templateChangesOf(base, base)).toEqual([]);
+    expect(
+      templateChangesOf(base, {
+        ...base,
+        name: "Dados ",
+        appliesToDeals: true,
+        fields: base.fields.map((each) => ({ ...each, defaultValue: "a" })),
+      }),
+    ).toEqual([]);
+    expect(
+      templateChangesOf(base, {
+        ...base,
+        description: "Nova",
+        fields: [
+          saved("b", { type: "TEXT", options: [] }),
+          saved("a", { label: "A1", isRequired: true, options: [] }),
+          field({ label: "Porte" }),
+          saved("d"),
+        ],
+      }),
+    ).toEqual([
+      { kind: "info", name: "Dados" },
+      { kind: "retyped", name: "b" },
+      { kind: "renamed", name: "A1", from: "a" },
+      { kind: "options", name: "A1" },
+      { kind: "required", name: "A1" },
+      { kind: "added", name: "Porte" },
+      { kind: "removed", name: "c", answerCount: 2 },
+      { kind: "order", name: "" },
+    ]);
   });
 
   it("sends the id of a saved field and none of a new one", () => {

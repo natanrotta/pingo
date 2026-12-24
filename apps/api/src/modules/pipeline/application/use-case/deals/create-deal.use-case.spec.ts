@@ -298,7 +298,7 @@ describe("CreateDealUseCase", () => {
       expect.objectContaining({
         customFields: {
           templateIds,
-          values: [{ fieldId: "due", type: "DATE", value: "2026-12-31" }],
+          values: [{ fieldId: "due", value: "2026-12-31" }],
         },
       }),
     );

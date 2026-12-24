@@ -135,8 +135,11 @@ function OptionsInput({
 }) {
   const { t } = useTranslation("customFields");
   const labelId = useId();
+  // One of another version (a merged contact's) is not offered here, and the
+  // API refuses it in a new answer.
+  const known = value.filter((id) => options.some((each) => each.id === id));
   const toggle = (id: string, isOn: boolean) => {
-    const next = isOn ? [...value, id] : value.filter((each) => each !== id);
+    const next = isOn ? [...known, id] : known.filter((each) => each !== id);
     onChange(next.length > 0 ? next : null);
   };
   return (

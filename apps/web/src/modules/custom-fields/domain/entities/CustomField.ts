@@ -17,6 +17,8 @@ import type {
 export type { CustomFieldType, CustomFieldValue };
 export type CustomFieldOption = CustomFieldOptionDTO;
 export type CustomField = CustomFieldDTO;
+/** What an input is drawn from, on a record or not. */
+export type ShownField = Omit<CustomField, "defaultValue">;
 export type CustomFieldTemplate = CustomFieldTemplateDTO;
 export type CustomFieldTemplateDetail = CustomFieldTemplateDetailDTO;
 export type RecordCustomField = RecordCustomFieldDTO;

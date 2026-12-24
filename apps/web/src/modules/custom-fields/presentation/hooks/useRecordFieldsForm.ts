@@ -26,12 +26,12 @@ const NONE: RecordCustomFields["templates"] = [];
  * yet.
  */
 export function useRecordFieldsForm(kind: RecordKind, recordId: string | null) {
-  const query = useRecordCustomFields(kind, recordId);
-  const { link, unlink, saveValues } = useRecordCustomFieldsMutations(
-    kind,
-    recordId,
-  );
+  const { link, unlink, upgrade, hideField, saveValues } =
+    useRecordCustomFieldsMutations(kind, recordId);
   const [typed, setTyped] = useState<CustomFieldValues>({});
+  const query = useRecordCustomFields(kind, recordId, {
+    isTyping: Object.keys(typed).length > 0,
+  });
   const [isChecked, setChecked] = useState(false);
   const templates = query.data?.templates ?? NONE;
 
@@ -93,7 +93,11 @@ export function useRecordFieldsForm(kind: RecordKind, recordId: string | null) {
     ),
     hasChanges,
     isSaving: saveValues.isPending,
-    isLinking: link.isPending || unlink.isPending,
+    isLinking:
+      link.isPending ||
+      unlink.isPending ||
+      upgrade.isPending ||
+      hideField.isPending,
     valueOf,
     errorOf: (field: RecordCustomField): FieldProblem | undefined =>
       isChecked && isInvalid(field) ? "invalid" : undefined,
@@ -111,6 +115,10 @@ export function useRecordFieldsForm(kind: RecordKind, recordId: string | null) {
     },
     unlink: (templateId: string, onDone: () => void) =>
       unlink.mutate(templateId, { onSettled: onDone }),
+    upgrade: (templateId: string, onDone: () => void) =>
+      upgrade.mutate(templateId, { onSettled: onDone }),
+    hideField: (templateId: string, fieldId: string, onDone: () => void) =>
+      hideField.mutate({ templateId, fieldId }, { onSettled: onDone }),
     save,
   };
 }

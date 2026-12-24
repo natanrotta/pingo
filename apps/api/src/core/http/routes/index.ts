@@ -114,15 +114,10 @@ router.use(
   contactCustomFieldRoutes,
 );
 router.use("/contacts", requireFeature("CONTACTS"), contactRoutes);
-// Whoever fills a contact or a deal picks a template; only an admin changes one.
+// Whoever fills a contact or a deal writes its templates too.
 router.use(
   "/custom-fields/templates",
-  (req, res, next) =>
-    requireFeature(["CONTACTS", "PIPELINE"], req.method !== "GET")(
-      req,
-      res,
-      next,
-    ),
+  requireFeature(["CONTACTS", "PIPELINE"]),
   customFieldTemplateRoutes,
 );
 router.use(

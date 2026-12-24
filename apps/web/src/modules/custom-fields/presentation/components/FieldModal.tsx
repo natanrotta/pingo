@@ -60,6 +60,8 @@ export function FieldModal({
   const errors = fieldErrorsOf(complete);
   const errorText = (key?: string) => (isChecked && key ? t(key) : undefined);
   const isAnswered = field.answerCount > 0;
+  const isRetyped =
+    field.savedType !== undefined && field.savedType !== field.type;
 
   return (
     <AppModal
@@ -89,8 +91,10 @@ export function FieldModal({
       }
     >
       <Stack gap="5">
-        {isAnswered ? (
-          <Notice>{t("field.answers", { count: field.answerCount })}</Notice>
+        {isAnswered && !isRetyped ? (
+          <Notice tone="info">
+            {t("field.answers", { count: field.answerCount })}
+          </Notice>
         ) : null}
         <FormField
           label={t("field.label")}
@@ -105,11 +109,6 @@ export function FieldModal({
           <Text textStyle="label" fontSize="sm">
             {t("field.type")}
           </Text>
-          {isAnswered ? (
-            <Text fontSize="xs" color="text.muted">
-              {t("field.typeLocked")}
-            </Text>
-          ) : null}
           <SegmentedControl
             variant="card"
             ariaLabel={t("field.type")}
@@ -129,10 +128,16 @@ export function FieldModal({
                     <TypeIcon />
                   </Icon>
                 ),
-                disabled: isAnswered && type !== field.type,
               };
             })}
           />
+          {isRetyped ? (
+            <Notice>
+              {isAnswered
+                ? t("field.retypeAnswered", { count: field.answerCount })
+                : t("field.retype")}
+            </Notice>
+          ) : null}
         </Stack>
         {hasOptions(field.type) ? (
           <FieldOptionsEditor

@@ -2,7 +2,7 @@ import type {
   CustomFieldValue,
   CustomFieldValuesDTO,
 } from "@pingo/shared-types";
-import type { CustomField } from "../entity/custom-field-template.entity";
+import type { RecordField } from "../repository/record-custom-fields-repository.interface";
 import {
   customFieldNotFound,
   customFieldValueInvalid,
@@ -13,14 +13,14 @@ import {
 } from "./custom-field-value";
 
 /** The answers to write, each checked against its field. Every id must be of a
- *  field the record's templates have now. */
+ *  field in the version the record has. */
 export function planAnswers(
-  fields: CustomField[],
+  fields: (Omit<RecordField, "isArchived"> & { isArchived?: boolean })[],
   values: CustomFieldValuesDTO,
   current: ReadonlyMap<string, CustomFieldValue> = new Map(),
 ): CustomValueWrite[] {
   const byId = new Map(
-    fields.filter((field) => !field.isDeleted).map((f) => [f.id, f]),
+    fields.filter((field) => !field.isArchived).map((f) => [f.id, f]),
   );
   const invalid: string[] = [];
   const writes: CustomValueWrite[] = [];
@@ -29,7 +29,7 @@ export function planAnswers(
     if (!field) throw customFieldNotFound();
     const fitted = fitCustomFieldValue(field, value, current.get(fieldId));
     if (fitted === undefined) invalid.push(field.label);
-    else writes.push({ fieldId, type: field.type, value: fitted });
+    else writes.push({ fieldId, value: fitted });
   }
   if (invalid.length > 0) throw customFieldValueInvalid(invalid);
   return writes;

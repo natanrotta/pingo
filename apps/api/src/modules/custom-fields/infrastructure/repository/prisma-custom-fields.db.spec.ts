@@ -1,11 +1,20 @@
-import type { CustomFieldValue } from "@pingo/shared-types";
+import { randomUUID } from "node:crypto";
 import {
+  type CustomFieldValue,
+  MAX_CUSTOM_TEMPLATES_PER_ACCOUNT,
+} from "@pingo/shared-types";
+import {
+  customFieldTables,
   type CustomValue,
   replaceCustomFields,
 } from "@core/database/custom-field-tables";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
-import type { CustomFieldTemplate } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
+import {
+  type CustomField,
+  type CustomFieldTemplate,
+  UNUSED,
+} from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import type { CustomFieldTemplateData } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type { RecordRef } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
 import {
@@ -54,15 +63,20 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
   const save = (
     template: CustomFieldTemplate,
     drafts: FieldDraft[],
-    readAt = template.updatedAt,
+    { isRollout = false, name = template.name } = {},
   ) =>
-    templates.update(
-      accountId,
-      template.id,
-      readAt,
-      data({ name: template.name }),
-      planFields(template.allFields, drafts),
-    );
+    templates.update(accountId, template.id, template.updatedAt, {
+      data: data({ name }),
+      plan: planFields(template.allFields, drafts),
+      isNewVersion: true,
+      isRollout,
+    });
+  /** The field as a save sends it back, unchanged. */
+  const keep = (
+    { id, label, type, options, isRequired, defaultValue }: CustomField,
+    changes: Partial<FieldDraft> = {},
+  ) =>
+    draft({ id, label, type, options, isRequired, defaultValue, ...changes });
 
   const newContact = async (account = accountId): Promise<RecordRef> => ({
     kind: "contact",
@@ -88,7 +102,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       data: {
         account_id: accountId,
         group_id: group.id,
-        name: "Inbound",
+        name: contact.id,
         position: 0,
       },
     });
@@ -122,9 +136,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     value: CustomFieldValue | null,
   ) => {
     const [field] = template.fields;
-    return records.saveValues(record, [
-      { fieldId: field!.id, type: field!.type, value },
-    ]);
+    return records.saveValues(record, [{ fieldId: field!.id, value }]);
   };
   const shown = async (record: RecordRef) => {
     const found = (await records.find(record))!;
@@ -188,47 +200,27 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       });
     });
 
-    it("waits for a contact being born with the default of a field it retypes", async () => {
+    it("waits for a contact being born, which keeps the version it is born with", async () => {
       const template = await newTemplate({ appliesToContacts: true }, [
         { defaultValue: "abc" },
       ]);
-      const { id } = template.fields[0]!;
       let saving: Promise<unknown> = Promise.resolve();
-      await prisma.$transaction(async (tx) => {
-        await tx.contact.create({
+      const id = await prisma.$transaction(async (tx) => {
+        const contact = await tx.contact.create({
           data: { account_id: accountId, name: "Ana", source: "MANUAL" },
         });
-        saving = save(template, [draft({ id, type: "NUMBER" })]).catch(
-          (error: unknown) => error,
-        );
+        saving = save(template, [draft({ label: "Outro" })]);
         await new Promise((resolve) => setTimeout(resolve, 200));
+        return contact.id;
       });
-      expect(await saving).toMatchObject({
-        code: ErrorCodes.CUSTOM_FIELD_TYPE_LOCKED,
+      await saving;
+      const found = await records.find({ kind: "contact", accountId, id });
+      expect(found!.templates[0]).toMatchObject({
+        isOutdated: true,
+        fields: [{ label: "Campo" }, { label: "Outro", isArchived: true }],
       });
+      expect([...found!.values.values()]).toEqual(["abc"]);
     });
-
-    it.each(["contact", "deal"] as const)(
-      "keeps the type of a field a %s answered",
-      async (kind) => {
-        const template = await newTemplate();
-        const record = await newRecord(kind);
-        await records.link(record, template.id);
-        await answer(record, template, "x");
-        const { id } = template.fields[0]!;
-        const retyped = [draft({ id, type: "NUMBER" })];
-        await expect(save(template, retyped)).rejects.toMatchObject({
-          code: ErrorCodes.CUSTOM_FIELD_TYPE_LOCKED,
-        });
-        expect(await templates.usage(accountId, template.id)).toEqual({
-          answers: new Map([[id, 1]]),
-          contactCount: kind === "contact" ? 1 : 0,
-          dealCount: kind === "deal" ? 1 : 0,
-        });
-        await answer(record, template, null);
-        await expect(save(template, retyped)).resolves.toBeTruthy();
-      },
-    );
 
     it("gives a new contact at most five templates", async () => {
       for (let i = 0; i < 5; i++)
@@ -244,14 +236,18 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       expect(await templates.findByIds(otherAccountId, [id])).toEqual([]);
       expect(await templates.delete(otherAccountId, id)).toBe(false);
       expect(
-        await templates.update(
-          otherAccountId,
-          id,
-          updatedAt,
-          data(),
-          planFields([], [draft()]),
-        ),
+        await templates.update(otherAccountId, id, updatedAt, {
+          data: data(),
+          plan: planFields([], [draft()]),
+          isNewVersion: true,
+          isRollout: true,
+        }),
       ).toBeNull();
+      expect(await templates.setArchived(otherAccountId, id, true)).toBe(false);
+      expect(await templates.startRollout(otherAccountId, id)).toBe(false);
+      expect(await templates.rolloutsInternal()).not.toContainEqual(
+        expect.objectContaining({ id }),
+      );
     });
   });
 
@@ -267,8 +263,8 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         {},
       ]);
       await newTemplate();
-      const deleted = await newTemplate(applies, [{ defaultValue: "x" }]);
-      await templates.delete(accountId, deleted.id);
+      const archived = await newTemplate(applies, [{ defaultValue: "x" }]);
+      await templates.setArchived(accountId, archived.id, true);
       await newTemplate(applies, [{ defaultValue: "x" }], otherAccountId);
       expect(await shown(await newRecord(kind))).toEqual({
         ids: [own.id],
@@ -309,15 +305,271 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       expect((await shown(record)).ids).toHaveLength(5);
     });
 
-    it("refuses an answer checked against an older field", async () => {
+    it("keeps its version when the template is saved, until it is moved to the last one", async () => {
+      const record = await newRecord(kind);
+      const template = await newTemplate({ name: `Antes ${kind}` }, [
+        { label: "A" },
+        { label: "B" },
+      ]);
+      const [a, b] = template.fields;
+      await records.link(record, template.id);
+      await answer(record, template, "x");
+      const saved = await save(
+        template,
+        [
+          draft({ label: "C", defaultValue: "novo" }),
+          keep(b!, { type: "NUMBER" }),
+        ],
+        { name: `Depois ${kind}` },
+      );
+      const [before] = (await records.find(record))!.templates;
+      expect(before).toMatchObject({
+        name: `Antes ${kind}`,
+        isOutdated: true,
+      });
+      expect(before!.fields.filter((field) => !field.isArchived)).toMatchObject(
+        [
+          { id: a!.id, label: "A" },
+          { id: b!.id, type: "TEXT" },
+        ],
+      );
+      // What it has can still be answered, though it left the template.
+      await answer(record, template, "y");
+      expect(await templates.usage(accountId, template.id)).toMatchObject({
+        outdatedCount: 1,
+        isInUse: true,
+      });
+
+      await records.upgrade(record, template.id);
+      const { templates: linked, values } = (await records.find(record))!;
+      expect(linked[0]).toMatchObject({
+        name: `Depois ${kind}`,
+        isOutdated: false,
+      });
+      const [c, retyped] = saved!.fields;
+      expect(retyped!.id).not.toBe(b!.id);
+      expect(
+        linked[0]!.fields
+          .filter((field) => !field.isArchived)
+          .map(({ id }) => id),
+      ).toEqual([c!.id, retyped!.id]);
+      // The new field comes blank and the old answer is where it was.
+      expect([...values]).toEqual([[a!.id, "y"]]);
+    });
+
+    it("refuses an answer to a field it no longer shows", async () => {
       const record = await newRecord(kind);
       const template = await newTemplate();
+      const changed = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED };
       await records.link(record, template.id);
-      await save(template, [
-        draft({ id: template.fields[0]!.id, type: "NUMBER" }),
-      ]);
-      await expect(answer(record, template, "x")).rejects.toMatchObject({
-        code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
+      const [field] = template.fields;
+      await records.hideField(record, template.id, field!.id);
+      await expect(answer(record, template, "x")).rejects.toMatchObject(
+        changed,
+      );
+      await records.unlink(record, template.id);
+      await records.link(record, template.id);
+      await answer(record, template, "x");
+      await save(template, [draft()]);
+      await records.upgrade(record, template.id);
+      await expect(answer(record, template, "z")).rejects.toMatchObject(
+        changed,
+      );
+    });
+
+    it("loses one field alone, whose answer comes back with a new link", async () => {
+      const [record, other] = [await newRecord(kind), await newRecord(kind)];
+      const template = await newTemplate({}, [{}, {}]);
+      const [field] = template.fields;
+      for (const each of [record, other]) {
+        await records.link(each, template.id);
+        await answer(each, template, "x");
+      }
+      await records.hideField(record, template.id, field!.id);
+      const idsOf = async (each: RecordRef) =>
+        (await records.find(each))!.templates[0]!.fields.map(({ id }) => id);
+      expect(await idsOf(record)).toEqual([template.fields[1]!.id]);
+      expect(await idsOf(other)).toHaveLength(2);
+      await expect(
+        records.hideField(record, template.id, "gone"),
+      ).rejects.toMatchObject({ code: ErrorCodes.CUSTOM_FIELD_NOT_FOUND });
+      await records.unlink(record, template.id);
+      await expect(
+        records.hideField(record, template.id, field!.id),
+      ).rejects.toMatchObject({
+        code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
+      });
+      await records.link(record, template.id);
+      expect(await idsOf(record)).toHaveLength(2);
+      expect((await shown(record)).values).toEqual(["x"]);
+    });
+
+    it("gets the last version in turns, when the save asks for it", async () => {
+      const template = await newTemplate();
+      const all: RecordRef[] = [];
+      for (let i = 0; i < 3; i++) {
+        const record = await newRecord(kind);
+        await records.link(record, template.id);
+        all.push(record);
+      }
+      const gone = await newRecord(kind);
+      await records.link(gone, template.id);
+      await records.unlink(gone, template.id);
+      const saved = await save(template, [keep(template.fields[0]!), draft()], {
+        isRollout: true,
+      });
+      expect(saved!.toDetail(UNUSED).rollout).toBe("RUNNING");
+      expect(await templates.rolloutsInternal()).toContainEqual({
+        accountId,
+        id: template.id,
+      });
+      const turn = () => templates.rolloutTurn(accountId, template.id, 2);
+      expect(await turn()).toEqual({ moved: 2, isPending: true });
+      expect(await turn()).toEqual({ moved: 1, isPending: false });
+      expect(await turn()).toEqual({ moved: 0, isPending: false });
+      for (const record of all)
+        expect((await records.find(record))!.templates[0]).toMatchObject({
+          isOutdated: false,
+          fields: [{}, {}],
+        });
+      const [now] = await templates.findByIds(accountId, [template.id]);
+      expect(now!.toDetail(UNUSED).rollout).toBeNull();
+      // A rollout is not a change somebody else made.
+      expect(now!.updatedAt).toEqual(saved!.updatedAt);
+    });
+
+    it("does not take to the records, by a retry, a save made for new links only", async () => {
+      const template = await newTemplate();
+      const record = await newRecord(kind);
+      await records.link(record, template.id);
+      const second = await save(template, [draft({ label: "Segunda" })], {
+        isRollout: true,
+      });
+      await save(second!, [draft({ label: "Terceira" })]);
+      await templates.failRollout(accountId, template.id);
+      const rollout = async () =>
+        (await templates.findByIds(accountId, [template.id]))[0]!.toDetail(
+          UNUSED,
+        ).rollout;
+      const turn = () => templates.rolloutTurn(accountId, template.id, 500);
+      const labels = async () =>
+        (await records.find(record))!.templates[0]!.fields.flatMap((field) =>
+          field.isArchived ? [] : [field.label],
+        );
+      expect(await rollout()).toBe("FAILED");
+      expect(await turn()).toEqual({ moved: 0, isPending: false });
+
+      await templates.startRollout(accountId, template.id);
+      await turn();
+      expect(await labels()).toEqual(["Segunda"]);
+      expect(await rollout()).toBeNull();
+      // Asked for again, it is the last one.
+      await templates.startRollout(accountId, template.id);
+      await turn();
+      expect(await labels()).toEqual(["Terceira"]);
+    });
+
+    it("goes on to the newer version, asked for while a turn was running", async () => {
+      const template = await newTemplate();
+      const record = await newRecord(kind);
+      await records.link(record, template.id);
+      const second = await save(template, [draft()], { isRollout: true });
+      const turn = () => templates.rolloutTurn(accountId, template.id, 500);
+      let first: ReturnType<typeof turn>;
+      await prisma.$transaction(async (tx) => {
+        // The turn has moved the records, and waits here to end the rollout.
+        await tx.$queryRaw`
+          SELECT 1 FROM custom_field_template WHERE id = ${template.id} FOR UPDATE`;
+        first = turn();
+        await vi.waitFor(async () =>
+          expect((await records.find(record))!.templates[0]!.isOutdated).toBe(
+            false,
+          ),
+        );
+        await tx.$executeRaw`
+          UPDATE custom_field_template SET version = 3, rollout_version = 3
+          WHERE id = ${template.id}`;
+        await tx.custom_field_template_version.create({
+          data: {
+            template_id: template.id,
+            account_id: accountId,
+            number: 3,
+            name: second!.name,
+            fields: [],
+          },
+        });
+      });
+      expect(await first!).toEqual({ moved: 1, isPending: true });
+      expect(await turn()).toEqual({ moved: 1, isPending: false });
+      expect((await records.find(record))!.templates[0]!.isOutdated).toBe(
+        false,
+      );
+    });
+
+    it("leaves a record somebody is writing for the next turn", async () => {
+      const template = await newTemplate();
+      const record = await newRecord(kind);
+      await records.link(record, template.id);
+      await save(template, [draft()], { isRollout: true });
+      const turn = () => templates.rolloutTurn(accountId, template.id, 500);
+      await prisma.$transaction(async (tx) => {
+        await customFieldTables(tx, record).setLink(template.id, {
+          created_at: new Date(),
+        });
+        expect(await turn()).toEqual({ moved: 0, isPending: true });
+      });
+      expect(await turn()).toEqual({ moved: 1, isPending: false });
+    });
+
+    it("keeps an archived template, which no other record gets", async () => {
+      const template = await newTemplate(applies);
+      const record = await newRecord(kind);
+      expect((await shown(record)).ids).toEqual([template.id]);
+      await expect(
+        templates.delete(accountId, template.id),
+      ).rejects.toMatchObject({
+        code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_IN_USE,
+      });
+      await templates.setArchived(accountId, template.id, true);
+      await answer(record, template, "x");
+      expect(await shown(record)).toEqual({
+        ids: [template.id],
+        values: ["x"],
+      });
+      const later = await newRecord(kind);
+      expect((await shown(later)).ids).toEqual([]);
+      const archived = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED };
+      await expect(records.link(later, template.id)).rejects.toMatchObject(
+        archived,
+      );
+      const [now] = await templates.findByIds(accountId, [template.id]);
+      await expect(save(now!, [draft()])).rejects.toMatchObject(archived);
+      await templates.setArchived(accountId, template.id, false);
+      await records.link(later, template.id);
+      expect((await shown(later)).ids).toEqual([template.id]);
+    });
+
+    it("counts no archived template in the limit of the account", async () => {
+      const archived = await newTemplate();
+      const live = await prisma.custom_field_template.count({
+        where: { account_id: accountId, deleted_at: null, archived_at: null },
+      });
+      const length = MAX_CUSTOM_TEMPLATES_PER_ACCOUNT - live;
+      const fill = Array.from({ length }, () => ({
+        id: randomUUID(),
+        account_id: accountId,
+        name: randomUUID(),
+      }));
+      await prisma.custom_field_template.createMany({ data: fill });
+      const limit = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_LIMIT };
+      await expect(newTemplate()).rejects.toMatchObject(limit);
+      await templates.setArchived(accountId, archived.id, true);
+      const last = await newTemplate();
+      await expect(
+        templates.setArchived(accountId, archived.id, false),
+      ).rejects.toMatchObject(limit);
+      await prisma.custom_field_template.deleteMany({
+        where: { id: { in: [last.id, ...fill.map(({ id }) => id)] } },
       });
     });
 
@@ -325,7 +577,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       await newTemplate(applies, [{ defaultValue: "x" }]);
       const [first, second] = [await newTemplate(), await newTemplate()];
       const values: CustomValue[] = [
-        { fieldId: first.fields[0]!.id, type: "TEXT", value: "oi" },
+        { fieldId: first.fields[0]!.id, value: "oi" },
       ];
       const record = await newRecord(kind);
       const replace = (templateIds: string[]) =>
@@ -336,11 +588,11 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const wanted = { ids: [second.id, first.id], values: ["oi"] };
       expect(await shown(record)).toEqual(wanted);
 
-      await templates.delete(accountId, second.id);
+      await templates.setArchived(accountId, second.id, true);
       await expect(replace([second.id, first.id])).rejects.toMatchObject({
         code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
       });
-      expect(await shown(record)).toEqual({ ids: [first.id], values: ["oi"] });
+      expect(await shown(record)).toEqual(wanted);
     });
 
     it("is out of reach of another account", async () => {
@@ -392,6 +644,39 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       expect(values.get(both.fields[0]!.id)).toBe("meu");
       expect(values.get(only.fields[0]!.id)).toBe("único");
       expect(await stored(from)).toEqual([0, 0]);
+    });
+
+    it("keeps its own version, and a field taken out comes back answered", async () => {
+      const template = await newTemplate({}, [{ label: "A" }, { label: "B" }]);
+      const [a, b] = template.fields;
+      const [from, into] = [await newContact(), await newContact()];
+      await records.link(into, template.id);
+      await records.hideField(into, template.id, a!.id);
+      await records.hideField(into, template.id, b!.id);
+      const saved = await save(template, [
+        keep(a!),
+        keep(b!),
+        draft({ label: "C" }),
+      ]);
+      await records.link(from, template.id);
+      const c = saved!.fields[2]!;
+      await records.saveValues(from, [
+        { fieldId: a!.id, value: "dele" },
+        { fieldId: c.id, value: "novo" },
+      ]);
+      await prisma.$executeRaw`SELECT merge_contacts(${from.id}, ${into.id}, NULL)`;
+      const { values, templates: linked } = (await records.find(into))!;
+      expect(linked[0]).toMatchObject({
+        isOutdated: true,
+        fields: [
+          { id: a!.id, isArchived: false },
+          { id: c.id, isArchived: true },
+        ],
+      });
+      expect(Object.fromEntries(values)).toEqual({
+        [a!.id]: "dele",
+        [c.id]: "novo",
+      });
     });
 
     it("prefers a typed answer to an untouched default or a hidden one", async () => {

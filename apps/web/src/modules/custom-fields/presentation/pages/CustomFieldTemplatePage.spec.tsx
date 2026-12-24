@@ -11,11 +11,15 @@ const customFields = vi.hoisted(() => ({
   getTemplate: vi.fn(),
   createTemplate: vi.fn(),
   updateTemplate: vi.fn(),
+  applyTemplate: vi.fn(),
+  archiveTemplate: vi.fn(),
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories: { customFields } }));
 const seat = vi.hoisted(() => ({
   active: { role: "ADMIN", features: ["CONTACTS"] },
 }));
+const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
+vi.mock("@/shared/hooks/useNotify", () => ({ useNotify: () => notify }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({ user: { active: seat.active } }),
 }));
@@ -39,6 +43,9 @@ const detail = {
   })),
   contactCount: 2,
   dealCount: 1,
+  outdatedCount: 0,
+  isInUse: true,
+  rollout: null as null | "RUNNING" | "FAILED",
 };
 
 function Path() {
@@ -65,6 +72,16 @@ const act = async (field: string, item: string) => {
   await userEvent.click(button(`Ações de ${field}`));
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
+/** Answers where the changes go, "só nos próximos" unless said. */
+const saveTo = async (scope?: string) => {
+  await userEvent.click(button("Salvar"));
+  const modal = await dialog("Onde aplicar as mudanças?");
+  if (scope)
+    await userEvent.click(
+      modal.getByRole("radio", { name: new RegExp(scope) }),
+    );
+  await userEvent.click(modal.getByRole("button", { name: "Salvar" }));
+};
 const labels = () =>
   screen
     .getAllByRole("listitem")
@@ -72,7 +89,7 @@ const labels = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  seat.active = { role: "ADMIN", features: ["CONTACTS"] };
+  seat.active = { role: "MEMBER", features: ["CONTACTS"] };
   customFields.listTemplates.mockResolvedValue([template]);
   customFields.getTemplate.mockResolvedValue(detail);
   customFields.createTemplate.mockResolvedValue(detail);
@@ -144,13 +161,14 @@ describe("CustomFieldTemplatePage", () => {
     expect(button("Salvar")).toBeDisabled();
     await userEvent.type(name, " 2");
     expect(screen.getByText("Não salvo")).toBeInTheDocument();
-    await userEvent.click(button("Salvar"));
+    await saveTo();
     await waitFor(() =>
       expect(customFields.updateTemplate).toHaveBeenCalledWith(
         "t1",
         expect.objectContaining({
           name: "Dados pessoais 2",
           updatedAt: template.updatedAt,
+          applyToLinked: false,
           fields: [
             expect.objectContaining({ id: "f1" }),
             expect.objectContaining({ id: "f2" }),
@@ -161,7 +179,7 @@ describe("CustomFieldTemplatePage", () => {
     );
     await screen.findByText("Salvo");
     await userEvent.type(screen.getByLabelText(/^Nome do modelo/), "!");
-    await userEvent.click(button("Salvar"));
+    await saveTo();
     await waitFor(() =>
       expect(customFields.updateTemplate).toHaveBeenLastCalledWith(
         "t1",
@@ -176,7 +194,7 @@ describe("CustomFieldTemplatePage", () => {
     await userEvent.type(await screen.findByLabelText(/^Nome do modelo/), " 2");
     const body = document.querySelector("[data-cy=custom-template-editor]");
     expect(body).not.toHaveAttribute("inert");
-    await userEvent.click(button("Salvar"));
+    await saveTo();
     expect(await screen.findByText("Salvando")).toBeInTheDocument();
     expect(body).toHaveAttribute("inert");
   });
@@ -197,17 +215,170 @@ describe("CustomFieldTemplatePage", () => {
     ).toBeInTheDocument();
   });
 
-  it("locks the type of a field with answers", async () => {
+  it("says what another type does to a field with answers", async () => {
     open("t1");
     await userEvent.click(await screen.findByRole("button", { name: "CPF" }));
     const modal = await dialog("Editar campo");
     expect(modal.getByText(/2 registros já responderam/)).toBeInTheDocument();
-    expect(modal.getByRole("radio", { name: /^Data/ })).toBeDisabled();
+    await userEvent.click(modal.getByRole("radio", { name: /^Data/ }));
+    expect(modal.getByText(/vira um campo novo e vazio/)).toBeInTheDocument();
     await userEvent.type(modal.getByLabelText("Nome do campo"), " do titular");
     await userEvent.click(modal.getByRole("button", { name: "Salvar" }));
     await waitFor(() =>
       expect(labels()).toEqual(["CPF do titular", "Nascimento", "RG"]),
     );
+  });
+
+  it("asks where the changes go, and takes them to everyone in the background", async () => {
+    customFields.updateTemplate.mockResolvedValue({
+      ...detail,
+      updatedAt: "2027-02-01T00:00:00.000Z",
+      outdatedCount: 3,
+      rollout: "RUNNING",
+    });
+    customFields.getTemplate.mockResolvedValueOnce(detail);
+    let left = { ...detail, outdatedCount: 1, rollout: "RUNNING" };
+    customFields.getTemplate.mockImplementation(async () => left);
+    open("t1");
+    await screen.findByLabelText(/^Nome do modelo/);
+    await act("CPF", "Excluir");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Excluir" }),
+    );
+    await waitFor(() => expect(labels()).toEqual(["Nascimento", "RG"]));
+
+    await userEvent.click(button("Salvar"));
+    const modal = await dialog("Onde aplicar as mudanças?");
+    expect(modal.getByText(/2 contatos e 1 negócio\.$/)).toBeInTheDocument();
+    expect(
+      modal.getByText(/Sai o campo: CPF \(fica onde há resposta/),
+    ).toBeInTheDocument();
+    expect(
+      modal.getByRole("radio", { name: /Só nos próximos vínculos/ }),
+    ).toBeChecked();
+    expect(customFields.updateTemplate).not.toHaveBeenCalled();
+    await userEvent.click(modal.getByRole("radio", { name: /Também em quem/ }));
+    await userEvent.click(modal.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(customFields.updateTemplate).toHaveBeenCalledWith(
+        "t1",
+        expect.objectContaining({ applyToLinked: true }),
+      ),
+    );
+    expect(
+      await screen.findByText(/Falta 1 registro/, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    // What is typed meanwhile stays.
+    await userEvent.type(screen.getByLabelText(/^Nome do modelo/), " 2");
+    left = { ...left, outdatedCount: 0, rollout: null as never };
+    await waitFor(
+      () => expect(screen.queryByText(/Atualizando quem já usa/)).toBeNull(),
+      { timeout: 5000 },
+    );
+    expect(notify.showSuccess).toHaveBeenLastCalledWith(
+      "Todos os registros estão na versão atual",
+    );
+    expect(screen.getByLabelText(/^Nome do modelo/)).toHaveValue(
+      "Dados pessoais 2",
+    );
+  }, 15_000);
+
+  it("asks when contacts arrived while it was being written", async () => {
+    customFields.getTemplate.mockResolvedValueOnce({
+      ...detail,
+      contactCount: 0,
+      dealCount: 0,
+    });
+    open("t1");
+    await userEvent.type(await screen.findByLabelText(/^Nome do modelo/), " 2");
+    await userEvent.click(button("Salvar"));
+    const modal = await dialog("Onde aplicar as mudanças?");
+    expect(modal.getByText(/2 contatos e 1 negócio\.$/)).toBeInTheDocument();
+    expect(customFields.updateTemplate).not.toHaveBeenCalled();
+  });
+
+  it("does not save over somebody else's version after updating everyone", async () => {
+    customFields.getTemplate.mockResolvedValue({ ...detail, outdatedCount: 2 });
+    customFields.applyTemplate.mockResolvedValue({
+      ...detail,
+      name: "De outra pessoa",
+      updatedAt: "2027-03-01T00:00:00.000Z",
+    });
+    open("t1");
+    await userEvent.type(await screen.findByLabelText(/^Nome do modelo/), " 2");
+    await userEvent.click(button("Atualizar todos"));
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(
+      confirm.getByRole("button", { name: "Atualizar todos" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/usam uma versão anterior/)).toBeNull(),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByLabelText(/^Nome do modelo/)).toHaveValue(
+      "Dados pessoais 2",
+    );
+    await saveTo();
+    await waitFor(() =>
+      expect(customFields.updateTemplate).toHaveBeenCalledWith(
+        "t1",
+        expect.objectContaining({ updatedAt: template.updatedAt }),
+      ),
+    );
+  });
+
+  it("saves without asking what changes no record", async () => {
+    open("t1");
+    await userEvent.click(await screen.findByLabelText("Em novos negócios"));
+    await userEvent.click(button("Salvar"));
+    await waitFor(() =>
+      expect(customFields.updateTemplate).toHaveBeenCalledWith(
+        "t1",
+        expect.objectContaining({ appliesToDeals: true, applyToLinked: false }),
+      ),
+    );
+  });
+
+  it("takes everyone to the last version later, and tries again what stopped", async () => {
+    customFields.getTemplate.mockResolvedValue({ ...detail, outdatedCount: 2 });
+    customFields.applyTemplate.mockResolvedValue({
+      ...detail,
+      outdatedCount: 2,
+      rollout: "RUNNING",
+    });
+    open("t1");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Atualizar todos" }),
+    );
+    customFields.getTemplate.mockResolvedValue({
+      ...detail,
+      outdatedCount: 1,
+      rollout: "FAILED",
+    });
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(
+      confirm.getByRole("button", { name: "Atualizar todos" }),
+    );
+    expect(
+      await screen.findByText(/1 registro ficou na versão anterior/),
+    ).toBeInTheDocument();
+    customFields.getTemplate.mockReturnValue(new Promise(() => {}));
+    await userEvent.click(button("Tentar de novo"));
+    expect(await screen.findByText(/Faltam 2 registros/)).toBeInTheDocument();
+    expect(customFields.applyTemplate).toHaveBeenCalledTimes(2);
+  });
+
+  it("only shows an archived one, until it is reactivated", async () => {
+    customFields.getTemplate.mockResolvedValue({ ...detail, isArchived: true });
+    customFields.archiveTemplate.mockResolvedValue(detail);
+    open("t1");
+    await screen.findByText(/Modelo arquivado\./);
+    const body = document.querySelector("[data-cy=custom-template-editor]");
+    expect(body).toHaveAttribute("inert");
+    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    await userEvent.click(button("Reativar"));
+    await waitFor(() => expect(body).not.toHaveAttribute("inert"));
+    expect(customFields.archiveTemplate).toHaveBeenCalledWith("t1", false);
   });
 
   it("filters by type, moves and takes out fields", async () => {
@@ -232,7 +403,7 @@ describe("CustomFieldTemplatePage", () => {
     // One with answers asks first.
     await act("CPF", "Excluir");
     expect(
-      await screen.findByText(/2 registros têm respostas neste campo/),
+      await screen.findByText(/2 registros têm resposta neste campo/),
     ).toBeInTheDocument();
     await userEvent.click(button("Excluir"));
     await waitFor(() => expect(labels()).toEqual(["Nascimento"]));
@@ -265,8 +436,8 @@ describe("CustomFieldTemplatePage", () => {
     expect(screen.getByLabelText("Em novos negócios")).toBeEnabled();
   });
 
-  it("is only for an admin with contacts or deals", async () => {
-    seat.active = { role: "MEMBER", features: ["CONTACTS"] };
+  it("is only for who has contacts or deals", async () => {
+    seat.active = { role: "ADMIN", features: ["AI_ACTIONS"] };
     open("t1");
     await waitFor(() =>
       expect(screen.getByTestId("path")).toHaveTextContent(/^\/settings$/),

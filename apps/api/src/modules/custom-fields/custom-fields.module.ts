@@ -1,7 +1,9 @@
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ICustomFieldRolloutQueue } from "@modules/custom-fields/domain/provider/custom-field-rollout-queue.interface";
 import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type { IRecordCustomFieldsRepository } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
+import { JobCustomFieldRolloutQueue } from "@modules/custom-fields/infrastructure/provider/job-custom-field-rollout-queue.provider";
 import { PrismaCustomFieldTemplatesRepository } from "@modules/custom-fields/infrastructure/repository/prisma-custom-field-templates.repository";
 import { PrismaRecordCustomFieldsRepository } from "@modules/custom-fields/infrastructure/repository/prisma-record-custom-fields.repository";
 
@@ -16,5 +18,9 @@ export function registerCustomFieldsModule(
   container.registerSingleton<IRecordCustomFieldsRepository>(
     DI_TOKENS.RecordCustomFieldsRepository,
     PrismaRecordCustomFieldsRepository,
+  );
+  container.registerSingleton<ICustomFieldRolloutQueue>(
+    DI_TOKENS.CustomFieldRolloutQueue,
+    JobCustomFieldRolloutQueue,
   );
 }

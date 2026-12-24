@@ -23,7 +23,16 @@ export interface CustomFieldRepository {
     id: string,
     input: UpdateTemplateInput,
   ): Promise<CustomFieldTemplateDetail>;
+  /** Only one no record ever had. */
   deleteTemplate(id: string): Promise<void>;
+  /** Out of use, or back in it. */
+  archiveTemplate(
+    id: string,
+    isArchived: boolean,
+  ): Promise<CustomFieldTemplateDetail>;
+  /** Its last version to every record that has an earlier one, in the
+   *  background. */
+  applyTemplate(id: string): Promise<CustomFieldTemplateDetail>;
 
   /** The templates of a contact or a deal, with its answers. Every write
    *  answers with the same. */
@@ -41,6 +50,19 @@ export interface CustomFieldRepository {
     kind: RecordKind,
     recordId: string,
     templateId: string,
+  ): Promise<RecordCustomFields>;
+  /** To the last version of the template. */
+  upgradeTemplate(
+    kind: RecordKind,
+    recordId: string,
+    templateId: string,
+  ): Promise<RecordCustomFields>;
+  /** Takes one field out of this record. */
+  hideField(
+    kind: RecordKind,
+    recordId: string,
+    templateId: string,
+    fieldId: string,
   ): Promise<RecordCustomFields>;
   saveValues(
     kind: RecordKind,

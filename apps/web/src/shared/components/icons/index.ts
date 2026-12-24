@@ -12,6 +12,8 @@
 import { createElement, forwardRef } from "react";
 import type { ComponentType, SVGProps } from "react";
 import {
+  Archive,
+  ArchiveRestore,
   Activity,
   AlignLeft,
   DollarSign,
@@ -237,6 +239,8 @@ export const FiPlay = lucide(Play, "FiPlay");
 export const FiPlayCircle = lucide(CirclePlay, "FiPlayCircle");
 export const FiPlus = lucide(Plus, "FiPlus");
 export const FiPower = lucide(Power, "FiPower");
+export const FiArchive = lucide(Archive, "FiArchive");
+export const FiArchiveRestore = lucide(ArchiveRestore, "FiArchiveRestore");
 export const FiRefreshCw = lucide(RefreshCw, "FiRefreshCw");
 export const FiSearch = lucide(Search, "FiSearch");
 export const FiSend = lucide(Send, "FiSend");

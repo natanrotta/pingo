@@ -17,7 +17,7 @@ describe.each(["contact", "deal"] as const)(
     const res = { status } as unknown as Response;
     const body = { values: { f1: "x" } };
     const req = {
-      params: { id: "r1", templateId: "t1" },
+      params: { id: "r1", templateId: "t1", fieldId: "f1" },
       body,
       auth: { accountId: "acc-1" },
     } as unknown as Request;
@@ -33,6 +33,8 @@ describe.each(["contact", "deal"] as const)(
       ["get", [record]],
       ["link", [record, "t1"]],
       ["unlink", [record, "t1"]],
+      ["upgrade", [record, "t1"]],
+      ["hideField", [record, "t1", "f1"]],
       ["saveValues", [record, body]],
     ] as const)("%s → 200", async (method, args) => {
       await controller[method](req, res);

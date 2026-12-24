@@ -33,8 +33,6 @@ export interface PlannedField {
 export interface FieldsPlan {
   /** In order. */
   fields: PlannedField[];
-  /** Kept fields that change type: refused when they have answers. */
-  retyped: string[];
 }
 
 /** An option the field had and the draft leaves out is archived, for the
@@ -57,7 +55,8 @@ function mergeOptions(
 }
 
 /** What a save of the whole template writes. Only fields the template has now
- *  may be named by id. */
+ *  may be named by id. One of another type is a new field: the answers given
+ *  stay true to the one they were given to. */
 export function planFields(
   previous: CustomField[],
   drafts: FieldDraft[],
@@ -66,11 +65,10 @@ export function planFields(
     previous.filter((field) => !field.isDeleted).map((f) => [f.id, f]),
   );
   const invalid: string[] = [];
-  const retyped: string[] = [];
   const fields = drafts.map((draft): PlannedField => {
-    const before = draft.id === undefined ? undefined : live.get(draft.id);
-    if (draft.id !== undefined && !before) throw customFieldNotFound();
-    if (before && before.type !== draft.type) retyped.push(before.id);
+    const named = draft.id === undefined ? undefined : live.get(draft.id);
+    if (draft.id !== undefined && !named) throw customFieldNotFound();
+    const before = named?.type === draft.type ? named : undefined;
     const options = mergeOptions(draft, before);
     const defaultValue = fitCustomFieldValue(
       { type: draft.type, options },
@@ -87,5 +85,5 @@ export function planFields(
     };
   });
   if (invalid.length > 0) throw customFieldValueInvalid(invalid);
-  return { fields, retyped };
+  return { fields };
 }

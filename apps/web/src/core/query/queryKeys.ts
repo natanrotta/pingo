@@ -101,6 +101,9 @@ export const queryKeys = {
      *  leaves the open editor alone. */
     template: (id: string) =>
       [...queryKeys.customFields.all, "template", id] as const,
+    /** The same, while its last version goes to the records that have it. */
+    progress: (id: string) =>
+      [...queryKeys.customFields.all, "progress", id] as const,
     records: () => [...queryKeys.customFields.all, "record"] as const,
     /** What a contact or a deal answered. */
     record: (kind: "contact" | "deal", id: string) =>

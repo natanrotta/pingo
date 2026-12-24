@@ -18,9 +18,21 @@ interface RecordFieldsPanelProps {
  *  templates linked to it, to fill, link and take out. */
 export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
   const { t } = useTranslation("customFields");
-  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(
-    null,
-  );
+  const [leaving, setLeaving] = useState<{
+    id: string;
+    name: string;
+    isArchived: boolean;
+  } | null>(null);
+  const [upgrading, setUpgrading] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [hiding, setHiding] = useState<{
+    templateId: string;
+    id: string;
+    label: string;
+    isArchived: boolean;
+  } | null>(null);
   const { templates } = form;
 
   if (form.isError)
@@ -84,6 +96,39 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
                 ? setLeaving(template)
                 : form.unlink(template.id, () => undefined)
             }
+            onRemoveField={({ id, label }) =>
+              setHiding({
+                templateId: template.id,
+                id,
+                label,
+                isArchived: template.isArchived,
+              })
+            }
+            notice={
+              template.isOutdated ? (
+                <Notice
+                  tone="info"
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      // A field that leaves would take what was typed in it.
+                      disabled={form.hasChanges || form.isLinking}
+                      onClick={() => setUpgrading(template)}
+                    >
+                      {t("record.upgrade")}
+                    </Button>
+                  }
+                >
+                  {t(
+                    form.hasChanges
+                      ? "record.outdatedUnsaved"
+                      : "record.outdated",
+                  )}
+                </Notice>
+              ) : null
+            }
             isDisabled={form.isLinking}
           />
         ))
@@ -96,8 +141,42 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
         }}
         isLoading={form.isLinking}
         title={t("record.confirmUnlink.title", { name: leaving?.name ?? "" })}
-        description={t("record.confirmUnlink.description")}
+        description={t(
+          leaving?.isArchived
+            ? "record.confirmUnlink.archived"
+            : "record.confirmUnlink.description",
+        )}
         confirmLabel={t("record.confirmUnlink.confirm")}
+      />
+      <ConfirmDialog
+        isOpen={upgrading !== null}
+        onClose={() => setUpgrading(null)}
+        onConfirm={() => {
+          if (upgrading) form.upgrade(upgrading.id, () => setUpgrading(null));
+        }}
+        isLoading={form.isLinking}
+        isDanger={false}
+        title={t("record.confirmUpgrade.title", {
+          name: upgrading?.name ?? "",
+        })}
+        description={t("record.confirmUpgrade.description")}
+        confirmLabel={t("record.confirmUpgrade.confirm")}
+      />
+      <ConfirmDialog
+        isOpen={hiding !== null}
+        onClose={() => setHiding(null)}
+        onConfirm={() => {
+          if (hiding)
+            form.hideField(hiding.templateId, hiding.id, () => setHiding(null));
+        }}
+        isLoading={form.isLinking}
+        title={t("record.confirmHide.title", { name: hiding?.label ?? "" })}
+        description={t(
+          hiding?.isArchived
+            ? "record.confirmHide.archived"
+            : "record.confirmHide.description",
+        )}
+        confirmLabel={t("record.confirmHide.confirm")}
       />
     </Stack>
   );

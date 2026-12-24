@@ -25,6 +25,25 @@ describe("GetRecordCustomFieldsUseCase", () => {
     ]);
   });
 
+  it("keeps showing the version it was linked with after the template changes", async () => {
+    const { id } = templates.seed({ name: "Antes", fields: [{ id: "a1" }] });
+    records.addRecord(contact, [id], { a1: "x" });
+    templates.seed({
+      id,
+      name: "Depois",
+      version: 2,
+      fields: [{ id: "b1" }, { id: "a1", isDeleted: true }],
+    });
+    const { templates: shown } = await sut.execute(contact);
+    expect(shown).toMatchObject([
+      {
+        name: "Antes",
+        isOutdated: true,
+        fields: [{ id: "a1", value: "x", isArchived: false }],
+      },
+    ]);
+  });
+
   it("does not find a record of another account, nor of the other kind", async () => {
     await expect(
       sut.execute({ ...contact, accountId: "b" }),

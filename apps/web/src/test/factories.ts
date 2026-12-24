@@ -296,6 +296,7 @@ export const makeCustomTemplate = ({
   description: null,
   appliesToContacts: false,
   appliesToDeals: false,
+  isArchived: false,
   updatedAt: "2026-12-24T12:00:00.000Z",
   fields: fields.map((field, index) => ({
     id: `f${index + 1}`,

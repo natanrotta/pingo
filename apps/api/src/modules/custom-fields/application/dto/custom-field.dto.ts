@@ -101,6 +101,7 @@ export const UpdateCustomFieldTemplateDTOSchema = z
       .string()
       .datetime()
       .transform((value) => new Date(value)),
+    applyToLinked: z.boolean().default(false),
   })
   .strict();
 
@@ -120,6 +121,9 @@ export const RecordTemplateParamsSchema = z.object({
   id: z.string().uuid(),
   templateId: z.string().uuid(),
 });
+
+export const RecordTemplateFieldParamsSchema =
+  RecordTemplateParamsSchema.extend({ fieldId: z.string().uuid() });
 
 /** `customFields` of a contact or a deal being created. */
 export const NewRecordCustomFieldsDTOSchema = z

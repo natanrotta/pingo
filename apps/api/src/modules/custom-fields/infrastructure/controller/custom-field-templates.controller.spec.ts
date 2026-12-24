@@ -32,6 +32,9 @@ describe("CustomFieldTemplatesController", () => {
     ["get", 200, ["acc-1", "t1"]],
     ["create", 201, [{ name: "Dados", accountId: "acc-1", id: "x" }]],
     ["update", 200, [{ name: "Dados", accountId: "acc-1", id: "t1" }]],
+    ["apply", 202, ["acc-1", "t1"]],
+    ["archive", 200, ["acc-1", "t1", true]],
+    ["unarchive", 200, ["acc-1", "t1", false]],
   ] as const)("%s → %i", async (method, code, args) => {
     await controller[method](req, res);
     expect(mockExecute).toHaveBeenCalledWith(...args);

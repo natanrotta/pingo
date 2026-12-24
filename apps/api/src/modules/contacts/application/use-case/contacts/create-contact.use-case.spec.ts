@@ -99,7 +99,7 @@ describe("CreateContactUseCase", () => {
       expect.objectContaining({
         customFields: {
           templateIds: [template.id],
-          values: [{ fieldId: "cpf", type: "TEXT", value: "123" }],
+          values: [{ fieldId: "cpf", value: "123" }],
         },
       }),
     );

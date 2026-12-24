@@ -45,11 +45,18 @@ export const customFieldNotFound = (): AppError =>
     ErrorCodes.CUSTOM_FIELD_NOT_FOUND,
   );
 
-export const customFieldTypeLocked = (fieldIds: string[]): AppError =>
+export const customTemplateInUse = (): AppError =>
   new ConflictError(
-    "A field with answers keeps its type",
-    { fieldIds },
-    ErrorCodes.CUSTOM_FIELD_TYPE_LOCKED,
+    "A template that was linked to a record is archived, not deleted",
+    undefined,
+    ErrorCodes.CUSTOM_FIELD_TEMPLATE_IN_USE,
+  );
+
+export const customTemplateArchived = (): AppError =>
+  new ConflictError(
+    "The template is archived",
+    undefined,
+    ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED,
   );
 
 export const customFieldValueInvalid = (fields: string[]): AppError =>

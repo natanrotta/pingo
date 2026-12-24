@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
+  useArchiveCustomFieldTemplate,
   useCustomFieldTemplate,
   useCustomFieldTemplates,
   useDeleteCustomFieldTemplate,
@@ -18,6 +19,8 @@ import {
 import type { CustomFieldTemplate } from "@/modules/custom-fields/domain/entities/CustomField";
 import { templatePath } from "@/modules/custom-fields/presentation/utils/templatePath";
 import {
+  FiArchive,
+  FiArchiveRestore,
   FiEdit2,
   FiListOrdered,
   FiPlus,
@@ -38,7 +41,24 @@ export function TemplatesPanel() {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<CustomFieldTemplate | null>(null);
   const open = (id: string | null) => navigate(templatePath(id));
-  const templates = query.data ?? [];
+  const [archiving, setArchiving] = useState<CustomFieldTemplate | null>(null);
+  const archive = useArchiveCustomFieldTemplate();
+  const { showSuccess } = useNotify();
+  const setArchived = (id: string, isArchived: boolean) =>
+    archive.mutate(
+      { id, isArchived },
+      {
+        onSuccess: () =>
+          showSuccess(t(isArchived ? "archive.done" : "archive.restored")),
+        onSettled: () => setArchiving(null),
+      },
+    );
+  const all = query.data ?? [];
+  // The archived ones last.
+  const templates = [
+    ...all.filter(({ isArchived }) => !isArchived),
+    ...all.filter(({ isArchived }) => isArchived),
+  ];
 
   return (
     <>
@@ -119,6 +139,13 @@ export function TemplatesPanel() {
                   </Text>
                 </Box>
                 <Flex gap="1.5" wrap="wrap" justify="flex-end">
+                  {template.isArchived ? (
+                    <StatusBadge
+                      status="neutral"
+                      label={t("panel.archived")}
+                      hideDot
+                    />
+                  ) : null}
                   {template.appliesToContacts ? (
                     <StatusBadge
                       status="info"
@@ -142,6 +169,17 @@ export function TemplatesPanel() {
                       icon: FiEdit2,
                       onClick: () => open(template.id),
                     },
+                    template.isArchived
+                      ? {
+                          label: t("panel.restore"),
+                          icon: FiArchiveRestore,
+                          onClick: () => setArchived(template.id, false),
+                        }
+                      : {
+                          label: t("panel.archive"),
+                          icon: FiArchive,
+                          onClick: () => setArchiving(template),
+                        },
                     {
                       label: t("panel.delete"),
                       icon: FiTrash2,
@@ -155,48 +193,82 @@ export function TemplatesPanel() {
           </Box>
         )}
       </Panel>
+      <ConfirmDialog
+        isOpen={archiving !== null}
+        onClose={() => setArchiving(null)}
+        onConfirm={() => {
+          if (archiving) setArchived(archiving.id, true);
+        }}
+        isLoading={archive.isPending}
+        isDanger={false}
+        title={t("archive.title", { name: archiving?.name ?? "" })}
+        description={t("archive.description")}
+        confirmLabel={t("panel.archive")}
+      />
       <DeleteTemplateDialog
         template={deleting}
         onClose={() => setDeleting(null)}
+        onArchive={(id) => setArchived(id, true)}
+        isArchiving={archive.isPending}
       />
     </>
   );
 }
 
-/** Says how many contacts and deals lose the fields. */
+/** One that records have, or had, is archived instead: its answers would go
+ *  with it. */
 function DeleteTemplateDialog({
   template,
   onClose,
+  onArchive,
+  isArchiving,
 }: {
   template: CustomFieldTemplate | null;
   onClose: () => void;
+  onArchive: (id: string) => void;
+  isArchiving: boolean;
 }) {
   const { t } = useTranslation("customFields");
   const { showSuccess } = useNotify();
-  const { data } = useCustomFieldTemplate(template?.id ?? null);
+  const { data, isError } = useCustomFieldTemplate(template?.id ?? null);
   const remove = useDeleteCustomFieldTemplate();
+  const isInUse = data?.isInUse ?? false;
+  const canArchive = isInUse && !template?.isArchived;
+  const name = template?.name ?? "";
   return (
     <ConfirmDialog
       isOpen={template !== null}
       onClose={onClose}
       onConfirm={() => {
         if (!template) return;
+        if (isInUse) {
+          if (canArchive) onArchive(template.id);
+          onClose();
+          return;
+        }
         remove.mutate(template.id, {
           onSuccess: () => showSuccess(t("delete.done")),
           onSettled: onClose,
         });
       }}
-      isLoading={remove.isPending}
-      title={t("delete.title", { name: template?.name ?? "" })}
-      description={
-        data && data.contactCount + data.dealCount > 0
-          ? t("delete.used", {
-              contacts: t("delete.contacts", { count: data.contactCount }),
-              deals: t("delete.deals", { count: data.dealCount }),
-            })
-          : t("delete.description")
-      }
-      confirmLabel={t("panel.delete")}
+      // Which of the two it is, is not known yet.
+      isLoading={remove.isPending || isArchiving || (!data && !isError)}
+      isDanger={!isInUse}
+      title={t(isInUse ? "delete.usedTitle" : "delete.title", { name })}
+      description={t(
+        !isInUse
+          ? "delete.description"
+          : canArchive
+            ? "delete.used"
+            : "delete.usedArchived",
+      )}
+      confirmLabel={t(
+        !isInUse
+          ? "panel.delete"
+          : canArchive
+            ? "panel.archive"
+            : "delete.understood",
+      )}
     />
   );
 }

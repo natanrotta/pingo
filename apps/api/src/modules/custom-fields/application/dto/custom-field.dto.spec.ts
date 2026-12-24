@@ -70,6 +70,18 @@ describe("custom field DTOs", () => {
     expect(save([field, field])).toBe(false);
   });
 
+  it("leaves the linked records alone unless it says so", () => {
+    const save = (extra: object) =>
+      UpdateCustomFieldTemplateDTOSchema.parse({
+        name: "Dados",
+        fields: [{ label: "CPF", type: "TEXT" }],
+        updatedAt: "2026-12-24T12:00:00.000Z",
+        ...extra,
+      }).applyToLinked;
+    expect(save({})).toBe(false);
+    expect(save({ applyToLinked: true })).toBe(true);
+  });
+
   it("takes answers of any shape a field has, by field id", () => {
     const values = {
       [randomUUID()]: "oi",

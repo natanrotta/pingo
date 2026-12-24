@@ -24,7 +24,11 @@ const NONE: CustomFieldTemplate[] = [];
  */
 export function useNewRecordFields(kind: RecordKind, enabled = true) {
   const query = useCustomFieldTemplates({ enabled });
-  const all = query.data ?? NONE;
+  const { data } = query;
+  const all = useMemo(
+    () => data?.filter(({ isArchived }) => !isArchived) ?? NONE,
+    [data],
+  );
   // `null` until the user links or takes out one.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [typed, setTyped] = useState<CustomFieldValues>({});
@@ -55,8 +59,8 @@ export function useNewRecordFields(kind: RecordKind, enabled = true) {
     /** The account has templates: with none, the form says nothing. */
     hasAny: all.length > 0,
     /** Until the templates are read, what is required cannot be checked. */
-    isReady: !enabled || query.data !== undefined,
-    isError: query.isError && query.data === undefined,
+    isReady: !enabled || data !== undefined,
+    isError: query.isError && data === undefined,
     refetch: () => void query.refetch(),
     valueOf,
     errorOf: (field: CustomField) => (isChecked ? problemOf(field) : undefined),

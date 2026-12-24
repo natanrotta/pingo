@@ -35,7 +35,7 @@
     "noOption": "None",
     "archivedOption": "{{label}} (removed)",
     "filled": "{{filled}} of {{total}} filled",
-    "archived": "Fields removed from the template",
+    "archived": "Answers to fields outside this version",
     "count_one": "{{count}} field",
     "count_other": "{{count}} fields"
   },
@@ -50,12 +50,13 @@
     "missing": "Some required fields are blank. You can save anyway.",
     "empty": {
       "title": "No template linked",
-      "description": "Link a template to fill in its fields. Admins create templates in Settings."
+      "description": "Link a template to fill in its fields. You create templates in Settings."
     },
     "confirmUnlink": {
       "title": "Unlink {{name}}?",
       "description": "The fields no longer show here. Saved answers are kept and come back if you link the template again.",
-      "confirm": "Unlink"
+      "confirm": "Unlink",
+      "archived": "The fields no longer show here and the answers are kept. The template is archived: to link it again, it must be restored first."
     },
     "linkHint": {
       "contact": "Templates add custom fields to the contact.",
@@ -65,7 +66,23 @@
     "linkSome_other": "Link {{count}}",
     "linkConfirm": "Link",
     "slots": "{{free}} of {{total}} slots free",
-    "create": "Create template"
+    "create": "Create template",
+    "outdated": "This template has a newer version.",
+    "outdatedUnsaved": "This template has a newer version. Save what you typed to update.",
+    "upgrade": "Update",
+    "noFields": "Every field of this template was removed from here.",
+    "hideField": "Remove {{name}} from here",
+    "confirmUpgrade": {
+      "title": "Update {{name}}?",
+      "description": "New fields start blank. Fields that left the template only stay here if they have an answer.",
+      "confirm": "Update"
+    },
+    "confirmHide": {
+      "title": "Remove {{name}} from here?",
+      "description": "The field leaves this record only. Its answer is kept, and comes back if you unlink the template and link it again.",
+      "confirm": "Remove",
+      "archived": "The field leaves this record only and its answer is kept. The template is archived: to bring the field back, it must be restored first."
+    }
   },
   "panel": {
     "title": "Templates",
@@ -79,17 +96,19 @@
     "empty": {
       "title": "No templates yet",
       "description": "Create a template with the fields you are missing and link it to contacts and deals."
-    }
+    },
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Archived"
   },
   "delete": {
     "title": "Delete {{name}}?",
-    "description": "The template can no longer be linked. This cannot be undone.",
-    "used": "The fields and answers disappear from {{contacts}} and {{deals}}. This cannot be undone.",
-    "contacts_one": "{{count}} contact",
-    "contacts_other": "{{count}} contacts",
-    "deals_one": "{{count}} deal",
-    "deals_other": "{{count}} deals",
-    "done": "Template deleted"
+    "description": "No contact or deal has used this template. This cannot be undone.",
+    "done": "Template deleted",
+    "usedTitle": "{{name}} has been used",
+    "used": "So that no answer is lost, a template that has been used cannot be deleted. You can archive it.",
+    "usedArchived": "So that no answer is lost, a template that has been used cannot be deleted. It is already archived.",
+    "understood": "Got it"
   },
   "editor": {
     "untitled": "Untitled template",
@@ -129,7 +148,8 @@
       "name": "Give the template a name",
       "fields": "Add at least one field"
     },
-    "emptyHint": "Add the first one to build the template."
+    "emptyHint": "Add the first one to build the template.",
+    "savedRollout": "Template saved. Updating the records that have it"
   },
   "field": {
     "add": "Add field",
@@ -138,7 +158,6 @@
     "label": "Field name",
     "labelPlaceholder": "E.g. Industry",
     "type": "Field type",
-    "typeLocked": "The type cannot change because the field already has answers.",
     "answers_one": "{{count}} record already answered this field. Removing or renaming options does not erase that answer.",
     "answers_other": "{{count}} records already answered this field. Removing or renaming options does not erase those answers.",
     "options": "Select options",
@@ -161,13 +180,72 @@
       "sameOption": "Some options are repeated"
     },
     "removeTitle": "Delete {{name}}?",
-    "removeAnswered_one": "{{count}} record has an answer in this field and still sees it, as an archived field.",
-    "removeAnswered_other": "{{count}} records have answers in this field and still see them, as an archived field."
+    "removeAnswered_one": "{{count}} record has an answer in this field. It is not erased: it stays there.",
+    "removeAnswered_other": "{{count}} records have answers in this field. They are not erased: they stay there.",
+    "retype": "With another type, this becomes a new field.",
+    "retypeAnswered_one": "With another type, this becomes a new, blank field. The answer of {{count}} record stays in the old one.",
+    "retypeAnswered_other": "With another type, this becomes a new, blank field. The answers of {{count}} records stay in the old one."
   },
   "preview": {
     "title": "Template preview",
     "description": "This is how it looks on a contact or a deal",
     "disclaimer": "Nothing here is saved: it is only for you to see and try the fields.",
     "close": "Close"
+  },
+  "archive": {
+    "title": "Archive {{name}}?",
+    "description": "The template can no longer be linked, nor added to new records by itself. Records that have it keep the fields and the answers.",
+    "done": "Template archived",
+    "restored": "Template restored",
+    "notice": "Archived template. Records that have it keep it; restore it to change or link it."
+  },
+  "usage": {
+    "contacts_one": "{{count}} contact",
+    "contacts_other": "{{count}} contacts",
+    "deals_one": "{{count}} deal",
+    "deals_other": "{{count}} deals",
+    "both": "{{contacts}} and {{deals}}"
+  },
+  "rollout": {
+    "running_one": "Updating the records that have this template. {{count}} record left.",
+    "running_other": "Updating the records that have this template. {{count}} records left.",
+    "finishing": "Updating the records that have this template.",
+    "failed_one": "The update stopped and {{count}} record is still on the earlier version.",
+    "failed_other": "The update stopped and {{count}} records are still on the earlier version.",
+    "retry": "Try again",
+    "outdated_one": "{{count}} record has an earlier version of this template.",
+    "outdated_other": "{{count}} records have an earlier version of this template.",
+    "apply": "Update all",
+    "confirmTitle": "Update every record?",
+    "confirm_one": "{{count}} record moves to the current version. New fields start blank and no answer is erased.",
+    "confirm_other": "{{count}} records move to the current version. New fields start blank and no answer is erased.",
+    "started": "Update started",
+    "done": "Every record is on the current version"
+  },
+  "scope": {
+    "title": "Where should the changes apply?",
+    "description": "This template is on {{usage}}.",
+    "changes": "What changes",
+    "choice": "Reach of the changes",
+    "new": "New links only",
+    "newHint": "Records that have it stay as they are",
+    "all": "Records that have it too",
+    "allHint": "{{usage}}, in the background",
+    "allNotice": "New fields start blank and no answer is erased.",
+    "newNotice": "Each record can be updated later, one by one or all at once.",
+    "confirm": "Save",
+    "change": {
+      "info": "Name or description of the template",
+      "added": "New field: {{name}}",
+      "removed": "Field removed: {{name}}",
+      "removedAnswered_one": "Field removed: {{name}} (stays where it is answered, on {{count}} record)",
+      "removedAnswered_other": "Field removed: {{name}} (stays where it is answered, on {{count}} records)",
+      "retyped": "New type: {{name}} becomes another field",
+      "renamed": "New name: {{from}} becomes {{name}}",
+      "options": "Options of {{name}}",
+      "required": "{{name}} becomes required",
+      "optional": "{{name}} is no longer required",
+      "order": "Order of the fields"
+    }
   }
 }

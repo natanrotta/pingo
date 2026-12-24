@@ -326,8 +326,10 @@ export const ErrorCodes = {
   CUSTOM_FIELD_RECORD_LIMIT: "CUSTOM_FIELD_RECORD_LIMIT",
   /** The field is not one of a model linked to the record. */
   CUSTOM_FIELD_NOT_FOUND: "CUSTOM_FIELD_NOT_FOUND",
-  /** 409: a field with answers keeps its type (`details.fieldIds`). */
-  CUSTOM_FIELD_TYPE_LOCKED: "CUSTOM_FIELD_TYPE_LOCKED",
+  /** 409: a model that is, or was, linked to a record is archived instead. */
+  CUSTOM_FIELD_TEMPLATE_IN_USE: "CUSTOM_FIELD_TEMPLATE_IN_USE",
+  /** 409: an archived model is brought back before it is changed or linked. */
+  CUSTOM_FIELD_TEMPLATE_ARCHIVED: "CUSTOM_FIELD_TEMPLATE_ARCHIVED",
   /** 422: an answer or a default value does not fit the field
    *  (`details.fields`: their labels). */
   CUSTOM_FIELD_VALUE_INVALID: "CUSTOM_FIELD_VALUE_INVALID",

@@ -35,7 +35,7 @@
     "noOption": "Ninguna",
     "archivedOption": "{{label}} (eliminada)",
     "filled": "{{filled}} de {{total}} completados",
-    "archived": "Campos que salieron del modelo",
+    "archived": "Respuestas de campos fuera de esta versión",
     "count_one": "{{count}} campo",
     "count_other": "{{count}} campos"
   },
@@ -50,12 +50,13 @@
     "missing": "Hay campos obligatorios en blanco. Puedes guardar igualmente.",
     "empty": {
       "title": "Ningún modelo vinculado",
-      "description": "Vincula un modelo para completar sus campos. Los administradores crean modelos en Configuración."
+      "description": "Vincula un modelo para completar sus campos. Creas modelos en Configuración."
     },
     "confirmUnlink": {
       "title": "¿Desvincular {{name}}?",
       "description": "Los campos dejan de aparecer aquí. Las respuestas guardadas se conservan y vuelven si vinculas el modelo de nuevo.",
-      "confirm": "Desvincular"
+      "confirm": "Desvincular",
+      "archived": "Los campos dejan de aparecer aquí y las respuestas quedan guardadas. El modelo está archivado: para vincularlo de nuevo habrá que reactivarlo."
     },
     "linkHint": {
       "contact": "Los modelos agregan campos personalizados al contacto.",
@@ -65,7 +66,23 @@
     "linkSome_other": "Vincular {{count}}",
     "linkConfirm": "Vincular",
     "slots": "{{free}} de {{total}} lugares libres",
-    "create": "Crear modelo"
+    "create": "Crear modelo",
+    "outdated": "Hay una versión más nueva de este modelo.",
+    "outdatedUnsaved": "Hay una versión más nueva de este modelo. Guarda lo que escribiste para actualizar.",
+    "upgrade": "Actualizar",
+    "noFields": "Todos los campos de este modelo se quitaron de aquí.",
+    "hideField": "Quitar {{name}} de aquí",
+    "confirmUpgrade": {
+      "title": "¿Actualizar {{name}}?",
+      "description": "Los campos nuevos entran vacíos. Los que salieron del modelo solo siguen aquí si tienen respuesta.",
+      "confirm": "Actualizar"
+    },
+    "confirmHide": {
+      "title": "¿Quitar {{name}} de aquí?",
+      "description": "El campo sale solo de este registro. La respuesta queda guardada y vuelve si desvinculas el modelo y lo vinculas de nuevo.",
+      "confirm": "Quitar",
+      "archived": "El campo sale solo de este registro y la respuesta queda guardada. El modelo está archivado: para recuperar el campo habrá que reactivarlo."
+    }
   },
   "panel": {
     "title": "Modelos",
@@ -79,17 +96,19 @@
     "empty": {
       "title": "Aún no hay modelos",
       "description": "Crea un modelo con los campos que te faltan y vincúlalo a contactos y negocios."
-    }
+    },
+    "archive": "Archivar",
+    "restore": "Reactivar",
+    "archived": "Archivado"
   },
   "delete": {
     "title": "¿Eliminar {{name}}?",
-    "description": "El modelo ya no se podrá vincular. Esta acción no se puede deshacer.",
-    "used": "Los campos y las respuestas desaparecen de {{contacts}} y {{deals}}. Esta acción no se puede deshacer.",
-    "contacts_one": "{{count}} contacto",
-    "contacts_other": "{{count}} contactos",
-    "deals_one": "{{count}} negocio",
-    "deals_other": "{{count}} negocios",
-    "done": "Modelo eliminado"
+    "description": "Ningún contacto o negocio usó este modelo. Esta acción no se puede deshacer.",
+    "done": "Modelo eliminado",
+    "usedTitle": "{{name}} ya se usó",
+    "used": "Para no perder respuestas, un modelo que ya se usó no se puede eliminar. Puedes archivarlo.",
+    "usedArchived": "Para no perder respuestas, un modelo que ya se usó no se puede eliminar. Ya está archivado.",
+    "understood": "Entendido"
   },
   "editor": {
     "untitled": "Modelo sin nombre",
@@ -129,7 +148,8 @@
       "name": "Ponle un nombre al modelo",
       "fields": "Agrega al menos un campo"
     },
-    "emptyHint": "Agrega el primero para armar el modelo."
+    "emptyHint": "Agrega el primero para armar el modelo.",
+    "savedRollout": "Modelo guardado. Actualizando a quienes ya lo usan"
   },
   "field": {
     "add": "Agregar campo",
@@ -138,7 +158,6 @@
     "label": "Nombre del campo",
     "labelPlaceholder": "Ej.: Sector",
     "type": "Tipo del campo",
-    "typeLocked": "El tipo no puede cambiar porque el campo ya tiene respuestas.",
     "answers_one": "{{count}} registro ya respondió este campo. Quitar o renombrar opciones no borra esa respuesta.",
     "answers_other": "{{count}} registros ya respondieron este campo. Quitar o renombrar opciones no borra esas respuestas.",
     "options": "Opciones de selección",
@@ -161,13 +180,72 @@
       "sameOption": "Hay opciones repetidas"
     },
     "removeTitle": "¿Eliminar {{name}}?",
-    "removeAnswered_one": "{{count}} registro tiene una respuesta en este campo y la sigue viendo, como campo archivado.",
-    "removeAnswered_other": "{{count}} registros tienen respuestas en este campo y las siguen viendo, como campo archivado."
+    "removeAnswered_one": "{{count}} registro tiene respuesta en este campo. No se borra: sigue en él.",
+    "removeAnswered_other": "{{count}} registros tienen respuesta en este campo. No se borran: siguen en ellos.",
+    "retype": "Al cambiar el tipo, este pasa a ser un campo nuevo.",
+    "retypeAnswered_one": "Al cambiar el tipo, este pasa a ser un campo nuevo y vacío. La respuesta de {{count}} registro queda en el campo anterior.",
+    "retypeAnswered_other": "Al cambiar el tipo, este pasa a ser un campo nuevo y vacío. Las respuestas de {{count}} registros quedan en el campo anterior."
   },
   "preview": {
     "title": "Vista previa del modelo",
     "description": "Así aparece en un contacto o negocio",
     "disclaimer": "Nada de esto se guarda: es solo para ver y probar los campos.",
     "close": "Cerrar"
+  },
+  "archive": {
+    "title": "¿Archivar {{name}}?",
+    "description": "El modelo ya no se podrá vincular ni entrará solo en registros nuevos. Quienes ya lo usan conservan los campos y las respuestas.",
+    "done": "Modelo archivado",
+    "restored": "Modelo reactivado",
+    "notice": "Modelo archivado. Quienes ya lo usan lo conservan; reactívalo para cambiarlo o vincularlo."
+  },
+  "usage": {
+    "contacts_one": "{{count}} contacto",
+    "contacts_other": "{{count}} contactos",
+    "deals_one": "{{count}} negocio",
+    "deals_other": "{{count}} negocios",
+    "both": "{{contacts}} y {{deals}}"
+  },
+  "rollout": {
+    "running_one": "Actualizando a quienes ya usan el modelo. Falta {{count}} registro.",
+    "running_other": "Actualizando a quienes ya usan el modelo. Faltan {{count}} registros.",
+    "finishing": "Actualizando a quienes ya usan el modelo.",
+    "failed_one": "La actualización se detuvo y {{count}} registro quedó en la versión anterior.",
+    "failed_other": "La actualización se detuvo y {{count}} registros quedaron en la versión anterior.",
+    "retry": "Intentar de nuevo",
+    "outdated_one": "{{count}} registro usa una versión anterior de este modelo.",
+    "outdated_other": "{{count}} registros usan una versión anterior de este modelo.",
+    "apply": "Actualizar todos",
+    "confirmTitle": "¿Actualizar todos los registros?",
+    "confirm_one": "{{count}} registro pasa a la versión actual. Los campos nuevos entran vacíos y no se borra ninguna respuesta.",
+    "confirm_other": "{{count}} registros pasan a la versión actual. Los campos nuevos entran vacíos y no se borra ninguna respuesta.",
+    "started": "Actualización iniciada",
+    "done": "Todos los registros están en la versión actual"
+  },
+  "scope": {
+    "title": "¿Dónde aplicar los cambios?",
+    "description": "Este modelo está en {{usage}}.",
+    "changes": "Qué cambia",
+    "choice": "Alcance de los cambios",
+    "new": "Solo en los próximos vínculos",
+    "newHint": "Quienes ya lo usan quedan como están",
+    "all": "También en quienes ya lo usan",
+    "allHint": "{{usage}}, en segundo plano",
+    "allNotice": "Los campos nuevos entran vacíos y no se borra ninguna respuesta.",
+    "newNotice": "Cada registro se puede actualizar después, uno por uno o todos a la vez.",
+    "confirm": "Guardar",
+    "change": {
+      "info": "Nombre o descripción del modelo",
+      "added": "Campo nuevo: {{name}}",
+      "removed": "Sale el campo: {{name}}",
+      "removedAnswered_one": "Sale el campo: {{name}} (queda donde hay respuesta, en {{count}} registro)",
+      "removedAnswered_other": "Sale el campo: {{name}} (queda donde hay respuesta, en {{count}} registros)",
+      "retyped": "Tipo nuevo: {{name}} pasa a ser otro campo",
+      "renamed": "Nombre nuevo: {{from}} pasa a {{name}}",
+      "options": "Opciones de {{name}}",
+      "required": "{{name}} pasa a ser obligatorio",
+      "optional": "{{name}} deja de ser obligatorio",
+      "order": "Orden de los campos"
+    }
   }
 }

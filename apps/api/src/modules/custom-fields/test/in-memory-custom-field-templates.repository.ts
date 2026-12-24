@@ -1,27 +1,32 @@
 import { randomUUID } from "node:crypto";
 import {
-  CustomFieldTemplate,
+  type CustomFieldTemplate,
   type CustomFieldTemplateUsage,
 } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import type {
   CustomFieldTemplateData,
   ICustomFieldTemplatesRepository,
+  RolloutTurn,
+  TemplateSave,
 } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import {
-  customFieldTypeLocked,
+  customTemplateInUse,
   customTemplateNameTaken,
 } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 import type { FieldsPlan } from "@modules/custom-fields/domain/value-object/custom-field-plan";
 import { makeTemplate, type TemplateSeed } from "./custom-field.factory";
 
 /** In-memory templates for specs; `answers` says how many records answered
- *  each field. */
+ *  each field, `inUse` which templates were ever linked, and `rollouts` which
+ *  are on their way to the records that have an earlier version. */
 export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTemplatesRepository {
   readonly rows = new Map<
     string,
     { accountId: string; template: CustomFieldTemplate }
   >();
   readonly answers = new Map<string, number>();
+  readonly inUse = new Set<string>();
+  readonly rollouts = new Set<string>();
   private clock = Date.parse("2026-12-24T12:00:00.000Z");
 
   seed(overrides: TemplateSeed = {}): CustomFieldTemplate {
@@ -52,8 +57,14 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
     return this.of(accountId).filter(({ id }) => ids.includes(id));
   }
 
-  async usage(): Promise<CustomFieldTemplateUsage> {
-    return { answers: this.answers, contactCount: 2, dealCount: 1 };
+  async usage(_: string, id: string): Promise<CustomFieldTemplateUsage> {
+    return {
+      answers: this.answers,
+      contactCount: 2,
+      dealCount: 1,
+      outdatedCount: this.rollouts.has(id) ? 3 : 0,
+      isInUse: this.inUse.has(id),
+    };
   }
 
   private save(
@@ -61,6 +72,7 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
     id: string,
     data: CustomFieldTemplateData,
     plan: FieldsPlan,
+    version = 1,
   ): CustomFieldTemplate {
     const isTaken = this.of(accountId).some(
       (other) =>
@@ -74,6 +86,7 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
     return this.seed({
       id,
       accountId,
+      version,
       ...data,
       fields: [
         ...plan.fields.map((field) => ({
@@ -97,17 +110,61 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
     accountId: string,
     id: string,
     _readAt: Date,
-    data: CustomFieldTemplateData,
-    plan: FieldsPlan,
+    { data, plan, isNewVersion, isRollout }: TemplateSave,
   ): Promise<CustomFieldTemplate | null> {
-    if ((await this.findByIds(accountId, [id])).length === 0) return null;
-    const locked = plan.retyped.filter((field) => this.answers.get(field));
-    if (locked.length > 0) throw customFieldTypeLocked(locked);
-    return this.save(accountId, id, data, plan);
+    const [current] = await this.findByIds(accountId, [id]);
+    if (!current) return null;
+    if (isRollout) this.rollouts.add(id);
+    const version = current.version + (isNewVersion ? 1 : 0);
+    return this.save(accountId, id, data, plan, version);
   }
 
   async delete(accountId: string, id: string): Promise<boolean> {
     if ((await this.findByIds(accountId, [id])).length === 0) return false;
+    if (this.inUse.has(id)) throw customTemplateInUse();
     return this.rows.delete(id);
+  }
+
+  async setArchived(
+    accountId: string,
+    id: string,
+    isArchived: boolean,
+  ): Promise<boolean> {
+    const [current] = await this.findByIds(accountId, [id]);
+    if (!current) return false;
+    const { name, description, version, allFields } = current;
+    this.seed({
+      id,
+      accountId,
+      name,
+      description,
+      version,
+      isArchived,
+      fields: allFields,
+    });
+    return true;
+  }
+
+  async startRollout(accountId: string, id: string): Promise<boolean> {
+    if ((await this.findByIds(accountId, [id])).length === 0) return false;
+    this.rollouts.add(id);
+    return true;
+  }
+
+  async rolloutTurn(
+    _accountId: string,
+    id: string,
+    limit: number,
+  ): Promise<RolloutTurn> {
+    const moved = this.rollouts.delete(id) ? limit : 0;
+    return { moved, isPending: false };
+  }
+
+  async failRollout(_accountId: string, id: string): Promise<void> {
+    this.rollouts.delete(id);
+  }
+
+  async rolloutsInternal(): Promise<{ accountId: string; id: string }[]> {
+    return [...this.rollouts].map((id) => ({ accountId: "a", id }));
   }
 }

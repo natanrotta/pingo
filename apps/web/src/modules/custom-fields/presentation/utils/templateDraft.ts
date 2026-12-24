@@ -15,13 +15,15 @@ export interface FieldDraft {
   id?: string;
   label: string;
   type: CustomFieldType;
+  /** Of a saved field: with another type, it is saved as a new one. */
+  savedType?: CustomFieldType;
   /** Offered now, in order. */
   options: { id: string; label: string }[];
   /** Taken out of the field: the same label brings one back. */
   archived: CustomFieldOption[];
   isRequired: boolean;
   defaultValue: CustomFieldValue | null;
-  /** Records that answered it: above zero, its type is locked. */
+  /** Records that answered it. */
   answerCount: number;
 }
 
@@ -92,6 +94,7 @@ export const draftOfTemplate = (
     id: field.id,
     label: field.label,
     type: field.type,
+    savedType: field.type,
     options: field.options
       .filter(({ isArchived }) => !isArchived)
       .map(({ id, label }) => ({ id, label })),
@@ -230,3 +233,71 @@ export const toTemplateInput = (draft: TemplateDraft): CreateTemplateInput => ({
 /** Whether saving one would change the other. */
 export const isSameTemplate = (a: TemplateDraft, b: TemplateDraft): boolean =>
   JSON.stringify(toTemplateInput(a)) === JSON.stringify(toTemplateInput(b));
+
+/** Something a save changes in what the records show. */
+export interface TemplateChange {
+  kind:
+    | "info"
+    | "added"
+    | "removed"
+    | "retyped"
+    | "renamed"
+    | "options"
+    | "required"
+    | "optional"
+    | "order";
+  /** Of the field, but for `info` and `order`. */
+  name: string;
+  /** What a renamed one was called. */
+  from?: string;
+  /** Records that answered a removed one. */
+  answerCount?: number;
+}
+
+/** What a save makes a new version of, in words. A default value or what gets
+ *  the template by itself changes no record, so neither is here. */
+export function templateChangesOf(
+  base: TemplateDraft,
+  draft: TemplateDraft,
+): TemplateChange[] {
+  const before = new Map(
+    base.fields.flatMap((field) => (field.id ? [[field.id, field]] : [])),
+  );
+  const changes: TemplateChange[] = [];
+  const [was, is] = [toTemplateInput(base), toTemplateInput(draft)];
+  if (was.name !== is.name || was.description !== is.description)
+    changes.push({ kind: "info", name: is.name });
+  const optionsOf = ({ options }: FieldDraft) =>
+    JSON.stringify(options.map(({ id, label }) => [id, label.trim()]));
+  for (const field of draft.fields) {
+    const name = field.label.trim();
+    const old = field.id ? before.get(field.id) : undefined;
+    if (!old) changes.push({ kind: "added", name });
+    else if (old.type !== field.type) changes.push({ kind: "retyped", name });
+    else {
+      if (old.label !== name)
+        changes.push({ kind: "renamed", name, from: old.label });
+      if (optionsOf(old) !== optionsOf(field))
+        changes.push({ kind: "options", name });
+      if (old.isRequired !== field.isRequired)
+        changes.push({
+          kind: field.isRequired ? "required" : "optional",
+          name,
+        });
+    }
+  }
+  const kept = draft.fields.flatMap(({ id }) => (id ? [id] : []));
+  for (const field of base.fields)
+    if (field.id && !kept.includes(field.id))
+      changes.push({
+        kind: "removed",
+        name: field.label,
+        answerCount: field.answerCount,
+      });
+  const order = base.fields.flatMap(({ id }) =>
+    id && kept.includes(id) ? [id] : [],
+  );
+  if (order.some((id, index) => id !== kept[index]))
+    changes.push({ kind: "order", name: "" });
+  return changes;
+}

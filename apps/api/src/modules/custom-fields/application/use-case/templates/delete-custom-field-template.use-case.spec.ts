@@ -11,3 +11,15 @@ it("deletes a template of the account, once", async () => {
   await sut.execute("a", id);
   await expect(sut.execute("a", id)).rejects.toMatchObject(notFound);
 });
+
+it("refuses one a record has, or had: it is archived instead", async () => {
+  const templates = new InMemoryCustomFieldTemplatesRepository();
+  const { id } = templates.seed();
+  templates.inUse.add(id);
+  await expect(
+    new DeleteCustomFieldTemplateUseCase(templates).execute("a", id),
+  ).rejects.toMatchObject({
+    statusCode: 409,
+    code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_IN_USE,
+  });
+});

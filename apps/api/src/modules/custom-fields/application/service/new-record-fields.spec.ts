@@ -20,7 +20,7 @@ describe("readNewRecordFields", () => {
   it("ignores a deleted field, however required it was", async () => {
     await expect(read({ cpf: "1" })).resolves.toEqual({
       templateIds: [template.id],
-      values: [{ fieldId: "cpf", type: "TEXT", value: "1" }],
+      values: [{ fieldId: "cpf", value: "1" }],
     });
   });
 
@@ -44,6 +44,18 @@ describe("readNewRecordFields", () => {
   ])("refuses an answer %s", async (_name, values, code) => {
     await expect(read(values as Record<string, string>)).rejects.toMatchObject({
       code,
+    });
+  });
+
+  it("refuses an archived template", async () => {
+    const archived = templates.seed({ isArchived: true });
+    await expect(
+      readNewRecordFields(templates, "a", {
+        templateIds: [archived.id],
+        values: {},
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED,
     });
   });
 

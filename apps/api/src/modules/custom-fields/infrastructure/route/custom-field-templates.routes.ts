@@ -42,6 +42,24 @@ customFieldTemplateRoutes.put(
   asyncHandler(controller.update.bind(controller)),
 );
 
+customFieldTemplateRoutes.post(
+  "/:id/apply",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.apply.bind(controller)),
+);
+
+customFieldTemplateRoutes.post(
+  "/:id/archive",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.archive.bind(controller)),
+);
+
+customFieldTemplateRoutes.post(
+  "/:id/unarchive",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(controller.unarchive.bind(controller)),
+);
+
 customFieldTemplateRoutes.delete(
   "/:id",
   validateRequest({ params: UuidParamSchema }),

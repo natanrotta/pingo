@@ -14,11 +14,9 @@ export interface FieldShape {
   options: CustomFieldOptionDTO[];
 }
 
-/** An answer to store; `null` clears it. `type` is the field's when it was
- *  checked: a field that changed since refuses it. */
+/** An answer to store; `null` clears it. */
 export interface CustomValueWrite {
   fieldId: string;
-  type: CustomFieldType;
   value: CustomFieldValue | null;
 }
 

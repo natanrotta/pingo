@@ -10,6 +10,8 @@ const customFields = vi.hoisted(() => ({
   getRecord: vi.fn(),
   linkTemplate: vi.fn(),
   unlinkTemplate: vi.fn(),
+  upgradeTemplate: vi.fn(),
+  hideField: vi.fn(),
   saveValues: vi.fn(),
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories: { customFields } }));
@@ -44,10 +46,14 @@ const personal = makeCustomTemplate({
   ],
 });
 const company = makeCustomTemplate({ id: "t2", name: "Empresa" });
-const recordWith = (cpf: string | null): RecordCustomFields => ({
+const recordWith = (
+  cpf: string | null,
+  isOutdated = false,
+): RecordCustomFields => ({
   templates: [
     {
       ...personal,
+      isOutdated,
       fields: [
         { ...personal.fields[0]!, value: cpf, isArchived: false },
         { ...personal.fields[1]!, value: "4.555", isArchived: true },
@@ -90,6 +96,70 @@ describe("RecordFieldsPanel", () => {
     expect(screen.queryByLabelText(/^RG/)).toBeNull();
   });
 
+  it("goes to the newer version only when asked, with nothing unsaved", async () => {
+    customFields.getRecord.mockResolvedValue(recordWith("1", true));
+    customFields.upgradeTemplate.mockResolvedValue(recordWith("1"));
+    renderWithProviders(<Harness />);
+    const cpf = await screen.findByLabelText(/^CPF/);
+    const upgrade = screen.getByRole("button", { name: "Atualizar" });
+    await userEvent.type(cpf, "2");
+    expect(upgrade).toBeDisabled();
+    await userEvent.type(cpf, "{Backspace}");
+    await userEvent.click(upgrade);
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(customFields.upgradeTemplate).not.toHaveBeenCalled();
+    await userEvent.click(confirm.getByRole("button", { name: "Atualizar" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Há uma versão mais nova/)).toBeNull(),
+    );
+    expect(customFields.upgradeTemplate).toHaveBeenCalledWith(
+      "deal",
+      "d1",
+      "t1",
+    );
+  });
+
+  it("takes a field out of this record only, one outside its version too", async () => {
+    const [shown] = recordWith("1").templates;
+    customFields.hideField.mockResolvedValue({
+      templates: [{ ...shown!, fields: [shown!.fields[1]!] }],
+    });
+    renderWithProviders(<Harness />);
+    expect(
+      await screen.findByRole("button", { name: "Remover RG daqui" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remover CPF daqui" }),
+    );
+    expect(
+      await screen.findByText(/O campo sai só deste registro/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remover" }));
+    expect(
+      await screen.findByText(/Todos os campos deste modelo foram removidos/),
+    ).toBeInTheDocument();
+    expect(customFields.hideField).toHaveBeenCalledWith(
+      "deal",
+      "d1",
+      "t1",
+      "cpf",
+    );
+  });
+
+  it("says that what leaves an archived template needs it back first", async () => {
+    const [shown] = recordWith("1").templates;
+    customFields.getRecord.mockResolvedValue({
+      templates: [{ ...shown!, isArchived: true }],
+    });
+    renderWithProviders(<Harness />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Desvincular Dados pessoais" }),
+    );
+    expect(
+      await screen.findByText(/para vincular de novo, será preciso reativar/),
+    ).toBeInTheDocument();
+  });
+
   const openLinking = async () => {
     renderWithProviders(<Harness />);
     await screen.findByLabelText(/^CPF/);
@@ -103,13 +173,19 @@ describe("RecordFieldsPanel", () => {
 
   it("links at once what was picked among the templates it does not have", async () => {
     const third = makeCustomTemplate({ id: "t3", name: "Contrato" });
-    customFields.listTemplates.mockResolvedValue([personal, company, third]);
+    customFields.listTemplates.mockResolvedValue([
+      personal,
+      company,
+      third,
+      makeCustomTemplate({ id: "t4", name: "Antigo", isArchived: true }),
+    ]);
     const dialog = await openLinking();
     expect(await dialog.findAllByRole("checkbox")).toHaveLength(2);
     expect(dialog.getByText("4 de 5 vagas livres")).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Vincular" })).toBeDisabled();
-    // Only an admin makes templates.
-    expect(dialog.queryByRole("link", { name: "Criar modelo" })).toBeNull();
+    expect(
+      dialog.getByRole("link", { name: "Criar modelo" }),
+    ).toBeInTheDocument();
 
     await userEvent.click(dialog.getByRole("checkbox", { name: "Empresa" }));
     // What the search hides stays picked.
@@ -137,7 +213,10 @@ describe("RecordFieldsPanel", () => {
       ...others,
     ]);
     const linked: RecordCustomFields = {
-      templates: [...recordWith("1").templates, { ...company, fields: [] }],
+      templates: [
+        ...recordWith("1").templates,
+        { ...company, isOutdated: false, fields: [] },
+      ],
     };
     customFields.linkTemplate.mockImplementation(
       async (_kind: string, _id: string, templateId: string) => {

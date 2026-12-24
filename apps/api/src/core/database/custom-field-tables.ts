@@ -1,4 +1,4 @@
-import type { CustomFieldType, CustomFieldValue } from "@pingo/shared-types";
+import type { CustomFieldValue } from "@pingo/shared-types";
 import type { Prisma } from "@generated/prisma/client";
 import { ConflictError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -15,14 +15,13 @@ export interface CustomFieldRecord {
 
 export interface CustomValue {
   fieldId: string;
-  /** What the field was when the answer was checked. */
-  type: CustomFieldType;
   /** `null` clears it. */
   value: CustomFieldValue | null;
 }
 
 const linkedTemplate = {
   template: { include: { fields: { orderBy: { position: "asc" } } } },
+  linked_version: true,
 } as const satisfies Prisma.contact_custom_templateInclude;
 
 const IN_LINK_ORDER = [
@@ -31,6 +30,19 @@ const IN_LINK_ORDER = [
 ] as const satisfies Prisma.contact_custom_templateOrderByWithRelationInput[];
 
 const LINKED = { deleted_at: null, template: { deleted_at: null } } as const;
+
+interface NewLink {
+  template_id: string;
+  version: number;
+  created_at: Date;
+}
+
+interface LinkChange {
+  deleted_at?: Date | null;
+  created_at?: Date;
+  version?: number;
+  hidden_field_ids?: string[];
+}
 
 /** The two pairs of tables behind one set of calls. */
 export function customFieldTables(tx: Tx, record: CustomFieldRecord) {
@@ -62,14 +74,11 @@ export function customFieldTables(tx: Tx, record: CustomFieldRecord) {
         tx.contact_custom_template.findFirst({
           where: { contact_id, account_id, template_id },
         }),
-      createLinks: (rows: { template_id: string; created_at: Date }[]) =>
+      createLinks: (rows: NewLink[]) =>
         tx.contact_custom_template.createMany({
           data: rows.map((row) => ({ ...row, account_id, contact_id })),
         }),
-      setLink: (
-        template_id: string,
-        data: { deleted_at: Date | null; created_at?: Date },
-      ) =>
+      setLink: (template_id: string, data: LinkChange) =>
         tx.contact_custom_template.updateMany({
           where: { contact_id, account_id, template_id },
           data,
@@ -118,14 +127,11 @@ export function customFieldTables(tx: Tx, record: CustomFieldRecord) {
       tx.deal_custom_template.findFirst({
         where: { deal_id, account_id, template_id },
       }),
-    createLinks: (rows: { template_id: string; created_at: Date }[]) =>
+    createLinks: (rows: NewLink[]) =>
       tx.deal_custom_template.createMany({
         data: rows.map((row) => ({ ...row, account_id, deal_id })),
       }),
-    setLink: (
-      template_id: string,
-      data: { deleted_at: Date | null; created_at?: Date },
-    ) =>
+    setLink: (template_id: string, data: LinkChange) =>
       tx.deal_custom_template.updateMany({
         where: { deal_id, account_id, template_id },
         data,
@@ -159,8 +165,8 @@ const templateChanged = () =>
     ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
   );
 
-/** The answers, once each field is still what it was when they were checked: a
- *  save of the template holds its fields while it looks for answers. */
+/** The answers, once each field is still one the record shows: its version may
+ *  have moved since they were checked. The caller holds the record. */
 export async function writeCustomValues(
   tx: Tx,
   record: CustomFieldRecord,
@@ -168,16 +174,15 @@ export async function writeCustomValues(
 ): Promise<void> {
   if (values.length === 0) return;
   const ids = values.map(({ fieldId }) => fieldId);
-  const live = await tx.$queryRaw<{ id: string; type: CustomFieldType }[]>`
-    SELECT id, type FROM custom_field
-    WHERE id = ANY(${ids}::text[]) AND account_id = ${record.accountId}
-      AND deleted_at IS NULL
-    ORDER BY id
-    FOR SHARE`;
-  const types = new Map(live.map(({ id, type }) => [id, type]));
-  if (values.some(({ fieldId, type }) => types.get(fieldId) !== type))
-    throw templateChanged();
   const tables = customFieldTables(tx, record);
+  const shown = new Set(
+    (await tables.links()).flatMap(({ linked_version, hidden_field_ids }) =>
+      (linked_version.fields as unknown as { id: string }[])
+        .map(({ id }) => id)
+        .filter((id) => !hidden_field_ids.includes(id)),
+    ),
+  );
+  if (ids.some((id) => !shown.has(id))) throw templateChanged();
   await tables.clearValues(ids);
   await tables.createValues(
     values.flatMap(({ fieldId, value }) =>
@@ -188,7 +193,7 @@ export async function writeCustomValues(
 
 /**
  * The custom fields of a record inserted in this transaction: exactly these
- * templates and answers, in place of the ones the triggers
+ * templates, in their last version, and answers, in place of the ones the triggers
  * `contact_custom_defaults` and `deal_custom_defaults` gave it.
  */
 export async function replaceCustomFields(
@@ -200,17 +205,20 @@ export async function replaceCustomFields(
   await tables.clearValues();
   await tables.clearLinks();
   if (fields.templateIds.length === 0) return;
-  const live = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM custom_field_template
+  const live = await tx.$queryRaw<{ id: string; version: number }[]>`
+    SELECT id, version FROM custom_field_template
     WHERE id = ANY(${fields.templateIds}::text[])
-      AND account_id = ${record.accountId} AND deleted_at IS NULL
+      AND account_id = ${record.accountId}
+      AND deleted_at IS NULL AND archived_at IS NULL
     ORDER BY id
     FOR SHARE`;
   if (live.length !== fields.templateIds.length) throw templateChanged();
+  const versions = new Map(live.map(({ id, version }) => [id, version]));
   const now = Date.now();
   await tables.createLinks(
     fields.templateIds.map((template_id, index) => ({
       template_id,
+      version: versions.get(template_id)!,
       // They show in the order they were linked.
       created_at: new Date(now + index),
     })),

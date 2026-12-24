@@ -344,7 +344,8 @@ jobs of every module; each one lives in its module's `infrastructure/job/` and c
 clock to look at the tables, but the two things that are a clock themselves.
 
 - **A job is asked for by the event that makes it due**: a use case asks through a port of its module
-  (`IEmailSendQueue`, `IScheduledMessageQueue`, `IWebhookQueue`, `IDeviceProfileQueue`; generic: `IJobQueue`), and a new event of a device
+  (`IEmailSendQueue`, `IScheduledMessageQueue`, `IWebhookQueue`, `IDeviceProfileQueue`,
+  `ICustomFieldRolloutQueue`; generic: `IJobQueue`), and a new event of a device
   (`DeviceEventsListener`, Postgres `LISTEN`) asks for the jobs of that device. A time to come (a schedule, a retry,
   the end of a pause) is the job's `runAt`.
 - **Every queue is `stately` and every job has a key** (the account, the device, the URL): per key one job waits and one

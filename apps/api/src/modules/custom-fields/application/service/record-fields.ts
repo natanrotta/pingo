@@ -6,22 +6,17 @@ import type {
 } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
 import { recordNotFound } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 
-/** A deleted field only shows where it was answered. */
+/** A field that is not in the version of the record only shows where it was
+ *  answered. */
 export const recordCustomFieldsDTO = ({
   templates,
   values,
 }: RecordCustomFields): RecordCustomFieldsDTO => ({
-  templates: templates.map(({ id, name, description, allFields }) => ({
-    id,
-    name,
-    description,
-    fields: allFields
-      .filter((field) => !field.isDeleted || values.has(field.id))
-      .map(({ isDeleted, ...field }) => ({
-        ...field,
-        value: values.get(field.id) ?? null,
-        isArchived: isDeleted,
-      })),
+  templates: templates.map(({ fields, ...template }) => ({
+    ...template,
+    fields: fields
+      .filter((field) => !field.isArchived || values.has(field.id))
+      .map((field) => ({ ...field, value: values.get(field.id) ?? null })),
   })),
 });
 
