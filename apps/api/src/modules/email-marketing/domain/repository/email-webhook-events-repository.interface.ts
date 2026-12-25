@@ -34,5 +34,12 @@ export interface IEmailWebhookEventsRepository {
    */
   applyInternal(delivery: EmailWebhookDelivery): Promise<EmailWebhookOutcome>;
   /** Deletes the deliveries received before `before`. How many. */
+  /** Tells the account's log of a click, once. One taken back meanwhile, or
+   *  of an e-mail that is not a campaign's, tells nothing. */
+  tellClickInternal(
+    accountId: string,
+    emailId: string,
+    at: Date,
+  ): Promise<void>;
   purge(before: Date): Promise<number>;
 }

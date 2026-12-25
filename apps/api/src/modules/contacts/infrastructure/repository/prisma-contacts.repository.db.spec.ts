@@ -227,6 +227,23 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
         campaigns: { participated: [first], notParticipated: [second] },
       }),
     ).toEqual(["Bia"]);
+    // Bia became Caio: what she was sent is his.
+    await prisma.email_campaign_recipient.updateMany({
+      where: { campaign_id: first, contact_id: bia.id },
+      data: { opened_at: new Date(), clicked_at: new Date() },
+    });
+    await prisma.contact.update({
+      where: { id: bia.id },
+      data: { merged_into_id: caio.id, deleted_at: new Date() },
+    });
+    for (const did of ["participated", "opened", "clicked"] as const) {
+      expect(await names({ campaigns: { [did]: [first] } }), did).toEqual(
+        did === "participated" ? ["Caio", "Ana"] : ["Caio"],
+      );
+    }
+    expect(await names({ campaigns: { notParticipated: [first] } })).toEqual(
+      [],
+    );
     // Another account's campaign matches no contact of this one.
     expect(await names({ campaigns: { participated: [foreign] } })).toEqual([]);
     expect(

@@ -1,5 +1,6 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import { deleteWebhookQuietly } from "@modules/email-marketing/application/service/email-webhook.service";
 import type { IEmailCampaignProvider } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
 import type { IEmailCampaignsRepository } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
@@ -23,7 +24,7 @@ export class DisconnectEmailConnectionUseCase {
     private readonly logger: ILoggerProvider,
   ) {}
 
-  async execute(accountId: string): Promise<void> {
+  async execute(accountId: string, origin: ChangeOrigin): Promise<void> {
     const found = await this.connections.findWithKey(accountId);
     if (found?.connection.webhookId) {
       await deleteWebhookQuietly(
@@ -38,6 +39,7 @@ export class DisconnectEmailConnectionUseCase {
       accountId,
       ["SENDING", "SCHEDULED"],
       "disconnected",
+      origin,
     );
     await this.connections.delete(accountId);
   }

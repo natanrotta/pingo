@@ -48,7 +48,9 @@ export const EmailWebhookPayloadSchema = z.discriminatedUnion("type", [
   at.extend({
     type: z.literal("email.clicked"),
     data: emailData.extend({
-      click: z.object({ timestamp: instant.nullish() }).nullish(),
+      click: z
+        .object({ timestamp: instant.nullish(), link: z.unknown() })
+        .nullish(),
     }),
   }),
   at.extend({
@@ -114,7 +116,17 @@ export function parseEmailWebhookPayload(
         openAt: event.data.open?.timestamp ?? null,
         openReason: event.data.open?.reason ?? null,
       };
-    case "email.clicked":
+    case "email.clicked": {
+      const link = event.data.click?.link;
+      return {
+        type: event.type,
+        createdAt,
+        emailId: event.data.email_id,
+        clickAt: event.data.click?.timestamp ?? null,
+        // An odd one is no reason to lose the click.
+        link: typeof link === "string" ? link : null,
+      };
+    }
     case "email.prefetched":
       return {
         type: event.type,

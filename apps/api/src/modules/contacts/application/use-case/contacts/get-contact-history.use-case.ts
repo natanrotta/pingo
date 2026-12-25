@@ -1,6 +1,6 @@
 import { inject, injectable } from "tsyringe";
 import {
-  type AccountEventKind,
+  type HistoryEventKind,
   accountEventKind,
   type AccountEventType,
   type AccountHistoryDTO,
@@ -20,7 +20,7 @@ export interface GetContactHistoryInput {
   types: readonly AccountEventType[];
   /** The channels whose chats it may see. */
   channels: readonly DeviceType[];
-  kind?: AccountEventKind | undefined;
+  kind?: HistoryEventKind | undefined;
   limit?: number | undefined;
 }
 

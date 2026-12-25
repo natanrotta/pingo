@@ -369,6 +369,19 @@ describe("AgentGatherer", () => {
     expect(audience.holdersOf).toHaveBeenCalledExactlyOnceWith(ACCOUNT, ["c1"]);
   });
 
+  it("what a contact did with an e-mail goes with its changes, to the same agents", async () => {
+    const { gather, audience } = setup({ id: "g1" }, { id: "g2" });
+    audience.holdersOf.mockResolvedValue([
+      holder({ agentId: "g1", pipelineId: "p1" }),
+    ]);
+    const works = await gather([
+      event("contact.updated", { contactId: "c1" }),
+      event("email.clicked", { contactId: "c1" }),
+      event("email.delivered", { contactId: "c1" }),
+    ]);
+    expect(heard(works)).toEqual([["g1", "contact:c1", 2]]);
+  });
+
   it("a conversation that starts, written once per deal, is one event", async () => {
     const { gather, audience } = setup({ id: "g1" });
     audience.holdersOf.mockResolvedValue([

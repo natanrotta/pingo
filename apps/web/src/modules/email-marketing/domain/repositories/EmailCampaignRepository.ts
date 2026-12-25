@@ -1,3 +1,4 @@
+import type { ContactEmailDTO } from "@pingo/shared-types";
 import type {
   CreateEmailCampaignInput,
   EmailAudiencePreview,
@@ -31,6 +32,11 @@ export interface EmailCampaignRepository {
     query: EmailRecipientQuery,
     signal?: AbortSignal,
   ): Promise<EmailRecipientPage>;
+  /** What a contact was sent, the newest first. */
+  listByContact(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactEmailDTO[]>;
   schedule(id: string, scheduledAt: string): Promise<EmailCampaign>;
   run(id: string, command: EmailCampaignCommand): Promise<EmailCampaign>;
   /** Who an audience reaches, saving nothing. */

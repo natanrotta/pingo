@@ -156,6 +156,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve(ListMessagesUseCase)",
     "container .resolve(ListContactDealsUseCase)",
     "container.resolve(GetContactHistoryUseCase)",
+    "container .resolve(ListContactEmailsUseCase)",
     "container.resolve(ListAiActionsUseCase)",
     "container.resolve(GetContactUseCase)",
     "container.resolve(ListDealNotesUseCase)",

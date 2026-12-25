@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailCampaignDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import {
   assertConnected,
@@ -26,6 +27,7 @@ export class ResumeEmailCampaignUseCase {
   async execute(
     accountId: string,
     id: string,
+    origin: ChangeOrigin,
     now = new Date(),
   ): Promise<EmailCampaignDTO> {
     const campaign = await loadCampaign(this.campaigns, accountId, id, [
@@ -35,6 +37,7 @@ export class ResumeEmailCampaignUseCase {
     const done = await this.campaigns.transition(accountId, id, {
       from: ["PAUSED"],
       to: "SENDING",
+      origin,
       pausedReason: null,
       // Paused while scheduled (a disconnection): it sends now, unscheduled.
       scheduledAt: null,

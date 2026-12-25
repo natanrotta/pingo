@@ -1,5 +1,6 @@
 import type {
   EmailRecipientDTO,
+  EmailRecipientEventDTO,
   EmailRecipientStatus,
 } from "@pingo/shared-types";
 
@@ -14,6 +15,8 @@ export interface EmailRecipientProps {
   deliveredAt: Date | null;
   openedAt: Date | null;
   clickedAt: Date | null;
+  /** The event the list was filtered by. */
+  event?: EmailRecipientEventDTO | null;
 }
 
 /** One contact of a campaign. */
@@ -42,6 +45,7 @@ export class EmailRecipient {
       deliveredAt: this.props.deliveredAt?.toISOString() ?? null,
       openedAt: this.props.openedAt?.toISOString() ?? null,
       clickedAt: this.props.clickedAt?.toISOString() ?? null,
+      event: this.props.event ?? null,
     };
   }
 }

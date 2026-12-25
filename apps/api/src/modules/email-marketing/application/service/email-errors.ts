@@ -75,6 +75,13 @@ export const emailDailyLimitAbovePlan = (max: number): ValidationError =>
     ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN,
   );
 
+export const emailContactNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Contact not found",
+    undefined,
+    ErrorCodes.CONTACT_NOT_FOUND,
+  );
+
 export const emailTemplateNotFound = (): NotFoundError =>
   new NotFoundError(
     "E-mail template not found",

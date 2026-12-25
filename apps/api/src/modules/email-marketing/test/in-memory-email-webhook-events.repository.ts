@@ -34,6 +34,16 @@ export class InMemoryEmailWebhookEventsRepository implements IEmailWebhookEvents
       : "applied";
   }
 
+  readonly told: { accountId: string; emailId: string; at: Date }[] = [];
+
+  async tellClickInternal(
+    accountId: string,
+    emailId: string,
+    at: Date,
+  ): Promise<void> {
+    this.told.push({ accountId, emailId, at });
+  }
+
   async purge(before: Date): Promise<number> {
     const kept = this.applied.filter((d) => d.receivedAt >= before);
     const count = this.applied.length - kept.length;

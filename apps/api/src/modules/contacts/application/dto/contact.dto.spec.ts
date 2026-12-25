@@ -42,9 +42,19 @@ describe("ListContactsDTOSchema", () => {
   it("takes the campaigns a contact was or was not in, each id once", () => {
     expect(
       ListContactsDTOSchema.parse({
-        campaigns: { participated: [TAG, TAG], notParticipated: [TAG] },
+        campaigns: {
+          participated: [TAG, TAG],
+          notParticipated: [TAG],
+          opened: [TAG, TAG],
+          clicked: [TAG],
+        },
       }).campaigns,
-    ).toEqual({ participated: [TAG], notParticipated: [TAG] });
+    ).toEqual({
+      participated: [TAG],
+      notParticipated: [TAG],
+      opened: [TAG],
+      clicked: [TAG],
+    });
     expect(ListContactsDTOSchema.parse({ campaigns: {} }).campaigns).toEqual(
       {},
     );
@@ -61,7 +71,7 @@ describe("ListContactsDTOSchema", () => {
         ),
       },
     },
-    { campaigns: { opened: [TAG] } },
+    { campaigns: { opened: ["x"] } },
     { tagIds: [] },
     { tagIds: ["x"] },
     { tagMatch: "none" },

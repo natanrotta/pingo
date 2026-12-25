@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { container } from "tsyringe";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   DisconnectEmailConnectionUseCase,
   EnableEmailTrackingUseCase,
@@ -44,7 +45,7 @@ export class EmailConnectionController {
   async disconnect(req: Request, res: Response): Promise<Response> {
     await container
       .resolve(DisconnectEmailConnectionUseCase)
-      .execute(req.auth.accountId);
+      .execute(req.auth.accountId, userOrigin(req.auth.userId));
     return res.status(204).send();
   }
 

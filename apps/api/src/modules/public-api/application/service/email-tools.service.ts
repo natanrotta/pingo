@@ -7,7 +7,7 @@ import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import {
   EMAIL_CAMPAIGN_STATUSES,
-  EMAIL_RECIPIENT_ENGAGEMENTS,
+  EMAIL_RECIPIENT_EVENT_TYPES,
   EMAIL_RECIPIENT_STATUSES,
   type EmailCampaignDTO,
   type EmailTemplateDTO,
@@ -92,14 +92,14 @@ export const EMAIL_TOOLS: WhatsAppTool[] = [
     output: emailCampaignsGetOutput,
     title: "One e-mail campaign",
     description:
-      "One campaign with its recipients by status (counts), what they did (metrics: delivered, opened, clicked, bounced, unsubscribed and the rates), how many days the rest takes (estimatedDays) and the account's quota of the day (sentToday, dailyLimit, remaining, resetsAt). Pass recipients (an object, {} for the first page) to also get a page of who the campaign goes to, filtered by status, by who opened or clicked, or by a piece of the e-mail or name; pass its nextCursor back as recipients.cursor.",
+      "One campaign with its recipients by status (counts), what they did (metrics: delivered, opened, clicked, bounced, unsubscribed and the rates), how many days the rest takes (estimatedDays) and the account's quota of the day (sentToday, dailyLimit, remaining, resetsAt). Pass recipients (an object, {} for the first page) to also get a page of who the campaign goes to, filtered by status, by event (who it happened to, each with how many times and when), or by a piece of the e-mail or name; pass its nextCursor back as recipients.cursor.",
     properties: {
       campaignId: { type: "string", description: "From email_campaigns_list." },
       recipients: {
         type: "object",
         properties: {
           status: { type: "string", enum: [...EMAIL_RECIPIENT_STATUSES] },
-          engaged: { type: "string", enum: [...EMAIL_RECIPIENT_ENGAGEMENTS] },
+          event: { type: "string", enum: [...EMAIL_RECIPIENT_EVENT_TYPES] },
           search: { type: "string" },
           cursor: { type: "string" },
           limit: { type: "integer", minimum: 1, maximum: 100 },

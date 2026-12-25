@@ -11,10 +11,13 @@ import type { Contact, ContactNameSource } from "../entity/contact.entity";
 import type { Phone } from "../value-object/phone";
 
 /** E-mail campaigns of the account: the contact is a recipient, not skipped,
- *  of every one of `participated` and of none of `notParticipated`. */
+ *  of every one of `participated` and of none of `notParticipated`, and
+ *  opened, or clicked, every one of the others. */
 export interface ContactCampaignFilter {
   participated?: string[];
   notParticipated?: string[];
+  opened?: string[];
+  clicked?: string[];
 }
 
 export interface ContactFilter {

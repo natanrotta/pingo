@@ -260,6 +260,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(30),
         emailId,
         clickAt: at(30),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       let row = await recipient();
       expect(row.clicked_at).toEqual(at(30));
@@ -289,6 +290,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(50),
         emailId,
         clickAt: at(50),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       await apply({
         type: "email.prefetched",
@@ -299,6 +301,226 @@ describe.skipIf(noTestDatabase)(
       row = await recipient();
       expect(row.clicked_at).toBeNull();
       expect(row.opened_at).toEqual(at(40));
+    });
+
+    const happened = async () =>
+      (
+        await prisma.email_recipient_event.findMany({
+          where: { recipient_id: recipientId },
+          orderBy: [{ occurred_at: "asc" }, { type: "asc" }],
+        })
+      ).map(({ type, occurred_at }) => [type, occurred_at]);
+    const told = () =>
+      prisma.account_event.findMany({
+        where: { account_id: accountId, type: { startsWith: "email." } },
+        orderBy: { ordinal: "asc" },
+      });
+    const click = (seconds: number) =>
+      apply({
+        type: "email.clicked",
+        createdAt: at(seconds),
+        emailId,
+        clickAt: at(seconds),
+        link: "https://cuidda.digital/oferta?u=1",
+      });
+    const open = (seconds: number) =>
+      apply({
+        type: "email.opened",
+        createdAt: at(seconds),
+        emailId,
+        openAt: at(seconds),
+        openReason: null,
+      });
+    const retract = (seconds: number) =>
+      apply({
+        type: "email.prefetched",
+        createdAt: at(seconds + 1),
+        emailId,
+        clickAt: at(seconds),
+      });
+
+    it("keeps each open and click, tells each once, and counts them for the contact", async () => {
+      await apply({ type: "email.sent", createdAt: at(1), emailId });
+      await apply({ type: "email.delivered", createdAt: at(5), emailId });
+      // Another delivery of the same thing is one event.
+      await apply({ type: "email.delivered", createdAt: at(6), emailId });
+      await open(10);
+      await open(10);
+      await open(20);
+      await click(30);
+      expect(await happened()).toEqual([
+        ["SENT", at(1)],
+        ["DELIVERED", at(5)],
+        ["OPENED", at(10)],
+        ["OPENED", at(20)],
+        ["OPENED", new Date(at(30).getTime() - 1)],
+        ["CLICKED", at(30)],
+      ]);
+
+      const before = await told();
+      expect(before.map(({ type }) => type)).toEqual([
+        "email.delivered",
+        "email.opened",
+        "email.opened",
+      ]);
+      await events.tellClickInternal(accountId, emailId, at(30));
+      await events.tellClickInternal(accountId, emailId, at(30));
+      const row = await recipient();
+      expect((await told()).slice(before.length)).toEqual([
+        expect.objectContaining({
+          type: "email.clicked",
+          occurred_at: at(30),
+          campaign_id: campaignId,
+          contact_id: row.contact_id,
+          payload: {
+            recipientId,
+            campaignName: "Campanha",
+            link: "https://cuidda.digital/oferta",
+          },
+        }),
+      ]);
+
+      const [email] = await campaigns.listByContact(
+        accountId,
+        row.contact_id,
+        10,
+      );
+      expect(email).toMatchObject({
+        campaignName: "Campanha",
+        links: ["https://cuidda.digital/oferta"],
+      });
+      expect(email?.events.map(({ type, count }) => [type, count])).toEqual([
+        ["SENT", 1],
+        ["DELIVERED", 1],
+        ["OPENED", 2],
+        ["CLICKED", 1],
+      ]);
+      const clicked = await campaigns.listRecipients(accountId, campaignId, {
+        event: "CLICKED",
+        limit: 10,
+      });
+      expect(clicked.recipients.map((r) => r.toDTO(null).event)).toEqual([
+        {
+          type: "CLICKED",
+          count: 1,
+          firstAt: at(30).toISOString(),
+          lastAt: at(30).toISOString(),
+        },
+      ]);
+    });
+
+    it("a machine's click is told to nobody and leaves the lists", async () => {
+      await click(30);
+      await retract(30);
+      await events.tellClickInternal(accountId, emailId, at(30));
+      expect(await happened()).toEqual([]);
+      expect(await told()).toEqual([]);
+      const clicked = await campaigns.listRecipients(accountId, campaignId, {
+        event: "CLICKED",
+        limit: 10,
+      });
+      expect(clicked.recipients).toEqual([]);
+
+      // Taken back before it came: it never gets in.
+      await retract(60);
+      await click(60);
+      expect(await happened()).toEqual([]);
+    });
+
+    it("a machine's click never stays when both come at once", async () => {
+      for (const second of [30, 40, 50, 60, 70, 80]) {
+        await Promise.all([click(second), retract(second)]);
+        expect(await happened()).toEqual([]);
+        expect(await recipient()).toMatchObject({
+          clicked_at: null,
+          opened_at: null,
+        });
+      }
+    });
+
+    it("dates the opens by the real ones, when there is one", async () => {
+      await open(20);
+      await click(90);
+      const opened = await campaigns.listRecipients(accountId, campaignId, {
+        event: "OPENED",
+        limit: 10,
+      });
+      expect(opened.recipients.map((r) => r.toDTO(null).event)).toEqual([
+        {
+          type: "OPENED",
+          count: 1,
+          firstAt: at(20).toISOString(),
+          lastAt: at(20).toISOString(),
+        },
+      ]);
+    });
+
+    it("of a deleted contact is kept and told to nobody", async () => {
+      await prisma.contact.updateMany({
+        where: { account_id: accountId },
+        data: { deleted_at: new Date() },
+      });
+      await open(20);
+      await click(30);
+      await events.tellClickInternal(accountId, emailId, at(30));
+      expect((await happened()).map(([type]) => type)).toEqual([
+        "OPENED",
+        "OPENED",
+        "CLICKED",
+      ]);
+      expect(await told()).toEqual([]);
+    });
+
+    it("a person's click after a machine's stays, and dates the recipient", async () => {
+      await click(30);
+      await click(90);
+      await retract(30);
+      expect(await happened()).toEqual([
+        ["OPENED", new Date(at(90).getTime() - 1)],
+        ["CLICKED", at(90)],
+      ]);
+      expect(await recipient()).toMatchObject({
+        clicked_at: at(90),
+        opened_at: new Date(at(90).getTime() - 1),
+        opened_by_click: true,
+      });
+    });
+
+    it("tells a bounce with its kind, and a complaint", async () => {
+      await apply({
+        type: "email.bounced",
+        createdAt: at(3),
+        emailId,
+        bounceType: "Permanent",
+      });
+      await apply({ type: "email.complained", createdAt: at(4), emailId });
+      expect(
+        (await told()).map(({ type, payload }) => [
+          type,
+          (payload as { reason?: string }).reason,
+        ]),
+      ).toEqual([
+        ["email.bounced", "permanent"],
+        ["email.complained", undefined],
+      ]);
+    });
+
+    it("is about the contact its own was merged into", async () => {
+      const { contact_id } = await recipient();
+      const kept = await prisma.contact.create({
+        data: { account_id: accountId, source: "MANUAL", name: "Ana B" },
+      });
+      await prisma.contact.update({
+        where: { id: contact_id },
+        data: { merged_into_id: kept.id, deleted_at: new Date() },
+      });
+      await apply({ type: "email.sent", createdAt: at(1), emailId });
+      await open(10);
+      expect((await told())[0]?.contact_id).toBe(kept.id);
+      expect(
+        await campaigns.listByContact(accountId, kept.id, 10),
+      ).toHaveLength(1);
+      expect(await campaigns.listByContact(otherId, kept.id, 10)).toEqual([]);
     });
 
     it("records nothing for an e-mail no recipient has yet, unless told to", async () => {
@@ -497,6 +719,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(30),
         emailId,
         clickAt: at(30),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       await apply({
         type: "email.opened",
@@ -515,6 +738,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(90),
         emailId,
         clickAt: at(90),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       row = await recipient();
       expect(row.clicked_at).toEqual(at(90));
@@ -527,6 +751,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(50),
         emailId,
         clickAt: at(50),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       await apply({
         type: "email.opened",
@@ -544,6 +769,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(40),
         emailId,
         clickAt: at(40),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       row = await recipient();
       expect(row.clicked_at).toEqual(at(40));
@@ -556,6 +782,7 @@ describe.skipIf(noTestDatabase)(
         createdAt: at(10),
         emailId,
         clickAt: at(10),
+        link: "https://cuidda.digital/oferta?u=1",
       });
       row = await recipient();
       expect(row.clicked_at).toEqual(at(10));

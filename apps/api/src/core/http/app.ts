@@ -20,7 +20,7 @@ import { oauthProtocolRoutes } from "@modules/oauth/infrastructure/route/oauth.r
 import { officialWebhookRoutes } from "@modules/whatsapp-official/infrastructure/route/official-webhook.routes";
 import { instagramWebhookRoutes } from "@modules/instagram/infrastructure/route/instagram-webhook.routes";
 import { publicApiRoutes } from "@modules/public-api/infrastructure/route/public-api.routes";
-import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/infrastructure/provider/hmac-unsubscribe-links.provider";
+import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/domain/value-object/email-webhook-change";
 import { emailUnsubscribeRoutes } from "@modules/email-marketing/infrastructure/route/email-unsubscribe.routes";
 import { EMAIL_WEBHOOK_PATH } from "@modules/email-marketing/infrastructure/provider/public-email-webhook-endpoint.provider";
 import { emailWebhookRoutes } from "@modules/email-marketing/infrastructure/route/email-webhook.routes";

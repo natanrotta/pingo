@@ -191,16 +191,22 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
   }
 
   async purgeMessages(before: Date): Promise<number> {
-    try {
-      // As written in `account_event_message_idx`, or it is not used.
-      return await deleteInBatches(async (limit) => ({
+    // Each as written in its own index (`account_event_message_idx` and
+    // `account_event_email_idx`), or it is not used.
+    const purge = (type: Prisma.Sql) =>
+      deleteInBatches(async (limit) => ({
         count: await prisma.$executeRaw`
           DELETE FROM account_event WHERE id IN (
             SELECT id FROM account_event
-            WHERE type LIKE 'chat.message%' AND created_at < ${before}
+            WHERE ${type} AND created_at < ${before}
             ORDER BY created_at
             LIMIT ${limit})`,
       }));
+    try {
+      return (
+        (await purge(Prisma.sql`type LIKE 'chat.message%'`)) +
+        (await purge(Prisma.sql`type LIKE 'email.%'`))
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

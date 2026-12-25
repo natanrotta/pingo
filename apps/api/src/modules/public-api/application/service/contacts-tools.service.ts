@@ -6,7 +6,11 @@ import {
 import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import { z } from "zod";
-import { CONTACT_EMAIL_FILTERS, TAG_MATCHES } from "@pingo/shared-types";
+import {
+  CONTACT_EMAIL_FILTERS,
+  PLATFORM_FEATURES,
+  TAG_MATCHES,
+} from "@pingo/shared-types";
 import { ListContactsDTOSchema } from "@modules/contacts/application/dto/contact.dto";
 import {
   GetContactUseCase,
@@ -16,6 +20,7 @@ import { ListTagsUseCase } from "@modules/contacts/application/use-case/tags";
 import { ListContactChatsUseCase } from "@modules/conversations/application/use-case/conversations";
 import { ListContactDealsUseCase } from "@modules/pipeline/application/use-case/deals";
 import { ContactsGetArgsSchema } from "@modules/public-api/application/dto/mcp-crm-tool.dto";
+import { ForbiddenError } from "@shared/error";
 import { customFieldsOf } from "./record-fields.service";
 import { readTool } from "./read-tool.builder";
 import { wholeUntrusted } from "./tool-answer";
@@ -81,10 +86,12 @@ export const CONTACTS_TOOLS: WhatsAppTool[] = [
       campaigns: {
         type: "object",
         description:
-          "E-mail campaigns: a recipient of every one of participated and of none of notParticipated.",
+          "E-mail campaigns: a recipient of every one of participated and of none of notParticipated, who opened every one of opened and clicked in every one of clicked.",
         properties: {
           participated: { type: "array", items: { type: "string" } },
           notParticipated: { type: "array", items: { type: "string" } },
+          opened: { type: "array", items: { type: "string" } },
+          clicked: { type: "array", items: { type: "string" } },
         },
         additionalProperties: false,
       },
@@ -92,12 +99,17 @@ export const CONTACTS_TOOLS: WhatsAppTool[] = [
       limit: { type: "integer", minimum: 1, maximum: 100 },
     },
     args: ListContactsDTOSchema,
-    run: async (args, { access }) =>
-      wholeUntrusted(
+    run: async (args, { access }) => {
+      const features = access.features ?? PLATFORM_FEATURES;
+      if (args.campaigns && !features.includes("EMAIL_MARKETING")) {
+        throw new ForbiddenError("Campaign filters unavailable");
+      }
+      return wholeUntrusted(
         await container
           .resolve(ListContactsUseCase)
           .execute({ ...args, accountId: access.accountId }),
-      ),
+      );
+    },
   }),
 
   readTool({

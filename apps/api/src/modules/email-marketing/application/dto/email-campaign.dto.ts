@@ -3,7 +3,7 @@ import {
   EMAIL_CAMPAIGN_ACTIONS,
   EMAIL_CAMPAIGN_LIMITS,
   EMAIL_CAMPAIGN_STATUSES,
-  EMAIL_RECIPIENT_ENGAGEMENTS,
+  EMAIL_RECIPIENT_EVENT_TYPES,
   EMAIL_RECIPIENT_STATUSES,
   TAG_MATCHES,
 } from "@pingo/shared-types";
@@ -89,8 +89,8 @@ export const ListEmailCampaignsQuerySchema = z
 export const ListEmailRecipientsQuerySchema = z
   .object({
     status: z.enum(EMAIL_RECIPIENT_STATUSES).optional(),
-    /** Only who opened, or who clicked. */
-    engaged: z.enum(EMAIL_RECIPIENT_ENGAGEMENTS).optional(),
+    /** Only who this happened to. */
+    event: z.enum(EMAIL_RECIPIENT_EVENT_TYPES).optional(),
     /** The recipient's e-mail or its contact's name; blank is no search. */
     search: z
       .string()

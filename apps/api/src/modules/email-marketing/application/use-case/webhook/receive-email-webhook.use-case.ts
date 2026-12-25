@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { parseEmailWebhookPayload } from "@modules/email-marketing/application/dto/email-webhook-event.dto";
+import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import type { IEmailConnectionsRepository } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
 import type { IEmailWebhookEventsRepository } from "@modules/email-marketing/domain/repository/email-webhook-events-repository.interface";
 import { webhookChangeOf } from "@modules/email-marketing/domain/value-object/email-webhook-change";
@@ -30,6 +31,10 @@ export type EmailWebhookAnswer = "refused" | "done";
 export const UNKNOWN_EMAIL_WAIT_MS = 3_000;
 const UNKNOWN_EMAIL_POLL_MS = 250;
 
+/** A click a machine made is taken back seconds later: the account hears of a
+ *  click only after this long, since a webhook cannot be taken back. */
+export const CLICK_TOLD_AFTER_MS = 60_000;
+
 const pause = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -45,6 +50,8 @@ export class ReceiveEmailWebhookUseCase {
     private readonly connections: IEmailConnectionsRepository,
     @inject(DI_TOKENS.EmailWebhookEventsRepository)
     private readonly events: IEmailWebhookEventsRepository,
+    @inject(DI_TOKENS.EmailSendQueue)
+    private readonly queue: IEmailSendQueue,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
   ) {}
@@ -86,6 +93,19 @@ export class ReceiveEmailWebhookUseCase {
       receivedAt: now,
       change: webhookChangeOf(event),
     };
+    const { change } = delivery;
+    if (change.target === "recipient" && change.change.kind === "clicked") {
+      // Asked for before it is saved: a crash in between tells nothing twice,
+      // and loses no click.
+      await this.queue.tellClickAt(
+        {
+          accountId: receiver.accountId,
+          emailId: change.emailId,
+          at: change.change.at,
+        },
+        new Date(now.getTime() + CLICK_TOLD_AFTER_MS),
+      );
+    }
     let outcome = await this.events.applyInternal({
       ...delivery,
       recordUnknown: event.type === "other",

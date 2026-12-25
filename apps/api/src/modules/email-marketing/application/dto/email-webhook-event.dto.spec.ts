@@ -36,6 +36,24 @@ describe("parseEmailWebhookPayload", () => {
         data: { ...email, click: { timestamp: 1765015201000, link: "x" } },
       }),
     ).toMatchObject({ clickAt: new Date(1765015201000) });
+    const clicked = (click: object | undefined) =>
+      parseEmailWebhookPayload({
+        ...base,
+        type: "email.clicked",
+        data: { ...email, click },
+      });
+    expect(
+      clicked({ timestamp: 1765015201000, link: "https://loja.com/a" }),
+    ).toMatchObject({
+      clickAt: new Date(1765015201000),
+      link: "https://loja.com/a",
+    });
+    // An odd link, or none, is still a click.
+    expect(clicked({ timestamp: 1765015201000, link: 7 })).toMatchObject({
+      clickAt: new Date(1765015201000),
+      link: null,
+    });
+    expect(clicked(undefined)).toMatchObject({ clickAt: null, link: null });
     expect(
       parseEmailWebhookPayload({
         ...base,

@@ -348,9 +348,14 @@
       "ineligible": "Not eligible to send",
       "recipient_suppressed": "On MillionSend's suppression list"
     },
-    "engaged": {
-      "opened": "Opened",
-      "clicked": "Clicked"
+    "events": {
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "OPENED": "Opened",
+      "CLICKED": "Clicked",
+      "BOUNCED": "Bounced",
+      "COMPLAINED": "Marked as spam",
+      "UNSUBSCRIBED": "Unsubscribed"
     },
     "engagement": "Engagement",
     "openedOn": "Opened {{date}}",
@@ -362,6 +367,10 @@
     "next": "Next page",
     "opened": "Opened",
     "clicked": "Clicked",
+    "times": "Times",
+    "firstAt": "First time",
+    "lastAt": "Last time",
+    "at": "When",
     "noneDescription": "No recipient with this status."
   },
   "newCampaign": {

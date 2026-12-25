@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { Request, Response } from "express";
 import { EmailConnectionController } from "./email-connection.controller";
 
@@ -75,7 +76,7 @@ describe("EmailConnectionController", () => {
   it("disconnect → 204", async () => {
     const { req, res, status, send } = mockReqRes();
     await controller.disconnect(req, res);
-    expect(mockExecute).toHaveBeenCalledWith("acc-1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", userOrigin("u-1"));
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });

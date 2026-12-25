@@ -398,7 +398,28 @@ describe.skipIf(noTestDatabase)("what happens in a chat (Postgres)", () => {
       "chat.message_received",
       "chat.message_received",
     ]);
-    expect(await feed.purgeMessages(new Date("2020-01-03T00:00:00Z"))).toBe(1);
+    // What was done with an e-mail goes too; what became of a campaign stays.
+    await prisma.account_event.createMany({
+      data: ["email.opened", "email_campaign.started"].map((type) => ({
+        id: randomUUID(),
+        account_id: device.accountId,
+        type,
+        payload: {},
+        source: "system" as const,
+        occurred_at: new Date("2020-01-02T00:00:00Z"),
+        created_at: new Date("2020-01-02T00:00:00Z"),
+      })),
+    });
+    expect(await feed.purgeMessages(new Date("2020-01-03T00:00:00Z"))).toBe(2);
     expect(await types()).toEqual(["chat.started", "chat.message_received"]);
+    expect(
+      await prisma.account_event.findMany({
+        where: {
+          account_id: device.accountId,
+          type: { startsWith: "email" },
+        },
+        select: { type: true },
+      }),
+    ).toEqual([{ type: "email_campaign.started" }]);
   });
 });

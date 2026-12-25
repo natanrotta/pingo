@@ -83,6 +83,10 @@ const emailRecipient = record({
   deliveredAt: nullable(text),
   openedAt: nullable(text),
   clickedAt: nullable(text),
+  /** Of the event asked for. */
+  event: nullable(
+    record({ type: text, count: number, firstAt: text, lastAt: text }),
+  ),
 });
 const responseTimeStats = record({
   answered: number,

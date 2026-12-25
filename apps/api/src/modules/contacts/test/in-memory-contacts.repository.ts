@@ -41,6 +41,8 @@ export class InMemoryContactsRepository implements IContactsRepository {
     campaignId: string;
     contactId: string;
     skipped: boolean;
+    opened?: boolean;
+    clicked?: boolean;
   }[] = [];
   /** What the account's log got. */
   readonly events: NewAccountEvent[] = [];
@@ -155,17 +157,26 @@ export class InMemoryContactsRepository implements IContactsRepository {
       )
       .filter((row) => !filter.createdTo || row.createdAt <= filter.createdTo)
       .filter((row) => {
-        const tookPart = (campaignId: string) =>
-          this.campaignRecipients.some(
+        const recipientOf = (campaignId: string) =>
+          this.campaignRecipients.find(
             (r) =>
               r.accountId === accountId &&
               r.campaignId === campaignId &&
               r.contactId === row.id &&
               !r.skipped,
           );
-        const { participated = [], notParticipated = [] } =
-          filter.campaigns ?? {};
-        return participated.every(tookPart) && !notParticipated.some(tookPart);
+        const {
+          participated = [],
+          notParticipated = [],
+          opened = [],
+          clicked = [],
+        } = filter.campaigns ?? {};
+        return (
+          participated.every((id) => recipientOf(id)) &&
+          !notParticipated.some((id) => recipientOf(id)) &&
+          opened.every((id) => recipientOf(id)?.opened) &&
+          clicked.every((id) => recipientOf(id)?.clicked)
+        );
       })
       .sort(
         (a, b) =>

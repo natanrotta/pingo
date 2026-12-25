@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { Request, Response } from "express";
 import { EmailCampaignsController } from "./email-campaigns.controller";
 
@@ -51,7 +52,7 @@ describe("EmailCampaignsController", () => {
     const body = { name: "A", accountId: "x" };
     const { req, res, status } = mockReqRes(body);
     await controller.create(req, res);
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", body);
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", body, userOrigin("u-1"));
     expect(status).toHaveBeenCalledWith(201);
   });
 
@@ -86,7 +87,21 @@ describe("EmailCampaignsController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
-  it.each(["get", "start", "unschedule", "pause", "resume", "cancel"] as const)(
+  it.each(["start", "pause", "resume"] as const)(
+    "%s → 200, by the user of the session",
+    async (action) => {
+      const { req, res, status } = mockReqRes();
+      await controller[action](req, res);
+      expect(mockExecute).toHaveBeenCalledWith(
+        "acc-1",
+        "c-1",
+        userOrigin("u-1"),
+      );
+      expect(status).toHaveBeenCalledWith(200);
+    },
+  );
+
+  it.each(["get", "contactEmails", "unschedule", "cancel"] as const)(
     "%s → 200 for the campaign of the session's account",
     async (action) => {
       const { req, res, status } = mockReqRes();

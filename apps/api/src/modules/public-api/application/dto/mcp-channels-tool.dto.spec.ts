@@ -86,9 +86,9 @@ describe("MCP e-mail and channels tool arguments", () => {
     expect(
       EmailCampaignsGetArgsSchema.parse({
         campaignId: id,
-        recipients: { engaged: "opened" },
+        recipients: { event: "OPENED" },
       }).recipients,
-    ).toEqual({ engaged: "opened", limit: 50 });
+    ).toEqual({ event: "OPENED", limit: 50 });
     expect(
       EmailCampaignsGetArgsSchema.safeParse({
         campaignId: id,

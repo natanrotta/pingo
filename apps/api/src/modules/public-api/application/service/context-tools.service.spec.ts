@@ -1,8 +1,10 @@
 import { ListAiActionsUseCase } from "@modules/ai-actions/application/use-case/actions";
 import { agentHandoff } from "@modules/ai-actions/test/actions-harness";
 import { GetContactHistoryUseCase } from "@modules/contacts/application/use-case/contacts";
+import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { ListMessagesUseCase } from "@modules/conversations/application/use-case/conversations";
+import { ListContactEmailsUseCase } from "@modules/email-marketing/application/use-case/campaigns";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import {
   type CrmWorld,
@@ -26,6 +28,7 @@ interface Context {
   notes: { dealId: string; text: string }[];
   chats: { id: string; windowOpen: boolean; transcript: string[] }[];
   history: { type: string; by: string | null }[];
+  emails: { campaignName: string; events: { type: string }[] }[];
   yourRequests: { id: string; title: string }[];
 }
 
@@ -84,6 +87,7 @@ describe("context_get", () => {
         GetContactHistoryUseCase,
         new GetContactHistoryUseCase(world.contacts, world.events),
       )
+      .set(ListContactEmailsUseCase, { execute: async () => [] })
       .set(ListAiActionsUseCase, new ListAiActionsUseCase(world.ai.actions));
     ana = await world.seedContact("Ana");
   });
@@ -122,6 +126,50 @@ describe("context_get", () => {
     ]);
     expect(await read({ contactId: ana.id })).toEqual(fromDeal);
     expect(await read({ chatId: "h1" })).toEqual(fromDeal);
+  });
+
+  it("brings its last e-mails, only with their module", async () => {
+    const listEmails = vi.fn(async () => [
+      {
+        id: "r1",
+        campaignId: "k1",
+        campaignName: "Dezembro",
+        subject: "Oi",
+        email: "ana@x.com",
+        status: "DELIVERED",
+        error: null,
+        sentAt: "2026-12-01T10:00:00.000Z",
+        events: [
+          {
+            type: "CLICKED",
+            count: 2,
+            firstAt: "2026-12-01T11:00:00.000Z",
+            lastAt: "2026-12-02T11:00:00.000Z",
+          },
+        ],
+        links: ["https://loja.com/oferta"],
+      },
+    ]);
+    instances.set(ListContactEmailsUseCase, { execute: listEmails });
+    expect((await read({ contactId: ana.id })).emails).toEqual([
+      {
+        campaignId: "k1",
+        campaignName: "Dezembro",
+        subject: "Oi",
+        status: "DELIVERED",
+        sentAt: "2026-12-01T10:00:00.000Z",
+        events: [expect.objectContaining({ type: "CLICKED", count: 2 })],
+        links: ["https://loja.com/oferta"],
+      },
+    ]);
+    expect(listEmails).toHaveBeenCalledWith("a", ana.id, CONTEXT_LIMITS.emails);
+
+    listEmails.mockClear();
+    Object.assign(world.access, {
+      features: PLATFORM_FEATURES.filter((key) => key !== "EMAIL_MARKETING"),
+    });
+    expect((await read({ contactId: ana.id })).emails).toEqual([]);
+    expect(listEmails).not.toHaveBeenCalled();
   });
 
   it("counts the days in the stage", async () => {

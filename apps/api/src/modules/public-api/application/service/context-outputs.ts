@@ -55,6 +55,19 @@ export const contextGetOutput = record({
     }),
   ),
   history: list(anything),
+  emails: list(
+    record({
+      campaignId: text,
+      campaignName: text,
+      subject: nullable(text),
+      status: text,
+      sentAt: nullable(text),
+      events: list(
+        record({ type: text, count: number, firstAt: text, lastAt: text }),
+      ),
+      links: list(text),
+    }),
+  ),
   yourRequests: list(
     record({
       id: text,

@@ -7,7 +7,7 @@ import type { IEmailAudience } from "@modules/email-marketing/domain/provider/em
 import type { IEmailCampaignsRepository } from "@modules/email-marketing/domain/repository/email-campaigns-repository.interface";
 
 /** A page of a campaign's recipients (keyset by id), filtered by status,
- *  engagement and a search on the e-mail or the contact's name, with each
+ *  event and a search on the e-mail or the contact's name, with each
  *  contact's name now; a deleted contact has none. */
 @injectable()
 export class ListEmailCampaignRecipientsUseCase {
@@ -29,7 +29,7 @@ export class ListEmailCampaignRecipientsUseCase {
       campaignId,
       {
         status: query.status,
-        engaged: query.engaged,
+        event: query.event,
         search: query.search,
         after: query.cursor,
         limit: query.limit,

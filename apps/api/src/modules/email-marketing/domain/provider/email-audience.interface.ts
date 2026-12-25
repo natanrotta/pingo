@@ -1,4 +1,4 @@
-import type { TagMatch } from "@pingo/shared-types";
+import type { ContactCampaignFilterDTO, TagMatch } from "@pingo/shared-types";
 
 /** Contacts picked one by one, or every contact a filter matches. */
 export type AudienceSelection =
@@ -8,8 +8,8 @@ export type AudienceSelection =
       tagIds?: string[];
       tagMatch: TagMatch;
       /** The account's e-mail campaigns a contact was in (a recipient not
-       *  skipped) or not. */
-      campaigns?: { participated?: string[]; notParticipated?: string[] };
+       *  skipped) or not, opened, or clicked. */
+      campaigns?: ContactCampaignFilterDTO;
     };
 
 export interface AudienceContact {
