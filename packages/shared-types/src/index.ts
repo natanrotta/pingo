@@ -24,6 +24,7 @@ export * from "./custom-fields.js";
 export * from "./pipeline.js";
 export * from "./pipeline-webhooks.js";
 export * from "./email-marketing.js";
+export * from "./email-variables.js";
 export * from "./uploads.js";
 export * from "./samples.js";
 export * from "./assignee.js";

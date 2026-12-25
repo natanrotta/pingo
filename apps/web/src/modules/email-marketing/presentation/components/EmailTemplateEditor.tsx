@@ -1,29 +1,23 @@
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Box, Button, chakra, Flex, Grid, Separator, Stack, Text } from "@chakra-ui/react";
+import { useMemo, useRef, useState } from "react";
+import { Box, Button, Flex, Grid, Separator, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_TEMPLATE_LIMITS } from "@pingo/shared-types";
 import { FormField } from "@/shared/components/forms/FormField";
-import {
-  FiCode,
-  FiEye,
-  FiMonitor,
-  FiSend,
-  FiSmartphone,
-  FiTrash2,
-  FiUploadCloud,
-  FiWand,
-} from "@/shared/components/icons";
+import type { Contact } from "@/modules/contacts";
+import { FiSend, FiTrash2 } from "@/shared/components/icons";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { AppModal } from "@/shared/components/ui/AppModal";
-import { CodeView } from "@/shared/components/ui/CodeView";
+import { CodeView, type CodeViewHandle } from "@/shared/components/ui/CodeView";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { useNotify } from "@/shared/hooks/useNotify";
 import type { EmailTemplate } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import type { PreviewDevice } from "@/modules/email-marketing/presentation/components/EmailPreview";
+import { EmailTemplatePreview } from "@/modules/email-marketing/presentation/components/EmailTemplatePreview";
 import {
-  EmailPreview,
-  type PreviewDevice,
-} from "@/modules/email-marketing/presentation/components/EmailPreview";
+  EmailTemplateToolbar,
+  type EditorView,
+} from "@/modules/email-marketing/presentation/components/EmailTemplateToolbar";
+import { EmailVariableMenu } from "@/modules/email-marketing/presentation/components/EmailVariableMenu";
 import {
   useCreateEmailTemplate,
   useDeleteEmailTemplate,
@@ -39,6 +33,7 @@ import {
   readHtmlFile,
 } from "@/modules/email-marketing/presentation/utils/htmlUpload";
 import {
+  changedInput,
   draftOf,
   EMPTY_TEMPLATE,
   isSameDraft,
@@ -50,8 +45,6 @@ import {
   type TemplateField,
 } from "@/modules/email-marketing/presentation/utils/templateForm";
 
-type EditorView = "preview" | "html";
-
 interface EmailTemplateEditorProps {
   /** `null` for a new template. */
   template: EmailTemplate | null;
@@ -62,7 +55,8 @@ interface EmailTemplateEditorProps {
  * The template editor, in a modal: the name and the subject on the left, the
  * e-mail on the right as it is sent (computer or phone) or its HTML in a code
  * editor, formatted to be read (typed, pasted or uploaded; "Formatar" lays it
- * out again). "Enviar teste" saves first when there is
+ * out again). The contact's data goes in as `{{contato.nome}}`, and the preview
+ * shows it with a contact's own. "Enviar teste" saves first when there is
  * something to save, then sends the template to the user's own e-mail.
  * Rendered only while open, with a key per template, so it starts from it.
  */
@@ -86,7 +80,9 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
   const [view, setView] = useState<EditorView>(initial ? "preview" : "html");
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [previewContact, setPreviewContact] = useState<Contact | null>(null);
+  const codeRef = useRef<CodeViewHandle>(null);
+  const subjectRef = useRef<HTMLInputElement>(null);
 
   const isDirty = !template || !isSameDraft(draft, saved);
   const isSaving = create.isPending || update.isPending;
@@ -97,15 +93,23 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
     setErrors((state) => ({ ...state, [field]: undefined }));
   };
 
-  const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  /** Where the cursor was in the subject, in place of what was selected. */
+  const insertInSubject = (token: string) => {
+    const input = subjectRef.current;
+    const start = input?.selectionStart ?? draft.subject.length;
+    const end = input?.selectionEnd ?? start;
+    const subject = draft.subject.slice(0, start) + token + draft.subject.slice(end);
+    if (subject.length <= EMAIL_TEMPLATE_LIMITS.subject) change("subject")(subject);
+  };
+
+  const handleUpload = async (file: File) => {
     const check = checkHtmlUpload(file);
     if (!check.ok) {
       setErrors((state) => ({
         ...state,
-        html: check.error === "size" ? "editor.errors.htmlTooBig" : "editor.errors.htmlType",
+        html: {
+          key: check.error === "size" ? "editor.errors.htmlTooBig" : "editor.errors.htmlType",
+        },
       }));
       setView("html");
       return;
@@ -113,7 +117,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
     try {
       change("html")(formatHtml(await readHtmlFile(file)));
     } catch {
-      setErrors((state) => ({ ...state, html: "editor.errors.htmlRead" }));
+      setErrors((state) => ({ ...state, html: { key: "editor.errors.htmlRead" } }));
     }
     setView("html");
   };
@@ -122,7 +126,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
    *  when the draft is not valid or the API refused it. */
   const save = async (): Promise<EmailTemplate | null> => {
     if (template && !isDirty) return template;
-    const invalid = validateTemplate(draft);
+    const invalid = validateTemplate(draft, saved);
     if (Object.keys(invalid).length > 0) {
       setErrors(invalid);
       if (invalid.html) setView("html");
@@ -131,7 +135,7 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
     const input = templateInput(draft);
     try {
       const result = template
-        ? await update.mutateAsync({ id: template.id, input })
+        ? await update.mutateAsync({ id: template.id, input: changedInput(draft, saved) })
         : await create.mutateAsync(input);
       // The editor and the preview show what was saved: the sanitized HTML,
       // which is what will be sent.
@@ -142,8 +146,8 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
     } catch (error) {
       const refusal = templateFailure(error);
       if (refusal) {
-        setErrors((state) => ({ ...state, html: refusal }));
-        setView("html");
+        setErrors((state) => ({ ...state, ...refusal }));
+        if (refusal.html) setView("html");
       } else showError(error);
       return null;
     }
@@ -173,8 +177,10 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
     });
   };
 
-  const message = (field: TemplateField) =>
-    errors[field] ? t(errors[field] as string) : undefined;
+  const message = (field: TemplateField) => {
+    const error = errors[field];
+    return error && t(error.key, { ...error.values });
+  };
 
   return (
     <AppModal
@@ -247,100 +253,51 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
             maxLength={EMAIL_TEMPLATE_LIMITS.name}
             data-cy="email-template-name"
           />
-          <FormField
-            label={t("editor.subject")}
-            value={draft.subject}
-            onChange={change("subject")}
-            error={message("subject")}
-            maxLength={EMAIL_TEMPLATE_LIMITS.subject}
-            data-cy="email-template-subject"
-          />
+          <Stack gap="1" align="flex-start">
+            <FormField
+              ref={subjectRef}
+              label={t("editor.subject")}
+              value={draft.subject}
+              onChange={change("subject")}
+              error={message("subject")}
+              maxLength={EMAIL_TEMPLATE_LIMITS.subject}
+              data-cy="email-template-subject"
+            />
+            <EmailVariableMenu
+              label={t("variables.insertSubject")}
+              onInsert={insertInSubject}
+              dataCy="email-variable-subject"
+            />
+          </Stack>
           <Text fontSize="xs" color="text.muted">
             {t("editor.footerNote")}
           </Text>
         </Stack>
 
         <Flex direction="column" minH="0" bg="bg.sunken">
-          <Flex
-            align="center"
-            justify="space-between"
-            gap="2"
-            wrap="wrap"
-            px="4"
-            py="2"
-            borderBottomWidth="1px"
-            borderColor="border.subtle"
-            bg="bg.surface"
-          >
-            <SegmentedControl<EditorView>
-              ariaLabel={t("editor.view")}
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "preview", label: t("editor.preview"), icon: <FiEye /> },
-                { value: "html", label: t("editor.html"), icon: <FiCode /> },
-              ]}
-            />
-            {view === "preview" ? (
-              <SegmentedControl<PreviewDevice>
-                ariaLabel={t("editor.previewDevice")}
-                value={device}
-                onChange={setDevice}
-                options={[
-                  { value: "desktop", label: t("editor.desktop"), icon: <FiMonitor /> },
-                  { value: "mobile", label: t("editor.mobile"), icon: <FiSmartphone /> },
-                ]}
-              />
-            ) : (
-              <Flex gap="2">
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => change("html")(formatHtml(draft.html))}
-                  disabled={!draft.html.trim()}
-                  data-cy="email-template-format"
-                >
-                  <FiWand />
-                  {t("editor.format")}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <FiUploadCloud />
-                  {t("editor.uploadShort")}
-                </Button>
-              </Flex>
-            )}
-            <chakra.input
-              ref={fileRef}
-              type="file"
-              accept=".html,.htm,text/html"
-              display="none"
-              onChange={handleUpload}
-              aria-label={t("editor.upload")}
-              data-cy="email-template-upload"
-            />
-          </Flex>
+          <EmailTemplateToolbar
+            view={view}
+            onViewChange={setView}
+            device={device}
+            onDeviceChange={setDevice}
+            canFormat={Boolean(draft.html.trim())}
+            onFormat={() => change("html")(formatHtml(draft.html))}
+            onInsert={(token) => codeRef.current?.insert(token)}
+            onUpload={handleUpload}
+          />
           <Box flex="1" minH="0" overflowY="auto" px="4" py="4">
             {view === "preview" ? (
-              <Stack gap="2">
-                <Text fontSize="sm" color="text.secondary" truncate>
-                  <chakra.span fontWeight="600" color="text.primary">
-                    {t("editor.subject")}:
-                  </chakra.span>{" "}
-                  {draft.subject || "—"}
-                </Text>
-                <EmailPreview
-                  html={draft.html}
-                  device={device}
-                  title={t("editor.previewTitle")}
-                />
-              </Stack>
+              <EmailTemplatePreview
+                subject={draft.subject}
+                html={draft.html}
+                device={device}
+                contact={previewContact}
+                onContactChange={setPreviewContact}
+              />
             ) : (
               <Stack gap="2" h="full" minH="320px">
                 <CodeView
+                  ref={codeRef}
                   value={draft.html}
                   onChange={change("html")}
                   ariaLabel={t("editor.htmlCode")}

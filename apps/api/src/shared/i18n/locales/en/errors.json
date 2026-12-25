@@ -138,6 +138,7 @@
   "EMAIL_PROVIDER_REJECTED": "MillionSend refused to send this e-mail",
   "EMAIL_TEMPLATE_NOT_FOUND": "Template not found",
   "EMAIL_TEMPLATE_HTML_REFUSED": "The template's HTML cannot be saved.",
+  "EMAIL_TEMPLATE_VARIABLE_REFUSED": "The template uses a variable Pingo does not know.",
   "EMAIL_CONNECTION_KEY_UNREADABLE": "The saved MillionSend key could not be read. Try again in a moment.",
   "EMAIL_DAILY_LIMIT_ABOVE_PLAN": "The daily limit cannot be above your MillionSend plan's daily quota",
   "EMAIL_CAMPAIGN_NOT_FOUND": "Campaign not found",

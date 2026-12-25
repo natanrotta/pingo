@@ -110,6 +110,7 @@ export type ListEmailRecipientsQuery = z.infer<
 export const PreviewEmailAudienceDTOSchema = z
   .object({
     audience: EmailAudienceSchema,
+    templateId: z.string().uuid().optional(),
   })
   .strict();
 

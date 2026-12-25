@@ -244,7 +244,8 @@ export class PrismaContactsRepository implements IContactsRepository {
       return await bounded(
         (tx) =>
           tx.$queryRaw<ContactAudienceMember[]>`
-          SELECT c.id, c.name, c.email FROM contact c
+          SELECT c.id, c.name, c.email, p.e164 AS phone FROM contact c
+          LEFT JOIN phone p ON p.id = c.phone_id
           WHERE ${where}
           ORDER BY c.created_at, c.id
           LIMIT ${limit}`,

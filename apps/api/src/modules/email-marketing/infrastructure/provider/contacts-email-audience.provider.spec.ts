@@ -46,13 +46,25 @@ describe("ContactsEmailAudience", () => {
     );
 
     expect(await sut.find("a", { contactIds: [ana.id, gone.id] }, 10)).toEqual([
-      { id: ana.id, name: "Ana", email: "ana@x.com", emailUnsubscribed: false },
+      {
+        id: ana.id,
+        name: "Ana",
+        email: "ana@x.com",
+        emailUnsubscribed: false,
+        phone: null,
+      },
     ]);
     expect(
       (await sut.find("a", { tagMatch: "any" }, 10)).map((c) => c.name),
     ).toEqual(["Ana", "Bia"]);
     expect(await sut.find("a", { search: "bia", tagMatch: "any" }, 1)).toEqual([
-      { id: bia.id, name: "Bia", email: null, emailUnsubscribed: false },
+      {
+        id: bia.id,
+        name: "Bia",
+        email: null,
+        emailUnsubscribed: false,
+        phone: null,
+      },
     ]);
     expect(await sut.find("b", { tagMatch: "any" }, 10)).toEqual([]);
     expect(await sut.find("a", { contactIds: [] }, 10)).toEqual([]);
@@ -96,7 +108,13 @@ describe("ContactsEmailAudience", () => {
     const sut = new ContactsEmailAudience(contacts, suppressions);
 
     expect(await sut.find("a", { contactIds: [ana.id] }, 1)).toEqual([
-      { id: ana.id, name: "Ana", email: "Ana@X.com", emailUnsubscribed: true },
+      {
+        id: ana.id,
+        name: "Ana",
+        email: "Ana@X.com",
+        emailUnsubscribed: true,
+        phone: null,
+      },
     ]);
     expect(
       (await sut.find("b", { contactIds: [other.id] }, 1))[0]

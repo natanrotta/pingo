@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { Box } from "@chakra-ui/react";
 import { basicSetup } from "codemirror";
 import { html } from "@codemirror/lang-html";
@@ -7,7 +7,15 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
+export interface CodeViewHandle {
+  /** Puts the text where the cursor is, in place of what is selected. While
+   *  nobody placed it, at the end of the page (inside `</body>`): the start is
+   *  before the doctype. */
+  insert: (text: string) => void;
+}
+
 interface CodeViewProps {
+  ref?: Ref<CodeViewHandle>;
   value: string;
   onChange: (value: string) => void;
   /** The accessible name of the editor ("HTML"). */
@@ -79,6 +87,7 @@ const theme = EditorView.theme({
  * formatted) replace the content and keep the undo history.
  */
 export const CodeView = memo(function CodeView({
+  ref,
   value,
   onChange,
   ariaLabel,
@@ -92,6 +101,7 @@ export const CodeView = memo(function CodeView({
   const onChangeRef = useRef(onChange);
   const attributes = useRef(new Compartment());
   const initial = useRef(value);
+  const isPlaced = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -112,6 +122,9 @@ export const CodeView = memo(function CodeView({
           EditorView.lineWrapping,
           attributes.current.of([]),
           EditorView.updateListener.of((update) => {
+            if (update.selectionSet || (update.focusChanged && update.view.hasFocus)) {
+              isPlaced.current = true;
+            }
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
           }),
         ],
@@ -123,6 +136,24 @@ export const CodeView = memo(function CodeView({
       viewRef.current = null;
     };
   }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insert: (text) => {
+        const view = viewRef.current;
+        if (!view) return;
+        if (!isPlaced.current) {
+          const code = view.state.doc.toString();
+          const end = code.toLowerCase().lastIndexOf("</body");
+          view.dispatch({ selection: { anchor: end < 0 ? code.length : end } });
+        }
+        view.dispatch(view.state.replaceSelection(text));
+        view.focus();
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     viewRef.current?.dispatch({
@@ -144,6 +175,8 @@ export const CodeView = memo(function CodeView({
     const current = view.state.doc.toString();
     if (value !== current) {
       view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      // The cursor was of the code that left.
+      isPlaced.current = false;
     }
   }, [value]);
 

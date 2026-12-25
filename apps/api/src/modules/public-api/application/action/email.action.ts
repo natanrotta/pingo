@@ -9,6 +9,8 @@ import {
   EMAIL_CAMPAIGN_LIMITS,
   EMAIL_SCHEDULE_WINDOW,
   EMAIL_TEMPLATE_LIMITS,
+  EMAIL_VARIABLES,
+  type EmailMissingVariableDTO,
   type EmailCampaignDetailDTO,
   type EmailCampaignStatus,
   TAG_MATCHES,
@@ -71,17 +73,18 @@ const TEMPLATE_ID = {
   type: "string",
   description: "From email_templates_list.",
 };
+/** How a template says who it goes to. */
+const VARIABLES = `Variables: ${EMAIL_VARIABLES.map((name) => `{{${name}}}`).join(", ")}, each with an optional fallback for who has none, as in {{contato.primeiro_nome | "cliente"}}; any other {{…}} is refused.`;
 const TEMPLATE_FIELDS = {
   name: { type: "string", maxLength: EMAIL_TEMPLATE_LIMITS.name },
   subject: {
     type: "string",
     maxLength: EMAIL_TEMPLATE_LIMITS.subject,
-    description: "One line.",
+    description: `One line. ${VARIABLES}`,
   },
   html: {
     type: "string",
-    description:
-      "The whole e-mail, up to 512 KB. It is sanitized when saved (scripts and the like are removed) and sent as it is: there are no variables. The unsubscribe footer is added at send time.",
+    description: `The whole e-mail, up to 512 KB. It is sanitized when saved (scripts and the like are removed) and sent with the contact's data. The unsubscribe footer is added at send time. ${VARIABLES}`,
   },
 };
 const IDS = { type: "array", items: { type: "string" } };
@@ -101,6 +104,23 @@ function excerptOf(html: string): string {
     ? `${words.slice(0, EXCERPT_LENGTH)}…`
     : words;
 }
+
+/** "contato.nome (3), contato.telefone (12, sem reserva)": who approves sees
+ *  what some recipients get without. */
+const missingText = (
+  missing: readonly EmailMissingVariableDTO[],
+  t: Translate,
+): string | null =>
+  missing.length === 0
+    ? null
+    : missing
+        .map(({ variable, count, hasFallback }) =>
+          t(hasFallback ? "email.missing.fallback" : "email.missing.blank", {
+            variable,
+            count,
+          }),
+        )
+        .join("; ");
 
 /** The account's campaign, in one of the statuses the call needs: 404 when it
  *  is not the account's, 409 when it moved on (a campaign someone already
@@ -210,6 +230,7 @@ async function sendPlan(
             ? null
             : t("email.days", { count: campaign.estimatedDays }),
         ],
+        [t("email.field.missing"), missingText(campaign.missingVariables, t)],
       ]),
     ),
   };
@@ -294,7 +315,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
         templateOf(accountId, templateId),
         container
           .resolve(PreviewEmailAudienceUseCase)
-          .execute(accountId, { audience }),
+          .execute(accountId, { audience, templateId }),
         audienceText(accountId, audience, t),
       ]);
       const recipients = t("email.recipients", { count: preview.recipients });
@@ -319,6 +340,10 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
                     unsubscribed: preview.unsubscribed,
                   })
                 : null,
+            ],
+            [
+              t("email.field.missing"),
+              missingText(preview.missingVariables, t),
             ],
           ),
         ),
@@ -477,7 +502,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
     hints: ADDS,
     title: "Create an e-mail template",
     description:
-      "Creates an e-mail template: a name, a one-line subject and the HTML. A campaign sends it as it is, to everyone the same.",
+      "Creates an e-mail template: a name, a one-line subject and the HTML. A campaign sends it to each contact with its own data where the variables are.",
     properties: TEMPLATE_FIELDS,
     required: ["name", "subject", "html"],
     args: EmailTemplatesCreateArgsSchema,

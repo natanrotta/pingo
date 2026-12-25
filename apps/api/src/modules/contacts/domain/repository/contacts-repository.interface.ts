@@ -83,6 +83,8 @@ export interface ContactAudienceMember {
   id: string;
   name: string;
   email: string | null;
+  /** E.164. */
+  phone: string | null;
 }
 
 /**

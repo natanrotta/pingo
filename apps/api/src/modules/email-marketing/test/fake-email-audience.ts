@@ -37,6 +37,7 @@ export class FakeEmailAudience implements IEmailAudience {
         id: `c-${String(n).padStart(5, "0")}`,
         name: `Pessoa ${n}`,
         email: `p${n}@x.com`,
+        phone: null,
         accountId: "account-1",
         tags: [],
         ...fields,
@@ -101,10 +102,11 @@ export class FakeEmailAudience implements IEmailAudience {
       accountId,
       found.flatMap((contact) => (contact.email ? [contact.email] : [])),
     );
-    return found.map(({ id, name, email }) => ({
+    return found.map(({ id, name, email, phone }) => ({
       id,
       name,
       email,
+      phone,
       emailUnsubscribed: email !== null && suppressed.has(email.toLowerCase()),
     }));
   }

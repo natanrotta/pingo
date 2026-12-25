@@ -11,6 +11,7 @@ import {
   EMAIL_RECIPIENT_STATUSES,
   type EmailCampaignDTO,
   type EmailTemplateDTO,
+  emailVariablesOf,
 } from "@pingo/shared-types";
 import {
   GetEmailCampaignUseCase,
@@ -55,6 +56,7 @@ export const templateSummary = (template: EmailTemplateDTO) => ({
   id: template.id,
   name: template.name,
   subject: template.subject,
+  variables: emailVariablesOf(template),
   campaignCount: template.campaignCount,
   updatedAt: template.updatedAt,
 });
@@ -137,7 +139,7 @@ export const EMAIL_TOOLS: WhatsAppTool[] = [
     output: emailTemplatesListOutput,
     title: "List e-mail templates",
     description:
-      "Lists the account's e-mail templates, the most recently edited first: name, subject and how many campaigns use each. A template is sent as it is (no variables); a campaign that already started keeps its own copy.",
+      "Lists the account's e-mail templates, the most recently edited first: name, subject, how many campaigns use each and the variables it fills with the contact's data. A campaign that already started keeps its own copy.",
     properties: {},
     args: NoArgsSchema,
     run: async (_args, { access }) =>

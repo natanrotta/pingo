@@ -127,7 +127,12 @@ export class InMemoryContactsRepository implements IContactsRepository {
           a.id.localeCompare(b.id),
       )
       .slice(0, limit)
-      .map(({ id, name, email }) => ({ id, name, email }));
+      .map(({ id, name, email, phone }) => ({
+        id,
+        name,
+        email,
+        phone: phone?.e164 ?? null,
+      }));
   }
 
   private matching(accountId: string, filter: ContactFilter): Row[] {

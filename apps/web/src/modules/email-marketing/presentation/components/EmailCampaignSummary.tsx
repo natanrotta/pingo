@@ -3,6 +3,7 @@ import { Box, Button, Flex, Grid, SimpleGrid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiChevronRight } from "@/shared/components/icons";
 import type { EmailCampaignDetail } from "@/modules/email-marketing/domain/entities/EmailMarketing";
+import { EmailMissingVariables } from "@/modules/email-marketing/presentation/components/EmailMissingVariables";
 import { useEmailQuota } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
 import { campaignSubtitle } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
 import {
@@ -79,6 +80,8 @@ export function EmailCampaignSummary({
           {notes.join(" · ")}
         </Text>
       ) : null}
+
+      <EmailMissingVariables missing={campaign.missingVariables} />
 
       <SimpleGrid
         columns={{ base: 2, md: 4 }}

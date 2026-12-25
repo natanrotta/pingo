@@ -52,11 +52,18 @@ export function useCreateEmailTemplate() {
 
 /** No `onError`: the editor owns it, like `useCreateEmailTemplate`. */
 export function useUpdateEmailTemplate() {
+  const queryClient = useQueryClient();
   const store = useStoreTemplate();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateEmailTemplateInput }) =>
       repositories.emailTemplates.update(id, input),
-    onSuccess: store,
+    onSuccess: (template) => {
+      // Who has nothing for each variable is counted from the template.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.emailMarketing.campaigns(),
+      });
+      return store(template);
+    },
   });
 }
 

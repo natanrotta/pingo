@@ -407,6 +407,25 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
     }
   }
 
+  async recipientContactIds(
+    accountId: string,
+    campaignId: string,
+  ): Promise<string[]> {
+    try {
+      const rows = await prisma.email_campaign_recipient.findMany({
+        where: {
+          account_id: accountId,
+          campaign_id: campaignId,
+          status: "QUEUED",
+        },
+        select: { contact_id: true },
+      });
+      return rows.map(({ contact_id }) => contact_id);
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listByContact(
     accountId: string,
     contactId: string,

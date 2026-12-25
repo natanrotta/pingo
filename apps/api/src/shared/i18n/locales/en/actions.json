@@ -215,6 +215,7 @@
       "recipients": "Recipients",
       "audience": "Audience",
       "leftOut": "Left out",
+      "missing": "Without a value",
       "when": "When",
       "estimate": "Sending time",
       "sent": "Already sent",
@@ -250,6 +251,10 @@
       "everyone": "Every contact"
     },
     "leftOut": "{{withoutEmail}} without an e-mail, {{unsubscribed}} unsubscribed",
+    "missing": {
+      "blank": "{{variable}} blank for {{count}}",
+      "fallback": "{{variable}} with the fallback for {{count}}"
+    },
     "testNote": "The test goes only to the e-mail of the account's user.",
     "contentReplaced": "The whole e-mail is replaced"
   },

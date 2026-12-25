@@ -360,6 +360,8 @@ export const ErrorCodes = {
   /** 422: the template's HTML cannot be saved; `details.reason` says why
    *  (`EmailTemplateHtmlRefusal`). */
   EMAIL_TEMPLATE_HTML_REFUSED: "EMAIL_TEMPLATE_HTML_REFUSED",
+  /** Its subject or HTML has a variable Pingo does not know. */
+  EMAIL_TEMPLATE_VARIABLE_REFUSED: "EMAIL_TEMPLATE_VARIABLE_REFUSED",
   /** 503: the saved MillionSend key could not be read here (the API's own
    *  cipher), not a key MillionSend refused. */
   EMAIL_CONNECTION_KEY_UNREADABLE: "EMAIL_CONNECTION_KEY_UNREADABLE",
