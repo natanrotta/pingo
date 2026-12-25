@@ -3,6 +3,7 @@ import {
   AGENT_EVENT_TYPES,
   type AgentEventType,
   isMessageEvent,
+  isScheduledMessageEvent,
   type PlatformFeature,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -222,6 +223,13 @@ export class AgentGatherer {
     const isAsker =
       !!subject.aiActionId && askers.get(subject.aiActionId) === agent.id;
     if (isHandoff(event)) return isAsker;
+    // Of who scheduled it, even when the chat is with somebody else by now.
+    if (isScheduledMessageEvent(type)) {
+      return (
+        "author" in payload &&
+        isAgent(payload.author as { type: string; id: string })
+      );
+    }
     // The refusal itself tells it, in a work of its own.
     if (
       isAsker &&

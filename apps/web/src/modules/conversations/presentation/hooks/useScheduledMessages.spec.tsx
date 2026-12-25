@@ -36,6 +36,8 @@ const make = (overrides: Partial<ScheduledMessage> = {}): ScheduledMessage => ({
   id: "s1",
   chatId: "c1",
   deviceId: "d1",
+  author: { type: "user", id: "u1", name: "Bia" },
+  cancelOnReply: false,
   body: "Bom dia!",
   scheduledAt: "2026-12-12T13:00:00.000Z",
   status: "SCHEDULED",
@@ -117,6 +119,18 @@ describe("useScheduledMessages", () => {
     expect(scheduledMessages.list).toHaveBeenCalledTimes(1);
   });
 
+  it("reads again when the chat changes: an agent may have scheduled the first one", async () => {
+    scheduledMessages.list.mockResolvedValue([]);
+    const { wrapper, emit } = setup();
+    const { result } = renderHook(() => useScheduledMessages("c1"), {
+      wrapper,
+    });
+    await waitFor(() => expect(scheduledMessages.list).toHaveBeenCalled());
+    scheduledMessages.list.mockResolvedValue([make()]);
+    act(() => emit({ type: "chat.updated", chatId: "c1" }));
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+  });
+
   it("reads again after the stream comes back", async () => {
     const { wrapper, resync } = setup();
     renderHook(() => useScheduledMessages("c1"), { wrapper });
@@ -170,7 +184,11 @@ describe("the changes of a scheduled message", () => {
     scheduledMessages.create.mockResolvedValue(make());
     const { wrapper, invalidate } = setup();
     const { result } = renderHook(() => useScheduleMessage("c1"), { wrapper });
-    const draft = { body: "oi", scheduledAt: "2026-12-12T13:00:00.000Z" };
+    const draft = {
+      body: "oi",
+      scheduledAt: "2026-12-12T13:00:00.000Z",
+      cancelOnReply: false,
+    };
     await act(() => result.current.mutateAsync(draft));
     expect(scheduledMessages.create).toHaveBeenCalledWith("c1", draft);
     expect(invalidate.mock.calls).toEqual([[scheduledKey]]);

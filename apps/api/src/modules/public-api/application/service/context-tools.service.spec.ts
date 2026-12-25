@@ -4,6 +4,7 @@ import { GetContactHistoryUseCase } from "@modules/contacts/application/use-case
 import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { ListMessagesUseCase } from "@modules/conversations/application/use-case/conversations";
+import { InMemoryScheduledMessagesRepository } from "@modules/conversations/test/in-memory-scheduled-messages.repository";
 import { ListContactEmailsUseCase } from "@modules/email-marketing/application/use-case/campaigns";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import {
@@ -26,7 +27,12 @@ interface Context {
   contact: { id: string; name: string } | null;
   deals: { id: string; pipelineName: string; daysInStage: number }[];
   notes: { dealId: string; text: string }[];
-  chats: { id: string; windowOpen: boolean; transcript: string[] }[];
+  chats: {
+    id: string;
+    windowOpen: boolean;
+    transcript: string[];
+    scheduled: { id: string; text: string }[];
+  }[];
   history: { type: string; by: string | null }[];
   emails: { campaignName: string; events: { type: string }[] }[];
   yourRequests: { id: string; title: string }[];
@@ -40,6 +46,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 describe("context_get", () => {
   let world: CrmWorld;
   let ana: { id: string };
+  let scheduled: InMemoryScheduledMessagesRepository;
 
   const call = (args: unknown) =>
     world.call(CONTEXT_TOOLS, "context_get", args);
@@ -77,7 +84,9 @@ describe("context_get", () => {
     world = await crmWorld(instances);
     const devices = new InMemoryDevicesRepository();
     devices.seed({ id: "d1", accountId: "a" });
+    scheduled = new InMemoryScheduledMessagesRepository();
     instances
+      .set(DI_TOKENS.ScheduledMessagesRepository, scheduled)
       .set(DI_TOKENS.ConversationsRepository, world.conversations)
       .set(
         ListMessagesUseCase,
@@ -90,6 +99,19 @@ describe("context_get", () => {
       .set(ListContactEmailsUseCase, { execute: async () => [] })
       .set(ListAiActionsUseCase, new ListAiActionsUseCase(world.ai.actions));
     ana = await world.seedContact("Ana");
+  });
+
+  it("shows, in each chat, what is scheduled and still waits", async () => {
+    chat("h1");
+    const { id } = scheduled.add({ accountId: "a", chatId: "h1" });
+    scheduled.add({
+      accountId: "a",
+      chatId: "h1",
+      status: "FAILED",
+      error: "WINDOW_CLOSED",
+    });
+    const { chats } = await read({ chatId: "h1" });
+    expect(chats[0]?.scheduled).toMatchObject([{ id, text: "Bom dia!" }]);
   });
 
   it("brings the same person from a deal, a contact or a chat, as data", async () => {

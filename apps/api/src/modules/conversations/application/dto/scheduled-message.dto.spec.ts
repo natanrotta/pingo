@@ -20,6 +20,7 @@ describe("CreateScheduledMessageDTOSchema", () => {
     ).toEqual({
       body: "Bom dia!",
       scheduledAt: new Date("2026-12-12T12:00:00.000Z"),
+      cancelOnReply: false,
     });
   });
 
@@ -78,6 +79,12 @@ describe("UpdateScheduledMessageDTOSchema", () => {
       UpdateScheduledMessageDTOSchema.safeParse({ body: "oi", scheduledAt: AT })
         .success,
     ).toBe(true);
+  });
+
+  it("takes the cancel on a reply alone", () => {
+    expect(
+      UpdateScheduledMessageDTOSchema.parse({ cancelOnReply: true }),
+    ).toEqual({ cancelOnReply: true });
   });
 
   it("needs at least one of them", () => {

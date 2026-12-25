@@ -50,6 +50,7 @@ describe("RunApprovedActionUseCase", () => {
         source: "mcp",
         aiActionId: id,
       },
+      requestedAt: row.createdAt,
     });
     expect(row).toMatchObject({ status: "executed", result: { moved: true } });
     expect(actions.events.get(id)?.map(({ type }) => type)).toEqual([

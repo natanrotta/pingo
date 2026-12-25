@@ -323,6 +323,37 @@ describe("AgentGatherer", () => {
     expect(await gather([closed({ actor: agentRef("g1") })])).toEqual([]);
   });
 
+  it("what became of a scheduled message goes only to who scheduled it, whoever has the chat", async () => {
+    const { gather } = setup({ id: "g1" }, { id: "g2", reach: unassigned() });
+    const failed = (
+      author: { type: "user"; id: string } | { type: "agent"; id: string },
+      data: Partial<AccountEventRecord> = {},
+    ) =>
+      event(
+        "scheduled_message.failed",
+        { chatId: "h1", assignee: agentRef("g2") },
+        {
+          payload: {
+            chatId: "h1",
+            deviceId: "v1",
+            author,
+            reason: "AGENT_NOT_ASSIGNEE",
+          } as never,
+          ...data,
+        },
+      );
+    expect(heard(await gather([failed({ type: "agent", id: "g1" })]))).toEqual([
+      ["g1", "chat:h1", 1],
+    ]);
+    // Of a member; and one it canceled itself.
+    expect(await gather([failed({ type: "user", id: "u1" })])).toEqual([]);
+    expect(
+      await gather([
+        failed({ type: "agent", id: "g1" }, { actor: agentRef("g1") }),
+      ]),
+    ).toEqual([]);
+  });
+
   it("a handoff that was taken wakes who passed it on, about its chat or deal", async () => {
     const { gather, audience } = setup({ id: "g1" }, { id: "g2" });
     audience.askersOf.mockResolvedValue(

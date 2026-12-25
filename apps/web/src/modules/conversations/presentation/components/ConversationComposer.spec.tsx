@@ -96,7 +96,11 @@ describe("ConversationComposer", () => {
     await waitFor(() =>
       expect(repositories.scheduledMessages.create).toHaveBeenCalledWith(
         makeChat().id,
-        { body: "Bom dia!", scheduledAt: expect.any(String) },
+        {
+          body: "Bom dia!",
+          scheduledAt: expect.any(String),
+          cancelOnReply: false,
+        },
       ),
     );
     await waitFor(() => expect(field()).toHaveValue(""));

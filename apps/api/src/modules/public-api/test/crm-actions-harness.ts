@@ -316,6 +316,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
         agentId: agent.id,
         kind: row.kind as AiActionKind,
         args: row.args,
+        requestedAt: row.createdAt,
         origin: {
           actor: { type: "agent", agentId: agent.id },
           source: "mcp",

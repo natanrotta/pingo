@@ -1,6 +1,13 @@
 import { releaseMemberWork } from "@core/database/active-member";
-import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
+import {
+  agentOrigin,
+  type AssigneeTarget,
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+import { env } from "@core/config";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
@@ -35,11 +42,20 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
   });
   afterEach(() => device.remove());
 
-  const data = (overrides: { body?: string; scheduledAt?: Date } = {}) => ({
+  const data = (
+    overrides: {
+      body?: string;
+      scheduledAt?: Date;
+      author?: NonNullable<AssigneeTarget>;
+      aiActionId?: string;
+      cancelOnReply?: boolean;
+    } = {},
+  ) => ({
     accountId: device.accountId,
     chatId,
     deviceId: device.deviceId,
-    createdByUserId: userId,
+    author: { type: "user" as const, userId },
+    cancelOnReply: false,
     body: "Bom dia!",
     scheduledAt: AT,
     ...overrides,
@@ -51,6 +67,15 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
   };
   const row = (id: string) =>
     prisma.scheduled_message.findUniqueOrThrow({ where: { id } });
+
+  const told = () =>
+    prisma.account_event.findMany({
+      where: {
+        account_id: device.accountId,
+        type: { startsWith: "scheduled_message." },
+      },
+      orderBy: { created_at: "asc" },
+    });
 
   it("returns chats to the queue and requires manual action on removed authors' schedules", async () => {
     const saved = await create();
@@ -78,22 +103,40 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
       where: { user_id: userId },
       data: { role: "USER" },
     });
-    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
-    expect((await row(saved.id)).claimed_at).toBeNull();
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toEqual({
+      refused: "MEMBERSHIP_REVOKED",
+    });
+    expect(await row(saved.id)).toMatchObject({
+      status: "FAILED",
+      error: "MEMBERSHIP_REVOKED",
+      claimed_at: null,
+    });
   });
 
-  it("does not claim or restart messages of a disabled channel", async () => {
+  it("fails what falls due while a module is off: turned back on, nothing goes", async () => {
     const saved = await create();
     await prisma.account_feature.delete({
       where: {
         account_id_key: { account_id: device.accountId, key: "WHATSAPP_QR" },
       },
     });
-    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
+    // The boot asks for it too, so that it is settled.
     expect(
       (await sut.pendingInternal(100)).some((x) => x.id === saved.id),
-    ).toBe(false);
-    expect((await row(saved.id)).claimed_at).toBeNull();
+    ).toBe(true);
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toEqual({
+      refused: "SCHEDULED_MESSAGE_MODULE_OFF",
+    });
+    await prisma.account_feature.create({
+      data: { account_id: device.accountId, key: "WHATSAPP_QR" },
+    });
+    expect(await sut.claimDueInternal(saved.id, AT, AT)).toBeNull();
+    expect(await told()).toMatchObject([
+      {
+        type: "scheduled_message.failed",
+        payload: { reason: "SCHEDULED_MESSAGE_MODULE_OFF" },
+      },
+    ]);
   });
   it("saves one that waits and finds it only in its account", async () => {
     const saved = await create();
@@ -165,7 +208,9 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
     expect(
       await sut.update(device.accountId, id, { body: "x" }, 20, plus(1000)),
     ).toBe("not_editable");
-    expect(await sut.cancel(device.accountId, id, plus(1000))).toBe(false);
+    expect(
+      await sut.cancel(device.accountId, id, plus(1000), SYSTEM_ORIGIN),
+    ).toBe(false);
     expect(await row(id)).toMatchObject({
       status: "SCHEDULED",
       body: "Bom dia!",
@@ -230,9 +275,13 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
   it("cancels what waits, in its account only, and lists what still waits for the boot", async () => {
     const kept = await create();
     const canceled = await create();
-    expect(await sut.cancel(randomUUID(), canceled.id, NOW)).toBe(false);
-    expect(await sut.cancel(device.accountId, canceled.id, NOW)).toBe(true);
-    expect(await sut.cancel(device.accountId, canceled.id, NOW)).toBe(false);
+    expect(await sut.cancel(randomUUID(), canceled.id, NOW, null)).toBe(false);
+    expect(await sut.cancel(device.accountId, canceled.id, NOW, null)).toBe(
+      true,
+    );
+    expect(await sut.cancel(device.accountId, canceled.id, NOW, null)).toBe(
+      false,
+    );
     const mine = (await sut.pendingInternal(100)).filter(({ id }) =>
       [kept.id, canceled.id].includes(id),
     );
@@ -261,5 +310,224 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
     expect(
       await prisma.scheduled_message.findUnique({ where: { id } }),
     ).toBeNull();
+  });
+
+  describe("of an agent", () => {
+    let agentId: string;
+    let aiActionId: string;
+
+    beforeEach(async () => {
+      const agent = await prisma.agent.create({
+        data: {
+          account_id: device.accountId,
+          key: `sdr-${randomUUID()}`,
+          name: "SDR",
+          color: 2,
+          source: "DASHBOARD",
+        },
+      });
+      agentId = agent.id;
+      const action = await prisma.ai_action.create({
+        data: {
+          account_id: device.accountId,
+          agent_id: agentId,
+          kind: "schedule_message",
+          mode: "DIRECT",
+          status: "EXECUTED",
+          title: "Agendar mensagem",
+          code: randomUUID().slice(0, 4),
+        },
+      });
+      aiActionId = action.id;
+      await prisma.chat.update({
+        where: { id: chatId },
+        data: { assignee_agent_id: agentId },
+      });
+      for (const key of ["AI_ACTIONS", "PUBLIC_API", "MCP"] as const) {
+        await prisma.account_feature.upsert({
+          where: { account_id_key: { account_id: device.accountId, key } },
+          create: { account_id: device.accountId, key },
+          update: {},
+        });
+      }
+    });
+
+    const own = (cancelOnReply = true) =>
+      create({
+        author: { type: "agent", agentId },
+        aiActionId,
+        cancelOnReply,
+      });
+    const timeline = async () =>
+      (
+        await prisma.ai_action_event.findMany({
+          where: { action_id: aiActionId },
+        })
+      ).map(({ type, detail }) => ({ type, detail }));
+    /** What whoever saves a message tells, in the same transaction. */
+    const says = (type: "chat.message_received" | "chat.message_sent") =>
+      prisma.account_event.create({
+        data: {
+          id: randomUUID(),
+          account_id: device.accountId,
+          type,
+          chat_id: chatId,
+          assignee_agent_id: agentId,
+          source: "system",
+          occurred_at: NOW,
+          payload: { channel: "WHATSAPP", chatId, isGroup: false },
+        },
+      });
+
+    it("keeps who scheduled it, and lists what waits of it", async () => {
+      const saved = await own();
+      await create();
+      expect(saved).toMatchObject({
+        author: { type: "agent", id: agentId, name: "SDR", color: 2 },
+        cancelOnReply: true,
+      });
+      const waiting = await sut.listWaitingByAgent(
+        device.accountId,
+        agentId,
+        10,
+      );
+      expect(waiting.map(({ id }) => id)).toEqual([saved.id]);
+      expect(await sut.listWaitingByAgent(randomUUID(), agentId, 10)).toEqual(
+        [],
+      );
+    });
+
+    it("has exactly one author, in the database", async () => {
+      const { id } = await own();
+      const write = (values: object) =>
+        prisma.scheduled_message.update({ where: { id }, data: values });
+      await expect(write({ created_by_user_id: userId })).rejects.toThrow();
+      await expect(write({ created_by_agent_id: null })).rejects.toThrow();
+    });
+
+    it("is called off by the answer of the person, and tells it", async () => {
+      const mine = await own();
+      const kept = await own(false);
+      const later = plus(7200_000);
+      const ofMember = await create({
+        cancelOnReply: true,
+        scheduledAt: later,
+      });
+      await says("chat.message_sent");
+      expect(await row(mine.id)).toMatchObject({ status: "SCHEDULED" });
+
+      await says("chat.message_received");
+      expect(await row(mine.id)).toMatchObject({ status: "CANCELED" });
+      expect(await row(ofMember.id)).toMatchObject({ status: "CANCELED" });
+      expect(await row(kept.id)).toMatchObject({ status: "SCHEDULED" });
+      const events = await told();
+      expect(events).toHaveLength(2);
+      const event = events.find(({ ai_action_id }) => ai_action_id !== null);
+      expect(event).toMatchObject({
+        type: "scheduled_message.canceled",
+        chat_id: chatId,
+        ai_action_id: aiActionId,
+        assignee_agent_id: agentId,
+        actor_agent_id: null,
+        source: "system",
+        payload: {
+          chatId,
+          channel: "WHATSAPP",
+          deviceId: device.deviceId,
+          isGroup: false,
+          scheduledMessageId: mine.id,
+          scheduledAt: AT.toISOString(),
+          author: { type: "agent", id: agentId, name: "SDR" },
+          reason: "replied",
+        },
+      });
+      expect(
+        events.find(({ ai_action_id }) => ai_action_id === null)?.payload,
+      ).toMatchObject({ author: { type: "user", id: userId } });
+      expect(await timeline()).toEqual([
+        { type: "message_canceled", detail: { reason: "replied" } },
+      ]);
+    });
+
+    it("an answer that comes while it is being sent changes nothing", async () => {
+      const { id } = await own();
+      await sut.claimDueInternal(id, AT, NOW);
+      await says("chat.message_received");
+      await sut.settleInternal(id, { status: "SENT", messageId: "m1" });
+      expect(await row(id)).toMatchObject({ status: "SENT" });
+      expect(await told()).toMatchObject([
+        {
+          type: "scheduled_message.sent",
+          ai_action_id: aiActionId,
+          payload: { messageId: "m1", scheduledMessageId: id },
+        },
+      ]);
+      expect(await timeline()).toEqual([
+        { type: "message_sent", detail: null },
+      ]);
+    });
+
+    it("tells who canceled it; taking off one that failed says nothing more", async () => {
+      const mine = await own();
+      await sut.cancel(device.accountId, mine.id, NOW, agentOrigin(agentId));
+      const other = await own();
+      await sut.cancel(device.accountId, other.id, NOW, userOrigin(userId));
+      const failed = await own();
+      await sut.claimDueInternal(failed.id, AT, NOW);
+      await sut.settleInternal(failed.id, {
+        status: "FAILED",
+        error: "WINDOW_CLOSED",
+      });
+      await sut.cancel(device.accountId, failed.id, NOW, userOrigin(userId));
+      expect(await told()).toMatchObject([
+        { actor_agent_id: agentId, payload: { reason: "canceled" } },
+        { actor_user_id: userId, payload: { reason: "canceled" } },
+        {
+          type: "scheduled_message.failed",
+          payload: { reason: "WINDOW_CLOSED" },
+        },
+      ]);
+    });
+
+    it("whoever has the chat open hears each change of an agent's, and none of a member's", async () => {
+      const raw = new Client({ connectionString: env.DATABASE_URL });
+      const heard: { t?: string; c?: string }[] = [];
+      raw.on("notification", ({ payload }) => {
+        if (payload?.includes(chatId)) heard.push(JSON.parse(payload));
+      });
+      await raw.connect();
+      try {
+        await raw.query("LISTEN live_events");
+        const updates = async () => {
+          // Its own round trip: what was notified before it has arrived.
+          await raw.query("SELECT 1");
+          return heard.filter(({ t }) => t === "chat.updated").length;
+        };
+        const mine = await own();
+        await vi.waitFor(async () => expect(await updates()).toBe(1));
+        await sut.update(device.accountId, mine.id, { body: "x" }, 20, NOW);
+        await vi.waitFor(async () => expect(await updates()).toBe(2));
+        await sut.cancel(device.accountId, mine.id, NOW, userOrigin(userId));
+        await vi.waitFor(async () => expect(await updates()).toBe(3));
+        const { id } = await create();
+        await sut.cancel(device.accountId, id, NOW, userOrigin(userId));
+        await own();
+        await vi.waitFor(async () => expect(await updates()).toBe(4));
+      } finally {
+        await raw.end();
+      }
+    });
+
+    it("does not go while a module of the agents is off", async () => {
+      const { id } = await own();
+      await prisma.account_feature.delete({
+        where: {
+          account_id_key: { account_id: device.accountId, key: "AI_ACTIONS" },
+        },
+      });
+      expect(await sut.claimDueInternal(id, AT, NOW)).toEqual({
+        refused: "SCHEDULED_MESSAGE_MODULE_OFF",
+      });
+    });
   });
 });

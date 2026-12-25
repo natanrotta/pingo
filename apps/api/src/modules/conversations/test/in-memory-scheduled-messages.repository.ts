@@ -1,3 +1,4 @@
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   ScheduledMessage,
   type ScheduledMessageProps,
@@ -16,6 +17,10 @@ import { makeScheduledMessageProps } from "./scheduled-message.factory";
  *  the cap, the lease of a send, and what may still change. */
 export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRepository {
   private readonly rows: ScheduledMessageProps[] = [];
+  /** Who canceled each, as the event tells it (`null`: not told). */
+  readonly canceled: { id: string; origin: ChangeOrigin | null }[] = [];
+  /** What the database refuses at its time: a seat, a module. */
+  refused: string | null = null;
 
   /** A row as it is, whatever its state. */
   add(overrides: Partial<ScheduledMessageProps> = {}): ScheduledMessage {
@@ -49,7 +54,19 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
     maxPerChat: number,
   ): Promise<ScheduledMessage | null> {
     if (this.waiting(data.accountId, data.chatId) >= maxPerChat) return null;
-    return this.add({ ...data });
+    const { author, accountId, chatId, deviceId } = data;
+    return this.add({
+      accountId,
+      chatId,
+      deviceId,
+      body: data.body,
+      scheduledAt: data.scheduledAt,
+      cancelOnReply: data.cancelOnReply,
+      author:
+        author.type === "agent"
+          ? { type: "agent", id: author.agentId, name: "SDR", color: 0 }
+          : { type: "user", id: author.userId, name: "Bia" },
+    });
   }
 
   async findById(
@@ -77,6 +94,23 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
       .map((row) => new ScheduledMessage({ ...row }));
   }
 
+  async listWaitingByAgent(
+    accountId: string,
+    agentId: string,
+    limit: number,
+  ): Promise<ScheduledMessage[]> {
+    return this.rows
+      .map((row) => new ScheduledMessage({ ...row }))
+      .filter(
+        (row) =>
+          row.accountId === accountId &&
+          row.status === "SCHEDULED" &&
+          row.isOfAgent(agentId),
+      )
+      .sort((a, b) => +a.scheduledAt - +b.scheduledAt)
+      .slice(0, limit);
+  }
+
   async update(
     accountId: string,
     id: string,
@@ -96,6 +130,9 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
     Object.assign(row, {
       ...(data.body !== undefined && { body: data.body }),
       ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
+      ...(data.cancelOnReply !== undefined && {
+        cancelOnReply: data.cancelOnReply,
+      }),
       status: "SCHEDULED",
       error: null,
       claimedAt: null,
@@ -104,13 +141,19 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
     return new ScheduledMessage({ ...row });
   }
 
-  async cancel(accountId: string, id: string, now: Date): Promise<boolean> {
+  async cancel(
+    accountId: string,
+    id: string,
+    now: Date,
+    origin: ChangeOrigin | null,
+  ): Promise<boolean> {
     const row = this.rows.find(
       (candidate) => candidate.id === id && candidate.accountId === accountId,
     );
     if (!row) return false;
     const isOpen = row.status === "SCHEDULED" || row.status === "FAILED";
     if (!isOpen || this.isBeingSent(row, now)) return false;
+    if (row.status === "SCHEDULED") this.canceled.push({ id, origin });
     Object.assign(row, { status: "CANCELED", error: null, claimedAt: null });
     return true;
   }
@@ -129,6 +172,10 @@ export class InMemoryScheduledMessagesRepository implements IScheduledMessagesRe
     if (!row) return null;
     const busyUntil = new ScheduledMessage(row).busyUntil(now);
     if (busyUntil) return { busyUntil };
+    if (this.refused) {
+      Object.assign(row, { status: "FAILED", error: this.refused });
+      return { refused: this.refused };
+    }
     row.claimedAt = now;
     return { message: new ScheduledMessage({ ...row }) };
   }

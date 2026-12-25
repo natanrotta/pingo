@@ -259,6 +259,7 @@
     "edit": "Editar mensagem agendada",
     "reschedule": "Reagendar mensagem",
     "cancel": "Cancelar agendamento",
+    "cancelsOnReply": "Cancela se a pessoa responder antes",
     "cancelTitle": "Cancelar o agendamento?",
     "cancelDescription": "A mensagem não será enviada. Não dá para desfazer.",
     "cancelConfirm": "Cancelar agendamento",
@@ -267,6 +268,8 @@
       "editTitle": "Editar mensagem agendada",
       "description": "A mensagem é enviada nesta conversa no horário escolhido, com as mesmas regras de um envio feito na hora.",
       "body": "Mensagem",
+      "cancelOnReply": "Cancelar se a pessoa responder antes",
+      "cancelOnReplyHint": "A primeira mensagem que chegar na conversa cancela o envio.",
       "confirm": "Agendar",
       "save": "Salvar"
     },

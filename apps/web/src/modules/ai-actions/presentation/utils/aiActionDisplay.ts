@@ -173,6 +173,9 @@ const PLAIN_EVENTS: Partial<
   notice_failed: { key: "timeline.noticeFailed", tone: "bad" },
   webhook_sent: { key: "timeline.webhookSent", tone: "done" },
   webhook_failed: { key: "timeline.webhookFailed", tone: "bad" },
+  message_sent: { key: "timeline.messageSent", tone: "done" },
+  message_failed: { key: "timeline.messageFailed", tone: "bad" },
+  message_canceled: { key: "timeline.messageCanceled", tone: "bad" },
 };
 
 const viaOf = (event: AiActionEvent, action: AiAction) =>

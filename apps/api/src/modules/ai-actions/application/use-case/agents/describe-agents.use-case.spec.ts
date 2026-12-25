@@ -25,8 +25,14 @@ describe("DescribeAgentsUseCase", () => {
       name: "SDR Bot",
       active: true,
       hasResponseWebhook: true,
-      hears: ["action.decided", "deal.assigned"],
+      hears: expect.arrayContaining([
+        "action.decided",
+        "deal.assigned",
+        "scheduled_message.failed",
+        "scheduled_message.canceled",
+      ]),
     });
+    expect(agent?.hears).toHaveLength(4);
     expect(agent?.actions).toHaveLength(AI_ACTION_KINDS.length);
     expect(
       agent?.actions.find(({ action }) => action === "send_campaign"),

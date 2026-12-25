@@ -83,6 +83,12 @@ export const ACCOUNT_EVENT_TYPES = [
   /** Chats of an agent that wait for an answer, in one device. Told to that
    *  agent: the ones with nobody are the device's own notice (`onWaiting`). */
   "chats.waiting",
+  /** What became of a message that waited for its time. */
+  "scheduled_message.sent",
+  "scheduled_message.failed",
+  /** Before its time: by who scheduled it, by a member, or by the answer of
+   *  the person. */
+  "scheduled_message.canceled",
   ...EMAIL_EVENT_TYPES,
   /** Sent for the first time, or again after a pause. */
   "email_campaign.started",
@@ -113,16 +119,32 @@ const isAboutEmail = (
   type: AccountEventType,
 ): type is EmailEventType | EmailCampaignEventType => type.startsWith("email");
 
+export type ScheduledMessageEventType =
+  | "scheduled_message.sent"
+  | "scheduled_message.failed"
+  | "scheduled_message.canceled";
+
+export const isScheduledMessageEvent = (
+  type: AccountEventType,
+): type is ScheduledMessageEventType => type.startsWith("scheduled_message.");
+
 /** What a history shows: not what is only told, nor the e-mails, which have
  *  their own list. */
 export type HistoryEventType = Exclude<
   AccountEventType,
-  MessageEventType | EmailEventType | EmailCampaignEventType | "chats.waiting"
+  | MessageEventType
+  | EmailEventType
+  | EmailCampaignEventType
+  | ScheduledMessageEventType
+  | "chats.waiting"
 >;
 
 export const HISTORY_EVENT_TYPES = ACCOUNT_EVENT_TYPES.filter(
   (type): type is HistoryEventType =>
-    !isMessageEvent(type) && !isAboutEmail(type) && type !== "chats.waiting",
+    !isMessageEvent(type) &&
+    !isAboutEmail(type) &&
+    !isScheduledMessageEvent(type) &&
+    type !== "chats.waiting",
 );
 
 /** The surface a change came through: `whatsapp` is an answer to a notice,
@@ -156,6 +178,7 @@ export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number];
 
 export const accountEventKind = (type: AccountEventType): AccountEventKind => {
   if (isAboutEmail(type)) return "email";
+  if (isScheduledMessageEvent(type)) return "chat";
   const [subject] = type.split(".");
   if (subject === "lead") return "deal";
   if (subject === "chats") return "chat";
@@ -182,6 +205,8 @@ export const readableEventTypes = (
     (type) =>
       features.includes(KIND_FEATURES[accountEventKind(type)]) &&
       (type !== "lead.received" || features.includes("PIPELINE_WEBHOOKS")) &&
+      (!isScheduledMessageEvent(type) ||
+        features.includes("SCHEDULED_MESSAGES")) &&
       (readsTags || !type.endsWith("tagged")),
   );
 
@@ -230,6 +255,17 @@ export interface MessagePayloadDTO extends ChatPayloadDTO {
    *  failure, who had sent it. `contact` is also a member of a group, `device`
    *  the phone or another tool on the same number. */
   by: "contact" | "user" | "agent" | "api" | "device";
+}
+
+/** Which scheduled message, and who scheduled it. */
+export interface ScheduledMessagePayloadDTO extends ChatPayloadDTO {
+  deviceId: string;
+  isGroup: boolean;
+  scheduledMessageId: string;
+  /** The time it was for. */
+  scheduledAt: string;
+  author:
+    { type: "user"; id: string } | { type: "agent"; id: string; name: string };
 }
 
 /** Which e-mail: the recipient is one contact of one campaign. */
@@ -330,6 +366,13 @@ export interface AccountEventPayloads {
     chats: number;
     /** When the oldest message that was not told yet was sent. */
     waitingSince: string;
+  };
+  /** `messageId` is the message of the chat it became. */
+  "scheduled_message.sent": ScheduledMessagePayloadDTO & { messageId: string };
+  /** `reason` is Pingo's code for it. Nothing sends it again by itself. */
+  "scheduled_message.failed": ScheduledMessagePayloadDTO & { reason: string };
+  "scheduled_message.canceled": ScheduledMessagePayloadDTO & {
+    reason: "replied" | "canceled" | "chat_deleted";
   };
   "email.delivered": EmailPayloadDTO;
   /** One for each time. */

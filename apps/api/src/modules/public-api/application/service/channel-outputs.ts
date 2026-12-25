@@ -250,3 +250,20 @@ export const mediaDownloadOutput = record({
   text: optional(text),
 });
 export const instagramInteractionsOutput = instagramInteractionsPage;
+
+export const scheduledMessage = record({
+  id: text,
+  chatId: text,
+  deviceId: text,
+  text,
+  author: record({ type: text, id: text, name: text }),
+  scheduledAt: text,
+  cancelOnReply: flag,
+  status: text,
+  error: nullable(record({ code: text, message: text })),
+  createdAt: text,
+});
+export const scheduledMessagesOutput = record({
+  items: list(scheduledMessage),
+  hasMore: flag,
+});

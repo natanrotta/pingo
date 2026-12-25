@@ -492,8 +492,12 @@ export interface ScheduledMessageDTO {
   chatId: string;
   deviceId: string;
   body: string;
+  /** Who scheduled it: it is sent as this one. */
+  author: AssigneeDTO;
   /** ISO instant. */
   scheduledAt: string;
+  /** Called off by the first message the person sends before its time. */
+  cancelOnReply: boolean;
   status: ScheduledMessageStatus;
   /** The message it became, once SENT. */
   messageId: string | null;
@@ -507,14 +511,17 @@ export interface ScheduledMessageDTO {
 export interface CreateScheduledMessageRequestDTO {
   body: string;
   scheduledAt: string;
+  /** Default: false. */
+  cancelOnReply?: boolean | undefined;
 }
 
-/** `PATCH /scheduled-messages/:id` body: at least one of the two. Only one
- *  that is SCHEDULED or FAILED; it is SCHEDULED afterwards, and a FAILED one
+/** `PATCH /scheduled-messages/:id` body: at least one of them. Only one that
+ *  a member scheduled (an agent's is canceled, never edited) and that is SCHEDULED or FAILED; it is SCHEDULED afterwards, and a FAILED one
  *  needs a new time. */
 export interface UpdateScheduledMessageRequestDTO {
   body?: string | undefined;
   scheduledAt?: string | undefined;
+  cancelOnReply?: boolean | undefined;
 }
 
 /** `GET /chats/:id/scheduled-messages` 200: the SCHEDULED and FAILED ones of

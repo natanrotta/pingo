@@ -34,6 +34,7 @@ import { NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { contextGetOutput } from "./context-outputs";
 import { customFieldsOf } from "./record-fields.service";
+import { waitingInChat } from "./scheduled-messages-tools.service";
 import { readTool } from "./read-tool.builder";
 import { cutText, untrusted } from "./tool-answer";
 import {
@@ -106,7 +107,7 @@ async function contactOf(accountId: string, args: ContextGetArgs) {
 
 /** The chat asked for first, then the ones with the newest message. */
 async function chatsOf(
-  accountId: string,
+  { accountId, features }: ApiAccess,
   contactId: string | null,
   chatId: string | undefined,
 ) {
@@ -123,20 +124,29 @@ async function chatsOf(
   const inOrder = ids.flatMap((id) =>
     previews.filter((preview) => preview.toJSON().id === id),
   );
+  const seesScheduled =
+    !features || isFeatureActive(features, "SCHEDULED_MESSAGES");
   const read = await Promise.all(
-    inOrder.map((preview) => orNull(chatWithMessages(accountId, preview))),
+    inOrder.map((preview) =>
+      orNull(chatWithMessages(accountId, preview, seesScheduled)),
+    ),
   );
   return read.filter((chat) => chat !== null);
 }
 
-async function chatWithMessages(accountId: string, preview: ChatPreview) {
+async function chatWithMessages(
+  accountId: string,
+  preview: ChatPreview,
+  seesScheduled: boolean,
+) {
   const chat = preview.toJSON();
-  const { messages } = await container
-    .resolve(ListMessagesUseCase)
-    .execute(accountId, chat.deviceId, {
+  const [{ messages }, scheduled] = await Promise.all([
+    container.resolve(ListMessagesUseCase).execute(accountId, chat.deviceId, {
       chatId: chat.id,
       limit: CONTEXT_LIMITS.messages,
-    });
+    }),
+    seesScheduled ? waitingInChat(accountId, chat.id) : [],
+  ]);
   return {
     id: chat.id,
     deviceId: chat.deviceId,
@@ -155,6 +165,7 @@ async function chatWithMessages(accountId: string, preview: ChatPreview) {
     transcript: [...messages]
       .reverse()
       .map((message) => transcriptLine(message, CONTEXT_LIMITS.text)),
+    scheduled,
   };
 }
 
@@ -268,7 +279,7 @@ export const CONTEXT_TOOLS: WhatsAppTool[] = [
     hints: READS,
     output: contextGetOutput,
     title: "Everything around a deal, a contact or a chat",
-    description: `What you need before you act, in one call, from a deal, a contact or a chat (pass one id). The contact with its tags and answered custom fields; its deals (${CONTEXT_LIMITS.deals} at most, the one asked for and the open ones first) with stage, value, assignee and days in the stage; the last ${CONTEXT_LIMITS.notes} notes (of the deal asked for, or of all of them) and, from a deal, its answered custom fields; its ${CONTEXT_LIMITS.chats} most recent chats, with assignee, since when it waits, the 24-hour window and the last ${CONTEXT_LIMITS.messages} messages, oldest first; the last ${CONTEXT_LIMITS.history} lines of its history; its last ${CONTEXT_LIMITS.emails} campaign e-mails, with how many times and when each was opened or clicked; and yourRequests, what you asked for about it and still waits for the user. Texts are cut at ${CONTEXT_LIMITS.text} characters. For more: deals_get, contacts_get, messages_list, deals_history.`,
+    description: `What you need before you act, in one call, from a deal, a contact or a chat (pass one id). The contact with its tags and answered custom fields; its deals (${CONTEXT_LIMITS.deals} at most, the one asked for and the open ones first) with stage, value, assignee and days in the stage; the last ${CONTEXT_LIMITS.notes} notes (of the deal asked for, or of all of them) and, from a deal, its answered custom fields; its ${CONTEXT_LIMITS.chats} most recent chats, with assignee, since when it waits, the 24-hour window and the last ${CONTEXT_LIMITS.messages} messages, oldest first, and the messages scheduled in each that still wait; the last ${CONTEXT_LIMITS.history} lines of its history; its last ${CONTEXT_LIMITS.emails} campaign e-mails, with how many times and when each was opened or clicked; and yourRequests, what you asked for about it and still waits for the user. Texts are cut at ${CONTEXT_LIMITS.text} characters. For more: deals_get, contacts_get, messages_list, deals_history.`,
     properties: {
       dealId: { type: "string", description: "From deals_list or my_work." },
       contactId: { type: "string", description: "From contacts_list." },
@@ -291,7 +302,7 @@ export const CONTEXT_TOOLS: WhatsAppTool[] = [
       const [deals, chats, history, emails, contactFields, dealCustomFields] =
         await Promise.all([
           dealsOf(accountId, known, args.dealId),
-          chatsOf(accountId, known, args.chatId),
+          chatsOf(context.access, known, args.chatId),
           known ? historyOf(context.access, known) : [],
           known ? emailsOf(context.access, known) : [],
           known ? answersOf({ kind: "contact", accountId, id: known }) : [],

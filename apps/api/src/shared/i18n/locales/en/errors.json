@@ -49,6 +49,8 @@
   "SCHEDULED_MESSAGE_LIMIT_REACHED": "This chat already has the most scheduled messages. Cancel one or wait for it to be sent to schedule another",
   "SCHEDULED_MESSAGE_NOT_EDITABLE": "This scheduled message was already sent or canceled, or is being sent right now",
   "SCHEDULED_MESSAGE_SEND_FAILED": "The scheduled message could not be sent",
+  "SCHEDULED_MESSAGE_MODULE_OFF": "A module it needs was off at its time",
+  "SCHEDULED_MESSAGE_REPLIED": "The person answered while this waited for the approval",
   "CHAT_CHANGED": "The chat changed after the last message you read. Read its messages again before you answer.",
   "MEDIA_UNAVAILABLE": "This media is no longer available",
   "MEDIA_NOT_FOUND": "Media not found",

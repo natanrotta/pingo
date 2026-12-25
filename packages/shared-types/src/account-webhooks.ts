@@ -193,6 +193,12 @@ const RECEIVED = {
   messageType: "text",
   by: "contact",
 } as const;
+const SCHEDULED = {
+  ...CHAT,
+  scheduledMessageId: ID.other,
+  scheduledAt: "2026-12-25T14:03:00.000Z",
+  author: AGENT,
+} as const;
 const EMAIL = {
   recipientId: ID.recipient,
   campaignName: "Novidades de dezembro",
@@ -262,6 +268,9 @@ const SAMPLES: {
     chats: 3,
     waitingSince: "2026-12-25T13:48:10.000Z",
   },
+  "scheduled_message.sent": { ...SCHEDULED, messageId: ID.message },
+  "scheduled_message.failed": { ...SCHEDULED, reason: "WINDOW_CLOSED" },
+  "scheduled_message.canceled": { ...SCHEDULED, reason: "replied" },
   "email.delivered": EMAIL,
   "email.opened": EMAIL,
   "email.clicked": { ...EMAIL, link: "https://example.com/oferta" },
@@ -312,6 +321,7 @@ export function sampleAccountEvent(
 ): AccountEventMessage {
   const isDeal = isAbout(type, "deal");
   const isChat = isAbout(type, "chat");
+  const isScheduled = isAbout(type, "scheduled_message");
   const isEmail = isAbout(type, "email");
   const isCampaign = isAbout(type, "email_campaign");
   const byAgent = type === "action.requested" || type === "action.failed";
@@ -320,11 +330,14 @@ export function sampleAccountEvent(
     type === "chat.started" ||
     type === "chat.updated" ||
     type === "chats.waiting" ||
+    isScheduled ||
     isEmail ||
     (isCampaign && type !== "email_campaign.started") ||
     (isMessageEvent(type) && type !== "chat.message_sent");
   const aiActionId =
-    isAbout(type, "action") || isAbout(type, "handoff") ? ID.action : null;
+    isAbout(type, "action") || isAbout(type, "handoff") || isScheduled
+      ? ID.action
+      : null;
   return {
     eventId: ID.event,
     type,
@@ -349,7 +362,8 @@ export function sampleAccountEvent(
       assignee:
         type === "deal.assigned" ||
         type === "chat.assigned" ||
-        type === "chats.waiting"
+        type === "chats.waiting" ||
+        isScheduled
           ? { type: "agent", id: ID.agent, key: "sdr", name: "SDR" }
           : null,
       aiActionId,

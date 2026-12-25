@@ -3,6 +3,7 @@ import {
   AI_ACTION_STATUSES,
   INBOX_TABS,
   MAX_REPLY_BUTTONS,
+  SCHEDULED_MESSAGE_LIMITS,
 } from "@pingo/shared-types";
 import {
   MAX_PAGE_SIZE,
@@ -35,6 +36,12 @@ const deviceId = z.string().uuid().optional();
 
 export const StatusArgsSchema = z.object({ deviceId }).strict();
 const instant = z.string().datetime({ offset: true });
+const scheduledInstant = instant.transform((value) => new Date(value));
+const scheduledText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SCHEDULED_MESSAGE_LIMITS.body);
 
 /** Who has a chat. `me` is the agent of the connection. */
 export const assigneeField = z.union([
@@ -89,6 +96,39 @@ export const DownloadMediaArgsSchema = z
   .strict();
 export const MarkReadArgsSchema = z
   .object({ deviceId, chatJid: chatRefField })
+  .strict();
+
+/** What an agent schedules: called off when the person answers, unless it
+ *  says otherwise. */
+export const ScheduleMessageArgsSchema = z
+  .object({
+    deviceId,
+    chatJid: chatRefField,
+    text: scheduledText,
+    scheduledAt: scheduledInstant,
+    cancelOnReply: z.boolean().default(true),
+  })
+  .strict();
+export const UpdateScheduledMessageArgsSchema = z
+  .object({
+    scheduledMessageId: z.string().uuid(),
+    text: scheduledText.optional(),
+    scheduledAt: scheduledInstant.optional(),
+    cancelOnReply: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    ({ text, scheduledAt, cancelOnReply }) =>
+      text !== undefined ||
+      scheduledAt !== undefined ||
+      cancelOnReply !== undefined,
+    { path: ["text"], message: "Pass what changes" },
+  );
+export const CancelScheduledMessageArgsSchema = z
+  .object({ scheduledMessageId: z.string().uuid() })
+  .strict();
+export const ListScheduledMessagesArgsSchema = z
+  .object({ deviceId, chatJid: chatRefField.optional() })
   .strict();
 
 export const InstagramInteractionsArgsSchema =

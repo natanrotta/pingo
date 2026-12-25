@@ -228,6 +228,10 @@
       "label": "Responder en el chat",
       "description": "Solo en chats que están con el agente."
     },
+    "schedule_message": {
+      "label": "Programar mensaje",
+      "description": "El mensaje sale a su hora, en nombre del agente. Solo en sus chats."
+    },
     "react": {
       "label": "Reaccionar a un mensaje",
       "description": "Emoji en un mensaje del contacto."
@@ -574,6 +578,9 @@
     "noticeFailed": "El aviso de WhatsApp no se entregó",
     "webhookSent": "Webhook de respuesta enviado",
     "webhookFailed": "El webhook de respuesta falló",
+    "messageSent": "El mensaje programado se envió",
+    "messageFailed": "El mensaje programado no se envió",
+    "messageCanceled": "La programación se canceló",
     "waitingDecision": "Esperando decisión",
     "waitingAssume": "Esperando que alguien asuma",
     "other": "Actualización",

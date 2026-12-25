@@ -21,6 +21,7 @@ import {
   setupActions,
 } from "@modules/ai-actions/test/actions-harness";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
+import { InMemoryScheduledMessagesRepository } from "@modules/conversations/test/in-memory-scheduled-messages.repository";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { AGENTS_TOOLS } from "./agents-tools.service";
@@ -174,6 +175,7 @@ describe("AGENTS_TOOLS", () => {
     };
     let harness: ReturnType<typeof setupActions>;
     let conversations: InMemoryConversationsRepository;
+    let scheduled: InMemoryScheduledMessagesRepository;
     const pipelines = { listSummaries: vi.fn() };
     const deals = { board: vi.fn(), listColumn: vi.fn() };
     const next = { execute: vi.fn() };
@@ -185,6 +187,7 @@ describe("AGENTS_TOOLS", () => {
     beforeEach(() => {
       harness = setupActions();
       conversations = new InMemoryConversationsRepository(ACCOUNT);
+      scheduled = new InMemoryScheduledMessagesRepository();
       pipelines.listSummaries.mockResolvedValue([]);
       works = mockAgentWorksRepository();
       instances
@@ -196,6 +199,7 @@ describe("AGENTS_TOOLS", () => {
         .set(ListAiActionsUseCase, harness.list)
         .set(CancelAiActionUseCase, harness.cancel)
         .set(DI_TOKENS.ConversationsRepository, conversations)
+        .set(DI_TOKENS.ScheduledMessagesRepository, scheduled)
         .set(DI_TOKENS.PipelinesRepository, pipelines)
         .set(DI_TOKENS.DealsRepository, deals);
     });
@@ -359,7 +363,18 @@ describe("AGENTS_TOOLS", () => {
       });
       await harness.handoff.execute(agentHandoff({ agent: me }));
 
+      const waiting = scheduled.add({
+        accountId: ACCOUNT,
+        author: { type: "agent", id: me.id, name: "SDR Bot", color: 0 },
+      });
+      scheduled.add({ accountId: ACCOUNT });
+
       const work = dataOf(await mine("my_work", {}));
+
+      expect(work["scheduled"]).toEqual({
+        items: [expect.objectContaining({ id: waiting.id, text: "Bom dia!" })],
+        hasMore: false,
+      });
 
       expect(work["chats"]).toEqual({
         items: [
@@ -408,6 +423,7 @@ describe("AGENTS_TOOLS", () => {
         queue: { waiting: 0, withYou: 0, paused: false },
         chats: { items: [], hasMore: false },
         deals: { items: [], hasMore: false },
+        scheduled: { items: [], hasMore: false },
         pending: { items: [], hasMore: false },
       });
     });

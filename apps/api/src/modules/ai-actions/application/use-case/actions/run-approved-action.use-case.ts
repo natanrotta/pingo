@@ -121,6 +121,7 @@ export class RunApprovedActionUseCase {
         kind,
         args: action.args,
         origin: { ...agentOrigin(agentId), aiActionId: action.id },
+        requestedAt: action.createdAt,
       });
       return { result };
     } catch (error) {

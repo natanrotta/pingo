@@ -1,4 +1,5 @@
 import { assignee, dealNote, tag } from "./crm-outputs";
+import { scheduledMessage } from "./channel-outputs";
 import {
   anything,
   flag,
@@ -52,6 +53,7 @@ export const contextGetOutput = record({
       windowClosesAt: nullable(text),
       windowOpen: flag,
       transcript: list(text),
+      scheduled: list(scheduledMessage),
     }),
   ),
   history: list(anything),

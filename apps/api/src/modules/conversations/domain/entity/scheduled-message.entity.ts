@@ -1,4 +1,4 @@
-import type { ScheduledMessageDTO } from "@pingo/shared-types";
+import type { AssigneeDTO, ScheduledMessageDTO } from "@pingo/shared-types";
 import {
   SCHEDULED_MESSAGE_LEASE_MS,
   type ScheduledMessageStatus,
@@ -9,7 +9,10 @@ export interface ScheduledMessageProps {
   accountId: string;
   chatId: string;
   deviceId: string;
-  createdByUserId: string;
+  /** Who scheduled it: it is sent as this one. */
+  author: AssigneeDTO;
+  /** Called off by the first message of the person. */
+  cancelOnReply: boolean;
   body: string;
   scheduledAt: Date;
   status: ScheduledMessageStatus;
@@ -43,8 +46,16 @@ export class ScheduledMessage {
     return this.props.deviceId;
   }
 
-  get createdByUserId(): string {
-    return this.props.createdByUserId;
+  get author(): AssigneeDTO {
+    return this.props.author;
+  }
+
+  isOfAgent(agentId: string): boolean {
+    return this.author.type === "agent" && this.author.id === agentId;
+  }
+
+  get cancelOnReply(): boolean {
+    return this.props.cancelOnReply;
   }
 
   get body(): string {
@@ -91,6 +102,8 @@ export class ScheduledMessage {
       chatId: this.chatId,
       deviceId: this.deviceId,
       body: this.body,
+      author: this.author,
+      cancelOnReply: this.cancelOnReply,
       scheduledAt: this.scheduledAt.toISOString(),
       status: this.status,
       messageId: this.messageId,

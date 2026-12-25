@@ -78,7 +78,11 @@ export interface AgentAction<
   plan(args: z.output<Schema>, context: ActionContext): Promise<ActionPlan>;
   execute(
     args: z.output<Schema>,
-    context: ActionContext & { origin: ChangeOrigin },
+    context: ActionContext & {
+      origin: ChangeOrigin;
+      /** Of an action that waited for the user: when the agent asked. */
+      requestedAt?: Date;
+    },
   ): Promise<Result>;
   /** What the model reads back. Default: the result, as data. */
   answer?(result: Result): ToolContent[];
@@ -316,5 +320,9 @@ export async function runApprovedAction(
       ErrorCodes.BAD_REQUEST,
     );
   }
-  return action.execute(args, { ...context, origin: call.origin });
+  return action.execute(args, {
+    ...context,
+    origin: call.origin,
+    requestedAt: call.requestedAt,
+  });
 }

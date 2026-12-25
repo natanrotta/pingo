@@ -2,6 +2,35 @@ import { AI_ACTION_KINDS, DEFAULT_AGENT_POLICY } from "@pingo/shared-types";
 import { makeAgent } from "@modules/ai-actions/test/agent.factory";
 
 describe("Agent", () => {
+  it("schedules under the rule of a message sent now, until it has its own", () => {
+    const asks = makeAgent({ policy: { send_message: "approval" } });
+    expect(asks.modeOf("schedule_message")).toBe("approval");
+    expect(asks.policy.schedule_message).toBe("approval");
+    const chosen = makeAgent({
+      policy: { send_message: "approval", schedule_message: "direct" },
+    });
+    expect(chosen.modeOf("schedule_message")).toBe("direct");
+    expect(chosen.policy.schedule_message).toBe("direct");
+  });
+
+  it("blocking either the schedule or the group stops what is scheduled for a group", () => {
+    const may = (policy: Parameters<typeof makeAgent>[0]) =>
+      [false, true].map((toGroup) => makeAgent(policy).maySchedule(toGroup));
+    expect(may({})).toEqual([true, true]);
+    expect(may({ policy: { schedule_message: "approval" } })).toEqual([
+      true,
+      true,
+    ]);
+    expect(may({ policy: { schedule_message: "blocked" } })).toEqual([
+      false,
+      false,
+    ]);
+    expect(may({ policy: { send_group_message: "blocked" } })).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it("fills the policy with the catalog's defaults", () => {
     const agent = makeAgent({ policy: { send_campaign: "blocked" } });
 
