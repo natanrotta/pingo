@@ -68,6 +68,14 @@ beforeEach(() => {
   customFields.getRecord.mockResolvedValue({ templates: [] });
 });
 
+/** A question opened over the modal takes the pointer an instant later. */
+async function clickOnceOnTop(button: HTMLElement) {
+  await waitFor(() =>
+    expect(getComputedStyle(button).pointerEvents).not.toBe("none"),
+  );
+  await userEvent.click(button);
+}
+
 describe("ContactModal", () => {
   it("opens as Novo contato with the name required", async () => {
     render();
@@ -231,7 +239,7 @@ describe("ContactModal", () => {
       name: "Desvincular Dados pessoais?",
     });
     expect(contacts.create).not.toHaveBeenCalled();
-    await userEvent.click(
+    await clickOnceOnTop(
       within(confirm).getByRole("button", { name: "Desvincular" }),
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -419,7 +427,7 @@ describe("ContactModal", () => {
     const question = await screen.findByRole("alertdialog", { hidden: true });
     expect(question).toHaveTextContent("Excluir Ana Souza?");
     expect(question).toHaveTextContent("Excluir é definitivo");
-    await userEvent.click(
+    await clickOnceOnTop(
       within(question).getByRole("button", { name: "Excluir", hidden: true }),
     );
 
