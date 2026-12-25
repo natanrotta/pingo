@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DEFAULT_AGENT_HEARS } from "@pingo/shared-types";
+import { DEFAULT_AGENT_HEARS, type PlatformFeature } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { noTestDatabase } from "@test/database";
 import { PrismaAgentsRepository } from "./prisma-agents.repository";
@@ -75,6 +75,27 @@ describe.skipIf(noTestDatabase)(
         await agents.update(accountId, id, start!);
         expect((await row(id)).hears_since).toEqual(since);
       }
+    });
+
+    it("takes works while it is on, in an account with the modules", async () => {
+      const { id } = await create();
+      const taking = async (...modules: PlatformFeature[]) =>
+        (await agents.listTakingWorkInternal([accountId], modules)).map(
+          (agent) => agent.id,
+        );
+      await prisma.account_feature.createMany({
+        data: [{ account_id: accountId, key: "MCP" }],
+        skipDuplicates: true,
+      });
+      await prisma.account_feature.deleteMany({
+        where: { account_id: accountId, key: "AI_ACTIONS" },
+      });
+      expect(await taking("MCP")).toEqual([id]);
+      expect(await taking("MCP", "AI_ACTIONS")).toEqual([]);
+      expect(await agents.listTakingWorkInternal([], ["MCP"])).toEqual([]);
+
+      await prisma.agent.update({ where: { id }, data: { active: false } });
+      expect(await taking("MCP")).toEqual([]);
     });
 
     it("only what fails in a row pauses it, once, and a person's pause stays theirs", async () => {

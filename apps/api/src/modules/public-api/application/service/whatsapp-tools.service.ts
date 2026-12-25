@@ -65,8 +65,9 @@ import {
 } from "@modules/replies/application/dto/waiting-chats.dto";
 import { ListWaitingChatsUseCase } from "@modules/replies/application/use-case/replies";
 import { ListInstagramInteractionsUseCase } from "@modules/instagram/application/use-case/interactions";
-import { BadRequestError, ForbiddenError, NotFoundError } from "@shared/error";
+import { BadRequestError, NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
+import { assigneeFilterOf, CHAT_ASSIGNEE } from "./assignee-argument";
 import type { Output } from "./output-schema";
 import { type ToolContent, untrusted } from "./tool-answer";
 
@@ -359,19 +360,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
         type: "string",
         description: "ISO 8601 with offset: at or before it.",
       },
-      assignee: {
-        description:
-          'Who the chat is with: "me" (this agent), "user", "none", or { "agentId": "<the id of another agent>" }.',
-        oneOf: [
-          { type: "string", enum: ["me", "user", "none"] },
-          {
-            type: "object",
-            properties: { agentId: { type: "string" } },
-            required: ["agentId"],
-            additionalProperties: false,
-          },
-        ],
-      },
+      assignee: CHAT_ASSIGNEE,
       cursor: {
         type: "string",
         description: "nextCursor of the previous page.",
@@ -380,13 +369,6 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     },
     args: ListChatsArgsSchema,
     run: async ({ deviceId, filter, assignee, ...rest }, { access, agent }) => {
-      if (assignee === "me" && !agent) {
-        throw new ForbiddenError(
-          "Connect through the agent's URL",
-          undefined,
-          ErrorCodes.AGENT_REQUIRED,
-        );
-      }
       const page = await container
         .resolve(ListInboxUseCase)
         .execute(access.accountId, {
@@ -395,7 +377,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
             ...(deviceId !== undefined && { deviceIds: [deviceId] }),
             ...rest,
           }),
-          assignee: assignee === "me" ? { agentId: agent!.id } : assignee,
+          assignee: assigneeFilterOf(assignee, agent),
         });
       return untrusted({
         chats: page.chats.map(chatSummary),
@@ -614,7 +596,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     output: chatsWaitingOutput,
     title: "Chats waiting for an answer",
     description: [
-      "Returns the chats and groups where somebody waits for an answer, the longest wait first, each with its newest messages, oldest first. Call it when Pingo calls you with chats.waiting.",
+      "Returns the chats and groups where somebody waits for an answer, the longest wait first, each with its newest messages, oldest first. Call it when Pingo calls you with chats.waiting, or when your queue has a work of a device. You get the chats that are yours and the ones with nobody, never those of the user or of another agent.",
       "Answer what has isNew: true; the other messages are context. If newMessages is larger than the ones shown, read the rest with messages_list.",
       "For each chat, answer with messages_send, passing the id of the last message you read as lastMessageId, or call chats_dismiss. If you can send, the chats you get are reserved for you for 10 minutes: handle them before asking for more. If hasMore is true, call again for the next ones.",
       "A message with failed: true is ours and did not arrive. In an official number, answer to the chat's id. Chats whose windowClosesAt has passed come last: a text to them is refused (WINDOW_CLOSED), so do not try again, and tell your user that they need a template.",
@@ -636,7 +618,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
       },
     },
     args: WaitingChatsArgsSchema,
-    run: async ({ limit, groups }, { access, pick }) =>
+    run: async ({ limit, groups }, { access, pick, agent }) =>
       untrusted(
         await container.resolve(ListWaitingChatsUseCase).execute(
           access.accountId,
@@ -645,6 +627,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
           {
             canSend: true,
             allowedRecipients: [],
+            agentId: agent?.id ?? null,
           },
         ),
         MAX_TEXT_IN_WAITING_CHATS,

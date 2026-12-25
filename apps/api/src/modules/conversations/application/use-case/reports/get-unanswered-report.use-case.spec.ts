@@ -109,6 +109,13 @@ describe("GetUnansweredReportUseCase", () => {
     ).toBe(1);
   });
 
+  it("filters by who has them", async () => {
+    const total = async (assignee: "user" | "none") =>
+      (await sut.execute(ACCOUNT, { ...defaults, assignee })).total;
+    expect(await total("none")).toBe(2);
+    expect(await total("user")).toBe(0);
+  });
+
   it("refuses a device of another account", async () => {
     devices.seed({ id: "other", accountId: "b" });
 

@@ -36,8 +36,12 @@ const deviceId = z.string().uuid().optional();
 export const StatusArgsSchema = z.object({ deviceId }).strict();
 const instant = z.string().datetime({ offset: true });
 
-/** `chats_list`: the inbox of the account, as its tabs and filters read it.
- *  `me` is the agent of the connection. */
+/** Who has a chat. `me` is the agent of the connection. */
+export const assigneeField = z.union([
+  z.enum(["me", "user", "none"]),
+  z.object({ agentId: z.string().uuid() }).strict(),
+]);
+/** `chats_list`: the inbox of the account, as its tabs and filters read it. */
 export const ListChatsArgsSchema = z
   .object({
     deviceId,
@@ -45,12 +49,7 @@ export const ListChatsArgsSchema = z
     search: z.string().trim().min(1).max(100).optional(),
     from: instant.optional(),
     to: instant.optional(),
-    assignee: z
-      .union([
-        z.enum(["me", "user", "none"]),
-        z.object({ agentId: z.string().uuid() }).strict(),
-      ])
-      .optional(),
+    assignee: assigneeField.optional(),
     cursor: z.string().min(1).max(100).optional(),
     limit: z.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
   })

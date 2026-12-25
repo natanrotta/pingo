@@ -1,7 +1,7 @@
 /**
  * The queue of an agent: what happened to what is its own, gathered by
  * subject (a deal, a contact, a chat, an action it asked for, a mass
- * operation). Each item is a work: it goes to the agent's URL, or waits for
+ * operation, a device whose chats wait). Each item is a work: it goes to the agent's URL, or waits for
  * the agent to take it (`work_next`).
  */
 
@@ -37,6 +37,7 @@ export const AGENT_EVENT_TYPES = [
   "chat.started",
   "chat.updated",
   "chat.deleted",
+  "chats.waiting",
   ...MESSAGE_EVENT_TYPES,
   "contact.created",
   "contact.updated",
@@ -74,6 +75,7 @@ export const AGENT_WORK_SUBJECTS = [
   "chat",
   "action",
   "batch",
+  "device",
 ] as const;
 
 export type AgentWorkSubjectType = (typeof AGENT_WORK_SUBJECTS)[number];
@@ -119,7 +121,8 @@ export interface AgentWorkDTO {
   subject: {
     type: AgentWorkSubjectType;
     id: string;
-    /** The name of the contact, of the group or of the action, as it is now. */
+    /** The name of the contact, of the group, of the action or of the device,
+     *  as it is now. */
     label: string | null;
   };
   status: AgentWorkStatus;
@@ -174,7 +177,8 @@ export interface AgentWorkMessage {
   type: "agent.work";
   timestamp: string;
   data: AgentWorkFactsDTO & {
-    /** `batch`: a mass operation, read whole with `events_list`. */
+    /** `batch`: a mass operation, read whole with `events_list`. `device`: its
+     *  chats that wait, read with `chats_waiting`. */
     subject: { type: AgentWorkSubjectType; id: string };
     /** Each with who did it, when, and what changed. */
     events: AccountEventMessage[];

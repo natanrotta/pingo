@@ -109,6 +109,18 @@ describe("AgentModal: the queue", () => {
     expect(screen.queryByRole("tab", { name: "Fila" })).not.toBeInTheDocument();
   });
 
+  it("says where the notice of waiting chats is turned on", async () => {
+    await openTab("O que ele ouve");
+    const where = /"Webhook programável" ligado/;
+    expect(screen.queryByText(where)).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Conversas do agente esperando resposta",
+      }),
+    );
+    expect(screen.getByText(where)).toBeInTheDocument();
+  });
+
   it("shows where each item stands, and sends again what stopped", async () => {
     agents.listWorks.mockResolvedValueOnce({
       items: [

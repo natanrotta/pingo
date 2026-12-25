@@ -149,6 +149,9 @@
       "message_deleted": "Mensagem apagada para todos",
       "message_reacted": "Reação a uma mensagem"
     },
+    "chats": {
+      "waiting": "Conversas do agente esperando resposta"
+    },
     "action": {
       "requested": "Agente pediu aprovação",
       "decided": "Pedido decidido, vencido ou cancelado",

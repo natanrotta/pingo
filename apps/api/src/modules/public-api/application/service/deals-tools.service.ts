@@ -24,8 +24,7 @@ import {
   DealsLostReasonsArgsSchema,
   PipelinesListArgsSchema,
 } from "@modules/public-api/application/dto/mcp-crm-tool.dto";
-import { ForbiddenError } from "@shared/error";
-import { ErrorCodes } from "@shared/error/error-codes";
+import { assigneeFilterOf } from "./assignee-argument";
 import { customFieldsOf } from "./record-fields.service";
 import { readTool } from "./read-tool.builder";
 import { wholeUntrusted } from "./tool-answer";
@@ -125,19 +124,11 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     required: ["pipelineId"],
     args: DealsListArgsSchema,
     run: async ({ assignee, sort, ...args }, { access, agent }) => {
-      if (assignee === "me" && !agent) {
-        throw new ForbiddenError(
-          "Connect through the agent's URL",
-          undefined,
-          ErrorCodes.AGENT_REQUIRED,
-        );
-      }
       return wholeUntrusted(
         await container.resolve(SearchDealsUseCase).execute({
           ...args,
           sort: sort ?? (args.stageId ? "manual" : "longestInStage"),
-          assignee:
-            assignee === "me" ? { agentId: agent?.id as string } : assignee,
+          assignee: assigneeFilterOf(assignee, agent),
           accountId: access.accountId,
         }),
       );

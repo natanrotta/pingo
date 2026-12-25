@@ -100,6 +100,7 @@ describe("REPORTS_TOOLS", () => {
             deviceId: DEVICE,
             pipelineId: DEVICE,
             includeGroups: true,
+            assignee: "none",
             limit: 5,
             timeZone: "America/Sao_Paulo",
           }[name],
@@ -183,11 +184,18 @@ describe("REPORTS_TOOLS", () => {
       to,
       deviceId: DEVICE,
       includeGroups: true,
+      assignee: "user",
       limit: 3,
     });
     expect(executeOf(GetUnansweredReportUseCase)).toHaveBeenLastCalledWith(
       "a",
-      { deviceId: DEVICE, includeGroups: true, limit: 3, since: period },
+      {
+        deviceId: DEVICE,
+        includeGroups: true,
+        assignee: "user",
+        limit: 3,
+        since: period,
+      },
     );
   });
 });

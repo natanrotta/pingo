@@ -3,6 +3,7 @@ import type {
   OfficialDeviceStatus,
 } from "@pingo/shared-types";
 import type { DeviceProps } from "@modules/devices/domain/entity/device.entity";
+import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
 import { mockRepliesRepository } from "@modules/replies/test/mock-replies.repository";
 import { mockLoggerProvider } from "@test/mocks";
@@ -16,6 +17,7 @@ describe("AnnounceWaitingChatsUseCase", () => {
   const logger = mockLoggerProvider();
   let devices: InMemoryDevicesRepository;
   let replies: ReturnType<typeof mockRepliesRepository>;
+  let agents: InMemoryAgentsRepository;
   let sut: AnnounceWaitingChatsUseCase;
 
   const addDevice = (overrides: Partial<DeviceProps> = {}): string => {
@@ -37,7 +39,8 @@ describe("AnnounceWaitingChatsUseCase", () => {
     vi.useFakeTimers({ now });
     devices = new InMemoryDevicesRepository();
     replies = mockRepliesRepository();
-    sut = new AnnounceWaitingChatsUseCase(devices, replies, logger);
+    agents = new InMemoryAgentsRepository();
+    sut = new AnnounceWaitingChatsUseCase(devices, replies, agents, logger);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -52,11 +55,12 @@ describe("AnnounceWaitingChatsUseCase", () => {
     const id = addDevice();
     await sut.execute();
 
-    const [deviceId, window, decide] = replies.announce.mock.calls[0]!;
+    const [deviceId, window, told, decide] = replies.announce.mock.calls[0]!;
     expect([deviceId, window]).toEqual([
       id,
       { type: "WHATSAPP", since: ago(120), now },
     ]);
+    expect(told).toEqual([]);
     expect(decide({ chats, waitingSince: ago(minutes) })).toEqual(
       reason && { reason, chats, waitingSince: ago(minutes).toISOString() },
     );
@@ -91,6 +95,26 @@ describe("AnnounceWaitingChatsUseCase", () => {
     expect(replies.announce.mock.calls.map((call) => call.slice(0, 2))).toEqual(
       [[ready, { type: "WHATSAPP_OFFICIAL", since: ago(120), now }]],
     );
+  });
+
+  it("tells by itself each agent of the account that listens", async () => {
+    const id = addDevice();
+    const { accountId } = (await devices.listWaitingInternal(now))[0]!;
+    const hears = { "chats.waiting": true };
+    const since = { accountId, hearsSince: ago(1) };
+    const listens = agents.seed({ ...since, hears });
+    agents.seed(since);
+    agents.seed({ ...since, hears, active: false });
+    agents.seed({
+      ...since,
+      hears,
+      queuePaused: { at: now, reason: "failures" },
+    });
+    agents.seed({ ...since, hears, accountId: "another" });
+    await sut.execute();
+    expect(
+      replies.announce.mock.calls.map(([to, , told]) => [to, told]),
+    ).toEqual([[id, [listens.id]]]);
   });
 
   it("a device that fails does not stop the others", async () => {

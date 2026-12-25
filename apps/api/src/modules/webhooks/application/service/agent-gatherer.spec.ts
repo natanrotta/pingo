@@ -154,6 +154,30 @@ describe("AgentGatherer", () => {
     ]);
   });
 
+  it("chats that wait are a work of their device, at once, only for who has them", async () => {
+    const { gather } = setup(
+      { id: "g1" },
+      { id: "g2", reach: unassigned() },
+      { id: "g3", hears: {} },
+    );
+    const waiting = (id: string, deviceId: string) =>
+      event(
+        "chats.waiting",
+        { contactId: null, dealId: null, assignee: agentRef(id) },
+        { actor: null, payload: { deviceId } } as Partial<AccountEventRecord>,
+      );
+    const works = await gather([
+      waiting("g1", "dev-1"),
+      waiting("g1", "dev-2"),
+      waiting("g3", "dev-1"),
+    ]);
+    expect(heard(works)).toEqual([
+      ["g1", "device:dev-1", 1],
+      ["g1", "device:dev-2", 1],
+    ]);
+    expect(works[0]!.dueAt).toEqual(after(2000));
+  });
+
   it("an agent never hears of what it did itself", async () => {
     const { gather } = setup({ id: "g1" });
     const mine = { assignee: agentRef("g1") };

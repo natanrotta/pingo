@@ -201,6 +201,10 @@ describe("WaitingChatsPanel", () => {
   it("folds how it works: once per message, and the MCP tool to call", async () => {
     render();
     await turnOn();
+    // Whose chats call the URL is said without opening anything.
+    expect(
+      screen.getByText(/chamada pelas conversas sem responsável/),
+    ).toBeInTheDocument();
     const how = screen.getByRole("button", { name: "Como funciona" });
     expect(how).toHaveAttribute("aria-expanded", "false");
     expect(

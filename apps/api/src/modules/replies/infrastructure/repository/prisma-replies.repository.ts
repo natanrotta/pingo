@@ -1,5 +1,6 @@
 import { injectable } from "tsyringe";
 import type { DeviceType } from "@pingo/shared-types";
+import { appendAccountEvents } from "@core/database/append-account-event";
 import { appendDeviceEvent } from "@core/database/append-device-event";
 import {
   CHAT_PERSON,
@@ -14,7 +15,6 @@ import { Chat } from "@modules/conversations/domain/entity/chat.entity";
 import type {
   IRepliesRepository,
   ListWaitingFilter,
-  UnannouncedSummary,
   WaitingChat,
   WaitingChatsPage,
   WaitingWindow,
@@ -236,8 +236,18 @@ export class PrismaRepliesRepository implements IRepliesRepository {
     deviceId: string,
     filter: ListWaitingFilter,
   ): Promise<WaitingChatsPage> {
-    const { now, allowedRecipients, limit, messagesPerChat, reserveUntil } =
-      filter;
+    const {
+      now,
+      allowedRecipients,
+      agentId,
+      limit,
+      messagesPerChat,
+      reserveUntil,
+    } = filter;
+    const answerable = agentId
+      ? Prisma.sql`AND c.assignee_user_id IS NULL
+          AND (c.assignee_agent_id IS NULL OR c.assignee_agent_id = ${agentId})`
+      : Prisma.empty;
     const groups =
       filter.groups === undefined
         ? Prisma.empty
@@ -270,6 +280,7 @@ export class PrismaRepliesRepository implements IRepliesRepository {
             -- A deleted chat waits for nobody, for good.
             WHERE c.deleted_at IS NULL
               ${groups}
+              ${answerable}
               AND (cardinality(${allowedRecipients}::text[]) = 0
                 OR COALESCE(c.jid, c.id) = ANY(${allowedRecipients}::text[])
                 -- A phone the chat's channel gave for the person.
@@ -355,39 +366,81 @@ export class PrismaRepliesRepository implements IRepliesRepository {
   async announce(
     deviceId: string,
     window: WaitingWindow,
-    decide: Parameters<IRepliesRepository["announce"]>[2],
+    toldAgentIds: string[],
+    decide: Parameters<IRepliesRepository["announce"]>[3],
   ): Promise<boolean> {
+    // `teller`: the agent told in its own queue, or null for the device.
     const unannounced = Prisma.sql`
       WITH waiting AS MATERIALIZED (${WAITING_MESSAGES[window.type](deviceId, window)}),
       unannounced AS MATERIALIZED (
-        SELECT id, chat_id, occurred_at, created_at FROM waiting
-        WHERE NOT announced AND NOT reserved
+        SELECT w.id, w.chat_id, w.occurred_at, w.created_at,
+               CASE WHEN c.assignee_agent_id = ANY(${toldAgentIds}::text[])
+                    THEN c.assignee_agent_id END AS teller
+        FROM waiting w JOIN chat c ON c.id = w.chat_id
+        WHERE NOT w.announced AND NOT w.reserved
+          AND c.assignee_user_id IS NULL
       )`;
     try {
       return await run(async (tx) => {
         await lock(tx, deviceId);
-        const [summary] = await tx.$queryRaw<
-          { chats: number; waiting_since: Date | null }[]
+        const found = await tx.$queryRaw<
+          { teller: string | null; chats: number; waiting_since: Date }[]
         >`
           ${unannounced}
-          SELECT count(DISTINCT chat_id)::int AS chats,
+          SELECT teller, count(DISTINCT chat_id)::int AS chats,
                  min(occurred_at) AS waiting_since
-          FROM unannounced`;
-        if (!summary?.waiting_since) return false;
-        const found: UnannouncedSummary = {
-          chats: summary.chats,
-          waitingSince: summary.waiting_since,
-        };
-        const event = decide(found);
-        if (!event) return false;
+          FROM unannounced
+          GROUP BY teller
+          ORDER BY teller NULLS FIRST`;
+        const told = found.flatMap(
+          ({ teller, chats, waiting_since: waitingSince }) => {
+            const event = decide({ chats, waitingSince });
+            return event ? [{ teller, event }] : [];
+          },
+        );
+        if (told.length === 0) return false;
 
         // It can also mark a message stored since the summary. That is fine:
         // the agent lists the chats after this, so it gets that message too.
+        const agentIds = told.flatMap(({ teller }) => teller ?? []);
+        const byDevice = told.find(({ teller }) => teller === null)?.event;
         await tx.$executeRaw`
           ${unannounced},
-          ${lockedChats(Prisma.sql`SELECT chat_id FROM unannounced`)}
+          ${lockedChats(Prisma.sql`
+            SELECT chat_id FROM unannounced
+            WHERE teller = ANY(${agentIds}::text[])
+              OR (${byDevice !== undefined}::boolean AND teller IS NULL)`)}
           ${announcedUpTo("unannounced", Prisma.empty)}`;
-        await appendDeviceEvent(tx, deviceId, "chats.waiting", event);
+        if (byDevice) {
+          await appendDeviceEvent(tx, deviceId, "chats.waiting", byDevice);
+        }
+        if (agentIds.length > 0) {
+          const device = await tx.device.findUniqueOrThrow({
+            where: { id: deviceId },
+            select: { account_id: true, type: true, name: true },
+          });
+          await appendAccountEvents(
+            tx,
+            told.flatMap(({ teller, event }) =>
+              teller
+                ? [
+                    {
+                      accountId: device.account_id,
+                      type: "chats.waiting" as const,
+                      assignee: { type: "agent" as const, agentId: teller },
+                      origin: { actor: null, source: "system" as const },
+                      payload: {
+                        channel: device.type,
+                        deviceId,
+                        deviceName: device.name,
+                        ...event,
+                      },
+                    },
+                  ]
+                : [],
+            ),
+          );
+        }
         return true;
       });
     } catch (error) {
