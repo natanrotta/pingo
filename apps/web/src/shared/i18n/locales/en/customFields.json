@@ -45,6 +45,14 @@
     "datePlaceholder": "mm/dd/yyyy",
     "calendar": "Open calendar"
   },
+  "bulk": {
+    "unlink": "Unlink template",
+    "loading": "Loading templates…",
+    "contact_one": "{{count}} contact selected",
+    "contact_other": "{{count}} contacts selected",
+    "deal_one": "{{count}} deal selected",
+    "deal_other": "{{count}} deals selected"
+  },
   "record": {
     "link": "Link template",
     "unlink": "Unlink {{name}}",

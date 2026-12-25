@@ -600,6 +600,18 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       [b!.id],
     );
     expect(await deals.setTags(otherAccountId, deal.id, [])).toBe(false);
+    expect(await deals.changeTag(otherAccountId, deal.id, b!.id, "untag")).toBe(
+      false,
+    );
+    await deals.changeTag(accountId, deal.id, a!.id, "tag");
+    await deals.changeTag(accountId, deal.id, a!.id, "tag");
+    expect(
+      (await deals.findById(accountId, deal.id))?.toJSON().tagIds.sort(),
+    ).toEqual([a!.id, b!.id].sort());
+    await deals.changeTag(accountId, deal.id, b!.id, "untag");
+    expect((await deals.findById(accountId, deal.id))?.toJSON().tagIds).toEqual(
+      [a!.id],
+    );
   });
 
   it("stores, updates and clears deal value and enforces its bounds", async () => {

@@ -16,3 +16,4 @@ export type {
   NewRecordCustomFields,
   RecordKind,
 } from "@/modules/custom-fields/domain/entities/CustomField";
+export { BulkTemplateModal } from "./presentation/components/BulkTemplateModal";

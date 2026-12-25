@@ -15,6 +15,7 @@ import {
 } from "@modules/pipeline/application/dto/pipeline.dto";
 import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/pipeline-stages.dto";
 import {
+  BulkDealsDTOSchema,
   CreateDealDTOSchema,
   ContactDealsQuery,
   DealFilterDTOSchema,
@@ -102,6 +103,11 @@ pipelineRoutes.post(
   "/pipelines/:id/board",
   validateRequest({ params: UuidParamSchema, body: DealFilterDTOSchema }),
   asyncHandler(deals.board.bind(deals)),
+);
+pipelineRoutes.post(
+  "/pipelines/:id/deals/bulk",
+  validateRequest({ params: UuidParamSchema, body: BulkDealsDTOSchema }),
+  asyncHandler(deals.bulk.bind(deals)),
 );
 pipelineRoutes.post(
   "/pipelines/:id/deals/list",

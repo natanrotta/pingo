@@ -47,6 +47,13 @@
     },
     "handoffAnswer": "Repasse aberto: o usuário foi avisado. O chat continua com você até ele assumir; consulte actions_get com este id."
   },
+  "customFields": {
+    "create": "Criar modelo de campos",
+    "contacts": "Vincular modelo a contatos",
+    "deals": "Vincular modelo a negócios",
+    "newContacts": "Vincular a novos contatos",
+    "newDeals": "Vincular a novos negócios"
+  },
   "contacts": {
     "count_one": "{{count}} contato",
     "count_other": "{{count}} contatos",
@@ -320,6 +327,9 @@
       "instagram_reply": "A resposta é publicada no Instagram.",
       "mark_read": "O chat fica marcado como lido.",
       "dismiss_waiting": "O chat sai da fila de espera.",
+      "create_field_template": "Cria um modelo de campos personalizados na conta.",
+      "link_contact_template": "Adiciona os campos do modelo aos contatos selecionados.",
+      "link_deal_template": "Adiciona os campos aos negócios e assume os que estão sem responsável.",
       "create_contact": "O contato é criado na base.",
       "edit_contact": "Os dados do contato são alterados.",
       "import_contacts": "Os contatos do arquivo entram na base.",

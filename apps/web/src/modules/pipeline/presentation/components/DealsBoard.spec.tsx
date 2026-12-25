@@ -15,6 +15,7 @@ import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
   pipeline: {
+    bulkDeals: vi.fn(),
     getBoard: vi.fn(),
     listDeals: vi.fn(),
     getDeal: vi.fn(),
@@ -185,6 +186,58 @@ beforeEach(() => {
 });
 
 describe("DealsBoard", () => {
+  it("selects loaded cards without opening a deal, confirms the destination and keeps only failures", async () => {
+    const bia = { ...ana, id: "d2", contact: { ...ana.contact, name: "Bia" } };
+    pipeline.listDeals.mockImplementation(
+      (_id: string, { stageId }: { stageId: string }) =>
+        Promise.resolve({
+          deals: stageId === "s0" ? [ana, bia] : [],
+          nextCursor: null,
+        }),
+    );
+    pipeline.bulkDeals.mockResolvedValue({
+      succeeded: 1,
+      failed: [{ id: "d2", code: "DEAL_NOT_FOUND" }],
+    });
+    render();
+    await userEvent.click(within(await card()).getByRole("checkbox"));
+    expect(pipeline.getDeal).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: /Selecionar negócios carregados em Base/,
+      }),
+    );
+    const bar = screen.getByRole("region", {
+      name: "Ações nos negócios selecionados",
+    });
+    expect(bar).toHaveTextContent("2 selecionados");
+    await userEvent.click(
+      within(bar).getByRole("button", { name: "Mover para" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Concluído" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Proposta" }),
+    );
+    expect(pipeline.bulkDeals).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Confirmar" }),
+    );
+    await waitFor(() =>
+      expect(pipeline.bulkDeals).toHaveBeenCalledWith(
+        "p1",
+        { action: "move", stageId: "s1" },
+        ["d1", "d2"],
+      ),
+    );
+    await waitFor(() => expect(bar).toHaveTextContent("1 selecionado"));
+    expect(
+      screen.getByRole("checkbox", { name: "Selecionar negócio de Bia" }),
+    ).toBeChecked();
+  });
+
   it('shows each column with its count and its cards, and no "+" in Concluído', async () => {
     render();
     const deal = await card();

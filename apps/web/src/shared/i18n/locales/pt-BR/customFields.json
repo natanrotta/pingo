@@ -45,6 +45,14 @@
     "datePlaceholder": "dd/mm/aaaa",
     "calendar": "Abrir calendário"
   },
+  "bulk": {
+    "unlink": "Desvincular modelo",
+    "loading": "Carregando modelos…",
+    "contact_one": "{{count}} contato selecionado",
+    "contact_other": "{{count}} contatos selecionados",
+    "deal_one": "{{count}} negócio selecionado",
+    "deal_other": "{{count}} negócios selecionados"
+  },
   "record": {
     "link": "Vincular modelo",
     "unlink": "Desvincular {{name}}",

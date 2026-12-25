@@ -1,3 +1,5 @@
+import { MAX_DEAL_TAGS } from "@pingo/shared-types";
+import { ConflictError } from "@shared/error";
 import { lockMember } from "@core/database/active-member";
 import { bounded } from "@core/database/bounded-read";
 import { board, filterSql } from "./deal-board";
@@ -709,6 +711,45 @@ export class PrismaDealsRepository implements IDealsRepository {
       });
       return count > 0;
     } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async changeTag(
+    accountId: string,
+    id: string,
+    tagId: string,
+    action: "tag" | "untag",
+  ): Promise<boolean> {
+    try {
+      return await writeDeal(async (tx) => {
+        const locked = await tx.$queryRaw<
+          unknown[]
+        >`SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId} FOR UPDATE`;
+        if (!locked.length) return false;
+        const where = { id_account_id: { id, account_id: accountId } };
+        if (action === "tag") {
+          const deal = await tx.deal.findUniqueOrThrow({
+            where,
+            select: { tags: { select: { tag_id: true } } },
+          });
+          if (deal.tags.some((tag) => tag.tag_id === tagId)) return true;
+          if (deal.tags.length >= MAX_DEAL_TAGS)
+            throw new ConflictError("Too many deal tags");
+        }
+        await tx.deal.update({
+          where,
+          data: {
+            tags:
+              action === "tag"
+                ? { create: { tag_id: tagId } }
+                : { deleteMany: { tag_id: tagId } },
+          },
+        });
+        return true;
+      });
+    } catch (error) {
+      if (error instanceof ConflictError) throw error;
       throw mapPrismaError(error);
     }
   }

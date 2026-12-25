@@ -396,22 +396,30 @@ export function ContactsPage() {
         flexBasis="0px"
         minH="360px"
       >
-        {selectedIds.size > 0 ? (
-          <BulkActionsBar
-            count={selectedIds.size}
-            tags={tags}
-            isBusy={bulk.isPending}
-            onAddTag={(tagId) => runBulk({ action: "addTag", tagId })}
-            onRemoveTag={(tagId) => runBulk({ action: "removeTag", tagId })}
-            onDelete={() =>
-              setPendingDelete({ kind: "selected", count: selectedIds.size })
-            }
-            onClear={clearSelection}
-          />
-        ) : null}
         {renderBody()}
       </Panel>
 
+      {selectedIds.size > 0 ? (
+        <BulkActionsBar
+          ids={selectedIds}
+          kind="contact"
+          canTag={canTag}
+          onDone={(ids) =>
+            setSelectedIds((current) => {
+              const done = new Set(ids);
+              return new Set([...current].filter((id) => !done.has(id)));
+            })
+          }
+          tags={tags}
+          isBusy={bulk.isPending}
+          onAddTag={(tagId) => runBulk({ action: "addTag", tagId })}
+          onRemoveTag={(tagId) => runBulk({ action: "removeTag", tagId })}
+          onDelete={() =>
+            setPendingDelete({ kind: "selected", count: selectedIds.size })
+          }
+          onClear={clearSelection}
+        />
+      ) : null}
       <ContactModal
         key={opened.opening}
         isOpen={contactModal.open}

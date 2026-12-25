@@ -28,3 +28,4 @@ export * from "./uploads.js";
 export * from "./samples.js";
 export * from "./assignee.js";
 export * from "./features.js";
+export * from "./bulk.js";

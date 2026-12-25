@@ -1,3 +1,4 @@
+import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
 import { randomUUID } from "node:crypto";
 import {
   type CustomFieldValue,
@@ -293,6 +294,32 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         ids: [template.id],
         values: ["meu"],
       });
+    });
+
+    it("links in bulk around a full record and restores answers after bulk unlink", async () => {
+      const a = await newRecord(kind);
+      const b = await newRecord(kind);
+      const full = await newRecord(kind);
+      for (let i = 0; i < 5; i++)
+        await records.link(full, (await newTemplate()).id);
+      const template = await newTemplate();
+      const bulk = new BulkTemplateUseCase(records);
+      const batch = {
+        accountId,
+        kind,
+        templateId: template.id,
+        ids: [a.id, full.id, b.id],
+      };
+      expect(await bulk.execute({ ...batch, action: "link" })).toEqual({
+        succeeded: 2,
+        failed: [{ id: full.id, code: "CUSTOM_FIELD_RECORD_LIMIT" }],
+      });
+      await answer(a, template, "Resposta");
+      await bulk.execute({ ...batch, action: "unlink" });
+      expect((await shown(a)).ids).toEqual([]);
+      expect((await shown(b)).ids).toEqual([]);
+      await bulk.execute({ ...batch, action: "link" });
+      expect((await shown(a)).values).toEqual(["Resposta"]);
     });
 
     it("holds at most five, even when two links race", async () => {

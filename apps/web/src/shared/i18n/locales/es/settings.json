@@ -396,6 +396,7 @@
       "agents": "Agentes"
     },
     "mcpGroups": {
+      "customFields": "Campos personalizados",
       "account": "Cuenta y agentes",
       "channels": "Canales y dispositivos",
       "chats": "Conversaciones y mensajes",

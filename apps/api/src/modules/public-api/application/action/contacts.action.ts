@@ -1,3 +1,4 @@
+import { createFieldTemplate, linkFieldTemplate } from "./custom-fields.action";
 import { container } from "tsyringe";
 import {
   MAX_CONTACTS_PER_BATCH,
@@ -146,6 +147,8 @@ async function tagPlan(
 
 /** The contact base and its tags. */
 export const CONTACTS_ACTIONS: readonly AgentAction[] = [
+  createFieldTemplate,
+  linkFieldTemplate("contact"),
   defineAction({
     name: "contacts_create",
     title: "Create a contact",

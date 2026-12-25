@@ -1,3 +1,4 @@
+import { linkFieldTemplate } from "./custom-fields.action";
 import { container } from "tsyringe";
 import {
   DEAL_STATUSES,
@@ -209,6 +210,7 @@ async function assignPlan(
 
 /** Deals, pipelines and their stages. */
 export const DEALS_ACTIONS: readonly AgentAction[] = [
+  linkFieldTemplate("deal"),
   defineAction({
     name: "deals_create",
     title: "Create a deal",

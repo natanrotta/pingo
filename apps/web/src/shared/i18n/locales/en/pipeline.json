@@ -112,6 +112,22 @@
     "position": "Stage {{n}}",
     "color": "Color of stage {{name}}"
   },
+  "bulk": {
+    "select": "Select deal for {{name}}",
+    "selectStage": "Select loaded deals in {{name}} ({{count}})",
+    "move": "Move to",
+    "status": "Update status",
+    "apply": "Confirm",
+    "confirmDelete": "Delete",
+    "reopen": "Closed deals will reopen.",
+    "removeHint": "Contacts will be kept. Deleting deals is permanent.",
+    "moveConfirm_one": "Move {{count}} deal to “{{stage}}”?",
+    "moveConfirm_other": "Move {{count}} deals to “{{stage}}”?",
+    "delete_one": "Delete {{count}} deal?",
+    "delete_other": "Delete {{count}} deals?",
+    "statusConfirm_one": "Set {{count}} deal to “{{status}}”?",
+    "statusConfirm_other": "Set {{count}} deals to “{{status}}”?"
+  },
   "deals": {
     "add": "Add deal",
     "addTo": "Add deal to {{stage}}",

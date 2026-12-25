@@ -1,3 +1,4 @@
+import { bulkIds } from "@shared/util/bulk";
 import { z } from "zod";
 import {
   DEAL_PAGE_SIZE,
@@ -79,6 +80,29 @@ export type CreateDealDTO = z.infer<typeof CreateDealDTOSchema>;
 export const UpdateDealStatusDTOSchema = z
   .object({ status: statusField, lostReasonId: lostReasonIdField.optional() })
   .strict();
+
+export const BulkDealsDTOSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      ids: bulkIds,
+      action: z.enum(["tag", "untag"]),
+      tagId: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      ids: bulkIds,
+      action: z.literal("move"),
+      stageId: z.string().uuid(),
+    })
+    .strict(),
+  UpdateDealStatusDTOSchema.extend({
+    ids: bulkIds,
+    action: z.literal("status"),
+  }),
+  z.object({ ids: bulkIds, action: z.literal("delete") }).strict(),
+]);
+export type BulkDealsDTO = z.infer<typeof BulkDealsDTOSchema>;
 
 export type UpdateDealStatusDTO = z.infer<typeof UpdateDealStatusDTOSchema>;
 

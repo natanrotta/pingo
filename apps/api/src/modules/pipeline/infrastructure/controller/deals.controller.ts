@@ -1,3 +1,4 @@
+import { BulkDealsUseCase } from "@modules/pipeline/application/use-case/deals/bulk-deals.use-case";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import type {
@@ -29,6 +30,18 @@ import {
 
 /** The deals of a board: its counts, its columns, and each deal. */
 export class DealsController {
+  async bulk(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(BulkDealsUseCase)
+      .execute(
+        req.auth.accountId,
+        req.params["id"] as string,
+        userOrigin(req.auth.userId),
+        req.body,
+      );
+    return res.status(200).json({ ok: true, data });
+  }
+
   async board(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container

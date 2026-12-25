@@ -1,3 +1,4 @@
+import type { BulkResultDTO, BulkDealActionDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
@@ -42,6 +43,18 @@ import type {
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export class HttpPipelineRepository implements PipelineRepository {
+  bulkDeals(
+    pipelineId: string,
+    input: BulkDealActionDTO,
+    ids: string[],
+  ): Promise<BulkResultDTO> {
+    const data = { ...input, ids };
+    return httpClient.post<typeof data, BulkResultDTO>(
+      `/pipeline/pipelines/${pipelineId}/deals/bulk`,
+      data,
+    );
+  }
+
   listGroups(signal?: AbortSignal): Promise<PipelineGroupWithPipelines[]> {
     return httpClient.get<never, PipelineGroupWithPipelines[]>(
       "/pipeline/groups",

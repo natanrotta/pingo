@@ -223,13 +223,17 @@ export const ContactsTable = memo(function ContactsTable({
         />
       )}
       footer={
-        hasMore ? (
-          <LoadMoreFooter
-            failed={loadFailed}
-            retryAt={retryAt}
-            isLoading={isLoadingMore}
-            onLoadMore={onLoadMore}
-          />
+        hasMore || selectedIds.size ? (
+          <Box pb={selectedIds.size ? "20" : "0"}>
+            {hasMore ? (
+              <LoadMoreFooter
+                failed={loadFailed}
+                retryAt={retryAt}
+                isLoading={isLoadingMore}
+                onLoadMore={onLoadMore}
+              />
+            ) : null}
+          </Box>
         ) : null
       }
     />

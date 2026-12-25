@@ -6,6 +6,7 @@ export const MCP_GROUPS = [
   "channels",
   "chats",
   "contacts",
+  "customFields",
   "deals",
   "email",
   "reports",
@@ -18,6 +19,7 @@ const PREFIXES: [McpGroup, string[]][] = [
   ["account", ["account_", "my_work", "agents_", "actions_"]],
   ["channels", ["devices_", "templates_", "updates_", "media_"]],
   ["chats", ["chats_", "messages_", "instagram_"]],
+  ["customFields", ["custom_field_templates_"]],
   ["contacts", ["contacts_", "tags_"]],
   ["deals", ["deals_", "pipelines_", "pipeline_groups_", "pipeline_"]],
   ["email", ["email_"]],
@@ -89,7 +91,7 @@ const SAMPLE: Record<string, unknown> = {
 
 /** A `tools/call` with its required arguments, to copy and fill in. */
 export function mcpExampleCall(tool: McpToolReferenceDTO): string {
-  const args = Object.fromEntries(
+  const args: Record<string, unknown> = Object.fromEntries(
     mcpParams(tool)
       .filter(({ required }) => required)
       .map(({ name, type, values }) => [
@@ -97,6 +99,19 @@ export function mcpExampleCall(tool: McpToolReferenceDTO): string {
         values[0] ?? (type.endsWith("[]") ? [] : (SAMPLE[type] ?? "…")),
       ]),
   );
+  if (tool.name === "custom_field_templates_create") {
+    args["name"] = "CRM";
+    args["fields"] = [
+      { label: "Plan", type: "OPTION", options: ["Basic", "Pro"] },
+    ];
+  }
+  if (
+    tool.name === "contacts_link_template" ||
+    tool.name === "deals_link_template"
+  ) {
+    args["templateId"] = "<template-id>";
+    args["ids"] = ["<id-1>", "<id-2>"];
+  }
   return JSON.stringify(
     {
       jsonrpc: "2.0",

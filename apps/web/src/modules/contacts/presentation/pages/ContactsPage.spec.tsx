@@ -16,7 +16,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   }),
 }));
 const repositories = vi.hoisted(() => ({
-  customFields: { listTemplates: vi.fn() },
+  customFields: { listTemplates: vi.fn(), bulkTemplate: vi.fn() },
   contacts: {
     list: vi.fn(),
     create: vi.fn(),
@@ -109,6 +109,45 @@ beforeEach(() => {
 });
 
 describe("ContactsPage", () => {
+  it("links a template from the floating bar to the selected contacts", async () => {
+    repositories.customFields.listTemplates.mockResolvedValue([
+      { id: "m1", name: "Cadastro", fields: [], isArchived: false },
+    ]);
+    repositories.customFields.bulkTemplate.mockResolvedValue({
+      succeeded: 2,
+      failed: [],
+    });
+    render();
+    const list = await table();
+    await userEvent.click(
+      within(list).getByRole("checkbox", {
+        name: "Selecionar todos os contatos da lista",
+      }),
+    );
+    const bar = byCy("contacts-bulk-bar");
+    expect(list).not.toContainElement(bar);
+    await userEvent.click(within(bar).getByRole("button", { name: "Modelos" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Vincular modelo" }),
+    );
+    const modal = await screen.findByRole("dialog");
+    await userEvent.click(
+      await within(modal).findByRole("checkbox", { name: "Cadastro" }),
+    );
+    await userEvent.click(
+      within(modal).getByRole("button", { name: "Vincular" }),
+    );
+    await waitFor(() =>
+      expect(repositories.customFields.bulkTemplate).toHaveBeenCalledWith(
+        "contact",
+        "m1",
+        "link",
+        [ANA.id, BRUNO.id],
+      ),
+    );
+    await waitFor(() => expect(bar).not.toBeInTheDocument());
+  });
+
   it("lists the contacts with their e-mail, phone, tags and total", async () => {
     render();
     await table();

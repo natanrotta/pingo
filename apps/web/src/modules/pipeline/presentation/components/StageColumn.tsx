@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { retryDeadline } from "@/core/errors/AppError";
 import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { Fragment, memo, useLayoutEffect, useMemo, useRef } from "react";
@@ -34,6 +35,8 @@ export const COLUMN_WIDTH = "300px";
 const keepInPlace: SortingStrategy = () => null;
 
 interface StageColumnProps extends DealActions {
+  selectedIds?: ReadonlySet<string>;
+  onCardsRemoved?: (ids: string[]) => void;
   pipelineId: string;
   stage: PipelineStage;
   /** Deals that match the filter here, from the board's counts. */
@@ -61,6 +64,9 @@ export const StageColumn = memo(function StageColumn({
   now,
   onAdd,
   dropSlot,
+  selectedIds,
+  onCardsRemoved,
+  onSelect,
   ...actions
 }: StageColumnProps) {
   const { t } = useTranslation("pipeline");
@@ -70,6 +76,18 @@ export const StageColumn = memo(function StageColumn({
     [column.data],
   );
   const items = useMemo(() => deals.map((deal) => deal.id), [deals]);
+  // Old pages can remain on screen briefly during a filter change.
+  const select = column.isPlaceholderData ? undefined : onSelect;
+  const previous = useRef(items);
+  useLayoutEffect(() => {
+    const loaded = new Set(items);
+    const gone = previous.current.filter(
+      (id) => !loaded.has(id) && selectedIds?.has(id),
+    );
+    previous.current = items;
+    if (gone.length) onCardsRemoved?.(gone);
+  }, [items, onCardsRemoved, selectedIds]);
+  const picked = items.filter((id) => selectedIds?.has(id)).length;
   const { draggingId, dragHeight } = useDragFeedback();
   const isTarget = dropSlot !== null;
   // The shadow goes before the card at the slot (the dragged one left out),
@@ -134,6 +152,22 @@ export const StageColumn = memo(function StageColumn({
       data-cy="pipeline-stage"
     >
       <Flex align="center" gap="2" ps="2" pe="1" minH="10">
+        {select && items.length ? (
+          <Checkbox
+            size="sm"
+            colorPalette="brand"
+            checked={
+              picked === items.length ? true : picked ? "indeterminate" : false
+            }
+            onCheckedChange={() => select?.(items)}
+            inputProps={{
+              "aria-label": t("bulk.selectStage", {
+                name: stage.name,
+                count: items.length,
+              }),
+            }}
+          />
+        ) : null}
         <TagDot color={stage.color} />
         <Text
           minW={0}
@@ -209,7 +243,7 @@ export const StageColumn = memo(function StageColumn({
         minH={0}
         flex="1"
         px="0.5"
-        pb="1"
+        pb={selectedIds?.size ? "20" : "1"}
         data-stage-list={stage.id}
       >
         <SortableContext items={items} strategy={keepInPlace}>
@@ -254,7 +288,13 @@ export const StageColumn = memo(function StageColumn({
                   {shadowBefore === deal.id ? (
                     <DropShadow height={dragHeight} />
                   ) : null}
-                  <SortableDealCard deal={deal} now={now} {...actions} />
+                  <SortableDealCard
+                    deal={deal}
+                    now={now}
+                    {...actions}
+                    selected={selectedIds?.has(deal.id)}
+                    onSelect={select}
+                  />
                 </Fragment>
               ))}
               {shadowAtEnd ? <DropShadow height={dragHeight} /> : null}

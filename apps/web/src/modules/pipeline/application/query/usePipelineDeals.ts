@@ -1,3 +1,4 @@
+import { useBulkMutation } from "@/shared/hooks/useBulkMutation";
 import {
   type InfiniteData,
   keepPreviousData,
@@ -7,7 +8,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { DEAL_PAGE_SIZE, PICKER_PAGE_SIZE } from "@pingo/shared-types";
+import {
+  type BulkDealActionDTO,
+  DEAL_PAGE_SIZE,
+  PICKER_PAGE_SIZE,
+} from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -452,4 +457,13 @@ export function useDeleteDeal(pipelineId: string) {
     onSettled: () => refresh(pipelineId),
     onError: (error) => handleError(error),
   });
+}
+
+export function useBulkDeals(pipelineId: string) {
+  const refresh = useRefreshDeals();
+  return useBulkMutation(
+    (input: BulkDealActionDTO, ids) =>
+      repositories.pipeline.bulkDeals(pipelineId, input, ids),
+    () => refresh(pipelineId),
+  );
 }

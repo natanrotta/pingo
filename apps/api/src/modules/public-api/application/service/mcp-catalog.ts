@@ -1,3 +1,4 @@
+import { CUSTOM_FIELDS_TOOLS } from "./custom-fields-tools.service";
 import type {
   McpPromptReferenceDTO,
   McpReferenceDTO,
@@ -35,6 +36,7 @@ export const MCP_TOOLS: WhatsAppTool[] = [
   ...CHANNELS_TOOLS,
   ...WHATSAPP_TOOLS,
   ...CONTACTS_TOOLS,
+  ...CUSTOM_FIELDS_TOOLS,
   ...DEALS_TOOLS,
   ...EMAIL_TOOLS,
   ...REPORTS_TOOLS,

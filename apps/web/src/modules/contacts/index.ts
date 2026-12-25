@@ -33,3 +33,4 @@ export {
   tagTint,
 } from "@/modules/contacts/presentation/utils/tagColors";
 export { ContactImportWidget } from "@/modules/contacts/presentation/components/ContactImportWidget";
+export { BulkActionsBar } from "./presentation/components/BulkActionsBar";

@@ -24,6 +24,7 @@ import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { BoardToolbar } from "./BoardToolbar";
 import { CloseDealModal } from "./CloseDealModal";
+import { DealBulkActions } from "./DealBulkActions";
 import { DealModal } from "./DealModal";
 import { PipelineBoard } from "./PipelineBoard";
 
@@ -100,6 +101,41 @@ export function DealsBoard({
   const [closing, setClosing] = useState<Closing | null>(null);
   const [removing, setRemoving] = useState<DealCard | null>(null);
 
+  const scope = JSON.stringify([
+    pipelineId,
+    detail.stages.map((stage) => stage.id),
+    filters.filter,
+    filters.sort,
+  ]);
+  const [selectionScope, setSelectionScope] = useState(scope);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  if (selectionScope !== scope) {
+    setSelectionScope(scope);
+    setSelected(new Set());
+  }
+  const toggleSelection = useCallback(
+    (ids: string[]) =>
+      setSelected((current) => {
+        const next = new Set(current);
+        const remove = ids.every((id) => next.has(id));
+        for (const id of ids) {
+          if (remove) next.delete(id);
+          else next.add(id);
+        }
+        return next;
+      }),
+    [],
+  );
+  const finishSelection = useCallback(
+    (ids: string[]) =>
+      setSelected((current) => {
+        const done = new Set(ids);
+        return new Set([...current].filter((id) => !done.has(id)));
+      }),
+    [],
+  );
   const tags = tagsQuery.data ?? [];
   const isFiltered = isBoardFiltered(filters.filter);
 
@@ -178,6 +214,7 @@ export function DealsBoard({
     const id = removing.id;
     deleteDeal.mutate(id, {
       onSuccess: () => {
+        finishSelection([id]);
         showSuccess(t("deals.remove.done"));
         if (openDealId === id) setOpenDealId(null);
       },
@@ -206,7 +243,20 @@ export function DealsBoard({
         onEditStages={onEditStages}
         onOpenWebhooks={onOpenWebhooks}
       />
+      {selected.size ? (
+        <DealBulkActions
+          key={scope}
+          ids={selected}
+          tags={tags}
+          detail={detail}
+          onDone={finishSelection}
+          onClear={() => setSelected(new Set())}
+        />
+      ) : null}
       <PipelineBoard
+        selectedIds={selected}
+        onSelect={toggleSelection}
+        onCardsRemoved={finishSelection}
         pipelineId={pipelineId}
         stages={detail.stages}
         counts={boardQuery.data}

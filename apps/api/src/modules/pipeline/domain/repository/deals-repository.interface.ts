@@ -213,6 +213,12 @@ export interface IDealsRepository {
   ): Promise<Deal | null>;
   /** The deal's own fields given; false when it is gone. */
   update(accountId: string, id: string, data: UpdateDealData): Promise<boolean>;
+  changeTag(
+    accountId: string,
+    id: string,
+    tagId: string,
+    action: "tag" | "untag",
+  ): Promise<boolean>;
   /** The deal's own tags, all of them; false when it is gone. */
   setTags(accountId: string, id: string, tagIds: string[]): Promise<boolean>;
   delete(accountId: string, id: string): Promise<boolean>;

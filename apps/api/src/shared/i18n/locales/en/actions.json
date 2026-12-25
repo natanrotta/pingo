@@ -47,6 +47,13 @@
     },
     "handoffAnswer": "Handoff opened: the user was told. The chat stays yours until they take it; read actions_get with this id."
   },
+  "customFields": {
+    "create": "Create field template",
+    "contacts": "Link template to contacts",
+    "deals": "Link template to deals",
+    "newContacts": "Link to new contacts",
+    "newDeals": "Link to new deals"
+  },
   "contacts": {
     "count_one": "{{count}} contact",
     "count_other": "{{count}} contacts",
@@ -320,6 +327,9 @@
       "instagram_reply": "The reply is posted on Instagram.",
       "mark_read": "The chat is marked as read.",
       "dismiss_waiting": "The chat leaves the waiting queue.",
+      "create_field_template": "Creates a custom field template for the account.",
+      "link_contact_template": "Adds the template fields to selected contacts.",
+      "link_deal_template": "Adds fields to deals and claims unassigned ones.",
       "create_contact": "The contact is created.",
       "edit_contact": "The contact's details are changed.",
       "import_contacts": "The contacts in the file are added.",

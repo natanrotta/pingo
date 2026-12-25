@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { memo } from "react";
 import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,8 @@ import { formatCents, formatCentsCompact } from "@/shared/utils/money";
 import { ContactAvatar } from "./ContactAvatar";
 
 export interface DealActions {
+  selected?: boolean;
+  onSelect?: (ids: string[]) => void;
   onOpen: (deal: DealCard) => void;
   onClose: (deal: DealCard, status: "WON" | "LOST") => void;
   onRemove: (deal: DealCard) => void;
@@ -46,6 +49,8 @@ interface DealCardViewProps extends DealActions {
 export const DealCardView = memo(function DealCardView({
   deal,
   now,
+  selected,
+  onSelect,
   onOpen,
   onClose,
   onRemove,
@@ -103,17 +108,36 @@ export const DealCardView = memo(function DealCardView({
       pb="2.5"
       borderRadius="xl"
       borderWidth="1px"
-      borderColor="border.subtle"
-      bg="bg.surface"
+      borderColor={selected ? "border.brand" : "border.subtle"}
+      bg={selected ? "bg.brand.subtle" : "bg.surface"}
       boxShadow="xs"
       transition="border-color 0.15s, box-shadow 0.15s"
       _hover={{
-        borderColor: "border.default",
+        borderColor: selected ? "border.brand" : "border.default",
         boxShadow: "sm",
       }}
       data-cy="pipeline-deal"
     >
       <Flex align="center" gap="2.5" minW={0}>
+        {onSelect ? (
+          <Box
+            display="inline-flex"
+            onTouchStart={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Checkbox
+              size="sm"
+              colorPalette="brand"
+              checked={!!selected}
+              onCheckedChange={() => onSelect([deal.id])}
+              inputProps={{
+                "aria-label": t("bulk.select", { name: deal.contact.name }),
+              }}
+            />
+          </Box>
+        ) : null}
         <ContactAvatar
           name={deal.contact.name}
           avatarRef={deal.contact.avatarRef}

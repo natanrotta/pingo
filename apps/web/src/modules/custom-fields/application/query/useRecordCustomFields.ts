@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { STALE_TIMES } from "@/core/query/staleTimes";
+import { useBulkMutation } from "@/shared/hooks/useBulkMutation";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
   CustomFieldValues,
@@ -81,4 +82,14 @@ export function useRecordCustomFieldsMutations(
     ...shared,
   });
   return { link, unlink, upgrade, hideField, saveValues };
+}
+
+export function useBulkTemplate(kind: RecordKind, action: "link" | "unlink") {
+  const client = useQueryClient();
+  return useBulkMutation(
+    (templateId: string, batch) =>
+      repositories.customFields.bulkTemplate(kind, templateId, action, batch),
+    () =>
+      client.invalidateQueries({ queryKey: queryKeys.customFields.records() }),
+  );
 }

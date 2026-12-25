@@ -35,6 +35,8 @@ import type { DragData } from "./SortableDealCard";
 import { COLUMN_WIDTH, StageColumn } from "./StageColumn";
 
 interface PipelineBoardProps extends DealActions {
+  selectedIds?: ReadonlySet<string>;
+  onCardsRemoved?: (ids: string[]) => void;
   pipelineId: string;
   stages: PipelineStage[];
   counts: BoardCounts | undefined;

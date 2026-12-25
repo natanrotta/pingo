@@ -52,6 +52,12 @@ export const AI_ACTION_KINDS = [
   kind("mark_read", "conversations", "direct", ["chats_mark_read"]),
   kind("dismiss_waiting", "conversations", "direct", ["chats_dismiss"]),
 
+  kind("create_field_template", "contacts", "approval", [
+    "custom_field_templates_create",
+  ]),
+  kind("link_contact_template", "contacts", "approval", [
+    "contacts_link_template",
+  ]),
   kind("create_contact", "contacts", "direct", ["contacts_create"]),
   kind("edit_contact", "contacts", "direct", ["contacts_update"]),
   kind("import_contacts", "contacts", "approval", ["contacts_import"]),
@@ -63,6 +69,7 @@ export const AI_ACTION_KINDS = [
   ]),
   kind("delete_contacts", "contacts", "approval", ["contacts_delete"], false),
 
+  kind("link_deal_template", "deals", "approval", ["deals_link_template"]),
   kind("create_deal", "deals", "direct", ["deals_create"]),
   kind("import_deals", "deals", "approval", ["deals_import"]),
   kind("move_deal", "deals", "direct", ["deals_move"]),

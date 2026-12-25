@@ -1,3 +1,6 @@
+import { requireFeature } from "@core/http/middlewares/account-access";
+import { z } from "zod";
+import { bulkIds } from "@shared/util/bulk";
 import { Router } from "express";
 import {
   asyncHandler,
@@ -15,6 +18,20 @@ const customFieldTemplateRoutes = Router();
 const controller = new CustomFieldTemplatesController();
 
 customFieldTemplateRoutes.use(authMiddleware());
+
+for (const kind of ["contact", "deal"] as const) {
+  customFieldTemplateRoutes.post(
+    `/:id/${kind}s`,
+    requireFeature(kind === "contact" ? "CONTACTS" : "PIPELINE"),
+    validateRequest({
+      params: UuidParamSchema,
+      body: z
+        .object({ ids: bulkIds, action: z.enum(["link", "unlink"]) })
+        .strict(),
+    }),
+    asyncHandler((req, res) => controller.bulk(req, res, kind)),
+  );
+}
 
 customFieldTemplateRoutes.get(
   "/",

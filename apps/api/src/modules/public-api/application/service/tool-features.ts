@@ -18,7 +18,7 @@ allow(
 );
 allow(
   ["CONTACTS"],
-  "contacts_get contacts_list contacts_create contacts_delete contacts_update",
+  "contacts_link_template contacts_get contacts_list contacts_create contacts_delete contacts_update",
 );
 allow(["CONTACT_IMPORTS"], "contacts_import");
 allow(["CONTACTS", "TAGS"], "contacts_tag contacts_untag");
@@ -26,7 +26,7 @@ allow(["TAGS"], "tags_create tags_delete tags_update tags_list");
 allow(["AI_ACTIONS"], "agents_list agents_get actions_get actions_list");
 allow(
   ["PIPELINE"],
-  "deals_assign deals_create deals_delete deals_import deals_move deals_set_status deals_update pipeline_groups_create pipelines_create pipelines_save_stages deals_get deals_history deals_list deals_lost_reasons pipelines_list reports_pipeline",
+  "deals_link_template deals_assign deals_create deals_delete deals_import deals_move deals_set_status deals_update pipeline_groups_create pipelines_create pipelines_save_stages deals_get deals_history deals_list deals_lost_reasons pipelines_list reports_pipeline",
 );
 allow(["TEMPLATES"], "templates_sync templates_list");
 allow(["INSTAGRAM_INTERACTIONS"], "instagram_interactions instagram_reply");
@@ -57,10 +57,22 @@ export function allowsTool(
   name: string,
   readOnly: boolean,
 ) {
+  if (
+    !isFeatureActive(keys, "MCP") ||
+    (!readOnly && !keys.includes("AI_ACTIONS"))
+  )
+    return false;
+  // Templates, like the settings panel, are shared by both CRM modules.
+  if (
+    name === "custom_field_templates_create" ||
+    name === "custom_field_templates_list"
+  ) {
+    return (
+      isFeatureActive(keys, "CONTACTS") || isFeatureActive(keys, "PIPELINE")
+    );
+  }
   return (
     Object.hasOwn(rules, name) &&
-    isFeatureActive(keys, "MCP") &&
-    (readOnly || keys.includes("AI_ACTIONS")) &&
     rules[name]!.every((key) => isFeatureActive(keys, key))
   );
 }

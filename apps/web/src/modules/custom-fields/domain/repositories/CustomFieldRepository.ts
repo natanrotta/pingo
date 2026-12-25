@@ -1,3 +1,4 @@
+import type { BulkResultDTO } from "@pingo/shared-types";
 import type {
   CreateTemplateInput,
   CustomFieldTemplate,
@@ -9,6 +10,13 @@ import type {
 } from "@/modules/custom-fields/domain/entities/CustomField";
 
 export interface CustomFieldRepository {
+  bulkTemplate(
+    kind: RecordKind,
+    templateId: string,
+    action: "link" | "unlink",
+    ids: string[],
+  ): Promise<BulkResultDTO>;
+
   /** Every template of the account, by name. */
   listTemplates(signal?: AbortSignal): Promise<CustomFieldTemplate[]>;
   /** One, with how much it is used. */

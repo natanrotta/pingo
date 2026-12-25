@@ -112,6 +112,22 @@
     "position": "Etapa {{n}}",
     "color": "Color de la etapa {{name}}"
   },
+  "bulk": {
+    "select": "Seleccionar negocio de {{name}}",
+    "selectStage": "Seleccionar negocios cargados en {{name}} ({{count}})",
+    "move": "Mover a",
+    "status": "Actualizar estado",
+    "apply": "Confirmar",
+    "confirmDelete": "Eliminar",
+    "reopen": "Los negocios cerrados se volverán a abrir.",
+    "removeHint": "Se conservarán los contactos. La eliminación de los negocios es permanente.",
+    "moveConfirm_one": "¿Mover {{count}} negocio a «{{stage}}»?",
+    "moveConfirm_other": "¿Mover {{count}} negocios a «{{stage}}»?",
+    "delete_one": "¿Eliminar {{count}} negocio?",
+    "delete_other": "¿Eliminar {{count}} negocios?",
+    "statusConfirm_one": "¿Cambiar {{count}} negocio a «{{status}}»?",
+    "statusConfirm_other": "¿Cambiar {{count}} negocios a «{{status}}»?"
+  },
   "deals": {
     "add": "Agregar negocio",
     "addTo": "Agregar negocio en {{stage}}",

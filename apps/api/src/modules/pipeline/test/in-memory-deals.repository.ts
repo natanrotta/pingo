@@ -1,3 +1,5 @@
+import { MAX_DEAL_TAGS } from "@pingo/shared-types";
+import { ConflictError } from "@shared/error";
 import type { InMemoryPipelinesRepository } from "./in-memory-pipelines.repository";
 import type { InMemoryPipelineGroupsRepository } from "./in-memory-pipeline-groups.repository";
 import type { ContactDealDTO } from "@pingo/shared-types";
@@ -395,6 +397,21 @@ export class InMemoryDealsRepository implements IDealsRepository {
       valueCents: data.valueCents,
     });
     return true;
+  }
+
+  async changeTag(
+    accountId: string,
+    id: string,
+    tagId: string,
+    action: "tag" | "untag",
+  ): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return false;
+    const ids = new Set(row.tagIds);
+    if (action === "tag") ids.add(tagId);
+    else ids.delete(tagId);
+    if (ids.size > MAX_DEAL_TAGS) throw new ConflictError("Too many deal tags");
+    return this.setTags(accountId, id, [...ids]);
   }
 
   async setTags(
