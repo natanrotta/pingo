@@ -16,6 +16,7 @@ import type {
   DealCard,
   DealFilter,
   DealHistory,
+  DealNote,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -106,6 +107,8 @@ export interface PipelineRepository {
   ): Promise<ContactDealPageDTO>;
   /** What happened to the deal, the newest first. */
   getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory>;
+  /** Writes in the deal, as the user of the session. */
+  addDealNote(id: string, text: string): Promise<DealNote>;
   /** Out of the origin; the contact stays. */
   deleteDeal(id: string): Promise<void>;
   /** The account's lost reasons by label, a page at a time. */

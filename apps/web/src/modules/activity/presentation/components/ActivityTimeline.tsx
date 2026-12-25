@@ -95,7 +95,7 @@ export function ActivityTimeline({
       </Stack>
     );
   }
-  const { events } = query.data;
+  const { events, notes } = query.data;
   if (events.length === 0) {
     return (
       <EmptyState
@@ -115,7 +115,16 @@ export function ActivityTimeline({
             id: event.id,
             at: event.occurredAt,
             dataCy: "activity-event",
-            content: activityText(event, t),
+            content: (
+              <EventContent
+                text={activityText(event, t)}
+                note={
+                  event.type === "deal.note_added"
+                    ? notes?.[event.payload.noteId]
+                    : undefined
+                }
+              />
+            ),
             meta: [
               activityActor(event, t),
               showsDeals ? activityDeal(event, t) : null,
@@ -140,6 +149,37 @@ export function ActivityTimeline({
     </>
   );
 }
+
+interface EventContentProps {
+  text: string;
+  /** What was written, when the line tells of a note. */
+  note: string | undefined;
+}
+
+/** What happened and, of a note, the note as it was typed. */
+const EventContent = memo(function EventContent({
+  text,
+  note,
+}: EventContentProps) {
+  if (!note) return text;
+  return (
+    <>
+      {text}
+      <Text
+        mt="1"
+        px="3"
+        py="2"
+        borderRadius="md"
+        bg="bg.subtle"
+        whiteSpace="pre-wrap"
+        overflowWrap="anywhere"
+        data-cy="activity-note"
+      >
+        {note}
+      </Text>
+    </>
+  );
+});
 
 /** Who did it: their avatar, or a pulse for Pingo and the contact. */
 const EventMarker = memo(function EventMarker({

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import {
+  MAX_DEAL_NOTE_LENGTH,
   MAX_DEAL_VALUE_CENTS,
   type CreateDealRequestDTO,
   type DealFilterDTO,
@@ -8,6 +9,7 @@ import {
 } from "@pingo/shared-types";
 import {
   CreateDealDTOSchema,
+  CreateDealNoteDTOSchema,
   DealFilterDTOSchema,
   ImportDealsDTOSchema,
   ListDealsDTOSchema,
@@ -226,5 +228,21 @@ describe("deal DTOs", () => {
     expectTypeOf<
       z.input<typeof SetDealAssigneeDTOSchema>
     >().toEqualTypeOf<SetAssigneeRequestDTO>();
+  });
+
+  it("reads a note without what is around it, neither empty nor too long", () => {
+    const read = (text: unknown) =>
+      CreateDealNoteDTOSchema.safeParse({ text }).data?.text;
+    expect(read("  Quer <b>proposta</b>\nna segunda ")).toBe(
+      "Quer <b>proposta</b>\nna segunda",
+    );
+    expect(read("x".repeat(MAX_DEAL_NOTE_LENGTH))).toHaveLength(
+      MAX_DEAL_NOTE_LENGTH,
+    );
+    for (const text of ["", "  \n ", "x".repeat(MAX_DEAL_NOTE_LENGTH + 1), 1])
+      expect(read(text)).toBeUndefined();
+    expect(
+      CreateDealNoteDTOSchema.safeParse({ text: "x", author: "u2" }).success,
+    ).toBe(false);
   });
 });

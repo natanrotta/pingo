@@ -348,6 +348,10 @@
       "label": "Edit a deal",
       "description": "The deal's value and details."
     },
+    "deal_note": {
+      "label": "Write a note in the deal",
+      "description": "It stays in the history, with the agent's name."
+    },
     "edit_stages": {
       "label": "Edit stages",
       "description": "Create, rename and reorder the stages of an origin."

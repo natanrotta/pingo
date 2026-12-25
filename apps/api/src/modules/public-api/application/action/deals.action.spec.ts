@@ -1,4 +1,8 @@
-import { AI_ACTION_KINDS, type DealCardDTO } from "@pingo/shared-types";
+import {
+  AI_ACTION_KINDS,
+  type DealCardDTO,
+  type DealNoteDTO,
+} from "@pingo/shared-types";
 import {
   type CrmWorld,
   crmWorld,
@@ -99,6 +103,7 @@ describe("DEALS_ACTIONS", () => {
       ["deals_assign", { dealId: deal.id, to: "agent", agentKey: "closer" }],
       ["deals_assign", { dealId: deal.id, to: "nobody" }],
       ["deals_update", { dealId: deal.id, valueCents: 5000, tagIds: [] }],
+      ["deals_notes_add", { dealId: deal.id, text: "Quer proposta" }],
       [
         "pipelines_save_stages",
         {
@@ -134,6 +139,7 @@ describe("DEALS_ACTIONS", () => {
       "deal_owner",
       "deal_owner",
       "edit_deal",
+      "deal_note",
       "edit_stages",
       "create_pipe",
       "create_pipe",
@@ -877,5 +883,50 @@ describe("DEALS_ACTIONS", () => {
     await expect(
       call("pipelines_create", { name: "Outro", groupId: NOBODY }),
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_GROUP_NOT_FOUND });
+  });
+
+  it("writes a note in a deal of its own, at once, and in no other", async () => {
+    const deal = await create();
+    const note = dataOf<DealNoteDTO>(
+      await call("deals_notes_add", {
+        dealId: deal.id,
+        text: "  Quer proposta na segunda ",
+      }),
+    );
+    expect(note).toMatchObject({
+      dealId: deal.id,
+      text: "Quer proposta na segunda",
+    });
+    expect(world.lastAction()).toMatchObject({
+      kind: "deal_note",
+      status: "executed",
+      title: "Escrever nota no negócio",
+      dealId: deal.id,
+    });
+    expect(world.recorder.events.at(-1)).toMatchObject({
+      type: "deal.note_added",
+      payload: { noteId: note.id },
+      origin: { actor: { type: "agent", agentId: world.agent.id } },
+    });
+
+    const theirs = (await world.deals.create("a", {
+      pipelineId: world.pipelineId,
+      stageId: stage.id,
+      contactId: ana.id,
+      tagIds: [],
+    }))!;
+    const write = vi.spyOn(world.notes, "create");
+    await expect(
+      call("deals_notes_add", { dealId: theirs.id, text: "x" }),
+    ).rejects.toThrow();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("has no tool that edits or deletes a note", () => {
+    expect(
+      DEALS_ACTIONS.map(({ name }) => name).filter((name) =>
+        name.includes("note"),
+      ),
+    ).toEqual(["deals_notes_add"]);
   });
 });

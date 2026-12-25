@@ -59,4 +59,33 @@ export class ListContactDealsUseCase {
   async execute(input: ListContactDealsInput): Promise<ContactDeal[]> {
     return (await this.page(input)).deals;
   }
+
+  /** The deal asked for, however old, then the open ones, then the closed,
+   *  each the newest first. */
+  async around(
+    { accountId, contactId }: ListContactDealsInput,
+    dealId: string | undefined,
+    limit: number,
+  ): Promise<ContactDeal[]> {
+    const read = (before?: ContactDeal) =>
+      this.deals.listByContact(
+        accountId,
+        contactId,
+        CONTACT_DEALS_MAX_LIMIT,
+        before && { at: new Date(before.createdAt), id: before.id },
+      );
+    const recent = await read();
+    let page = recent;
+    let asked = page.find(({ id }) => id === dealId);
+    while (dealId && !asked && page.length === CONTACT_DEALS_MAX_LIMIT) {
+      page = await read(page.at(-1));
+      asked = page.find(({ id }) => id === dealId);
+    }
+    const others = recent.filter(({ id }) => id !== dealId);
+    return [
+      ...(asked ? [asked] : []),
+      ...others.filter(({ status }) => status === "OPEN"),
+      ...others.filter(({ status }) => status !== "OPEN"),
+    ].slice(0, limit);
+  }
 }

@@ -142,6 +142,8 @@ export function activityText(event: AccountEventDTO, t: Translate): string {
         count: event.payload.stalledDays,
         stage: event.payload.stageName,
       });
+    case "deal.note_added":
+      return t("deal.noteAdded");
     case "lead.received":
       return leadText(event.payload, t);
     case "chat.started":

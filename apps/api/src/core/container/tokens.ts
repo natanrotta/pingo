@@ -66,6 +66,7 @@ export const DI_TOKENS = {
   DealsRepository: "DealsRepository",
   /** Writes a deal and its events in one transaction. */
   DealHistory: "DealHistory",
+  DealNotesRepository: "DealNotesRepository",
   LostReasonsRepository: "LostReasonsRepository",
   /** The inbound webhooks of the pipelines; resolves to the cache decorator
    *  (the public receiver reads the config by public id from Redis). */

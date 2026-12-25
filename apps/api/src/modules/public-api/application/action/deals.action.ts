@@ -10,6 +10,7 @@ import {
   DEAL_STATUSES,
   MAX_CONTACTS_PER_BATCH,
   MAX_CUSTOM_STAGES,
+  MAX_DEAL_NOTE_LENGTH,
   PIPELINE_EMOJIS,
   TAG_COLORS,
   TAG_MATCHES,
@@ -32,6 +33,7 @@ import { GetContactUseCase } from "@modules/contacts/application/use-case/contac
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
 import {
+  AddDealNoteUseCase,
   AssignDealUseCase,
   ClaimDealForAgentUseCase,
   CreateDealUseCase,
@@ -66,6 +68,7 @@ import {
   DealsDeleteArgsSchema,
   DealsImportArgsSchema,
   DealsMoveArgsSchema,
+  DealsNotesAddArgsSchema,
   DealsSetStatusArgsSchema,
   DealsUpdateArgsSchema,
   PipelineGroupsCreateArgsSchema,
@@ -661,6 +664,36 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
       }
       return dealOf(accountId, dealId);
     },
+  }),
+
+  defineAction({
+    name: "deals_notes_add",
+    hints: ADDS,
+    title: "Write a note in a deal",
+    description: `Writes a note in a deal of yours, in plain text (at most ${MAX_DEAL_NOTE_LENGTH} characters), for the members and the other agents to read: what the person wants, what was agreed, what comes next. It is shown in the deal's history with your name and is never edited nor deleted: to correct one, write another. The person of the deal does not see it.`,
+    properties: {
+      dealId: DEAL_ID,
+      text: { type: "string", maxLength: MAX_DEAL_NOTE_LENGTH },
+    },
+    required: ["dealId", "text"],
+    args: DealsNotesAddArgsSchema,
+    plan: async ({ dealId, text }, { accountId, t }) => {
+      const { deal, detail } = await dealAndPipeline(accountId, dealId);
+      return {
+        ...about(deal),
+        kind: "deal_note",
+        title: t("deals.note.title"),
+        summary: `${detail.pipeline.name} › ${stageName(detail, deal.stageId)}`,
+        body: bodyOf(
+          card(t, deal, detail),
+          fields([t("deals.field.note"), text]),
+        ),
+      };
+    },
+    execute: ({ dealId, text }, { accountId, origin }) =>
+      container
+        .resolve(AddDealNoteUseCase)
+        .execute({ accountId, dealId, text, origin }),
   }),
 
   defineAction({

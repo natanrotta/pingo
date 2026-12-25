@@ -346,7 +346,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     output: myWorkOutput,
     title: "What is yours",
     description:
-      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
+      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped, and read what is around an item with context_get (its chatId, or the id of the deal).",
     readOnly: true,
     inputSchema: {
       type: "object",

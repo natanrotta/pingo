@@ -5,6 +5,7 @@ import type {
   ApiSuccessResponse,
   AssigneeResponseDTO,
   ContactDealDTO,
+  DealNoteDTO,
   AccountHistoryDTO,
 } from "@pingo/shared-types";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@modules/activity/domain/value-object/actor";
 import type { SetDealAssigneeDTO } from "@modules/pipeline/application/dto/deal.dto";
 import {
+  AddDealNoteUseCase,
   AssignDealUseCase,
   CreateDealUseCase,
   DeleteDealUseCase,
@@ -182,6 +184,20 @@ export class DealsController {
       ok: true,
       data,
     } satisfies ApiSuccessResponse<ContactDealDTO[]>);
+  }
+
+  async addNote(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container.resolve(AddDealNoteUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      dealId: id,
+      origin: userOrigin(req.auth.userId),
+    });
+    return res.status(201).json({
+      ok: true,
+      data,
+    } satisfies ApiSuccessResponse<DealNoteDTO>);
   }
 
   async history(req: Request, res: Response): Promise<Response> {

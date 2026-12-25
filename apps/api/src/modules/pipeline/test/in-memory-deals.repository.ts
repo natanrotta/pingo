@@ -164,6 +164,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
           stageName: stage?.name ?? "",
           stageColor: stage?.color ?? "gray",
           status: row.status,
+          valueCents: row.valueCents ?? null,
           stageEnteredAt: row.stageEnteredAt.toISOString(),
           createdAt: row.createdAt.toISOString(),
           assignee: row.assignee ?? null,

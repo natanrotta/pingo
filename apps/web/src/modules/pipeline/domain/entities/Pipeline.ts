@@ -13,6 +13,7 @@ import type {
   CreatePipelineRequestDTO,
   DealCardDTO,
   DealFilterDTO,
+  DealNoteDTO,
   DealPageDTO,
   ImportDealsRequestDTO,
   ImportDealsResultDTO,
@@ -90,6 +91,8 @@ export type DealAssignee = AssigneeDTO;
 export type DealAssigneeTarget = SetAssigneeRequestDTO["assignee"];
 /** The board's filter by assignee: the user's, nobody's, or one agent's. */
 export type DealAssigneeFilter = AssigneeFilter;
+/** What somebody wrote about a deal. */
+export type DealNote = DealNoteDTO;
 /** What happened to a deal. */
 export type DealHistory = AccountHistoryDTO;
 /** An inbound webhook of an origin: each JSON sent to its URL makes a

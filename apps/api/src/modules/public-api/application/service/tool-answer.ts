@@ -18,12 +18,13 @@ export type ToolContent<T = unknown> =
 /** A long text is cut: one field must not fill the model's context. */
 const MAX_TEXT_IN_ANSWER = 4000;
 
+export const cutText = (text: string, most: number): string =>
+  text.length > most ? `${text.slice(0, most)}… [truncated]` : text;
+
 const cutTexts = <T>(value: T, maxText: number): T =>
   JSON.parse(
     JSON.stringify(value ?? null, (_key, item: unknown) =>
-      typeof item === "string" && item.length > maxText
-        ? `${item.slice(0, maxText)}… [truncated]`
-        : item,
+      typeof item === "string" ? cutText(item, maxText) : item,
     ),
   ) as T;
 

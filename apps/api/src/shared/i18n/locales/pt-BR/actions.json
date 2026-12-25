@@ -152,6 +152,9 @@
     "update": {
       "title": "Editar negócio"
     },
+    "note": {
+      "title": "Escrever nota no negócio"
+    },
     "stages": {
       "title": "Editar etapas",
       "after": "Etapas depois da mudança:",
@@ -183,7 +186,8 @@
       "group": "Grupo",
       "color": "Cor",
       "emoji": "Emoji",
-      "search": "Busca"
+      "search": "Busca",
+      "note": "Nota"
     }
   },
   "email": {
@@ -363,6 +367,7 @@
       "remove_deal": "O negócio sai da pipeline; o contato continua na base.",
       "deal_owner": "O negócio passa para o novo responsável.",
       "edit_deal": "Os dados do negócio são alterados.",
+      "deal_note": "A nota é escrita no histórico do negócio.",
       "edit_stages": "As etapas da origem são alteradas.",
       "create_pipe": "A origem ou o grupo é criado para toda a conta.",
       "create_campaign": "A campanha é criada como rascunho.",

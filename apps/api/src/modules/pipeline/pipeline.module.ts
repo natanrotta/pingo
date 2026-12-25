@@ -1,6 +1,7 @@
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
+import type { IDealNotesRepository } from "@modules/pipeline/domain/repository/deal-notes-repository.interface";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import type { ILeadAssigneesRepository } from "@modules/pipeline/domain/repository/lead-assignees-repository.interface";
 import type { ILostReasonsRepository } from "@modules/pipeline/domain/repository/lost-reasons-repository.interface";
@@ -10,6 +11,7 @@ import type { IPipelineWebhooksRepository } from "@modules/pipeline/domain/repos
 import type { IPipelinesRepository } from "@modules/pipeline/domain/repository/pipelines-repository.interface";
 import { CachedPipelineWebhooksRepository } from "@modules/pipeline/infrastructure/repository/cached-pipeline-webhooks.repository";
 import { PrismaDealHistory } from "@modules/pipeline/infrastructure/repository/deal-transaction";
+import { PrismaDealNotesRepository } from "@modules/pipeline/infrastructure/repository/prisma-deal-notes.repository";
 import { PrismaDealsRepository } from "@modules/pipeline/infrastructure/repository/prisma-deals.repository";
 import { PrismaLeadAssigneesRepository } from "@modules/pipeline/infrastructure/repository/prisma-lead-assignees.repository";
 import { PrismaLostReasonsRepository } from "@modules/pipeline/infrastructure/repository/prisma-lost-reasons.repository";
@@ -38,6 +40,10 @@ export function registerPipelineModule(container: DependencyContainer): void {
   container.registerSingleton<IDealsRepository>(
     DI_TOKENS.DealsRepository,
     PrismaDealsRepository,
+  );
+  container.registerSingleton<IDealNotesRepository>(
+    DI_TOKENS.DealNotesRepository,
+    PrismaDealNotesRepository,
   );
   container.registerSingleton<IDealHistory>(
     DI_TOKENS.DealHistory,

@@ -228,6 +228,7 @@ const SAMPLES: {
     stageEnteredAt: "2026-01-01T12:00:00.000Z",
     stalledDays: 7,
   },
+  "deal.note_added": { noteId: ID.other },
   "lead.received": {
     webhookId: ID.webhook,
     webhookName: "Formulário do site",

@@ -131,6 +131,19 @@ export const dealStalledEvent = (
   payload: { ...stay, stageEnteredAt: stay.stageEnteredAt.toISOString() },
 });
 
+/** Only which note: its text is read in the deal. */
+export const dealNoteAddedEvent = (
+  accountId: string,
+  deal: DealRef,
+  noteId: string,
+  origin: ChangeOrigin,
+  occurredAt: Date,
+): NewAccountEvent => ({
+  ...base(accountId, deal, origin, occurredAt),
+  type: "deal.note_added",
+  payload: { noteId },
+});
+
 /** Its own value, when it changed. */
 export function dealUpdatedEvent(
   accountId: string,

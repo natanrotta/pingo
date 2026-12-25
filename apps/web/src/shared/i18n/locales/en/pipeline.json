@@ -303,7 +303,13 @@
       }
     },
     "history": {
-      "emptyDescription": "What happens to this deal shows up here."
+      "emptyDescription": "What happens to this deal shows up here.",
+      "note": {
+        "label": "New note",
+        "placeholder": "What the team and the agents need to know about this deal",
+        "help": "The contact does not see it. Once added, a note is not edited or deleted.",
+        "add": "Add note"
+      }
     },
     "card": {
       "lostReason": "Lost reason: {{reason}}"

@@ -5,6 +5,7 @@ import {
   DEAL_SORTS,
   DEAL_STATUSES,
   MAX_CONTACTS_PER_BATCH,
+  MAX_DEAL_NOTE_LENGTH,
   MAX_DEAL_TAGS,
   MAX_DEAL_VALUE_CENTS,
   TAG_MATCHES,
@@ -141,6 +142,13 @@ export type SetDealAssigneeDTO = z.infer<typeof SetDealAssigneeDTOSchema>;
 export const SetDealTagsDTOSchema = z.object({ tagIds: tagIdsField }).strict();
 
 export type SetDealTagsDTO = z.infer<typeof SetDealTagsDTOSchema>;
+
+/** Plain text: what is around it is not part of it. */
+export const CreateDealNoteDTOSchema = z
+  .object({ text: z.string().trim().min(1).max(MAX_DEAL_NOTE_LENGTH) })
+  .strict();
+
+export type CreateDealNoteDTO = z.infer<typeof CreateDealNoteDTOSchema>;
 
 const contactIdsField = z
   .array(z.string().uuid())
