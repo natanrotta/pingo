@@ -140,4 +140,25 @@ describe("ApiReferencePage", () => {
       await screen.findByText(/Não foi possível carregar as ferramentas/),
     ).toBeInTheDocument();
   });
+
+  it("shows the body of every event the webhooks deliver", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ApiReferencePage />, {
+      initialEntries: ["/api/reference?surface=events"],
+    });
+    const item = await findByCy("api-reference-event-deal.stage_moved");
+    expect(item).toHaveTextContent("Negócio mudou de etapa");
+    await user.click(within(item).getByRole("button", { expanded: false }));
+    expect(item).toHaveTextContent('"toStageName": "Proposta"');
+    expect(byCy("api-reference-event-batch.completed")).not.toBeNull();
+
+    await user.type(
+      screen.getByPlaceholderText("Buscar rota, ferramenta ou palavra"),
+      "etiqueta",
+    );
+    await waitFor(() =>
+      expect(byCy("api-reference-event-deal.stage_moved")).toBeNull(),
+    );
+    expect(byCy("api-reference-event-contact.tagged")).not.toBeNull();
+  });
 });

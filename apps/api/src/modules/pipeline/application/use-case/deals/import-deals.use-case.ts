@@ -94,7 +94,7 @@ export class ImportDealsUseCase {
         stageName: stageNameOf(stages, stageId),
       };
       const now = new Date();
-      const batch = inBatch(origin);
+      const batch = inBatch(origin, created.length);
       await this.history.record(
         created.map((deal) =>
           dealCreatedEvent(

@@ -79,6 +79,8 @@ describe.skipIf(noTestDatabase)("account events (Postgres)", () => {
     expect(rows).toEqual([
       {
         id: expect.any(String),
+        ordinal: expect.any(BigInt),
+        seq: null,
         account_id: accountId,
         type: "deal.won",
         deal_id: dealId,

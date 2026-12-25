@@ -109,6 +109,9 @@ is only the cache and the rate-limit store.
 | `email-campaign-start` (campaign) | a scheduled campaign, at its `scheduled_at`; a stale job does nothing | yes: the campaign's state |
 | `webhook-relay` (device) | a new event of the device (`LISTEN device_events`); fans the events out into `webhook_delivery` | yes: a stream moves only from the position it read |
 | `webhook-deliver` (device and URL) | the relay, at the earliest due delivery, and a resend; the job asks for itself at the next attempt | yes: each URL is leased, in order |
+| `event-relay` (account) | a new event of the account (`LISTEN account_events`); numbers the account's events and fans them out into `webhook_delivery`, for its webhooks and its agents; again when a mass operation may be over | yes: the account's position is locked |
+| `event-deliver` (webhook, or agent) | the relay, a decided action, a resend; the job asks for itself at the next attempt | yes: each line is leased, in order |
+| `event-sweep` | a pg-boss cron, every minute: asks for the relays and the lines that have something due and no job | yes: one cron for all processes |
 | `media-store` (device) | a new event of the device; copies its pending files to S3 (4 a job, a 5 min lease; a failed copy is FAILED and read live) and fetches its due photos (again after 7 days) | yes: `FOR UPDATE SKIP LOCKED` |
 | `device-profile` (device) | Meta signup or credential replacement, successful dashboard QR pairing, or manual `POST /devices/:id/profile-refresh`. No periodic refresh. | yes: one job per device |
 | `replies` | a pg-boss cron, every minute: calls the agents of the chats waiting for an answer | yes: one cron for all processes; a chat is announced once (`announced_at`) |

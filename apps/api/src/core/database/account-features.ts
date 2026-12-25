@@ -22,6 +22,21 @@ export const canDeliverWebhook = Prisma.sql`EXISTS (
  JOIN account_feature hooks ON hooks.account_id=d.account_id AND hooks.key='DEVICE_WEBHOOKS'
  WHERE d.id=webhook_delivery.device_id
 )`;
+/** The same for a webhook of the account, which can also be paused, and for
+ *  an agent. */
+export const canDeliverToAccount = Prisma.sql`EXISTS (
+ SELECT 1 FROM account_webhook w
+ JOIN account a ON a.id=w.account_id AND a.deleted_at IS NULL
+ JOIN account_feature hooks ON hooks.account_id=w.account_id AND hooks.key='DEVICE_WEBHOOKS'
+ WHERE w.id=webhook_delivery.account_webhook_id AND w.paused_at IS NULL
+)`;
+export const canDeliverToAgent = Prisma.sql`EXISTS (
+ SELECT 1 FROM agent g
+ JOIN account a ON a.id=g.account_id AND a.deleted_at IS NULL
+ JOIN account_feature actions ON actions.account_id=g.account_id AND actions.key='AI_ACTIONS'
+ JOIN account_feature mcp ON mcp.account_id=g.account_id AND mcp.key='MCP'
+ WHERE g.id=webhook_delivery.agent_id AND g.deleted_at IS NULL
+)`;
 export async function requireChannel(
   tx: Prisma.TransactionClient,
   accountId: string,

@@ -1,6 +1,7 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiAlertTriangle } from "@/shared/components/icons";
+import { FailedDeliveryRow } from "@/shared/components/ui/FailedDeliveryRow";
 import { Panel } from "@/shared/components/ui/Panel";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { formatDateTime } from "@/shared/utils/date";
@@ -31,50 +32,31 @@ export function FailedWebhooksPanel({ deviceId }: FailedWebhooksPanelProps) {
     >
       <Box as="ul" listStyleType="none" data-cy="failed-webhooks">
         {deliveries.map((delivery) => (
-          <Flex
-            as="li"
+          <FailedDeliveryRow
             key={delivery.id}
-            align="center"
-            justify="space-between"
-            gap="3"
             px="4"
-            py="2.5"
-            borderTopWidth="1px"
-            borderColor="border.subtle"
-            _first={{ borderTopWidth: 0 }}
-          >
-            <Stack gap="0.5" minW={0}>
-              <Text fontSize="sm" fontWeight="500" color="text.primary">
-                {t(`webhooks.${delivery.hook}`)}
-              </Text>
-              <Text fontSize="xs" color="text.muted">
-                {t("failedWebhooks.summary", {
-                  date: formatDateTime(delivery.createdAt),
-                  attempts: delivery.attempts,
-                })}{" "}
-                {delivery.lastStatusCode !== null
-                  ? `HTTP ${delivery.lastStatusCode}`
-                  : delivery.lastError &&
-                    t(`failedWebhooks.errors.${delivery.lastError}`, {
+            title={t(`webhooks.${delivery.hook}`)}
+            summary={`${t("failedWebhooks.summary", {
+              date: formatDateTime(delivery.createdAt),
+              attempts: delivery.attempts,
+            })} ${
+              delivery.lastStatusCode !== null
+                ? `HTTP ${delivery.lastStatusCode}`
+                : delivery.lastError
+                  ? t(`failedWebhooks.errors.${delivery.lastError}`, {
                       defaultValue: delivery.lastError,
-                    })}
-              </Text>
-            </Stack>
-            <Button
-              variant="outline"
-              size="xs"
-              flexShrink={0}
-              loading={resend.isPending && resend.variables === delivery.id}
-              disabled={resend.isPending}
-              onClick={() =>
-                resend.mutate(delivery.id, {
-                  onSuccess: () => showSuccess(t("failedWebhooks.resent")),
-                })
-              }
-            >
-              {t("failedWebhooks.resend")}
-            </Button>
-          </Flex>
+                    })
+                  : ""
+            }`}
+            resendLabel={t("failedWebhooks.resend")}
+            isResending={resend.isPending && resend.variables === delivery.id}
+            isDisabled={resend.isPending}
+            onResend={() =>
+              resend.mutate(delivery.id, {
+                onSuccess: () => showSuccess(t("failedWebhooks.resent")),
+              })
+            }
+          />
         ))}
       </Box>
     </Panel>

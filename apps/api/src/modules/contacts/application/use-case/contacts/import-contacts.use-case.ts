@@ -200,7 +200,7 @@ export class ImportContactsUseCase {
       else items.set(key, line);
     });
 
-    const by = { accountId, source, origin: inBatch(origin) };
+    const by = { accountId, source, origin: inBatch(origin, items.size) };
     const labels = labelsOf([...items.values()].flatMap((item) => item.labels));
     const tagIdOf = await this.tagIdsByLabel(accountId, labels);
     const ignoredTags = labels.filter(

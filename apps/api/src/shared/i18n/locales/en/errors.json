@@ -59,6 +59,8 @@
   "WEBHOOK_DELIVERY_NOT_FOUND": "Webhook delivery not found",
   "WEBHOOK_NOT_AVAILABLE": "This type of device has no such webhook",
   "WEBHOOK_URL_MISSING": "Save the URL of this webhook before testing it",
+  "ACCOUNT_WEBHOOK_NOT_FOUND": "Webhook not found.",
+  "ACCOUNT_WEBHOOK_LIMIT": "The account already has the maximum of 5 webhooks.",
   "API_TOKEN_MISSING": "Missing API token",
   "API_TOKEN_INVALID": "Invalid API token",
   "API_TOKEN_NOT_FOUND": "API token not found",

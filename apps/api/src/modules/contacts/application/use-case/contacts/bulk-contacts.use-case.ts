@@ -34,7 +34,7 @@ export class BulkContactsUseCase {
     tagId,
     origin,
   }: BulkContactsInput): Promise<BulkContactsResultDTO> {
-    const batch = inBatch(origin);
+    const batch = inBatch(origin, contactIds.length);
     if (action === "delete") {
       return {
         affected: await this.contacts.bulkDelete(accountId, contactIds, batch),

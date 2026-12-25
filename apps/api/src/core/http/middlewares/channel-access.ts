@@ -1,18 +1,12 @@
 import type { Request, RequestHandler } from "express";
 import {
+  channelsFor,
   DEVICE_TYPES,
-  type PlatformFeature,
   type DeviceType,
   type LiveEventDTO,
 } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ForbiddenError } from "@shared/error";
-
-export function channelsFor(keys: readonly PlatformFeature[]) {
-  return DEVICE_TYPES.filter((type) =>
-    keys.includes(type === "WHATSAPP" ? "WHATSAPP_QR" : type),
-  );
-}
 
 export function canStream(auth: Request["auth"], event: LiveEventDTO) {
   const seat = auth.active;

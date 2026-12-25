@@ -12,6 +12,9 @@ describe("buildShutdownPlan", () => {
     [DI_TOKENS.DeviceEventsListener]: {
       shutdown: vi.fn().mockResolvedValue(undefined),
     },
+    [DI_TOKENS.AccountEventsListener]: {
+      shutdown: vi.fn().mockResolvedValue(undefined),
+    },
     [DI_TOKENS.LiveEventsListener]: {
       shutdown: vi.fn().mockResolvedValue(undefined),
     },
@@ -43,7 +46,7 @@ describe("buildShutdownPlan", () => {
 
     expect(plan.map((stage) => stage.map((step) => step.name))).toEqual([
       ["http-server", "live-events"],
-      ["background-jobs", "device-events"],
+      ["background-jobs", "device-events", "account-events"],
       ["cache", "rate-limit-store", "work-capacity"],
     ]);
   });
@@ -74,6 +77,9 @@ describe("buildShutdownPlan", () => {
     expect(stopBackgroundJobs).toHaveBeenCalledTimes(1);
     expect(
       providers[DI_TOKENS.DeviceEventsListener].shutdown,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      providers[DI_TOKENS.AccountEventsListener].shutdown,
     ).toHaveBeenCalledTimes(1);
     expect(
       providers[DI_TOKENS.LiveEventsListener].shutdown,

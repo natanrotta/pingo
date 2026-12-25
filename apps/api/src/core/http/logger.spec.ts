@@ -60,7 +60,7 @@ describe("logger redact paths", () => {
     }
   });
 
-  it.each(DEVICE_WEBHOOK_HOOKS)("redacts the URL of %s", (hook) => {
+  it.each([...DEVICE_WEBHOOK_HOOKS, "url"])("redacts the URL of %s", (hook) => {
     expect(redactPaths).toContain(`req.body.${hook}`);
     expect(redactPaths).toContain(`request.body.${hook}`);
   });

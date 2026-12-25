@@ -14,6 +14,7 @@ import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/ac
 import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
 import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
+import { startAccountEventJobs } from "@modules/webhooks/infrastructure/job/account-events.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { startDaily } from "./daily";
@@ -24,8 +25,9 @@ import { startDaily } from "./daily";
  * (pg-boss): each is asked for by what changes it (a campaign started, a new
  * event of a device, a person's request) or by its time (a schedule, a retry),
  * and runs once in whichever process takes it, so it is safe with several
- * processes and a restart loses nothing. Only two things run on a clock: the
- * waiting chats (every minute) and the daily tasks. A queue that does not
+ * processes and a restart loses nothing. Only three things run on a clock: the
+ * waiting chats and what is left of the accounts' events (every minute), and
+ * the daily tasks. A queue that does not
  * start is fatal: the process exits, to be started again.
  */
 export function startBackgroundJobs(): () => Promise<void> {
@@ -35,6 +37,7 @@ export function startBackgroundJobs(): () => Promise<void> {
   const started = (async () => {
     await startEmailSendJobs(queue, logger);
     stopListening.push(await startWebhookJobs(queue, logger));
+    stopListening.push(await startAccountEventJobs(queue, logger));
     stopListening.push(await startMediaJobs(queue, logger));
     await startScheduledMessageJobs(queue, logger);
     await startDeviceProfileJobs(queue, logger);

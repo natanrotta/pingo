@@ -9,7 +9,7 @@ export const ACTION_WEBHOOK_QUEUE = "ai-action-webhook";
 export interface ActionWebhookJob {
   accountId: string;
   actionId: string;
-  /** Attempts that failed so far. */
+  /** Of a job queued by the version that made the attempts here; ignored. */
   failures?: number;
 }
 

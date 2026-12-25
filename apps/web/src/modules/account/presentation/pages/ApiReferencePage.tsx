@@ -2,14 +2,28 @@ import { useMemo, useState } from "react";
 import { Box, Flex, Heading, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import {
+  ACCOUNT_EVENT_KINDS,
+  ACCOUNT_EVENT_TYPES,
+  accountEventKind,
+  SAMPLE_BATCH_COMPLETED,
+  sampleAccountEvent,
+} from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
-import { FiBookOpen, FiBot, FiCode, FiSearch } from "@/shared/components/icons";
+import {
+  FiBookOpen,
+  FiBot,
+  FiCode,
+  FiSearch,
+  FiWebhook,
+} from "@/shared/components/icons";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { Notice } from "@/shared/components/ui/Notice";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import {
+  EventItem,
   McpPromptItem,
   McpToolItem,
   RestEndpointItem,
@@ -25,7 +39,11 @@ import {
   REST_GROUPS,
 } from "@/modules/account/presentation/utils/publicApiReference";
 
-type Surface = "rest" | "mcp";
+const SURFACES = ["rest", "mcp", "events"] as const;
+type Surface = (typeof SURFACES)[number];
+
+/** Every event, and the mass operation that tells many at once. */
+const EVENT_COUNT = ACCOUNT_EVENT_TYPES.length + 1;
 
 /** The send examples share one route: count each method and path once. */
 const REST_ROUTE_COUNT = new Set(
@@ -64,13 +82,16 @@ function Group({
 
 /**
  * The reference of the public surface, like a Swagger: every REST route of
- * `/api/v1` and every tool and prompt of the MCP server, each opening to show
- * how it works. The MCP list comes from the server itself.
+ * `/api/v1`, every tool and prompt of the MCP server and every event of the
+ * account's webhooks, each opening to show how it works. The MCP list comes
+ * from the server itself.
  */
 export function ApiReferencePage() {
   const { t } = useTranslation("settings");
+  const { t: tw } = useTranslation("webhooks");
   const [params, setParams] = useSearchParams();
-  const surface: Surface = params.get("surface") === "mcp" ? "mcp" : "rest";
+  const surface: Surface =
+    SURFACES.find((value) => value === params.get("surface")) ?? "rest";
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const baseUrl = useMemo(() => resolveApiEndpoints().rest, []);
@@ -124,11 +145,31 @@ export function ApiReferencePage() {
     [mcpQuery.data, query],
   );
 
+  const eventGroups = useMemo(
+    () =>
+      ACCOUNT_EVENT_KINDS.map((kind) => ({
+        kind,
+        events: ACCOUNT_EVENT_TYPES.filter(
+          (type) =>
+            accountEventKind(type) === kind &&
+            matches(query, type, tw(`events.${type}`)),
+        ),
+      })).filter(({ events }) => events.length > 0),
+    [query, tw],
+  );
+  const showsBatch = matches(
+    query,
+    SAMPLE_BATCH_COMPLETED.type,
+    tw("events.batch.completed"),
+  );
+
   const mcpCount = mcpQuery.data?.tools.length;
   const isEmpty =
     surface === "rest"
       ? restGroups.length === 0
-      : mcpQuery.isSuccess && mcpGroups.length === 0 && prompts.length === 0;
+      : surface === "events"
+        ? eventGroups.length === 0 && !showsBatch
+        : mcpQuery.isSuccess && mcpGroups.length === 0 && prompts.length === 0;
 
   return (
     <>
@@ -165,6 +206,11 @@ export function ApiReferencePage() {
                       ? t("apiReference.mcpLoading")
                       : t("apiReference.mcp", { count: mcpCount }),
                 },
+                {
+                  value: "events",
+                  icon: <FiWebhook />,
+                  label: t("apiReference.events", { count: EVENT_COUNT }),
+                },
               ]}
             />
           </>
@@ -180,7 +226,11 @@ export function ApiReferencePage() {
           </Text>
         ) : (
           <Text fontSize="sm" color="text.secondary">
-            {t("apiReference.mcpIntro")}
+            {t(
+              surface === "mcp"
+                ? "apiReference.mcpIntro"
+                : "apiReference.eventsIntro",
+            )}
           </Text>
         )}
 
@@ -225,6 +275,40 @@ export function ApiReferencePage() {
               </Group>
             ))
           : null}
+
+        {surface === "events" ? (
+          <>
+            {eventGroups.map(({ kind, events }) => (
+              <Group
+                key={kind}
+                id={`event-group-${kind}`}
+                title={tw(`kinds.${kind}`)}
+                count={events.length}
+              >
+                {events.map((type) => (
+                  <EventItem
+                    key={type}
+                    sample={sampleAccountEvent(type)}
+                    label={tw(`events.${type}`)}
+                  />
+                ))}
+              </Group>
+            ))}
+            {showsBatch ? (
+              <Group
+                id="event-group-batch"
+                title={t("apiReference.mass")}
+                count={1}
+              >
+                <EventItem
+                  sample={SAMPLE_BATCH_COMPLETED}
+                  label={tw("events.batch.completed")}
+                  hint={t("apiReference.batchHint")}
+                />
+              </Group>
+            ) : null}
+          </>
+        ) : null}
 
         {surface === "mcp" ? (
           <>
