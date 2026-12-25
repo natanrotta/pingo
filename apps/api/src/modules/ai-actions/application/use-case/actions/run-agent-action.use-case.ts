@@ -185,29 +185,27 @@ export class RunAgentActionUseCase {
   ): Promise<AgentActionOutcome<Result>> {
     const { accountId, agent, kind } = input;
     const dedupeHash = dedupeHashOf(kind, input.args);
+    const same = await this.actions.findUnsettledByDedupe(
+      accountId,
+      agent.id,
+      dedupeHash,
+    );
+    if (same) {
+      return {
+        status: "pending",
+        actionId: same.id,
+        code: same.toJSON().code,
+        duplicate: true,
+      };
+    }
     const created = await this.actions.create({
       ...base,
       mode: "approval",
       status: "pending",
       dedupeHash,
     });
-    if (!created) {
-      const waiting = await this.actions.findPendingByDedupe(
-        accountId,
-        agent.id,
-        dedupeHash,
-      );
-      if (waiting) {
-        return {
-          status: "pending",
-          actionId: waiting.id,
-          code: waiting.toJSON().code,
-          duplicate: true,
-        };
-      }
-      // It was decided between the two reads: ask again, once.
-      return this.ask(input, { ...base, code: newActionCode() });
-    }
+    // Asked by another call between the two: read that one.
+    if (!created) return this.ask(input, { ...base, code: newActionCode() });
     this.logger.info(
       { accountId, agentId: agent.id, actionId: created.id, kind },
       "ai action waits for approval",
@@ -225,7 +223,7 @@ export class RunAgentActionUseCase {
     input: RunAgentActionInput<Result>,
     base: Omit<CreateAiActionData, "mode" | "status">,
   ): Promise<AgentActionOutcome<Result>> {
-    const { accountId, agent, kind } = input;
+    const { accountId, agent } = input;
     // Known before the row: the lines it writes in a deal's history open it.
     const id = randomUUID();
     const origin: ChangeOrigin = { ...agentOrigin(agent.id), aiActionId: id };

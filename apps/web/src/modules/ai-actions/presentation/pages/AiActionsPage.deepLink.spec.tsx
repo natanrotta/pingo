@@ -15,6 +15,10 @@ const repositories = vi.hoisted(() => ({
     assume: vi.fn(),
     approve: vi.fn(),
     refuse: vi.fn(),
+    adjust: vi.fn(),
+    close: vi.fn(),
+    confirm: vi.fn(),
+    retry: vi.fn(),
   },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AI_ACTIONS_PAGE_SIZE, ListAiActionsDTOSchema } from "./ai-action.dto";
+import { AI_ACTION_STATUSES } from "@pingo/shared-types";
+import {
+  AdjustAiActionDTOSchema,
+  AI_ACTIONS_PAGE_SIZE,
+  ListAiActionsDTOSchema,
+} from "./ai-action.dto";
 
 describe("ListAiActionsDTOSchema", () => {
   it("defaults the page size and drops a blank search", () => {
@@ -20,6 +25,15 @@ describe("ListAiActionsDTOSchema", () => {
       to: "2026-12-02T03:00:00.000Z",
     });
     expect(parsed.kinds).toEqual(["handoff", "send_message"]);
+  });
+
+  it("takes every status at once", () => {
+    expect(
+      ListAiActionsDTOSchema.safeParse({
+        tab: "history",
+        statuses: AI_ACTION_STATUSES,
+      }).success,
+    ).toBe(true);
   });
 
   it("takes the chat or the deal the requests are about", () => {
@@ -47,4 +61,19 @@ describe("ListAiActionsDTOSchema", () => {
   ])("refuses %j", (body) => {
     expect(ListAiActionsDTOSchema.safeParse(body).success).toBe(false);
   });
+});
+
+describe("AdjustAiActionDTOSchema", () => {
+  it("needs the reason, without the spaces around it", () => {
+    expect(
+      AdjustAiActionDTOSchema.parse({ reason: "  Ofereça 10%  " }),
+    ).toEqual({ reason: "Ofereça 10%" });
+  });
+
+  it.each([[{}], [{ reason: "  " }], [{ reason: "x".repeat(501) }]])(
+    "refuses %j",
+    (body) => {
+      expect(AdjustAiActionDTOSchema.safeParse(body).success).toBe(false);
+    },
+  );
 });

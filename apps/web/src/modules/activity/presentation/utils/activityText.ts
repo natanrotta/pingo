@@ -142,15 +142,18 @@ export function activityText(event: AccountEventDTO, t: Translate): string {
     case "action.requested":
       return t("action.requested", { title: event.payload.title });
     case "action.decided":
+      if (event.payload.adjust) return t("action.adjust");
       return t(`action.${event.payload.outcome}`, {
-        via: t(`via.${event.payload.via}`),
-      });
+        via: event.payload.via ? t(`via.${event.payload.via}`) : "",
+      }).trim();
     case "action.failed":
       return t("action.failed", { title: event.payload.title });
     case "handoff.opened":
       return t("handoff.opened", { title: event.payload.title });
     case "handoff.assumed":
       return t("handoff.assumed", { via: t(`via.${event.payload.via}`) });
+    case "handoff.closed":
+      return t("handoff.closed", { title: event.payload.title });
   }
 }
 

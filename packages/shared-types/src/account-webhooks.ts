@@ -238,10 +238,12 @@ const SAMPLES: {
     kind: "send_message",
     outcome: "approved",
     via: "dashboard",
+    adjust: false,
   },
   "action.failed": { kind: "send_message" },
   "handoff.opened": {},
   "handoff.assumed": { via: "dashboard" },
+  "handoff.closed": {},
 };
 
 /** The example of a mass operation, for the catalogue. */

@@ -88,10 +88,14 @@
     "requested": "Pidió aprobación: {{title}}",
     "approved": "Solicitud aprobada {{via}}",
     "refused": "Solicitud rechazada {{via}}",
-    "failed": "La acción falló: {{title}}"
+    "failed": "La acción falló: {{title}}",
+    "adjust": "Pidió un ajuste en la solicitud",
+    "expired": "La solicitud venció sin respuesta",
+    "cancelled": "Solicitud cancelada"
   },
   "handoff": {
     "opened": "Pasó a una persona: {{title}}",
-    "assumed": "Traspaso asumido {{via}}"
+    "assumed": "Traspaso asumido {{via}}",
+    "closed": "Traspaso cerrado: {{title}}"
   }
 }

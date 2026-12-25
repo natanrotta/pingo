@@ -1,15 +1,16 @@
 import { randomInt } from "node:crypto";
-import type {
-  AiActionBodyDTO,
-  AiActionDetailDTO,
-  AiActionDTO,
-  AiActionEventDTO,
-  AiActionEventType,
-  AiActionKindOrHandoff,
-  AiActionRunMode,
-  AiActionStatus,
-  AiActionTargetType,
-  AiActionVia,
+import {
+  AI_ACTION_VALID_HOURS,
+  type AiActionBodyDTO,
+  type AiActionDetailDTO,
+  type AiActionDTO,
+  type AiActionEventDTO,
+  type AiActionEventType,
+  type AiActionKindOrHandoff,
+  type AiActionRunMode,
+  type AiActionStatus,
+  type AiActionTargetType,
+  type AiActionVia,
 } from "@pingo/shared-types";
 
 export interface AiActionProps {
@@ -39,6 +40,10 @@ export interface AiActionProps {
   decidedVia: AiActionVia | null;
   decidedBy: { id: string; name: string } | null;
   decidedAt: Date | null;
+  /** What the agent has to change to ask again; null in a plain refusal. */
+  decisionReason: string | null;
+  /** When a request that nobody answers expires. */
+  expiresAt: Date;
   code: string;
   createdAt: Date;
 }
@@ -47,8 +52,16 @@ export interface AiActionEvent {
   id: string;
   type: AiActionEventType;
   detail: Record<string, unknown> | null;
+  /** The person who did it, when it was one. */
+  by: { id: string; name: string } | null;
   createdAt: Date;
 }
+
+const VALID_MS = AI_ACTION_VALID_HOURS * 60 * 60 * 1000;
+
+/** When a request made at this moment expires. */
+export const actionExpiry = (createdAt: Date): Date =>
+  new Date(createdAt.getTime() + VALID_MS);
 
 /** The letters and digits of a notice's code: none that reads as another. */
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -141,11 +154,26 @@ export class AiAction {
     return this.props.createdAt;
   }
 
-  /** It waits for the user: an approval or a handoff nobody took. */
-  get isOpen(): boolean {
-    return (
-      this.props.status === "pending" || this.props.status === "handoff_open"
-    );
+  get decidedAt(): Date | null {
+    return this.props.decidedAt;
+  }
+
+  get decidedVia(): AiActionVia | null {
+    return this.props.decidedVia;
+  }
+
+  get decisionReason(): string | null {
+    return this.props.decisionReason;
+  }
+
+  get expiresAt(): Date {
+    return this.props.expiresAt;
+  }
+
+  /** Nobody answered it in time, whether the sweep went by already or not. */
+  isExpired(now: Date): boolean {
+    const { status, expiresAt } = this.props;
+    return status === "expired" || (status === "pending" && expiresAt <= now);
   }
 
   public toJSON(): AiActionDTO {
@@ -172,6 +200,9 @@ export class AiAction {
       decidedVia: props.decidedVia,
       decidedBy: props.decidedBy,
       decidedAt: props.decidedAt?.toISOString() ?? null,
+      decisionReason: props.decisionReason,
+      expiresAt:
+        props.status === "pending" ? props.expiresAt.toISOString() : null,
       code: props.code,
       createdAt: props.createdAt.toISOString(),
     };
@@ -190,6 +221,7 @@ export class AiAction {
         id: event.id,
         type: event.type,
         detail: event.detail,
+        by: event.by,
         createdAt: event.createdAt.toISOString(),
       })),
     };

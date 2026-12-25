@@ -53,7 +53,9 @@ describe("AgentModal: what it hears", () => {
   it("saves the events, the origins with no owner and how a delivery ends", async () => {
     await openTab("O que ele ouve");
     expect(
-      screen.getByRole("checkbox", { name: "Pedido aprovado ou recusado" }),
+      screen.getByRole("checkbox", {
+        name: "Pedido decidido, vencido ou cancelado",
+      }),
     ).toBeChecked();
     // What agents ask for never wakes one.
     expect(

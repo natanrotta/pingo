@@ -4,7 +4,7 @@ import { DI_TOKENS } from "@core/container/tokens";
 import { NoticeMessageBuilder } from "@modules/ai-actions/application/service/notice-message.builder";
 import type { INoticeChannel } from "@modules/ai-actions/domain/provider/notice-channel.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
-import { aiActionNotFound } from "./assume-handoff.use-case";
+import { aiActionNotFound } from "./ai-action-errors";
 
 export interface GetAiActionInput {
   accountId: string;

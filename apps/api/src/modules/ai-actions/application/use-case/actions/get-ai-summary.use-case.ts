@@ -12,6 +12,6 @@ export class GetAiSummaryUseCase {
   ) {}
 
   async execute(accountId: string): Promise<AiActionsSummaryDTO> {
-    return { pending: await this.actions.countOpen(accountId) };
+    return { pending: await this.actions.countPending(accountId) };
   }
 }

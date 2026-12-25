@@ -193,6 +193,7 @@ describe("createWhatsAppMcpHandler", () => {
     "chats_dismiss",
     "instagram_reply",
     "chats_handoff",
+    "actions_cancel",
     "work_next",
     "work_done",
   ];
@@ -353,6 +354,7 @@ describe("createWhatsAppMcpHandler", () => {
       "chats_handoff",
       "pending_approval",
       "actions_get",
+      "actions_cancel",
       "my_work",
       "work_next",
       "work_done",

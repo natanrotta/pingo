@@ -37,6 +37,7 @@ it.skipIf(noTestDatabase)(
       const approve = () =>
         repo.transition(account_id, action.id, ["pending"], {
           status: "approved",
+          asAdmin: user_id,
           decidedByUserId: user_id,
           decidedVia: "whatsapp",
           event: { type: "decided" },

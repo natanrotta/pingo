@@ -16,17 +16,25 @@ export const STATUS_TONES: Record<AiActionStatus, StatusTone> = {
   executed: "neutral",
   pending: "warning",
   handoff_open: "info",
-  approved: "success",
+  approved: "info",
+  executing: "info",
+  unconfirmed: "warning",
   refused: "error",
+  expired: "neutral",
+  cancelled: "neutral",
   failed: "error",
   blocked: "neutral",
   handoff_assumed: "success",
+  handoff_closed: "neutral",
 };
 
 export const isApprovalRequest = (action: Pick<AiAction, "status">) =>
   action.status === "pending";
 export const isOpenHandoff = (action: Pick<AiAction, "status">) =>
   action.status === "handoff_open";
+/** It stopped midway: a person says whether it was done. */
+export const isUnconfirmed = (action: Pick<AiAction, "status">) =>
+  action.status === "unconfirmed";
 
 /** "Ana" of "Ana Souza". */
 export function firstName(name: string): string {
@@ -42,7 +50,9 @@ export function decisionOf(action: AiAction): Phrase {
     };
   }
   if (action.status === "blocked") return { key: "decision.policy" };
-  if (action.status === "executed") return { key: "decision.direct" };
+  if (action.status === "executed" && action.mode === "direct")
+    return { key: "decision.direct" };
+  if (action.status === "expired") return { key: "decision.expired" };
   if (isApprovalRequest(action) || isOpenHandoff(action)) {
     return { key: "decision.waiting" };
   }
@@ -67,6 +77,10 @@ export function handedOver(
   if (action.dealId) return "deal";
   return action.chatId ? "chat" : null;
 }
+
+/** The no that takes the work says so; one with nothing to take only refuses. */
+export const refuseLabel = (action: Pick<AiAction, "chatId" | "dealId">) =>
+  handedOver(action) ? "pending.refuseAndTake" : "pending.refuse";
 
 /** The inbox with the action's chat open. */
 export function chatPathOf(action: Pick<AiAction, "chatId">): string | null {
@@ -118,6 +132,27 @@ export function relativeTime(
   return format.format(-Math.floor(elapsed / DAY), "day");
 }
 
+/**
+ * "em 5 h", "em 3 dias": how long until a deadline. `null` past it, while the
+ * request waits for the sweep that closes it.
+ */
+export function timeLeft(
+  iso: string,
+  locale: string,
+  now: Date = new Date(),
+): string | null {
+  const left = new Date(iso).getTime() - now.getTime();
+  if (left <= 0) return null;
+  const format = new Intl.RelativeTimeFormat(locale, {
+    numeric: "always",
+    style: "short",
+  });
+  if (left < HOUR)
+    return format.format(Math.max(1, Math.floor(left / MINUTE)), "minute");
+  if (left < 2 * DAY) return format.format(Math.floor(left / HOUR), "hour");
+  return format.format(Math.round(left / DAY), "day");
+}
+
 export type TimelineTone = "done" | "bad";
 
 export interface TimelineStep {
@@ -131,6 +166,8 @@ const PLAIN_EVENTS: Partial<
   Record<AiActionEvent["type"], { key: string; tone: TimelineTone }>
 > = {
   executed: { key: "timeline.executed", tone: "done" },
+  expired: { key: "timeline.expired", tone: "bad" },
+  interrupted: { key: "timeline.interrupted", tone: "bad" },
   failed: { key: "timeline.failed", tone: "bad" },
   notice_sent: { key: "timeline.noticeSent", tone: "done" },
   notice_failed: { key: "timeline.noticeFailed", tone: "bad" },
@@ -164,19 +201,42 @@ export function timelineStep(
     const outcome =
       event.type === "assumed"
         ? "assumed"
-        : event.detail?.decision === "refused" || action.status === "refused"
-          ? "refused"
-          : "approved";
-    const name = action.decidedBy?.name;
+        : event.detail?.adjust === true
+          ? "adjust"
+          : event.detail?.decision === "refused" || action.status === "refused"
+            ? "refused"
+            : "approved";
+    const name = (event.by ?? action.decidedBy)?.name;
     return {
       ...base,
-      tone: outcome === "refused" ? "bad" : "done",
+      tone: outcome === "refused" || outcome === "adjust" ? "bad" : "done",
       phrase: name
         ? {
             key: `timeline.${outcome}.${viaOf(event, action)}`,
             params: { name },
           }
         : { key: `timeline.${outcome}.anonymous` },
+    };
+  }
+  if (event.type === "cancelled") {
+    const by = event.detail?.by === "agent" ? "agent" : "agentOff";
+    return {
+      ...base,
+      tone: "bad",
+      phrase: { key: `timeline.cancelled.${by}` },
+    };
+  }
+  if (
+    event.type === "closed" ||
+    event.type === "confirmed" ||
+    event.type === "retried"
+  ) {
+    return {
+      ...base,
+      tone: "done",
+      phrase: event.by
+        ? { key: `timeline.${event.type}.by`, params: { name: event.by.name } }
+        : { key: `timeline.${event.type}.anonymous` },
     };
   }
   const plain = PLAIN_EVENTS[event.type];

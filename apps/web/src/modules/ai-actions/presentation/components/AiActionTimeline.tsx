@@ -1,10 +1,12 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "@/shared/utils/date";
+import { isAiActionRunning } from "@pingo/shared-types";
 import type { AiActionDetail } from "@/modules/ai-actions/domain/entities/AiAction";
 import {
   isApprovalRequest,
   isOpenHandoff,
+  isUnconfirmed,
   timelineStep,
 } from "@/modules/ai-actions/presentation/utils/aiActionDisplay";
 
@@ -31,16 +33,23 @@ export function AiActionTimeline({ action }: AiActionTimelineProps) {
       at: formatDateTime(step.at),
     };
   });
-  if (isApprovalRequest(action) || isOpenHandoff(action)) {
+  const waiting = isApprovalRequest(action)
+    ? "waitingDecision"
+    : isOpenHandoff(action)
+      ? "waitingAssume"
+      : isUnconfirmed(action)
+        ? "waitingCheck"
+        : isAiActionRunning(action.status)
+          ? "running"
+          : null;
+  if (waiting) {
     steps.push({
       id: "waiting",
       tone: "now",
-      label: t(
-        isOpenHandoff(action)
-          ? "timeline.waitingAssume"
-          : "timeline.waitingDecision",
-      ),
-      at: "",
+      label: t(`timeline.${waiting}`),
+      at: action.expiresAt
+        ? t("timeline.until", { date: formatDateTime(action.expiresAt) })
+        : "",
     });
   }
 

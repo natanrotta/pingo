@@ -88,10 +88,14 @@
     "requested": "Pediu aprovação: {{title}}",
     "approved": "Pedido aprovado {{via}}",
     "refused": "Pedido recusado {{via}}",
-    "failed": "A ação falhou: {{title}}"
+    "failed": "A ação falhou: {{title}}",
+    "adjust": "Pediu um ajuste no pedido",
+    "expired": "O pedido venceu sem resposta",
+    "cancelled": "Pedido cancelado"
   },
   "handoff": {
     "opened": "Passou para uma pessoa: {{title}}",
-    "assumed": "Repasse assumido {{via}}"
+    "assumed": "Repasse assumido {{via}}",
+    "closed": "Repasse encerrado: {{title}}"
   }
 }

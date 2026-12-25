@@ -116,6 +116,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve(DescribeAgentsUseCase)",
     "container .resolve(GetAiActionUseCase)",
     "container .resolve(ListAiActionsUseCase)",
+    "container .resolve(CancelAiActionUseCase)",
     "container.resolve(ListAiActionsUseCase)",
     "container .resolve(TakeNextWorkUseCase)",
     "container.resolve(FinishAgentWorkUseCase)",

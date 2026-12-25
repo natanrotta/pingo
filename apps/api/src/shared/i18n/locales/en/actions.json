@@ -1,6 +1,6 @@
 {
   "pending": {
-    "answer": "Waiting for the user's approval. Nothing was done yet. Do not repeat the call: read actions_get with this id or wait for action.decided, by webhook or with work_next."
+    "answer": "Waiting for the user's approval. Nothing was done yet. The request is valid for 72 hours. Do not repeat the call: read actions_get with this id or wait for action.decided, by webhook or with work_next."
   },
   "conversations": {
     "titles": {
@@ -278,16 +278,19 @@
     "failure": {
       "body": "An action of *{agente}* failed\n\n{contexto}\n\n*What went wrong*\n{resultado}\n\nSee it at {link}"
     },
+    "unconfirmed": {
+      "body": "An action of *{agente}* was interrupted midway\n\n{contexto}\n\nThere is no way to know whether it was completed. Check it and answer at {link} whether it is already done or should be tried again."
+    },
     "noReason": "The agent gave no reason.",
     "unknownError": "No error was given.",
-    "reference": "Request {{code}}",
+    "reference": "Request {{code}} · valid for {{hours}} hours",
     "handoffResult": "You become the assignee and the agent stops acting there.",
     "code": "Your Pingo code is {{code}}. It is valid for 10 minutes. Do not share this code with anyone.",
     "reply": {
       "approved": "Approved: {{title}}",
-      "approvedFailed": "Approved, but the action failed: {{title}}",
       "refused": "Refused: {{title}}",
-      "alreadyDecided": "This request was already decided in the dashboard: {{title}}",
+      "alreadyDecided": "This request is not waiting for an answer any more: {{title}}",
+      "expired": "This request expired and is no longer valid: {{title}}",
       "nonePending": "No request is waiting for your answer.",
       "notFound": "I found no waiting request with the code {{code}}.",
       "which": "{{count}} requests are waiting. Answer with the code of the request:",

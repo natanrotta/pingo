@@ -59,6 +59,8 @@ export const ACCOUNT_EVENT_TYPES = [
   "action.failed",
   "handoff.opened",
   "handoff.assumed",
+  /** Nobody took it: a person gave it back, or the agent gave it up. */
+  "handoff.closed",
 ] as const;
 
 export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];
@@ -238,16 +240,20 @@ export interface AccountEventPayloads {
   };
   /** An agent asked for a person's yes. */
   "action.requested": { kind: string; title: string };
+  /** How a request stopped waiting. `via` is null when nobody answered it.
+   *  `adjust`: refused, for the agent to change it and ask again. */
   "action.decided": {
     kind: string;
-    outcome: "approved" | "refused";
-    via: "dashboard" | "whatsapp";
+    outcome: "approved" | "refused" | "expired" | "cancelled";
+    via: "dashboard" | "whatsapp" | null;
+    adjust?: boolean;
   };
   /** Why is in the action, by its `aiActionId`. */
   "action.failed": { kind: string; title: string };
   /** An agent passed its work on to a person, for the reason it wrote. */
   "handoff.opened": { title: string };
   "handoff.assumed": { via: "dashboard" | "whatsapp" };
+  "handoff.closed": { title: string };
 }
 
 /** One line of a history. The text is written by the dashboard. */

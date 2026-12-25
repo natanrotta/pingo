@@ -7,6 +7,7 @@ import type { AccountEventFact } from "@modules/activity/domain/entity/account-e
 import {
   agentOrigin,
   type ChangeOrigin,
+  SYSTEM_ORIGIN,
   userOrigin,
 } from "@modules/activity/domain/value-object/actor";
 
@@ -22,12 +23,16 @@ interface ActionChange {
   status: AiActionStatus;
   decidedVia?: AiActionVia | undefined;
   decidedByUserId?: string | null | undefined;
+  /** Of an answer that asks the agent to change it. */
+  decisionReason?: string | undefined;
+  /** Who gave it up, of one that nobody answered. */
+  origin?: ChangeOrigin | undefined;
 }
 
 /**
- * What the account's log keeps of an agent's action: that it asked, the
- * answer, a failure. Null for one that ran (the change it made is there) and
- * for one the policy refused.
+ * What the account's log keeps of an agent's action: that it asked, how the
+ * request ended, a failure. Null for one that runs or ran (the change it made
+ * is there), that stopped midway, or that the policy refused.
  */
 export function actionLogFact(
   { id, agentId, kind, title }: LoggedAction,
@@ -51,20 +56,36 @@ export function actionLogFact(
   if (change.status === "handoff_open") {
     return { type: "handoff.opened", payload: { title }, origin: byAgent };
   }
-  if (!change.decidedVia || !change.decidedByUserId) return null;
-  const via = change.decidedVia;
+  const via = change.decidedVia ?? null;
   const origin = {
-    ...userOrigin(change.decidedByUserId, via),
+    ...(via && change.decidedByUserId
+      ? userOrigin(change.decidedByUserId, via)
+      : (change.origin ?? SYSTEM_ORIGIN)),
     aiActionId: id,
   };
+  if (change.status === "handoff_closed") {
+    return { type: "handoff.closed", payload: { title }, origin };
+  }
+  if (change.status === "expired" || change.status === "cancelled") {
+    return {
+      type: "action.decided",
+      payload: { kind, outcome: change.status, via: null },
+      origin,
+    };
+  }
+  if (!via) return null;
   if (change.status === "handoff_assumed") {
     return { type: "handoff.assumed", payload: { via }, origin };
   }
-  return change.status === "approved" || change.status === "refused"
-    ? {
-        type: "action.decided",
-        payload: { kind, outcome: change.status, via },
-        origin,
-      }
-    : null;
+  if (change.status !== "approved" && change.status !== "refused") return null;
+  return {
+    type: "action.decided",
+    payload: {
+      kind,
+      outcome: change.status,
+      via,
+      ...(change.decisionReason && { adjust: true }),
+    },
+    origin,
+  };
 }

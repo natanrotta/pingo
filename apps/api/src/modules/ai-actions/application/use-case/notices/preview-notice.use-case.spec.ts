@@ -10,7 +10,7 @@ describe("PreviewNoticeUseCase", () => {
     const approval = await preview.execute(ACCOUNT, { type: "approval" });
     expect(approval.text).toContain("*SDR Bot* precisa da sua aprovação");
     expect(approval.text).toContain("*SIM* para aprovar");
-    expect(approval.text).toContain("_Pedido AB12_");
+    expect(approval.text).toContain("_Pedido AB12 · vale por 72 horas_");
 
     expect(
       (await preview.execute(ACCOUNT, { type: "handoff" })).text,

@@ -29,6 +29,7 @@ const AT_ONCE: readonly AgentEventType[] = [
   "deal.assigned",
   "chat.assigned",
   "handoff.assumed",
+  "handoff.closed",
 ];
 /** So that what comes with it goes with it: a deal and its chat, passed on in
  *  one go. */
@@ -55,6 +56,15 @@ const isOfContact = ({ type, subject }: AgentEvent): boolean =>
   type.startsWith("contact.") ||
   type === "chat.started" ||
   (isMessageEvent(type) && !subject.assignee);
+
+const isHandoff = ({ type }: AgentEvent): boolean =>
+  type.startsWith("handoff.");
+
+/** Who refused a request took its chat or its deal. */
+const isOfRefusal = ({ type, actor, subject }: AgentEvent): boolean =>
+  (type === "deal.assigned" || type === "chat.assigned") &&
+  actor?.type === "user" &&
+  subject.aiActionId !== null;
 
 /** Everybody talks there: it wakes only who was given the group. */
 const isOfGroup = ({ payload }: AgentEvent): boolean =>
@@ -175,7 +185,7 @@ export class AgentGatherer {
       this.relays.askersOf(
         accountId,
         ids(
-          ({ type }) => type === "handoff.assumed",
+          (event) => isHandoff(event) || isOfRefusal(event),
           ({ subject }) => subject.aiActionId,
         ),
       ),
@@ -191,10 +201,16 @@ export class AgentGatherer {
     const { type, subject, payload } = event;
     const isAgent = (who: { type: string; id: string } | null | undefined) =>
       who?.type === "agent" && who.id === agent.id;
-    if (type === "handoff.assumed") {
-      return (
-        !!subject.aiActionId && askers.get(subject.aiActionId) === agent.id
-      );
+    const isAsker =
+      !!subject.aiActionId && askers.get(subject.aiActionId) === agent.id;
+    if (isHandoff(event)) return isAsker;
+    // The refusal itself tells it, in a work of its own.
+    if (
+      isAsker &&
+      isOfRefusal(event) &&
+      agent.isWokenBy("action.decided", event.occurredAt)
+    ) {
+      return false;
     }
     if (isAgent(subject.assignee)) return true;
     // It is told too that something is no longer its own.

@@ -231,24 +231,57 @@ export const AI_ACTION_RUN_MODES = ["direct", "approval", "handoff"] as const;
 
 export type AiActionRunMode = (typeof AI_ACTION_RUN_MODES)[number];
 
+/**
+ * `approved` was said yes to and is about to run, `executing` runs: neither
+ * says it was done. `unconfirmed` stopped midway, and a person says whether it
+ * was done. `refused` with a `decisionReason` asks the agent to change it.
+ */
 export const AI_ACTION_STATUSES = [
   "executed",
   "pending",
   "approved",
+  "executing",
+  "unconfirmed",
   "refused",
+  "expired",
+  "cancelled",
   "failed",
   "blocked",
   "handoff_open",
   "handoff_assumed",
+  "handoff_closed",
 ] as const;
 
 export type AiActionStatus = (typeof AI_ACTION_STATUSES)[number];
 
-/** What waits for the user: an approval or a handoff. */
+/** What waits for the user: an approval, a handoff, or a word on whether an
+ *  action that stopped midway was done. */
 export const AI_ACTION_PENDING_STATUSES = [
   "pending",
   "handoff_open",
+  "unconfirmed",
 ] as const satisfies readonly AiActionStatus[];
+
+/** Approved and not done yet: it changes by itself. */
+export const AI_ACTION_RUNNING_STATUSES = [
+  "approved",
+  "executing",
+] as const satisfies readonly AiActionStatus[];
+
+export const isAiActionRunning = (status: AiActionStatus): boolean =>
+  (AI_ACTION_RUNNING_STATUSES as readonly AiActionStatus[]).includes(status);
+
+/** What Pendentes lists: what waits for the user, and what they just
+ *  approved. */
+export const AI_ACTION_OPEN_STATUSES: readonly AiActionStatus[] = [
+  ...AI_ACTION_PENDING_STATUSES,
+  ...AI_ACTION_RUNNING_STATUSES,
+];
+
+/** A request nobody answered in this long expires. */
+export const AI_ACTION_VALID_HOURS = 72;
+
+export const MAX_AI_ACTION_DECISION_REASON = 500;
 
 export const AI_ACTION_VIAS = ["dashboard", "whatsapp"] as const;
 
@@ -294,6 +327,16 @@ export const AI_ACTION_EVENT_TYPES = [
   "webhook_sent",
   "webhook_failed",
   "assumed",
+  /** A handoff a person gave back to the agent. */
+  "closed",
+  "expired",
+  /** By the agent, or with it (turned off, deleted). */
+  "cancelled",
+  /** Its process ended midway. */
+  "interrupted",
+  /** What a person said of an interrupted one: it was done, or run it again. */
+  "confirmed",
+  "retried",
 ] as const;
 
 export type AiActionEventType = (typeof AI_ACTION_EVENT_TYPES)[number];
@@ -302,6 +345,8 @@ export interface AiActionEventDTO {
   id: string;
   type: AiActionEventType;
   detail: Record<string, unknown> | null;
+  /** The person who did it, when it was one. */
+  by: { id: string; name: string } | null;
   createdAt: string;
 }
 
@@ -329,6 +374,11 @@ export interface AiActionDTO {
   decidedVia: AiActionVia | null;
   decidedBy: { id: string; name: string } | null;
   decidedAt: string | null;
+  /** What the agent has to change to ask again, of a refusal that says so:
+   *  the chat or the deal stayed with it. */
+  decisionReason: string | null;
+  /** Until when it can be answered, while it waits for an approval. */
+  expiresAt: string | null;
   /** What a WhatsApp notice quotes. */
   code: string;
   createdAt: string;
@@ -347,8 +397,15 @@ export const AI_ACTION_LIST_TABS = ["pending", "history"] as const;
 
 export type AiActionListTab = (typeof AI_ACTION_LIST_TABS)[number];
 
-/** `POST /ai/actions/list` body. `pending` is what waits for the user; the
- *  history is everything else, the newest first. */
+/** `POST /ai/actions/:id/adjust` body: the no that leaves the work with the
+ *  agent. */
+export interface AdjustAiActionRequestDTO {
+  reason: string;
+}
+
+/** `POST /ai/actions/list` body. `pending` is what waits for the user, and
+ *  what they approved and is not done yet; the history is everything else, the
+ *  newest first. */
 export interface ListAiActionsRequestDTO {
   tab: AiActionListTab;
   agentIds?: string[];

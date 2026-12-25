@@ -144,20 +144,20 @@ export class HandleNoticeRepliesUseCase {
         decision: reply.decision,
         via: "whatsapp",
       });
-      await say(
-        decided.status === "failed"
-          ? "approvedFailed"
-          : decided.status === "refused"
-            ? "refused"
-            : "approved",
-        { title: action.title },
-      );
+      // Of one that fails, once it runs, a notice tells.
+      await say(decided.status === "refused" ? "refused" : "approved", {
+        title: action.title,
+      });
     } catch (error) {
+      const code = error instanceof AppError ? error.code : null;
       if (
-        error instanceof AppError &&
-        error.code === ErrorCodes.AI_ACTION_NOT_PENDING
+        code === ErrorCodes.AI_ACTION_NOT_PENDING ||
+        code === ErrorCodes.AI_ACTION_EXPIRED
       ) {
-        await say("alreadyDecided", { title: action.title });
+        await say(
+          code === ErrorCodes.AI_ACTION_EXPIRED ? "expired" : "alreadyDecided",
+          { title: action.title },
+        );
         return;
       }
       this.logger.error(
@@ -184,9 +184,10 @@ export class HandleNoticeRepliesUseCase {
         message.quotedMessageId,
       );
       if (quoted) {
-        return quoted.status === "pending"
-          ? { action: quoted }
-          : say("alreadyDecided", { title: quoted.title });
+        if (quoted.status === "pending") return { action: quoted };
+        return say(quoted.status === "expired" ? "expired" : "alreadyDecided", {
+          title: quoted.title,
+        });
       }
     }
     const { items: waiting } = await this.actions.list(accountId, {
@@ -198,7 +199,15 @@ export class HandleNoticeRepliesUseCase {
       const named = waiting.filter((action) => action.code === reply.code);
       if (named.length === 1) return { action: named[0]! };
       if (named.length === 0) {
-        return say("notFound", { code: reply.code });
+        const { items: expired } = await this.actions.list(accountId, {
+          open: false,
+          statuses: ["expired"],
+          limit: PAGE,
+        });
+        const late = expired.find((action) => action.code === reply.code);
+        return late
+          ? say("expired", { title: late.title })
+          : say("notFound", { code: reply.code });
       }
     }
     if (waiting.length === 0) return say("nonePending");

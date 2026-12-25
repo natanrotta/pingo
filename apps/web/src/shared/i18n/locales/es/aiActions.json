@@ -73,7 +73,11 @@
     },
     "viewHistory": "Ver historial",
     "noMatchDescription": "Prueba otro nombre o ID.",
-    "queuePaused": "Cola en pausa"
+    "queuePaused": "Cola en pausa",
+    "turnOffConfirm": {
+      "title": "¿Apagar {{name}}?",
+      "description": "Las aprobaciones que pidió se cancelan y lo que esperaba en la cola se descarta. Los traspasos siguen esperándote."
+    }
   },
   "agent": {
     "newTitle": "Nuevo agente",
@@ -117,7 +121,7 @@
     "webhookHelp": "Opcional. Recibe lo que el agente escucha y la respuesta de cada solicitud de aprobación; data.eventTypes dice qué evento ocurrió. Sin una URL, él busca la cola por el MCP. Al guardar una URL nueva, el secreto aparece una vez.",
     "active": "Agente encendido",
     "activeOn": "Puede actuar y abrir solicitudes.",
-    "activeOff": "Todo lo que intente se rechaza. Sus chats pasan a ti y lo que esperaba en la cola se descarta.",
+    "activeOff": "Todo lo que intente se rechaza. Las aprobaciones que pidió se cancelan y lo que esperaba en la cola se descarta.",
     "errors": {
       "name": "Escribe un nombre.",
       "webhook": "Usa una URL que empiece con https://."
@@ -125,7 +129,7 @@
     "delete": "Eliminar",
     "deleteConfirm": {
       "title": "Eliminar agente",
-      "description": "{{name}} deja de funcionar al instante. Sus chats y negocios pasan a ti y el historial se mantiene.",
+      "description": "{{name}} deja de funcionar al instante y las aprobaciones que pidió se cancelan. Sus chats y negocios pasan a ti y el historial continúa.",
       "confirm": "Eliminar agente"
     },
     "secret": {
@@ -413,7 +417,12 @@
     "refused": "Rechazada",
     "failed": "Falló",
     "blocked": "No puede",
-    "handoff_assumed": "Asumida"
+    "handoff_assumed": "Asumida",
+    "executing": "Ejecutando",
+    "unconfirmed": "Sin confirmar",
+    "expired": "Vencida",
+    "cancelled": "Cancelada",
+    "handoff_closed": "Devuelta"
   },
   "types": {
     "direct": "Directo",
@@ -433,10 +442,13 @@
     "policy": "Política",
     "direct": "Directo",
     "waiting": "Esperándote",
-    "none": "Sin decisión"
+    "none": "Sin decisión",
+    "expired": "Nadie respondió"
   },
   "time": {
-    "now": "ahora"
+    "now": "ahora",
+    "expiresIn": "Vence {{when}}",
+    "expired": "Venció"
   },
   "list": {
     "loadMore": "Cargar más"
@@ -456,7 +468,9 @@
     },
     "groups": {
       "approvals": "Aprobaciones",
-      "handoffs": "Traspasos"
+      "handoffs": "Traspasos",
+      "unconfirmed": "Sin confirmar",
+      "running": "Ejecutando"
     },
     "approve": "Aprobar",
     "refuse": "Rechazar",
@@ -472,7 +486,12 @@
     "error": {
       "title": "No se pudieron cargar las solicitudes",
       "description": "Siguen esperando. Inténtalo de nuevo en unos instantes."
-    }
+    },
+    "refuseAndTake": "Rechazar y asumir",
+    "giveBack": "Devolver al agente",
+    "check": "Revisar",
+    "confirm": "Ya se hizo",
+    "retry": "Intentar de nuevo"
   },
   "history": {
     "title": "Historial",
@@ -499,16 +518,18 @@
     "openChat": "Abrir conversación",
     "openDeal": "Abrir negocio",
     "timeline": "Progreso",
-    "refuseHint": {
-      "chat": "Al rechazar, el chat pasa a ti.",
-      "deal": "Al rechazar, el negocio pasa a ti."
-    },
     "assumeHint": "Al asumir, pasas a ser el responsable y el agente deja de actuar aquí.",
     "loadError": {
       "title": "No se pudo abrir la acción",
       "description": "Ciérrala e inténtalo de nuevo en unos instantes."
     },
-    "approvalEffect": "Si apruebas"
+    "approvalEffect": "Si apruebas",
+    "decisionReason": "Ajuste pedido",
+    "unconfirmed": {
+      "title": "Esta acción se detuvo a la mitad",
+      "description": "Pingo no sabe si llegó a ocurrir. Revisa antes de responder: intentar de nuevo puede repetir lo que ya se hizo.",
+      "adminOnly": "Pingo no sabe si llegó a ocurrir. Un administrador tiene que revisar y responder."
+    }
   },
   "timeline": {
     "requested": "Solicitud de {{agent}}",
@@ -535,16 +556,56 @@
     "webhookFailed": "El webhook de respuesta falló",
     "waitingDecision": "Esperando decisión",
     "waitingAssume": "Esperando que alguien asuma",
-    "other": "Actualización"
+    "other": "Actualización",
+    "adjust": {
+      "dashboard": "Ajuste pedido por {{name}} en el panel",
+      "whatsapp": "Ajuste pedido por {{name}} en WhatsApp",
+      "anonymous": "Ajuste pedido"
+    },
+    "expired": "Venció sin respuesta",
+    "interrupted": "Se detuvo a la mitad",
+    "cancelled": {
+      "agent": "Cancelado por el agente",
+      "agentOff": "Cancelado: el agente fue apagado o eliminado"
+    },
+    "closed": {
+      "by": "Devuelto al agente por {{name}}",
+      "anonymous": "Devuelto al agente"
+    },
+    "confirmed": {
+      "by": "{{name}} confirmó que se hizo",
+      "anonymous": "Confirmado que se hizo"
+    },
+    "retried": {
+      "by": "{{name}} pidió intentar de nuevo",
+      "anonymous": "Nuevo intento pedido"
+    },
+    "waitingCheck": "Esperando que alguien revise",
+    "running": "Ejecutando",
+    "until": "Vence el {{date}}"
   },
   "toasts": {
-    "approved": "Aprobado. {{agent}} sigue con la acción.",
-    "approvedFailed": "Aprobado, pero la acción falló al ejecutar.",
     "refused": {
       "chat": "Rechazado. El chat pasó a ti.",
       "deal": "Rechazado. El negocio pasó a ti.",
       "none": "Rechazado."
     },
-    "assumed": "Asumiste. {{agent}} dejó de actuar aquí."
+    "assumed": "Asumiste. {{agent}} dejó de actuar aquí.",
+    "approve": "Aprobado. Ejecutando ahora.",
+    "retry": "Intentando de nuevo ahora.",
+    "confirmed": "Marcada como hecha.",
+    "givenBack": "Devuelto. {{agent}} sigue con el trabajo.",
+    "adjust": "Ajuste pedido. {{agent}} sigue con el trabajo.",
+    "run": {
+      "failed": "La acción aprobada falló: {{title}}",
+      "unconfirmed": "La acción se detuvo a la mitad y te necesita: {{title}}"
+    }
+  },
+  "adjust": {
+    "title": "Pedir un ajuste",
+    "reason": "Qué hay que cambiar",
+    "placeholder": "Ej.: ofrece un 10% de descuento, no un 20%.",
+    "hint": "{{agent}} sigue con el trabajo, lee lo que escribas y puede pedirlo de nuevo.",
+    "send": "Enviar al agente"
   }
 }

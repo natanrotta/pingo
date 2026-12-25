@@ -13,6 +13,7 @@ import {
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { AgentAvatar } from "@/shared/components/ui/AgentAvatar";
+import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import {
   DataTable,
   type DataTableColumn,
@@ -49,6 +50,7 @@ export function AgentsTab({ onViewHistory }: AgentsTabProps) {
   const [search, setSearch] = useState("");
   // `undefined`: closed. `null`: a new agent.
   const [editing, setEditing] = useState<Agent | null | undefined>(undefined);
+  const [turningOff, setTurningOff] = useState<Agent | null>(null);
 
   const agents = useMemo(() => agentsQuery.data ?? [], [agentsQuery.data]);
   const rows = useMemo(() => {
@@ -151,18 +153,26 @@ export function AgentsTab({ onViewHistory }: AgentsTabProps) {
     }
   };
 
-  const togglePower = (agent: Agent) =>
+  const setPower = (agent: Agent) =>
     updateAgent.mutate(
       { id: agent.id, input: { active: !agent.active } },
       {
-        onSuccess: () =>
+        onSuccess: () => {
+          setTurningOff(null);
           showSuccess(
             t(agent.active ? "agents.turnedOff" : "agents.turnedOn", {
               name: agent.name,
             }),
-          ),
+          );
+        },
       },
     );
+
+  // Turning it off cancels what it asked for: said before it happens.
+  const togglePower = (agent: Agent) =>
+    agent.active && agent.stats.pending > 0
+      ? setTurningOff(agent)
+      : setPower(agent);
 
   return (
     <Flex direction="column" gap="3" data-cy="agents-tab">
@@ -255,6 +265,17 @@ export function AgentsTab({ onViewHistory }: AgentsTabProps) {
         isOpen={editing !== undefined}
         onClose={() => setEditing(undefined)}
         agent={editing ?? null}
+      />
+      <ConfirmDialog
+        isOpen={turningOff !== null}
+        onClose={() => setTurningOff(null)}
+        onConfirm={() => turningOff && setPower(turningOff)}
+        isLoading={updateAgent.isPending}
+        title={t("agents.turnOffConfirm.title", {
+          name: turningOff?.name ?? "",
+        })}
+        description={t("agents.turnOffConfirm.description")}
+        confirmLabel={t("agents.turnOff")}
       />
     </Flex>
   );

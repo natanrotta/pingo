@@ -3,6 +3,7 @@ import type { AgentSavedResponseDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { UpdateAgentDTO } from "@modules/ai-actions/application/dto/agent.dto";
 import { AgentStatsService } from "@modules/ai-actions/application/service/agent-stats.service";
+import { CancelAgentRequestsUseCase } from "@modules/ai-actions/application/use-case/actions/cancel-agent-requests.use-case";
 import {
   type Agent,
   agentWebhookSecretContext,
@@ -30,7 +31,8 @@ export interface UpdateAgentInput extends UpdateAgentDTO {
  * Changes an agent. Only the actions that are sent change in its policy. A new
  * webhook URL gets a new secret, returned here once; clearing the URL clears
  * the secret. An agent that is turned off keeps its chats and deals: the user
- * takes each one when it wants ("Assumir agora"). Turned off, or with its
+ * takes each one when it wants ("Assumir agora"); what it asked for and nobody
+ * answered is cancelled. Turned off, or with its
  * queue paused, it hears nothing, and what it was not given yet is put away:
  * when it is back, it starts from then.
  */
@@ -43,6 +45,8 @@ export class UpdateAgentUseCase {
     private readonly works: IAgentWorksRepository,
     @inject(AgentStatsService)
     private readonly stats: AgentStatsService,
+    @inject(CancelAgentRequestsUseCase)
+    private readonly requests: Pick<CancelAgentRequestsUseCase, "execute">,
     @inject(DI_TOKENS.SecretCipher)
     private readonly cipher: IContentCipher,
     @inject(DI_TOKENS.LoggerProvider)
@@ -85,6 +89,9 @@ export class UpdateAgentUseCase {
     if (!updated) throw agentNotFound();
     // After the change: from here on nothing is added to the queue.
     if (current.takesWork && !updated.takesWork) await this.putAway(updated);
+    if (current.active && !updated.active) {
+      await this.requests.execute({ accountId, userId, agentId });
+    }
     this.logger.info(
       {
         accountId,

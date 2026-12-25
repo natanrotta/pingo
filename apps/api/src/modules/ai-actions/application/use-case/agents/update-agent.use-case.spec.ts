@@ -1,5 +1,6 @@
 import {
   freshAgent,
+  seedRequest,
   setupAgents,
   who,
 } from "@modules/ai-actions/test/agents-harness";
@@ -128,5 +129,20 @@ describe("UpdateAgentUseCase", () => {
 
     expect(saved.agent.active).toBe(false);
     expect(work.released).toHaveLength(0);
+  });
+
+  it("turning it off cancels its requests, and pausing its queue does not", async () => {
+    const { create, update, actions } = setupAgents();
+    const { agent } = await create.execute(freshAgent);
+    const asked = await seedRequest(actions, agent.id);
+    const change = (data: { active?: boolean; queuePaused?: boolean }) =>
+      update.execute({ ...who, agentId: agent.id, ...data });
+    const status = async () => (await actions.findById("a", asked))?.status;
+
+    await change({ queuePaused: true });
+    expect(await status()).toBe("pending");
+    const { agent: off } = await change({ active: false });
+    expect(await status()).toBe("cancelled");
+    expect(off.stats.pending).toBe(0);
   });
 });

@@ -414,6 +414,8 @@ export const makeAiAction = (
   decidedVia: null,
   decidedBy: null,
   decidedAt: null,
+  decisionReason: null,
+  expiresAt: null,
   code: "8F3K",
   createdAt: DATE,
   ...overrides,
@@ -424,7 +426,9 @@ export const makeAiActionDetail = (
 ): AiActionDetailDTO => ({
   ...makeAiAction(),
   body: null,
-  events: [{ id: "ev1", type: "requested", detail: null, createdAt: DATE }],
+  events: [
+    { id: "ev1", type: "requested", detail: null, by: null, createdAt: DATE },
+  ],
   approvalEffect: null,
   ...overrides,
 });

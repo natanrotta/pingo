@@ -124,6 +124,23 @@ describe("activity text", () => {
     expect(
       text("action.decided", { kind, outcome: "refused", via: "dashboard" }),
     ).toBe("Pedido recusado pelo painel");
+    expect(
+      text("action.decided", {
+        kind,
+        outcome: "refused",
+        via: "dashboard",
+        adjust: true,
+      }),
+    ).toBe("Pediu um ajuste no pedido");
+    expect(
+      text("action.decided", { kind, outcome: "expired", via: null }),
+    ).toBe("O pedido venceu sem resposta");
+    expect(
+      text("action.decided", { kind, outcome: "cancelled", via: null }),
+    ).toBe("Pedido cancelado");
+    expect(text("handoff.closed", { title: "Cliente pediu desconto" })).toBe(
+      "Repasse encerrado: Cliente pediu desconto",
+    );
     expect(text("handoff.assumed", { via: "dashboard" })).toBe(
       "Repasse assumido pelo painel",
     );
@@ -240,6 +257,7 @@ describe("activity text", () => {
       "action.failed": { kind: "x", title: "Perder" },
       "handoff.opened": { title: "Desconto" },
       "handoff.assumed": { via: "dashboard" },
+      "handoff.closed": { title: "Desconto" },
     };
     for (const [language, bundle] of Object.entries({ en, es }))
       for (const [namespace, texts] of Object.entries(bundle))

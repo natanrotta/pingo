@@ -79,6 +79,7 @@
   "AGENT_WORK_NOT_GIVEN": "This work was not given to the agent yet.",
   "AI_ACTION_NOT_FOUND": "Action not found.",
   "AI_ACTION_NOT_PENDING": "This action has already been decided.",
+  "AI_ACTION_EXPIRED": "This request has expired.",
   "AI_NOTIFIER_NOT_CONNECTED": "Connect the notices WhatsApp first. It is the one that sends.",
   "AI_NOTICE_PHONE_IS_NOTIFIER": "This is the notices number. Use another one to receive.",
   "AI_NOTICE_CODE_INVALID": "Wrong or expired code.",

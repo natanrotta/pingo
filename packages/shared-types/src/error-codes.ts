@@ -235,6 +235,7 @@ export const ErrorCodes = {
   AI_ACTION_NOT_FOUND: "AI_ACTION_NOT_FOUND",
   /** The action was already decided. */
   AI_ACTION_NOT_PENDING: "AI_ACTION_NOT_PENDING",
+  AI_ACTION_EXPIRED: "AI_ACTION_EXPIRED",
   /** The WhatsApp of notices is not connected: nothing can be sent from it. */
   AI_NOTIFIER_NOT_CONNECTED: "AI_NOTIFIER_NOT_CONNECTED",
   /** The number typed is the notifier's own. */

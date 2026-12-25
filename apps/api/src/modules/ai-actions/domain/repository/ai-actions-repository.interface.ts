@@ -7,6 +7,7 @@ import type {
   AiActionTargetType,
   AiActionVia,
 } from "@pingo/shared-types";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type {
   AiAction,
   AiActionEvent,
@@ -49,11 +50,43 @@ export interface AiActionTransition {
   decidedVia?: AiActionVia;
   decidedByUserId?: string | null;
   decidedAt?: Date;
-  event: { type: AiActionEventType; detail?: Record<string, unknown> };
+  /** What the agent has to change to ask again. */
+  decisionReason?: string;
+  /** Who gave it up, when nobody answered it. */
+  origin?: ChangeOrigin;
+  /** Only if this user is, now, an ADMIN of an account with the module: a yes
+   *  is nobody else's to give, and needs it. */
+  asAdmin?: string;
+  /** Put in line to run, or started to, at this moment. */
+  runAt?: Date;
+  /** Only while it is of the run that started then: a later one settles
+   *  itself. */
+  ofRun?: Date;
+  /** Its line of the history; `detail.userId` is the person who did it. */
+  event?: { type: AiActionEventType; detail?: Record<string, unknown> };
+}
+
+/** An action of any account, for the sweep. */
+export interface AiActionRef {
+  accountId: string;
+  id: string;
+}
+
+export interface StalledAiActions {
+  /** Nobody answered them in time. */
+  expired: AiActionRef[];
+  /** Approved, and their run was never asked for or was lost. */
+  notRun: AiActionRef[];
+  /** They started to run and never said how it went. */
+  interrupted: AiActionRef[];
+  /** Run in the request by the version before the queue, which called them
+   *  approved. Only the ones of its last minutes. */
+  ran: AiActionRef[];
 }
 
 export interface AiActionListFilter {
-  /** What waits for the user, or everything else. */
+  /** What waits for the user or was just approved (`AI_ACTION_OPEN_STATUSES`),
+   *  or everything else. */
   open: boolean;
   agentIds?: string[];
   statuses?: AiActionStatus[];
@@ -79,10 +112,12 @@ export interface AgentActionStats {
 
 export interface IAiActionsRepository {
   /** Null when the agent already has a pending request for the same thing
-   *  (`dedupeHash`): read that one with `findPendingByDedupe`. */
+   *  (`dedupeHash`): read that one with `findUnsettledByDedupe`. */
   create(data: CreateAiActionData): Promise<AiAction | null>;
   findById(accountId: string, id: string): Promise<AiAction | null>;
-  findPendingByDedupe(
+  /** The same request, not done yet: it waits, was approved, runs, or
+   *  stopped midway. Asked again it would run twice. */
+  findUnsettledByDedupe(
     accountId: string,
     agentId: string,
     dedupeHash: string,
@@ -93,7 +128,8 @@ export interface IAiActionsRepository {
     accountId: string,
     filter: AiActionListFilter,
   ): Promise<{ items: AiAction[]; hasMore: boolean }>;
-  countOpen(accountId: string): Promise<number>;
+  /** What waits for the user. */
+  countPending(accountId: string): Promise<number>;
   statsByAgent(accountId: string): Promise<Map<string, AgentActionStats>>;
   /**
    * Moves an action on, only from one of `from`: null when it was not there
@@ -122,6 +158,22 @@ export interface IAiActionsRepository {
     accountId: string,
     messageId: string,
   ): Promise<AiAction | null>;
+  /** What only time changes, of every account: never for a request. A run is
+   *  asked for again after `askAgainMs` and taken as lost after
+   *  `interruptedMs`. */
+  listStalledInternal(
+    now: Date,
+    after: { askAgainMs: number; interruptedMs: number },
+    limit: number,
+  ): Promise<StalledAiActions>;
+  /** Requests that ended between the two moments and whose agent, which hears
+   *  of it, was not told: the process died in between. Of every account: only
+   *  for the sweep. */
+  listUntoldInternal(
+    from: Date,
+    until: Date,
+    limit: number,
+  ): Promise<AiActionRef[]>;
   /** The handoffs of a chat or of a deal nobody took yet. */
   findOpenHandoffs(
     accountId: string,

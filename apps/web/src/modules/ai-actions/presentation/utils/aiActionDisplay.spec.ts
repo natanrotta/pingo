@@ -9,13 +9,15 @@ import {
   handedOver,
   relativeTime,
   STATUS_TONES,
+  timeLeft,
   timelineStep,
 } from "./aiActionDisplay";
 
 const event = (
   type: Parameters<typeof timelineStep>[0]["type"],
   detail: Record<string, unknown> | null = null,
-) => ({ id: "ev", type, detail, createdAt: "2026-12-08T12:00:00.000Z" });
+  by: { id: string; name: string } | null = null,
+) => ({ id: "ev", type, detail, by, createdAt: "2026-12-08T12:00:00.000Z" });
 
 describe("STATUS_TONES", () => {
   it("tints each status: violet waits, blue is a handoff, green went, red did not", () => {
@@ -23,11 +25,16 @@ describe("STATUS_TONES", () => {
       executed: "neutral",
       pending: "warning",
       handoff_open: "info",
-      approved: "success",
+      approved: "info",
+      executing: "info",
+      unconfirmed: "warning",
       refused: "error",
+      expired: "neutral",
+      cancelled: "neutral",
       failed: "error",
       blocked: "neutral",
       handoff_assumed: "success",
+      handoff_closed: "neutral",
     });
   });
 });
@@ -55,8 +62,15 @@ describe("decisionOf", () => {
     expect(decisionOf(makeAiAction({ status: "blocked" })).key).toBe(
       "decision.policy",
     );
+    expect(
+      decisionOf(makeAiAction({ status: "executed", mode: "direct" })).key,
+    ).toBe("decision.direct");
+    // Approved by someone who is no longer in the account: never "Direto".
     expect(decisionOf(makeAiAction({ status: "executed" })).key).toBe(
-      "decision.direct",
+      "decision.none",
+    );
+    expect(decisionOf(makeAiAction({ status: "expired" })).key).toBe(
+      "decision.expired",
     );
     expect(decisionOf(makeAiAction({ status: "pending" })).key).toBe(
       "decision.waiting",
@@ -154,6 +168,24 @@ describe("relativeTime", () => {
   });
 });
 
+describe("timeLeft", () => {
+  const now = new Date("2026-12-08T12:00:00.000Z");
+  const ahead = (ms: number) => new Date(now.getTime() + ms).toISOString();
+
+  it("counts down in days, hours and minutes, never zero", () => {
+    expect(timeLeft(ahead(71.9 * 3_600_000), "pt-BR", now)).toMatch(
+      /^em 3 dias$/,
+    );
+    expect(timeLeft(ahead(5.5 * 3_600_000), "pt-BR", now)).toMatch(/^em 5 h/);
+    expect(timeLeft(ahead(10_000), "pt-BR", now)).toMatch(/^em 1 min/);
+  });
+
+  it("is nothing past the deadline", () => {
+    expect(timeLeft(ahead(0), "pt-BR", now)).toBeNull();
+    expect(timeLeft(ahead(-1), "pt-BR", now)).toBeNull();
+  });
+});
+
 describe("timelineStep", () => {
   const decided = makeAiAction({
     status: "approved",
@@ -210,6 +242,44 @@ describe("timelineStep", () => {
     ).toBe("timeline.approved.dashboard");
   });
 
+  it("tells an adjustment from a refusal, by who asked for it", () => {
+    expect(
+      timelineStep(
+        event(
+          "decided",
+          { decision: "refused", via: "dashboard", adjust: true },
+          { id: "u2", name: "Bia Lima" },
+        ),
+        { ...decided, status: "refused" },
+      ),
+    ).toMatchObject({
+      tone: "bad",
+      phrase: {
+        key: "timeline.adjust.dashboard",
+        params: { name: "Bia Lima" },
+      },
+    });
+  });
+
+  it("says who gave back, confirmed or ran again, and who cancelled", () => {
+    const by = { id: "u1", name: "Ana Souza" };
+    for (const type of ["closed", "confirmed", "retried"] as const) {
+      expect(timelineStep(event(type, null, by), decided).phrase).toEqual({
+        key: `timeline.${type}.by`,
+        params: { name: "Ana Souza" },
+      });
+      expect(timelineStep(event(type), decided).phrase.key).toBe(
+        `timeline.${type}.anonymous`,
+      );
+    }
+    expect(
+      timelineStep(event("cancelled", { by: "agent" }), decided).phrase.key,
+    ).toBe("timeline.cancelled.agent");
+    expect(
+      timelineStep(event("cancelled", { by: "agent_off" }), decided).phrase.key,
+    ).toBe("timeline.cancelled.agentOff");
+  });
+
   it("drops the name when the person is not known", () => {
     expect(
       timelineStep(event("decided", { decision: "approved" }), {
@@ -226,6 +296,8 @@ describe("timelineStep", () => {
     };
     expect(of("executed")).toEqual(["timeline.executed", "done"]);
     expect(of("failed")).toEqual(["timeline.failed", "bad"]);
+    expect(of("expired")).toEqual(["timeline.expired", "bad"]);
+    expect(of("interrupted")).toEqual(["timeline.interrupted", "bad"]);
     expect(of("notice_sent")).toEqual(["timeline.noticeSent", "done"]);
     expect(of("notice_failed")).toEqual(["timeline.noticeFailed", "bad"]);
     expect(of("webhook_sent")).toEqual(["timeline.webhookSent", "done"]);
