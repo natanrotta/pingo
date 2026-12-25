@@ -1,6 +1,13 @@
 import { useFeature } from "@/core/access/FeatureContext";
 import { Suspense, useEffect, useMemo, type PropsWithChildren } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import {
+  matchPath,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { lazyWithRetry } from "@/app/router/lazyWithRetry";
 import { schedulePagePreload } from "@/app/router/preloadPages";
@@ -193,6 +200,13 @@ function ShellWithInbox({ children }: PropsWithChildren) {
   );
 }
 
+// Settings keeps its shell while the template editor swaps a new draft's URL
+// for the saved template's.
+const pageOf = (pathname: string): string =>
+  matchPath(ROUTE_PATHS.customFieldTemplate, pathname)
+    ? ROUTE_PATHS.settings
+    : pathname;
+
 // Single layout route for all protected pages. AppShell + rail stay mounted
 // across navigations — only the content inside PageTransition swaps, with a
 // cross-fade (old exits → new enters) via AnimatePresence. The live stream is
@@ -208,7 +222,7 @@ function ProtectedLayout() {
               state once it mounts. The skeleton reveals itself after a short
               delay, so fast chunk loads never flash it. */}
             <Suspense fallback={<RouteContentSkeleton />}>
-              <PageTransition />
+              <PageTransition pageOf={pageOf} />
             </Suspense>
           </RouteErrorBoundary>
         </ShellWithInbox>
