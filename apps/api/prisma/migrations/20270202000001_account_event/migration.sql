@@ -46,7 +46,14 @@ ALTER TABLE "account_event" ADD CONSTRAINT "account_event_account_id_fkey"
 -- A line of the old history as a row of the log. Who took a deal for itself
 -- was a type (ASSIGNED); it is read here from the author, which the same rule
 -- wrote.
-CREATE FUNCTION public.account_event_of_crm(e crm_event) RETURNS SETOF account_event
+-- Its columns are named, here and in both inserts, so a column added to the
+-- log later does not break the version that still writes `crm_event`.
+CREATE FUNCTION public.account_event_of_crm(e crm_event) RETURNS TABLE (
+    id text, account_id text, type text, deal_id text, pipeline_id text,
+    contact_id text, chat_id text, campaign_id text, actor_user_id text,
+    actor_agent_id text, source text, ai_action_id text, batch_id text,
+    assignee_user_id text, assignee_agent_id text, payload jsonb,
+    occurred_at timestamp, created_at timestamp)
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     AS $$
@@ -96,7 +103,10 @@ CREATE FUNCTION public.crm_event_to_account_event() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 BEGIN
-  INSERT INTO account_event SELECT r.* FROM account_event_of_crm(NEW) AS r;
+  INSERT INTO account_event (id, account_id, type, deal_id, pipeline_id, contact_id, chat_id,
+    campaign_id, actor_user_id, actor_agent_id, source, ai_action_id, batch_id,
+    assignee_user_id, assignee_agent_id, payload, occurred_at, created_at)
+  SELECT r.* FROM account_event_of_crm(NEW) AS r;
   RETURN NULL;
 END $$;
 
@@ -104,7 +114,9 @@ END $$;
 -- writers of `crm_event` until the commit.
 CREATE TRIGGER "crm_event_to_account_event" AFTER INSERT ON "crm_event"
   FOR EACH ROW EXECUTE FUNCTION public.crm_event_to_account_event();
-INSERT INTO "account_event"
+INSERT INTO "account_event" (id, account_id, type, deal_id, pipeline_id, contact_id, chat_id,
+    campaign_id, actor_user_id, actor_agent_id, source, ai_action_id, batch_id,
+    assignee_user_id, assignee_agent_id, payload, occurred_at, created_at)
   SELECT r.* FROM "crm_event" e CROSS JOIN LATERAL public.account_event_of_crm(e) AS r;
 
 -- The history of a deal, and that of a contact, its deals and chats included.
