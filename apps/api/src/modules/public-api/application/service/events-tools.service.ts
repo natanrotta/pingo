@@ -27,7 +27,7 @@ export const EVENTS_TOOLS: WhatsAppTool[] = [
     hints: READS,
     output: eventsListOutput,
     title: "What happened in the account",
-    description: `Lists what happened to contacts, deals and chats, and what agents asked for, the oldest first: who did it, when, and the ids of what it is about, never the text of a message. Without after, the newest ones. To follow the account, keep cursor and pass it back as after; with hasMore true, call again at once. Filter by types, contact, deal, or batchId (the records of one mass operation). Only of the modules this connection reads. 50 events by default, ${MAX_EVENTS_PAGE} at most.`,
+    description: `Lists what happened to contacts, deals, chats and e-mail campaigns, and what agents asked for, the oldest first: who did it, when, and the ids of what it is about, never the text of a message. Without after, the newest ones. To follow the account, keep cursor and pass it back as after; with hasMore true, call again at once. Filter by types, contact, deal, or batchId (the records of one mass operation). Only of the modules this connection reads. 50 events by default, ${MAX_EVENTS_PAGE} at most.`,
     properties: {
       after: {
         type: "integer",
@@ -38,7 +38,7 @@ export const EVENTS_TOOLS: WhatsAppTool[] = [
         type: "array",
         items: { type: "string", enum: [...ACCOUNT_EVENT_TYPES] },
         description:
-          "Absent: every type but the ones of a message (chat.message_*) and chats.waiting, which you ask for by name.",
+          "Absent: every type but the ones of a message (chat.message_*), of an e-mail (email.*, email_campaign.*) and chats.waiting, which you ask for by name.",
       },
       contactId: { type: "string", description: "From contacts_list." },
       dealId: { type: "string", description: "From deals_list." },

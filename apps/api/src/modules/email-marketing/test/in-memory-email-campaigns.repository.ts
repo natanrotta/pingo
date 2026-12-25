@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type {
+  ContactEmailDTO,
+  EmailRecipientEventDTO,
+  EmailRecipientEventType,
   EmailCampaignPauseReason,
   EmailCampaignStatus,
   EmailRecipientStatus,
 } from "@pingo/shared-types";
+import { EMAIL_RECIPIENT_EVENT_TYPES } from "@pingo/shared-types";
 import { emptyCampaignTally } from "@modules/email-marketing/domain/value-object/email-campaign-metrics";
 import {
   EmailCampaign,
@@ -264,17 +268,75 @@ export class InMemoryEmailCampaignsRepository
           r.accountId === accountId &&
           r.campaignId === campaignId &&
           (!query.status || r.status === query.status) &&
-          (query.engaged !== "opened" || r.openedAt !== null) &&
-          (query.engaged !== "clicked" || r.clickedAt !== null) &&
+          (!query.event || this.eventOf(r, query.event) !== null) &&
           (!query.search || this.matches(r, query.search)) &&
           (!query.after || r.id > query.after),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
     const page = rows.slice(0, query.limit);
     return {
-      recipients: page.map((r) => new EmailRecipient(r)),
+      recipients: page.map(
+        (r) =>
+          new EmailRecipient({
+            ...r,
+            event: query.event ? this.eventOf(r, query.event) : null,
+          }),
+      ),
       next: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
     };
+  }
+
+  /** One of each kind: how many times is the database's. */
+  private eventOf(
+    row: RecipientRow,
+    type: EmailRecipientEventType,
+  ): EmailRecipientEventDTO | null {
+    const at = {
+      SENT: row.sentAt,
+      DELIVERED: row.deliveredAt,
+      OPENED: row.openedAt,
+      CLICKED: row.clickedAt,
+      BOUNCED: row.status === "BOUNCED" ? row.updatedAt : null,
+      COMPLAINED: row.status === "COMPLAINED" ? row.updatedAt : null,
+      UNSUBSCRIBED: row.unsubscribedAt,
+    }[type]?.toISOString();
+    return at ? { type, count: 1, firstAt: at, lastAt: at } : null;
+  }
+
+  async listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<ContactEmailDTO[]> {
+    return [...this.recipients.values()]
+      .flatMap((row) => {
+        const campaign = this.campaigns.get(row.campaignId);
+        if (
+          row.accountId !== accountId ||
+          row.contactId !== contactId ||
+          !row.sentAt ||
+          !campaign
+        ) {
+          return [];
+        }
+        return [{ row, campaign, sentAt: row.sentAt }];
+      })
+      .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
+      .slice(0, limit)
+      .map(({ row, campaign, sentAt }) => ({
+        id: row.id,
+        campaignId: row.campaignId,
+        campaignName: campaign.name,
+        subject: campaign.copy?.subject ?? null,
+        email: row.email,
+        status: row.status,
+        error: row.error,
+        sentAt: sentAt.toISOString(),
+        events: EMAIL_RECIPIENT_EVENT_TYPES.flatMap(
+          (type) => this.eventOf(row, type) ?? [],
+        ),
+        links: [],
+      }));
   }
 
   private matches(recipient: RecipientRow, search: string): boolean {

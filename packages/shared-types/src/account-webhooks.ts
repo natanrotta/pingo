@@ -173,6 +173,8 @@ const ID = {
   device: "3f0c2a5e-0000-4000-8000-00000000000e",
   message: "3f0c2a5e-0000-4000-8000-00000000000f",
   webhook: "3f0c2a5e-0000-4000-8000-000000000010",
+  campaign: "3f0c2a5e-0000-4000-8000-000000000011",
+  recipient: "3f0c2a5e-0000-4000-8000-000000000012",
 } as const;
 
 const USER = { type: "user", id: ID.user } as const;
@@ -190,6 +192,10 @@ const RECEIVED = {
   messageId: ID.message,
   messageType: "text",
   by: "contact",
+} as const;
+const EMAIL = {
+  recipientId: ID.recipient,
+  campaignName: "Novidades de dezembro",
 } as const;
 const SENT = { ...RECEIVED, by: "user" } as const;
 
@@ -256,6 +262,21 @@ const SAMPLES: {
     chats: 3,
     waitingSince: "2026-12-25T13:48:10.000Z",
   },
+  "email.delivered": EMAIL,
+  "email.opened": EMAIL,
+  "email.clicked": { ...EMAIL, link: "https://example.com/oferta" },
+  "email.bounced": { ...EMAIL, reason: "permanent" },
+  "email.complained": EMAIL,
+  "email.unsubscribed": EMAIL,
+  "email_campaign.started": {
+    campaignName: EMAIL.campaignName,
+    resumed: false,
+  },
+  "email_campaign.paused": {
+    campaignName: EMAIL.campaignName,
+    reason: "connection_paused",
+  },
+  "email_campaign.completed": { campaignName: EMAIL.campaignName },
   "action.requested": { kind: "send_message" },
   "action.decided": {
     kind: "send_message",
@@ -291,12 +312,16 @@ export function sampleAccountEvent(
 ): AccountEventMessage {
   const isDeal = isAbout(type, "deal");
   const isChat = isAbout(type, "chat");
+  const isEmail = isAbout(type, "email");
+  const isCampaign = isAbout(type, "email_campaign");
   const byAgent = type === "action.requested" || type === "action.failed";
   // Of the channel, except for what was sent.
   const byNobody =
     type === "chat.started" ||
     type === "chat.updated" ||
     type === "chats.waiting" ||
+    isEmail ||
+    (isCampaign && type !== "email_campaign.started") ||
     (isMessageEvent(type) && type !== "chat.message_sent");
   const aiActionId =
     isAbout(type, "action") || isAbout(type, "handoff") ? ID.action : null;
@@ -314,11 +339,13 @@ export function sampleAccountEvent(
     data: {
       // A group has no contact.
       contactId:
-        type === "chat.updated" || type === "chats.waiting" ? null : ID.contact,
+        type === "chat.updated" || type === "chats.waiting" || isCampaign
+          ? null
+          : ID.contact,
       dealId: isDeal ? ID.deal : null,
       pipelineId: isDeal ? ID.pipeline : null,
       chatId: isChat || aiActionId ? ID.chat : null,
-      campaignId: null,
+      campaignId: isEmail || isCampaign ? ID.campaign : null,
       assignee:
         type === "deal.assigned" ||
         type === "chat.assigned" ||

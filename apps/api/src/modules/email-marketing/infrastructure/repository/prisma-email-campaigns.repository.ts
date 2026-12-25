@@ -4,12 +4,17 @@ import {
   type EmailCampaignCountsDTO,
   type EmailCampaignPauseReason,
   type EmailCampaignStatus,
+  type ContactEmailDTO,
+  type EmailRecipientEventDTO,
+  type EmailRecipientEventType,
 } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { retryDeadlock } from "@core/database/transaction";
 import { Prisma } from "@generated/prisma/client";
 import { emailCampaignInvalidState } from "@modules/email-marketing/application/service/email-errors";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
+import { tellCampaigns } from "./campaign-events";
 import { likeLiteral } from "@shared/util/search-terms";
 import {
   EmailCampaign,
@@ -185,6 +190,15 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
             },
           });
           await this.insertRecipients(tx, accountId, row.id, data.recipients);
+          if (data.status === "SENDING") {
+            await tellCampaigns(
+              tx,
+              accountId,
+              [row],
+              { to: "started", resumed: false },
+              data.origin,
+            );
+          }
           return row.id;
         }, WRITE_TX),
       );
@@ -236,18 +250,40 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
     t: EmailCampaignTransition,
   ): Promise<boolean> {
     try {
-      const { count } = await prisma.email_campaign.updateMany({
-        where: { id, account_id: accountId, status: { in: t.from } },
-        data: {
-          status: t.to,
-          ...(t.copy !== undefined ? copyColumns(t.copy) : {}),
-          scheduled_at: t.scheduledAt,
-          started_at: t.startedAt,
-          completed_at: t.completedAt,
-          paused_reason: t.pausedReason,
-        },
+      return await prisma.$transaction(async (tx) => {
+        const moved = await tx.email_campaign.updateManyAndReturn({
+          where: { id, account_id: accountId, status: { in: t.from } },
+          data: {
+            status: t.to,
+            ...(t.copy !== undefined ? copyColumns(t.copy) : {}),
+            scheduled_at: t.scheduledAt,
+            started_at: t.startedAt,
+            completed_at: t.completedAt,
+            paused_reason: t.pausedReason,
+          },
+          select: { id: true, name: true },
+        });
+        if (t.to === "SENDING") {
+          await tellCampaigns(
+            tx,
+            accountId,
+            moved,
+            // One paused before its time starts only now.
+            { to: "started", resumed: t.startedAt === undefined },
+            t.origin,
+          );
+        }
+        if (t.to === "PAUSED" && t.pausedReason) {
+          await tellCampaigns(
+            tx,
+            accountId,
+            moved,
+            { to: "paused", reason: t.pausedReason },
+            t.origin,
+          );
+        }
+        return moved.length > 0;
       });
-      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -306,8 +342,7 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
           account_id: accountId,
           campaign_id: campaignId,
           status: query.status,
-          ...(query.engaged === "opened" ? { opened_at: { not: null } } : {}),
-          ...(query.engaged === "clicked" ? { clicked_at: { not: null } } : {}),
+          ...(query.event ? { events: { some: { type: query.event } } } : {}),
           ...(query.after ? { id: { gt: query.after } } : {}),
           // The name through the recipient's own relation (the same account
           // by its composite key): one keyset query, where resolving the
@@ -341,6 +376,13 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
         take: query.limit + 1,
       });
       const page = rows.slice(0, query.limit);
+      const events = query.event
+        ? await eventsOf(
+            accountId,
+            page.map((row) => row.id),
+            query.event,
+          )
+        : new Map<string, EmailRecipientEventDTO[]>();
       return {
         recipients: page.map(
           (row) =>
@@ -355,6 +397,7 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
               deliveredAt: row.delivered_at,
               openedAt: row.opened_at,
               clickedAt: row.clicked_at,
+              event: events.get(row.id)?.[0] ?? null,
             }),
         ),
         next: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
@@ -364,17 +407,69 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
     }
   }
 
+  async listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<ContactEmailDTO[]> {
+    try {
+      const rows = await prisma.$queryRaw<ContactEmailRow[]>`
+        WITH RECURSIVE person AS (
+          SELECT id FROM contact
+          WHERE id = ${contactId} AND account_id = ${accountId}
+          UNION
+          SELECT c.id FROM contact c
+          JOIN person ON c.merged_into_id = person.id
+          WHERE c.account_id = ${accountId})
+        SELECT r.id, r.campaign_id AS "campaignId", c.name AS "campaignName",
+          c.subject, r.email, r.status, r.error, r.sent_at AS "sentAt",
+          ARRAY(SELECT e.link FROM email_recipient_event e
+            WHERE e.recipient_id = r.id AND e.type = 'CLICKED'
+              AND e.link IS NOT NULL
+            GROUP BY e.link ORDER BY max(e.occurred_at) DESC
+            LIMIT ${MAX_LINKS}) AS links
+        FROM email_campaign_recipient r
+        JOIN email_campaign c ON c.id = r.campaign_id
+        WHERE r.account_id = ${accountId} AND r.sent_at IS NOT NULL
+          AND r.contact_id IN (SELECT id FROM person)
+        ORDER BY r.sent_at DESC, r.id DESC
+        LIMIT ${limit}`;
+      const events = await eventsOf(
+        accountId,
+        rows.map((row) => row.id),
+      );
+      return rows.map((row) => ({
+        ...row,
+        sentAt: row.sentAt.toISOString(),
+        events: events.get(row.id) ?? [],
+      }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async pauseAll(
     accountId: string,
     from: EmailCampaignStatus[],
     reason: EmailCampaignPauseReason,
+    origin?: ChangeOrigin,
   ): Promise<number> {
     try {
-      const { count } = await prisma.email_campaign.updateMany({
-        where: { account_id: accountId, status: { in: from } },
-        data: { status: "PAUSED", paused_reason: reason },
+      return await prisma.$transaction(async (tx) => {
+        const paused = await tx.email_campaign.updateManyAndReturn({
+          where: { account_id: accountId, status: { in: from } },
+          data: { status: "PAUSED", paused_reason: reason },
+          select: { id: true, name: true },
+        });
+        await tellCampaigns(
+          tx,
+          accountId,
+          paused,
+          { to: "paused", reason },
+          origin,
+        );
+        return paused.length;
       });
-      return count;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -383,6 +478,54 @@ export class PrismaEmailCampaignsRepository implements IEmailCampaignsRepository
   async countSentSince(accountId: string, since: Date): Promise<number> {
     return countSent(accountId, since);
   }
+}
+
+type ContactEmailRow = Omit<ContactEmailDTO, "sentAt" | "events"> & {
+  sentAt: Date;
+};
+
+/** The addresses clicked in one e-mail that a contact's list shows. */
+const MAX_LINKS = 10;
+
+interface EventRow {
+  recipientId: string;
+  type: EmailRecipientEventType;
+  count: number;
+  firstAt: Date;
+  lastAt: Date;
+}
+
+/** What happened to each recipient, and how many times: the opens the clicks
+ *  tell of count, together, only where there is no other. */
+async function eventsOf(
+  accountId: string,
+  recipientIds: string[],
+  type?: EmailRecipientEventType,
+): Promise<Map<string, EmailRecipientEventDTO[]>> {
+  const found = new Map<string, EmailRecipientEventDTO[]>();
+  if (recipientIds.length === 0) return found;
+  const rows = await prisma.$queryRaw<EventRow[]>`
+    SELECT recipient_id AS "recipientId", type,
+      GREATEST(1, count(*) FILTER (WHERE NOT implied))::int AS count,
+      COALESCE(min(occurred_at) FILTER (WHERE NOT implied), min(occurred_at)) AS "firstAt",
+      COALESCE(max(occurred_at) FILTER (WHERE NOT implied), max(occurred_at)) AS "lastAt"
+    FROM email_recipient_event
+    WHERE account_id = ${accountId}
+      AND recipient_id = ANY(${recipientIds}::text[])
+      ${type ? Prisma.sql`AND type = ${type}` : Prisma.empty}
+    GROUP BY recipient_id, type
+    ORDER BY min(occurred_at), type`;
+  for (const { recipientId, firstAt, lastAt, ...event } of rows) {
+    found.set(recipientId, [
+      ...(found.get(recipientId) ?? []),
+      {
+        ...event,
+        firstAt: firstAt.toISOString(),
+        lastAt: lastAt.toISOString(),
+      },
+    ]);
+  }
+  return found;
 }
 
 /** E-mails of the account's campaigns sent since `since`, or in flight since

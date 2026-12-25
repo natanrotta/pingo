@@ -8,9 +8,11 @@ import {
   SendAccountEmailsUseCase,
   StartScheduledEmailCampaignUseCase,
 } from "@modules/email-marketing/application/use-case/sends";
+import { InMemoryEmailWebhookEventsRepository } from "@modules/email-marketing/test/in-memory-email-webhook-events.repository";
 import { FakeEmailSendQueue } from "@modules/email-marketing/test/fake-email-send-queue";
 import {
   EMAIL_CAMPAIGN_START_QUEUE,
+  EMAIL_CLICK_QUEUE,
   EMAIL_SEND_QUEUE,
 } from "@modules/email-marketing/infrastructure/provider/job-email-send-queue.provider";
 import { startEmailSendJobs } from "./email-sends.job";
@@ -42,13 +44,15 @@ const setup = async () => {
   };
   registry.set(DI_TOKENS.EmailSendQueue, queue);
   registry.set(DI_TOKENS.EmailSendsRepository, sends);
+  const events = new InMemoryEmailWebhookEventsRepository();
+  registry.set(DI_TOKENS.EmailWebhookEventsRepository, events);
   registry.set(SendAccountEmailsUseCase, send);
   registry.set(StartScheduledEmailCampaignUseCase, start);
   const logger = { error: vi.fn() };
   await startEmailSendJobs(workers, logger);
   const run = (name: string, data: object) =>
     (handlers.get(name) as JobHandler<object>)(data);
-  return { queue, send, start, run, logger };
+  return { queue, send, start, run, logger, events };
 };
 
 describe("e-mail jobs", () => {
@@ -56,6 +60,44 @@ describe("e-mail jobs", () => {
     const { queue } = await setup();
     expect(queue.sends).toEqual([{ accountId: "a" }, { accountId: "b" }]);
     expect(queue.starts).toEqual([{ campaignId: "c", scheduledAt: LATER }]);
+  });
+
+  it("tells of a click at its time", async () => {
+    const { events, run } = await setup();
+    await run(EMAIL_CLICK_QUEUE, {
+      accountId: "a",
+      emailId: "em_1",
+      at: LATER.toISOString(),
+    });
+    expect(events.told).toEqual([
+      { accountId: "a", emailId: "em_1", at: LATER },
+    ]);
+  });
+
+  it("a click it could not tell of is asked for again, not lost", async () => {
+    const { events, queue, run, logger } = await setup();
+    vi.spyOn(events, "tellClickInternal").mockRejectedValueOnce(
+      new TypeError("db down"),
+    );
+    const before = Date.now();
+    await run(EMAIL_CLICK_QUEUE, {
+      accountId: "a",
+      emailId: "em_1",
+      at: LATER.toISOString(),
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      { job: EMAIL_CLICK_QUEUE, accountId: "a", error: "TypeError" },
+      expect.any(String),
+    );
+    const [asked] = queue.clicks;
+    expect(asked?.click).toEqual({
+      accountId: "a",
+      emailId: "em_1",
+      at: LATER,
+    });
+    expect(asked?.runAt.getTime()).toBeGreaterThanOrEqual(
+      before + FAILED_JOB_RETRY_MS,
+    );
   });
 
   it("sends a turn of the account and asks for the next one at its time", async () => {

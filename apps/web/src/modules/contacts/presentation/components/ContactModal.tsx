@@ -7,6 +7,7 @@ import type {
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
 import { ContactDealsTab } from "@/modules/contacts/presentation/components/ContactDealsTab";
+import { ContactEmailsTab } from "@/modules/contacts/presentation/components/ContactEmailsTab";
 import { ContactHistoryTab } from "@/modules/contacts/presentation/components/ContactHistoryTab";
 import { ContactFormFields } from "@/modules/contacts/presentation/components/ContactFormFields";
 import { useContactForm } from "@/modules/contacts/presentation/hooks/useContactForm";
@@ -52,7 +53,7 @@ interface ContactModalProps {
 /**
  * A contact, new or saved: name, e-mail, phone with its country, tags and
  * custom fields. It needs an e-mail or a phone. A saved one also says where it came from and
- * when, its deals in every origin and what happened to it (a tab each), and
+ * when, its deals in every origin, the e-mails it was sent and what happened to it (a tab each), and
  * can be deleted.
  * A refusal of the API is said beside its field.
  */
@@ -70,6 +71,9 @@ export function ContactModal({
   const { t } = useTranslation("contacts");
   const { showSuccess } = useNotify();
   const canReadDeals = useFeature("PIPELINE");
+  const hasContacts = useFeature("CONTACTS");
+  const hasEmails = useFeature("EMAIL_MARKETING");
+  const canReadEmails = hasContacts && hasEmails;
   const form = useContactForm({
     contact,
     tags,
@@ -190,6 +194,9 @@ export function ContactModal({
               ...(canReadDeals
                 ? [{ value: "deals" as const, label: t("form.tabs.deals") }]
                 : []),
+              ...(canReadEmails
+                ? [{ value: "emails" as const, label: t("form.tabs.emails") }]
+                : []),
               { value: "history", label: t("form.tabs.history") },
               ...extraTabs.map(({ value, label }) => ({ value, label })),
             ]}
@@ -206,6 +213,9 @@ export function ContactModal({
               ) : null}
               {canReadDeals && tab === "deals" ? (
                 <ContactDealsTab contactId={contact.id} now={now} />
+              ) : null}
+              {canReadEmails && tab === "emails" ? (
+                <ContactEmailsTab contactId={contact.id} />
               ) : null}
               {tab === "history" ? (
                 <ContactHistoryTab contactId={contact.id} />

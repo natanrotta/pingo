@@ -12,6 +12,8 @@ import type {
   SendingCampaign,
   UnsubscribeTarget,
 } from "@modules/email-marketing/domain/repository/email-sends-repository.interface";
+import { tellCampaigns } from "./campaign-events";
+import { recordRecipientEvent } from "./recipient-events";
 import { countSent } from "./prisma-email-campaigns.repository";
 
 const LEFT = ["QUEUED", "SENDING"] as const;
@@ -23,13 +25,22 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
     now: Date,
   ): Promise<string | null> {
     try {
-      const rows = await prisma.$queryRaw<{ account_id: string }[]>`
+      return await prisma.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { id: string; name: string; account_id: string }[]
+        >`
         UPDATE email_campaign SET status = 'SENDING', started_at = ${now},
           updated_at = ${now}
         WHERE id = ${campaignId} AND status = 'SCHEDULED' AND EXISTS(SELECT 1 FROM account_feature f WHERE f.account_id=email_campaign.account_id AND f.key='EMAIL_MARKETING')
           AND scheduled_at <= ${now}
-        RETURNING account_id`;
-      return rows[0]?.account_id ?? null;
+        RETURNING id, name, account_id`;
+        if (!row) return null;
+        await tellCampaigns(tx, row.account_id, [row], {
+          to: "started",
+          resumed: false,
+        });
+        return row.account_id;
+      });
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -244,7 +255,8 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
       if (settlement.status === "SENT") {
         // A webhook may have moved the row on already (delivered, bounced):
         // then only what it lacks is filled, its status and error stay.
-        await prisma.$executeRaw`
+        await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`
           UPDATE email_campaign_recipient SET
             status = CASE WHEN status IN ('QUEUED', 'SENDING')
               THEN 'SENT'::email_recipient_status ELSE status END,
@@ -256,6 +268,11 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
             sent_at = COALESCE(sent_at, ${settlement.at}),
             updated_at = now()
           WHERE id = ${recipientId} AND account_id = ${accountId}`;
+          await recordRecipientEvent(tx, accountId, recipientId, {
+            type: "SENT",
+            at: settlement.at,
+          });
+        });
         return;
       }
       await prisma.email_campaign_recipient.updateMany({
@@ -279,15 +296,19 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
     reason: EmailCampaignPauseReason,
   ): Promise<number> {
     try {
-      const { count } = await prisma.email_campaign.updateMany({
-        where: {
-          account_id: accountId,
-          status: "SENDING",
-          account: hasModules("EMAIL_MARKETING"),
-        },
-        data: { status: "PAUSED", paused_reason: reason },
+      return await prisma.$transaction(async (tx) => {
+        const paused = await tx.email_campaign.updateManyAndReturn({
+          where: {
+            account_id: accountId,
+            status: "SENDING",
+            account: hasModules("EMAIL_MARKETING"),
+          },
+          data: { status: "PAUSED", paused_reason: reason },
+          select: { id: true, name: true },
+        });
+        await tellCampaigns(tx, accountId, paused, { to: "paused", reason });
+        return paused.length;
       });
-      return count;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -298,13 +319,18 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
     now: Date,
   ): Promise<number> {
     try {
-      return await prisma.$executeRaw`
+      return await prisma.$transaction(async (tx) => {
+        const done = await tx.$queryRaw<{ id: string; name: string }[]>`
         UPDATE email_campaign c SET status = 'COMPLETED', completed_at = ${now},
           updated_at = ${now}
         WHERE c.account_id = ${accountId} AND c.status = 'SENDING'
           AND NOT EXISTS (
             SELECT 1 FROM email_campaign_recipient r
-            WHERE r.campaign_id = c.id AND r.status IN ('QUEUED', 'SENDING'))`;
+            WHERE r.campaign_id = c.id AND r.status IN ('QUEUED', 'SENDING'))
+        RETURNING c.id, c.name`;
+        await tellCampaigns(tx, accountId, done, { to: "completed" });
+        return done.length;
+      });
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -340,13 +366,20 @@ export class PrismaEmailSendsRepository implements IEmailSendsRepository {
     at: Date,
   ): Promise<void> {
     try {
-      await prisma.email_campaign_recipient.updateMany({
-        where: {
-          id: recipientId,
-          account_id: accountId,
-          unsubscribed_at: null,
-        },
-        data: { unsubscribed_at: at },
+      await prisma.$transaction(async (tx) => {
+        const { count } = await tx.email_campaign_recipient.updateMany({
+          where: {
+            id: recipientId,
+            account_id: accountId,
+            unsubscribed_at: null,
+          },
+          data: { unsubscribed_at: at },
+        });
+        if (count === 0) return;
+        await recordRecipientEvent(tx, accountId, recipientId, {
+          type: "UNSUBSCRIBED",
+          at,
+        });
       });
     } catch (error) {
       throw mapPrismaError(error);

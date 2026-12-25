@@ -8,7 +8,7 @@
   },
   "empty": {
     "title": "Nenhum webhook ainda",
-    "description": "Informe uma URL e escolha o que ela recebe: contatos, negócios, conversas e o que os agentes pedem."
+    "description": "Informe uma URL e escolha o que ela recebe: contatos, negócios, conversas, e-mails e o que os agentes pedem."
   },
   "loadError": {
     "title": "Não foi possível carregar os webhooks",
@@ -108,7 +108,8 @@
     "contact": "Contatos",
     "deal": "Negócios",
     "chat": "Conversas",
-    "agent": "Agentes"
+    "agent": "Agentes",
+    "email": "E-mails"
   },
   "events": {
     "contact": {
@@ -152,6 +153,19 @@
     },
     "chats": {
       "waiting": "Conversas do agente esperando resposta"
+    },
+    "email": {
+      "delivered": "E-mail entregue",
+      "opened": "E-mail aberto",
+      "clicked": "Link do e-mail clicado",
+      "bounced": "E-mail rejeitado",
+      "complained": "E-mail marcado como spam",
+      "unsubscribed": "Contato se descadastrou dos e-mails"
+    },
+    "email_campaign": {
+      "started": "Campanha de e-mail iniciada ou retomada",
+      "paused": "Campanha de e-mail pausada",
+      "completed": "Campanha de e-mail concluída"
     },
     "action": {
       "requested": "Agente pediu aprovação",

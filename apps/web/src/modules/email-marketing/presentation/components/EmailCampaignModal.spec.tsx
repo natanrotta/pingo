@@ -127,6 +127,49 @@ describe("EmailCampaignModal", () => {
     );
   });
 
+  it("shows who clicked, how many times and when", async () => {
+    emailCampaigns.recipients.mockResolvedValue({
+      recipients: [
+        {
+          id: "r1",
+          contactId: "k1",
+          name: "Ana",
+          email: "ana@x.com",
+          status: "DELIVERED",
+          error: null,
+          sentAt: "2026-12-01T12:00:00.000Z",
+          deliveredAt: null,
+          openedAt: null,
+          clickedAt: "2026-12-01T13:00:00.000Z",
+          event: {
+            type: "CLICKED",
+            count: 4,
+            firstAt: "2026-12-01T13:00:00.000Z",
+            lastAt: "2026-12-03T13:00:00.000Z",
+          },
+        },
+      ],
+      nextCursor: null,
+    });
+    render();
+    await userEvent.click(await screen.findByRole("tab", { name: "Contatos" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Filtrar destinatários/ }),
+    );
+    await userEvent.click(await screen.findByText("Clicaram"));
+    await waitFor(() =>
+      expect(emailCampaigns.recipients).toHaveBeenLastCalledWith(
+        "c1",
+        { limit: 50, event: "CLICKED" },
+        expect.anything(),
+      ),
+    );
+    expect(await screen.findByText("Vezes")).toBeInTheDocument();
+    expect(screen.getByText("Primeira vez")).toBeInTheDocument();
+    expect(screen.getByText("Última vez")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+  });
+
   it("keeps the campaign on screen while it closes", async () => {
     const { rerender, onClose, onOpenTemplate } = render();
     await screen.findByText("Black Friday");

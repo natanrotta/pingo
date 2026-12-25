@@ -4,6 +4,7 @@ import {
   type EmailCampaignDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import type { CreateEmailCampaignDTO } from "@modules/email-marketing/application/dto/email-campaign.dto";
 import {
@@ -49,6 +50,7 @@ export class CreateEmailCampaignUseCase {
   async execute(
     accountId: string,
     dto: CreateEmailCampaignDTO,
+    origin: ChangeOrigin,
     now = new Date(),
   ): Promise<EmailCampaignDTO> {
     const max = EMAIL_CAMPAIGN_LIMITS.maxOpenCampaigns;
@@ -88,6 +90,7 @@ export class CreateEmailCampaignUseCase {
       scheduledAt: dto.action === "schedule" ? (dto.scheduledAt ?? null) : null,
       startedAt: dto.action === "start" ? now : null,
       recipients,
+      origin,
     });
     if (dto.action === "start") await this.sendQueue.sendFor(accountId);
     if (dto.action === "schedule" && dto.scheduledAt) {

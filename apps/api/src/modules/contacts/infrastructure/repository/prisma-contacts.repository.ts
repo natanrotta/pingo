@@ -112,8 +112,8 @@ export class PrismaContactsRepository implements IContactsRepository {
 
   private filterSql(accountId: string, filter: ContactFilter): Prisma.Sql {
     const { search, tagIds, tagMatch, email, createdFrom, createdTo } = filter;
-    const participated = filter.campaigns?.participated;
-    const notParticipated = filter.campaigns?.notParticipated;
+    const { participated, notParticipated, opened, clicked } =
+      filter.campaigns ?? {};
     const term = search?.trim();
     const digits = term && PHONE_LIKE.test(term) ? term.replace(/\D/g, "") : "";
     // The trigrams of `contact_search_idx` and `phone_search_idx`: the same
@@ -139,19 +139,32 @@ export class PrismaContactsRepository implements IContactsRepository {
     // importing that module would close a cycle (it reads the contacts). A
     // recipient SKIPPED (no e-mail, unsubscribed, canceled) never took part.
     // Scoped by the account, so another account's campaign matches nothing.
-    const tookPart = (ids: string[]): Prisma.Sql =>
-      Prisma.sql`SELECT r.campaign_id FROM email_campaign_recipient r
-        WHERE r.account_id = ${accountId} AND r.contact_id = c.id
-          AND r.campaign_id = ANY(${ids}::text[]) AND r.status <> 'SKIPPED'`;
-    const campaigns = Prisma.sql`${
-      participated?.length
-        ? Prisma.sql`AND (SELECT count(DISTINCT p.campaign_id)
-            FROM (${tookPart(participated)}) p) = ${participated.length}`
-        : Prisma.empty
-    }
+    // What a contact merged into this one was sent is this one's.
+    const tookPart = (
+      ids: string[],
+      inHowMany: number,
+      did = Prisma.empty,
+    ): Prisma.Sql =>
+      Prisma.sql`(WITH RECURSIVE took AS (
+          SELECT r.campaign_id, r.contact_id FROM email_campaign_recipient r
+          WHERE r.account_id = ${accountId}
+            AND r.campaign_id = ANY(${ids}::text[]) AND r.status <> 'SKIPPED' ${did}
+          UNION
+          SELECT took.campaign_id, m.merged_into_id FROM took
+          JOIN contact m ON m.id = took.contact_id
+          WHERE m.account_id = ${accountId} AND m.merged_into_id IS NOT NULL)
+        SELECT contact_id FROM took GROUP BY contact_id
+        HAVING count(DISTINCT campaign_id) >= ${inHowMany})`;
+    const everyOne = (ids: string[] | undefined, did?: Prisma.Sql) =>
+      ids?.length
+        ? Prisma.sql`AND c.id IN ${tookPart(ids, ids.length, did)}`
+        : Prisma.empty;
+    const campaigns = Prisma.sql`${everyOne(participated)}
+      ${everyOne(opened, Prisma.sql`AND r.opened_at IS NOT NULL`)}
+      ${everyOne(clicked, Prisma.sql`AND r.clicked_at IS NOT NULL`)}
       ${
         notParticipated?.length
-          ? Prisma.sql`AND NOT EXISTS (${tookPart(notParticipated)})`
+          ? Prisma.sql`AND c.id NOT IN ${tookPart(notParticipated, 1)}`
           : Prisma.empty
       }`;
     return Prisma.sql`c.account_id = ${accountId}

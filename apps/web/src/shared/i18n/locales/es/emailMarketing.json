@@ -348,9 +348,14 @@
       "ineligible": "No apto para envío",
       "recipient_suppressed": "En la lista de bloqueo de MillionSend"
     },
-    "engaged": {
-      "opened": "Abrieron",
-      "clicked": "Hicieron clic"
+    "events": {
+      "SENT": "Enviados",
+      "DELIVERED": "Entregados",
+      "OPENED": "Abrieron",
+      "CLICKED": "Hicieron clic",
+      "BOUNCED": "Rechazados",
+      "COMPLAINED": "Marcaron como spam",
+      "UNSUBSCRIBED": "Dados de baja"
     },
     "engagement": "Interacción",
     "openedOn": "Abrió {{date}}",
@@ -362,6 +367,10 @@
     "next": "Página siguiente",
     "opened": "Abrió",
     "clicked": "Hizo clic",
+    "times": "Veces",
+    "firstAt": "Primera vez",
+    "lastAt": "Última vez",
+    "at": "Cuándo",
     "noneDescription": "Ningún destinatario con este estado."
   },
   "newCampaign": {

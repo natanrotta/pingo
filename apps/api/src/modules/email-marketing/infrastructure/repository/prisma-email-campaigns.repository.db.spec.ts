@@ -646,6 +646,8 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     const ids = async (campaignFilter: {
       participated?: string[];
       notParticipated?: string[];
+      opened?: string[];
+      clicked?: string[];
     }) =>
       (
         await audience.find(
@@ -661,6 +663,20 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     );
     expect(await ids({ notParticipated: [first.id] })).toEqual([c!.contactId]);
     expect(await ids({ participated: [canceled.id] })).toEqual([]);
+    expect(await ids({ opened: [first.id] })).toEqual([]);
+    await prisma.email_campaign_recipient.updateMany({
+      where: { campaign_id: first.id, contact_id: a!.contactId },
+      data: { opened_at: new Date(), clicked_at: new Date() },
+    });
+    await prisma.email_campaign_recipient.updateMany({
+      where: { campaign_id: first.id, contact_id: b!.contactId },
+      data: { opened_at: new Date() },
+    });
+    expect(await ids({ opened: [first.id] })).toEqual(
+      [a!.contactId, b!.contactId].sort(),
+    );
+    expect(await ids({ clicked: [first.id] })).toEqual([a!.contactId]);
+    expect(await ids({ opened: [first.id, canceled.id] })).toEqual([]);
     // Another account resolves none of this account's campaign.
     expect(
       await audience.find(
@@ -870,16 +886,36 @@ describe.skipIf(noTestDatabase)("Prisma e-mail campaigns (Postgres)", () => {
     });
     expect(await campaigns.findById(otherId, campaign.id)).toBeNull();
 
+    const happened = (i: number, type: string) => ({
+      account_id: accountId,
+      campaign_id: campaign.id,
+      recipient_id: rows[i]!.id,
+      contact_id: rows[i]!.contact_id,
+      type,
+      occurred_at: t,
+    });
+    await prisma.email_recipient_event.createMany({
+      data: [
+        happened(0, "OPENED"),
+        happened(0, "CLICKED"),
+        happened(1, "OPENED"),
+        { ...happened(1, "OPENED"), occurred_at: new Date(t.getTime() + 1) },
+      ],
+    });
     const opened = await campaigns.listRecipients(accountId, campaign.id, {
-      engaged: "opened",
+      event: "OPENED",
       limit: 10,
     });
     expect(opened.recipients.map((r) => r.id)).toEqual([
       rows[0]!.id,
       rows[1]!.id,
     ]);
+    // Opened twice, and once in the list.
+    expect(opened.recipients.map((r) => r.toDTO(null).event?.count)).toEqual([
+      1, 2,
+    ]);
     const clicked = await campaigns.listRecipients(accountId, campaign.id, {
-      engaged: "clicked",
+      event: "CLICKED",
       limit: 10,
     });
     expect(clicked.recipients.map((r) => r.toDTO(null).clickedAt)).toEqual([

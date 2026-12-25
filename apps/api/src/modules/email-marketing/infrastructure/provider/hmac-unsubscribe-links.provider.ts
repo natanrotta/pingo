@@ -1,9 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isPublicHttpsUrl } from "@core/config/schema/core.schema";
+import { EMAIL_UNSUBSCRIBE_PATH } from "@modules/email-marketing/domain/value-object/email-webhook-change";
 import type { IEmailUnsubscribeLinks } from "@modules/email-marketing/domain/provider/email-unsubscribe-links.interface";
-
-/** The public path of the links; `app.ts` mounts its routes there. */
-export const EMAIL_UNSUBSCRIBE_PATH = "/api/email/unsubscribe";
 
 /** The token format this server signs; a new one would add `v2`. */
 const VERSION = "v1";

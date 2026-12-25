@@ -106,6 +106,7 @@
       "label": "Contato e negócios",
       "contact": "Contato",
       "deals": "Negócios",
+      "emails": "E-mails",
       "fields": "Campos personalizados",
       "fieldsMissing": "há campos obrigatórios em branco",
       "history": "Histórico"
@@ -390,6 +391,28 @@
     },
     "error": {
       "title": "Não foi possível carregar os negócios",
+      "description": "Tente de novo em instantes.",
+      "retry": "Tentar de novo"
+    }
+  },
+  "emails": {
+    "events": {
+      "SENT": "Enviado em {{date}}",
+      "DELIVERED": "Entregue em {{date}}",
+      "OPENED_one": "Abriu em {{date}}",
+      "OPENED_other": "Abriu {{count}} vezes, a última em {{date}}",
+      "CLICKED_one": "Clicou em {{date}}",
+      "CLICKED_other": "Clicou {{count}} vezes, a última em {{date}}",
+      "BOUNCED": "Rejeitado em {{date}}",
+      "COMPLAINED": "Marcou como spam em {{date}}",
+      "UNSUBSCRIBED": "Descadastrou-se em {{date}}"
+    },
+    "empty": {
+      "title": "Nenhum e-mail ainda",
+      "description": "Os e-mails das campanhas enviados a este contato aparecem aqui."
+    },
+    "error": {
+      "title": "Não foi possível carregar os e-mails",
       "description": "Tente de novo em instantes.",
       "retry": "Tentar de novo"
     }

@@ -53,10 +53,14 @@ const isAgentEvent = (event: AccountEventRecord): event is AgentEvent =>
   event.type !== "action.decided" &&
   (AGENT_EVENT_TYPES as readonly string[]).includes(event.type);
 
+/** The contact itself, or what it did with an e-mail. */
+const isAboutContact = (type: AgentEventType): boolean =>
+  type.startsWith("contact.") || type.startsWith("email.");
+
 /** Whose it is depends on who has the deals and the chats of the contact. A
  *  message is of who has its chat; with nobody there, of who has a deal. */
 const isOfContact = ({ type, subject }: AgentEvent): boolean =>
-  type.startsWith("contact.") ||
+  isAboutContact(type) ||
   type === "chat.started" ||
   (isMessageEvent(type) && !subject.assignee);
 
@@ -85,7 +89,7 @@ const subjectOf = (event: AgentEvent): WorkSubject | null => {
   if (event.type.startsWith("deal.")) {
     return dealId ? { type: "deal", id: dealId } : null;
   }
-  if (event.type.startsWith("contact.")) {
+  if (isAboutContact(event.type)) {
     return contactId ? { type: "contact", id: contactId } : null;
   }
   if (event.type === "chats.waiting") {
@@ -245,7 +249,7 @@ export class AgentGatherer {
 
     const { unassigned, pipelineIds, deviceIds } = agent.reach;
     if (!unassigned || isOfGroup(event)) return false;
-    if (type.startsWith("contact.")) {
+    if (isAboutContact(type)) {
       return ofContact.length === 0
         ? pipelineIds.length === 0 && deviceIds.length === 0
         : ofContact.some(

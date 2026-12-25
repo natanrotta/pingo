@@ -8,7 +8,7 @@
   },
   "empty": {
     "title": "No webhooks yet",
-    "description": "Enter a URL and choose what it receives: contacts, deals, conversations and what agents ask for."
+    "description": "Enter a URL and choose what it receives: contacts, deals, conversations, e-mails and what agents ask for."
   },
   "loadError": {
     "title": "Could not load the webhooks",
@@ -108,7 +108,8 @@
     "contact": "Contacts",
     "deal": "Deals",
     "chat": "Conversations",
-    "agent": "Agents"
+    "agent": "Agents",
+    "email": "E-mails"
   },
   "events": {
     "contact": {
@@ -152,6 +153,19 @@
     },
     "chats": {
       "waiting": "Agent's chats waiting for an answer"
+    },
+    "email": {
+      "delivered": "E-mail delivered",
+      "opened": "E-mail opened",
+      "clicked": "E-mail link clicked",
+      "bounced": "E-mail bounced",
+      "complained": "E-mail marked as spam",
+      "unsubscribed": "Contact unsubscribed from e-mails"
+    },
+    "email_campaign": {
+      "started": "E-mail campaign started or resumed",
+      "paused": "E-mail campaign paused",
+      "completed": "E-mail campaign completed"
     },
     "action": {
       "requested": "Agent asked for approval",

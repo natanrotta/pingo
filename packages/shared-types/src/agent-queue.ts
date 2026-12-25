@@ -16,7 +16,8 @@ import type {
 import type { AiActionStatus } from "./ai-actions.js";
 
 /** What an agent can be woken by. What agents ask for is not here: the agent
- *  that asked has its answer already. */
+ *  that asked has its answer already. Nor is an e-mail delivered, which asks
+ *  for nothing. */
 export const AGENT_EVENT_TYPES = [
   "action.decided",
   "handoff.assumed",
@@ -46,6 +47,11 @@ export const AGENT_EVENT_TYPES = [
   "contact.untagged",
   "contact.merged",
   "contact.deleted",
+  "email.opened",
+  "email.clicked",
+  "email.bounced",
+  "email.complained",
+  "email.unsubscribed",
 ] as const satisfies readonly AccountEventType[];
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];

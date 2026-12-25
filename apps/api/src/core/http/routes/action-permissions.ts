@@ -13,6 +13,7 @@ const campaigns = "/email-marketing/campaigns";
 routes.use("/email-marketing/connection", emailAdmin);
 routes.post([campaigns, campaigns + "/audience"], contacts);
 routes.patch(campaigns + "/:id", contacts);
+routes.get("/email-marketing/contacts/:id/emails", contacts);
 for (const action of ["schedule", "start", "resume"]) {
   routes.post(campaigns + "/:id/" + action, emailAdmin, contacts);
 }

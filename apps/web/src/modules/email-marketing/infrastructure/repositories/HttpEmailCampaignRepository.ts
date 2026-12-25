@@ -1,3 +1,4 @@
+import type { ContactEmailDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type {
   EmailCampaignCommand,
@@ -59,6 +60,16 @@ export class HttpEmailCampaignRepository implements EmailCampaignRepository {
     return httpClient.get<never, EmailRecipientPage>(
       `${CAMPAIGNS}/${id}/recipients`,
       { params: query, signal },
+    );
+  }
+
+  listByContact(
+    contactId: string,
+    signal?: AbortSignal,
+  ): Promise<ContactEmailDTO[]> {
+    return httpClient.get<never, ContactEmailDTO[]>(
+      `/email-marketing/contacts/${contactId}/emails`,
+      { signal },
     );
   }
 

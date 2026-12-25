@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   ACCOUNT,
   IN_AN_HOUR,
@@ -5,6 +6,8 @@ import {
   emailCampaignWorld,
 } from "@modules/email-marketing/test/email-campaign-world";
 import { StartEmailCampaignUseCase } from "./start-email-campaign.use-case";
+
+const ORIGIN = userOrigin("u");
 
 const setup = () => {
   const world = emailCampaignWorld();
@@ -22,7 +25,7 @@ describe("StartEmailCampaignUseCase", () => {
     const { sut, campaign, audience, template } = setup();
     audience.add(1);
     const draft = await campaign();
-    expect(await sut.execute(ACCOUNT, draft.id, NOW)).toMatchObject({
+    expect(await sut.execute(ACCOUNT, draft.id, ORIGIN, NOW)).toMatchObject({
       status: "SENDING",
       startedAt: NOW.toISOString(),
       subject: template.subject,
@@ -38,22 +41,28 @@ describe("StartEmailCampaignUseCase", () => {
     });
     const original = template.subject;
     templates.rows.get(template.id)!.subject = "Mudou";
-    expect(await sut.execute(ACCOUNT, scheduled.id, NOW)).toMatchObject({
-      status: "SENDING",
-      scheduledAt: null,
-      subject: original,
-    });
+    expect(await sut.execute(ACCOUNT, scheduled.id, ORIGIN, NOW)).toMatchObject(
+      {
+        status: "SENDING",
+        scheduledAt: null,
+        subject: original,
+      },
+    );
   });
 
   it("refuses one already sending, and an empty one", async () => {
     const { sut, campaign, audience } = setup();
     const empty = await campaign();
-    await expect(sut.execute(ACCOUNT, empty.id, NOW)).rejects.toMatchObject({
+    await expect(
+      sut.execute(ACCOUNT, empty.id, ORIGIN, NOW),
+    ).rejects.toMatchObject({
       code: "EMAIL_CAMPAIGN_AUDIENCE_EMPTY",
     });
     audience.add(1);
     const sending = await campaign({ action: "start" });
-    await expect(sut.execute(ACCOUNT, sending.id, NOW)).rejects.toMatchObject({
+    await expect(
+      sut.execute(ACCOUNT, sending.id, ORIGIN, NOW),
+    ).rejects.toMatchObject({
       statusCode: 409,
       code: "EMAIL_CAMPAIGN_INVALID_STATE",
     });
@@ -64,7 +73,9 @@ describe("StartEmailCampaignUseCase", () => {
     audience.add(1);
     const draft = await campaign();
     await connections.delete(ACCOUNT);
-    await expect(sut.execute(ACCOUNT, draft.id, NOW)).rejects.toMatchObject({
+    await expect(
+      sut.execute(ACCOUNT, draft.id, ORIGIN, NOW),
+    ).rejects.toMatchObject({
       code: "EMAIL_PROVIDER_NOT_CONNECTED",
     });
   });
@@ -73,7 +84,7 @@ describe("StartEmailCampaignUseCase", () => {
     const { sut, campaign, audience, sendQueue } = setup();
     audience.add(1);
     const draft = await campaign();
-    await sut.execute(ACCOUNT, draft.id, NOW);
+    await sut.execute(ACCOUNT, draft.id, ORIGIN, NOW);
     expect(sendQueue.sends).toEqual([{ accountId: ACCOUNT }]);
   });
 });

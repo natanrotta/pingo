@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import type { CreateEmailCampaignDTO } from "@modules/email-marketing/application/dto/email-campaign.dto";
 import { CreateEmailCampaignUseCase } from "@modules/email-marketing/application/use-case/campaigns/create-email-campaign.use-case";
 import { FakeEmailAudience } from "./fake-email-audience";
@@ -56,6 +57,7 @@ export function emailCampaignWorld() {
         action: "draft",
         ...dto,
       } as CreateEmailCampaignDTO,
+      SYSTEM_ORIGIN,
       now,
     );
   };

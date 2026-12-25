@@ -36,8 +36,32 @@ describe("webhookChangeOf", () => {
         createdAt,
         emailId: "e",
         clickAt: at,
+        link: null,
       }),
-    ).toMatchObject({ change: { kind: "clicked", at } });
+    ).toMatchObject({ change: { kind: "clicked", at, link: null } });
+  });
+
+  it.each([
+    ["https://loja.com/oferta?email=ana@x.com#top", "https://loja.com/oferta"],
+    ["https://ana:segredo@loja.com:8443/a", "https://loja.com:8443/a"],
+    // Signed for one person: it is none.
+    ["https://api.pingo.com/api/email/unsubscribe/v1.r.sig", null],
+    ["mailto:ana@x.com", null],
+    ["x", null],
+    [
+      `https://loja.com/${"a".repeat(2000)}`,
+      `https://loja.com/${"a".repeat(983)}`,
+    ],
+  ])("keeps which address was clicked, not who clicked: %s", (link, kept) => {
+    expect(
+      webhookChangeOf({
+        type: "email.clicked",
+        createdAt,
+        emailId: "e",
+        clickAt: at,
+        link,
+      }),
+    ).toMatchObject({ change: { link: kept } });
   });
 
   it("retracts only a prefetched click", () => {

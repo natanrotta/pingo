@@ -21,7 +21,7 @@ export type RecipientChange =
   /** `byClick`: MillionSend recorded it because of a click (1 ms before it). */
   | { kind: "opened"; at: Date; byClick: boolean }
   /** Also an open 1 ms before it, when none was recorded yet. */
-  | { kind: "clicked"; at: Date }
+  | { kind: "clicked"; at: Date; link: string | null }
   /** A machine made the click stamped `clickAt`: it and its open go back. */
   | { kind: "click_retracted"; clickAt: Date }
   | {
@@ -50,8 +50,13 @@ export type EmailWebhookChange =
   | { target: "account"; change: AccountChange }
   | { target: "none" };
 
+/** The public path of the unsubscribe links; `app.ts` mounts its routes there. */
+export const EMAIL_UNSUBSCRIBE_PATH = "/api/email/unsubscribe";
+
 /** MillionSend's suppression reason that is Pingo's list too. */
 const SUPPRESSED_BY_LIST = "recipient_suppressed";
+/** Before the kind of a bounce, in the recipient's `error`. */
+export const BOUNCE_PREFIX = "bounce_";
 /** Only a hard bounce suppresses; a transient one may deliver next time. */
 const PERMANENT_BOUNCE = "permanent";
 
@@ -74,6 +79,7 @@ export type EmailWebhookEventInput =
       createdAt: Date;
       emailId: string;
       clickAt: Date | null;
+      link: string | null;
     }
   | {
       type: "email.prefetched";
@@ -107,6 +113,19 @@ export type EmailWebhookEventInput =
     }
   | { type: "other" };
 
+const MAX_LINK_LENGTH = 1000;
+
+/** Which address was clicked, without what may say who clicked it (the query,
+ *  the fragment, a login). The link to unsubscribe is signed for one person:
+ *  it is none. */
+function linkOf(link: string | null): string | null {
+  if (!link || !URL.canParse(link)) return null;
+  const { protocol, host, pathname } = new URL(link);
+  if (protocol !== "https:" && protocol !== "http:") return null;
+  if (pathname.startsWith(EMAIL_UNSUBSCRIBE_PATH)) return null;
+  return `${protocol}//${host}${pathname}`.slice(0, MAX_LINK_LENGTH);
+}
+
 /** What Pingo does with an event (Padrões E and F of the roadmap). */
 export function webhookChangeOf(
   event: EmailWebhookEventInput,
@@ -131,6 +150,7 @@ export function webhookChangeOf(
       return recipient(event.emailId, {
         kind: "clicked",
         at: event.clickAt ?? event.createdAt,
+        link: linkOf(event.link),
       });
     case "email.prefetched":
       // A prefetched open is never counted (it never fired `email.opened`):
@@ -147,7 +167,7 @@ export function webhookChangeOf(
         kind: "problem",
         status: "BOUNCED",
         at: event.createdAt,
-        error: `bounce_${type}`,
+        error: `${BOUNCE_PREFIX}${type}`,
         suppress: type === PERMANENT_BOUNCE ? "bounced" : null,
       });
     }

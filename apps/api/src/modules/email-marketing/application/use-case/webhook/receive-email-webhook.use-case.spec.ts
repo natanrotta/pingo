@@ -1,7 +1,11 @@
 import { InMemoryEmailConnectionsRepository } from "@modules/email-marketing/test/in-memory-email-connections.repository";
+import { FakeEmailSendQueue } from "@modules/email-marketing/test/fake-email-send-queue";
 import { InMemoryEmailWebhookEventsRepository } from "@modules/email-marketing/test/in-memory-email-webhook-events.repository";
 import { standardWebhookSignature } from "@modules/email-marketing/util/standard-webhook-signature";
-import { ReceiveEmailWebhookUseCase } from "./receive-email-webhook.use-case";
+import {
+  CLICK_TOLD_AFTER_MS,
+  ReceiveEmailWebhookUseCase,
+} from "./receive-email-webhook.use-case";
 
 const SECRET = `whsec_${Buffer.alloc(32, 7).toString("base64")}`;
 const NOW = new Date("2026-12-06T12:00:00Z");
@@ -15,6 +19,7 @@ const delivered = (createdAt = "2026-12-06T11:58:00.000Z") =>
 describe("ReceiveEmailWebhookUseCase", () => {
   let connections: InMemoryEmailConnectionsRepository;
   let events: InMemoryEmailWebhookEventsRepository;
+  let queue: FakeEmailSendQueue;
   let sut: ReceiveEmailWebhookUseCase;
   let connectionId: string;
   const warn = vi.fn();
@@ -36,7 +41,8 @@ describe("ReceiveEmailWebhookUseCase", () => {
     }).id;
     events = new InMemoryEmailWebhookEventsRepository();
     events.knownEmails.add("em_1");
-    sut = new ReceiveEmailWebhookUseCase(connections, events, {
+    queue = new FakeEmailSendQueue();
+    sut = new ReceiveEmailWebhookUseCase(connections, events, queue, {
       warn,
       debug,
     } as never);
@@ -62,6 +68,34 @@ describe("ReceiveEmailWebhookUseCase", () => {
         },
       }),
     ]);
+  });
+
+  it("tells a click only later, and asks for it before saving it", async () => {
+    const body = Buffer.from(
+      '{"type":"email.clicked","created_at":"2026-12-06T11:58:00.000Z","data":{"email_id":"em_1","click":{"timestamp":"2026-12-06T11:57:59.000Z","link":"https://loja.com/a"}}}',
+    );
+    const apply = vi.spyOn(events, "applyInternal");
+    await sut.execute({ connectionId, headers: headers(body), body }, NOW);
+    expect(queue.clicks).toEqual([
+      {
+        click: {
+          accountId: "a",
+          emailId: "em_1",
+          at: new Date("2026-12-06T11:57:59.000Z"),
+        },
+        runAt: new Date(NOW.getTime() + CLICK_TOLD_AFTER_MS),
+      },
+    ]);
+    expect(queue.tellClickAt.mock.invocationCallOrder[0]).toBeLessThan(
+      apply.mock.invocationCallOrder[0] ?? 0,
+    );
+
+    const other = delivered();
+    await sut.execute(
+      { connectionId, headers: headers(other, "msg_2"), body: other },
+      NOW,
+    );
+    expect(queue.clicks).toHaveLength(1);
   });
 
   it("verifies the raw bytes, not the JSON they say", async () => {

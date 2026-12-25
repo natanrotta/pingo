@@ -483,21 +483,61 @@ export interface EmailRecipientDTO {
   deliveredAt: string | null;
   openedAt: string | null;
   clickedAt: string | null;
+  /** The event the list is filtered by; `null` without that filter. */
+  event: EmailRecipientEventDTO | null;
 }
 
-/** The recipients filter beside the statuses: who opened, who clicked. */
-export const EMAIL_RECIPIENT_ENGAGEMENTS = ["opened", "clicked"] as const;
-export type EmailRecipientEngagement =
-  (typeof EMAIL_RECIPIENT_ENGAGEMENTS)[number];
+/** What happens to an e-mail, one row each time. */
+export const EMAIL_RECIPIENT_EVENT_TYPES = [
+  "SENT",
+  "DELIVERED",
+  "OPENED",
+  "CLICKED",
+  "BOUNCED",
+  "COMPLAINED",
+  "UNSUBSCRIBED",
+] as const;
+export type EmailRecipientEventType =
+  (typeof EMAIL_RECIPIENT_EVENT_TYPES)[number];
+
+/** Every time one thing happened to one e-mail. */
+export interface EmailRecipientEventDTO {
+  type: EmailRecipientEventType;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+}
+
+/** `GET /email-marketing/contacts/:id/emails` item: an e-mail a contact was
+ *  sent, the newest first. */
+export interface ContactEmailDTO {
+  /** The recipient's id. */
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  subject: string | null;
+  /** The address it went to. */
+  email: string;
+  status: EmailRecipientStatus;
+  error: string | null;
+  sentAt: string | null;
+  /** In the order they first happened. */
+  events: EmailRecipientEventDTO[];
+  /** The addresses clicked, the newest first. */
+  links: string[];
+}
+
+/** The most e-mails of a contact one read gives. */
+export const MAX_CONTACT_EMAILS = 50;
 
 /** `GET /email-marketing/campaigns/:id/recipients` query, keyset by id. */
 export interface ListEmailRecipientsRequestDTO {
   status?: EmailRecipientStatus;
-  /** Only who opened, or who clicked. */
-  engaged?: EmailRecipientEngagement;
+  /** Only who this happened to. */
+  event?: EmailRecipientEventType;
   /** A piece of the recipient's e-mail or of its contact's name, case
    *  ignored; up to `EMAIL_CAMPAIGN_LIMITS.search` characters. Combines with
-   *  `status` and `engaged`. */
+   *  `status` and `event`. */
   search?: string;
   /** `nextCursor` of the previous page. */
   cursor?: string;

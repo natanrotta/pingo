@@ -1772,8 +1772,9 @@ model email_campaign_recipient {
   created_at         DateTime               @default(now())
   updated_at         DateTime               @default(now()) @updatedAt
 
-  campaign email_campaign @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
-  contact  contact        @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  campaign email_campaign          @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact  contact                 @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  events   email_recipient_event[]
 
   @@unique([campaign_id, contact_id])
   /// MillionSend's events find the recipient by its id of the e-mail.
@@ -1783,6 +1784,36 @@ model email_campaign_recipient {
   @@index([contact_id])
   @@index([account_id, sent_at])
   @@map("email_campaign_recipient")
+}
+
+/// What a recipient did with its e-mail, one row per event; the dates of
+/// `email_campaign_recipient` are the first of each. A click a machine made
+/// is taken out. Not modeled by Prisma: the CHECK
+/// `email_recipient_event_type_chk` and `email_recipient_event_once_key`, a
+/// partial unique (one of each kind but OPENED and CLICKED).
+model email_recipient_event {
+  id           String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id   String
+  campaign_id  String
+  recipient_id String
+  contact_id   String
+  /// `EmailRecipientEventType`.
+  type         String
+  /// Of a click: the address, without its query.
+  link         String?
+  /// Of a bounce: its kind.
+  reason       String?
+  /// An open only a click tells of. It counts when there is no other.
+  implied      Boolean   @default(false)
+  occurred_at  DateTime
+  /// When the account's log got it. A click waits: a machine's is taken back.
+  told_at      DateTime?
+  created_at   DateTime  @default(now())
+
+  recipient email_campaign_recipient @relation(fields: [recipient_id], references: [id], onDelete: Cascade)
+
+  @@unique([recipient_id, type, occurred_at])
+  @@map("email_recipient_event")
 }
 
 // ============================================================
@@ -2080,8 +2111,8 @@ model account_event {
   account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   works   agent_work_event[]
 
-  // `account_event_unnumbered_idx`, `account_event_batch_idx` and
-  // `account_event_message_idx` (partial).
+  // `account_event_unnumbered_idx`, `account_event_batch_idx`,
+  // `account_event_message_idx` and `account_event_email_idx` (partial).
   @@unique([account_id, seq])
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@index([account_id, contact_id, occurred_at(sort: Desc), id])

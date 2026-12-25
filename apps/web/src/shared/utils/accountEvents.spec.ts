@@ -10,6 +10,7 @@ describe("groupEvents", () => {
       "deal",
       "chat",
       "agent",
+      "email",
     ]);
     expect(groups.flatMap(({ types }) => types)).toHaveLength(
       ACCOUNT_EVENT_TYPES.length,

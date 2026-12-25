@@ -176,6 +176,11 @@ emailMarketingRoutes.post(
   }),
   asyncHandler(campaigns.schedule.bind(campaigns)),
 );
+emailMarketingRoutes.get(
+  "/contacts/:id/emails",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(campaigns.contactEmails.bind(campaigns)),
+);
 for (const action of [
   "start",
   "unschedule",

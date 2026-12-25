@@ -106,6 +106,7 @@
       "label": "Contact and deals",
       "contact": "Contact",
       "deals": "Deals",
+      "emails": "E-mails",
       "fields": "Custom fields",
       "fieldsMissing": "some required fields are blank",
       "history": "History"
@@ -390,6 +391,28 @@
     },
     "error": {
       "title": "Couldn't load the deals",
+      "description": "Try again in a moment.",
+      "retry": "Try again"
+    }
+  },
+  "emails": {
+    "events": {
+      "SENT": "Sent on {{date}}",
+      "DELIVERED": "Delivered on {{date}}",
+      "OPENED_one": "Opened on {{date}}",
+      "OPENED_other": "Opened {{count}} times, last on {{date}}",
+      "CLICKED_one": "Clicked on {{date}}",
+      "CLICKED_other": "Clicked {{count}} times, last on {{date}}",
+      "BOUNCED": "Bounced on {{date}}",
+      "COMPLAINED": "Marked as spam on {{date}}",
+      "UNSUBSCRIBED": "Unsubscribed on {{date}}"
+    },
+    "empty": {
+      "title": "No e-mails yet",
+      "description": "The campaign e-mails sent to this contact appear here."
+    },
+    "error": {
+      "title": "Could not load the e-mails",
       "description": "Try again in a moment.",
       "retry": "Try again"
     }

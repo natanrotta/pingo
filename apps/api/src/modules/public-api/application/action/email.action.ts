@@ -273,8 +273,13 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
           campaigns: {
             type: "object",
             description:
-              "With kind filter: contacts that were (participated) or were not (notParticipated) in these e-mail campaigns.",
-            properties: { participated: IDS, notParticipated: IDS },
+              "With kind filter: contacts that were (participated) or were not (notParticipated) in these e-mail campaigns, or that opened or clicked every one of them.",
+            properties: {
+              participated: IDS,
+              notParticipated: IDS,
+              opened: IDS,
+              clicked: IDS,
+            },
             additionalProperties: false,
           },
         },
@@ -319,11 +324,11 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: async (args, { accountId }) =>
+    execute: async (args, { accountId, origin }) =>
       campaignSummary(
         await container
           .resolve(CreateEmailCampaignUseCase)
-          .execute(accountId, { ...args, action: "draft" }),
+          .execute(accountId, { ...args, action: "draft" }, origin),
       ),
   }),
 
@@ -337,11 +342,11 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
     required: ["campaignId"],
     args: EmailCampaignArgsSchema,
     plan: ({ campaignId }, context) => sendPlan(campaignId, null, context),
-    execute: async ({ campaignId }, { accountId }) =>
+    execute: async ({ campaignId }, { accountId, origin }) =>
       campaignSummary(
         await container
           .resolve(StartEmailCampaignUseCase)
-          .execute(accountId, campaignId),
+          .execute(accountId, campaignId, origin),
       ),
   }),
 
@@ -377,11 +382,11 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
     args: EmailCampaignArgsSchema,
     plan: ({ campaignId }, context) =>
       statusPlan("pause", campaignId, ["SENDING"], context),
-    execute: async ({ campaignId }, { accountId }) =>
+    execute: async ({ campaignId }, { accountId, origin }) =>
       campaignSummary(
         await container
           .resolve(PauseEmailCampaignUseCase)
-          .execute(accountId, campaignId),
+          .execute(accountId, campaignId, origin),
       ),
   }),
 
@@ -396,11 +401,11 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
     args: EmailCampaignArgsSchema,
     plan: ({ campaignId }, context) =>
       statusPlan("resume", campaignId, ["PAUSED"], context),
-    execute: async ({ campaignId }, { accountId }) =>
+    execute: async ({ campaignId }, { accountId, origin }) =>
       campaignSummary(
         await container
           .resolve(ResumeEmailCampaignUseCase)
-          .execute(accountId, campaignId),
+          .execute(accountId, campaignId, origin),
       ),
   }),
 

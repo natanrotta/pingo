@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { EmailCampaignDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { IEmailSendQueue } from "@modules/email-marketing/domain/provider/email-send-queue.interface";
 import { copyOf } from "@modules/email-marketing/application/service/campaign-audience.service";
 import {
@@ -35,6 +36,7 @@ export class StartEmailCampaignUseCase {
   async execute(
     accountId: string,
     id: string,
+    origin: ChangeOrigin,
     now = new Date(),
   ): Promise<EmailCampaignDTO> {
     const campaign = await loadCampaign(this.campaigns, accountId, id, [
@@ -52,6 +54,7 @@ export class StartEmailCampaignUseCase {
     const started = await this.campaigns.transition(accountId, id, {
       from: [campaign.status],
       to: "SENDING",
+      origin,
       startedAt: now,
       scheduledAt: null,
       ...(copy ? { copy } : {}),

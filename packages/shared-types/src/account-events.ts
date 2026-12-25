@@ -8,6 +8,7 @@ import type { AssigneeDTO } from "./assignee.js";
 import type { ContactSource } from "./contacts.js";
 import type { StoredMessageType } from "./conversations.js";
 import type { DeviceType } from "./devices.js";
+import type { EmailCampaignPauseReason } from "./email-marketing.js";
 import type { WaitingReason } from "./events.js";
 import type { PlatformFeature } from "./features.js";
 
@@ -32,6 +33,23 @@ export const MESSAGE_EVENT_TYPES = [
 export type MessageEventType = (typeof MESSAGE_EVENT_TYPES)[number];
 
 export const MESSAGE_EVENT_DAYS = 30;
+
+/**
+ * What a contact did with an e-mail of a campaign. Told, not kept, as the
+ * messages are: what stays is in the campaign and in the contact's e-mails. A
+ * click is also an open, told only as a click; one a machine made is not told.
+ */
+export const EMAIL_EVENT_TYPES = [
+  "email.delivered",
+  "email.opened",
+  "email.clicked",
+  "email.bounced",
+  /** Marked as spam. */
+  "email.complained",
+  "email.unsubscribed",
+] as const;
+
+export type EmailEventType = (typeof EMAIL_EVENT_TYPES)[number];
 
 export const ACCOUNT_EVENT_TYPES = [
   "contact.created",
@@ -65,6 +83,11 @@ export const ACCOUNT_EVENT_TYPES = [
   /** Chats of an agent that wait for an answer, in one device. Told to that
    *  agent: the ones with nobody are the device's own notice (`onWaiting`). */
   "chats.waiting",
+  ...EMAIL_EVENT_TYPES,
+  /** Sent for the first time, or again after a pause. */
+  "email_campaign.started",
+  "email_campaign.paused",
+  "email_campaign.completed",
   "action.requested",
   "action.decided",
   "action.failed",
@@ -81,15 +104,25 @@ export const isMessageEvent = (
 ): type is MessageEventType =>
   (MESSAGE_EVENT_TYPES as readonly string[]).includes(type);
 
-/** What a history shows: not what is only told. */
+export type EmailCampaignEventType =
+  | "email_campaign.started"
+  | "email_campaign.paused"
+  | "email_campaign.completed";
+
+const isAboutEmail = (
+  type: AccountEventType,
+): type is EmailEventType | EmailCampaignEventType => type.startsWith("email");
+
+/** What a history shows: not what is only told, nor the e-mails, which have
+ *  their own list. */
 export type HistoryEventType = Exclude<
   AccountEventType,
-  MessageEventType | "chats.waiting"
+  MessageEventType | EmailEventType | EmailCampaignEventType | "chats.waiting"
 >;
 
 export const HISTORY_EVENT_TYPES = ACCOUNT_EVENT_TYPES.filter(
   (type): type is HistoryEventType =>
-    !isMessageEvent(type) && type !== "chats.waiting",
+    !isMessageEvent(type) && !isAboutEmail(type) && type !== "chats.waiting",
 );
 
 /** The surface a change came through: `whatsapp` is an answer to a notice,
@@ -108,16 +141,21 @@ export type AccountEventSource = (typeof ACCOUNT_EVENT_SOURCES)[number];
 
 /** What a history is filtered by. `agent` is what an agent asked for and what
  *  became of it. */
-export const ACCOUNT_EVENT_KINDS = [
+export const HISTORY_EVENT_KINDS = [
   "contact",
   "deal",
   "chat",
   "agent",
 ] as const;
 
+export type HistoryEventKind = (typeof HISTORY_EVENT_KINDS)[number];
+
+export const ACCOUNT_EVENT_KINDS = [...HISTORY_EVENT_KINDS, "email"] as const;
+
 export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number];
 
 export const accountEventKind = (type: AccountEventType): AccountEventKind => {
+  if (isAboutEmail(type)) return "email";
   const [subject] = type.split(".");
   if (subject === "lead") return "deal";
   if (subject === "chats") return "chat";
@@ -131,6 +169,7 @@ const KIND_FEATURES = {
   deal: "PIPELINE",
   chat: "INBOX",
   agent: "AI_ACTIONS",
+  email: "EMAIL_MARKETING",
 } as const satisfies Record<AccountEventKind, PlatformFeature>;
 
 /** What a reader with these modules sees of the log: an event is read by who
@@ -191,6 +230,12 @@ export interface MessagePayloadDTO extends ChatPayloadDTO {
    *  failure, who had sent it. `contact` is also a member of a group, `device`
    *  the phone or another tool on the same number. */
   by: "contact" | "user" | "agent" | "api" | "device";
+}
+
+/** Which e-mail: the recipient is one contact of one campaign. */
+export interface EmailPayloadDTO {
+  recipientId: string;
+  campaignName: string;
 }
 
 /**
@@ -286,6 +331,21 @@ export interface AccountEventPayloads {
     /** When the oldest message that was not told yet was sent. */
     waitingSince: string;
   };
+  "email.delivered": EmailPayloadDTO;
+  /** One for each time. */
+  "email.opened": EmailPayloadDTO;
+  /** The address, without its query; null when it was not told. */
+  "email.clicked": EmailPayloadDTO & { link: string | null };
+  /** `permanent`, or another kind that may deliver next time. */
+  "email.bounced": EmailPayloadDTO & { reason: string | null };
+  "email.complained": EmailPayloadDTO;
+  "email.unsubscribed": EmailPayloadDTO;
+  "email_campaign.started": { campaignName: string; resumed: boolean };
+  "email_campaign.paused": {
+    campaignName: string;
+    reason: EmailCampaignPauseReason;
+  };
+  "email_campaign.completed": { campaignName: string };
   /** An agent asked for a person's yes. */
   "action.requested": { kind: string; title: string };
   /** How a request stopped waiting. `via` is null when nobody answered it.
