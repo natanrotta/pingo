@@ -50,6 +50,7 @@ const SENDING: EmailCampaignDetail = {
   metrics: makeEmailMetrics({ sent: 40 }),
   estimatedDays: 1,
   sharingWith: 0,
+  missingVariables: [],
 };
 
 const render = (campaignId: string | null = "c1") => {
@@ -81,6 +82,28 @@ beforeEach(() => {
 });
 
 describe("EmailCampaignModal", () => {
+  it("says, before it is sent, who has nothing for a variable", async () => {
+    emailCampaigns.getById.mockResolvedValue({
+      ...SENDING,
+      status: "DRAFT",
+      missingVariables: [
+        { variable: "contato.primeiro_nome", count: 12, hasFallback: true },
+        { variable: "contato.telefone", count: 1, hasFallback: false },
+      ],
+    });
+    render();
+    expect(
+      await screen.findByText(
+        "Primeiro nome: 12 contatos não têm e recebem o texto alternativo.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Telefone: 1 contato não tem e recebe o e-mail com esse espaço em branco.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows the campaign with its state and pauses it from the header", async () => {
     render();
     expect(await screen.findByText("Black Friday")).toBeInTheDocument();

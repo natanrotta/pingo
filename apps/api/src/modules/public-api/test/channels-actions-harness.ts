@@ -147,7 +147,7 @@ export async function channelsWorld(instances: Map<unknown, unknown>) {
     .set(CreateEmailCampaignUseCase, email.create)
     .set(
       GetEmailCampaignUseCase,
-      new GetEmailCampaignUseCase(campaigns, connections),
+      new GetEmailCampaignUseCase(campaigns, connections, templates, audience),
     )
     .set(GetEmailQuotaUseCase, new GetEmailQuotaUseCase(campaigns, connections))
     .set(ListEmailCampaignsUseCase, new ListEmailCampaignsUseCase(campaigns))
@@ -157,7 +157,12 @@ export async function channelsWorld(instances: Map<unknown, unknown>) {
     )
     .set(
       PreviewEmailAudienceUseCase,
-      new PreviewEmailAudienceUseCase(campaigns, connections, audience),
+      new PreviewEmailAudienceUseCase(
+        campaigns,
+        connections,
+        audience,
+        templates,
+      ),
     )
     .set(
       StartEmailCampaignUseCase,

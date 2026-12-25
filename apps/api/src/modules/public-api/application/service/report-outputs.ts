@@ -264,6 +264,8 @@ export const emailTemplatesListOutput = list(
     id: text,
     name: text,
     subject: text,
+    /** The contact's data it uses: `contato.nome`. */
+    variables: list(text),
     campaignCount: number,
     updatedAt: text,
   }),

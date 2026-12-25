@@ -17,6 +17,8 @@ export interface AudienceContact {
   name: string;
   /** `null`: the contact has none (it is never sent to). */
   email: string | null;
+  /** E.164. */
+  phone: string | null;
   /** The address is on the account's suppression list (never sent to). */
   emailUnsubscribed: boolean;
 }

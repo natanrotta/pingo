@@ -115,6 +115,8 @@ export interface IEmailCampaignsRepository {
     campaignId: string,
     query: RecipientPageQuery,
   ): Promise<{ recipients: EmailRecipient[]; next: string | null }>;
+  /** Every contact of the campaign, of the recipients still to be sent. */
+  recipientContactIds(accountId: string, campaignId: string): Promise<string[]>;
   /** The e-mails a contact, or one merged into it, was sent, the newest
    *  first. */
   listByContact(

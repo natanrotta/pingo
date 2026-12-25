@@ -178,6 +178,10 @@
         "too_deep": "O HTML tem elementos aninhados demais.",
         "too_many_elements": "O HTML tem elementos demais.",
         "other": "O HTML não pode ser salvo."
+      },
+      "variables": {
+        "unknown": "Variável desconhecida: {{variables}}. Use o botão Inserir variável.",
+        "blank_subject": "O assunto fica vazio para quem não tem esse dado ({{variables}}). Escreva algum texto ou uma alternativa."
       }
     },
     "sanitized": "Partes do HTML que executam código foram removidas. A pré-visualização mostra o que será enviado.",
@@ -189,6 +193,28 @@
     "format": "Formatar",
     "moreActions": "Mais ações do template",
     "view": "Ver como"
+  },
+  "variables": {
+    "insert": "Inserir variável",
+    "insertSubject": "Inserir variável no assunto",
+    "insertHtml": "Inserir variável no HTML",
+    "fallbackWord": "cliente",
+    "names": {
+      "name": "Nome",
+      "firstName": "Primeiro nome",
+      "email": "E-mail",
+      "phone": "Telefone"
+    },
+    "me": "Você",
+    "previewWith": "Dados de: {{name}}",
+    "previewContact": "Contato da prévia",
+    "noContacts": "Nenhum contato com e-mail encontrado.",
+    "missing": {
+      "fallback_one": "{{name}}: {{count}} contato não tem e recebe o texto alternativo.",
+      "fallback_other": "{{name}}: {{count}} contatos não têm e recebem o texto alternativo.",
+      "blank_one": "{{name}}: {{count}} contato não tem e recebe o e-mail com esse espaço em branco.",
+      "blank_other": "{{name}}: {{count}} contatos não têm e recebem o e-mail com esse espaço em branco."
+    }
   },
   "quota": {
     "resets": "volta às {{time}}",

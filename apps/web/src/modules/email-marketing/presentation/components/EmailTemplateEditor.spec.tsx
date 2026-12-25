@@ -1,8 +1,10 @@
+import { useImperativeHandle, type Ref } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EMAIL_TEMPLATE_LIMITS, ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
+import { makeContact } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 import type { EmailTemplate } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 
@@ -16,6 +18,10 @@ const repositories = vi.hoisted(() => ({
     sendTest: vi.fn(),
   },
   emailConnection: { get: vi.fn() },
+  contacts: { list: vi.fn() },
+}));
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({ user: { name: "Natan Rocha", email: "natan@x.com" } }),
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 const notify = vi.hoisted(() => ({
@@ -31,17 +37,22 @@ vi.mock("@/shared/components/ui/CodeView", () => ({
     value,
     onChange,
     ariaLabel,
+    ref,
   }: {
     value: string;
     onChange: (value: string) => void;
     ariaLabel: string;
-  }) => (
+    ref?: Ref<{ insert: (text: string) => void }>;
+  }) => {
+    useImperativeHandle(ref, () => ({ insert: (text) => onChange(value + text) }));
+    return (
     <textarea
       aria-label={ariaLabel}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     />
-  ),
+    );
+  },
 }));
 
 const { EmailTemplateEditor } = await import("./EmailTemplateEditor");
@@ -50,7 +61,7 @@ const { emailTemplates } = repositories;
 const TEMPLATE: EmailTemplate = {
   id: "t-1",
   name: "Boas-vindas",
-  subject: "Oi {{primeiro_nome}}",
+  subject: "Oi {{contato.primeiro_nome}}",
   html: "<p>Oi </p>",
   campaignCount: 0,
   createdAt: "2026-12-01T10:00:00.000Z",
@@ -94,7 +105,7 @@ beforeEach(() => {
 });
 
 describe("EmailTemplateEditor", () => {
-  it("has only a name, a subject and the HTML: no button link, preheader or variables", async () => {
+  it("has only a name, a subject and the HTML: no button link, or preheader", async () => {
     await render(TEMPLATE);
     await showHtml();
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
@@ -102,19 +113,55 @@ describe("EmailTemplateEditor", () => {
     expect(htmlField()).toBeInTheDocument();
     expect(screen.queryByLabelText("Link do botão")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Pré-cabeçalho")).not.toBeInTheDocument();
-    expect(screen.queryByText("Variáveis")).not.toBeInTheDocument();
   });
 
-  it("shows the subject as it is", async () => {
+  it("shows it with the member's data, or a contact's", async () => {
+    repositories.contacts.list.mockResolvedValue({
+      contacts: [makeContact({ id: "ana", name: "Ana Souza", email: "ana@x.com" })],
+      nextCursor: null,
+      total: 1,
+    });
+    await render({ ...TEMPLATE, html: "<p>{{contato.nome}} · {{contato.cargo}}</p>" });
+    expect(screen.getByText("Oi Natan")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dados de: Você" }));
+    await userEvent.click(await screen.findByRole("option", { name: /Ana Souza/ }));
+    expect(await screen.findByText("Oi Ana")).toBeInTheDocument();
+    expect(screen.getByTitle("Pré-visualização").getAttribute("srcdoc")).toMatch(
+      /^<p>Ana Souza · \{\{contato\.cargo\}\}<\/p>/,
+    );
+  });
+
+  it("inserts a variable in the subject and in the HTML", async () => {
     await render(TEMPLATE);
-    expect(screen.getByText("Oi {{primeiro_nome}}")).toBeInTheDocument();
+    const insert = async (where: string, name: string) => {
+      await userEvent.click(screen.getByRole("button", { name: where }));
+      fireEvent.click(await screen.findByRole("menuitem", { name }));
+    };
+    const subject = screen.getByLabelText<HTMLInputElement>("Assunto");
+    subject.setSelectionRange(0, 2);
+    await insert("Inserir variável no assunto", "Nome");
+    expect(subject.value).toBe("{{contato.nome | 'cliente'}} {{contato.primeiro_nome}}");
+    await showHtml();
+    await insert("Inserir variável no HTML", "Telefone");
+    expect(htmlField().value).toBe("<p>Oi </p>{{contato.telefone}}");
   });
 
-  it("shows the preview with the HTML as it is and the unsubscribe footer", async () => {
-    await render({ ...TEMPLATE, html: "<p>Oi {{primeiro_nome}}</p>" });
+  it("says on its field which variable it does not know, and saves nothing", async () => {
+    await render(TEMPLATE);
+    await showHtml();
+    fireEvent.change(htmlField(), { target: { value: "<p>{{contato.cargo}}</p>" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(
+      await screen.findByText(/^Variável desconhecida: contato\.cargo\./),
+    ).toBeInTheDocument();
+    expect(emailTemplates.update).not.toHaveBeenCalled();
+  });
+
+  it("shows the preview with the HTML and the unsubscribe footer", async () => {
+    await render({ ...TEMPLATE, html: "<p>Oi {{contato.primeiro_nome}}</p>" });
     // The footer every campaign e-mail gets (its link leads nowhere here).
     const srcdoc = screen.getByTitle("Pré-visualização").getAttribute("srcdoc");
-    expect(srcdoc).toMatch(/^<p>Oi \{\{primeiro_nome\}\}<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
+    expect(srcdoc).toMatch(/^<p>Oi Natan<\/p><div [^>]*>Não quer mais receber estes e-mails\? <a href="#"/);
     expect(screen.getByTitle("Pré-visualização")).toHaveAttribute("sandbox", "");
   });
 
@@ -191,8 +238,6 @@ describe("EmailTemplateEditor", () => {
     await waitFor(() =>
       expect(emailTemplates.update).toHaveBeenCalledWith("t-1", {
         name: "Boas-vindas 2",
-        subject: "Oi {{primeiro_nome}}",
-        html: "<p>Oi </p>",
       }),
     );
   });

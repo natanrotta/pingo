@@ -303,6 +303,19 @@ export class InMemoryEmailCampaignsRepository
     return at ? { type, count: 1, firstAt: at, lastAt: at } : null;
   }
 
+  async recipientContactIds(
+    accountId: string,
+    campaignId: string,
+  ): Promise<string[]> {
+    return [...this.recipients.values()].flatMap((r) =>
+      r.accountId === accountId &&
+      r.campaignId === campaignId &&
+      r.status === "QUEUED"
+        ? [r.contactId]
+        : [],
+    );
+  }
+
   async listByContact(
     accountId: string,
     contactId: string,

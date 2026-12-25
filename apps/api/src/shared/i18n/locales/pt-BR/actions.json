@@ -215,6 +215,7 @@
       "recipients": "Destinatários",
       "audience": "Público",
       "leftOut": "Ficam de fora",
+      "missing": "Sem valor",
       "when": "Quando",
       "estimate": "Tempo de envio",
       "sent": "Já enviados",
@@ -250,6 +251,10 @@
       "everyone": "Todos os contatos"
     },
     "leftOut": "{{withoutEmail}} sem e-mail, {{unsubscribed}} descadastrados",
+    "missing": {
+      "blank": "{{variable}} vazia para {{count}}",
+      "fallback": "{{variable}} com a reserva para {{count}}"
+    },
     "testNote": "O teste vai só para o e-mail do usuário da conta.",
     "contentReplaced": "O e-mail inteiro é substituído"
   },
