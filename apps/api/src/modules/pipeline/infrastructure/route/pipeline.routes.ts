@@ -18,6 +18,7 @@ import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/p
 import {
   BulkDealsDTOSchema,
   CreateDealDTOSchema,
+  CreateDealNoteDTOSchema,
   ContactDealsQuery,
   DealFilterDTOSchema,
   ImportDealsDTOSchema,
@@ -237,6 +238,11 @@ pipelineRoutes.get(
   "/deals/:id/history",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(deals.history.bind(deals)),
+);
+pipelineRoutes.post(
+  "/deals/:id/notes",
+  validateRequest({ params: UuidParamSchema, body: CreateDealNoteDTOSchema }),
+  asyncHandler(deals.addNote.bind(deals)),
 );
 pipelineRoutes.delete(
   "/deals/:id",

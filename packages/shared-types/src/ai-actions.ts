@@ -89,6 +89,7 @@ export const AI_ACTION_KINDS = [
   kind("remove_deal", "deals", "approval", ["deals_delete"]),
   kind("deal_owner", "deals", "direct", ["deals_assign"]),
   kind("edit_deal", "deals", "direct", ["deals_update"]),
+  kind("deal_note", "deals", "direct", ["deals_notes_add"]),
   kind("edit_stages", "deals", "approval", ["pipelines_save_stages"]),
   kind("create_pipe", "deals", "approval", [
     "pipelines_create",

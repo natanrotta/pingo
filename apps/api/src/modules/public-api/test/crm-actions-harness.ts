@@ -35,6 +35,7 @@ import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/tes
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import {
+  AddDealNoteUseCase,
   AssignDealUseCase,
   ClaimDealForAgentUseCase,
   CreateDealUseCase,
@@ -43,6 +44,7 @@ import {
   GetDealUseCase,
   ImportDealsUseCase,
   ListContactDealsUseCase,
+  ListDealNotesUseCase,
   RequireDealOfAgentUseCase,
   MoveDealUseCase,
   SearchDealsUseCase,
@@ -62,6 +64,7 @@ import {
 } from "@modules/pipeline/application/use-case/pipelines";
 import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { InMemoryAccountEventsRepository } from "@modules/activity/test/in-memory-account-events.repository";
+import { InMemoryDealNotesRepository } from "@modules/pipeline/test/in-memory-deal-notes.repository";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import {
@@ -116,6 +119,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
   const records = new InMemoryRecordCustomFieldsRepository(templates);
   const agents = new InMemoryAgentsRepository();
   const events = new InMemoryAccountEventsRepository();
+  const notes = new InMemoryDealNotesRepository();
   const conversations = new InMemoryConversationsRepository(ACCOUNT);
   const recorder = fakeDealHistory();
   const { history } = recorder;
@@ -227,7 +231,9 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     )
     .set(ClaimDealForAgentUseCase, new ClaimDealForAgentUseCase(deals, history))
     .set(GetDealUseCase, new GetDealUseCase(deals))
-    .set(GetDealHistoryUseCase, new GetDealHistoryUseCase(deals, events))
+    .set(GetDealHistoryUseCase, new GetDealHistoryUseCase(deals, events, notes))
+    .set(AddDealNoteUseCase, new AddDealNoteUseCase(deals, notes, history))
+    .set(ListDealNotesUseCase, new ListDealNotesUseCase(notes))
     .set(SearchDealsUseCase, new SearchDealsUseCase(stages, deals))
     .set(ListContactDealsUseCase, new ListContactDealsUseCase(deals))
     .set(ListContactChatsUseCase, new ListContactChatsUseCase(conversations))
@@ -273,6 +279,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     reasons,
     agents,
     events,
+    notes,
     conversations,
     recorder,
     /** The custom fields, and the templates they come from. */

@@ -52,6 +52,8 @@ export const ACCOUNT_EVENT_TYPES = [
   "deal.removed",
   /** In the same stage for the days its pipeline says, told once per stay. */
   "deal.stalled",
+  /** Its text is read in the deal. */
+  "deal.note_added",
   /** A submission to an inbound webhook of a pipeline, even one that made
    *  nothing new. */
   "lead.received",
@@ -236,6 +238,7 @@ export interface AccountEventPayloads {
     /** What its pipeline calls stalled, at that moment. */
     stalledDays: number;
   };
+  "deal.note_added": { noteId: string };
   "lead.received": {
     webhookId: string;
     webhookName: string;
@@ -322,4 +325,6 @@ export type AccountEventDTO = {
  *  first. */
 export interface AccountHistoryDTO {
   events: AccountEventDTO[];
+  /** Of a deal: the text of each note the lines tell of, by its id. */
+  notes?: Record<string, string>;
 }

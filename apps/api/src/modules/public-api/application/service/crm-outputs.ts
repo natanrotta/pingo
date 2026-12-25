@@ -52,6 +52,7 @@ export const contactDeal = record({
   stageName: text,
   stageColor: text,
   status: text,
+  valueCents: nullable(number),
   stageEnteredAt: text,
   assignee,
   createdAt: text,
@@ -103,7 +104,17 @@ const dealCard = record({
   createdAt: text,
 });
 const dealPage = record({ deals: list(dealCard), nextCursor: nullable(text) });
-const accountHistory = record({ events: list(anything) });
+const accountHistory = record({
+  events: list(anything),
+  notes: optional(anything),
+});
+export const dealNote = record({
+  id: text,
+  dealId: text,
+  text,
+  author: assignee,
+  createdAt: text,
+});
 const lostReason = record({ id: text, label: text });
 const lostReasonPage = record({
   reasons: list(lostReason),
@@ -147,6 +158,7 @@ export const dealsGetOutput = record({
   deal: dealCard,
   customFields: list(customField),
   chats: list(contactChat),
+  notes: list(dealNote),
   recentEvents: list(anything),
 });
 export const dealsHistoryOutput = accountHistory;

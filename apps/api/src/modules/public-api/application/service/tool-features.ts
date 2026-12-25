@@ -34,7 +34,7 @@ allow(
 );
 allow(
   ["PIPELINE"],
-  "deals_link_template deals_set_fields deals_assign deals_claim deals_create deals_delete deals_import deals_move deals_set_status deals_update pipeline_groups_create pipelines_create pipelines_save_stages deals_get deals_history deals_list deals_lost_reasons pipelines_list reports_pipeline",
+  "deals_link_template deals_set_fields deals_assign deals_claim deals_create deals_delete deals_import deals_move deals_set_status deals_update pipeline_groups_create pipelines_create pipelines_save_stages deals_get deals_history deals_list deals_lost_reasons deals_notes_add pipelines_list reports_pipeline",
 );
 allow(["TEMPLATES"], "templates_sync templates_list");
 allow(["INSTAGRAM_INTERACTIONS"], "instagram_interactions instagram_reply");
@@ -49,6 +49,7 @@ allow(
 allow(["DEVICES", "WHATSAPP_QR"], "devices_disconnect devices_list_groups");
 allow(["DEVICES", "DEVICE_WEBHOOKS", ...channels], "devices_update_webhooks");
 allow(["AI_ACTIONS", "PIPELINE", ...inbox], "my_work");
+allow(["PIPELINE", "CONTACTS", ...inbox], "context_get");
 allow(
   [
     "PIPELINE",

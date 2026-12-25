@@ -348,6 +348,10 @@
       "label": "Editar negocio",
       "description": "Valor y datos del negocio."
     },
+    "deal_note": {
+      "label": "Escribir nota en el negocio",
+      "description": "Queda en el historial, con el nombre del agente."
+    },
     "edit_stages": {
       "label": "Editar etapas",
       "description": "Crear, renombrar y reordenar etapas de un origen."

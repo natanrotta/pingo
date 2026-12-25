@@ -431,6 +431,20 @@ export function useDealHistory(pipelineId: string, id: string) {
   });
 }
 
+/** Writes a note in the deal: its history, open then, shows it. */
+export function useAddDealNote(pipelineId: string, id: string) {
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: (text: string) => repositories.pipeline.addDealNote(id, text),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.dealHistory(pipelineId, id),
+      }),
+    onError: (error) => handleError(error),
+  });
+}
+
 /** The deal's contact was saved: its card and the deal read it again. */
 export function useRefreshDealContact(pipelineId: string) {
   const queryClient = useQueryClient();

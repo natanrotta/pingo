@@ -12,6 +12,7 @@ import { ListContactChatsUseCase } from "@modules/conversations/application/use-
 import {
   GetDealHistoryUseCase,
   GetDealUseCase,
+  ListDealNotesUseCase,
   SearchDealsUseCase,
 } from "@modules/pipeline/application/use-case/deals";
 import { ListPipelineGroupsUseCase } from "@modules/pipeline/application/use-case/groups";
@@ -27,11 +28,14 @@ import {
 import { assigneeFilterOf } from "./assignee-argument";
 import { customFieldsOf } from "./record-fields.service";
 import { readTool } from "./read-tool.builder";
-import { wholeUntrusted } from "./tool-answer";
+import { untrusted, wholeUntrusted } from "./tool-answer";
 import type { WhatsAppTool } from "./whatsapp-tools.service";
 
 /** The last lines of the history that `deals_get` brings along. */
 const RECENT_EVENTS = 10;
+const RECENT_NOTES = 10;
+/** Characters of a note in a history, which may have two hundred of them. */
+const HISTORY_TEXT = 500;
 /** The contact's chats that `deals_get` brings along. */
 const CONTACT_CHATS = 10;
 
@@ -140,7 +144,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     hints: READS,
     output: dealsGetOutput,
     title: "Get a deal",
-    description: `One deal by its id: contact, pipeline and stage ids, status, value, tags, assignee, its custom fields with their answers (deals_set_fields writes them), the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most) and the last ${RECENT_EVENTS} lines of its history (the newest first).`,
+    description: `One deal by its id: contact, pipeline and stage ids, status, value, tags, assignee, its custom fields with their answers (deals_set_fields writes them), the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most), the last ${RECENT_NOTES} notes written in it by members and agents (deals_notes_add writes one) and the last ${RECENT_EVENTS} lines of its history, both the newest first.`,
     properties: { dealId: DEAL_ID },
     required: ["dealId"],
     args: DealsGetArgsSchema,
@@ -149,7 +153,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
       const deal = await container
         .resolve(GetDealUseCase)
         .execute(accountId, dealId);
-      const [{ events }, chats, customFields] = await Promise.all([
+      const [{ events }, chats, notes, customFields] = await Promise.all([
         container
           .resolve(GetDealHistoryUseCase)
           .execute({ accountId, dealId, limit: RECENT_EVENTS }),
@@ -158,12 +162,16 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
           contactId: deal.contact.id,
           limit: CONTACT_CHATS,
         }),
+        container
+          .resolve(ListDealNotesUseCase)
+          .execute({ accountId, dealIds: [dealId], limit: RECENT_NOTES }),
         customFieldsOf({ kind: "deal", accountId, id: dealId }),
       ]);
       return wholeUntrusted({
         deal,
         customFields,
         chats,
+        notes,
         recentEvents: events,
       });
     },
@@ -174,8 +182,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     hints: READS,
     output: dealsHistoryOutput,
     title: "A deal's history",
-    description:
-      "What happened to a deal, the newest first: created, moved between stages, won, lost, reopened, who took it or passed it on, chats started, and the actions that waited for the user. 100 lines by default, 200 at most.",
+    description: `What happened to a deal, the newest first: created, moved between stages, won, lost, reopened, who took it or passed it on, the notes written in it (their texts are in notes, by noteId, cut at ${HISTORY_TEXT} characters; deals_get has the last ones whole), chats started, and the actions that waited for the user. 100 lines by default, 200 at most.`,
     properties: {
       dealId: DEAL_ID,
       limit: { type: "integer", minimum: 1, maximum: 200 },
@@ -183,10 +190,11 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     required: ["dealId"],
     args: DealsHistoryArgsSchema,
     run: async (args, { access }) =>
-      wholeUntrusted(
+      untrusted(
         await container
           .resolve(GetDealHistoryUseCase)
           .execute({ ...args, accountId: access.accountId }),
+        HISTORY_TEXT,
       ),
   }),
 

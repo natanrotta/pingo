@@ -389,6 +389,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           pipeline_id: true,
           stage_id: true,
           status: true,
+          value_cents: true,
           stage_entered_at: true,
           created_at: true,
           pipeline: {
@@ -408,6 +409,7 @@ export class PrismaDealsRepository implements IDealsRepository {
         stageName: row.stage.name,
         stageColor: row.stage.color,
         status: row.status,
+        valueCents: row.value_cents === null ? null : Number(row.value_cents),
         stageEnteredAt: row.stage_entered_at.toISOString(),
         createdAt: row.created_at.toISOString(),
         assignee: assigneeOf(row),

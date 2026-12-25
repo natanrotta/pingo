@@ -147,7 +147,10 @@ const chatSummary = (chat: ChatPreviewDTO) => ({
 
 /** One line of a transcript. What a person wrote is data, as in every other
  *  answer: the whole transcript goes fenced. */
-const transcriptLine = (message: ChatMessageDTO): string => {
+export const transcriptLine = (
+  message: ChatMessageDTO,
+  most = TRANSCRIPT_TEXT,
+): string => {
   const who = message.fromMe
     ? message.sentByAgent
       ? `us (agent ${message.sentByAgent.name})`
@@ -158,8 +161,8 @@ const transcriptLine = (message: ChatMessageDTO): string => {
     : (message.content?.text ?? "").trim();
   const said = [
     message.type === "text" ? "" : `[${message.type}]`,
-    [...text].slice(0, TRANSCRIPT_TEXT).join(""),
-    [...text].length > TRANSCRIPT_TEXT ? "…" : "",
+    [...text].slice(0, most).join(""),
+    [...text].length > most ? "…" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -478,7 +481,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
           // Newest first as they come: a transcript reads the other way.
           transcript: [...page.messages]
             .reverse()
-            .map(transcriptLine)
+            .map((message) => transcriptLine(message))
             .join("\n"),
         },
         Number.POSITIVE_INFINITY,

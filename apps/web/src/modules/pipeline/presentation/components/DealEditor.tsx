@@ -19,7 +19,9 @@ import type {
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { DealFieldsTab } from "@/modules/pipeline/presentation/components/DealFieldsTab";
 import { DealHistoryTab } from "@/modules/pipeline/presentation/components/DealHistoryTab";
+import { DealNoteField } from "@/modules/pipeline/presentation/components/DealNoteField";
 import {
+  useAddDealNote,
   useRefreshDealContact,
   useSetDealTags,
   useUpdateDeal,
@@ -86,6 +88,9 @@ export function DealEditor({
   const customFields = useRecordFieldsForm("deal", deal.id);
   const [form, setForm] = useState<DealDraft>(() => draftOf(deal));
   const updateStatus = useUpdateDealStatus(pipelineId);
+  const addNote = useAddDealNote(pipelineId, deal.id);
+  const [note, setNote] = useState("");
+  const hasNote = note.trim() !== "";
   // A lost deal's reason, when another is picked here.
   const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const change = <K extends keyof DealDraft>(field: K, value: DealDraft[K]) =>
@@ -111,18 +116,31 @@ export function DealEditor({
     stageChanged ||
     statusChanged ||
     reasonChanged ||
+    hasNote ||
     customFields.hasChanges ||
     contactForm.hasChanges;
   const isSaving =
     updateDeal.isPending ||
     setDealTags.isPending ||
     updateStatus.isPending ||
+    addNote.isPending ||
     customFields.isSaving ||
     contactForm.isSaving;
 
   useEffect(() => {
     onStateChange({ hasChanges, isSaving });
   }, [hasChanges, isSaving, onStateChange]);
+
+  const saveNote = async () => {
+    try {
+      await addNote.mutateAsync(note.trim());
+      setNote("");
+      return true;
+    } catch {
+      // Said by the hook; what was typed stays.
+      return false;
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -135,6 +153,7 @@ export function DealEditor({
       void refreshContact(deal.id);
     }
     if ((await customFields.save()) === "invalid") return onTabChange("fields");
+    if (hasNote && !(await saveNote())) return onTabChange("history");
     try {
       await Promise.all([
         valueChanged
@@ -162,6 +181,7 @@ export function DealEditor({
       valueChanged ||
       tagsChanged ||
       reasonChanged ||
+      hasNote ||
       customFields.hasChanges ||
       contactForm.hasChanges
     )
@@ -234,7 +254,18 @@ export function DealEditor({
               tags={tags}
             />
           ) : (
-            <DealHistoryTab pipelineId={pipelineId} dealId={deal.id} />
+            <DealHistoryTab
+              pipelineId={pipelineId}
+              dealId={deal.id}
+              noteField={
+                <DealNoteField
+                  text={note}
+                  onTextChange={setNote}
+                  isAdding={addNote.isPending}
+                  onAdd={() => void saveNote()}
+                />
+              }
+            />
           )}
         </Box>
       </PageTabs>

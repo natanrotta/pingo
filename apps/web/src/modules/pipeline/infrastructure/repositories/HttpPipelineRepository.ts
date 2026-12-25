@@ -27,6 +27,7 @@ import type {
   DealCard,
   DealFilter,
   DealHistory,
+  DealNote,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -232,6 +233,12 @@ export class HttpPipelineRepository implements PipelineRepository {
   getDealHistory(id: string, signal?: AbortSignal): Promise<DealHistory> {
     return httpClient.get<never, DealHistory>(`/pipeline/deals/${id}/history`, {
       signal,
+    });
+  }
+
+  addDealNote(id: string, text: string): Promise<DealNote> {
+    return httpClient.post<never, DealNote>(`/pipeline/deals/${id}/notes`, {
+      text,
     });
   }
 

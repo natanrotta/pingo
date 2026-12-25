@@ -70,7 +70,8 @@
     "reopened": "Reopened in the {{stage}} stage",
     "removed": "Removed from {{pipeline}} ({{stage}} stage)",
     "stalled_one": "Stalled in {{stage}} for more than {{count}} day",
-    "stalled_other": "Stalled in {{stage}} for more than {{count}} days"
+    "stalled_other": "Stalled in {{stage}} for more than {{count}} days",
+    "noteAdded": "Note added"
   },
   "lead": {
     "received": "Lead received by {{webhook}}",

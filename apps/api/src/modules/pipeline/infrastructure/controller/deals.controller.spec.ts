@@ -208,4 +208,20 @@ describe("DealsController", () => {
     expect(status).toHaveBeenLastCalledWith(200);
     expect(json).toHaveBeenLastCalledWith({ ok: true, data: { events: [] } });
   });
+
+  it("addNote → 201 with the note, written by the session's member", async () => {
+    mockExecute.mockResolvedValue({ id: "n1" });
+    const { req, res, status, json } = mockReqRes({
+      body: { text: "Quer proposta" },
+    });
+    await controller.addNote(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      dealId: "x1",
+      text: "Quer proposta",
+      origin: byUser,
+    });
+    expect(status).toHaveBeenLastCalledWith(201);
+    expect(json).toHaveBeenLastCalledWith({ ok: true, data: { id: "n1" } });
+  });
 });

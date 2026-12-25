@@ -3,6 +3,7 @@ import { DI_TOKENS } from "@core/container/tokens";
 import type { AccountHistoryDTO } from "@pingo/shared-types";
 import type { IAccountEventsRepository } from "@modules/activity/domain/repository/account-events-repository.interface";
 import { historyLimit } from "@modules/activity/domain/value-object/history-limit";
+import type { IDealNotesRepository } from "@modules/pipeline/domain/repository/deal-notes-repository.interface";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { dealNotFound } from "@modules/pipeline/domain/value-object/pipeline-errors";
 
@@ -12,7 +13,7 @@ export interface GetDealHistoryInput {
   limit?: number;
 }
 
-/** What happened to a deal, the newest first. */
+/** What happened to a deal, the newest first, with the notes written in it. */
 @injectable()
 export class GetDealHistoryUseCase {
   constructor(
@@ -20,6 +21,8 @@ export class GetDealHistoryUseCase {
     private readonly deals: IDealsRepository,
     @inject(DI_TOKENS.AccountEventsRepository)
     private readonly events: IAccountEventsRepository,
+    @inject(DI_TOKENS.DealNotesRepository)
+    private readonly notes: IDealNotesRepository,
   ) {}
 
   async execute({
@@ -28,11 +31,22 @@ export class GetDealHistoryUseCase {
     limit,
   }: GetDealHistoryInput): Promise<AccountHistoryDTO> {
     if (!(await this.deals.findById(accountId, dealId))) throw dealNotFound();
-    const events = await this.events.listByDeal(
+    const lines = await this.events.listByDeal(
       accountId,
       dealId,
       historyLimit(limit),
     );
-    return { events: events.map((event) => event.toJSON()) };
+    const events = lines.map((event) => event.toJSON());
+    const notes = await this.notes.findByIds(
+      accountId,
+      dealId,
+      events.flatMap((event) =>
+        event.type === "deal.note_added" ? [event.payload.noteId] : [],
+      ),
+    );
+    return {
+      events,
+      notes: Object.fromEntries(notes.map(({ id, text }) => [id, text])),
+    };
   }
 }

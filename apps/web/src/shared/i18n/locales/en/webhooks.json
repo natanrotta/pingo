@@ -130,7 +130,8 @@
       "reopened": "Deal reopened",
       "assigned": "Deal changed assignee",
       "removed": "Deal removed",
-      "stalled": "Deal stalled in its stage"
+      "stalled": "Deal stalled in its stage",
+      "note_added": "Note added to the deal"
     },
     "lead": {
       "received": "Lead received by a webhook"

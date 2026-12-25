@@ -303,7 +303,13 @@
       }
     },
     "history": {
-      "emptyDescription": "O que acontecer com este negócio aparece aqui."
+      "emptyDescription": "O que acontecer com este negócio aparece aqui.",
+      "note": {
+        "label": "Nova nota",
+        "placeholder": "O que a equipe e os agentes precisam saber deste negócio",
+        "help": "O contato não vê. Depois de adicionada, a nota não é editada nem apagada.",
+        "add": "Adicionar nota"
+      }
     },
     "card": {
       "lostReason": "Motivo da perda: {{reason}}"

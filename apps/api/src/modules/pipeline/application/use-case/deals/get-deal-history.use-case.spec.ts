@@ -5,6 +5,7 @@ import {
   HISTORY_MAX_LIMIT,
 } from "@modules/activity/domain/value-object/history-limit";
 import { InMemoryAccountEventsRepository } from "@modules/activity/test/in-memory-account-events.repository";
+import { InMemoryDealNotesRepository } from "@modules/pipeline/test/in-memory-deal-notes.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { GetDealHistoryUseCase } from "./get-deal-history.use-case";
@@ -18,6 +19,7 @@ const setup = async () => {
     tagIds: [],
   }))!;
   const events = new InMemoryAccountEventsRepository();
+  const notes = new InMemoryDealNotesRepository();
   let minute = 0;
   const seed = (
     fact: AccountEventFact,
@@ -37,8 +39,9 @@ const setup = async () => {
     ...world,
     deal,
     events,
+    notes,
     seed,
-    sut: new GetDealHistoryUseCase(world.deals, events),
+    sut: new GetDealHistoryUseCase(world.deals, events, notes),
   };
 };
 
@@ -97,6 +100,21 @@ describe("GetDealHistoryUseCase", () => {
       },
       expect.objectContaining({ type: "deal.created", actor: ana }),
     ]);
+  });
+
+  it("brings the text of the notes its lines tell of, and of no other", async () => {
+    const { sut, deal, notes, seed } = await setup();
+    const write = (text: string) =>
+      notes.create("a", { dealId: deal.id, author: null, text });
+    const told = await write("Quer desconto");
+    await write("Mais antiga que as linhas lidas");
+    seed(
+      { type: "deal.note_added", payload: { noteId: told.id } },
+      SYSTEM_ORIGIN,
+    );
+    const history = await sut.execute({ accountId: "a", dealId: deal.id });
+    expect(history.notes).toEqual({ [told.id]: "Quer desconto" });
+    expect(history.events[0]).toMatchObject({ payload: { noteId: told.id } });
   });
 
   it("reads 100 lines unless told, and never more than 200", async () => {

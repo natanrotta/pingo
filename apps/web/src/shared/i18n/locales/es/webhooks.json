@@ -130,7 +130,8 @@
       "reopened": "Negocio reabierto",
       "assigned": "Negocio cambió de responsable",
       "removed": "Negocio quitado",
-      "stalled": "Negocio parado en la etapa"
+      "stalled": "Negocio parado en la etapa",
+      "note_added": "Nota agregada al negocio"
     },
     "lead": {
       "received": "Lead recibido por un webhook"

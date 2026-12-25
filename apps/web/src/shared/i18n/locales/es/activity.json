@@ -70,7 +70,8 @@
     "reopened": "Reabierto en la etapa {{stage}}",
     "removed": "Quitado de {{pipeline}} (etapa {{stage}})",
     "stalled_one": "Parado en {{stage}} desde hace más de {{count}} día",
-    "stalled_other": "Parado en {{stage}} desde hace más de {{count}} días"
+    "stalled_other": "Parado en {{stage}} desde hace más de {{count}} días",
+    "noteAdded": "Nota agregada"
   },
   "lead": {
     "received": "Lead recibido por {{webhook}}",

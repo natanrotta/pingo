@@ -17,6 +17,7 @@ import {
 } from "@modules/contacts/application/dto/tag.dto";
 import {
   CreateDealDTOSchema,
+  CreateDealNoteDTOSchema,
   DealFilterDTOSchema,
   ListDealsDTOSchema,
   UpdateDealDTOSchema,
@@ -195,6 +196,10 @@ export const DealsUpdateArgsSchema = UpdateDealDTOSchema.partial()
   .refine(({ dealId: _dealId, ...changes }) => sent(changes), {
     ...NOTHING_TO_CHANGE,
   });
+
+export const DealsNotesAddArgsSchema = CreateDealNoteDTOSchema.extend({
+  dealId: id,
+}).strict();
 
 /** `expectedStageIds` are the stages the agent read (the two fixed ones may
  *  be among them): when sent, a pipeline whose stages are no longer those is

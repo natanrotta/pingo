@@ -190,6 +190,7 @@ model account {
   pipeline_webhooks        pipeline_webhook[]
   pipeline_stages          pipeline_stage[]
   deals                    deal[]
+  deal_notes               deal_note[]
   deal_tags                deal_tag[]
   deal_lost_reasons        deal_lost_reason[]
   custom_field_templates   custom_field_template[]
@@ -292,6 +293,7 @@ model agent {
   account           account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   chats             chat[]
   deals             deal[]
+  deal_notes        deal_note[]
   pipeline_webhooks pipeline_webhook[]
   actions           ai_action[]
   oauth_grants      oauth_grant[]
@@ -346,6 +348,7 @@ model user {
   ai_notification_settings   ai_notification_settings[]
   oauth_grants               oauth_grant[]
   assigned_deals             deal[]
+  deal_notes                 deal_note[]
   assigned_pipeline_webhooks pipeline_webhook[]
   scheduled_messages         scheduled_message[]
 
@@ -1923,6 +1926,7 @@ model deal {
   tags             deal_tag[]
   custom_templates deal_custom_template[]
   custom_values    deal_custom_value[]
+  notes            deal_note[]
 
   @@unique([id, account_id])
   @@unique([stage_id, position])
@@ -1932,6 +1936,28 @@ model deal {
   @@index([reopen_stage_id])
   @@index([account_id, assignee_agent_id])
   @@map("deal")
+}
+
+/// What a member or an agent wrote about a deal. Only ever inserted.
+model deal_note {
+  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  deal_id         String
+  /// At most one (`deal_note_author_chk`): none when the member is gone.
+  author_user_id  String?
+  author_agent_id String?
+  text            String   @db.VarChar(2000)
+  created_at      DateTime @default(now())
+
+  account      account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  deal         deal    @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  author_user  user?   @relation(fields: [author_user_id], references: [id], onDelete: SetNull)
+  author_agent agent?  @relation(fields: [author_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+
+  @@index([deal_id, created_at(sort: Desc), id])
+  @@index([account_id, author_agent_id])
+  @@index([author_user_id])
+  @@map("deal_note")
 }
 
 /// A reason a deal was lost: an option of the account, picked from a list. The

@@ -445,6 +445,7 @@ describe("ContactModal", () => {
       stageId: "s1",
       stageName: "Qualificação",
       stageColor: "blue" as const,
+      valueCents: null,
       status: "OPEN" as const,
       stageEnteredAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
       assignee: {

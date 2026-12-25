@@ -152,6 +152,9 @@
     "update": {
       "title": "Edit deal"
     },
+    "note": {
+      "title": "Write a note in the deal"
+    },
     "stages": {
       "title": "Edit stages",
       "after": "Stages after the change:",
@@ -183,7 +186,8 @@
       "group": "Group",
       "color": "Color",
       "emoji": "Emoji",
-      "search": "Search"
+      "search": "Search",
+      "note": "Note"
     }
   },
   "email": {
@@ -363,6 +367,7 @@
       "remove_deal": "The deal leaves the pipeline; the contact stays.",
       "deal_owner": "The deal goes to the new assignee.",
       "edit_deal": "The deal's details are changed.",
+      "deal_note": "The note is written in the deal's history.",
       "edit_stages": "The stages of the pipeline are changed.",
       "create_pipe": "The pipeline or group is created for the whole account.",
       "create_campaign": "The campaign is created as a draft.",

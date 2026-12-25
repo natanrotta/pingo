@@ -48,6 +48,7 @@ export const DEAL_PAGE_SIZE = 30;
 
 /** A deal's value, in cents (R$ 99.999.999.999,99 at most). */
 export const MAX_DEAL_VALUE_CENTS = 9_999_999_999_999;
+export const MAX_DEAL_NOTE_LENGTH = 2000;
 
 /** The most tags a deal has of its own. */
 export const MAX_DEAL_TAGS = 50;
@@ -219,6 +220,22 @@ export interface DealContactDTO {
   avatarRef: AvatarRef;
 }
 
+/** What somebody wrote about a deal, in plain text. It is never edited nor
+ *  deleted: another note corrects it. */
+export interface DealNoteDTO {
+  id: string;
+  dealId: string;
+  text: string;
+  /** Null when the member who wrote it has no account any more. */
+  author: AssigneeDTO | null;
+  createdAt: string;
+}
+
+/** `POST /pipeline/deals/:id/notes` body; answers the `DealNoteDTO` (201). */
+export interface CreateDealNoteRequestDTO {
+  text: string;
+}
+
 /** A deal on the board and in the drawer. */
 export interface DealCardDTO {
   id: string;
@@ -259,6 +276,7 @@ export interface ContactDealDTO {
   stageName: string;
   stageColor: TagColor;
   status: DealStatus;
+  valueCents: number | null;
   /** Since when it is in its stage. */
   stageEnteredAt: string;
   assignee: AssigneeDTO | null;

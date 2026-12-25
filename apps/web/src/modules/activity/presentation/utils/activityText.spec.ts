@@ -275,6 +275,7 @@ describe("activity text", () => {
         stageEnteredAt: "2026-12-01T10:00:00.000Z",
         stalledDays: 5,
       },
+      "deal.note_added": { noteId: "n1" },
       "lead.received": {
         webhookId: "w1",
         webhookName: "Site",
