@@ -17,7 +17,8 @@ import {
 /** Changes what a webhook hears, or pauses it and starts it again. Started
  *  again, what it was owed before the pause goes out, and what happened during
  *  it does not. Another URL has another secret, answered here once: who had
- *  the old address must not be able to sign for the new one. */
+ *  the old address must not be able to sign for the new one. What waited for
+ *  the old one goes to it, with every attempt ahead. */
 @injectable()
 export class UpdateAccountWebhookUseCase {
   constructor(
@@ -58,7 +59,7 @@ export class UpdateAccountWebhookUseCase {
       }),
     });
     if (!webhook) throw accountWebhookNotFound();
-    if (change.paused === false) {
+    if (secret || change.paused === false) {
       await this.queue.deliver({ accountId, webhookId: id });
     }
     // What changed, never the URL: it can carry a token.

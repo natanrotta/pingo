@@ -16,7 +16,7 @@ export interface NewAccountWebhook {
 
 export interface AccountWebhookChange {
   url?: string | undefined;
-  /** Of the new URL. */
+  /** Of the new URL: with it, what waits starts its attempts over, now. */
   sealedSecret?: string | undefined;
   eventTypes?: AccountEventType[] | undefined;
   pipelineIds?: string[] | undefined;

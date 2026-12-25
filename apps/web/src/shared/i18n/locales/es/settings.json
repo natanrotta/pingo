@@ -411,7 +411,7 @@
     },
     "events": "Eventos · {{count}}",
     "eventsIntro": "El cuerpo que entregan los webhooks de la cuenta y que devuelve la herramienta events_list. Cada POST va firmado con el secreto del webhook, según Standard Webhooks (webhook-signature) y en X-Signature; responde 2xx para confirmarlo. Si no, Pingo lo intenta de nuevo, con el mismo eventId. Nunca lleva el texto de un mensaje, un teléfono, un correo ni el valor de un campo personalizado.",
-    "batchHint": "Una importación o acción masiva llega una sola vez, con cuántos eventos tuvo de cada tipo. Lee cada uno con events_list y el batchId.",
+    "batchHint": "Una importación o acción masiva llega una sola vez, con cuántos eventos tuvo de cada tipo. Lee cada uno con events_list y el batchId. El seq es el del último evento de la operación, por eso puede llegar después de un evento con un seq mayor.",
     "eventBody": "Cuerpo entregado",
     "mass": "En masa"
   },

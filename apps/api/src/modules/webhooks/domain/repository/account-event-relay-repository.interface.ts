@@ -1,4 +1,8 @@
-import type { AccountEventType } from "@pingo/shared-types";
+import type {
+  AccountEventType,
+  DeviceType,
+  PlatformFeature,
+} from "@pingo/shared-types";
 import type { DeliveredEvent } from "../entity/webhook-delivery.entity";
 
 /** A mass operation somebody listens to, until it goes quiet. */
@@ -14,6 +18,14 @@ export interface BatchCount {
   type: AccountEventType;
   pipelineId: string | null;
   count: number;
+}
+
+/** What of a batch is counted. */
+export interface BatchReading {
+  since: Date;
+  types: readonly AccountEventType[];
+  /** Of the events of a chat. */
+  channels: readonly DeviceType[];
 }
 
 export interface NewAccountDelivery {
@@ -44,12 +56,13 @@ export interface IAccountEventRelayRepository {
   /** The accounts with events to number, or with a batch gone quiet. */
   pending(limit: number): Promise<string[]>;
   listBatches(accountId: string): Promise<AccountEventBatch[]>;
-  /** What happened in it from `since` on. */
   countBatch(
     accountId: string,
     batch: AccountEventBatch,
-    since: Date,
+    reading: BatchReading,
   ): Promise<BatchCount[]>;
+  /** The modules that are on in the account. */
+  activeModules(accountId: string): Promise<PlatformFeature[]>;
   /** All of it, or nothing. False when the position had moved. */
   fanOut(fanOut: AccountFanOut): Promise<boolean>;
 }

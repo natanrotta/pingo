@@ -281,6 +281,70 @@ describe.skipIf(noTestDatabase)("an account's events (Postgres)", () => {
     expect(await deliveries.pendingLines(10, accountId)).toHaveLength(1);
   });
 
+  it("tells nothing of a module or a channel that is off, one by one or counted", async () => {
+    await listen(["deal.won", "chat.assigned"]);
+    await prisma.account_feature.deleteMany({
+      where: { account_id: accountId, key: { in: ["PIPELINE", "INSTAGRAM"] } },
+    });
+    const assigned = (channel: "WHATSAPP" | "INSTAGRAM", batchId?: string) =>
+      prisma.$transaction((tx) =>
+        appendAccountEvents(tx, {
+          accountId,
+          type: "chat.assigned",
+          payload: { to: null, from: null, taken: false, channel, chatId: "c" },
+          chatId: "c",
+          origin: { ...SYSTEM_ORIGIN, ...(batchId && { batchId }) },
+        }),
+      );
+    await append();
+    await assigned("INSTAGRAM");
+    await assigned("WHATSAPP");
+    const batchId = randomUUID();
+    await append("deal.won", { ...SYSTEM_ORIGIN, batchId });
+    await assigned("INSTAGRAM", batchId);
+    await assigned("WHATSAPP", batchId);
+    await relay.execute(accountId);
+    await prisma.account_event_batch.updateMany({
+      where: { account_id: accountId },
+      data: { due_at: new Date(0) },
+    });
+    await relay.execute(accountId);
+    expect((await rows()).map((row) => JSON.parse(row.payload))).toMatchObject([
+      { type: "chat.assigned", seq: 3, data: { channel: "WHATSAPP" } },
+      { type: "batch.completed", data: { counts: { "chat.assigned": 1 } } },
+    ]);
+  });
+
+  it("another URL gets at once what waited for the old one, from the first attempt", async () => {
+    const work = await listen();
+    await append();
+    await relay.execute(accountId);
+    sender.result = {
+      ok: false,
+      retryable: true,
+      statusCode: 500,
+      error: "http_error",
+    };
+    await deliver.execute(work);
+    expect(await deliver.execute(work)).toBeInstanceOf(Date);
+    expect(sender.sent).toHaveLength(1);
+
+    sender.result = { ok: true, statusCode: 200 };
+    await webhooks.update(accountId, work.webhookId, {
+      url: "https://new.example.com/hook",
+      sealedSecret: cipher.seal(
+        accountWebhookSecretContext(work.webhookId),
+        "whsec_bmV3",
+      ),
+    });
+    await deliver.execute(work);
+    expect(sender.sent.at(-1)).toMatchObject({
+      url: "https://new.example.com/hook",
+      secret: "whsec_bmV3",
+    });
+    expect(await rows()).toMatchObject([{ status: "DELIVERED", attempts: 1 }]);
+  });
+
   it("a paused one keeps what it was owed, and gets nothing new", async () => {
     const work = await listen();
     await append();

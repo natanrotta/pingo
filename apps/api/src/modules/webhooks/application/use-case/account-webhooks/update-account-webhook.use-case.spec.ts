@@ -48,7 +48,7 @@ describe("UpdateAccountWebhookUseCase", () => {
   });
 
   it("gives another URL another secret, answered once", async () => {
-    const { update, webhooks, cipher, logger } = setup();
+    const { update, webhooks, queue, cipher, logger } = setup();
     const url = "https://new.example.com/hook";
     const { secret } = await update({ url });
     expect(secret).toMatch(/^whsec_/);
@@ -70,8 +70,12 @@ describe("UpdateAccountWebhookUseCase", () => {
       expect.any(String),
     );
 
+    // What waited for the old one goes to it at once.
+    expect(queue.deliver).toHaveBeenCalledTimes(1);
+
     // The form sends the URL back as it was.
     expect(await update({ url: URL })).not.toHaveProperty("secret");
+    expect(queue.deliver).toHaveBeenCalledTimes(1);
   });
 
   it("started again, asks for what it was owed", async () => {

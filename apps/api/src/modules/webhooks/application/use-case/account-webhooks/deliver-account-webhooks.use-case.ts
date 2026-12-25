@@ -10,7 +10,10 @@ import {
 } from "@modules/webhooks/application/service/line-deliverer";
 import { accountWebhookSecretContext } from "@modules/webhooks/domain/entity/account-webhook.entity";
 import type { WebhookDelivery } from "@modules/webhooks/domain/entity/webhook-delivery.entity";
-import type { IWebhookSender } from "@modules/webhooks/domain/provider/webhook-sender.interface";
+import type {
+  IWebhookSender,
+  WebhookResult,
+} from "@modules/webhooks/domain/provider/webhook-sender.interface";
 import type { IAccountWebhooksRepository } from "@modules/webhooks/domain/repository/account-webhooks-repository.interface";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import type { AccountWebhookWork } from "@modules/webhooks/domain/value-object/delivery-work";
@@ -23,6 +26,8 @@ import type {
 
 /** What a receiver answers when it is not there any more. */
 const GONE = 410;
+/** What it answers to a signature it does not know. */
+const NOT_SIGNED_FOR_IT = [401, 403];
 
 /**
  * Sends what one webhook of the account is owed, in order. Too many given up
@@ -63,6 +68,16 @@ export class DeliverAccountWebhooksUseCase extends LineDeliverer<AccountWebhookW
     return secret
       ? { url: webhook.url, secret, receiverSecret: secret }
       : "unreadable";
+  }
+
+  /** A new URL has a new secret, and the receiver is given it a moment later. */
+  protected override mayPass(
+    refusal: Extract<WebhookResult, { ok: false }>,
+  ): boolean {
+    return (
+      super.mayPass(refusal) ||
+      NOT_SIGNED_FOR_IT.includes(refusal.statusCode ?? 0)
+    );
   }
 
   protected override async settled(

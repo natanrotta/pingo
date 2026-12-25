@@ -1,11 +1,16 @@
 import { injectable } from "tsyringe";
-import type { AccountEventType } from "@pingo/shared-types";
+import {
+  type AccountEventType,
+  normalizeSeatFeatures,
+  type PlatformFeature,
+} from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type {
   AccountEventBatch,
   AccountFanOut,
   BatchCount,
+  BatchReading,
   IAccountEventRelayRepository,
 } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
 
@@ -44,7 +49,7 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
   async countBatch(
     accountId: string,
     { batchId, fromSeq, lastSeq }: AccountEventBatch,
-    since: Date,
+    { since, types, channels }: BatchReading,
   ): Promise<BatchCount[]> {
     try {
       const rows = await prisma.account_event.groupBy({
@@ -54,6 +59,13 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
           batch_id: batchId,
           seq: { gte: fromSeq, lte: lastSeq },
           occurred_at: { gte: since },
+          type: { in: [...types] },
+          OR: [
+            { type: { not: "chat.assigned" } },
+            ...channels.map((channel) => ({
+              payload: { path: ["channel"], equals: channel },
+            })),
+          ],
         },
         _count: { _all: true },
       });
@@ -62,6 +74,18 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
         pipelineId: row.pipeline_id,
         count: row._count._all,
       }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async activeModules(accountId: string): Promise<PlatformFeature[]> {
+    try {
+      const rows = await prisma.account_feature.findMany({
+        where: { account_id: accountId },
+        select: { key: true },
+      });
+      return normalizeSeatFeatures(rows.map(({ key }) => key));
     } catch (error) {
       throw mapPrismaError(error);
     }

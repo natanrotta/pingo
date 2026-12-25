@@ -1,8 +1,13 @@
 import { inject, injectable } from "tsyringe";
-import { ACCOUNT_EVENT_TYPES, DEVICE_TYPES } from "@pingo/shared-types";
-import type {
-  AccountEventType,
-  BatchCompletedMessage,
+import {
+  ACCOUNT_EVENT_TYPES,
+  type AccountEventType,
+  type BatchCompletedMessage,
+  channelsFor,
+  DEVICE_TYPES,
+  type DeviceType,
+  type PlatformFeature,
+  readableEventTypes,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
@@ -28,6 +33,25 @@ export const BATCH_QUIET_MS = 15_000;
 /** A mass operation is told once; the rows of a chat's start are one event. */
 const batchOf = ({ type, subject }: AccountEventRecord): string | null =>
   type === "chat.started" ? null : subject.batchId;
+
+/** What the modules of the account show of its log: an event of one that is
+ *  off is numbered, and told to nobody. */
+class Shown {
+  readonly types: readonly AccountEventType[];
+  readonly channels: readonly DeviceType[];
+
+  constructor(modules: readonly PlatformFeature[]) {
+    this.types = readableEventTypes(modules);
+    this.channels = channelsFor(modules);
+  }
+
+  has({ type, payload }: AccountEventRecord): boolean {
+    return (
+      this.types.includes(type) &&
+      (!("channel" in payload) || this.channels.includes(payload.channel))
+    );
+  }
+}
 
 /**
  * Gives the new events of an account their position (`seq`) and turns them
@@ -70,12 +94,17 @@ export class RelayAccountEventsUseCase {
     );
     if (events.length === 0 && batches.size === 0) return null;
 
-    const listening = await this.webhooks.listListening(accountId);
+    const [listening, modules] = await Promise.all([
+      this.webhooks.listListening(accountId),
+      this.relays.activeModules(accountId),
+    ]);
+    const shown = new Shown(modules);
     const now = new Date();
     const deliveries: NewAccountDelivery[] = [];
     const grown = new Set<string>();
     events.forEach((event, index) => {
       const seq = fromSeq + index + 1;
+      if (!shown.has(event)) return;
       const batchId = batchOf(event);
       if (batchId) {
         // Nobody to tell: the batch is not followed.
@@ -112,7 +141,9 @@ export class RelayAccountEventsUseCase {
       ({ dueAt }) => listening.length === 0 || (!more && dueAt <= now),
     );
     for (const batch of over) {
-      deliveries.push(...(await this.tell(accountId, batch, listening, now)));
+      deliveries.push(
+        ...(await this.tell(accountId, batch, listening, shown, now)),
+      );
       batches.delete(batch.batchId);
     }
 
@@ -140,6 +171,7 @@ export class RelayAccountEventsUseCase {
     accountId: string,
     batch: AccountEventBatch,
     listening: AccountWebhook[],
+    shown: Shown,
     now: Date,
   ): Promise<NewAccountDelivery[]> {
     if (listening.length === 0) return [];
@@ -158,7 +190,11 @@ export class RelayAccountEventsUseCase {
       for (const { type, pipelineId, count } of await this.relays.countBatch(
         accountId,
         batch,
-        webhook.listensSince,
+        {
+          since: webhook.listensSince,
+          types: shown.types,
+          channels: shown.channels,
+        },
       )) {
         if (webhook.chose(type, pipelineId)) {
           counts[type] = (counts[type] ?? 0) + count;

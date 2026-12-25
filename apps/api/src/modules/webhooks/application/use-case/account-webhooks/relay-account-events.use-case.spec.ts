@@ -1,3 +1,4 @@
+import { PLATFORM_FEATURES, type PlatformFeature } from "@pingo/shared-types";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
 import type { AccountEventRecord } from "@modules/activity/domain/value-object/event-message";
 import type { IAccountEventRelayRepository } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
@@ -60,6 +61,9 @@ const setup = (events: AccountEventRecord[], lastSeq = 0) => {
     countBatch: vi
       .fn<IAccountEventRelayRepository["countBatch"]>()
       .mockResolvedValue([]),
+    activeModules: vi.fn(async (): Promise<PlatformFeature[]> => [
+      ...PLATFORM_FEATURES,
+    ]),
     fanOut: vi.fn<IAccountEventRelayRepository["fanOut"]>(
       async ({ eventIds }) => {
         waiting.splice(0, eventIds.length);
@@ -132,6 +136,39 @@ describe("RelayAccountEventsUseCase", () => {
       expect(relays.fanOut.mock.calls[0]![0].deliveries).toEqual([]);
       expect(queue.deliver).not.toHaveBeenCalled();
     }
+  });
+
+  it("tells nobody of a module that is off, nor of a channel", async () => {
+    const chat = (channel: "WHATSAPP" | "INSTAGRAM") =>
+      event(
+        "chat.assigned",
+        { chatId: "c1" },
+        {
+          payload: {
+            to: null,
+            from: null,
+            taken: false,
+            channel,
+            chatId: "c1",
+          },
+        },
+      );
+    const read = chat("INSTAGRAM");
+    const { sut, relays, webhooks } = setup([
+      event("deal.won"),
+      event("deal.won", { batchId: "b1" }),
+      chat("WHATSAPP"),
+      read,
+    ]);
+    relays.activeModules.mockResolvedValue(["CONTACTS", "INBOX", "INSTAGRAM"]);
+    webhooks.listListening.mockResolvedValue([
+      makeAccountWebhook({ eventTypes: ["deal.won", "chat.assigned"] }),
+    ]);
+    await sut.execute(ACCOUNT);
+    const { eventIds, deliveries, open } = relays.fanOut.mock.calls[0]![0];
+    expect(eventIds).toHaveLength(4);
+    expect(open).toEqual([]);
+    expect(deliveries.map((d) => d.event.eventId)).toEqual([read.id]);
   });
 
   it("holds a mass operation, and comes back when it may be over", async () => {
@@ -219,8 +256,12 @@ describe("RelayAccountEventsUseCase", () => {
     feed.list.mockResolvedValue([
       { ...event("deal.won", { batchId: "b1" }), seq: 10 },
     ]);
-    relays.countBatch.mockImplementation(async (_account, _batch, from) => [
-      { type: "deal.won", pipelineId: "p1", count: from === since ? 1 : 3 },
+    relays.countBatch.mockImplementation(async (_account, _batch, reading) => [
+      {
+        type: "deal.won",
+        pipelineId: "p1",
+        count: reading.since === since ? 1 : 3,
+      },
     ]);
     webhooks.listListening.mockResolvedValue([
       makeAccountWebhook({ id: "all", eventTypes: ["deal.won"] }),

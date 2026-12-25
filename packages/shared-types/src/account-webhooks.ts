@@ -142,6 +142,8 @@ export type AccountEventMessage<
 export interface BatchCompletedMessage {
   eventId: string;
   type: "batch.completed";
+  /** Of its last event: it waited, so one with a higher `seq` may have come
+   *  before it. */
   seq: number;
   timestamp: string;
   actor: WebhookAssigneeDTO;

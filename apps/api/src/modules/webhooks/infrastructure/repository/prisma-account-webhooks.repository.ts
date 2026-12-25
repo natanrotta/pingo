@@ -133,6 +133,16 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
           },
         });
         const now = new Date();
+        if (sealedSecret !== undefined) {
+          await tx.webhook_delivery.updateMany({
+            where: {
+              account_webhook_id: id,
+              account_webhook: { account_id: accountId },
+              status: "PENDING",
+            },
+            data: { attempts: 0, next_attempt_at: now },
+          });
+        }
         if (paused === true) {
           await tx.account_webhook.updateMany({
             where: { ...where, paused_at: null },

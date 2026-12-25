@@ -80,6 +80,17 @@ describe("DeliverAccountWebhooksUseCase", () => {
     expect(webhooks.recordDead).not.toHaveBeenCalled();
   });
 
+  it.each([401, 403])(
+    "tries again after a %i: the new secret may still be on its way",
+    async (status) => {
+      const { run, webhooks } = setup(failed(status, false));
+      await run();
+      expect(webhooks.recordDead).not.toHaveBeenCalled();
+      await run(8);
+      expect(webhooks.recordDead).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("the eighth one is: it counts, and warns nobody yet", async () => {
     const { run, webhooks, mail } = setup(failed(500, true));
     await run(8);

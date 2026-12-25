@@ -411,7 +411,7 @@
     },
     "events": "Events · {{count}}",
     "eventsIntro": "The body the account's webhooks deliver and the events_list tool returns. Every POST is signed with the webhook's secret, as Standard Webhooks do (webhook-signature) and in X-Signature; answer 2xx to confirm it. Otherwise Pingo tries again, with the same eventId. It never holds the text of a message, a phone, an e-mail or the value of a custom field.",
-    "batchHint": "An import or a bulk action arrives once, with how many events of each type it had. Read each one with events_list and the batchId.",
+    "batchHint": "An import or a bulk action arrives once, with how many events of each type it had. Read each one with events_list and the batchId. Its seq is the one of its last event, so it can arrive after an event with a higher seq.",
     "eventBody": "Delivered body",
     "mass": "Bulk"
   },

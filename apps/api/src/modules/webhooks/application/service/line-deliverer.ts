@@ -1,5 +1,8 @@
 import type { WebhookDelivery } from "@modules/webhooks/domain/entity/webhook-delivery.entity";
-import type { IWebhookSender } from "@modules/webhooks/domain/provider/webhook-sender.interface";
+import type {
+  IWebhookSender,
+  WebhookResult,
+} from "@modules/webhooks/domain/provider/webhook-sender.interface";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import type { AnyDeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
 import type { AppConfig } from "@shared/provider/app-config.interface";
@@ -45,6 +48,11 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     work: Work,
   ): Promise<Destination | NoDestination>;
 
+  /** Whether a refusal may pass by itself. */
+  protected mayPass(refusal: Extract<WebhookResult, { ok: false }>): boolean {
+    return refusal.retryable;
+  }
+
   /** After the result was saved. */
   protected async settled(
     _delivery: WebhookDelivery<Work>,
@@ -85,7 +93,8 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
       return;
     }
     const retryAt =
-      result.retryable && delivery.attempts < this.config.WEBHOOK_MAX_ATTEMPTS
+      this.mayPass(result) &&
+      delivery.attempts < this.config.WEBHOOK_MAX_ATTEMPTS
         ? new Date(Date.now() + this.retryDelay(delivery.attempts))
         : null;
     await this.fail(delivery, result.statusCode, result.error, retryAt);
