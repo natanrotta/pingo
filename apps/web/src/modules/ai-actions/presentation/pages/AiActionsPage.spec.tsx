@@ -18,6 +18,10 @@ const repositories = vi.hoisted(() => ({
     assume: vi.fn(),
     approve: vi.fn(),
     refuse: vi.fn(),
+    adjust: vi.fn(),
+    close: vi.fn(),
+    confirm: vi.fn(),
+    retry: vi.fn(),
   },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -52,6 +56,7 @@ const APPROVAL = makeAiAction({
   target: { type: "deal", label: "Inbound › Proposta" },
   dealId: "d1",
   pipelineId: "p1",
+  expiresAt: new Date(Date.now() + 5.5 * 3_600_000).toISOString(),
 });
 const HANDOFF = makeAiAction({
   id: "ac2",
@@ -276,6 +281,34 @@ describe("AiActionsPage: the agents", () => {
 
     expect(agents.update).toHaveBeenCalledWith("a1", { active: false });
   });
+
+  it("warns that turning off cancels what the agent asked for", async () => {
+    const agent = makeAgent({
+      id: "a1",
+      name: "SDR Bot",
+      stats: { actions: 3, pending: 2, attending: 0 },
+    });
+    agents.list.mockResolvedValue([agent]);
+    agents.update.mockResolvedValue({ agent: { ...agent, active: false } });
+    renderAgents();
+    await screen.findByRole("table", { name: "Agentes" });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ações de SDR Bot" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Desligar agente" }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Desligar SDR Bot?",
+    });
+    expect(agents.update).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole("button", { name: "Desligar agente" }),
+    );
+
+    expect(agents.update).toHaveBeenCalledWith("a1", { active: false });
+  });
 });
 
 describe("AiActionsPage: the tabs", () => {
@@ -375,7 +408,74 @@ describe("AiActionsPage: Pendentes", () => {
     });
   });
 
-  it("lists each request with its agent, its type and its context, and nothing that expires", async () => {
+  it("shows what was approved as running, with no answer to give", async () => {
+    aiActions.list.mockResolvedValue({
+      items: [{ ...APPROVAL, status: "approved", expiresAt: null }],
+      nextCursor: null,
+    });
+    renderTab("pending");
+    await screen.findByRole("table", { name: "Pendentes" });
+
+    const row = rowOf("Marcar Odonto Prime");
+    expect(row).toHaveTextContent("Executando");
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("asks the agent for a change, with a reason it has to have", async () => {
+    aiActions.adjust.mockResolvedValue(
+      makeAiActionDetail({ ...APPROVAL, status: "refused" }),
+    );
+    renderTab("pending");
+    await screen.findByRole("table", { name: "Pendentes" });
+
+    await userEvent.click(
+      within(rowOf("Marcar Odonto Prime")).getByRole("button", {
+        name: "Pedir ajuste",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Pedir ajuste" });
+    const send = within(dialog).getByRole("button", {
+      name: "Enviar ao agente",
+    });
+    const reason = within(dialog).getByRole("textbox", {
+      name: "O que precisa mudar",
+    });
+    await userEvent.type(reason, "   ");
+    expect(send).toBeDisabled();
+    await userEvent.type(reason, "Tente mais uma semana");
+    await userEvent.click(send);
+
+    await waitFor(() =>
+      expect(aiActions.adjust).toHaveBeenCalledWith(
+        "ac1",
+        "Tente mais uma semana",
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(toastTitles()).toContain(
+      "Ajuste pedido. SDR Bot continua com o trabalho.",
+    );
+  });
+
+  it("gives a handoff back to its agent", async () => {
+    aiActions.close.mockResolvedValue(
+      makeAiActionDetail({ ...HANDOFF, status: "handoff_closed" }),
+    );
+    renderTab("pending");
+    await screen.findByRole("table", { name: "Pendentes" });
+
+    await userEvent.click(
+      within(rowOf("Cliente pediu")).getByRole("button", {
+        name: "Devolver ao agente",
+      }),
+    );
+
+    await waitFor(() => expect(aiActions.close).toHaveBeenCalledWith("ac2"));
+  });
+
+  it("lists each request with its agent, its type, its context and until when it can be answered", async () => {
     renderTab("pending");
     await screen.findByRole("table", { name: "Pendentes" });
 
@@ -388,7 +488,7 @@ describe("AiActionsPage: Pendentes", () => {
       within(approval).getByRole("button", { name: "Aprovar" }),
     ).toBeInTheDocument();
     expect(
-      within(approval).getByRole("button", { name: "Recusar" }),
+      within(approval).getByRole("button", { name: "Recusar e assumir" }),
     ).toBeInTheDocument();
 
     const handoff = rowOf("Cliente pediu para falar com uma pessoa");
@@ -401,7 +501,9 @@ describe("AiActionsPage: Pendentes", () => {
     expect(
       within(handoff).queryByRole("button", { name: "Aprovar" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/expira/i)).not.toBeInTheDocument();
+    // Only an approval has a deadline.
+    expect(approval).toHaveTextContent(/Vence em 5 h/);
+    expect(handoff).not.toHaveTextContent(/Vence/);
   });
 
   it("approves on the line without opening it", async () => {
@@ -419,7 +521,7 @@ describe("AiActionsPage: Pendentes", () => {
 
     await waitFor(() => expect(aiActions.approve).toHaveBeenCalledWith("ac1"));
     await waitFor(() =>
-      expect(toastTitles()).toContain("Aprovado. SDR Bot segue com a ação."),
+      expect(toastTitles()).toContain("Aprovado. Executando agora."),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     // The list and the badge are read again.
@@ -438,7 +540,7 @@ describe("AiActionsPage: Pendentes", () => {
 
     await userEvent.click(
       within(rowOf("Marcar Odonto Prime")).getByRole("button", {
-        name: "Recusar",
+        name: "Recusar e assumir",
       }),
     );
 
@@ -548,7 +650,7 @@ describe("AiActionsPage: Pendentes", () => {
 describe("AiActionsPage: Histórico", () => {
   const DONE = makeAiAction({
     id: "h1",
-    status: "approved",
+    status: "executed",
     title: "Enviar a campanha Reengajamento",
     target: { type: "campaign", label: "Reengajamento" },
     decidedBy: { id: "u1", name: "Ana Souza" },
@@ -597,7 +699,7 @@ describe("AiActionsPage: Histórico", () => {
 
     const done = rowOf("Enviar a campanha");
     expect(done).toHaveTextContent("Campanha de e-mail");
-    expect(done).toHaveTextContent("Aprovada");
+    expect(done).toHaveTextContent("Executada");
     expect(done).toHaveTextContent("Ana · WhatsApp");
     const blocked = rowOf("Excluir 12 contatos");
     expect(blocked).toHaveTextContent("12 contatos");
@@ -622,7 +724,7 @@ describe("AiActionsPage: Histórico", () => {
       screen.getByRole("button", { name: "Status: Todos os status" }),
     );
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Aprovada" }),
+      await screen.findByRole("menuitemradio", { name: "Vencida" }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Período: Hoje" }),
@@ -633,7 +735,7 @@ describe("AiActionsPage: Histórico", () => {
     await waitFor(() =>
       expect(lastListRequest()).toEqual({
         tab: "history",
-        statuses: ["approved"],
+        statuses: ["expired"],
       }),
     );
     expect(
@@ -647,7 +749,7 @@ describe("AiActionsPage: Histórico", () => {
     await waitFor(() =>
       expect(lastListRequest()).toEqual({
         tab: "history",
-        statuses: ["approved"],
+        statuses: ["expired"],
         cursor: "c2",
       }),
     );
@@ -778,7 +880,7 @@ describe("AiActionsPage: the action's modal", () => {
     const dialog = await openFrom("pending", APPROVAL);
 
     expect(
-      within(dialog).getByText("Ao recusar, o negócio passa para você."),
+      within(dialog).getByRole("button", { name: "Recusar e assumir" }),
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole("button", { name: "Assumir" }),
@@ -791,7 +893,7 @@ describe("AiActionsPage: the action's modal", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(toastTitles()).toContain("Aprovado. SDR Bot segue com a ação.");
+    expect(toastTitles()).toContain("Aprovado. Executando agora.");
   });
 
   it("refuses from the modal; with no chat or deal nothing comes to the user", async () => {
@@ -806,7 +908,6 @@ describe("AiActionsPage: the action's modal", () => {
     );
     const dialog = await openFrom("pending", loose);
 
-    expect(within(dialog).queryByText(/Ao recusar/)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Recusar" }),
@@ -847,6 +948,75 @@ describe("AiActionsPage: the action's modal", () => {
     );
   });
 
+  it("asks for a change from the modal and closes both", async () => {
+    aiActions.adjust.mockResolvedValue(
+      makeAiActionDetail({ ...APPROVAL, status: "refused" }),
+    );
+    const dialog = await openFrom("pending", APPROVAL);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Pedir ajuste" }),
+    );
+    const adjust = await screen.findByRole("dialog", { name: "Pedir ajuste" });
+    await userEvent.type(within(adjust).getByRole("textbox"), "Espere mais");
+    await userEvent.click(
+      within(adjust).getByRole("button", { name: "Enviar ao agente" }),
+    );
+
+    await waitFor(() =>
+      expect(aiActions.adjust).toHaveBeenCalledWith("ac1", "Espere mais"),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    // The next one opens by itself, with nothing to adjust yet.
+    await userEvent.click(rowOf(APPROVAL.title));
+    await screen.findByRole("dialog", { name: APPROVAL.title });
+    expect(
+      screen.queryByRole("dialog", { name: "Pedir ajuste" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("asks whether an action that stopped midway was done", async () => {
+    const stopped = makeAiAction({
+      ...APPROVAL,
+      status: "unconfirmed",
+      expiresAt: null,
+    });
+    aiActions.confirm.mockResolvedValue(
+      makeAiActionDetail({ ...stopped, status: "executed" }),
+    );
+    const dialog = await openFrom("pending", stopped);
+
+    expect(
+      within(dialog).getByText("Esta ação parou no meio"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Tentar de novo" }),
+    ).toBeEnabled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Já foi feito" }),
+    );
+
+    await waitFor(() => expect(aiActions.confirm).toHaveBeenCalledWith("ac1"));
+    expect(aiActions.retry).not.toHaveBeenCalled();
+  });
+
+  it("shows the change that was asked for", async () => {
+    const dialog = await openFrom(
+      "history",
+      makeAiAction({
+        ...APPROVAL,
+        status: "refused",
+        expiresAt: null,
+        decisionReason: "Ofereça 10%.",
+      }),
+    );
+
+    expect(within(dialog).getByText("Ajuste pedido")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ofereça 10%.")).toBeInTheDocument();
+  });
+
   it("only closes an action that is over, and tells what happened to it", async () => {
     const failed = makeAiAction({
       ...APPROVAL,
@@ -859,16 +1029,35 @@ describe("AiActionsPage: the action's modal", () => {
     const at = "2026-12-08T12:00:00.000Z";
     const dialog = await openFrom("history", failed, {
       events: [
-        { id: "e1", type: "requested", detail: null, createdAt: at },
-        { id: "e2", type: "notice_sent", detail: null, createdAt: at },
+        { id: "e1", type: "requested", detail: null, by: null, createdAt: at },
+        {
+          id: "e2",
+          type: "notice_sent",
+          detail: null,
+          by: null,
+          createdAt: at,
+        },
         {
           id: "e3",
           type: "decided",
           detail: { decision: "approved", via: "dashboard" },
+          by: null,
           createdAt: at,
         },
-        { id: "e4", type: "failed", detail: { error: "x" }, createdAt: at },
-        { id: "e5", type: "webhook_failed", detail: null, createdAt: at },
+        {
+          id: "e4",
+          type: "failed",
+          detail: { error: "x" },
+          by: null,
+          createdAt: at,
+        },
+        {
+          id: "e5",
+          type: "webhook_failed",
+          detail: null,
+          by: null,
+          createdAt: at,
+        },
       ],
     });
 

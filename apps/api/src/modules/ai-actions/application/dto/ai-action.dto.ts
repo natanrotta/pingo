@@ -5,6 +5,7 @@ import {
   AI_ACTION_LIST_TABS,
   AI_ACTION_STATUSES,
   AI_ACTION_TARGET_TYPES,
+  MAX_AI_ACTION_DECISION_REASON,
 } from "@pingo/shared-types";
 
 export const AI_ACTIONS_PAGE_SIZE = 30;
@@ -16,7 +17,10 @@ export const ListAiActionsDTOSchema = z
   .object({
     tab: z.enum(AI_ACTION_LIST_TABS),
     agentIds: z.array(z.string().uuid()).max(50).optional(),
-    statuses: z.array(z.enum(AI_ACTION_STATUSES)).max(8).optional(),
+    statuses: z
+      .array(z.enum(AI_ACTION_STATUSES))
+      .max(AI_ACTION_STATUSES.length)
+      .optional(),
     kinds: z
       .array(z.enum([...AI_ACTION_KIND_KEYS, AI_ACTION_HANDOFF_KIND]))
       .max(60)
@@ -38,5 +42,14 @@ export const ListAiActionsDTOSchema = z
     limit: z.number().int().min(1).max(100).default(AI_ACTIONS_PAGE_SIZE),
   })
   .strict();
+
+/** `POST /ai/actions/:id/adjust` body. */
+export const AdjustAiActionDTOSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(MAX_AI_ACTION_DECISION_REASON),
+  })
+  .strict();
+
+export type AdjustAiActionDTO = z.infer<typeof AdjustAiActionDTOSchema>;
 
 export type ListAiActionsDTO = z.infer<typeof ListAiActionsDTOSchema>;

@@ -1,42 +1,33 @@
-import type { ActionDecidedNotifier } from "@modules/ai-actions/application/service/action-decided-notifier";
 import type { AgentProps } from "@modules/ai-actions/domain/entity/agent.entity";
 import {
   ACCOUNT,
   agentCall,
   setupActions,
 } from "@modules/ai-actions/test/actions-harness";
-import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
 import {
   mockAgentQueueJobs,
   mockAgentWorksRepository,
 } from "@modules/ai-actions/test/mock-agent-works.repository";
-import { mockLoggerProvider } from "@test/mocks";
-import { DecideAiActionUseCase } from "./decide-ai-action.use-case";
 import { QueueActionWebhookUseCase } from "./queue-action-webhook.use-case";
 
 const setup = async (overrides: Partial<AgentProps> = {}) => {
   const base = setupActions();
-  const agents = new InMemoryAgentsRepository();
-  const agent = agents.seed({
+  const agent = base.agents.seed({
     accountId: ACCOUNT,
     policy: { send_message: "approval" },
     ...overrides,
   });
   const works = mockAgentWorksRepository();
   const jobs = mockAgentQueueJobs();
-  const sut = new QueueActionWebhookUseCase(base.actions, agents, works, jobs);
-  const decide = new DecideAiActionUseCase(
+  const sut = new QueueActionWebhookUseCase(
     base.actions,
-    base.work,
-    { runApproved: async () => null },
-    mockLoggerProvider(),
-    { notify: async () => undefined } as unknown as ActionDecidedNotifier,
-    base.notices,
-    agents,
+    base.agents,
+    works,
+    jobs,
   );
   const { actionId } = await base.run.execute(agentCall({ agent }));
   const answerIt = (decision: "approved" | "refused") =>
-    decide.execute({
+    base.decide.execute({
       accountId: ACCOUNT,
       actionId,
       userId: "user-1",
@@ -44,20 +35,39 @@ const setup = async (overrides: Partial<AgentProps> = {}) => {
     });
   const queue = { accountId: ACCOUNT, agentId: agent.id };
   const run = () => sut.execute(ACCOUNT, actionId);
-  return { run, works, jobs, actionId, queue, answerIt };
+  const runIt = () =>
+    base.execute.execute({ accountId: ACCOUNT, id: actionId });
+  return { ...base, run, works, jobs, actionId, queue, answerIt, runIt };
 };
 
 describe("QueueActionWebhookUseCase", () => {
   it.each(["approved", "refused"] as const)(
     "puts what was %s in the queue of who asked, URL or not",
     async (decision) => {
-      const { run, works, jobs, actionId, queue, answerIt } = await setup();
+      const { run, works, jobs, actionId, queue, answerIt, runIt } =
+        await setup();
       await answerIt(decision);
+      await runIt();
       await run();
       expect(works.addAnswer).toHaveBeenCalledExactlyOnceWith(queue, actionId);
       expect(jobs.dispatch).toHaveBeenCalledExactlyOnceWith(queue);
     },
   );
+
+  it("tells a yes only once it ran, and what nobody answered once it expired", async () => {
+    const yes = await setup();
+    await yes.answerIt("approved");
+    await yes.run();
+    expect(yes.works.addAnswer).not.toHaveBeenCalled();
+
+    const late = await setup();
+    await late.actions.transition(ACCOUNT, late.actionId, ["pending"], {
+      status: "expired",
+      event: { type: "expired" },
+    });
+    await late.run();
+    expect(late.works.addAnswer).toHaveBeenCalledOnce();
+  });
 
   it("tells nothing before an answer", async () => {
     const { run, works } = await setup();
@@ -70,7 +80,7 @@ describe("QueueActionWebhookUseCase", () => {
     { queuePaused: { at: new Date(), reason: "manual" as const } },
   ])("tells nothing to an agent that does not hear it: %j", async (props) => {
     const { run, works, jobs, answerIt } = await setup(props);
-    await answerIt("approved");
+    await answerIt("refused");
     await run();
     expect(works.addAnswer).not.toHaveBeenCalled();
     expect(jobs.dispatch).not.toHaveBeenCalled();

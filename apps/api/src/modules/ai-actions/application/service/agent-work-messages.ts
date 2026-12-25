@@ -20,12 +20,17 @@ import type {
   WorkSubject,
 } from "@modules/ai-actions/domain/value-object/agent-dispatch";
 
-/** What a person answered, once it ran; null while there is nothing to tell. */
-export const decisionOf = (action: AiAction): "approved" | "refused" | null => {
-  const { status, decidedAt } = action.toJSON();
+/** How the request ended: what a person answered, once it ran, or that nobody
+ *  did in time. Null while there is nothing to tell; one that stopped midway
+ *  is told when a person says how it went. */
+export const decisionOf = (
+  action: AiAction,
+): ActionDecidedMessage["data"]["decision"] | null => {
+  const { status, decidedAt } = action;
+  if (status === "expired") return "expired";
   if (!decidedAt) return null;
   if (status === "refused") return "refused";
-  return status === "approved" || status === "failed" ? "approved" : null;
+  return status === "executed" || status === "failed" ? "approved" : null;
 };
 
 /** The records all of it is about; null when there is none, or not only one:
@@ -100,14 +105,15 @@ export class AgentWorkMessages {
     action: AiAction,
   ): ActionDecidedMessage | null {
     const decision = decisionOf(action);
+    if (!decision) return null;
     const row = action.toJSON();
-    if (!decision || !row.decidedAt) return null;
     const failed = row.status === "failed";
+    const occurredAt = (action.decidedAt ?? action.expiresAt).toISOString();
     return {
       // The same on every attempt: the receiver tells a repeat by it.
       eventId: `${action.id}:decided`,
       type: "action.decided",
-      timestamp: row.decidedAt,
+      timestamp: occurredAt,
       data: {
         workId,
         agentId: action.agentId,
@@ -116,14 +122,16 @@ export class AgentWorkMessages {
         actionType: row.kind,
         decision,
         decidedVia: row.decidedVia,
-        result: decision === "refused" ? null : failed ? "failed" : "executed",
+        adjust: decision === "refused" && row.decisionReason !== null,
+        reason: row.decisionReason,
+        result: decision !== "approved" ? null : failed ? "failed" : "executed",
         error: failed ? row.error : null,
         chatId: row.chatId,
         dealId: row.dealId,
         contactId: row.contactId,
         campaignId: row.campaignId,
         pipelineId: row.pipelineId,
-        occurredAt: row.decidedAt,
+        occurredAt,
       },
     };
   }

@@ -147,12 +147,13 @@
     },
     "action": {
       "requested": "Un agente pidió aprobación",
-      "decided": "Pedido aprobado o rechazado",
+      "decided": "Pedido decidido, vencido o cancelado",
       "failed": "Falló la acción de un agente"
     },
     "handoff": {
       "opened": "Un agente pasó a una persona",
-      "assumed": "Una persona asumió el traspaso"
+      "assumed": "Una persona asumió el traspaso",
+      "closed": "Traspaso cerrado sin que nadie lo asumiera"
     },
     "batch": {
       "completed": "Operación masiva"

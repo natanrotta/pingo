@@ -351,7 +351,11 @@ export const ListActionsArgsSchema = z
   .object({
     /** What still waits for the user, instead of what is settled. */
     open: z.boolean().default(false),
-    statuses: z.array(z.enum(AI_ACTION_STATUSES)).min(1).max(8).optional(),
+    statuses: z
+      .array(z.enum(AI_ACTION_STATUSES))
+      .min(1)
+      .max(AI_ACTION_STATUSES.length)
+      .optional(),
     cursor: z.string().min(1).max(200).optional(),
     limit: z.number().int().min(1).max(MAX_ACTIONS_PAGE).default(20),
   })

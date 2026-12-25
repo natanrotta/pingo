@@ -4,6 +4,7 @@ import { DescribeAgentsUseCase } from "@modules/ai-actions/application/use-case/
 import { makeAgent } from "@modules/ai-actions/test/agent.factory";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
+  CancelAiActionUseCase,
   GetAiActionUseCase,
   ListAiActionsUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
@@ -60,12 +61,13 @@ describe("AGENTS_TOOLS", () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it("only read, but for the two that move the queue", () => {
+  it("only read, but for what gives a request up and moves the queue", () => {
     expect(AGENTS_TOOLS.map(({ name, readOnly }) => [name, readOnly])).toEqual([
       ["agents_list", true],
       ["agents_get", true],
       ["actions_get", true],
       ["actions_list", true],
+      ["actions_cancel", false],
       ["my_work", true],
       ["work_next", false],
       ["work_done", false],
@@ -192,6 +194,7 @@ describe("AGENTS_TOOLS", () => {
         .set(DI_TOKENS.AgentWorksRepository, works)
         .set(GetAiActionUseCase, harness.get)
         .set(ListAiActionsUseCase, harness.list)
+        .set(CancelAiActionUseCase, harness.cancel)
         .set(DI_TOKENS.ConversationsRepository, conversations)
         .set(DI_TOKENS.PipelinesRepository, pipelines)
         .set(DI_TOKENS.DealsRepository, deals);
@@ -201,6 +204,7 @@ describe("AGENTS_TOOLS", () => {
     it.each([
       ["actions_get", { actionId: "3f1c2f0e-0000-4000-8000-000000000001" }],
       ["actions_list", {}],
+      ["actions_cancel", { actionId: "3f1c2f0e-0000-4000-8000-000000000001" }],
       ["my_work", {}],
       ["work_next", {}],
       ["work_done", { workId: WORK }],
@@ -236,6 +240,25 @@ describe("AGENTS_TOOLS", () => {
       await expect(
         mine("actions_get", { actionId: "not-an-id" }),
       ).rejects.toMatchObject({ name: "ZodError" });
+    });
+
+    it("actions_cancel calls off a request of the agent, and never another agent's", async () => {
+      const { actionId } = await harness.run.execute(
+        agentCall({
+          agent: makeAgent({ policy: { send_message: "approval" } }),
+        }),
+      );
+      await expect(
+        mine("actions_cancel", { actionId }, other),
+      ).rejects.toMatchObject({ code: ErrorCodes.AI_ACTION_NOT_FOUND });
+
+      expect(jsonOf(await mine("actions_cancel", { actionId }))).toEqual({
+        actionId,
+        status: "cancelled",
+      });
+      await expect(mine("actions_cancel", { actionId })).rejects.toMatchObject({
+        code: ErrorCodes.AI_ACTION_NOT_PENDING,
+      });
     });
 
     it("actions_list lists the agent's own actions: settled by default, or what waits", async () => {

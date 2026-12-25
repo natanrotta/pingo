@@ -180,7 +180,7 @@ describe("AgentWorkMessages", () => {
   it("the answer to a request keeps the body it always had, and gains its work", async () => {
     const { sut, actionId, row, answer } = await setup();
     Object.assign(row, {
-      status: "approved",
+      status: "executed",
       decidedAt: NOW,
       decidedVia: "dashboard",
     });
@@ -196,6 +196,8 @@ describe("AgentWorkMessages", () => {
         agentId: queue.agentId,
         decision: "approved",
         decidedVia: "dashboard",
+        adjust: false,
+        reason: null,
         result: "executed",
         error: null,
         chatId: "chat-1",
@@ -226,20 +228,59 @@ describe("AgentWorkMessages", () => {
     expect((await sut.of(queue, answer, PLATFORM_FEATURES)).data).toMatchObject(
       {
         decision: "refused",
+        adjust: false,
         result: null,
         error: null,
       },
     );
   });
+
+  it("tells a no that asks for a change with its reason, and one nobody answered", async () => {
+    const { sut, row, answer } = await setup();
+    Object.assign(row, {
+      status: "refused",
+      decidedAt: NOW,
+      decisionReason: "Ofereça 10%, não 20%",
+    });
+    expect((await sut.of(queue, answer, PLATFORM_FEATURES)).data).toMatchObject(
+      {
+        decision: "refused",
+        adjust: true,
+        reason: "Ofereça 10%, não 20%",
+        result: null,
+      },
+    );
+    Object.assign(row, {
+      status: "expired",
+      decidedAt: null,
+      decisionReason: null,
+      expiresAt: NOW,
+    });
+    expect(await sut.of(queue, answer, PLATFORM_FEATURES)).toMatchObject({
+      timestamp: NOW.toISOString(),
+      data: {
+        decision: "expired",
+        decidedVia: null,
+        adjust: false,
+        reason: null,
+        result: null,
+        occurredAt: NOW.toISOString(),
+      },
+    });
+  });
 });
 
 describe("decisionOf", () => {
   const action = (status: string, decidedAt: string | null = "x") =>
-    ({ toJSON: () => ({ status, decidedAt }) }) as unknown as AiAction;
+    ({ status, decidedAt }) as unknown as AiAction;
 
   it.each([
-    ["approved", "approved"],
+    ["executed", "approved"],
     ["failed", "approved"],
+    ["approved", null],
+    ["executing", null],
+    ["unconfirmed", null],
+    ["cancelled", null],
     ["refused", "refused"],
     ["pending", null],
     ["handoff_assumed", null],
@@ -247,7 +288,9 @@ describe("decisionOf", () => {
     expect(decisionOf(action(status))).toBe(decision);
   });
 
-  it("what nobody answered has none", () => {
+  it("what nobody answered has none, unless it expired", () => {
     expect(decisionOf(action("failed", null))).toBeNull();
+    expect(decisionOf(action("executed", null))).toBeNull();
+    expect(decisionOf(action("expired", null))).toBe("expired");
   });
 });

@@ -7,8 +7,8 @@ import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/ag
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 
 /**
- * Puts in the queue of the agent that asked what the user decided and how it
- * ended (`action.decided`, D37): it goes to the agent's own URL, set in the
+ * Puts in the queue of the agent that asked how its request ended
+ * (`action.decided`, D37): it goes to the agent's own URL, set in the
  * dashboard and never by the model, or waits for the agent to take it. Not
  * told by the relay of the account's events, which hears of the decision
  * before the action ran.
@@ -28,7 +28,7 @@ export class QueueActionWebhookUseCase {
 
   async execute(accountId: string, actionId: string): Promise<void> {
     const action = await this.actions.findById(accountId, actionId);
-    // Only what a person answered has a decision to tell.
+    // Only what a person answered, or nobody did in time, is told.
     if (!action || !decisionOf(action)) return;
     const { agentId } = action;
     const agent = await this.agents.findById(accountId, agentId);

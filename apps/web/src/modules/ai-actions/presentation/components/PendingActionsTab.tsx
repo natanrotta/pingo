@@ -1,17 +1,11 @@
 import { useAuth } from "@/modules/auth";
 import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { retryDeadline } from "@/core/errors/AppError";
-import { useMemo, useState } from "react";
-import { Button, Flex, Icon, IconButton, Text } from "@chakra-ui/react";
+import { useCallback, useMemo, useState } from "react";
+import { isAiActionRunning } from "@pingo/shared-types";
+import { Button, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  FiCheck,
-  FiGrid,
-  FiList,
-  FiSearch,
-  FiUser,
-  FiX,
-} from "@/shared/components/icons";
+import { FiCheck, FiGrid, FiList, FiSearch } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import {
   DataTable,
@@ -25,15 +19,19 @@ import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { dayOf } from "@/shared/utils/dayRange";
 import type { AiAction } from "@/modules/ai-actions/domain/entities/AiAction";
+import { AdjustActionModal } from "@/modules/ai-actions/presentation/components/AdjustActionModal";
 import { AiActionCell } from "@/modules/ai-actions/presentation/components/AiActionCell";
+import { AiActionDeadline } from "@/modules/ai-actions/presentation/components/AiActionDeadline";
 import { AiActionFilterBar } from "@/modules/ai-actions/presentation/components/AiActionFilterBar";
 import { AiActionWhen } from "@/modules/ai-actions/presentation/components/AiActionWhen";
+import { PendingActionAnswers } from "@/modules/ai-actions/presentation/components/PendingActionAnswers";
 import { useAiActionDecisions } from "@/modules/ai-actions/presentation/hooks/useAiActionDecisions";
 import { useAiActionsList } from "@/modules/ai-actions/presentation/hooks/useAiActions";
 import {
   contextOf,
   isApprovalRequest,
   isOpenHandoff,
+  isUnconfirmed,
 } from "@/modules/ai-actions/presentation/utils/aiActionDisplay";
 import {
   type AiActionFilters,
@@ -54,9 +52,9 @@ interface PendingActionsTabProps {
 }
 
 /**
- * "Pendentes": what waits for the user, the newest first. An approval is
- * answered on its line (Aprovar / Recusar) and a handoff is taken (Assumir);
- * a line opens the action. Nothing here expires.
+ * "Pendentes": what waits for the user, the newest first, and what they
+ * approved while it runs. An approval and a handoff are answered on the line,
+ * and an approval shows until when; a line opens the action.
  */
 export function PendingActionsTab({
   filters,
@@ -75,7 +73,9 @@ export function PendingActionsTab({
   const query = useAiActionsList("pending", listFilter);
   const admin = useAuth().user?.active?.role === "ADMIN";
   const blocked = useRetryBlocked(retryDeadline(query));
-  const { approve, refuse, assume, busy } = useAiActionDecisions();
+  const [adjusting, setAdjusting] = useState<AiAction | null>(null);
+  const closeAdjust = useCallback(() => setAdjusting(null), []);
+  const decisions = useAiActionDecisions(closeAdjust);
   const rows = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data],
@@ -94,6 +94,16 @@ export function PendingActionsTab({
         key: "handoffs",
         label: t("pending.groups.handoffs"),
         rows: rows.filter(isOpenHandoff),
+      },
+      {
+        key: "unconfirmed",
+        label: t("pending.groups.unconfirmed"),
+        rows: rows.filter(isUnconfirmed),
+      },
+      {
+        key: "running",
+        label: t("pending.groups.running"),
+        rows: rows.filter(({ status }) => isAiActionRunning(status)),
       },
     ].filter((group) => group.rows.length > 0);
   }, [layout, rows, t]);
@@ -133,71 +143,33 @@ export function PendingActionsTab({
       {
         key: "when",
         header: t("pending.columns.when"),
-        width: "100px",
-        render: (action) => <AiActionWhen at={action.createdAt} />,
+        width: "120px",
+        render: (action) => (
+          <Flex direction="column" lineHeight="1.4">
+            <AiActionWhen at={action.createdAt} />
+            {action.expiresAt ? (
+              <AiActionDeadline at={action.expiresAt} />
+            ) : null}
+          </Flex>
+        ),
       },
       {
         key: "answer",
         header: "",
-        width: "172px",
+        width: "190px",
         align: "end",
-        render: (action) => {
-          const answering = busy?.id === action.id ? busy.decision : null;
-          return (
-            <Flex
-              gap="1.5"
-              justify="flex-end"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {isOpenHandoff(action) ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => assume(action)}
-                  loading={answering === "assume"}
-                  disabled={busy !== null}
-                >
-                  <Icon boxSize={3.5}>
-                    <FiUser />
-                  </Icon>
-                  {t("pending.assume")}
-                </Button>
-              ) : (
-                <>
-                  <IconButton
-                    size="xs"
-                    variant="outline"
-                    aria-label={t("pending.refuse")}
-                    title={t("pending.refuse")}
-                    onClick={() => refuse(action)}
-                    loading={answering === "refuse"}
-                    disabled={busy !== null}
-                  >
-                    <Icon boxSize={3.5}>
-                      <FiX />
-                    </Icon>
-                  </IconButton>
-                  {admin && (
-                    <Button
-                      size="xs"
-                      onClick={() => approve(action)}
-                      loading={answering === "approve"}
-                      disabled={busy !== null}
-                    >
-                      <Icon boxSize={3.5}>
-                        <FiCheck />
-                      </Icon>
-                      {t("pending.approve")}
-                    </Button>
-                  )}
-                </>
-              )}
-            </Flex>
-          );
-        },
+        render: (action) => (
+          <PendingActionAnswers
+            action={action}
+            canApprove={admin}
+            decisions={decisions}
+            onAdjust={setAdjusting}
+            onOpen={onOpen}
+          />
+        ),
       },
     ],
-    [admin, t, busy, approve, refuse, assume],
+    [admin, t, decisions, onOpen],
   );
 
   return (
@@ -270,7 +242,7 @@ export function PendingActionsTab({
             getRowId={(action) => action.id}
             onRowClick={onOpen}
             rowHeight="60px"
-            minWidth="860px"
+            minWidth="900px"
             footer={
               query.hasNextPage ? (
                 <Flex justify="center" px="4" py="3">
@@ -293,6 +265,14 @@ export function PendingActionsTab({
           />
         )}
       </Panel>
+      {adjusting ? (
+        <AdjustActionModal
+          action={adjusting}
+          isSending={decisions.busy?.decision === "adjust"}
+          onClose={closeAdjust}
+          onSubmit={(reason) => decisions.adjust(adjusting, reason)}
+        />
+      ) : null}
     </Flex>
   );
 }

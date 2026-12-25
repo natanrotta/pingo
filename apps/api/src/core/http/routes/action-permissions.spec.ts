@@ -27,6 +27,8 @@ it.each([
   ["POST", "/email-marketing/campaigns/a/resume", "EMAIL_MARKETING"],
   ["POST", "/email-marketing/campaigns/a/schedule", "EMAIL_MARKETING"],
   ["POST", "/ai/actions/a/approve", "AI_ACTIONS"],
+  ["POST", "/ai/actions/a/confirm", "AI_ACTIONS"],
+  ["POST", "/ai/actions/a/retry", "AI_ACTIONS"],
   ["PATCH", "/ai/agents/a", "AI_ACTIONS"],
   ["GET", "/ai/agents/a/works", "AI_ACTIONS"],
   ["POST", "/ai/agents/a/works/w/resend", "AI_ACTIONS"],

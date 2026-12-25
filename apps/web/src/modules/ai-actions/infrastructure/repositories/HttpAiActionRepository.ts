@@ -1,6 +1,7 @@
 import { httpClient } from "@/core/http/httpClient";
 import type { AiActionRepository } from "@/modules/ai-actions/domain/repositories/AiActionRepository";
 import type {
+  AdjustAiActionInput,
   AiActionDetail,
   AiActionPage,
   AiActionsSummary,
@@ -34,5 +35,25 @@ export class HttpAiActionRepository implements AiActionRepository {
 
   refuse(id: string): Promise<AiActionDetail> {
     return httpClient.post<never, AiActionDetail>(`/ai/actions/${id}/refuse`);
+  }
+
+  adjust(id: string, reason: string): Promise<AiActionDetail> {
+    const body: AdjustAiActionInput = { reason };
+    return httpClient.post<never, AiActionDetail>(
+      `/ai/actions/${id}/adjust`,
+      body,
+    );
+  }
+
+  close(id: string): Promise<AiActionDetail> {
+    return httpClient.post<never, AiActionDetail>(`/ai/actions/${id}/close`);
+  }
+
+  confirm(id: string): Promise<AiActionDetail> {
+    return httpClient.post<never, AiActionDetail>(`/ai/actions/${id}/confirm`);
+  }
+
+  retry(id: string): Promise<AiActionDetail> {
+    return httpClient.post<never, AiActionDetail>(`/ai/actions/${id}/retry`);
   }
 }

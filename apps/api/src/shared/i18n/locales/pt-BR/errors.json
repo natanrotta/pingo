@@ -79,6 +79,7 @@
   "AGENT_WORK_NOT_GIVEN": "Este item ainda não foi entregue ao agente.",
   "AI_ACTION_NOT_FOUND": "Ação não encontrada.",
   "AI_ACTION_NOT_PENDING": "Esta ação já foi decidida.",
+  "AI_ACTION_EXPIRED": "Este pedido expirou.",
   "AI_NOTIFIER_NOT_CONNECTED": "Conecte o WhatsApp de avisos antes. É ele que envia.",
   "AI_NOTICE_PHONE_IS_NOTIFIER": "Esse é o número de avisos. Use outro para receber.",
   "AI_NOTICE_CODE_INVALID": "Código incorreto ou expirado.",

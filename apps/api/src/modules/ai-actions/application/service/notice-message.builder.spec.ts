@@ -23,7 +23,7 @@ describe("NoticeMessageBuilder", () => {
     expect(text).not.toContain("evil.example");
     expect(text).toContain(builder.effectOf("lose_deal", "pt-BR"));
     expect(text).toContain("*SIM* para aprovar\n*NÃO* para recusar");
-    expect(text.endsWith("_Pedido K7QP_")).toBe(true);
+    expect(text.endsWith("_Pedido K7QP · vale por 72 horas_")).toBe(true);
   });
 
   it("uses the account's message and words, and still names the code", async () => {
@@ -39,7 +39,7 @@ describe("NoticeMessageBuilder", () => {
       "pt-BR",
     );
     expect(text).toBe(
-      "*Marcar Odonto Prime como perdido*\nMotivo: Preço\nOdonto Prime · Inbound\nO agente não informou o motivo.\nOK/NEGO\n\n_Pedido K7QP_",
+      "*Marcar Odonto Prime como perdido*\nMotivo: Preço\nOdonto Prime · Inbound\nO agente não informou o motivo.\nOK/NEGO\n\n_Pedido K7QP · vale por 72 horas_",
     );
   });
 

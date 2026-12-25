@@ -1,6 +1,6 @@
 {
   "pending": {
-    "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. No repitas la llamada: consulta actions_get con este id o espera action.decided, por el webhook o con work_next."
+    "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. La solicitud vale por 72 horas. No repitas la llamada: consulta actions_get con este id o espera action.decided, por el webhook o con work_next."
   },
   "conversations": {
     "titles": {
@@ -278,16 +278,19 @@
     "failure": {
       "body": "Una acción de *{agente}* falló\n\n{contexto}\n\n*Qué salió mal*\n{resultado}\n\nMírala en {link}"
     },
+    "unconfirmed": {
+      "body": "Una acción de *{agente}* se interrumpió a mitad\n\n{contexto}\n\nNo hay forma de saber si se completó. Revísala y responde en {link} si ya se hizo o si hay que intentarlo de nuevo."
+    },
     "noReason": "El agente no indicó el motivo.",
     "unknownError": "Error no indicado.",
-    "reference": "Solicitud {{code}}",
+    "reference": "Solicitud {{code}} · vale por {{hours}} horas",
     "handoffResult": "Pasas a ser el responsable y el agente deja de actuar ahí.",
     "code": "Tu código de Pingo es {{code}}. Vale por 10 minutos. No compartas este código con nadie.",
     "reply": {
       "approved": "Aprobado: {{title}}",
-      "approvedFailed": "Aprobado, pero la acción falló: {{title}}",
       "refused": "Rechazado: {{title}}",
-      "alreadyDecided": "Esta solicitud ya se decidió en el panel: {{title}}",
+      "alreadyDecided": "Esta solicitud ya no espera respuesta: {{title}}",
+      "expired": "Esta solicitud venció y ya no vale: {{title}}",
       "nonePending": "No hay ninguna solicitud esperando tu respuesta.",
       "notFound": "No encontré una solicitud en espera con el código {{code}}.",
       "which": "Hay {{count}} solicitudes en espera. Responde con el código de la solicitud:",

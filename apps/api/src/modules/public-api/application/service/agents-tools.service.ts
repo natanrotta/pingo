@@ -1,9 +1,10 @@
 import { container } from "tsyringe";
 import { z } from "zod";
-import { AI_ACTION_STATUSES } from "@pingo/shared-types";
+import { AI_ACTION_STATUSES, AI_ACTION_VALID_HOURS } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import {
+  CancelAiActionUseCase,
   GetAiActionUseCase,
   ListAiActionsUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
@@ -216,7 +217,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     name: "actions_get",
     title: "One of your actions",
     description:
-      "Reads one action you asked for, by the actionId a tool returned: its status (pending while it waits for the user; approved, refused, executed, failed, blocked; handoff_open until the user takes a handoff, then handoff_assumed), why it failed, and what happened to it. Call it to learn what the user decided instead of repeating the call.",
+      "Reads one action you asked for, by the actionId a tool returned: its status, why it failed, and what happened to it. pending: waits for the user, until expiresAt. approved or executing: the user said yes and it is about to run or running, not done yet. executed: done. failed: it was tried and was not done. unconfirmed: it stopped midway and a person will say whether it was done. refused: with decisionReason, change what it says and ask again, the chat or the deal is still yours; without it, the user took them. expired: nobody answered in time. cancelled: you or the user called it off. blocked: your policy does not allow it. handoff_open until the user takes it (handoff_assumed) or it is closed and stays with you (handoff_closed). Call it to learn what the user decided instead of repeating the call.",
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -245,7 +246,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     name: "actions_list",
     title: "Your actions",
     description:
-      "Lists what you did and asked for, newest first: only your own actions. By default the ones that are settled; with open true, the approvals and handoffs that still wait for the user. For more, pass nextCursor as cursor.",
+      "Lists what you did and asked for, newest first: only your own actions. By default the ones that are settled; with open true, the approvals and handoffs that still wait for the user and what was approved and is not done yet. For more, pass nextCursor as cursor.",
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -253,7 +254,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
         open: {
           type: "boolean",
           description:
-            "true: what waits for the user. false (default): everything else.",
+            "true: what waits for the user or is running. false (default): everything else.",
         },
         statuses: {
           type: "array",
@@ -288,10 +289,35 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     },
   },
   {
+    name: "actions_cancel",
+    title: "Give up a request",
+    description: `Calls off something of yours that still waits for the user: a request (pending), which is then never done, or a handoff nobody took (handoff_open), and the chat or the deal goes on with you. Use it when it makes no sense any more, or to ask again with other data. What was approved cannot be called off. A request nobody answers expires by itself after ${AI_ACTION_VALID_HOURS} hours.`,
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        actionId: {
+          type: "string",
+          description: "The actionId of the answer of a tool that writes.",
+        },
+      },
+      required: ["actionId"],
+      additionalProperties: false,
+    },
+    run: async (raw, { access, agent }) => {
+      const { id } = agentOf(agent);
+      const { actionId } = GetActionArgsSchema.parse(raw ?? {});
+      const { status } = await container
+        .resolve(CancelAiActionUseCase)
+        .execute({ accountId: access.accountId, agentId: id, actionId });
+      return plain({ actionId, status });
+    },
+  },
+  {
     name: "my_work",
     title: "What is yours",
     description:
-      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
+      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
     readOnly: true,
     inputSchema: {
       type: "object",

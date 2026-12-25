@@ -19,6 +19,7 @@ import type {
 export const AGENT_EVENT_TYPES = [
   "action.decided",
   "handoff.assumed",
+  "handoff.closed",
   "deal.assigned",
   "deal.created",
   "deal.updated",
@@ -176,7 +177,8 @@ export interface AgentWorkMessage {
   };
 }
 
-/** What became of a request of the agent, once it ran or was refused. */
+/** What became of a request of the agent, told once: it ran, it was refused,
+ *  or nobody answered it in time. */
 export interface ActionDecidedMessage {
   /** `<actionId>:decided`. */
   eventId: string;
@@ -185,8 +187,15 @@ export interface ActionDecidedMessage {
   data: AgentWorkFactsDTO & {
     actionId: string;
     actionType: string;
-    decision: "approved" | "refused";
+    decision: "approved" | "refused" | "expired";
+    /** Null when it expired. */
     decidedVia: string | null;
+    /** Refused, but the chat or the deal is still the agent's: it can change
+     *  what `reason` says and ask again. False in a refusal: they are now of
+     *  who refused. */
+    adjust: boolean;
+    /** Written by the person, for the agent. */
+    reason: string | null;
     result: "executed" | "failed" | null;
     error: string | null;
     campaignId: string | null;

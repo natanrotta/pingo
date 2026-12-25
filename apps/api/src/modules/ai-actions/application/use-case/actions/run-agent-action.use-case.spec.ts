@@ -220,6 +220,24 @@ describe("RunAgentActionUseCase", () => {
     expect(actions.rows).toHaveLength(1);
   });
 
+  it("nor runs twice what was approved and is not done yet", async () => {
+    const { run, actions } = setupActions();
+    const input = agentCall({
+      agent: makeAgent({ policy: { send_message: "approval" } }),
+    });
+    const { actionId } = await run.execute(input);
+    for (const status of ["approved", "executing", "unconfirmed"] as const) {
+      actions.rows[0]!.status = status;
+      expect(await run.execute(input)).toMatchObject({
+        actionId,
+        duplicate: true,
+      });
+    }
+    // Done: the same thing may be wanted again.
+    actions.rows[0]!.status = "executed";
+    expect(await run.execute(input)).toMatchObject({ duplicate: false });
+  });
+
   it("asks first when one direct call changes too many things", async () => {
     const { run } = setupActions();
     const input = agentCall({

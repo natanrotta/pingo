@@ -1,6 +1,3 @@
-import { vi } from "vitest";
-import type { ActionDecidedNotifier } from "@modules/ai-actions/application/service/action-decided-notifier";
-import { DecideAiActionUseCase } from "@modules/ai-actions/application/use-case/actions";
 import {
   ConfirmNoticeCodeUseCase,
   ConnectNotifierUseCase,
@@ -52,18 +49,6 @@ export const setupNotices = async () => {
   const cipher = fakeContentCipher();
   const logger = mockLoggerProvider();
   const storage = mockStorageProvider();
-  const runApproved = vi.fn(async () => ({ ok: true }) as unknown);
-  const decide = new DecideAiActionUseCase(
-    base.actions,
-    base.work,
-    { runApproved },
-    logger,
-    {
-      notify: vi.fn(async () => undefined),
-    } as unknown as ActionDecidedNotifier,
-    base.notices,
-    base.agents,
-  );
   const read = new GetNoticeSettingsUseCase(
     settings,
     devices,
@@ -113,8 +98,6 @@ export const setupNotices = async () => {
     cipher,
     logger,
     storage,
-    runApproved,
-    decide,
     read,
     pairNotifier,
     verifyPhone,
@@ -159,7 +142,7 @@ export const setupNotices = async () => {
       base.actions,
       base.channel,
       base.builder,
-      decide,
+      base.decide,
       logger,
     ),
   };

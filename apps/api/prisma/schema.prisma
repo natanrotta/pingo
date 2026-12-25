@@ -2157,6 +2157,11 @@ enum ai_action_status {
   BLOCKED
   HANDOFF_OPEN
   HANDOFF_ASSUMED
+  EXECUTING
+  UNCONFIRMED
+  EXPIRED
+  CANCELLED
+  HANDOFF_CLOSED
 }
 
 enum ai_action_via {
@@ -2171,8 +2176,9 @@ enum ai_action_via {
 /// `ai_action_pending_dedupe` (unique, partial: one PENDING row per agent and
 /// `dedupe_hash`), `ai_action_open_handoff_chat` and
 /// `ai_action_open_handoff_deal` (unique, partial: one HANDOFF_OPEN row per
-/// agent and chat, or deal) and `ai_action_decided_chk` (a decision has its
-/// channel and its time together).
+/// agent and chat, or deal), `ai_action_moving_idx` (what time changes, for
+/// the sweep) and `ai_action_decided_chk` (a decision has its channel and its
+/// time together).
 model ai_action {
   id                 String           @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id         String
@@ -2199,6 +2205,13 @@ model ai_action {
   decided_via        ai_action_via?
   decided_by_user_id String?
   decided_at         DateTime?
+  /// Of a refusal that asks the agent to change it, and leaves it the work.
+  decision_reason    String?
+  /// A request nobody answered by then expires.
+  expires_at         DateTime?
+  /// When it was last put in line to run or, while it runs, started to. An
+  /// APPROVED row without it is of the version that ran in the request.
+  run_at             DateTime?
   code               String           @db.Char(4)
   /// The message that asked for the approval by WhatsApp: an answer that quotes
   /// it decides this request. Not modeled: the partial index `ai_action_notice_idx`.
@@ -2220,9 +2233,7 @@ model ai_action {
   @@map("ai_action")
 }
 
-/// What happened to an action, in order: requested, notice_sent,
-/// notice_failed, decided, executed, failed, webhook_sent, webhook_failed,
-/// assumed.
+/// What happened to an action, in order (`AI_ACTION_EVENT_TYPES`).
 /// The WhatsApp notices of an account (Configurações › Aprovações): the user's
 /// number, verified by a code the notifier sends, what is sent and how the
 /// approval message reads. The notifier itself is the `device` with

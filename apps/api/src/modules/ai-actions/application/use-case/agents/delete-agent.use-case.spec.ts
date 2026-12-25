@@ -1,5 +1,6 @@
 import {
   freshAgent,
+  seedRequest,
   setupAgents,
   who,
 } from "@modules/ai-actions/test/agents-harness";
@@ -38,5 +39,13 @@ describe("DeleteAgentUseCase", () => {
       { accountId: "a", agentId: agent.id },
       "agent_off",
     );
+  });
+
+  it("cancels what it asked for and nobody answered", async () => {
+    const { create, remove, actions } = setupAgents();
+    const { agent } = await create.execute(freshAgent);
+    const asked = await seedRequest(actions, agent.id);
+    await remove.execute({ ...who, agentId: agent.id });
+    expect((await actions.findById("a", asked))?.status).toBe("cancelled");
   });
 });

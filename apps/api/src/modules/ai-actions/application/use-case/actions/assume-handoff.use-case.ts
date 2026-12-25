@@ -4,8 +4,8 @@ import { DI_TOKENS } from "@core/container/tokens";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import { userOrigin } from "@modules/activity/domain/value-object/actor";
-import { ConflictError, NotFoundError } from "@shared/error";
-import { ErrorCodes } from "@shared/error/error-codes";
+import { readActionDetail } from "./ai-action-detail";
+import { aiActionNotFound, aiActionNotPending } from "./ai-action-errors";
 import { CloseHandoffsUseCase } from "./close-handoffs.use-case";
 
 export interface AssumeHandoffInput {
@@ -13,13 +13,6 @@ export interface AssumeHandoffInput {
   userId: string;
   actionId: string;
 }
-
-export const aiActionNotFound = (): NotFoundError =>
-  new NotFoundError(
-    "Action not found",
-    undefined,
-    ErrorCodes.AI_ACTION_NOT_FOUND,
-  );
 
 /** "Assumir": the user becomes the assignee and the agent stops acting there. */
 @injectable()
@@ -40,13 +33,7 @@ export class AssumeHandoffUseCase {
   }: AssumeHandoffInput): Promise<AiActionDetailDTO> {
     const action = await this.actions.findById(accountId, actionId);
     if (!action) throw aiActionNotFound();
-    if (action.status !== "handoff_open") {
-      throw new ConflictError(
-        "This action does not wait for anyone any more",
-        undefined,
-        ErrorCodes.AI_ACTION_NOT_PENDING,
-      );
-    }
+    if (action.status !== "handoff_open") throw aiActionNotPending();
     const assignee = { type: "user" as const, userId };
     const origin = userOrigin(userId);
     // Giving the work to the user closes the handoff on its way; the call
@@ -66,11 +53,6 @@ export class AssumeHandoffUseCase {
         userId,
       });
     }
-    const [current, events] = await Promise.all([
-      this.actions.findById(accountId, actionId),
-      this.actions.findEvents(accountId, actionId),
-    ]);
-    if (!current) throw aiActionNotFound();
-    return current.toDetailJSON(events);
+    return readActionDetail(this.actions, accountId, actionId);
   }
 }

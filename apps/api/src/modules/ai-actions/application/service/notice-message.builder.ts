@@ -4,7 +4,10 @@ import type {
   AiNoticeType,
   AiNoticeVariable,
 } from "@pingo/shared-types";
-import { AI_ACTION_HANDOFF_KIND } from "@pingo/shared-types";
+import {
+  AI_ACTION_HANDOFF_KIND,
+  AI_ACTION_VALID_HOURS,
+} from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
   cleanNoticeReason,
@@ -12,6 +15,9 @@ import {
 } from "@modules/ai-actions/domain/value-object/notice-message";
 import { i18n } from "@shared/i18n";
 import type { AppConfig } from "@shared/provider/app-config.interface";
+
+/** A failure of which nobody knows whether it was done has its own text. */
+export type NoticeTextType = AiNoticeType | "unconfirmed";
 
 /** What a notice is about: an action, or the example of a preview. */
 export interface NoticeSubject {
@@ -39,7 +45,7 @@ export interface NoticeWording {
 const HISTORY_TAB = "tab=history";
 
 /**
- * Writes the three WhatsApp notices (approval, handoff, failure) from the same
+ * Writes the WhatsApp notices (approval, handoff, failure) from the same
  * variables. Everything in them is Pingo's, from what the action stored, but
  * the agent's reason, which goes in cleaned and after the context.
  */
@@ -82,7 +88,7 @@ export class NoticeMessageBuilder {
   }
 
   /** Where the user answers in the dashboard. */
-  link(type: AiNoticeType, actionId?: string): string {
+  link(type: NoticeTextType, actionId?: string): string {
     const base = `${this.config.FRONTEND_URL.replace(/\/$/, "")}/ai-actions`;
     const query = [
       type === "failure" && HISTORY_TAB,
@@ -106,7 +112,7 @@ export class NoticeMessageBuilder {
   }
 
   compose(
-    type: AiNoticeType,
+    type: NoticeTextType,
     subject: NoticeSubject,
     wording: NoticeWording,
     language: string,
@@ -131,7 +137,10 @@ export class NoticeMessageBuilder {
     }
     const body = wording.body ?? this.defaults(language).body;
     // Fixed, under whatever the account wrote: what "SIM AB12" names.
-    const reference = this.text("reference", language, { code: subject.code });
+    const reference = this.text("reference", language, {
+      code: subject.code,
+      hours: AI_ACTION_VALID_HOURS,
+    });
     return `${renderNotice(body, values)}\n\n_${reference}_`;
   }
 

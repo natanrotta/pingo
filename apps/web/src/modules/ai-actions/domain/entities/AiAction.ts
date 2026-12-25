@@ -4,6 +4,7 @@
  * module's names.
  */
 import type {
+  AdjustAiActionRequestDTO,
   AiActionDetailDTO,
   AiActionDTO,
   AiActionEventDTO,
@@ -28,6 +29,7 @@ export type AiActionDetail = AiActionDetailDTO;
 export type AiActionEvent = AiActionEventDTO;
 export type AiActionPage = AiActionListDTO;
 export type AiActionsSummary = AiActionsSummaryDTO;
+export type AdjustAiActionInput = AdjustAiActionRequestDTO;
 export type ListAiActionsInput = ListAiActionsRequestDTO;
 /** What a list is narrowed by: the request without its tab and its page. */
 export type AiActionListFilter = Omit<

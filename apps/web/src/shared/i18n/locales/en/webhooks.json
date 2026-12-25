@@ -147,12 +147,13 @@
     },
     "action": {
       "requested": "Agent asked for approval",
-      "decided": "Request approved or refused",
+      "decided": "Request decided, expired or cancelled",
       "failed": "An agent's action failed"
     },
     "handoff": {
       "opened": "Agent handed over to a person",
-      "assumed": "Person took the handoff"
+      "assumed": "Person took the handoff",
+      "closed": "Handoff closed with nobody taking it"
     },
     "batch": {
       "completed": "Mass operation"

@@ -18,15 +18,14 @@ const ready = async () => {
 
 describe("HandleNoticeRepliesUseCase", () => {
   it("SIM from the verified number approves the only request that waits, as its user, by WhatsApp", async () => {
-    const { ask, channel, read, statusOf, runApproved, actions } =
-      await ready();
+    const { ask, channel, read, statusOf, asked, actions } = await ready();
     const action = await ask();
     channel.receive({ phone: PHONE, text: "sim" });
 
     expect(await read()).toBe(false);
 
     expect(await statusOf(action.id)).toBe("approved");
-    expect(runApproved).toHaveBeenCalledOnce();
+    expect(asked).toHaveBeenCalledOnce();
     expect(actions.rows[0]).toMatchObject({
       decidedVia: "whatsapp",
       decidedBy: { id: USER },
@@ -34,7 +33,7 @@ describe("HandleNoticeRepliesUseCase", () => {
     expect(actions.events.get(action.id)).toContainEqual(
       expect.objectContaining({
         type: "decided",
-        detail: { decision: "approved", via: "whatsapp" },
+        detail: { decision: "approved", via: "whatsapp", userId: USER },
       }),
     );
     expect(channel.sent).toHaveLength(1);
@@ -46,12 +45,12 @@ describe("HandleNoticeRepliesUseCase", () => {
   });
 
   it("NÃO refuses, and nothing runs", async () => {
-    const { ask, channel, read, statusOf, runApproved } = await ready();
+    const { ask, channel, read, statusOf, asked } = await ready();
     const action = await ask();
     channel.receive({ phone: PHONE, text: "Não." });
     await read();
     expect(await statusOf(action.id)).toBe("refused");
-    expect(runApproved).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
     expect(channel.texts).toEqual([`Recusado: ${action.title}`]);
   });
 
@@ -148,8 +147,7 @@ describe("HandleNoticeRepliesUseCase", () => {
   });
 
   it("says so when the request was already decided in the dashboard", async () => {
-    const { ask, channel, read, decide, sendNotice, runApproved } =
-      await ready();
+    const { ask, channel, read, decide, sendNotice, asked } = await ready();
     const action = await ask();
     await sendNotice.execute({
       accountId: ACCOUNT,
@@ -168,10 +166,41 @@ describe("HandleNoticeRepliesUseCase", () => {
       quotedMessageId: "notice-message-1",
     });
     await read();
-    expect(runApproved).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
     expect(channel.texts.at(-1)).toBe(
-      `Esse pedido já foi decidido no painel: ${action.title}`,
+      `Esse pedido não espera mais resposta: ${action.title}`,
     );
+  });
+
+  it("says so when the request expired, quoted, by its code or alone", async () => {
+    const { ask, actions, channel, read, sendNotice, asked } = await ready();
+    const action = await ask();
+    const expired = `Esse pedido expirou e não vale mais: ${action.title}`;
+    await sendNotice.execute({
+      accountId: ACCOUNT,
+      actionId: action.id,
+      type: "approval",
+    });
+    // Its time is over, and the sweep did not go by yet.
+    actions.rows[0]!.expiresAt = new Date(0);
+    channel.receive({ phone: PHONE, text: "SIM" });
+    await read();
+    expect(channel.texts.at(-1)).toBe(expired);
+
+    await actions.transition(ACCOUNT, action.id, ["pending"], {
+      status: "expired",
+      event: { type: "expired" },
+    });
+    for (const reply of [
+      { text: "SIM", quotedMessageId: "notice-message-1" },
+      { text: `SIM ${action.code}` },
+    ]) {
+      channel.sent.length = 0;
+      channel.receive({ phone: PHONE, ...reply });
+      await read();
+      expect(channel.texts).toEqual([expired]);
+    }
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("answers when nothing waits, or when no request has the code", async () => {
@@ -190,26 +219,26 @@ describe("HandleNoticeRepliesUseCase", () => {
     );
   });
 
-  it("tells that the action failed after the yes", async () => {
-    const { ask, channel, read, statusOf, runApproved } = await ready();
+  it("answers the yes at once: how it went comes in a notice", async () => {
+    const { ask, channel, read, statusOf, asked } = await ready();
     const action = await ask();
-    runApproved.mockRejectedValue(new Error("the deal is gone"));
     channel.receive({ phone: PHONE, text: "SIM" });
     await read();
-    expect(await statusOf(action.id)).toBe("failed");
-    expect(channel.texts).toEqual([
-      `Aprovado, mas a ação falhou: ${action.title}`,
-    ]);
+    expect(await statusOf(action.id)).toBe("approved");
+    expect(asked).toHaveBeenCalledExactlyOnceWith({
+      accountId: ACCOUNT,
+      id: action.id,
+    });
+    expect(channel.texts).toEqual([`Aprovado: ${action.title}`]);
   });
 
   it("reads each answer once: a second read takes nothing twice", async () => {
-    const { ask, channel, read, statusOf, settings, runApproved } =
-      await ready();
+    const { ask, channel, read, statusOf, settings, asked } = await ready();
     const action = await ask();
     channel.receive({ phone: PHONE, text: "SIM" });
     await read();
     expect(await read()).toBe(false);
-    expect(runApproved).toHaveBeenCalledOnce();
+    expect(asked).toHaveBeenCalledOnce();
     expect(channel.sent).toHaveLength(1);
     expect((await settings.find(ACCOUNT))?.replyCursor).toBe(1);
     expect(await statusOf(action.id)).toBe("approved");

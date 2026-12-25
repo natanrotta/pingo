@@ -22,7 +22,9 @@ routes.post("/ai/agents", aiAdmin);
 routes.patch("/ai/agents/:id", aiAdmin);
 routes.delete("/ai/agents/:id", aiAdmin);
 routes.use("/ai/agents/:id/works", aiAdmin);
-routes.post("/ai/actions/:id/approve", aiAdmin);
+for (const answer of ["approve", "confirm", "retry"]) {
+  routes.post("/ai/actions/:id/" + answer, aiAdmin);
+}
 routes.use("/ai/notifications", aiAdmin);
 routes.post("/official/templates/sync", requireFeature("TEMPLATES", true));
 routes.post("/official/devices/:id/messages", (req, res, next) =>

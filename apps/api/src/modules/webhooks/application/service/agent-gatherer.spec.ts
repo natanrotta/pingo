@@ -218,6 +218,52 @@ describe("AgentGatherer", () => {
     expect(await gather([event("action.decided", mine)])).toEqual([]);
   });
 
+  it("a refusal that takes the work is told by the refusal alone", async () => {
+    const taken = (type: "chat.assigned" | "deal.assigned", by = "user") =>
+      event(
+        type,
+        { aiActionId: "a1", ...(type === "chat.assigned" && { chatId: "h1" }) },
+        {
+          actor:
+            by === "user"
+              ? { type: "user", id: "u1", name: "Ana" }
+              : agentRef(by),
+          payload: { from: agentRef("g1"), to: null },
+        } as Partial<AccountEventRecord>,
+      );
+    const both = [taken("chat.assigned"), taken("deal.assigned")];
+    const { gather, audience } = setup({ id: "g1" });
+    audience.askersOf.mockResolvedValue(new Map([["a1", "g1"]]));
+    expect(await gather(both)).toEqual([]);
+    expect(audience.askersOf).toHaveBeenCalledWith(ACCOUNT, ["a1"]);
+    // What another agent does with its yes is news.
+    expect(heard(await gather([taken("deal.assigned", "g2")]))).toEqual([
+      ["g1", "deal:d1", 1],
+    ]);
+
+    // One that does not hear of its answers hears of this.
+    const deaf = setup({
+      id: "g1",
+      hears: { ...everything, "action.decided": false },
+    });
+    deaf.audience.askersOf.mockResolvedValue(new Map([["a1", "g1"]]));
+    expect(heard(await deaf.gather(both))).toEqual([
+      ["g1", "chat:h1", 1],
+      ["g1", "deal:d1", 1],
+    ]);
+  });
+
+  it("a handoff nobody took wakes who opened it, unless it closed it itself", async () => {
+    const { gather, audience } = setup({ id: "g1" }, { id: "g2" });
+    audience.askersOf.mockResolvedValue(new Map([["a1", "g1"]]));
+    const closed = (data: Partial<AccountEventRecord> = {}) =>
+      event("handoff.closed", { aiActionId: "a1", chatId: "h1" }, data);
+    const works = await gather([closed()]);
+    expect(heard(works)).toEqual([["g1", "chat:h1", 1]]);
+    expect(works[0]).toMatchObject({ dueAt: after(2000) });
+    expect(await gather([closed({ actor: agentRef("g1") })])).toEqual([]);
+  });
+
   it("a handoff that was taken wakes who passed it on, about its chat or deal", async () => {
     const { gather, audience } = setup({ id: "g1" }, { id: "g2" });
     audience.askersOf.mockResolvedValue(

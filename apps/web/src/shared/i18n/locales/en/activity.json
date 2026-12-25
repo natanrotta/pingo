@@ -88,10 +88,14 @@
     "requested": "Asked for approval: {{title}}",
     "approved": "Request approved {{via}}",
     "refused": "Request refused {{via}}",
-    "failed": "The action failed: {{title}}"
+    "failed": "The action failed: {{title}}",
+    "adjust": "Asked for a change in the request",
+    "expired": "The request expired with no answer",
+    "cancelled": "Request cancelled"
   },
   "handoff": {
     "opened": "Handed off to a person: {{title}}",
-    "assumed": "Handoff taken {{via}}"
+    "assumed": "Handoff taken {{via}}",
+    "closed": "Handoff closed: {{title}}"
   }
 }

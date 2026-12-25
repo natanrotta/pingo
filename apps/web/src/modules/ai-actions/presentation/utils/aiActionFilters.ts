@@ -19,11 +19,13 @@ const PERIOD_DAYS: Record<Exclude<HistoryPeriod, "all">, number> = {
 /** What Histórico can be narrowed to: what waits is in Pendentes. */
 export const HISTORY_STATUSES = [
   "executed",
-  "approved",
   "refused",
   "failed",
+  "expired",
+  "cancelled",
   "blocked",
   "handoff_assumed",
+  "handoff_closed",
 ] as const satisfies readonly AiActionStatus[];
 
 export const SEARCH_MAX_LENGTH = 200;
