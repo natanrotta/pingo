@@ -10,6 +10,7 @@ describe("DescribeAgentsUseCase", () => {
     key: "sdr-bot",
     name: "SDR Bot",
     policy: { send_campaign: "blocked" },
+    hears: { "deal.assigned": true },
     responseWebhookUrl: "https://bot.example.com/hook",
   });
   agents.seed({ accountId: "b", key: "other" });
@@ -24,6 +25,7 @@ describe("DescribeAgentsUseCase", () => {
       name: "SDR Bot",
       active: true,
       hasResponseWebhook: true,
+      hears: ["action.decided", "deal.assigned"],
     });
     expect(agent?.actions).toHaveLength(AI_ACTION_KINDS.length);
     expect(

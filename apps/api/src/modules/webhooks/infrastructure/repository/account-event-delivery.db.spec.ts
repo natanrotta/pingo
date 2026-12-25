@@ -10,6 +10,9 @@ import {
   userOrigin,
 } from "@modules/activity/domain/value-object/actor";
 import { PrismaAccountEventFeedRepository } from "@modules/activity/infrastructure/repository/prisma-account-event-feed.repository";
+import { PrismaAgentsRepository } from "@modules/ai-actions/infrastructure/repository/prisma-agents.repository";
+import { mockAgentQueueJobs } from "@modules/ai-actions/test/mock-agent-works.repository";
+import { AgentGatherer } from "@modules/webhooks/application/service/agent-gatherer";
 import {
   DeliverAccountWebhooksUseCase,
   RelayAccountEventsUseCase,
@@ -104,7 +107,14 @@ describe.skipIf(noTestDatabase)("an account's events (Postgres)", () => {
     accountId = account.id;
     queue = mockEventDeliveryQueue();
     sender = new FakeWebhookSender();
-    relay = new RelayAccountEventsUseCase(feed, relays, webhooks, queue);
+    relay = new RelayAccountEventsUseCase(
+      feed,
+      relays,
+      webhooks,
+      queue,
+      new AgentGatherer(new PrismaAgentsRepository(), relays, mockAppConfig()),
+      mockAgentQueueJobs(),
+    );
     deliver = new DeliverAccountWebhooksUseCase(
       deliveries,
       webhooks,
@@ -357,48 +367,5 @@ describe.skipIf(noTestDatabase)("an account's events (Postgres)", () => {
     await webhooks.update(accountId, work.webhookId, { paused: false });
     await deliver.execute(work);
     expect(sent()).toMatchObject([{ seq: 1 }]);
-  });
-
-  it("an agent is owed each body once, on the line of its subject", async () => {
-    const agent = await prisma.agent.create({
-      data: {
-        account_id: accountId,
-        key: "sdr",
-        name: "SDR",
-        color: 1,
-        source: "MCP",
-      },
-    });
-    const line = (subject: string) => ({
-      accountId,
-      agentId: agent.id,
-      subject,
-    });
-    const add = (subject: string, eventId: string) =>
-      deliveries.addForAgent({
-        work: line(subject),
-        event: { eventId, type: "action.decided" },
-        eventType: "action.decided",
-      });
-    await add("action:1", "1:decided");
-    await add("action:1", "1:decided");
-    await add("action:2", "2:decided");
-    expect(
-      (await deliveries.pendingLines(10, accountId)).map((l) => l.target),
-    ).toEqual([line("action:1"), line("action:2")]);
-
-    const lease = new Date(Date.now() + 60_000);
-    const first = await deliveries.claimNext(line("action:1"), lease);
-    expect(first?.event).toMatchObject({ eventId: "1:decided" });
-    await deliveries.markDelivered(first!.id, 200);
-    expect(await deliveries.nextAttemptAt(line("action:1"))).toBeNull();
-    expect(await deliveries.nextAttemptAt(line("action:2"))).not.toBeNull();
-
-    // Not without a module an agent needs.
-    await prisma.account_feature.deleteMany({
-      where: { account_id: accountId, key: "MCP" },
-    });
-    expect(await deliveries.pendingLines(10, accountId)).toEqual([]);
-    expect(await deliveries.claimNext(line("action:2"), lease)).toBeNull();
   });
 });

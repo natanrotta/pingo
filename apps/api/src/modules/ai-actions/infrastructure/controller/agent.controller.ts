@@ -6,6 +6,11 @@ import {
   ListAgentsUseCase,
   UpdateAgentUseCase,
 } from "@modules/ai-actions/application/use-case/agents";
+import {
+  ListAgentWorksUseCase,
+  ResendAgentWorkUseCase,
+} from "@modules/ai-actions/application/use-case/works";
+import type { ListAgentWorksDTO } from "@modules/ai-actions/application/dto/agent-work.dto";
 
 /** The agents of the account (Ações da IA › Agentes). */
 export class AgentController {
@@ -44,5 +49,26 @@ export class AgentController {
       agentId: id,
     });
     return res.status(204).send();
+  }
+
+  async works(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container.resolve(ListAgentWorksUseCase).execute({
+      ...(req.query as unknown as ListAgentWorksDTO),
+      accountId: req.auth.accountId,
+      agentId: id,
+    });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async resendWork(req: Request, res: Response): Promise<Response> {
+    const { id, workId } = req.params as { id: string; workId: string };
+    const data = await container.resolve(ResendAgentWorkUseCase).execute({
+      accountId: req.auth.accountId,
+      userId: req.auth.userId,
+      agentId: id,
+      workId,
+    });
+    return res.status(200).json({ ok: true, data });
   }
 }

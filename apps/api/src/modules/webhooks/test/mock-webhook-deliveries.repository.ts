@@ -10,9 +10,6 @@ export const mockWebhookDeliveriesRepository = () => ({
   pendingLines: vi
     .fn<IWebhookDeliveriesRepository["pendingLines"]>()
     .mockResolvedValue([]),
-  addForAgent: vi
-    .fn<IWebhookDeliveriesRepository["addForAgent"]>()
-    .mockResolvedValue(undefined),
   findStream: vi.fn<IWebhookDeliveriesRepository["findStream"]>(),
   pendingStreams: vi
     .fn<IWebhookDeliveriesRepository["pendingStreams"]>()

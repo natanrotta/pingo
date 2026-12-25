@@ -1,3 +1,4 @@
+import type { AccountAdmin } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type {
   AccountEventType,
   AccountWebhookPauseReason,
@@ -23,13 +24,6 @@ export interface AccountWebhookChange {
   /** `false` starts it again: it listens from now on, with no failure
    *  counted. Nothing changes in one that is already so. */
   paused?: boolean | undefined;
-}
-
-/** Whom the account warns of a webhook that stopped. */
-export interface AccountAdmin {
-  name: string;
-  email: string;
-  language: string;
 }
 
 export interface IAccountWebhooksRepository {

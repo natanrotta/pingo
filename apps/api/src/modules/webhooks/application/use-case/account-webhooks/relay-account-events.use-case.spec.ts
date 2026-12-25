@@ -2,15 +2,16 @@ import { PLATFORM_FEATURES, type PlatformFeature } from "@pingo/shared-types";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
 import type { AccountEventRecord } from "@modules/activity/domain/value-object/event-message";
 import type { IAccountEventRelayRepository } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
+import { mockAgentQueueJobs } from "@modules/ai-actions/test/mock-agent-works.repository";
+import type { AgentGatherer } from "@modules/webhooks/application/service/agent-gatherer";
+import { BATCH_QUIET_MS } from "@modules/webhooks/domain/value-object/event-batch";
 import { makeAccountWebhook } from "@modules/webhooks/test/account-webhook.factory";
 import {
   mockAccountWebhooksRepository,
+  mockAudience,
   mockEventDeliveryQueue,
 } from "@modules/webhooks/test/mock-account-webhooks.repository";
-import {
-  BATCH_QUIET_MS,
-  RelayAccountEventsUseCase,
-} from "./relay-account-events.use-case";
+import { RelayAccountEventsUseCase } from "./relay-account-events.use-case";
 
 const ACCOUNT = "account-1";
 const NOW = new Date("2026-12-25T12:00:00Z");
@@ -48,12 +49,14 @@ const setup = (events: AccountEventRecord[], lastSeq = 0) => {
   let position = lastSeq;
   const feed = {
     list: vi.fn<IAccountEventFeedRepository["list"]>().mockResolvedValue([]),
+    findByIds: vi.fn<IAccountEventFeedRepository["findByIds"]>(),
     lastSeq: vi.fn(async () => position),
     listUnnumbered: vi.fn(async (_account: string, limit: number) =>
       waiting.slice(0, limit),
     ),
   };
   const relays = {
+    ...mockAudience(),
     pending: vi.fn(async () => []),
     listBatches: vi
       .fn<IAccountEventRelayRepository["listBatches"]>()
@@ -74,8 +77,17 @@ const setup = (events: AccountEventRecord[], lastSeq = 0) => {
   };
   const webhooks = mockAccountWebhooksRepository();
   const queue = mockEventDeliveryQueue();
-  const sut = new RelayAccountEventsUseCase(feed, relays, webhooks, queue);
-  return { sut, feed, relays, webhooks, queue };
+  const gather = vi.fn<AgentGatherer["gather"]>().mockResolvedValue([]);
+  const agents = mockAgentQueueJobs();
+  const sut = new RelayAccountEventsUseCase(
+    feed,
+    relays,
+    webhooks,
+    queue,
+    { gather } as unknown as AgentGatherer,
+    agents,
+  );
+  return { sut, feed, relays, webhooks, queue, gather, agents };
 };
 
 describe("RelayAccountEventsUseCase", () => {
@@ -120,6 +132,43 @@ describe("RelayAccountEventsUseCase", () => {
       { accountId: ACCOUNT, webhookId: "w1" },
       { accountId: ACCOUNT, webhookId: "w2" },
     ]);
+  });
+
+  it("saves the works of the agents with the events, and wakes each when its first is due", async () => {
+    const { sut, relays, gather, agents } = setup([event("deal.won")]);
+    const work = (agentId: string, ms: number) => ({
+      agentId,
+      subject: { type: "deal" as const, id: `d${ms}` },
+      eventIds: ["e"],
+      eventTypes: ["deal.won" as const],
+      dueAt: new Date(NOW.getTime() + ms),
+      gatherUntil: null,
+    });
+    const works = [work("g1", 15_000), work("g1", 2000), work("g2", 15_000)];
+    gather.mockResolvedValue(works);
+    await sut.execute(ACCOUNT);
+    expect(relays.fanOut.mock.calls[0]![0].works).toEqual(works);
+    expect(agents.dispatch.mock.calls).toEqual([
+      [{ accountId: ACCOUNT, agentId: "g1" }, works[1]!.dueAt],
+      [{ accountId: ACCOUNT, agentId: "g2" }, works[2]!.dueAt],
+    ]);
+  });
+
+  it("wakes nobody when another process has the account", async () => {
+    const { sut, relays, gather, agents } = setup([event("deal.won")]);
+    gather.mockResolvedValue([
+      {
+        agentId: "g1",
+        subject: { type: "deal", id: "d" },
+        eventIds: ["e"],
+        eventTypes: ["deal.won" as const],
+        dueAt: NOW,
+        gatherUntil: null,
+      },
+    ]);
+    relays.fanOut.mockResolvedValue(false);
+    await sut.execute(ACCOUNT);
+    expect(agents.dispatch).not.toHaveBeenCalled();
   });
 
   it("numbers with nobody listening, and delivers nothing of before they listened", async () => {

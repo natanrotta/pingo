@@ -1,5 +1,6 @@
 import {useChangeLanguage} from "@/modules/auth/presentation/hooks/useChangeLanguage"
 import { useState } from "react";
+import type { AccountEventType } from "@pingo/shared-types";
 import {
   Box,
   Button,
@@ -34,10 +35,13 @@ import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { CheckboxField } from "@/shared/components/forms/CheckboxField";
 import { Switch } from "@/components/ui/switch";
+import { EventTypesField } from "@/shared/components/forms/EventTypesField";
 import { FormField } from "@/shared/components/forms/FormField";
 import { PasswordField } from "@/shared/components/forms/PasswordField";
 import { PasswordStrengthIndicator } from "@/shared/components/forms/PasswordStrengthIndicator";
+import { ScopeField } from "@/shared/components/forms/ScopeField";
 import { SelectField } from "@/shared/components/forms/SelectField";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { NumberField } from "@/shared/components/forms/NumberField";
 import { TextAreaField } from "@/shared/components/forms/TextAreaField";
 import { EntityCardSkeleton } from "@/shared/components/skeletons/EntityCardSkeleton";
@@ -206,6 +210,8 @@ function BadgeSection() {
 
 function FieldSection() {
   const [isChecked, setIsChecked] = useState(true);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [heard, setHeard] = useState<AccountEventType[]>(["deal.won"]);
   const [name, setName] = useState("Dispositivo principal");
   const [password, setPassword] = useState("Abc123!x");
   const [kind, setKind] = useState("text");
@@ -273,6 +279,34 @@ function FieldSection() {
         >
           Interruptor
         </Switch>
+        <SwitchRow
+          isFlush
+          label="Linha com interruptor"
+          hint="Uma linha que explica o que ela liga."
+          checked={isChecked}
+          onChange={setIsChecked}
+        />
+        <ScopeField
+          label="Tudo ou uma escolha"
+          allLabel="Tudo"
+          selectedLabel="Só o escolhido"
+          scope={isChecked ? "selected" : "all"}
+          onScopeChange={(scope) => setIsChecked(scope === "selected")}
+          options={[
+            { id: "a", label: "Primeira" },
+            { id: "b", label: "Segunda" },
+          ]}
+          isError={false}
+          loadError="Não foi possível carregar."
+          deletedNotice="Uma escolha foi apagada."
+          value={chosen}
+          onChange={setChosen}
+        />
+        <EventTypesField
+          options={["deal.won", "deal.lost", "chat.started"]}
+          value={heard}
+          onChange={setHeard}
+        />
       </SimpleGrid>
     </StyleguideSection>
   );

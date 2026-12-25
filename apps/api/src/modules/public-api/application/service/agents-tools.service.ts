@@ -8,6 +8,12 @@ import {
   ListAiActionsUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
 import { DescribeAgentsUseCase } from "@modules/ai-actions/application/use-case/agents";
+import {
+  FinishAgentWorkUseCase,
+  ListAgentWorksUseCase,
+  TakeNextWorkUseCase,
+} from "@modules/ai-actions/application/use-case/works";
+import type { IAgentWorksRepository } from "@modules/ai-actions/domain/repository/agent-works-repository.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import { dealCardDTO } from "@modules/pipeline/application/service/deal-card";
 import type {
@@ -17,10 +23,14 @@ import type {
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import type { IPipelinesRepository } from "@modules/pipeline/domain/repository/pipelines-repository.interface";
 import {
+  DoneWorkArgsSchema,
   GetActionArgsSchema,
   ListActionsArgsSchema,
+  ListWorksArgsSchema,
   MAX_ACTIONS_PAGE,
+  MAX_WORK_SUMMARY,
   MyWorkArgsSchema,
+  NextWorkArgsSchema,
 } from "@modules/public-api/application/dto/mcp-tool.dto";
 import { ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -124,11 +134,14 @@ const dealsOf = async (accountId: string, agentId: string) => {
   };
 };
 
-/**
- * Who the agents of the account are and what each may do. An orchestrator
- * reads it once and gives each agent only the tools of the actions that are
- * not `blocked`.
- */
+/** How many works wait for the agent, and how many it has. */
+const queueOf = async (accountId: string, agent: Agent) => {
+  const { waiting, withAgent } = await container
+    .resolve<IAgentWorksRepository>(DI_TOKENS.AgentWorksRepository)
+    .count({ accountId, agentId: agent.id });
+  return { waiting, withYou: withAgent, paused: !agent.takesWork };
+};
+
 /**
  * An action as its agent reads it. The code is what the user answers a
  * WhatsApp notice with, and a device's webhook addresses are settings of the
@@ -143,12 +156,17 @@ const forAgent = <Row extends { code?: unknown; body?: unknown }>(
   return body?.kind === "webhooks" ? { ...rest, body: null } : rest;
 };
 
+/**
+ * Who the agents of the account are, what each may do, and the queue of the
+ * one of the connection. An orchestrator reads the agents once and gives each
+ * only the tools of the actions that are not `blocked`.
+ */
 export const AGENTS_TOOLS: WhatsAppTool[] = [
   {
     name: "agents_list",
     title: "List agents and policies",
     description:
-      "Lists the account's agents and, for each action, the agent's mode: direct (done at once), approval (waits for the user) or blocked (refused), with the tools that perform it. Each agent connects through its own URL, /api/mcp/a/<key>.",
+      "Lists the account's agents and, for each action, the agent's mode: direct (done at once), approval (waits for the user) or blocked (refused), with the tools that perform it; hears lists what wakes the agent. Each agent connects through its own URL, /api/mcp/a/<key>.",
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -273,7 +291,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     name: "my_work",
     title: "What is yours",
     description:
-      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first) and your requests that wait for the user (approvals and handoffs). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
+      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -281,10 +299,12 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       additionalProperties: false,
     },
     run: async (raw, { access, agent }) => {
-      const { id } = agentOf(agent);
+      const connected = agentOf(agent);
+      const { id } = connected;
       MyWorkArgsSchema.parse(raw ?? {});
       const { accountId } = access;
-      const [chats, deals, pending] = await Promise.all([
+      const [queue, chats, deals, pending] = await Promise.all([
+        queueOf(accountId, connected),
         chatsOf(accountId, id),
         dealsOf(accountId, id),
         container.resolve(ListAiActionsUseCase).execute({
@@ -295,6 +315,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
         }),
       ]);
       return untrusted({
+        queue,
         chats,
         deals,
         pending: {
@@ -302,6 +323,102 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           hasMore: pending.nextCursor !== null,
         },
       });
+    },
+  },
+  {
+    name: "work_next",
+    title: "Take the next work",
+    description:
+      "Takes the next work of your queue: a subject (a deal, a contact, a chat, the answer to a request of yours, a mass operation) and what happened to it: eventTypes and the ids of the records say it at once, events has each one, in order. It is yours until reservedUntil, 10 minutes: call work_done when you finish, or it goes back to the queue. For agents without a webhook; with one, the works are sent to it. work null means there is nothing to take now: nextAt says when the next one is due, and paused that your queue is stopped.",
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    run: async (raw, { access, agent }) => {
+      const connected = agentOf(agent);
+      NextWorkArgsSchema.parse(raw ?? {});
+      const next = await container
+        .resolve(TakeNextWorkUseCase)
+        .execute(connected, access.features);
+      return untrusted(
+        next.work
+          ? { work: next.work, reservedUntil: next.reservedUntil }
+          : { work: null, paused: next.isPaused, nextAt: next.nextAt },
+      );
+    },
+  },
+  {
+    name: "work_done",
+    title: "Finish a work",
+    description:
+      "Ends a work you took with work_next or got by webhook, with one sentence on what you did, which the user reads in your queue. Calling it again changes nothing.",
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        workId: { type: "string", description: "The workId of the work." },
+        summary: {
+          type: "string",
+          maxLength: MAX_WORK_SUMMARY,
+          description: "What you did about it, in one sentence.",
+        },
+      },
+      required: ["workId"],
+      additionalProperties: false,
+    },
+    run: async (raw, { access, agent }) => {
+      const { id } = agentOf(agent);
+      const { workId, summary } = DoneWorkArgsSchema.parse(raw ?? {});
+      await container.resolve(FinishAgentWorkUseCase).execute({
+        accountId: access.accountId,
+        agentId: id,
+        workId,
+        summary: summary ?? null,
+      });
+      return plain({ workId, status: "done" });
+    },
+  },
+  {
+    name: "work_list",
+    title: "Your queue",
+    description:
+      "Lists your queue, newest first, without taking anything: what waits and what is with you, or, with finished true, what ended (done, no_answer, failed, discarded). For more, pass nextCursor as cursor.",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        finished: {
+          type: "boolean",
+          description:
+            "true: what ended. false (default): what waits or is with you.",
+        },
+        cursor: {
+          type: "string",
+          description: "nextCursor of the previous page.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_ACTIONS_PAGE,
+          description: "How many to return. Default 20.",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: async (raw, { access, agent }) => {
+      const { id } = agentOf(agent);
+      const { finished, ...page } = ListWorksArgsSchema.parse(raw ?? {});
+      return untrusted(
+        await container.resolve(ListAgentWorksUseCase).execute({
+          accountId: access.accountId,
+          agentId: id,
+          open: !finished,
+          ...(access.features && { modules: access.features }),
+          ...page,
+        }),
+      );
     },
   },
 ];

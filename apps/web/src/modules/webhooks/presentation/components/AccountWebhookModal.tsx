@@ -3,6 +3,7 @@ import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { accountEventKind, readableEventTypes } from "@pingo/shared-types";
 import { FeatureContext, useFeature } from "@/core/access/FeatureContext";
+import { EventTypesField } from "@/shared/components/forms/EventTypesField";
 import { FormField } from "@/shared/components/forms/FormField";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CopyField } from "@/shared/components/ui/CopyField";
@@ -14,7 +15,6 @@ import {
   useUpdateAccountWebhook,
 } from "@/modules/webhooks/application/query/useAccountWebhooks";
 import type { AccountWebhook } from "@/modules/webhooks/domain/entities/AccountWebhook";
-import { EventTypesField } from "@/modules/webhooks/presentation/components/EventTypesField";
 import { PipelinesField } from "@/modules/webhooks/presentation/components/PipelinesField";
 import {
   toWebhookForm,

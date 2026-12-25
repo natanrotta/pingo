@@ -1,10 +1,12 @@
 import {
+  DEFAULT_AGENT_HEARS,
   DEFAULT_AGENT_POLICY,
   type CustomFieldDTO,
   type CustomFieldTemplateDTO,
 } from "@pingo/shared-types";
 import type {
   AgentDTO,
+  AgentWorkDTO,
   AiActionDetailDTO,
   AiActionDTO,
   AiNoticeSettingsDTO,
@@ -361,8 +363,32 @@ export const makeAgent = (overrides: Partial<AgentDTO> = {}): AgentDTO => ({
   source: "dashboard",
   policy: DEFAULT_AGENT_POLICY,
   responseWebhookUrl: null,
+  hears: DEFAULT_AGENT_HEARS,
+  reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
+  queuePaused: null,
+  confirmsDone: false,
   createdAt: DATE,
   stats: { actions: 0, pending: 0, attending: 0 },
+  ...overrides,
+});
+
+/** An item of an agent's queue: a deal that waits. */
+export const makeAgentWork = (
+  overrides: Partial<AgentWorkDTO> = {},
+): AgentWorkDTO => ({
+  id: "w1",
+  subject: { type: "deal", id: "d1", label: "Odonto Prime" },
+  status: "gathering",
+  events: [{ id: "e1", type: "deal.stage_moved", occurredAt: DATE }],
+  eventCount: 1,
+  attempts: 0,
+  error: null,
+  summary: null,
+  createdAt: DATE,
+  dueAt: DATE,
+  deliveredAt: null,
+  finishedAt: null,
+  canResend: false,
   ...overrides,
 });
 

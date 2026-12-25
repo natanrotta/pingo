@@ -345,6 +345,7 @@ export const GetActionArgsSchema = z
   .strict();
 
 export const MAX_ACTIONS_PAGE = 50;
+export const MAX_WORK_SUMMARY = 500;
 
 export const ListActionsArgsSchema = z
   .object({
@@ -357,6 +358,23 @@ export const ListActionsArgsSchema = z
   .strict();
 
 export const MyWorkArgsSchema = z.object({}).strict();
+export const NextWorkArgsSchema = z.object({}).strict();
+
+export const DoneWorkArgsSchema = z
+  .object({
+    workId: z.string().uuid(),
+    summary: z.string().trim().min(1).max(MAX_WORK_SUMMARY).optional(),
+  })
+  .strict();
+
+export const ListWorksArgsSchema = z
+  .object({
+    /** What ended, instead of what waits or is with the agent. */
+    finished: z.boolean().default(false),
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(MAX_ACTIONS_PAGE).default(20),
+  })
+  .strict();
 
 /** The buttons, list or link button of `args`, as their schema reads them.
  *  Only for args that passed `SendArgsSchema` with this type. */

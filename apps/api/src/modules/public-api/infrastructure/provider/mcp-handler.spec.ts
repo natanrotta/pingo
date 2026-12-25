@@ -193,8 +193,10 @@ describe("createWhatsAppMcpHandler", () => {
     "chats_dismiss",
     "instagram_reply",
     "chats_handoff",
+    "work_next",
+    "work_done",
   ];
-  const AGENT_READS = ["actions_get", "actions_list", "my_work"];
+  const AGENT_READS = ["actions_get", "actions_list", "my_work", "work_list"];
   const READS = [
     "account_overview",
     "devices_list",
@@ -352,6 +354,8 @@ describe("createWhatsAppMcpHandler", () => {
       "pending_approval",
       "actions_get",
       "my_work",
+      "work_next",
+      "work_done",
     ]) {
       expect(text).toContain(word);
     }

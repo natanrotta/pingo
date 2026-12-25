@@ -72,7 +72,8 @@
       "description": "Eles continuam funcionando. Tente de novo em instantes."
     },
     "viewHistory": "Ver histórico",
-    "noMatchDescription": "Tente outro nome ou ID."
+    "noMatchDescription": "Tente outro nome ou ID.",
+    "queuePaused": "Fila pausada"
   },
   "agent": {
     "newTitle": "Novo agente",
@@ -86,7 +87,9 @@
     "tabs": {
       "label": "Seções do agente",
       "data": "Dados",
-      "policy": "Aprovação"
+      "policy": "Aprovação",
+      "hears": "O que ele ouve",
+      "queue": "Fila"
     },
     "origin": {
       "mcp": "Criado pelo MCP em {{date}}",
@@ -110,11 +113,11 @@
     "copyUrl": "Copiar a URL do agente",
     "urlHelp": "Copie a URL do agente e use como endereço do servidor MCP. É por ela que o Pingo sabe quem está agindo.",
     "urlAfterSave": "A URL do agente aparece aqui depois de salvar.",
-    "webhook": "Webhook de resposta",
-    "webhookHelp": "Opcional. Recebe a decisão de cada pedido de aprovação deste agente. Ao salvar uma URL nova, o segredo aparece uma vez.",
+    "webhook": "Webhook do agente",
+    "webhookHelp": "Opcional. Recebe o que o agente ouve e a resposta de cada pedido de aprovação; data.eventTypes diz qual evento aconteceu. Sem uma URL, ele busca a fila pelo MCP. Ao salvar uma URL nova, o segredo aparece uma vez.",
     "active": "Agente ligado",
     "activeOn": "Pode agir e abrir pedidos.",
-    "activeOff": "Tudo o que ele tentar é recusado. Os chats dele passam para você.",
+    "activeOff": "Tudo o que ele tentar é recusado. Os chats dele passam para você e o que esperava na fila é descartado.",
     "errors": {
       "name": "Informe um nome.",
       "webhook": "Use uma URL que comece com https://."
@@ -127,10 +130,90 @@
     },
     "secret": {
       "title": "Segredo do webhook",
-      "description": "Copie agora. Por segurança, ele não aparece de novo. Use para conferir a assinatura de cada resposta.",
+      "description": "Copie agora. Por segurança, ele não aparece de novo. Use para conferir a assinatura de cada entrega.",
       "label": "Segredo",
       "copy": "Copiar segredo",
       "done": "Concluir"
+    },
+    "hears": {
+      "description": "O agente é avisado do que acontece com os negócios, as conversas e os contatos dele. Mudanças seguidas chegam juntas, e o que ele mesmo fez não volta para ele.",
+      "unassigned": "Ouvir também o que está sem responsável",
+      "unassignedHint": "Para um agente que recebe o que chega e ainda não é de ninguém.",
+      "pipelines": "Negócios sem responsável de quais origens",
+      "allPipelines": "Todas as origens",
+      "selected": "Só as escolhidas",
+      "pipelinesError": "Não foi possível carregar as origens. Tente de novo em instantes.",
+      "deletedPipeline": "Uma origem escolhida foi apagada e não avisa mais o agente.",
+      "noPipeline": "Escolha pelo menos uma origem.",
+      "devices": "Conversas sem responsável de quais dispositivos",
+      "allDevices": "Todos os dispositivos",
+      "selectedDevices": "Só os escolhidos",
+      "devicesError": "Não foi possível carregar os dispositivos. Tente de novo em instantes.",
+      "deletedDevice": "Um dispositivo escolhido foi excluído e não avisa mais o agente.",
+      "noDevice": "Escolha pelo menos um dispositivo.",
+      "confirmsDone": "Só termina quando o agente confirma",
+      "confirmsDoneHint": "Cada entrega fica com ele até chamar work_done. Sem resposta em 30 minutos, aparece como Sem retorno. Desligado, basta o webhook aceitar."
+    },
+    "queue": {
+      "description": "O que espera pelo agente, o que está com ele e o que já terminou.",
+      "pause": "Pausar fila",
+      "resume": "Retomar",
+      "paused": "Fila pausada",
+      "stopped": "Fila pausada. O que acontecer agora não chega ao agente.",
+      "resumed": "Fila de volta. O agente recebe o que acontecer a partir de agora.",
+      "agentOff": "O agente está desligado: nada entra na fila até ele voltar.",
+      "reasons": {
+        "manual": "O que acontecer agora não chega ao agente, nem depois.",
+        "failures": "Pausada pelo Pingo: muitas entregas seguidas falharam. Corrija o webhook e retome.",
+        "gone": "Pausada pelo Pingo: o webhook respondeu que não existe mais (HTTP 410). Troque a URL e retome."
+      },
+      "pauseConfirm": {
+        "title": "Pausar a fila?",
+        "description": "O que está esperando é descartado, e o que acontecer durante a pausa não chega depois."
+      },
+      "resend": "Reenviar",
+      "resent": "De volta na fila.",
+      "error": "Não foi possível carregar a fila. Tente de novo em instantes.",
+      "empty": {
+        "title": "Nada na fila ainda",
+        "description": "O que o agente ouve aparece aqui assim que acontecer."
+      },
+      "more_one": "mais {{count}} evento",
+      "more_other": "mais {{count}} eventos",
+      "attempts_one": "{{count}} tentativa",
+      "attempts_other": "{{count}} tentativas",
+      "summary": "O agente disse: {{summary}}",
+      "when": {
+        "goes": "Sai em {{date}}",
+        "waits": "Esperando a vez",
+        "given": "Entregue em {{date}}",
+        "ended": "Encerrado em {{date}}"
+      },
+      "subjects": {
+        "deal": "Negócio",
+        "contact": "Contato",
+        "chat": "Conversa",
+        "action": "Pedido",
+        "batch": "Operação em massa"
+      },
+      "statuses": {
+        "gathering": "Juntando",
+        "held": "Segurado",
+        "queued": "Na fila",
+        "delivered": "Com o agente",
+        "done": "Concluído",
+        "no_answer": "Sem retorno",
+        "failed": "Falhou",
+        "discarded": "Descartado"
+      },
+      "stops": {
+        "loop": "Muitas entregas sobre o mesmo assunto em uma hora: o Pingo segurou para evitar um ciclo entre agentes",
+        "paused": "a fila estava pausada",
+        "agent_off": "o agente foi desligado",
+        "module_off": "o módulo de IA ou o MCP foi desligado",
+        "too_old": "esperou uma semana",
+        "never_finished": "o agente pegou várias vezes e não terminou"
+      }
     }
   },
   "kinds": {

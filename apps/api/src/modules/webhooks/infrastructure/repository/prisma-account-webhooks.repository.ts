@@ -3,13 +3,14 @@ import type {
   AccountEventType,
   AccountWebhookPauseReason,
 } from "@pingo/shared-types";
+import { listAccountAdmins } from "@core/database/account-admins";
 import { hasModules } from "@core/database/account-features";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { Prisma } from "@generated/prisma/client";
+import type { AccountAdmin } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import { AccountWebhook } from "@modules/webhooks/domain/entity/account-webhook.entity";
 import type {
-  AccountAdmin,
   AccountWebhookChange,
   IAccountWebhooksRepository,
   NewAccountWebhook,
@@ -223,23 +224,7 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
     }
   }
 
-  async listAdmins(accountId: string): Promise<AccountAdmin[]> {
-    try {
-      const rows = await prisma.account_membership.findMany({
-        where: {
-          account_id: accountId,
-          role: "ADMIN",
-          deleted_at: null,
-          user: { status: "ACTIVE", deleted_at: null },
-        },
-        select: {
-          user: { select: { name: true, email: true, language: true } },
-        },
-        orderBy: { created_at: "asc" },
-      });
-      return rows.map(({ user }) => user);
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
+  listAdmins(accountId: string): Promise<AccountAdmin[]> {
+    return listAccountAdmins(accountId);
   }
 }

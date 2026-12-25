@@ -8,6 +8,10 @@ import {
   CreateAgentDTOSchema,
   UpdateAgentDTOSchema,
 } from "@modules/ai-actions/application/dto/agent.dto";
+import {
+  AgentWorkParamsSchema,
+  ListAgentWorksDTOSchema,
+} from "@modules/ai-actions/application/dto/agent-work.dto";
 import { ListAiActionsDTOSchema } from "@modules/ai-actions/application/dto/ai-action.dto";
 import {
   ConfirmNoticeCodeDTOSchema,
@@ -49,6 +53,17 @@ aiActionsRoutes.delete(
   "/agents/:id",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(agentController.remove.bind(agentController)),
+);
+
+aiActionsRoutes.get(
+  "/agents/:id/works",
+  validateRequest({ params: UuidParamSchema, query: ListAgentWorksDTOSchema }),
+  asyncHandler(agentController.works.bind(agentController)),
+);
+aiActionsRoutes.post(
+  "/agents/:id/works/:workId/resend",
+  validateRequest({ params: AgentWorkParamsSchema }),
+  asyncHandler(agentController.resendWork.bind(agentController)),
 );
 
 aiActionsRoutes.get(

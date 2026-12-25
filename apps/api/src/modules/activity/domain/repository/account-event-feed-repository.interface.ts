@@ -21,6 +21,11 @@ export interface IAccountEventFeedRepository {
     accountId: string,
     filter: EventFeedFilter,
   ): Promise<(AccountEventRecord & { seq: number })[]>;
+  /** These, in the order of their positions. */
+  findByIds(
+    accountId: string,
+    ids: string[],
+  ): Promise<(AccountEventRecord & { seq: number })[]>;
   /** The position of the newest one; 0 when there is none. */
   lastSeq(accountId: string): Promise<number>;
   // ── System-triggered (never reachable from a request) ──────────────────

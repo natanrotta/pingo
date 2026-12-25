@@ -72,7 +72,8 @@
       "description": "Siguen funcionando. Inténtalo de nuevo en unos instantes."
     },
     "viewHistory": "Ver historial",
-    "noMatchDescription": "Prueba otro nombre o ID."
+    "noMatchDescription": "Prueba otro nombre o ID.",
+    "queuePaused": "Cola en pausa"
   },
   "agent": {
     "newTitle": "Nuevo agente",
@@ -86,7 +87,9 @@
     "tabs": {
       "label": "Secciones del agente",
       "data": "Datos",
-      "policy": "Aprobación"
+      "policy": "Aprobación",
+      "hears": "Qué escucha",
+      "queue": "Cola"
     },
     "origin": {
       "mcp": "Creado por el MCP el {{date}}",
@@ -110,11 +113,11 @@
     "copyUrl": "Copiar la URL del agente",
     "urlHelp": "Copia la URL del agente y úsala como dirección del servidor MCP. Así Pingo sabe quién está actuando.",
     "urlAfterSave": "La URL del agente aparece aquí después de guardar.",
-    "webhook": "Webhook de respuesta",
-    "webhookHelp": "Opcional. Recibe la decisión de cada solicitud de aprobación de este agente. Al guardar una URL nueva, el secreto aparece una vez.",
+    "webhook": "Webhook del agente",
+    "webhookHelp": "Opcional. Recibe lo que el agente escucha y la respuesta de cada solicitud de aprobación; data.eventTypes dice qué evento ocurrió. Sin una URL, él busca la cola por el MCP. Al guardar una URL nueva, el secreto aparece una vez.",
     "active": "Agente encendido",
     "activeOn": "Puede actuar y abrir solicitudes.",
-    "activeOff": "Todo lo que intente se rechaza. Sus chats pasan a ti.",
+    "activeOff": "Todo lo que intente se rechaza. Sus chats pasan a ti y lo que esperaba en la cola se descarta.",
     "errors": {
       "name": "Escribe un nombre.",
       "webhook": "Usa una URL que empiece con https://."
@@ -127,10 +130,90 @@
     },
     "secret": {
       "title": "Secreto del webhook",
-      "description": "Cópialo ahora. Por seguridad, no vuelve a aparecer. Úsalo para comprobar la firma de cada respuesta.",
+      "description": "Cópialo ahora. Por seguridad, no vuelve a aparecer. Úsalo para comprobar la firma de cada entrega.",
       "label": "Secreto",
       "copy": "Copiar secreto",
       "done": "Listo"
+    },
+    "hears": {
+      "description": "El agente recibe aviso de lo que pasa con sus negocios, sus conversaciones y sus contactos. Los cambios seguidos llegan juntos, y lo que él mismo hizo no vuelve a él.",
+      "unassigned": "Escuchar también lo que no tiene responsable",
+      "unassignedHint": "Para un agente que recibe lo que llega y todavía no es de nadie.",
+      "pipelines": "Negocios sin responsable de qué orígenes",
+      "allPipelines": "Todos los orígenes",
+      "selected": "Solo los elegidos",
+      "pipelinesError": "No se pudieron cargar los orígenes. Inténtalo de nuevo en unos instantes.",
+      "deletedPipeline": "Un origen elegido se eliminó y ya no avisa al agente.",
+      "noPipeline": "Elige al menos un origen.",
+      "devices": "Conversaciones sin responsable de qué dispositivos",
+      "allDevices": "Todos los dispositivos",
+      "selectedDevices": "Solo los elegidos",
+      "devicesError": "No se pudieron cargar los dispositivos. Inténtalo de nuevo en unos instantes.",
+      "deletedDevice": "Un dispositivo elegido se eliminó y ya no avisa al agente.",
+      "noDevice": "Elige al menos un dispositivo.",
+      "confirmsDone": "Solo termina cuando el agente confirma",
+      "confirmsDoneHint": "Cada entrega se queda con él hasta que llame a work_done. Sin respuesta en 30 minutos, aparece como Sin respuesta. Desactivado, basta con que el webhook la acepte."
+    },
+    "queue": {
+      "description": "Lo que espera al agente, lo que está con él y lo que ya terminó.",
+      "pause": "Pausar cola",
+      "resume": "Reanudar",
+      "paused": "Cola en pausa",
+      "stopped": "Cola en pausa. Lo que pase ahora no llega al agente.",
+      "resumed": "La cola volvió. El agente recibe lo que pase a partir de ahora.",
+      "agentOff": "El agente está apagado: nada entra en la cola hasta que vuelva.",
+      "reasons": {
+        "manual": "Lo que pase ahora no llega al agente, ni después.",
+        "failures": "Pausada por Pingo: fallaron muchas entregas seguidas. Corrige el webhook y reanuda.",
+        "gone": "Pausada por Pingo: el webhook respondió que ya no existe (HTTP 410). Cambia la URL y reanuda."
+      },
+      "pauseConfirm": {
+        "title": "¿Pausar la cola?",
+        "description": "Lo que está esperando se descarta, y lo que pase durante la pausa no llega después."
+      },
+      "resend": "Reenviar",
+      "resent": "De vuelta en la cola.",
+      "error": "No se pudo cargar la cola. Inténtalo de nuevo en unos instantes.",
+      "empty": {
+        "title": "Nada en la cola todavía",
+        "description": "Lo que el agente escucha aparece aquí en cuanto pasa."
+      },
+      "more_one": "{{count}} evento más",
+      "more_other": "{{count}} eventos más",
+      "attempts_one": "{{count}} intento",
+      "attempts_other": "{{count}} intentos",
+      "summary": "El agente dijo: {{summary}}",
+      "when": {
+        "goes": "Sale el {{date}}",
+        "waits": "Esperando su turno",
+        "given": "Entregado el {{date}}",
+        "ended": "Terminado el {{date}}"
+      },
+      "subjects": {
+        "deal": "Negocio",
+        "contact": "Contacto",
+        "chat": "Conversación",
+        "action": "Solicitud",
+        "batch": "Operación en masa"
+      },
+      "statuses": {
+        "gathering": "Juntando",
+        "held": "Retenido",
+        "queued": "En la cola",
+        "delivered": "Con el agente",
+        "done": "Terminado",
+        "no_answer": "Sin respuesta",
+        "failed": "Falló",
+        "discarded": "Descartado"
+      },
+      "stops": {
+        "loop": "Demasiadas entregas sobre el mismo asunto en una hora: Pingo lo retuvo para evitar un ciclo entre agentes",
+        "paused": "la cola estaba en pausa",
+        "agent_off": "el agente se apagó",
+        "module_off": "el módulo de IA o el MCP se apagó",
+        "too_old": "esperó una semana",
+        "never_finished": "el agente lo tomó varias veces y no terminó"
+      }
     }
   },
   "kinds": {

@@ -37,7 +37,11 @@ describe("decisionOf", () => {
     const decidedBy = { id: "u1", name: "Ana Souza Lima" };
     expect(
       decisionOf(
-        makeAiAction({ status: "approved", decidedBy, decidedVia: "dashboard" }),
+        makeAiAction({
+          status: "approved",
+          decidedBy,
+          decidedVia: "dashboard",
+        }),
       ),
     ).toEqual({ key: "decision.by.dashboard", params: { name: "Ana" } });
     expect(
@@ -69,10 +73,14 @@ describe("decisionOf", () => {
 describe("contextOf", () => {
   it("is the target's label for a deal and for what has no phrase of its own", () => {
     expect(
-      contextOf(makeAiAction({ target: { type: "deal", label: "Inbound › Proposta" } })),
+      contextOf(
+        makeAiAction({ target: { type: "deal", label: "Inbound › Proposta" } }),
+      ),
     ).toBe("Inbound › Proposta");
     expect(
-      contextOf(makeAiAction({ target: { type: "contact", label: "240 contatos" } })),
+      contextOf(
+        makeAiAction({ target: { type: "contact", label: "240 contatos" } }),
+      ),
     ).toBe("240 contatos");
   });
 
@@ -162,10 +170,16 @@ describe("timelineStep", () => {
 
   it("says who answered, what and where", () => {
     expect(
-      timelineStep(event("decided", { decision: "approved", via: "whatsapp" }), decided),
+      timelineStep(
+        event("decided", { decision: "approved", via: "whatsapp" }),
+        decided,
+      ),
     ).toMatchObject({
       tone: "done",
-      phrase: { key: "timeline.approved.whatsapp", params: { name: "Ana Souza" } },
+      phrase: {
+        key: "timeline.approved.whatsapp",
+        params: { name: "Ana Souza" },
+      },
     });
     expect(
       timelineStep(
@@ -186,10 +200,13 @@ describe("timelineStep", () => {
 
   it("keeps the approval of an action that failed afterwards", () => {
     expect(
-      timelineStep(event("decided", { decision: "approved", via: "dashboard" }), {
-        ...decided,
-        status: "failed",
-      }).phrase.key,
+      timelineStep(
+        event("decided", { decision: "approved", via: "dashboard" }),
+        {
+          ...decided,
+          status: "failed",
+        },
+      ).phrase.key,
     ).toBe("timeline.approved.dashboard");
   });
 

@@ -1,14 +1,17 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { IAgentWebhookOutbox } from "@modules/ai-actions/domain/provider/agent-webhook-outbox.interface";
+import { decisionOf } from "@modules/ai-actions/application/service/agent-work-messages";
+import type { IAgentQueueJobs } from "@modules/ai-actions/domain/provider/agent-queue-jobs.interface";
+import type { IAgentWorksRepository } from "@modules/ai-actions/domain/repository/agent-works-repository.interface";
 import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 
 /**
- * Tells the agent that asked what the user decided and how it ended
- * (`action.decided`, D37): one signed POST to the agent's own URL, set in the
- * dashboard and never by the model. An agent with no URL gets nothing and
- * reads the action instead.
+ * Puts in the queue of the agent that asked what the user decided and how it
+ * ended (`action.decided`, D37): it goes to the agent's own URL, set in the
+ * dashboard and never by the model, or waits for the agent to take it. Not
+ * told by the relay of the account's events, which hears of the decision
+ * before the action ran.
  */
 @injectable()
 export class QueueActionWebhookUseCase {
@@ -17,56 +20,21 @@ export class QueueActionWebhookUseCase {
     private readonly actions: IAiActionsRepository,
     @inject(DI_TOKENS.AgentsRepository)
     private readonly agents: IAgentsRepository,
-    @inject(DI_TOKENS.AgentWebhookOutbox)
-    private readonly outbox: IAgentWebhookOutbox,
+    @inject(DI_TOKENS.AgentWorksRepository)
+    private readonly works: IAgentWorksRepository,
+    @inject(DI_TOKENS.AgentQueueJobs)
+    private readonly jobs: IAgentQueueJobs,
   ) {}
 
   async execute(accountId: string, actionId: string): Promise<void> {
-    const found = await this.actions.findById(accountId, actionId);
-    if (!found) return;
-    const action = found.toJSON();
-    const decision =
-      action.status === "refused"
-        ? "refused"
-        : action.status === "approved" || action.status === "failed"
-          ? "approved"
-          : null;
+    const action = await this.actions.findById(accountId, actionId);
     // Only what a person answered has a decision to tell.
-    if (!decision || !action.decidedAt) return;
-
-    const agent = await this.agents.findById(accountId, found.agentId);
-    if (!agent?.responseWebhookUrl) return;
-
-    await this.outbox.add({
-      accountId,
-      agentId: found.agentId,
-      actionId,
-      event: {
-        // The same on every attempt: the receiver tells a repeat by it.
-        eventId: `${actionId}:decided`,
-        type: "action.decided",
-        timestamp: action.decidedAt,
-        data: {
-          actionId,
-          actionType: action.kind,
-          agentId: found.agentId,
-          decision,
-          decidedVia: action.decidedVia,
-          result:
-            decision === "refused"
-              ? null
-              : action.status === "failed"
-                ? "failed"
-                : "executed",
-          error: action.status === "failed" ? action.error : null,
-          chatId: action.chatId,
-          dealId: action.dealId,
-          contactId: action.contactId,
-          campaignId: action.campaignId,
-          pipelineId: action.pipelineId,
-          occurredAt: action.decidedAt,
-        },
-      },
-    });
+    if (!action || !decisionOf(action)) return;
+    const { agentId } = action;
+    const agent = await this.agents.findById(accountId, agentId);
+    if (!agent?.isWokenBy("action.decided", new Date())) return;
+    const queue = { accountId, agentId };
+    await this.works.addAnswer(queue, actionId);
+    await this.jobs.dispatch(queue);
   }
 }

@@ -1,6 +1,6 @@
 {
   "pending": {
-    "answer": "Waiting for the user's approval. Nothing was done yet. Do not repeat the call: read actions_get with this id or wait for the action.decided webhook."
+    "answer": "Waiting for the user's approval. Nothing was done yet. Do not repeat the call: read actions_get with this id or wait for action.decided, by webhook or with work_next."
   },
   "conversations": {
     "titles": {

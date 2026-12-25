@@ -1,6 +1,6 @@
 {
   "pending": {
-    "answer": "Aguardando a aprovação do usuário. Nada foi feito ainda. Não repita a chamada: consulte actions_get com este id ou espere o webhook action.decided."
+    "answer": "Aguardando a aprovação do usuário. Nada foi feito ainda. Não repita a chamada: consulte actions_get com este id ou espere action.decided, pelo webhook ou por work_next."
   },
   "conversations": {
     "titles": {

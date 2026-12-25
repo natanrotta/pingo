@@ -87,12 +87,18 @@ export function AgentsTab({ onViewHistory }: AgentsTabProps) {
         key: "status",
         header: t("agents.columns.status"),
         width: "120px",
-        render: (agent) => (
-          <StatusBadge
-            status={agent.active ? "success" : "neutral"}
-            label={t(agent.active ? "agents.on" : "agents.off")}
-          />
-        ),
+        render: ({ active, queuePaused }) =>
+          active && queuePaused ? (
+            <StatusBadge
+              status={queuePaused.reason === "manual" ? "neutral" : "error"}
+              label={t("agents.queuePaused")}
+            />
+          ) : (
+            <StatusBadge
+              status={active ? "success" : "neutral"}
+              label={t(active ? "agents.on" : "agents.off")}
+            />
+          ),
       },
       {
         key: "policy",

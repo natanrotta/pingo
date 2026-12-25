@@ -38,7 +38,8 @@ export function toEventMessage(
   seq: number,
 ): AccountEventMessage {
   // A start is on every open deal of the contact: one event, whose id is what
-  // its rows share. It is not a mass operation.
+  // its rows share. It is about the chat and none of the deals, and not a mass
+  // operation.
   const isStart = type === "chat.started";
   const facts: Record<string, unknown> = { ...payload };
   delete facts["title"];
@@ -55,7 +56,7 @@ export function toEventMessage(
     source,
     data: {
       ...subject,
-      ...(isStart && { batchId: null }),
+      ...(isStart && { batchId: null, dealId: null, pipelineId: null }),
       ...facts,
       ...((type === "deal.assigned" || type === "chat.assigned") && {
         to: memberId(to),

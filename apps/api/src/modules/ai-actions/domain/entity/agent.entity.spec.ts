@@ -32,6 +32,40 @@ describe("Agent", () => {
     expect(JSON.stringify(json)).not.toContain("secret");
   });
 
+  it("a new one hears only what became of what it asked for", () => {
+    const at = new Date("2026-12-02T10:00:00.000Z");
+    const agent = makeAgent();
+    expect(agent.isWokenBy("action.decided", at)).toBe(true);
+    expect(agent.isWokenBy("deal.assigned", at)).toBe(false);
+    expect(agent.toJSON()).toMatchObject({
+      hears: { "action.decided": true, "deal.assigned": false },
+      reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
+      queuePaused: null,
+      confirmsDone: false,
+    });
+  });
+
+  it("nothing wakes it while it is off, paused or deleted, nor what is old", () => {
+    const hears = { "deal.won": true };
+    const at = new Date("2026-12-02T10:00:00.000Z");
+    const queuePaused = { at, reason: "failures" as const };
+    expect(makeAgent({ hears }).isWokenBy("deal.won", at)).toBe(true);
+    for (const stopped of [
+      makeAgent({ hears, active: false }),
+      makeAgent({ hears, deletedAt: at }),
+      makeAgent({ hears, queuePaused }),
+    ]) {
+      expect(stopped.takesWork).toBe(false);
+      expect(stopped.isWokenBy("deal.won", at)).toBe(false);
+    }
+    const later = makeAgent({ hears, hearsSince: new Date(at.getTime() + 1) });
+    expect(later.isWokenBy("deal.won", at)).toBe(false);
+    expect(makeAgent({ queuePaused }).toJSON().queuePaused).toEqual({
+      at: "2026-12-02T10:00:00.000Z",
+      reason: "failures",
+    });
+  });
+
   it("knows when it was deleted", () => {
     expect(makeAgent().isDeleted).toBe(false);
     expect(makeAgent({ deletedAt: new Date() }).isDeleted).toBe(true);

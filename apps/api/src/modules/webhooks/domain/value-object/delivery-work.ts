@@ -13,8 +13,8 @@ export interface AccountWebhookWork {
   webhookId: string;
 }
 
-/** One subject an agent is told about (`action:<id>`): what waits on it does
- *  not hold the other subjects of the agent. */
+/** One subject an agent is told about (`workLine`, `deal:<id>`): what waits on
+ *  it does not hold the other subjects of the agent. */
 export interface AgentWork {
   accountId: string;
   agentId: string;
@@ -28,9 +28,6 @@ export type EventWork = AccountWebhookWork | AgentWork;
 export type AnyDeliveryWork = DeliveryWork | EventWork;
 
 const ACTION_SUBJECT = "action:";
-
-export const actionSubject = (actionId: string): string =>
-  `${ACTION_SUBJECT}${actionId}`;
 
 /** The action a subject is about, if it is one. */
 export const actionOfSubject = (subject: string): string | null =>

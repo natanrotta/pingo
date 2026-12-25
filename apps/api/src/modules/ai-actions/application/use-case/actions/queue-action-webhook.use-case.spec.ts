@@ -1,46 +1,40 @@
 import type { ActionDecidedNotifier } from "@modules/ai-actions/application/service/action-decided-notifier";
-import type { ActionWebhookMessage } from "@modules/ai-actions/domain/provider/agent-webhook-outbox.interface";
+import type { AgentProps } from "@modules/ai-actions/domain/entity/agent.entity";
 import {
   ACCOUNT,
   agentCall,
   setupActions,
 } from "@modules/ai-actions/test/actions-harness";
 import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
+import {
+  mockAgentQueueJobs,
+  mockAgentWorksRepository,
+} from "@modules/ai-actions/test/mock-agent-works.repository";
 import { mockLoggerProvider } from "@test/mocks";
 import { DecideAiActionUseCase } from "./decide-ai-action.use-case";
 import { QueueActionWebhookUseCase } from "./queue-action-webhook.use-case";
 
-const URL = "https://agent.example.com/hook";
-
-const setup = async ({ url = URL as string | null, fails = false } = {}) => {
+const setup = async (overrides: Partial<AgentProps> = {}) => {
   const base = setupActions();
   const agents = new InMemoryAgentsRepository();
   const agent = agents.seed({
     accountId: ACCOUNT,
     policy: { send_message: "approval" },
-    responseWebhookUrl: url,
+    ...overrides,
   });
-  const owed: ActionWebhookMessage[] = [];
-  const queue = new QueueActionWebhookUseCase(base.actions, agents, {
-    add: async (message) => void owed.push(message),
-  });
+  const works = mockAgentWorksRepository();
+  const jobs = mockAgentQueueJobs();
+  const sut = new QueueActionWebhookUseCase(base.actions, agents, works, jobs);
   const decide = new DecideAiActionUseCase(
     base.actions,
     base.work,
-    {
-      runApproved: async () => {
-        if (fails) throw new Error("The chat is gone");
-        return null;
-      },
-    },
+    { runApproved: async () => null },
     mockLoggerProvider(),
     { notify: async () => undefined } as unknown as ActionDecidedNotifier,
     base.notices,
     agents,
   );
-  const asked = await base.run.execute(agentCall({ agent }));
-  const { actionId } = asked;
-  const run = () => queue.execute(ACCOUNT, actionId);
+  const { actionId } = await base.run.execute(agentCall({ agent }));
   const answerIt = (decision: "approved" | "refused") =>
     decide.execute({
       accountId: ACCOUNT,
@@ -48,68 +42,37 @@ const setup = async ({ url = URL as string | null, fails = false } = {}) => {
       userId: "user-1",
       decision,
     });
-  return { run, owed, actionId, agent, answerIt };
+  const queue = { accountId: ACCOUNT, agentId: agent.id };
+  const run = () => sut.execute(ACCOUNT, actionId);
+  return { run, works, jobs, actionId, queue, answerIt };
 };
 
 describe("QueueActionWebhookUseCase", () => {
-  it("owes the agent a yes and that it ran", async () => {
-    const { run, owed, actionId, agent, answerIt } = await setup();
+  it.each(["approved", "refused"] as const)(
+    "puts what was %s in the queue of who asked, URL or not",
+    async (decision) => {
+      const { run, works, jobs, actionId, queue, answerIt } = await setup();
+      await answerIt(decision);
+      await run();
+      expect(works.addAnswer).toHaveBeenCalledExactlyOnceWith(queue, actionId);
+      expect(jobs.dispatch).toHaveBeenCalledExactlyOnceWith(queue);
+    },
+  );
+
+  it("tells nothing before an answer", async () => {
+    const { run, works } = await setup();
+    await run();
+    expect(works.addAnswer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { hears: { "action.decided": false } },
+    { queuePaused: { at: new Date(), reason: "manual" as const } },
+  ])("tells nothing to an agent that does not hear it: %j", async (props) => {
+    const { run, works, jobs, answerIt } = await setup(props);
     await answerIt("approved");
     await run();
-
-    expect(owed).toEqual([
-      {
-        accountId: ACCOUNT,
-        agentId: agent.id,
-        actionId,
-        event: expect.objectContaining({
-          eventId: `${actionId}:decided`,
-          type: "action.decided",
-          data: expect.objectContaining({
-            actionId,
-            actionType: "send_message",
-            agentId: agent.id,
-            decision: "approved",
-            decidedVia: "dashboard",
-            result: "executed",
-            error: null,
-            chatId: "chat-1",
-          }),
-        }),
-      },
-    ]);
-  });
-
-  it("tells a yes that failed, with the reason", async () => {
-    const { run, owed, answerIt } = await setup({ fails: true });
-    await answerIt("approved");
-    await run();
-
-    expect(owed[0]?.event["data"]).toMatchObject({
-      decision: "approved",
-      result: "failed",
-      error: "The chat is gone",
-    });
-  });
-
-  it("tells a no, with no result", async () => {
-    const { run, owed, answerIt } = await setup();
-    await answerIt("refused");
-    await run();
-
-    expect(owed[0]?.event["data"]).toMatchObject({
-      decision: "refused",
-      result: null,
-    });
-  });
-
-  it("owes nothing before an answer, nor to an agent with no URL", async () => {
-    const pending = await setup();
-    await pending.run();
-
-    const silent = await setup({ url: null });
-    await silent.answerIt("approved");
-    await silent.run();
-    expect([...pending.owed, ...silent.owed]).toEqual([]);
+    expect(works.addAnswer).not.toHaveBeenCalled();
+    expect(jobs.dispatch).not.toHaveBeenCalled();
   });
 });

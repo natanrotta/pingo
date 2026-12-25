@@ -4,6 +4,7 @@ import {
   type AgentProps,
 } from "@modules/ai-actions/domain/entity/agent.entity";
 import type {
+  AccountAdmin,
   CreateAgentData,
   IAgentsRepository,
   UpdateAgentData,
@@ -14,6 +15,12 @@ import { ConflictError } from "@shared/error";
 export class InMemoryAgentsRepository implements IAgentsRepository {
   private readonly rows = new Map<string, AgentProps>();
   readonly secrets = new Map<string, string | null>();
+  readonly admins: AccountAdmin[] = [];
+  /** Given up in a row, by agent. */
+  readonly dead = new Map<string, number>();
+  /** With something the brake stopped. */
+  readonly looping = new Set<string>();
+  private readonly toldAt = new Map<string, Date>();
 
   seed(overrides: Partial<AgentProps> = {}): Agent {
     const props: AgentProps = {
@@ -26,6 +33,11 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
       source: "dashboard",
       policy: {},
       responseWebhookUrl: null,
+      hears: {},
+      reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
+      hearsSince: new Date(Date.UTC(2026, 11, 1, 10)),
+      queuePaused: null,
+      confirmsDone: false,
       createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, this.rows.size)),
       deletedAt: null,
       ...overrides,
@@ -68,13 +80,20 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
     if (this.live(data.accountId).some((row) => row.key === data.key)) {
       throw new ConflictError("Unique constraint violation");
     }
-    return this.seed({ ...data, id: randomUUID() });
+    const { hears, reach, confirmsDone, ...rest } = data;
+    return this.seed({
+      ...rest,
+      ...(hears && { hears }),
+      ...(reach && { reach }),
+      ...(confirmsDone !== undefined && { confirmsDone }),
+      id: randomUUID(),
+    });
   }
 
   async update(
     accountId: string,
     id: string,
-    { responseWebhookSecret, ...data }: UpdateAgentData,
+    { responseWebhookSecret, queuePaused, ...data }: UpdateAgentData,
   ): Promise<Agent | null> {
     const row = this.live(accountId).find((item) => item.id === id);
     if (!row) return null;
@@ -82,6 +101,11 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
       Object.entries(data).filter(([, value]) => value !== undefined),
     );
     const next = { ...row, ...changes };
+    if (queuePaused !== undefined) {
+      next.queuePaused = queuePaused
+        ? (row.queuePaused ?? { at: new Date(), reason: "manual" })
+        : null;
+    }
     this.rows.set(id, next);
     if (responseWebhookSecret !== undefined) {
       this.secrets.set(id, responseWebhookSecret);
@@ -103,5 +127,37 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
     if (!row) return false;
     this.rows.set(id, { ...row, deletedAt: new Date(), active: false });
     return true;
+  }
+
+  async recordAccepted(_accountId: string, id: string): Promise<void> {
+    this.dead.set(id, 0);
+  }
+
+  async recordDead(
+    accountId: string,
+    id: string,
+    { gone, max }: { gone: boolean; max: number },
+  ): Promise<"failures" | "gone" | null> {
+    const row = this.live(accountId).find((item) => item.id === id);
+    if (!row || row.queuePaused) return null;
+    const dead = (this.dead.get(id) ?? 0) + 1;
+    this.dead.set(id, dead);
+    const reason = gone ? "gone" : dead >= max ? "failures" : null;
+    if (reason) {
+      this.rows.set(id, { ...row, queuePaused: { at: new Date(), reason } });
+    }
+    return reason;
+  }
+
+  async claimLoopNotices(before: Date): Promise<Agent[]> {
+    const due = [...this.looping].filter(
+      (id) => (this.toldAt.get(id) ?? before) <= before,
+    );
+    for (const id of due) this.toldAt.set(id, new Date());
+    return due.map((id) => new Agent(this.rows.get(id)!));
+  }
+
+  async listAdmins(): Promise<AccountAdmin[]> {
+    return this.admins;
   }
 }

@@ -14,6 +14,16 @@ const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
 /** Added to the request timeout, for the DNS check and the database writes. */
 const LEASE_MARGIN_MS = 30_000;
 
+/** What a receiver answers when it is not there any more. */
+export const GONE = 410;
+/** What it answers to a signature it does not know. A new secret is given to
+ *  it a moment after the URL is saved, so it may pass. */
+const NOT_SIGNED_FOR_IT = [401, 403];
+
+export const mayBeSignedLater = (
+  refusal: Extract<WebhookResult, { ok: false }>,
+): boolean => NOT_SIGNED_FOR_IT.includes(refusal.statusCode ?? 0);
+
 /** Where a delivery goes and what signs it. */
 export interface Destination {
   url: string;

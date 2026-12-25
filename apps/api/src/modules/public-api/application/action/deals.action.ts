@@ -482,7 +482,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     name: "deals_assign",
     title: "Pass a deal on",
     description:
-      "Gives a deal of yours (or one with nobody) to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is not told.",
+      "Gives a deal of yours (or one with nobody) to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is woken when it hears deal.assigned (agents_list shows what each one hears).",
     properties: {
       dealId: DEAL_ID,
       to: { type: "string", enum: ["agent", "user", "nobody"] },

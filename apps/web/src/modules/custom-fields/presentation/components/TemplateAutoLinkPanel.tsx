@@ -5,7 +5,7 @@ import { MAX_CUSTOM_TEMPLATES_PER_RECORD } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { useAuth } from "@/modules/auth";
 import { useCustomFieldTemplates } from "@/modules/custom-fields/application/query/useCustomFieldTemplates";
-import { SwitchRow } from "./SwitchRow";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import type { TemplateEditorState } from "../hooks/useTemplateEditor";
 import {
   FiLink,

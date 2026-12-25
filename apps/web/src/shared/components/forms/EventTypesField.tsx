@@ -3,24 +3,24 @@ import { Box, Button, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { AccountEventType } from "@pingo/shared-types";
 import { CheckboxField } from "@/shared/components/forms/CheckboxField";
-import { groupEvents } from "@/modules/webhooks/presentation/utils/webhookForm";
+import { groupEvents } from "@/shared/utils/accountEvents";
 
-interface EventTypesFieldProps {
+interface EventTypesFieldProps<Type extends AccountEventType> {
   /** The events the account's modules have. */
-  options: readonly AccountEventType[];
-  value: AccountEventType[];
-  onChange: (value: AccountEventType[]) => void;
+  options: readonly Type[];
+  value: readonly Type[];
+  onChange: (value: Type[]) => void;
   error?: string;
 }
 
-/** The events a webhook hears, by what they are about; a group goes on or off
- *  in one click. */
-export function EventTypesField({
+/** The events a webhook or an agent hears, by what they are about; a group
+ *  goes on or off in one click. */
+export function EventTypesField<Type extends AccountEventType>({
   options,
   value,
   onChange,
   error,
-}: EventTypesFieldProps) {
+}: EventTypesFieldProps<Type>) {
   const { t } = useTranslation("webhooks");
   const groups = useMemo(() => groupEvents(options), [options]);
 

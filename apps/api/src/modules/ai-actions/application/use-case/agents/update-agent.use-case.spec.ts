@@ -70,6 +70,53 @@ describe("UpdateAgentUseCase", () => {
     });
   });
 
+  it("changes only the events that were sent", async () => {
+    const { agents, update } = setupAgents();
+    const agent = agents.seed({
+      accountId: "a",
+      hears: { "deal.won": true },
+    });
+    const { agent: saved } = await update.execute({
+      ...who,
+      agentId: agent.id,
+      hears: { "deal.lost": true, "action.decided": false },
+    });
+    expect(saved.hears).toMatchObject({
+      "deal.won": true,
+      "deal.lost": true,
+      "action.decided": false,
+      "deal.assigned": false,
+    });
+  });
+
+  it("puts away what waits when it stops taking work, and again when it is back", async () => {
+    const { agents, works, update } = setupAgents();
+    const agent = agents.seed({ accountId: "a" });
+    const queue = { accountId: "a", agentId: agent.id };
+    const change = (data: { active?: boolean; queuePaused?: boolean }) =>
+      update.execute({ ...who, agentId: agent.id, ...data });
+
+    const { agent: paused } = await change({ queuePaused: true });
+    expect(paused.queuePaused?.reason).toBe("manual");
+    expect(works.discard).toHaveBeenCalledExactlyOnceWith(queue, "paused");
+
+    await change({ active: false });
+    expect(works.discard).toHaveBeenLastCalledWith(queue, "paused");
+
+    // Before it takes work again: what a stop left behind is not told late.
+    const resumed = vi.spyOn(agents, "update");
+    await change({ active: true, queuePaused: false });
+    expect(works.discard).toHaveBeenLastCalledWith(queue, "agent_off");
+    expect(works.discard).toHaveBeenCalledTimes(3);
+    expect(works.discard.mock.invocationCallOrder[2]).toBeLessThan(
+      resumed.mock.invocationCallOrder[0]!,
+    );
+
+    // Working before and after, its queue is its own.
+    await change({});
+    expect(works.discard).toHaveBeenCalledTimes(3);
+  });
+
   it("turning it off leaves its chats and deals with it", async () => {
     const { create, update, work } = setupAgents();
     const { agent } = await create.execute(freshAgent);

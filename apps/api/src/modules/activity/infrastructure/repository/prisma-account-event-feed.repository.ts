@@ -151,6 +151,20 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
     return after === undefined ? numbered.reverse() : numbered;
   }
 
+  async findByIds(
+    accountId: string,
+    ids: string[],
+  ): Promise<(AccountEventRecord & { seq: number })[]> {
+    if (ids.length === 0) return [];
+    const records = await this.read(
+      accountId,
+      Prisma.sql`e.id = ANY(${ids}::text[]) AND e.seq IS NOT NULL`,
+      Prisma.sql`e.seq`,
+      ids.length,
+    );
+    return records as (AccountEventRecord & { seq: number })[];
+  }
+
   async lastSeq(accountId: string): Promise<number> {
     try {
       const row = await prisma.account_event_stream.findUnique({

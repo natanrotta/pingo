@@ -3,22 +3,23 @@ import {
   ACCOUNT_EVENT_TYPES,
   type AccountEventType,
   type BatchCompletedMessage,
-  channelsFor,
   DEVICE_TYPES,
-  type DeviceType,
-  type PlatformFeature,
-  readableEventTypes,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
-import {
-  type AccountEventRecord,
-  toEventMessage,
-} from "@modules/activity/domain/value-object/event-message";
+import { toEventMessage } from "@modules/activity/domain/value-object/event-message";
+import { EventReader } from "@modules/activity/domain/value-object/event-reader";
+import type { IAgentQueueJobs } from "@modules/ai-actions/domain/provider/agent-queue-jobs.interface";
+import { AgentGatherer } from "@modules/webhooks/application/service/agent-gatherer";
 import type { AccountWebhook } from "@modules/webhooks/domain/entity/account-webhook.entity";
+import {
+  BATCH_QUIET_MS,
+  batchOf,
+} from "@modules/webhooks/domain/value-object/event-batch";
 import type { IEventDeliveryQueue } from "@modules/webhooks/domain/provider/event-delivery-queue.interface";
 import type {
   AccountEventBatch,
+  GatheredWork,
   IAccountEventRelayRepository,
   NewAccountDelivery,
 } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
@@ -27,37 +28,12 @@ import type { IAccountWebhooksRepository } from "@modules/webhooks/domain/reposi
 const MAX_EVENTS = 200;
 /** Then the account goes to the end of the line. */
 const MAX_ROUNDS = 10;
-/** A mass operation is over when nothing more of it comes for this long. */
-export const BATCH_QUIET_MS = 15_000;
-
-/** A mass operation is told once; the rows of a chat's start are one event. */
-const batchOf = ({ type, subject }: AccountEventRecord): string | null =>
-  type === "chat.started" ? null : subject.batchId;
-
-/** What the modules of the account show of its log: an event of one that is
- *  off is numbered, and told to nobody. */
-class Shown {
-  readonly types: readonly AccountEventType[];
-  readonly channels: readonly DeviceType[];
-
-  constructor(modules: readonly PlatformFeature[]) {
-    this.types = readableEventTypes(modules);
-    this.channels = channelsFor(modules);
-  }
-
-  has({ type, payload }: AccountEventRecord): boolean {
-    return (
-      this.types.includes(type) &&
-      (!("channel" in payload) || this.channels.includes(payload.channel))
-    );
-  }
-}
 
 /**
  * Gives the new events of an account their position (`seq`) and turns them
- * into the deliveries of its webhooks. Both are saved together, from the
- * position that was read, so a crash neither loses nor repeats an event and
- * two processes on one account cannot both win. The position is given here,
+ * into the deliveries of its webhooks and the works of its agents. All of it is
+ * saved together, from the position that was read, so a crash neither loses nor
+ * repeats an event and two processes on one account cannot both win. The position is given here,
  * after the commit of who wrote the event, so a reader by cursor never misses
  * one that was committed late.
  */
@@ -72,6 +48,10 @@ export class RelayAccountEventsUseCase {
     private readonly webhooks: IAccountWebhooksRepository,
     @inject(DI_TOKENS.EventDeliveryQueue)
     private readonly queue: IEventDeliveryQueue,
+    @inject(AgentGatherer)
+    private readonly gatherer: AgentGatherer,
+    @inject(DI_TOKENS.AgentQueueJobs)
+    private readonly agents: IAgentQueueJobs,
   ) {}
 
   /** When the account has to be looked at again; null when there is no more. */
@@ -98,13 +78,14 @@ export class RelayAccountEventsUseCase {
       this.webhooks.listListening(accountId),
       this.relays.activeModules(accountId),
     ]);
-    const shown = new Shown(modules);
+    // An event of a module that is off is numbered, and told to nobody.
+    const shown = new EventReader(modules);
     const now = new Date();
     const deliveries: NewAccountDelivery[] = [];
     const grown = new Set<string>();
     events.forEach((event, index) => {
       const seq = fromSeq + index + 1;
-      if (!shown.has(event)) return;
+      if (!shown.reads(event)) return;
       const batchId = batchOf(event);
       if (batchId) {
         // Nobody to tell: the batch is not followed.
@@ -147,11 +128,18 @@ export class RelayAccountEventsUseCase {
       batches.delete(batch.batchId);
     }
 
+    const works = await this.gatherer.gather(
+      accountId,
+      events.filter((event) => shown.reads(event)),
+      modules,
+      now,
+    );
     const moved = await this.relays.fanOut({
       accountId,
       fromSeq,
       eventIds: events.map(({ id }) => id),
       deliveries,
+      works,
       open: [...grown].flatMap((id) => batches.get(id) ?? []),
       closed: over.map(({ batchId }) => batchId),
     });
@@ -160,9 +148,22 @@ export class RelayAccountEventsUseCase {
     for (const webhookId of new Set(deliveries.map((d) => d.webhookId))) {
       await this.queue.deliver({ accountId, webhookId });
     }
+    await this.wake(accountId, works);
     if (more) return "more";
     const dueAt = [...batches.values()].map((batch) => batch.dueAt.getTime());
     return dueAt.length > 0 ? new Date(Math.min(...dueAt)) : null;
+  }
+
+  /** Each agent's queue is looked at when the first of its works is due. */
+  private async wake(accountId: string, works: GatheredWork[]): Promise<void> {
+    const dueAt = new Map<string, Date>();
+    for (const work of works) {
+      const first = dueAt.get(work.agentId);
+      if (!first || work.dueAt < first) dueAt.set(work.agentId, work.dueAt);
+    }
+    for (const [agentId, at] of dueAt) {
+      await this.agents.dispatch({ accountId, agentId }, at);
+    }
   }
 
   /** One delivery for each webhook that hears something of the batch, with
@@ -171,7 +172,7 @@ export class RelayAccountEventsUseCase {
     accountId: string,
     batch: AccountEventBatch,
     listening: AccountWebhook[],
-    shown: Shown,
+    shown: EventReader,
     now: Date,
   ): Promise<NewAccountDelivery[]> {
     if (listening.length === 0) return [];

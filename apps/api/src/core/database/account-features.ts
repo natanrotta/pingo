@@ -36,6 +36,7 @@ export const canDeliverToAgent = Prisma.sql`EXISTS (
  JOIN account_feature actions ON actions.account_id=g.account_id AND actions.key='AI_ACTIONS'
  JOIN account_feature mcp ON mcp.account_id=g.account_id AND mcp.key='MCP'
  WHERE g.id=webhook_delivery.agent_id AND g.deleted_at IS NULL
+   AND g.active AND g.queue_paused_at IS NULL
 )`;
 export async function requireChannel(
   tx: Prisma.TransactionClient,

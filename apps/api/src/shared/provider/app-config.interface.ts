@@ -24,6 +24,10 @@ export interface AppConfig {
   WEBHOOK_TIMEOUT_MS: number;
   WEBHOOK_MAX_ATTEMPTS: number;
   WEBHOOK_RETRY_BASE_DELAY_MS: number;
+  AGENT_QUEUE_QUIET_MS: number;
+  AGENT_QUEUE_MAX_WAIT_MS: number;
+  AGENT_QUEUE_PARALLEL: number;
+  AGENT_QUEUE_BRAKE_PER_HOUR: number;
 
   // ── WhatsApp Official ─────────────────────────────────────────────────────
   WHATSAPP_OFFICIAL_ENABLED: boolean;
