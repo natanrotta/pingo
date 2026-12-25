@@ -2,6 +2,12 @@
   "pending": {
     "answer": "Aguardando a aprovação do usuário. Nada foi feito ainda. O pedido vale por 72 horas. Não repita a chamada: consulte actions_get com este id ou espere action.decided, pelo webhook ou por work_next."
   },
+  "work": {
+    "repeated": "Esta chamada já foi feita para este trabalho. O resultado acima é o da primeira vez: nada foi feito de novo.",
+    "running": "Esta chamada já foi feita para este trabalho e ainda está rodando. Não repita: consulte actions_get com este id.",
+    "unconfirmed": "Esta chamada já foi feita para este trabalho e parou no meio: não se sabe se foi feita. Uma pessoa vai dizer. Não repita: consulte actions_get com este id.",
+    "handoff": "Este repasse já foi feito para este trabalho: nada foi feito de novo. Consulte actions_get com este id para ver em que pé está."
+  },
   "conversations": {
     "titles": {
       "send_message": "Responder no chat",
@@ -52,7 +58,10 @@
     "contacts": "Vincular modelo a contatos",
     "deals": "Vincular modelo a negócios",
     "newContacts": "Vincular a novos contatos",
-    "newDeals": "Vincular a novos negócios"
+    "newDeals": "Vincular a novos negócios",
+    "fillContact": "Preencher campos do contato",
+    "fillDeal": "Preencher campos do negócio",
+    "empty": "Vazio"
   },
   "contacts": {
     "count_one": "{{count}} contato",
@@ -332,7 +341,9 @@
       "dismiss_waiting": "O chat sai da fila de espera.",
       "create_field_template": "Cria um modelo de campos personalizados na conta.",
       "link_contact_template": "Adiciona os campos do modelo aos contatos selecionados.",
+      "fill_contact_fields": "Os campos personalizados do contato são preenchidos.",
       "link_deal_template": "Adiciona os campos aos negócios e assume os que estão sem responsável.",
+      "fill_deal_fields": "Os campos personalizados do negócio são preenchidos.",
       "create_contact": "O contato é criado na base.",
       "edit_contact": "Os dados do contato são alterados.",
       "import_contacts": "Os contatos do arquivo entram na base.",

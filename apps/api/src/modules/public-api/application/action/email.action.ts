@@ -1,3 +1,9 @@
+import {
+  ADDS,
+  REMOVES,
+  SENDS,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import {
   EMAIL_CAMPAIGN_LIMITS,
@@ -243,6 +249,7 @@ const CANCELABLE = ["DRAFT", "SCHEDULED", "SENDING", "PAUSED"] as const;
 export const EMAIL_ACTIONS: readonly AgentAction[] = [
   defineAction({
     name: "email_campaigns_create",
+    hints: ADDS,
     title: "Create an e-mail campaign (draft)",
     description: `Creates an e-mail campaign as a draft: a template (from email_templates_list) and an audience. Nothing is sent: email_campaigns_start sends it and email_campaigns_schedule schedules it. The audience is either contacts picked one by one ({kind: "contacts", contactIds}, up to ${EMAIL_CAMPAIGN_LIMITS.maxContactIds}) or every contact that matches a filter of the contacts list ({kind: "filter", search, tagIds, tagMatch}; with no filter, every contact). It is saved now, up to ${EMAIL_CAMPAIGN_LIMITS.maxRecipients} recipients: contacts without an e-mail or unsubscribed are left out. An account keeps at most ${EMAIL_CAMPAIGN_LIMITS.maxOpenCampaigns} campaigns open.`,
     properties: {
@@ -322,6 +329,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_campaigns_start",
+    hints: { ...SETS, openWorld: true },
     title: "Send an e-mail campaign now",
     description:
       "Starts sending a draft or a scheduled campaign now, to the recipients saved in it, within the account's daily quota (a large one takes days: see estimatedDays in email_campaigns_get). It cannot be unsent: email_campaigns_pause stops what is left. Refused when the campaign has no recipient or the account has no e-mail connection.",
@@ -339,6 +347,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_campaigns_schedule",
+    hints: { ...SETS, openWorld: true },
     title: "Schedule an e-mail campaign",
     description: `Schedules a draft, or moves a scheduled campaign to another time: ${EMAIL_SCHEDULE_WINDOW.minMinutes} minutes to ${EMAIL_SCHEDULE_WINDOW.maxDays} days ahead. scheduledAt is an ISO 8601 instant with its offset (2027-01-10T09:00:00-03:00). If it waits for an approval past that time, it fails and has to be asked again.`,
     properties: {
@@ -359,6 +368,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_campaigns_pause",
+    hints: SETS,
     title: "Pause an e-mail campaign",
     description:
       "Pauses a campaign that is being sent (SENDING): what was not sent waits. email_campaigns_resume continues it.",
@@ -377,6 +387,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_campaigns_resume",
+    hints: { ...SETS, openWorld: true },
     title: "Resume an e-mail campaign",
     description:
       "Sends a paused campaign (PAUSED) again from where it stopped. pausedReason in email_campaigns_get says why it stopped: one the connection paused stops again until the user fixes the connection.",
@@ -395,6 +406,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_campaigns_cancel",
+    hints: REMOVES,
     title: "Cancel an e-mail campaign",
     description:
       "Cancels a campaign for good (a draft, a scheduled, a sending or a paused one): what was not sent never is, and it cannot be resumed. To stop for a while, use email_campaigns_pause.",
@@ -413,6 +425,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_templates_send_test",
+    hints: SENDS,
     title: "Send a test e-mail",
     description:
       "Sends a template, as a campaign would send it, to the e-mail of the account's own user and to nobody else, for the user to see it in an inbox. You cannot choose the address. It needs the account's e-mail connection and counts in the day's quota.",
@@ -456,6 +469,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_templates_create",
+    hints: ADDS,
     title: "Create an e-mail template",
     description:
       "Creates an e-mail template: a name, a one-line subject and the HTML. A campaign sends it as it is, to everyone the same.",
@@ -485,6 +499,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_templates_update",
+    hints: SETS,
     title: "Edit an e-mail template",
     description:
       "Changes a template's name, subject or HTML; what is not sent stays, and html replaces the whole e-mail. Drafts made with it send the new version; a campaign already scheduled or started keeps the copy it took.",
@@ -530,6 +545,7 @@ export const EMAIL_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "email_templates_delete",
+    hints: REMOVES,
     title: "Delete an e-mail template",
     description:
       "Deletes a template for good. Campaigns already scheduled or started keep their own copy; a draft made with it can no longer be sent.",

@@ -1,5 +1,6 @@
 import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import type { AgentQueuePlan } from "@modules/ai-actions/application/service/agent-queue-planner";
+import { AgentWork } from "@modules/ai-actions/domain/entity/agent-work.entity";
 import type { IAgentQueueJobs } from "@modules/ai-actions/domain/provider/agent-queue-jobs.interface";
 import type { IAgentWorksRepository } from "@modules/ai-actions/domain/repository/agent-works-repository.interface";
 import type {
@@ -40,6 +41,26 @@ export const mockAgentWorksRepository = () => ({
     .mockResolvedValue([]),
   withWork: vi.fn<IAgentWorksRepository["withWork"]>().mockResolvedValue([]),
 });
+
+/** A work the agent has. */
+export const givenWork = (id: string): AgentWork =>
+  new AgentWork({
+    id,
+    subject: { type: "deal", id: "deal-1" },
+    label: "Ana",
+    state: "delivered",
+    events: [],
+    eventTypes: ["deal.won"],
+    eventCount: 1,
+    dueAt: new Date("2026-12-25T12:00:00Z"),
+    attempts: 1,
+    error: null,
+    summary: null,
+    actions: [],
+    createdAt: new Date("2026-12-25T12:00:00Z"),
+    deliveredAt: new Date("2026-12-25T12:00:00Z"),
+    finishedAt: null,
+  });
 
 export const mockAgentQueueJobs = () => ({
   dispatch: vi.fn<IAgentQueueJobs["dispatch"]>().mockResolvedValue(undefined),

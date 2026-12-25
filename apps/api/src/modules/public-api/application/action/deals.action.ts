@@ -1,3 +1,9 @@
+import {
+  ADDS,
+  REMOVES,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
+import { setCustomFields } from "./custom-field-values.action";
 import { linkFieldTemplate } from "./custom-fields.action";
 import { container } from "tsyringe";
 import {
@@ -211,8 +217,10 @@ async function assignPlan(
 /** Deals, pipelines and their stages. */
 export const DEALS_ACTIONS: readonly AgentAction[] = [
   linkFieldTemplate("deal"),
+  setCustomFields("deal"),
   defineAction({
     name: "deals_create",
+    hints: ADDS,
     title: "Create a deal",
     description:
       "Puts a contact into a pipeline as a new open deal, at the top of the stage picked (any stage but the last one, where only won and lost deals are). A contact may have more than one deal in a pipeline: check deals_list first. The deal is yours: you become its assignee.",
@@ -264,6 +272,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_import",
+    hints: ADDS,
     title: "Bring contacts into a pipeline",
     description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody. Returns how many were created.`,
     properties: {
@@ -353,6 +362,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_move",
+    hints: SETS,
     title: "Move a deal to another stage",
     description:
       "Moves an open deal to the top of another stage of its pipeline (not the last one: won and lost are deals_set_status). Send fromStageId, the stage you saw it in, so that a deal someone moved meanwhile is left where it is.",
@@ -400,6 +410,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_set_status",
+    hints: SETS,
     title: "Win, lose or reopen a deal",
     description:
       "WON or LOST closes an open deal (it goes to the last stage); OPEN reopens a closed one in the stage it closed from. A lost deal takes one of the account's reasons: lostReasonId, from deals_lost_reasons. To turn a won deal into a lost one, reopen it first.",
@@ -454,6 +465,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_delete",
+    hints: REMOVES,
     title: "Remove a deal from its pipeline",
     description:
       "Takes a deal out of its pipeline for good. The contact and its chats stay.",
@@ -480,6 +492,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_assign",
+    hints: SETS,
     title: "Pass a deal on",
     description:
       "Gives a deal of yours (or one with nobody) to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is woken when it hears deal.assigned (agents_list shows what each one hears).",
@@ -532,6 +545,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         description,
         reason: call.reason,
         args: { tool: "deals_assign", args },
+        work: call.work,
       });
       return [
         {
@@ -548,6 +562,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_update",
+    hints: SETS,
     title: "Edit a deal",
     description:
       "Updates the value or tags of a deal. Omitted fields stay unchanged. Set valueCents to null to clear it. tagIds is the whole set of the deal's tags (the contact's tags are not touched).",
@@ -615,6 +630,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "pipelines_save_stages",
+    hints: REMOVES,
     title: "Edit a pipeline's stages",
     description: `Saves every stage between the first and the last one of a pipeline, in the order sent (at most ${MAX_CUSTOM_STAGES}): a stage with its id is kept (renamed, recolored, reordered), one without id is created, and one left out is DELETED, its deals going back to the first stage. Read pipelines_list right before, send every stage you want to keep, and send expectedStageIds (recommended): the ids of the stages you read, so that a stage someone created meanwhile is not deleted by your save.`,
     properties: {
@@ -711,6 +727,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "pipelines_create",
+    hints: ADDS,
     title: "Create a pipeline",
     description:
       "Creates a pipeline (an origin of deals), born with its first and last stages; add the ones between with pipelines_save_stages. Without groupId it goes to the default group.",
@@ -751,6 +768,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "pipeline_groups_create",
+    hints: ADDS,
     title: "Create a group of pipelines",
     description:
       "Creates a group that pipelines are filed under, with a color and an emoji.",

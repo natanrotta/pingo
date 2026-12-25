@@ -17,6 +17,7 @@ import {
   ResolveInterruptedActionUseCase,
   ReturnHandoffUseCase,
   RunAgentActionUseCase,
+  FindWorkCallUseCase,
   RunApprovedActionUseCase,
   SweepAiActionsUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
@@ -26,6 +27,7 @@ import { makeAgent } from "./agent.factory";
 import { FakeNoticeChannel } from "./fake-notice.channel";
 import { FakeAgentWorkGateway } from "./fake-agent-work.gateway";
 import { InMemoryAgentsRepository } from "./in-memory-agents.repository";
+import { mockAgentWorksRepository } from "./mock-agent-works.repository";
 import { InMemoryAiActionsRepository } from "./in-memory-ai-actions.repository";
 
 export const ACCOUNT = "account-1";
@@ -34,6 +36,8 @@ export const ACCOUNT = "account-1";
 export const setupActions = () => {
   const actions = new InMemoryAiActionsRepository();
   const work = new FakeAgentWorkGateway();
+  // The queue: what a call names as its work.
+  const works = mockAgentWorksRepository();
   const logger = mockLoggerProvider();
   const close = new CloseHandoffsUseCase(actions, logger);
   // Asked for, never sent here: the notice job has its own spec.
@@ -54,6 +58,8 @@ export const setupActions = () => {
     actions,
     agents,
     work,
+    works,
+    findWorkCall: new FindWorkCallUseCase(works, actions),
     asked,
     runs,
     told,
@@ -89,7 +95,7 @@ export const setupActions = () => {
     cancelRequests: new CancelAgentRequestsUseCase(actions, logger),
     sweep: new SweepAiActionsUseCase(actions, runs, notifier, notices, logger),
     list: new ListAiActionsUseCase(actions),
-    get: new GetAiActionUseCase(actions, channel, builder),
+    get: new GetAiActionUseCase(actions, channel, builder, works),
     summary: new GetAiSummaryUseCase(actions),
   };
 };

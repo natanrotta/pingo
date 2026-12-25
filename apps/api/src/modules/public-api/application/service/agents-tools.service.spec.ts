@@ -24,7 +24,7 @@ import { InMemoryConversationsRepository } from "@modules/conversations/test/in-
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { AGENTS_TOOLS } from "./agents-tools.service";
-import type { ToolContent } from "./whatsapp-tools.service";
+import type { ToolContent } from "./tool-answer";
 
 const describeAgents = vi.hoisted(() => ({ execute: vi.fn(), one: vi.fn() }));
 const instances = vi.hoisted(() => new Map<unknown, unknown>());
@@ -454,15 +454,12 @@ describe("AGENTS_TOOLS", () => {
 
     it("the queue is read with the modules of the connection", async () => {
       const seat = { ...own, features: ["MCP", "AI_ACTIONS"] as const };
-      const read = (name: string) =>
-        AGENTS_TOOLS.find((tool) => tool.name === name)!.run(
-          {},
-          {
-            access: { ...seat, features: [...seat.features] },
-            agent: me,
-            signal,
-          },
-        );
+      const read = (name: string, args: object = {}) =>
+        AGENTS_TOOLS.find((tool) => tool.name === name)!.run(args, {
+          access: { ...seat, features: [...seat.features] },
+          agent: me,
+          signal,
+        });
       next.execute.mockResolvedValueOnce({
         work: null,
         isPaused: false,
@@ -474,6 +471,16 @@ describe("AGENTS_TOOLS", () => {
       await read("work_list");
       expect(listWorks.execute).toHaveBeenLastCalledWith(
         expect.objectContaining({ modules: seat.features }),
+      );
+      // What woke it for an action is a work too.
+      const { actionId } = await harness.run.execute(
+        agentCall({ work: { workId: WORK, call: "call" } }),
+      );
+      await read("actions_get", { actionId });
+      expect(harness.works.findById).toHaveBeenLastCalledWith(
+        expect.objectContaining({ agentId: me.id }),
+        WORK,
+        seat.features,
       );
     });
 

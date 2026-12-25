@@ -20,6 +20,7 @@ exports[`module boundaries > tracks service location in application code and raw
   ],
   "public-api/application/action/agent-action.ts": [
     "container.resolve(AccountLanguageService)",
+    "container.resolve(FindWorkCallUseCase)",
     "container.resolve(RunAgentActionUseCase)",
   ],
   "public-api/application/action/channels.action.ts": [
@@ -58,6 +59,13 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve<IAgentsRepository>(DI_TOKENS.AgentsRepository)",
     "container.resolve(AssignChatUseCase)",
     "container.resolve(OpenHandoffUseCase)",
+  ],
+  "public-api/application/action/custom-field-values.action.ts": [
+    "container .resolve(GetContactUseCase)",
+    "container.resolve(GetDealUseCase)",
+    "container .resolve(GetRecordCustomFieldsUseCase)",
+    "container .resolve(GetRecordCustomFieldsUseCase)",
+    "container .resolve(SaveCustomFieldValuesUseCase)",
   ],
   "public-api/application/action/custom-fields.action.ts": [
     "container .resolve(CreateCustomFieldTemplateUseCase)",
@@ -114,7 +122,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve<IAgentWorksRepository>(DI_TOKENS.AgentWorksRepository)",
     "container .resolve(DescribeAgentsUseCase)",
     "container .resolve(DescribeAgentsUseCase)",
-    "container .resolve(GetAiActionUseCase)",
+    "container.resolve(GetAiActionUseCase)",
     "container .resolve(ListAiActionsUseCase)",
     "container .resolve(CancelAiActionUseCase)",
     "container.resolve(ListAiActionsUseCase)",
@@ -162,6 +170,9 @@ exports[`module boundaries > tracks service location in application code and raw
   ],
   "public-api/application/service/events-tools.service.ts": [
     "container.resolve<IAccountEventFeedRepository>( DI_TOKENS.AccountEventFeedRepository, )",
+  ],
+  "public-api/application/service/record-fields.service.ts": [
+    "container .resolve(GetRecordCustomFieldsUseCase)",
   ],
   "public-api/application/service/reports-tools.service.ts": [
     "container .resolve(GetResponseTimeReportUseCase)",

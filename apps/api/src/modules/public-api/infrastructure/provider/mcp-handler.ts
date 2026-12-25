@@ -12,14 +12,13 @@ import {
   MCP_PROMPTS,
   type McpPrompt,
 } from "@modules/public-api/application/service/mcp-prompts";
-import {
-  type ToolContent,
-  type WhatsAppTool,
-} from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { ToolContent } from "@modules/public-api/application/service/tool-answer";
+import type { WhatsAppTool } from "@modules/public-api/application/service/whatsapp-tools.service";
 import {
   MCP_INSTRUCTIONS as INSTRUCTIONS,
   MCP_TOOLS as TOOLS,
 } from "@modules/public-api/application/service/mcp-catalog";
+import { answerSchema } from "@modules/public-api/application/service/output-schema";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import { AppError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -35,6 +34,8 @@ interface ToolResult {
   // The SDK's result type is open to extra fields.
   [key: string]: unknown;
   content: ToolContent[];
+  /** The same answer as data. The SDK checks it against `outputSchema`. */
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
 }
 
@@ -42,6 +43,19 @@ const failed = (text: string): ToolResult => ({
   content: [{ type: "text", text }],
   isError: true,
 });
+
+/** The answer as the protocol carries it: text for every client, and as data
+ *  for the ones that read it so. */
+function resultOf(answer: ToolContent[]): ToolResult {
+  let data: Record<string, unknown> | undefined;
+  const content = answer.map((part): ToolContent => {
+    if (part.type !== "text") return part;
+    const { structured, ...text } = part;
+    if (structured) data = { ...structured };
+    return text;
+  });
+  return { content, ...(data && { structuredContent: data }) };
+}
 
 /** Runs a tool. Errors go back as text the model can act on. */
 export async function runTool(
@@ -63,7 +77,7 @@ export async function runTool(
         `${ErrorCodes.AGENT_REQUIRED}: ${i18n.t(`errors:${ErrorCodes.AGENT_REQUIRED}`, { lng: "en" })}`,
       );
     }
-    return { content: await tool.run(args, { access, agent, signal }) };
+    return resultOf(await tool.run(args, { access, agent, signal }));
   } catch (error) {
     if (error instanceof ZodError) {
       const problems = error.issues.map(
@@ -166,12 +180,17 @@ export function createWhatsAppMcpHandler(
         inputSchema: fromJsonSchema<Record<string, unknown>>(
           tool.inputSchema as Parameters<typeof fromJsonSchema>[0],
         ),
+        ...(tool.output && {
+          outputSchema: fromJsonSchema<Record<string, unknown>>(
+            answerSchema(tool.output) as Parameters<typeof fromJsonSchema>[0],
+          ),
+        }),
         annotations: {
           title: tool.title,
           readOnlyHint: tool.readOnly,
-          destructiveHint: false,
-          idempotentHint: true,
-          openWorldHint: true,
+          destructiveHint: tool.hints.destructive,
+          idempotentHint: tool.hints.idempotent,
+          openWorldHint: tool.hints.openWorld,
         },
       },
       (args, context) =>

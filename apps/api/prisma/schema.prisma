@@ -2092,6 +2092,7 @@ model agent_work {
   account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   agent   agent              @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: Cascade)
   events  agent_work_event[]
+  actions ai_action[]
 
   // Not modeled, partial: `agent_work_gathering_key` and `agent_work_out_key`
   // (one work of a subject in each state), `agent_work_action_key`,
@@ -2216,15 +2217,22 @@ model ai_action {
   /// The message that asked for the approval by WhatsApp: an answer that quotes
   /// it decides this request. Not modeled: the partial index `ai_action_notice_idx`.
   notice_message_id  String?
+  /// The work of the agent's queue it answers, when the call named one.
+  work_id            String?
+  /// The tool and its data, as they came: the same call of a work runs once
+  /// (`ai_action_work_call_key`, partial, not modeled).
+  work_call          String?
   created_at         DateTime         @default(now())
   updated_at         DateTime         @default(now()) @updatedAt
 
   account account           @relation(fields: [account_id], references: [id], onDelete: Cascade)
   // An agent is only soft-deleted: its history keeps its name and avatar.
   agent   agent             @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  work    agent_work?       @relation(fields: [work_id], references: [id], onDelete: SetNull)
   events  ai_action_event[]
 
   @@unique([id, account_id])
+  @@index([work_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([account_id, status])
   @@index([account_id, agent_id])

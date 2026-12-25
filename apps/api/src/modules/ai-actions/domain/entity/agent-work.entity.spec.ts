@@ -15,6 +15,7 @@ const work = (overrides: Partial<AgentWorkProps> = {}): AgentWork =>
     attempts: 0,
     error: null,
     summary: null,
+    actions: [],
     createdAt: NOW,
     deliveredAt: null,
     finishedAt: null,
@@ -40,6 +41,7 @@ describe("AgentWork", () => {
       deliveredAt: null,
       finishedAt: null,
       canResend: false,
+      actions: [],
     });
   });
 

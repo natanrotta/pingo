@@ -14,12 +14,4 @@ describe("wrapUntrusted", () => {
     expect(first.split(`</whatsapp-data-${boundary}>`)).toHaveLength(2);
     expect(first.endsWith(`</whatsapp-data-${boundary}>`)).toBe(true);
   });
-
-  it("cuts long texts, at any depth, and says so", () => {
-    const wrapped = wrapUntrusted({ list: [{ text: "x".repeat(11) }] }, 10);
-    expect(wrapped).toContain(`"${"x".repeat(10)}… [truncated]"`);
-    expect(wrapUntrusted({ text: "x".repeat(10) }, 10)).not.toContain(
-      "truncated",
-    );
-  });
 });

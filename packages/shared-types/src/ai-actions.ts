@@ -6,6 +6,7 @@ import type {
   AgentHears,
   AgentQueuePauseDTO,
   AgentReachDTO,
+  AgentWorkDTO,
 } from "./agent-queue.js";
 
 /** What an agent's policy says about one action. */
@@ -64,6 +65,7 @@ export const AI_ACTION_KINDS = [
   kind("link_contact_template", "contacts", "approval", [
     "contacts_link_template",
   ]),
+  kind("fill_contact_fields", "contacts", "direct", ["contacts_set_fields"]),
   kind("create_contact", "contacts", "direct", ["contacts_create"]),
   kind("edit_contact", "contacts", "direct", ["contacts_update"]),
   kind("import_contacts", "contacts", "approval", ["contacts_import"]),
@@ -76,6 +78,7 @@ export const AI_ACTION_KINDS = [
   kind("delete_contacts", "contacts", "approval", ["contacts_delete"], false),
 
   kind("link_deal_template", "deals", "approval", ["deals_link_template"]),
+  kind("fill_deal_fields", "deals", "direct", ["deals_set_fields"]),
   kind("create_deal", "deals", "direct", ["deals_create"]),
   kind("import_deals", "deals", "approval", ["deals_import"]),
   kind("move_deal", "deals", "direct", ["deals_move"]),
@@ -381,13 +384,23 @@ export interface AiActionDTO {
   expiresAt: string | null;
   /** What a WhatsApp notice quotes. */
   code: string;
+  /** The work of the agent's queue it answers, when the agent said so. */
+  workId: string | null;
   createdAt: string;
 }
+
+export type AiActionWorkDTO = Pick<
+  AgentWorkDTO,
+  "id" | "subject" | "events" | "eventTypes" | "eventCount"
+>;
 
 /** `GET /ai/actions/:id` 200: the line, its body and what happened to it. */
 export interface AiActionDetailDTO extends AiActionDTO {
   body: AiActionBodyDTO | null;
   events: AiActionEventDTO[];
+  /** What woke the agent: the work it answers. Only in this read, and only
+   *  what the reader's modules show. */
+  work?: AiActionWorkDTO | null;
   /** "Se você aprovar: …": what a yes does, written by Pingo for the kind of
    *  action. Only while it waits for an approval. */
   approvalEffect: string | null;

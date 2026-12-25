@@ -1,3 +1,10 @@
+import { accountOverviewOutput } from "./agent-outputs";
+import {
+  devicesListGroupsOutput,
+  devicesListOutput,
+  templatesListOutput,
+} from "./channel-outputs";
+import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import type {
   AccountTemplateDTO,
@@ -17,7 +24,8 @@ import {
   TemplatesListArgsSchema,
 } from "@modules/public-api/application/dto/mcp-channels-tool.dto";
 import { ListAccountTemplatesUseCase } from "@modules/whatsapp-official/application/use-case/templates";
-import { readTool, untrusted } from "./read-tool.builder";
+import { readTool } from "./read-tool.builder";
+import { untrusted } from "./tool-answer";
 import type { WhatsAppTool } from "./whatsapp-tools.service";
 
 /** The most of each list the overview carries: it is a map of the account,
@@ -95,6 +103,8 @@ async function pipelinesOf(accountId: string) {
 export const CHANNELS_TOOLS: WhatsAppTool[] = [
   readTool({
     name: "account_overview",
+    hints: READS,
+    output: accountOverviewOutput,
     title: "Account overview",
     description: `A map of the account in one call: its devices and whether each works, the pipelines by group with their stages, the tags, the WhatsApp templates and the agents. Start here to learn the ids the other tools take. Tags and templates come up to ${OVERVIEW_LIMIT} each, with the total: tags_list and templates_list have them all.`,
     properties: {},
@@ -133,6 +143,8 @@ export const CHANNELS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "devices_list",
+    hints: READS,
+    output: devicesListOutput,
     title: "List devices",
     description:
       "Lists the account's devices (WhatsApp numbers, official WhatsApp numbers and Instagram accounts) with their connection status and since when. A WHATSAPP device works when CONNECTED; an official one and an Instagram account, when ACTIVE. statusReason says why one does not.",
@@ -148,6 +160,8 @@ export const CHANNELS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "devices_list_groups",
+    hints: { ...READS, openWorld: true },
+    output: devicesListGroupsOutput,
     title: "List a device's groups",
     description:
       "Lists the WhatsApp groups a number is in (jid and name), asked live: the device must be a WHATSAPP one and connected. Use the jid to send to the group.",
@@ -166,6 +180,8 @@ export const CHANNELS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "templates_list",
+    hints: READS,
+    output: templatesListOutput,
     title: "List WhatsApp templates",
     description:
       "Lists the WhatsApp templates of the account's official numbers, or of one of them: name, language, category, status, the texts with their variables as they are ({{1}}) and variables (what a send has to fill in: key, component, label, example). Only one with canSend true can be sent, by the devices in deviceIds. sync says how the last import from Meta ended; templates_sync imports again.",

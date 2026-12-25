@@ -1,3 +1,9 @@
+import {
+  ADDS,
+  REMOVES,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
+import { setCustomFields } from "./custom-field-values.action";
 import { createFieldTemplate, linkFieldTemplate } from "./custom-fields.action";
 import { container } from "tsyringe";
 import {
@@ -38,7 +44,7 @@ import {
   TagsDeleteArgsSchema,
   TagsUpdateArgsSchema,
 } from "@modules/public-api/application/dto/mcp-crm-tool.dto";
-import type { ToolContent } from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { ToolContent } from "@modules/public-api/application/service/tool-answer";
 import { bodyOf, fields, names, text } from "./action-body";
 import {
   type ActionContext,
@@ -149,8 +155,10 @@ async function tagPlan(
 export const CONTACTS_ACTIONS: readonly AgentAction[] = [
   createFieldTemplate,
   linkFieldTemplate("contact"),
+  setCustomFields("contact"),
   defineAction({
     name: "contacts_create",
+    hints: ADDS,
     title: "Create a contact",
     description:
       "Creates one contact. It needs a name and a way to be reached: an email or a phone. An email or a phone another contact already has is refused; use contacts_import to bring a list in without duplicates.",
@@ -185,6 +193,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "contacts_update",
+    hints: SETS,
     title: "Edit a contact",
     description:
       "Changes a contact's name, email, phone or tags. What is not sent stays; null clears the email or the phone (a contact keeps at least one of the two). tagIds is the whole set: it replaces the contact's tags (to add or remove one tag, use contacts_tag and contacts_untag).",
@@ -247,6 +256,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "contacts_import",
+    hints: SETS,
     title: "Import contacts",
     description: `Brings up to ${MAX_CONTACTS_PER_BATCH} contacts into the account. Each needs an email or a phone (in any mask; country is the ISO region to read it in, BR by default). A contact that already exists (same email, else same phone) is not duplicated: the import only fills what it lacks and adds tags, so running the same list again is safe. Lines with the same email (else phone) are one contact, and its first line wins. Up to 50 tags per line; missing tags are created, at most ${MAX_NEW_TAGS_PER_IMPORT} per import. Returns created, updated, rejected lines (index and code), kept (contacts whose name or phone is not the line's: the saved one or the first line's was kept) and ignoredTags (new labels past the limit).`,
     properties: {
@@ -301,6 +311,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "contacts_tag",
+    hints: SETS,
     title: "Tag contacts",
     description:
       "Adds one tag to some contacts. Returns how many contacts of the account it reached; other ids are ignored.",
@@ -317,6 +328,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "contacts_untag",
+    hints: SETS,
     title: "Untag contacts",
     description:
       "Takes one tag off some contacts. Returns how many contacts of the account it reached; other ids are ignored.",
@@ -333,6 +345,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "tags_create",
+    hints: ADDS,
     title: "Create a tag",
     description:
       "Creates a tag of the account. A label another tag already has, in any case, is refused.",
@@ -357,6 +370,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "tags_update",
+    hints: SETS,
     title: "Rename or recolor a tag",
     description:
       "Changes a tag's label or color, for every contact and deal that has it.",
@@ -402,6 +416,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "tags_delete",
+    hints: REMOVES,
     title: "Delete a tag",
     description:
       "Deletes a tag for good: every contact and deal loses it. Nothing else changes for them.",
@@ -441,6 +456,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "contacts_delete",
+    hints: REMOVES,
     title: "Delete contacts",
     description:
       "Deletes contacts for good, with their chats and their deals. Nothing brings them back: what the person sends afterwards is dropped. Returns how many contacts of the account it reached; other ids are ignored.",

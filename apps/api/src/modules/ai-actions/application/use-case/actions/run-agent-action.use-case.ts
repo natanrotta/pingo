@@ -14,8 +14,10 @@ import {
 } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type {
+  AiActionTransition,
   CreateAiActionData,
   IAiActionsRepository,
+  WorkCall,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import {
   type ActionDescription,
@@ -42,11 +44,15 @@ export interface RunAgentActionInput<Result> {
    *  call was not understood (bad id, bad input). */
   describe: () => Promise<ActionDescription>;
   execute: (origin: ChangeOrigin) => Promise<Result>;
+  /** The work it answers, already known to be the agent's. */
+  work?: WorkCall | null;
 }
 
 export type AgentActionOutcome<Result> =
   | { status: "executed"; actionId: string; result: Result }
-  | { status: "pending"; actionId: string; code: string; duplicate: boolean };
+  | { status: "pending"; actionId: string; code: string; duplicate: boolean }
+  /** This call of the work was made already, and is not made again. */
+  | { status: "repeated"; actionId: string; action: AiAction };
 
 /** The same request, asked again while the first one waits. */
 export function dedupeHashOf(kind: string, args: unknown): string {
@@ -54,6 +60,11 @@ export function dedupeHashOf(kind: string, args: unknown): string {
     .update(`${kind}\n${stableJson(args)}`)
     .digest("hex");
 }
+
+/** A call of a tool as it came, before anything is read: how the same one is
+ *  known when a work is delivered twice. */
+export const workCallOf = (tool: string, args: unknown): string =>
+  dedupeHashOf(tool, args);
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
@@ -163,6 +174,7 @@ export class RunAgentActionUseCase {
       targetLabel: description.target?.label ?? null,
       body: description.body ?? null,
       code: newActionCode(),
+      workId: input.work?.workId ?? null,
     };
   }
 
@@ -203,8 +215,13 @@ export class RunAgentActionUseCase {
       mode: "approval",
       status: "pending",
       dedupeHash,
+      workCall: input.work?.call ?? null,
     });
     // Asked by another call between the two: read that one.
+    const repeated = created ? null : await this.earlier(input);
+    if (repeated) {
+      return { status: "repeated", actionId: repeated.id, action: repeated };
+    }
     if (!created) return this.ask(input, { ...base, code: newActionCode() });
     this.logger.info(
       { accountId, agentId: agent.id, actionId: created.id, kind },
@@ -223,7 +240,8 @@ export class RunAgentActionUseCase {
     input: RunAgentActionInput<Result>,
     base: Omit<CreateAiActionData, "mode" | "status">,
   ): Promise<AgentActionOutcome<Result>> {
-    const { accountId, agent } = input;
+    const { accountId, agent, work } = input;
+    if (work) return this.runOnce(input, base, work);
     // Known before the row: the lines it writes in a deal's history open it.
     const id = randomUUID();
     const origin: ChangeOrigin = { ...agentOrigin(agent.id), aiActionId: id };
@@ -252,5 +270,88 @@ export class RunAgentActionUseCase {
       event: { type: "executed" },
     });
     return { status: "executed", actionId: id, result };
+  }
+
+  /** The row comes first here: it is what stops the same call of a work from
+   *  running twice, at the same time too. */
+  private async runOnce<Result>(
+    input: RunAgentActionInput<Result>,
+    base: Omit<CreateAiActionData, "mode" | "status">,
+    work: WorkCall,
+  ): Promise<AgentActionOutcome<Result>> {
+    const { accountId, agent } = input;
+    const startedAt = new Date();
+    const claimed = await this.actions.create({
+      ...base,
+      mode: "direct",
+      status: "executing",
+      workCall: work.call,
+      runAt: startedAt,
+    });
+    if (!claimed) {
+      const action = await this.earlier(input);
+      if (action) {
+        return { status: "repeated", actionId: action.id, action };
+      }
+      // The other one failed meanwhile, so this one is the first again.
+      return this.runOnce(input, { ...base, code: newActionCode() }, work);
+    }
+    const { id } = claimed;
+    let result: Result;
+    try {
+      result = await input.execute({
+        ...agentOrigin(agent.id),
+        aiActionId: id,
+      });
+    } catch (error) {
+      const reason = messageOf(error);
+      const settled = await this.settle(accountId, id, {
+        ofRun: startedAt,
+        status: "failed",
+        error: reason,
+        event: { type: "failed", detail: { error: reason } },
+      });
+      if (settled) await this.notices.notify(accountId, id, "failure");
+      throw error;
+    }
+    await this.settle(accountId, id, {
+      ofRun: startedAt,
+      status: "executed",
+      result: result ?? null,
+      event: { type: "executed" },
+    });
+    return { status: "executed", actionId: id, result };
+  }
+
+  private earlier({
+    accountId,
+    work,
+  }: RunAgentActionInput<unknown>): Promise<AiAction | null> {
+    return work
+      ? this.actions.findByWorkCall(accountId, work)
+      : Promise.resolve(null);
+  }
+
+  /** It ran, whatever the history says: one that cannot be written now stays
+   *  as running, and a person says later whether it was done. */
+  private async settle(
+    accountId: string,
+    id: string,
+    data: AiActionTransition,
+  ): Promise<AiAction | null> {
+    try {
+      return await this.actions.transition(
+        accountId,
+        id,
+        ["executing", "unconfirmed"],
+        data,
+      );
+    } catch (error) {
+      this.logger.error(
+        { err: error, accountId, actionId: id },
+        "ai action not settled",
+      );
+      return null;
+    }
   }
 }

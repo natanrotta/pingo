@@ -19,6 +19,7 @@ import type {
   CreateAiActionData,
   IAiActionsRepository,
   StalledAiActions,
+  WorkCall,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
 import { actionLogFact } from "@modules/ai-actions/domain/value-object/action-log-fact";
@@ -27,6 +28,7 @@ const PENDING: readonly AiActionStatus[] = AI_ACTION_PENDING_STATUSES;
 
 export interface Row extends AiActionProps {
   dedupeHash: string | null;
+  workCall: string | null;
   runAt: Date | null;
   updatedAt: Date;
 }
@@ -68,6 +70,16 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     ) {
       return null;
     }
+    if (
+      data.workId &&
+      data.workCall &&
+      this.doneFor(data.accountId, {
+        workId: data.workId,
+        call: data.workCall,
+      })
+    ) {
+      return null;
+    }
     const createdAt = new Date((this.clock += 1000));
     const row: Row = {
       id: data.id ?? randomUUID(),
@@ -99,7 +111,9 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
       code: data.code,
       createdAt,
       dedupeHash: data.dedupeHash ?? null,
-      runAt: null,
+      workId: data.workId ?? null,
+      workCall: data.workCall ?? null,
+      runAt: data.runAt ?? null,
       updatedAt: new Date(),
     };
     this.rows.push(row);
@@ -143,6 +157,37 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
         item.dedupeHash === dedupeHash,
     );
     return row ? new AiAction(row) : null;
+  }
+
+  async findByWorkCall(
+    accountId: string,
+    work: WorkCall,
+  ): Promise<AiAction | null> {
+    const row = this.doneFor(accountId, work);
+    return row ? new AiAction(row) : null;
+  }
+
+  /** What the unique index holds: read with no wait, so two calls at the same
+   *  time see each other as they do in the database. */
+  private doneFor(
+    accountId: string,
+    { workId, call }: WorkCall,
+  ): Row | undefined {
+    return this.of(accountId).find(
+      (item) =>
+        item.workId === workId &&
+        item.workCall === call &&
+        [
+          "pending",
+          "approved",
+          "executing",
+          "unconfirmed",
+          "executed",
+          "handoff_open",
+          "handoff_assumed",
+          "handoff_closed",
+        ].includes(item.status),
+    );
   }
 
   async findEvents(_accountId: string, id: string): Promise<AiActionEvent[]> {

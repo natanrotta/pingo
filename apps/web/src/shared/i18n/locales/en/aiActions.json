@@ -186,6 +186,7 @@
       "more_other": "{{count}} more events",
       "attempts_one": "{{count}} attempt",
       "attempts_other": "{{count}} attempts",
+      "did": "What it did: {{actions}}",
       "summary": "The agent said: {{summary}}",
       "when": {
         "goes": "Goes on {{date}}",
@@ -269,9 +270,17 @@
       "label": "Link template to contacts",
       "description": "Adds the template fields to selected contacts."
     },
+    "fill_contact_fields": {
+      "label": "Fill in contact fields",
+      "description": "Answers the custom fields of a contact."
+    },
     "link_deal_template": {
       "label": "Link template to deals",
       "description": "Adds fields to deals and claims unassigned ones."
+    },
+    "fill_deal_fields": {
+      "label": "Fill in deal fields",
+      "description": "Answers the custom fields of a deal."
     },
     "create_contact": {
       "label": "Create a contact",
@@ -514,6 +523,7 @@
   },
   "action": {
     "reason": "Reason",
+    "work": "What woke the agent",
     "error": "What went wrong",
     "openChat": "Open conversation",
     "openDeal": "Open deal",

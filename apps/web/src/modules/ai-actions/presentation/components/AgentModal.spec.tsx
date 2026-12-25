@@ -137,6 +137,10 @@ describe("AgentModal: the queue", () => {
           subject: { type: "batch", id: "b1", label: null },
           status: "done",
           summary: "Respondi todos",
+          actions: [
+            { id: "ac1", title: "Enviar mensagem", status: "executed" },
+            { id: "ac2", title: "Mover negócio", status: "pending" },
+          ],
           finishedAt: AGENT.createdAt,
         }),
       ],
@@ -163,6 +167,11 @@ describe("AgentModal: the queue", () => {
     );
     expect(
       await screen.findByText("O agente disse: Respondi todos"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "O que ele fez: Enviar mensagem (Executada) · Mover negócio (Aguardando)",
+      ),
     ).toBeInTheDocument();
     expect(agents.listWorks).toHaveBeenLastCalledWith(
       "a1",

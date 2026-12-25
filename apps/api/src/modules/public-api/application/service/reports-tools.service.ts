@@ -1,3 +1,11 @@
+import {
+  devicesStatsOutput,
+  reportsEmailCampaignsOutput,
+  reportsPipelineOutput,
+  reportsResponseTimeOutput,
+  reportsUnansweredOutput,
+} from "./report-outputs";
+import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import {
   GetDeviceActivityReportUseCase,
@@ -16,7 +24,8 @@ import {
   ReportsResponseTimeArgsSchema,
   ReportsUnansweredArgsSchema,
 } from "@modules/public-api/application/dto/mcp-reports-tool.dto";
-import { readTool, untrusted } from "./read-tool.builder";
+import { readTool } from "./read-tool.builder";
+import { untrusted } from "./tool-answer";
 import type { WhatsAppTool } from "./whatsapp-tools.service";
 
 const instant = (what: string) => ({
@@ -39,6 +48,8 @@ const DEVICE_ID = {
 export const REPORTS_TOOLS: WhatsAppTool[] = [
   readTool({
     name: "reports_response_time",
+    hints: READS,
+    output: reportsResponseTimeOutput,
     title: "Time to the first answer",
     description: `How long people waited for the first answer, in chats with a person (no groups): the median and the average in seconds, how many waits were answered and how many still have no answer, for the account and per device. A wait starts at the first message a person sends after one of ours and ends at our next message, whoever sent it. Counts the waits that began in the period, at most ${MAX_MESSAGES_REPORT_DAYS} days.`,
     properties: { from: FROM, to: TO, deviceId: DEVICE_ID },
@@ -54,6 +65,8 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "reports_unanswered",
+    hints: READS,
+    output: reportsUnansweredOutput,
     title: "Conversations without an answer",
     description: `The chats where a person wrote last and nobody answered: how many (total) and the ones that wait the longest (oldest). It only reads, and reserves nothing: to answer them, use chats_waiting. With from and to, only who waits since a moment of that period.`,
     properties: {
@@ -83,6 +96,8 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "reports_pipeline",
+    hints: READS,
+    output: reportsPipelineOutput,
     title: "Pipeline report",
     description: `For each pipeline: the open deals per stage as they are now (count and value), and in the period the deals created, won and lost (count and value, by the date they closed), the win rate, why deals were lost, and the moves between stages taken from the deals' history (how many deals went from one stage to another; forward says it was to a later stage). Values are in cents. A deal reopened after it closed is not counted as won or lost. At most ${MAX_REPORT_DAYS} days.`,
     properties: {
@@ -105,6 +120,8 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "reports_email_campaigns",
+    hints: READS,
+    output: reportsEmailCampaignsOutput,
     title: "E-mail campaign results",
     description: `The results of the e-mail campaigns whose send started in the period: for each one and in total, the audience, sent, delivered, opened, clicked, bounced, complained (spam), failed, suppressed, unsubscribed and skipped, with the rates (delivered of sent; opened and clicked of delivered). The numbers are each campaign's as they are now. At most ${MAX_REPORT_DAYS} days and the 100 newest campaigns.`,
     properties: { from: FROM, to: TO },
@@ -120,6 +137,8 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
 
   readTool({
     name: "devices_stats",
+    hints: READS,
+    output: devicesStatsOutput,
     title: "Chats and messages per day",
     description: `For each device, per day: how many chats had a message, and how many messages came in and went out (no reactions, no system notices, no failed sends). A day with no message is absent. The days are cut in timeZone. At most ${MAX_MESSAGES_REPORT_DAYS} days.`,
     properties: {

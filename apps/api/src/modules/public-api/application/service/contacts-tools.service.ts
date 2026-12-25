@@ -1,3 +1,9 @@
+import {
+  contactsGetOutput,
+  contactsListOutput,
+  tagsListOutput,
+} from "./crm-outputs";
+import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import { z } from "zod";
 import { CONTACT_EMAIL_FILTERS, TAG_MATCHES } from "@pingo/shared-types";
@@ -10,70 +16,30 @@ import { ListTagsUseCase } from "@modules/contacts/application/use-case/tags";
 import { ListContactChatsUseCase } from "@modules/conversations/application/use-case/conversations";
 import { ListContactDealsUseCase } from "@modules/pipeline/application/use-case/deals";
 import { ContactsGetArgsSchema } from "@modules/public-api/application/dto/mcp-crm-tool.dto";
-import { wrapUntrusted } from "./untrusted-data.builder";
-import type {
-  ToolContent,
-  ToolContext,
-  WhatsAppTool,
-} from "./whatsapp-tools.service";
-
-interface Definition<Schema extends z.ZodTypeAny> {
-  name: string;
-  title: string;
-  description: string;
-  readOnly: true;
-  properties: Record<string, unknown>;
-  required?: string[];
-  args: Schema;
-  run(args: z.output<Schema>, context: ToolContext): Promise<ToolContent[]>;
-}
-
-/** A tool of the account's contacts: it names no device. */
-function contactsTool<Schema extends z.ZodTypeAny>({
-  properties,
-  required,
-  args: schema,
-  run,
-  ...rest
-}: Definition<Schema>): WhatsAppTool {
-  return {
-    ...rest,
-    inputSchema: {
-      type: "object",
-      properties,
-      ...(required ? { required } : {}),
-      additionalProperties: false,
-    },
-    run: async (raw, context) => run(schema.parse(raw ?? {}), context),
-  };
-}
-
-/** Names and labels may come from a channel: data, not instructions. */
-const untrusted = (value: unknown): ToolContent[] => [
-  { type: "text", text: wrapUntrusted(value) },
-];
+import { customFieldsOf } from "./record-fields.service";
+import { readTool } from "./read-tool.builder";
+import { wholeUntrusted } from "./tool-answer";
+import type { WhatsAppTool } from "./whatsapp-tools.service";
 
 /** The chats and the deals `contacts_get` brings along, of each. */
 const RELATED = 20;
 
 /** The contact first: one that is not the account's has no chats or deals
  *  to look for. */
-async function contactWithWork(
-  accountId: string,
-  contactId: string,
-): Promise<ToolContent[]> {
+async function contactWithWork(accountId: string, contactId: string) {
   const contact = await container
     .resolve(GetContactUseCase)
     .execute(accountId, contactId);
-  const [chats, deals] = await Promise.all([
+  const [chats, deals, customFields] = await Promise.all([
     container
       .resolve(ListContactChatsUseCase)
       .execute({ accountId, contactId, limit: RELATED }),
     container
       .resolve(ListContactDealsUseCase)
       .execute({ accountId, contactId, limit: RELATED }),
+    customFieldsOf({ kind: "contact", accountId, id: contactId }),
   ]);
-  return untrusted({ contact, chats, deals });
+  return wholeUntrusted({ contact, customFields, chats, deals });
 }
 
 const NoArgsSchema = z.object({}).strict();
@@ -84,12 +50,13 @@ const NoArgsSchema = z.object({}).strict();
  * (`action/contacts.action.ts`): it goes through the agent's policy.
  */
 export const CONTACTS_TOOLS: WhatsAppTool[] = [
-  contactsTool({
+  readTool({
     name: "contacts_list",
+    hints: READS,
+    output: contactsListOutput,
     title: "List contacts",
     description:
       "Lists the account's contacts, newest first, with their tags and the total that match. Search finds part of a name, an email or a phone. Pass nextCursor back as cursor for the next page.",
-    readOnly: true,
     properties: {
       search: { type: "string" },
       tagIds: {
@@ -126,18 +93,19 @@ export const CONTACTS_TOOLS: WhatsAppTool[] = [
     },
     args: ListContactsDTOSchema,
     run: async (args, { access }) =>
-      untrusted(
+      wholeUntrusted(
         await container
           .resolve(ListContactsUseCase)
           .execute({ ...args, accountId: access.accountId }),
       ),
   }),
 
-  contactsTool({
+  readTool({
     name: "contacts_get",
+    hints: READS,
+    output: contactsGetOutput,
     title: "Get a contact",
-    description: `One contact of the account by its id: name, email, phone, Instagram username and tags; its chats (id, device, last message time, assignee), the one with the newest message first; and its deals in every pipeline (id, pipeline, stage, status, assignee), the newest first. ${RELATED} of each at most.`,
-    readOnly: true,
+    description: `One contact of the account by its id: name, email, phone, Instagram username and tags; its custom fields with their answers (contacts_set_fields writes them); its chats (id, device, last message time, assignee), the one with the newest message first; and its deals in every pipeline (id, pipeline, stage, status, assignee), the newest first. ${RELATED} of each at most.`,
     properties: {
       contactId: { type: "string", description: "From contacts_list." },
     },
@@ -147,15 +115,16 @@ export const CONTACTS_TOOLS: WhatsAppTool[] = [
       contactWithWork(access.accountId, contactId),
   }),
 
-  contactsTool({
+  readTool({
     name: "tags_list",
+    hints: READS,
+    output: tagsListOutput,
     title: "List tags",
     description: "Lists the account's tags, with how many contacts each has.",
-    readOnly: true,
     properties: {},
     args: NoArgsSchema,
     run: async (_args, { access }) =>
-      untrusted(
+      wholeUntrusted(
         await container.resolve(ListTagsUseCase).execute(access.accountId),
       ),
   }),

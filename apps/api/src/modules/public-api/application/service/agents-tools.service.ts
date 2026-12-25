@@ -1,3 +1,17 @@
+import {
+  actionsGetOutput,
+  actionsListOutput,
+  agentsGetOutput,
+  agentsListOutput,
+  myWorkOutput,
+  workListOutput,
+} from "./agent-outputs";
+import {
+  ADDS,
+  READS,
+  REMOVES,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import { z } from "zod";
 import { AI_ACTION_STATUSES, AI_ACTION_VALID_HOURS } from "@pingo/shared-types";
@@ -35,21 +49,22 @@ import {
 } from "@modules/public-api/application/dto/mcp-tool.dto";
 import { ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
-import { wrapUntrusted } from "./untrusted-data.builder";
-import type { ToolContent, WhatsAppTool } from "./whatsapp-tools.service";
+import { plain, type ToolContent, wholeUntrusted } from "./tool-answer";
+import type { Output } from "./output-schema";
+import type { ToolContext, WhatsAppTool } from "./whatsapp-tools.service";
 
-// The names are the account's own labels, typed by its user or taken from the
-// URL of a connection: not text a contact wrote.
-const plain = (value: unknown): ToolContent[] => [
-  { type: "text", text: JSON.stringify(value) },
-];
+/** Ties what a tool answers to what it says it answers. */
+const answering = <Data>(
+  tool: Omit<WhatsAppTool, "output" | "run"> & {
+    output: Output<Data>;
+    run(
+      args: unknown,
+      context: ToolContext,
+    ): Promise<ToolContent<NoInfer<Data>>[]>;
+  },
+): WhatsAppTool => tool;
 
 const GetArgsSchema = z.object({ key: z.string().trim().min(1) }).strict();
-
-/** A chat's name, a reason, a deal's contact: some of it came from outside. */
-const untrusted = (value: unknown): ToolContent[] => [
-  { type: "text", text: wrapUntrusted(value) },
-];
 
 /** These read what one agent did and holds: the connection must be one. */
 const agentOf = (agent: Agent | null): Agent => {
@@ -163,8 +178,10 @@ const forAgent = <Row extends { code?: unknown; body?: unknown }>(
  * only the tools of the actions that are not `blocked`.
  */
 export const AGENTS_TOOLS: WhatsAppTool[] = [
-  {
+  answering({
     name: "agents_list",
+    hints: READS,
+    output: agentsListOutput,
     title: "List agents and policies",
     description:
       "Lists the account's agents and, for each action, the agent's mode: direct (done at once), approval (waits for the user) or blocked (refused), with the tools that perform it; hears lists what wakes the agent. Each agent connects through its own URL, /api/mcp/a/<key>.",
@@ -184,9 +201,11 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           .execute(access.accountId),
       );
     },
-  },
-  {
+  }),
+  answering({
     name: "agents_get",
+    hints: READS,
+    output: agentsGetOutput,
     title: "One agent's policy",
     description:
       "The same as agents_list, for one agent. Without key, the agent of this connection.",
@@ -212,9 +231,11 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           .one(access.accountId, key),
       );
     },
-  },
-  {
+  }),
+  answering({
     name: "actions_get",
+    hints: READS,
+    output: actionsGetOutput,
     title: "One of your actions",
     description:
       "Reads one action you asked for, by the actionId a tool returned: its status, why it failed, and what happened to it. pending: waits for the user, until expiresAt. approved or executing: the user said yes and it is about to run or running, not done yet. executed: done. failed: it was tried and was not done. unconfirmed: it stopped midway and a person will say whether it was done. refused: with decisionReason, change what it says and ask again, the chat or the deal is still yours; without it, the user took them. expired: nobody answered in time. cancelled: you or the user called it off. blocked: your policy does not allow it. handoff_open until the user takes it (handoff_assumed) or it is closed and stays with you (handoff_closed). Call it to learn what the user decided instead of repeating the call.",
@@ -233,17 +254,22 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     run: async (raw, { access, agent }) => {
       const { id } = agentOf(agent);
       const { actionId } = GetActionArgsSchema.parse(raw ?? {});
-      return untrusted(
+      return wholeUntrusted(
         forAgent(
-          await container
-            .resolve(GetAiActionUseCase)
-            .execute({ accountId: access.accountId, actionId, agentId: id }),
+          await container.resolve(GetAiActionUseCase).execute({
+            accountId: access.accountId,
+            actionId,
+            agentId: id,
+            ...(access.features && { modules: access.features }),
+          }),
         ),
       );
     },
-  },
-  {
+  }),
+  answering({
     name: "actions_list",
+    hints: READS,
+    output: actionsListOutput,
     title: "Your actions",
     description:
       "Lists what you did and asked for, newest first: only your own actions. By default the ones that are settled; with open true, the approvals and handoffs that still wait for the user and what was approved and is not done yet. For more, pass nextCursor as cursor.",
@@ -285,11 +311,12 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           agentIds: [id],
           ...filter,
         });
-      return untrusted({ items: items.map(forAgent), nextCursor });
+      return wholeUntrusted({ items: items.map(forAgent), nextCursor });
     },
-  },
+  }),
   {
     name: "actions_cancel",
+    hints: REMOVES,
     title: "Give up a request",
     description: `Calls off something of yours that still waits for the user: a request (pending), which is then never done, or a handoff nobody took (handoff_open), and the chat or the deal goes on with you. Use it when it makes no sense any more, or to ask again with other data. What was approved cannot be called off. A request nobody answers expires by itself after ${AI_ACTION_VALID_HOURS} hours.`,
     readOnly: false,
@@ -313,8 +340,10 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       return plain({ actionId, status });
     },
   },
-  {
+  answering({
     name: "my_work",
+    hints: READS,
+    output: myWorkOutput,
     title: "What is yours",
     description:
       "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped.",
@@ -340,7 +369,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           limit: MY_WORK_LIMIT,
         }),
       ]);
-      return untrusted({
+      return wholeUntrusted({
         queue,
         chats,
         deals,
@@ -350,9 +379,10 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
         },
       });
     },
-  },
+  }),
   {
     name: "work_next",
+    hints: ADDS,
     title: "Take the next work",
     description:
       "Takes the next work of your queue: a subject (a deal, a contact, a chat, the answer to a request of yours, a mass operation) and what happened to it: eventTypes and the ids of the records say it at once, events has each one, in order. It is yours until reservedUntil, 10 minutes: call work_done when you finish, or it goes back to the queue. For agents without a webhook; with one, the works are sent to it. work null means there is nothing to take now: nextAt says when the next one is due, and paused that your queue is stopped.",
@@ -368,7 +398,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       const next = await container
         .resolve(TakeNextWorkUseCase)
         .execute(connected, access.features);
-      return untrusted(
+      return wholeUntrusted(
         next.work
           ? { work: next.work, reservedUntil: next.reservedUntil }
           : { work: null, paused: next.isPaused, nextAt: next.nextAt },
@@ -377,6 +407,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
   },
   {
     name: "work_done",
+    hints: SETS,
     title: "Finish a work",
     description:
       "Ends a work you took with work_next or got by webhook, with one sentence on what you did, which the user reads in your queue. Calling it again changes nothing.",
@@ -406,8 +437,10 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       return plain({ workId, status: "done" });
     },
   },
-  {
+  answering({
     name: "work_list",
+    hints: READS,
+    output: workListOutput,
     title: "Your queue",
     description:
       "Lists your queue, newest first, without taking anything: what waits and what is with you, or, with finished true, what ended (done, no_answer, failed, discarded). For more, pass nextCursor as cursor.",
@@ -436,7 +469,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     run: async (raw, { access, agent }) => {
       const { id } = agentOf(agent);
       const { finished, ...page } = ListWorksArgsSchema.parse(raw ?? {});
-      return untrusted(
+      return wholeUntrusted(
         await container.resolve(ListAgentWorksUseCase).execute({
           accountId: access.accountId,
           agentId: id,
@@ -446,5 +479,5 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
         }),
       );
     },
-  },
+  }),
 ];

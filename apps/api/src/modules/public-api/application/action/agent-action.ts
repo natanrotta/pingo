@@ -1,8 +1,12 @@
 import { container } from "tsyringe";
-import type { z } from "zod";
+import { z } from "zod";
 import type { AiActionKind } from "@pingo/shared-types";
 import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
-import { RunAgentActionUseCase } from "@modules/ai-actions/application/use-case/actions";
+import {
+  FindWorkCallUseCase,
+  RunAgentActionUseCase,
+} from "@modules/ai-actions/application/use-case/actions";
+import type { AiAction } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { ApprovedActionCall } from "@modules/ai-actions/domain/provider/agent-action-catalog.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
 import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
@@ -10,11 +14,13 @@ import {
   AccountLanguageService,
   type Translate,
 } from "@modules/public-api/application/service/account-language.service";
-import { wrapUntrusted } from "@modules/public-api/application/service/untrusted-data.builder";
-import type {
-  ToolContent,
-  WhatsAppTool,
-} from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { WorkCall } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import type { ToolHints } from "@modules/public-api/application/service/tool-hints";
+import {
+  type ToolContent,
+  untrusted,
+} from "@modules/public-api/application/service/tool-answer";
+import type { WhatsAppTool } from "@modules/public-api/application/service/whatsapp-tools.service";
 import { BadRequestError, ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
@@ -30,6 +36,8 @@ export interface UnruledCall extends ActionContext {
   agent: Agent;
   tokenId: string | null;
   reason: string | null;
+  /** The work of the agent's queue it answers. */
+  work: WorkCall | null;
 }
 
 /** What a call is about, and which action of the agent's policy it is. */
@@ -57,6 +65,7 @@ export interface AgentAction<
   name: string;
   title: string;
   description: string;
+  hints: ToolHints;
   properties: Record<string, unknown>;
   required?: string[];
   /** What is enforced; `properties` is only what the model reads. */
@@ -76,9 +85,9 @@ export interface AgentAction<
   /**
    * For the calls of this tool that are not the policy's to decide (an agent
    * can always pass its work on to the user). It gets the arguments as they
-   * came, without `reason`, before `args` reads them: when it answers, the
-   * call ends there, outside the policy and never frozen for an approval;
-   * null sends the call through the policy, as every other one.
+   * came, without `reason` and `workId`, before `args` reads them: when it
+   * answers, the call ends there, outside the policy and never frozen for an
+   * approval; null sends the call through the policy, as every other one.
    */
   unruled?(raw: unknown, call: UnruledCall): Promise<ToolContent[] | null>;
 }
@@ -89,7 +98,6 @@ export const defineAction = <Schema extends z.ZodTypeAny, Result>(
 ): AgentAction => action as unknown as AgentAction;
 
 const MAX_REASON = 500;
-const MAX_TEXT_IN_ANSWER = 4000;
 
 const REASON = {
   type: "string",
@@ -97,6 +105,14 @@ const REASON = {
   description:
     "Why you are doing this, in one short sentence, in the user's language. The user reads it in the history and when the action waits for an approval.",
 };
+
+const WORK_ID = {
+  type: "string",
+  description:
+    "The workId of the work of your queue this call answers. The same call with the same workId is made only once.",
+};
+
+const WorkIdSchema = z.string().uuid();
 
 /** What an approval freezes: enough to run the same call again. */
 interface FrozenCall {
@@ -113,13 +129,24 @@ const contextOf = async (
   t: await container.resolve(AccountLanguageService).translator(accountId),
 });
 
-/** `reason` is everyone's: it is taken out before an action reads its own. */
-function splitReason(raw: unknown): { reason: string | null; rest: unknown } {
+/** `reason` and `workId` are everyone's: they are taken out before an action
+ *  reads its own. */
+function splitCommon(raw: unknown): {
+  reason: string | null;
+  workId: string | null;
+  rest: unknown;
+} {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { reason: null, rest: raw ?? {} };
+    return { reason: null, workId: null, rest: raw ?? {} };
   }
-  const { reason, ...rest } = raw as Record<string, unknown>;
-  if (reason === undefined || reason === null) return { reason: null, rest };
+  const { reason, workId: sent, ...rest } = raw as Record<string, unknown>;
+  const workId =
+    sent === undefined || sent === null
+      ? null
+      : WorkIdSchema.parse(sent, { path: ["workId"] });
+  if (reason === undefined || reason === null) {
+    return { reason: null, workId, rest };
+  }
   if (typeof reason !== "string" || reason.length > MAX_REASON) {
     throw new BadRequestError(
       `reason: a text of up to ${MAX_REASON} characters`,
@@ -127,8 +154,56 @@ function splitReason(raw: unknown): { reason: string | null; rest: unknown } {
       ErrorCodes.BAD_REQUEST,
     );
   }
-  return { reason, rest };
+  return { reason, workId, rest };
 }
+
+const say = (value: unknown): ToolContent => ({
+  type: "text",
+  text: JSON.stringify(value),
+});
+
+const answerOf = (action: AgentAction, result: unknown): ToolContent[] =>
+  action.answer ? action.answer(result) : untrusted(result);
+
+const waiting = (actionId: string, t: Translate): ToolContent[] => [
+  say({
+    status: "pending_approval",
+    actionId,
+    message: t("pending.answer"),
+  }),
+];
+
+/** What a call that was made already answers: what the first one did, or how
+ *  it is going. */
+const repeated = (
+  action: AgentAction,
+  earlier: AiAction,
+  t: Translate,
+): ToolContent[] => {
+  const { id: actionId, status } = earlier;
+  if (status === "pending") return waiting(actionId, t);
+  if (status === "executed") {
+    return [
+      ...answerOf(action, earlier.result),
+      say({ repeated: true, actionId, message: t("work.repeated") }),
+    ];
+  }
+  const message =
+    status === "unconfirmed"
+      ? "unconfirmed"
+      : earlier.toJSON().mode === "handoff"
+        ? "handoff"
+        : "running";
+  return [say({ status, actionId, message: t(`work.${message}`) })];
+};
+
+/** A key made for each try says nothing about what is asked: an agent woken
+ *  again for the same work writes another one. */
+const withoutKey = (args: unknown): unknown => {
+  const asked = { ...(args as Record<string, unknown>) };
+  delete asked["idempotencyKey"];
+  return asked;
+};
 
 /** The MCP tool of an action: every call goes through the agent's policy. */
 export function toTool(action: AgentAction): WhatsAppTool {
@@ -137,9 +212,10 @@ export function toTool(action: AgentAction): WhatsAppTool {
     title: action.title,
     description: action.description,
     readOnly: false,
+    hints: action.hints,
     inputSchema: {
       type: "object",
-      properties: { ...action.properties, reason: REASON },
+      properties: { ...action.properties, reason: REASON, workId: WORK_ID },
       ...(action.required ? { required: action.required } : {}),
       additionalProperties: false,
     },
@@ -151,20 +227,41 @@ export function toTool(action: AgentAction): WhatsAppTool {
           ErrorCodes.AGENT_REQUIRED,
         );
       }
-      const { reason, rest } = splitReason(raw);
+      const { reason, workId, rest } = splitCommon(raw);
       const context = await contextOf(access.accountId, agent.id);
+      const findWork = async () =>
+        workId === null
+          ? null
+          : container.resolve(FindWorkCallUseCase).execute({
+              accountId: access.accountId,
+              agentId: agent.id,
+              workId,
+              tool: action.name,
+              args: withoutKey(rest),
+            });
+      const asked = await findWork();
+      const work = asked?.work ?? null;
+      if (asked?.earlier) return repeated(action, asked.earlier, context.t);
       const unruled = await action.unruled?.(rest, {
         ...context,
         agent,
         tokenId: access.tokenId,
         reason,
+        work,
       });
       if (unruled) return unruled;
       const args: unknown = action.args.parse(rest);
-      const { kind, frozenArgs, ...description } = await action.plan(
-        args,
-        context,
-      );
+      let plan: ActionPlan;
+      try {
+        plan = await action.plan(args, context);
+      } catch (error) {
+        // The same call may have run meanwhile, and what it did is why this
+        // one makes no sense any more (the deal is gone).
+        const twin = (await findWork())?.earlier;
+        if (twin) return repeated(action, twin, context.t);
+        throw error;
+      }
+      const { kind, frozenArgs, ...description } = plan;
       const frozen: FrozenCall = {
         tool: action.name,
         args: frozenArgs ?? rest,
@@ -176,29 +273,16 @@ export function toTool(action: AgentAction): WhatsAppTool {
         kind,
         args: frozen,
         reason,
+        work,
         describe: async () => description,
         execute: (origin) => action.execute(args, { ...context, origin }),
       });
-      if (outcome.status === "pending") {
-        return [
-          {
-            type: "text",
-            text: JSON.stringify({
-              status: "pending_approval",
-              actionId: outcome.actionId,
-              message: context.t("pending.answer"),
-            }),
-          },
-        ];
+      if (outcome.status === "repeated") {
+        return repeated(action, outcome.action, context.t);
       }
-      return action.answer
-        ? action.answer(outcome.result)
-        : [
-            {
-              type: "text",
-              text: wrapUntrusted(outcome.result, MAX_TEXT_IN_ANSWER),
-            },
-          ];
+      return outcome.status === "pending"
+        ? waiting(outcome.actionId, context.t)
+        : answerOf(action, outcome.result);
     },
   };
 }

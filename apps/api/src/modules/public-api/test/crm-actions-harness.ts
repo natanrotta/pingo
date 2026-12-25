@@ -1,7 +1,9 @@
+import { described } from "./described-answer";
 import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { availableCapacity } from "@test/work-capacity";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
 import {
+  FindWorkCallUseCase,
   OpenHandoffUseCase,
   RunAgentActionUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
@@ -25,6 +27,11 @@ import {
 import { ListContactChatsUseCase } from "@modules/conversations/application/use-case/conversations";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
+import {
+  GetRecordCustomFieldsUseCase,
+  SaveCustomFieldValuesUseCase,
+} from "@modules/custom-fields/application/use-case/records";
+import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import {
@@ -62,10 +69,8 @@ import {
   toTool,
 } from "@modules/public-api/application/action/agent-action";
 import { AccountLanguageService } from "@modules/public-api/application/service/account-language.service";
-import type {
-  ToolContent,
-  WhatsAppTool,
-} from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { ToolContent } from "@modules/public-api/application/service/tool-answer";
+import type { WhatsAppTool } from "@modules/public-api/application/service/whatsapp-tools.service";
 import { i18n } from "@shared/i18n";
 import type { AiActionKind, AiActionMode } from "@pingo/shared-types";
 
@@ -107,6 +112,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
   const contacts = new InMemoryContactsRepository(tags);
   const reasons = new InMemoryLostReasonsRepository();
   const templates = new InMemoryCustomFieldTemplatesRepository();
+  const records = new InMemoryRecordCustomFieldsRepository(templates);
   const agents = new InMemoryAgentsRepository();
   const events = new InMemoryAccountEventsRepository();
   const conversations = new InMemoryConversationsRepository(ACCOUNT);
@@ -138,13 +144,23 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
       origin: SYSTEM_ORIGIN,
     });
     deals.addContact({ id: contact.id, name });
+    records.addRecord({ kind: "contact", accountId: ACCOUNT, id: contact.id });
     return contact;
   };
 
   instances.clear();
   instances
     .set(RunAgentActionUseCase, ai.run)
+    .set(FindWorkCallUseCase, ai.findWorkCall)
     .set(OpenHandoffUseCase, ai.handoff)
+    .set(
+      GetRecordCustomFieldsUseCase,
+      new GetRecordCustomFieldsUseCase(records),
+    )
+    .set(
+      SaveCustomFieldValuesUseCase,
+      new SaveCustomFieldValuesUseCase(records),
+    )
     .set(AccountLanguageService, {
       translator: async () => (key: string, params?: object) =>
         i18n.t(`actions:${key}`, { lng: "pt-BR", ...params }),
@@ -234,6 +250,15 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     agentIds: [],
   };
   const { signal } = new AbortController();
+  // A deal has fields of its own, whoever made it.
+  const createDeal = deals.create.bind(deals);
+  deals.create = async (...args) => {
+    const deal = await createDeal(...args);
+    if (deal) {
+      records.addRecord({ kind: "deal", accountId: ACCOUNT, id: deal.id });
+    }
+    return deal;
+  };
 
   return {
     ...board,
@@ -245,6 +270,9 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     events,
     conversations,
     recorder,
+    /** The custom fields, and the templates they come from. */
+    templates,
+    records,
     access,
     seedAgent,
     seedContact,
@@ -265,7 +293,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
       const found = tools.find((tool) => tool.name === name);
       if (!found) throw new Error(`No tool ${name}`);
       const tool = "plan" in found ? toTool(found) : found;
-      return tool.run(args, { access, agent, signal });
+      return described(tool).run(args, { access, agent, signal });
     },
     /** The user said yes to the pending action: it runs as the runner asks. */
     approve(actions: readonly AgentAction[], actionId: string) {
