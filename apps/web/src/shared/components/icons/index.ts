@@ -68,6 +68,7 @@ import {
   KeyRound,
   Info,
   Link,
+  Unlink,
   Lock,
   List,
   ListOrdered,
@@ -216,6 +217,7 @@ export const FiFlag = lucide(Flag, "FiFlag");
 export const FiLock = lucide(Lock, "FiLock");
 export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");
+export const FiUnlink = lucide(Unlink, "FiUnlink");
 export const FiList = lucide(List, "FiList");
 export const FiListOrdered = lucide(ListOrdered, "FiListOrdered");
 export const FiBold = lucide(Bold, "FiBold");

@@ -32,29 +32,35 @@
     "invalid": "Valor incompleto o no válido"
   },
   "fields": {
-    "noOption": "Ninguna",
     "archivedOption": "{{label}} (eliminada)",
-    "filled": "{{filled}} de {{total}} completados",
     "archived": "Campos que salieron del modelo",
     "count_one": "{{count}} campo",
-    "count_other": "{{count}} campos"
+    "count_other": "{{count}} campos",
+    "select": "Selecciona…",
+    "noOptions": "No hay opciones disponibles",
+    "navigate": "Navegar",
+    "choose": "Seleccionar",
+    "textPlaceholder": "Escribe aquí…",
+    "numberPlaceholder": "Ingresa un número…",
+    "datePlaceholder": "dd/mm/aaaa",
+    "calendar": "Abrir calendario"
   },
   "record": {
-    "description": "Vincula modelos para guardar más información aquí.",
     "link": "Vincular modelo",
     "unlink": "Desvincular {{name}}",
     "full": "El límite es de {{count}} modelos",
-    "search": "Buscar modelo…",
+    "search": "Buscar por modelo o campo…",
     "templates": "Modelos",
-    "noneToLink": "Ningún modelo para vincular",
+    "noneToLink": "Todos los modelos ya están vinculados.",
     "missing": "Hay campos obligatorios en blanco. Puedes guardar igualmente.",
     "empty": {
       "title": "Ningún modelo vinculado",
-      "description": "Vincula un modelo para completar sus campos. Los administradores crean modelos en Configuración."
+      "description": "Elige un modelo para añadir campos a este registro."
     },
     "confirmUnlink": {
       "title": "¿Desvincular {{name}}?",
       "description": "Los campos dejan de aparecer aquí. Las respuestas guardadas se conservan y vuelven si vinculas el modelo de nuevo.",
+      "newDescription": "Los campos de este modelo se quitarán del formulario. Sus respuestas no se guardarán al crear el registro.",
       "confirm": "Desvincular"
     },
     "linkHint": {
@@ -65,11 +71,13 @@
     "linkSome_other": "Vincular {{count}}",
     "linkConfirm": "Vincular",
     "slots": "{{free}} de {{total}} lugares libres",
-    "create": "Crear modelo"
+    "create": "Crear modelo",
+    "createSelect": "Crear y seleccionar",
+    "createHint": "El modelo estará disponible para todo el equipo.",
+    "askAdmin": "Pide a un administrador que cree otro modelo en Configuración."
   },
   "panel": {
     "title": "Modelos",
-    "description": "Cada modelo es un conjunto de campos para contactos y negocios",
     "new": "Nuevo modelo",
     "edit": "Editar",
     "delete": "Eliminar",
@@ -78,8 +86,10 @@
     "deals": "Nuevos negocios",
     "empty": {
       "title": "Aún no hay modelos",
-      "description": "Crea un modelo con los campos que te faltan y vincúlalo a contactos y negocios."
-    }
+      "description": "Crea un modelo para agrupar los campos que quieras usar en contactos y negocios."
+    },
+    "noResults": "No hay resultados para esta búsqueda.",
+    "manual": "Vínculo manual"
   },
   "delete": {
     "title": "¿Eliminar {{name}}?",
@@ -102,21 +112,18 @@
     "preview": "Vista previa",
     "created": "Modelo creado",
     "saved": "Modelo guardado",
-    "info": "Información",
+    "info": "Sobre el modelo",
     "name": "Nombre del modelo",
     "namePlaceholder": "Ej.: Datos de la empresa",
     "descriptionLabel": "Descripción",
     "autoApply": "Vincular automáticamente",
-    "autoApplyHint": "Los existentes no cambian.",
+    "autoApplyHint": "Los campos aparecen al crear el registro. Los registros existentes se mantienen igual.",
     "contacts": "En nuevos contactos",
-    "contactsHint": "Se agrega al registrar",
     "deals": "En nuevos negocios",
-    "dealsHint": "Se agrega al crear",
-    "autoApplyFull": "Hasta {{count}} modelos pueden vincularse solos. Desactiva uno para cambiar.",
+    "autoApplyFull": "Límite de {{count}} modelos. Desactiva otro vínculo automático para liberar espacio.",
     "fields": "Campos",
     "all": "Todos",
     "filter": "Tipo",
-    "empty": "Aún no hay campos",
     "addField": "Agregar campo",
     "isRequired": "Obligatorio",
     "defaultLabel": "Predeterminado",
@@ -129,12 +136,18 @@
       "name": "Ponle un nombre al modelo",
       "fields": "Agrega al menos un campo"
     },
-    "emptyHint": "Agrega el primero para armar el modelo."
+    "emptyHint": "Elige el tipo del primer campo.",
+    "descriptionPlaceholder": "¿Para qué sirve este modelo? (opcional)",
+    "reorder": "Reordenar {{name}}",
+    "manualHint": "Abre el contacto o negocio y elige Vincular modelo en la pestaña Campos personalizados.",
+    "open": {
+      "contacts": "Contactos",
+      "deals": "Negocios"
+    }
   },
   "field": {
     "add": "Agregar campo",
     "edit": "Editar campo",
-    "description": "Elige el tipo correcto: define cómo se completa el dato.",
     "label": "Nombre del campo",
     "labelPlaceholder": "Ej.: Sector",
     "type": "Tipo del campo",
@@ -147,9 +160,9 @@
     "addOption": "Agregar opción",
     "removeOption": "Quitar {{label}}",
     "defaultValue": "Valor predeterminado",
-    "defaultHint": "Opcional. Ya viene completo cuando se usa el modelo.",
+    "defaultHint": "Opcional. El campo comienza con este valor.",
     "required": "Campo obligatorio",
-    "requiredHint": "Exigirlo al crear el contacto o el negocio aquí en el panel",
+    "requiredHint": "Exigir un valor al crear un contacto o negocio.",
     "remaining_one": "{{count}} campo restante en este modelo",
     "remaining_other": "{{count}} campos restantes en este modelo",
     "submit": "Agregar",

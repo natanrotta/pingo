@@ -79,7 +79,6 @@ describe("DEALS_ACTIONS", () => {
           stageId: stage.id,
           contactId: ana.id,
           valueCents: 1000,
-          description: "<p>Plano anual</p>",
         },
       ],
       [
@@ -99,10 +98,7 @@ describe("DEALS_ACTIONS", () => {
       ["deals_delete", { dealId: deal.id }],
       ["deals_assign", { dealId: deal.id, to: "agent", agentKey: "closer" }],
       ["deals_assign", { dealId: deal.id, to: "nobody" }],
-      [
-        "deals_update",
-        { dealId: deal.id, valueCents: 5000, description: null, tagIds: [] },
-      ],
+      ["deals_update", { dealId: deal.id, valueCents: 5000, tagIds: [] }],
       [
         "pipelines_save_stages",
         {
@@ -151,7 +147,6 @@ describe("DEALS_ACTIONS", () => {
       stageId: stage.id,
       valueCents: 150000,
       tagIds: [vip.id],
-      description: "<p>Plano <strong>anual</strong></p>",
     });
     expect(deal).toMatchObject({
       stageId: stage.id,
@@ -180,7 +175,6 @@ describe("DEALS_ACTIONS", () => {
               { label: "Etapa", value: "Qualificação" },
               { label: "Valor", value: "1500.00" },
               { label: "Tags", value: "VIP" },
-              { label: "Descrição", value: "Plano anual" },
             ],
           },
         ],
@@ -628,7 +622,7 @@ describe("DEALS_ACTIONS", () => {
     });
   });
 
-  it("edits a deal's value, description and tags, showing what changes", async () => {
+  it("edits a deal's value and tags, showing what changes", async () => {
     const vip = world.tags.seed({ label: "VIP" });
     world.deals.tags.set(vip.id, { id: vip.id, label: "VIP", color: "blue" });
     const deal = await create({ valueCents: 1000 });
@@ -636,13 +630,11 @@ describe("DEALS_ACTIONS", () => {
       await call("deals_update", {
         dealId: deal.id,
         valueCents: 250000,
-        description: "<p>Fechou o plano anual</p>",
         tagIds: [vip.id],
       }),
     );
     expect(updated).toMatchObject({
       valueCents: 250000,
-      description: "<p>Fechou o plano anual</p>",
       dealTags: [{ id: vip.id, label: "VIP" }],
     });
     expect(world.lastAction()).toMatchObject({
@@ -657,7 +649,6 @@ describe("DEALS_ACTIONS", () => {
             items: [
               { label: "Valor", value: "10.00 → 2500.00" },
               { label: "Tags", value: "(vazio) → VIP" },
-              { label: "Descrição", value: "Fechou o plano anual" },
             ],
           },
         ],

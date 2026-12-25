@@ -3,6 +3,7 @@ import { Box, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   CUSTOM_FIELD_TYPES,
+  type CustomFieldType,
   MAX_CUSTOM_FIELD_LABEL_LENGTH,
   MAX_CUSTOM_FIELD_OPTIONS,
 } from "@pingo/shared-types";
@@ -29,6 +30,7 @@ import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 
 interface FieldModalProps {
   /** The field to change; `null` makes a new one. Mount one per opening. */
+  initialType?: CustomFieldType;
   field: FieldDraft | null;
   /** How many more the template takes. */
   remaining: number;
@@ -40,6 +42,7 @@ interface FieldModalProps {
 /** A field of a template, new or not: its name, its type, the options of a
  *  select, what it starts with and whether it is required. */
 export function FieldModal({
+  initialType = "TEXT",
   field: initial,
   remaining,
   isOpen,
@@ -47,7 +50,9 @@ export function FieldModal({
   onSubmit,
 }: FieldModalProps) {
   const { t } = useTranslation("customFields");
-  const [field, setField] = useState<FieldDraft>(() => initial ?? newField());
+  const [field, setField] = useState<FieldDraft>(
+    () => initial ?? { ...newField(), type: initialType },
+  );
   const [isChecked, setChecked] = useState(false);
   const [newOption, setNewOption] = useState("");
   // An option typed and not added yet counts.
@@ -66,8 +71,8 @@ export function FieldModal({
       isOpen={isOpen}
       onClose={onClose}
       title={t(initial ? "field.edit" : "field.add")}
-      description={t("field.description")}
-      size="xl"
+      size="md"
+      maxW="560px"
       scrollBehavior="inside"
       submitOnEnter
       // Nothing typed is lost to a click outside.
@@ -82,13 +87,13 @@ export function FieldModal({
       }
       footerLeft={
         initial ? undefined : (
-          <Text fontSize="sm" color="text.muted">
+          <Text fontSize="xs" hideBelow="md" color="text.muted">
             {t("field.remaining", { count: remaining })}
           </Text>
         )
       }
     >
-      <Stack gap="5">
+      <Stack gap="4">
         {isAnswered ? (
           <Notice>{t("field.answers", { count: field.answerCount })}</Notice>
         ) : null}
@@ -101,20 +106,32 @@ export function FieldModal({
           maxLength={MAX_CUSTOM_FIELD_LABEL_LENGTH}
           autoComplete="off"
         />
-        <Stack gap="1.5">
+        <Stack
+          gap="1.5"
+          css={{
+            "& [role=radiogroup]": {
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 142px), 1fr))",
+            },
+            "& [role=radio]": {
+              whiteSpace: "normal",
+              textAlign: "start",
+              height: "auto",
+              minH: "9",
+              py: "1",
+            },
+          }}
+        >
           <Text textStyle="label" fontSize="sm">
             {t("field.type")}
           </Text>
-          {isAnswered ? (
-            <Text fontSize="xs" color="text.muted">
-              {t("field.typeLocked")}
-            </Text>
-          ) : null}
+
           <SegmentedControl
-            variant="card"
+            variant="grid"
             ariaLabel={t("field.type")}
             value={field.type}
             onChange={(type) => {
+              if (type === field.type) return;
               setField(changeType(field, type));
               setChecked(false);
             }}
@@ -123,7 +140,6 @@ export function FieldModal({
               return {
                 value: type,
                 label: t(`types.${type}`),
-                description: t(`examples.${type}`),
                 icon: (
                   <Icon boxSize="4">
                     <TypeIcon />
@@ -133,6 +149,9 @@ export function FieldModal({
               };
             })}
           />
+          <Text color="text.muted" fontSize="xs" aria-live="polite">
+            {isAnswered ? t("field.typeLocked") : t(`examples.${field.type}`)}
+          </Text>
         </Stack>
         {hasOptions(field.type) ? (
           <FieldOptionsEditor

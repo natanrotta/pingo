@@ -11,12 +11,11 @@ describe("UpdateDealUseCase", () => {
       contactId: "c1",
       tagIds: [],
       valueCents: 1_000,
-      description: "<p>Primeira conversa</p>",
     }))!;
     return { ...world, deal, sut: new UpdateDealUseCase(world.deals) };
   };
 
-  it("changes only the fields sent and answers the card", async () => {
+  it("changes the value and returns the card", async () => {
     const { sut, deal } = await setup();
 
     const card = await sut.execute({
@@ -28,18 +27,7 @@ describe("UpdateDealUseCase", () => {
     expect(card).toMatchObject({
       id: deal.id,
       valueCents: 250_000,
-      description: "<p>Primeira conversa</p>",
       contact: { id: "c1" },
-    });
-    expect(
-      await sut.execute({
-        accountId: "a",
-        id: deal.id,
-        description: "<ul><li>Proposta</li></ul>",
-      }),
-    ).toMatchObject({
-      valueCents: 250_000,
-      description: "<ul><li>Proposta</li></ul>",
     });
   });
 
@@ -50,13 +38,11 @@ describe("UpdateDealUseCase", () => {
       accountId: "a",
       id: deal.id,
       valueCents: null,
-      description: null,
     });
 
-    expect(card).toMatchObject({ valueCents: null, description: null });
+    expect(card).toMatchObject({ valueCents: null });
     const saved = await deals.findById("a", deal.id);
     expect(saved?.valueCents).toBeNull();
-    expect(saved?.description).toBeNull();
   });
 
   it("refuses a deal of another account, or one that is gone, untouched", async () => {

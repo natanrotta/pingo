@@ -184,7 +184,7 @@ export const DealsAssignArgsSchema = z
   });
 
 /** The deal's own fields and its own tags (all of them). */
-export const DealsUpdateArgsSchema = UpdateDealDTOSchema.innerType()
+export const DealsUpdateArgsSchema = UpdateDealDTOSchema.partial()
   .extend({
     dealId: id,
     tagIds: CreateDealDTOSchema.shape.tagIds.removeDefault().optional(),

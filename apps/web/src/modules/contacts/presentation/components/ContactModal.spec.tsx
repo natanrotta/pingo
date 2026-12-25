@@ -227,6 +227,14 @@ describe("ContactModal", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Desvincular Dados pessoais" }),
     );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Desvincular Dados pessoais?",
+    });
+    expect(contacts.create).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole("button", { name: "Desvincular" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await userEvent.type(await field(/^Nome/), "Ana");
     await userEvent.type(await field("Telefone"), "48991023381");
     await userEvent.click(createButton());

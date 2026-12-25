@@ -287,7 +287,6 @@ export class PrismaDealsRepository implements IDealsRepository {
       lostReason: row.lost_reason,
       closedAt: row.closed_at,
       valueCents: centsOf(row.value_cents),
-      description: row.description,
       tagIds: row.tags.map((tag) => tag.tag_id),
       assignee: assigneeOf(row),
       createdAt: row.created_at,
@@ -305,7 +304,6 @@ export class PrismaDealsRepository implements IDealsRepository {
       lostReason: row.lost_reason,
       closedAt: row.closed_at,
       valueCents: centsOf(row.value_cents),
-      description: row.description,
       createdAt: row.created_at,
       contact: {
         id: row.contact.id,
@@ -500,7 +498,6 @@ export class PrismaDealsRepository implements IDealsRepository {
             contact_id: data.contactId,
             position: await topOf(tx, accountId, target.id),
             value_cents: centsField(data.valueCents) ?? null,
-            description: data.description ?? null,
             ...(close && {
               status: close.status,
               reopen_stage_id: stage.id,
@@ -708,7 +705,6 @@ export class PrismaDealsRepository implements IDealsRepository {
         where: { id, account_id: accountId },
         data: {
           value_cents: centsField(data.valueCents),
-          description: data.description,
         },
       });
       return count > 0;

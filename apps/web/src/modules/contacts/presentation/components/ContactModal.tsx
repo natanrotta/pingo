@@ -142,6 +142,7 @@ export function ContactModal({
         title={title ?? (contact ? t("form.editTitle") : t("form.newTitle"))}
         description={t("form.description")}
         size="lg"
+        maxW="min(48rem, calc(100vw - 24px))"
         // The tags' list hangs past a short form; custom fields scroll.
         allowOverflow={
           contact ? tab !== "fields" : newFields.templates.length === 0

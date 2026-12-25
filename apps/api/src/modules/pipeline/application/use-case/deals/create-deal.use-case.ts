@@ -33,7 +33,7 @@ export interface CreateDealInput extends CreateDealDTO {
 }
 
 /** A contact into an origin (one more deal when it has some there already),
- *  with its value and description, at the top of the stage picked; won or lost, at
+ *  with its value, at the top of the stage picked; won or lost, at
  *  the top of Concluído, reopening in that stage. A lost one keeps the label
  *  of the account's reason picked. The history gets `deal_created` in the
  *  stage picked and, created closed, `won` or `lost` right after it. */
@@ -66,7 +66,6 @@ export class CreateDealUseCase {
     lostReasonId,
     tagIds,
     valueCents,
-    description,
     customFields,
   }: CreateDealInput): Promise<DealCardDTO> {
     await assertAccountTags(this.tags, accountId, tagIds);
@@ -92,7 +91,6 @@ export class CreateDealUseCase {
         contactId,
         tagIds,
         valueCents,
-        description,
         customFields: fields,
         close: status === "OPEN" ? undefined : { status, lostReason },
       });

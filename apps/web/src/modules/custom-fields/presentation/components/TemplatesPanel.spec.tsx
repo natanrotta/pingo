@@ -43,6 +43,19 @@ describe("TemplatesPanel", () => {
     );
   });
 
+  it("finds templates by field label without accents", async () => {
+    const company = makeCustomTemplate({
+      id: "company",
+      name: "Empresa",
+      fields: [{ id: "f2", label: "Razão social" }],
+    });
+    customFields.listTemplates.mockResolvedValue([template, company]);
+    renderWithProviders(<TemplatesPanel />);
+    await userEvent.type(await screen.findByRole("textbox"), "razao");
+    expect(screen.getByRole("link", { name: "Empresa" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: template.name })).toBeNull();
+  });
+
   it("says who loses the fields before deleting", async () => {
     renderWithProviders(<TemplatesPanel />);
     await userEvent.click(

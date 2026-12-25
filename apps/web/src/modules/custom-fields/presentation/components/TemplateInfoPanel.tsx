@@ -32,7 +32,8 @@ export function TemplateInfoPanel({ editor }: { editor: TemplateEditorState }) {
           value={draft.description}
           onChange={(description) => change({ description })}
           maxLength={MAX_CUSTOM_TEMPLATE_DESCRIPTION_LENGTH}
-          rows={3}
+          rows={2}
+          placeholder={t("editor.descriptionPlaceholder")}
         />
       </Stack>
     </Panel>

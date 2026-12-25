@@ -18,8 +18,6 @@ export interface DealProps {
   closedAt: Date | null;
   /** What it is worth, in cents; null when not told. */
   valueCents: number | null;
-  /** Rich text as HTML; null when empty. */
-  description: string | null;
   tagIds: string[];
   /** Who owns it, with the name it has now; null is nobody. */
   assignee: AssigneeDTO | null;
@@ -100,10 +98,6 @@ export class Deal {
 
   get valueCents(): number | null {
     return this.props.valueCents;
-  }
-
-  get description(): string | null {
-    return this.props.description;
   }
 
   get assignee(): AssigneeDTO | null {

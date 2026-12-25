@@ -270,9 +270,7 @@
     "entryLocked": "Etapa de entrada, fija",
     "exitLocked": "Etapa de salida, fija",
     "fields": {
-      "value": "Valor",
-      "description": "Descripción",
-      "descriptionPlaceholder": "Contexto, próximos pasos, acuerdos…"
+      "value": "Valor"
     },
     "assignee": {
       "changed": "Responsable: {{name}}",

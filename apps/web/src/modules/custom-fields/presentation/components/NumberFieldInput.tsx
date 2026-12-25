@@ -5,6 +5,7 @@ import { FormField } from "@/shared/components/forms/FormField";
 
 interface NumberFieldInputProps {
   label: string;
+  placeholder: string;
   value: CustomFieldValue | null;
   onChange: (value: number | null) => void;
   error?: string;

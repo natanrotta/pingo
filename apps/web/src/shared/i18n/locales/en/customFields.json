@@ -32,29 +32,35 @@
     "invalid": "Incomplete or invalid value"
   },
   "fields": {
-    "noOption": "None",
     "archivedOption": "{{label}} (removed)",
-    "filled": "{{filled}} of {{total}} filled",
     "archived": "Fields removed from the template",
     "count_one": "{{count}} field",
-    "count_other": "{{count}} fields"
+    "count_other": "{{count}} fields",
+    "select": "Select…",
+    "noOptions": "No options available",
+    "navigate": "Navigate",
+    "choose": "Select",
+    "textPlaceholder": "Type here…",
+    "numberPlaceholder": "Enter a number…",
+    "datePlaceholder": "mm/dd/yyyy",
+    "calendar": "Open calendar"
   },
   "record": {
-    "description": "Link templates to keep more information here.",
     "link": "Link template",
     "unlink": "Unlink {{name}}",
     "full": "The limit is {{count}} templates",
-    "search": "Search template…",
+    "search": "Search by template or field…",
     "templates": "Templates",
-    "noneToLink": "No template to link",
+    "noneToLink": "All templates are already linked.",
     "missing": "Some required fields are blank. You can save anyway.",
     "empty": {
       "title": "No template linked",
-      "description": "Link a template to fill in its fields. Admins create templates in Settings."
+      "description": "Choose a template to add fields to this record."
     },
     "confirmUnlink": {
       "title": "Unlink {{name}}?",
       "description": "The fields no longer show here. Saved answers are kept and come back if you link the template again.",
+      "newDescription": "This template’s fields will be removed from the form. Their answers won’t be saved when you create the record.",
       "confirm": "Unlink"
     },
     "linkHint": {
@@ -65,11 +71,13 @@
     "linkSome_other": "Link {{count}}",
     "linkConfirm": "Link",
     "slots": "{{free}} of {{total}} slots free",
-    "create": "Create template"
+    "create": "Create template",
+    "createSelect": "Create and select",
+    "createHint": "This template will be available to the whole team.",
+    "askAdmin": "Ask an admin to create another template in Settings."
   },
   "panel": {
     "title": "Templates",
-    "description": "Each template is a set of fields for contacts and deals",
     "new": "New template",
     "edit": "Edit",
     "delete": "Delete",
@@ -78,8 +86,10 @@
     "deals": "New deals",
     "empty": {
       "title": "No templates yet",
-      "description": "Create a template with the fields you are missing and link it to contacts and deals."
-    }
+      "description": "Create a template to group the fields you want to use in contacts and deals."
+    },
+    "noResults": "No results for this search.",
+    "manual": "Manual linking"
   },
   "delete": {
     "title": "Delete {{name}}?",
@@ -102,21 +112,18 @@
     "preview": "Preview",
     "created": "Template created",
     "saved": "Template saved",
-    "info": "Information",
+    "info": "Template details",
     "name": "Template name",
     "namePlaceholder": "E.g. Company details",
     "descriptionLabel": "Description",
     "autoApply": "Link automatically",
-    "autoApplyHint": "Existing ones do not change.",
+    "autoApplyHint": "Fields appear when creating a record. Existing records stay as they are.",
     "contacts": "On new contacts",
-    "contactsHint": "Added when a contact is created",
     "deals": "On new deals",
-    "dealsHint": "Added when a deal is created",
-    "autoApplyFull": "Up to {{count}} templates can be linked automatically. Turn one off to swap.",
+    "autoApplyFull": "Limit of {{count}} templates. Turn off another automatic link to make room.",
     "fields": "Fields",
     "all": "All",
     "filter": "Type",
-    "empty": "No fields yet",
     "addField": "Add field",
     "isRequired": "Required",
     "defaultLabel": "Default",
@@ -129,12 +136,18 @@
       "name": "Give the template a name",
       "fields": "Add at least one field"
     },
-    "emptyHint": "Add the first one to build the template."
+    "emptyHint": "Choose the first field type.",
+    "descriptionPlaceholder": "What is this template for? (optional)",
+    "reorder": "Reorder {{name}}",
+    "manualHint": "Open a contact or deal and choose Link template in the Custom fields tab.",
+    "open": {
+      "contacts": "Contacts",
+      "deals": "Deals"
+    }
   },
   "field": {
     "add": "Add field",
     "edit": "Edit field",
-    "description": "Pick the right type: it defines how the data is filled in.",
     "label": "Field name",
     "labelPlaceholder": "E.g. Industry",
     "type": "Field type",
@@ -147,9 +160,9 @@
     "addOption": "Add option",
     "removeOption": "Remove {{label}}",
     "defaultValue": "Default value",
-    "defaultHint": "Optional. Filled in when the template is used.",
+    "defaultHint": "Optional. The field starts with this value.",
     "required": "Required field",
-    "requiredHint": "Ask for it when creating the contact or the deal here in the dashboard",
+    "requiredHint": "Require a value when creating a contact or deal.",
     "remaining_one": "{{count}} field left in this template",
     "remaining_other": "{{count}} fields left in this template",
     "submit": "Add",

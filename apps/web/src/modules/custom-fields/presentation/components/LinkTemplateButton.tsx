@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { MAX_CUSTOM_TEMPLATES_PER_RECORD } from "@pingo/shared-types";
 import type { RecordKind } from "@/modules/custom-fields/domain/entities/CustomField";
 import { LinkTemplateModal } from "@/modules/custom-fields/presentation/components/LinkTemplateModal";
-import { FiPlus } from "@/shared/components/icons";
+import { FiLink } from "@/shared/components/icons";
 
 interface LinkTemplateButtonProps {
   kind: RecordKind;
@@ -32,7 +32,7 @@ export function LinkTemplateButton({
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant={linkedIds.length ? "ghost" : "solid"}
         flexShrink={0}
         disabled={isFull}
         title={
@@ -47,7 +47,7 @@ export function LinkTemplateButton({
         data-cy="custom-template-link"
       >
         <Icon boxSize={3.5} aria-hidden>
-          <FiPlus />
+          <FiLink />
         </Icon>
         {t("record.link")}
       </Button>

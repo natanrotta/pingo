@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { useSaveCustomFieldTemplate } from "@/modules/custom-fields/application/query/useCustomFieldTemplates";
 import type { CustomFieldTemplateDetail } from "@/modules/custom-fields/domain/entities/CustomField";
 import {
@@ -15,26 +14,22 @@ import {
   templateErrorsOf,
   toTemplateInput,
 } from "@/modules/custom-fields/presentation/utils/templateDraft";
-import { templatePath } from "@/modules/custom-fields/presentation/utils/templatePath";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
-
-const draftOf = (template: CustomFieldTemplateDetail | null) =>
-  template ? draftOfTemplate(template) : emptyTemplate();
 
 /**
  * A template being written, new (`null`) or saved, with all its fields: what
  * changes stays here until one save keeps everything.
  */
 export function useTemplateEditor(
-  initial: CustomFieldTemplateDetail | null,
-  onCreated?: (id: string) => void,
+  saved: CustomFieldTemplateDetail | null,
+  onSaved: (id: string) => void,
 ) {
   const { t } = useTranslation("customFields");
   const { showSuccess } = useNotify();
-  const navigate = useNavigate();
-  const [saved, setSaved] = useState(initial);
-  const [base, setBase] = useState<TemplateDraft>(() => draftOf(initial));
+  const [base] = useState<TemplateDraft>(() =>
+    saved ? draftOfTemplate(saved) : emptyTemplate(),
+  );
   const [draft, setDraft] = useState<TemplateDraft>(base);
   const [errors, setErrors] = useState<TemplateErrors>({});
   const save = useSaveCustomFieldTemplate(saved?.id ?? null);
@@ -59,7 +54,7 @@ export function useTemplateEditor(
     [setFields],
   );
   const moveFieldBy = useCallback(
-    (key: string, step: 1 | -1) =>
+    (key: string, step: number) =>
       setFields((fields) => {
         const from = fields.findIndex((field) => field.key === key);
         return moveField(fields, from, from + step);
@@ -80,13 +75,7 @@ export function useTemplateEditor(
     save.mutate(saved ? { ...input, updatedAt: saved.updatedAt } : input, {
       onSuccess: (template) => {
         showSuccess(t(saved ? "editor.saved" : "editor.created"));
-        const next = draftOfTemplate(template);
-        setSaved(template);
-        setBase(next);
-        setDraft(next);
-        if (saved) return;
-        onCreated?.(template.id);
-        navigate(templatePath(template.id), { replace: true });
+        onSaved(template.id);
       },
     });
   };
@@ -98,8 +87,10 @@ export function useTemplateEditor(
     errors,
     isDirty,
     isSaving: save.isPending,
-    change: (changes: Partial<Omit<TemplateDraft, "fields">>) =>
-      setDraft((current) => ({ ...current, ...changes })),
+    change: (changes: Partial<Omit<TemplateDraft, "fields">>) => {
+      if (changes.name?.trim()) setErrors(({ name: _, ...rest }) => rest);
+      setDraft((current) => ({ ...current, ...changes }));
+    },
     putField,
     moveFieldBy,
     removeField,

@@ -6,6 +6,8 @@ import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { makeCustomTemplate } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
+const toaster = vi.hoisted(() => ({ create: vi.fn(), isVisible: vi.fn() }));
+vi.mock("@/components/ui/toaster", () => ({ toaster }));
 const customFields = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   getTemplate: vi.fn(),
@@ -42,7 +44,13 @@ const detail = {
 };
 
 function Path() {
-  return <output data-testid="path">{useLocation().pathname}</output>;
+  const { pathname, search } = useLocation();
+  return (
+    <output data-testid="path">
+      {pathname}
+      {search}
+    </output>
+  );
 }
 const open = (id: string) =>
   renderWithProviders(
@@ -83,7 +91,28 @@ beforeEach(() => {
 });
 
 describe("CustomFieldTemplatePage", () => {
-  it("creates a template with a select field and stays on it", async () => {
+  it("opens a new template with no prefilled fields or automatic links", async () => {
+    open("new");
+    expect(await screen.findByLabelText(/^Nome do modelo/)).toHaveValue("");
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.getByLabelText("Em novos contatos")).not.toBeChecked();
+    expect(screen.getByLabelText("Em novos negócios")).not.toBeChecked();
+    expect(button("Salvar")).toBeDisabled();
+  });
+
+  it("opens the chosen field type directly from an empty draft", async () => {
+    open("new");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Data / }),
+    );
+    const modal = await dialog("Adicionar campo");
+    expect(modal.getByRole("radio", { name: "Data" })).toBeChecked();
+    await userEvent.type(modal.getByLabelText("Nome do campo"), "Nascimento");
+    await userEvent.click(modal.getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(labels()).toEqual(["Nascimento"]));
+  });
+
+  it("creates a template with a select field and returns to the list", async () => {
     open("new");
     await userEvent.type(await screen.findByLabelText(/^Nome do modelo/), "E");
     await userEvent.click(button("Salvar"));
@@ -131,14 +160,16 @@ describe("CustomFieldTemplatePage", () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId("path")).toHaveTextContent(
-        "/settings/custom-fields/t1",
+        "/settings?tab=custom-fields",
       ),
     );
-    expect(screen.getByText("Salvo")).toBeInTheDocument();
+    expect(toaster.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "success", title: "Modelo criado" }),
+    );
     expect(customFields.getTemplate).not.toHaveBeenCalled();
   });
 
-  it("saves over the version it read, then over the one it saved", async () => {
+  it("updates the version it read and returns to the list", async () => {
     open("t1");
     const name = await screen.findByLabelText(/^Nome do modelo/);
     expect(button("Salvar")).toBeDisabled();
@@ -159,14 +190,31 @@ describe("CustomFieldTemplatePage", () => {
         }),
       ),
     );
-    await screen.findByText("Salvo");
-    await userEvent.type(screen.getByLabelText(/^Nome do modelo/), "!");
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        "/settings?tab=custom-fields",
+      ),
+    );
+    expect(toaster.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "success", title: "Modelo salvo" }),
+    );
+  });
+
+  it("keeps the draft open if saving fails", async () => {
+    customFields.updateTemplate.mockRejectedValueOnce(new Error("offline"));
+    open("t1");
+    await userEvent.type(await screen.findByLabelText(/^Nome do modelo/), " 2");
     await userEvent.click(button("Salvar"));
     await waitFor(() =>
-      expect(customFields.updateTemplate).toHaveBeenLastCalledWith(
-        "t1",
-        expect.objectContaining({ updatedAt: "2027-02-01T00:00:00.000Z" }),
+      expect(toaster.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error" }),
       ),
+    );
+    expect(screen.getByLabelText(/^Nome do modelo/)).toHaveValue(
+      "Dados pessoais 2",
+    );
+    expect(screen.getByTestId("path")).toHaveTextContent(
+      "/settings/custom-fields/t1",
     );
   });
 

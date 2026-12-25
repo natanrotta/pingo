@@ -3,7 +3,6 @@ import { chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   DEAL_STATUSES,
-  MAX_DEAL_DESCRIPTION_LENGTH,
   MAX_DEAL_VALUE_CENTS,
   type AgentRefDTO,
 } from "@pingo/shared-types";
@@ -23,7 +22,6 @@ import {
 } from "@/modules/pipeline/presentation/utils/dealCard";
 import type { DealDraft } from "@/modules/pipeline/presentation/utils/dealDraft";
 import { MoneyField } from "@/shared/components/forms/MoneyField";
-import { RichTextField } from "@/shared/components/forms/RichTextField";
 import { SelectField } from "@/shared/components/forms/SelectField";
 import { formatDateTime } from "@/shared/utils/date";
 
@@ -45,7 +43,7 @@ interface DealFieldsTabProps {
 
 /**
  * The deal's own tab: status and stage, value and assignee two by two (and
- * the agent that holds it, when one does), then the tags, the description
+ * the agent that holds it, when one does), then the tags
  * and the read-only facts.
  */
 export function DealFieldsTab({
@@ -134,14 +132,6 @@ export function DealFieldsTab({
         onChange={(tagIds) => onChange("tagIds", tagIds)}
         label={t("deals.modal.dealTags")}
         placeholder={t("deals.tagsPlaceholder")}
-      />
-      <RichTextField
-        label={t("deals.fields.description")}
-        placeholder={t("deals.fields.descriptionPlaceholder")}
-        value={form.description}
-        onChange={(description) => onChange("description", description)}
-        maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
-        data-cy="pipeline-deal-description"
       />
       <Flex
         data-cy="pipeline-deal-details"

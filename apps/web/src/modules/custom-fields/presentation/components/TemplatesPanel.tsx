@@ -10,26 +10,24 @@ import {
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import {
-  useCustomFieldTemplate,
-  useCustomFieldTemplates,
-  useDeleteCustomFieldTemplate,
-} from "@/modules/custom-fields/application/query/useCustomFieldTemplates";
+import { useCustomFieldTemplates } from "@/modules/custom-fields/application/query/useCustomFieldTemplates";
 import type { CustomFieldTemplate } from "@/modules/custom-fields/domain/entities/CustomField";
 import { templatePath } from "@/modules/custom-fields/presentation/utils/templatePath";
 import {
   FiEdit2,
-  FiListOrdered,
+  FiLayoutTemplate,
   FiPlus,
   FiTrash2,
 } from "@/shared/components/icons";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
-import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
+import { DeleteTemplateDialog } from "./DeleteTemplateDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
-import { useNotify } from "@/shared/hooks/useNotify";
+import { searchTemplates } from "../utils/templateSearch";
+import { FilterBar } from "@/shared/components/ui/FilterBar";
+import { ToneTile } from "@/shared/components/ui/ToneTile";
 
 /** Configurações › Campos personalizados: the account's templates. */
 export function TemplatesPanel() {
@@ -39,20 +37,22 @@ export function TemplatesPanel() {
   const [deleting, setDeleting] = useState<CustomFieldTemplate | null>(null);
   const open = (id: string | null) => navigate(templatePath(id));
   const templates = query.data ?? [];
+  const [search, setSearch] = useState("");
+  const visible = searchTemplates(templates, search);
 
+  const newTemplate = (
+    <Button asChild size="sm" data-cy="custom-template-new">
+      <RouterLink to={templatePath(null)}>
+        <FiPlus aria-hidden />
+        {t("panel.new")}
+      </RouterLink>
+    </Button>
+  );
   return (
     <>
       <Panel
-        title={t("panel.title")}
-        description={t("panel.description")}
-        actions={
-          <Button asChild size="sm" data-cy="custom-template-new">
-            <RouterLink to={templatePath(null)}>
-              <FiPlus aria-hidden />
-              {t("panel.new")}
-            </RouterLink>
-          </Button>
-        }
+        title={templates.length ? t("panel.title") : undefined}
+        actions={newTemplate}
       >
         {query.isError ? (
           <Box p="5">
@@ -79,80 +79,134 @@ export function TemplatesPanel() {
             <Skeleton h="12" />
           </Stack>
         ) : templates.length === 0 ? (
-          <EmptyState
-            icon={FiListOrdered}
-            title={t("panel.empty.title")}
-            description={t("panel.empty.description")}
-            actionLabel={t("panel.new")}
-            onAction={() => open(null)}
-          />
+          <Stack gap="0" align="center" pb="8">
+            <EmptyState
+              icon={FiLayoutTemplate}
+              size="sm"
+              title={t("panel.empty.title")}
+              description={t("panel.empty.description")}
+            />
+            <Box mt="-4">{newTemplate}</Box>
+          </Stack>
         ) : (
-          <Box as="ul" listStyleType="none" data-cy="custom-templates">
-            {templates.map((template, index) => (
-              <Flex
-                as="li"
-                key={template.id}
-                align="center"
-                gap="4"
-                px="5"
-                py="3.5"
-                borderTopWidth={index === 0 ? 0 : "1px"}
-                borderColor="border.subtle"
-              >
-                <Box flex="1" minW={0}>
-                  <Link
-                    asChild
-                    display="block"
-                    maxW="full"
-                    truncate
-                    fontSize="sm"
-                    fontWeight="semibold"
-                    color="text.primary"
-                  >
-                    <RouterLink to={templatePath(template.id)}>
-                      {template.name}
-                    </RouterLink>
-                  </Link>
-                  <Text fontSize="xs" color="text.muted" truncate>
-                    {t("fields.count", { count: template.fields.length })}
-                    {template.description ? ` · ${template.description}` : ""}
-                  </Text>
-                </Box>
-                <Flex gap="1.5" wrap="wrap" justify="flex-end">
-                  {template.appliesToContacts ? (
-                    <StatusBadge
-                      status="info"
-                      label={t("panel.contacts")}
-                      hideDot
-                    />
-                  ) : null}
-                  {template.appliesToDeals ? (
-                    <StatusBadge
-                      status="info"
-                      label={t("panel.deals")}
-                      hideDot
-                    />
-                  ) : null}
-                </Flex>
-                <ActionMenu
-                  triggerLabel={t("panel.actions", { name: template.name })}
-                  items={[
-                    {
-                      label: t("panel.edit"),
-                      icon: FiEdit2,
-                      onClick: () => open(template.id),
-                    },
-                    {
-                      label: t("panel.delete"),
-                      icon: FiTrash2,
-                      isDanger: true,
-                      onClick: () => setDeleting(template),
-                    },
-                  ]}
+          <>
+            {templates.length > 1 || search ? (
+              <Box p="3" borderBottomWidth="1px" borderColor="border.subtle">
+                <FilterBar
+                  size="sm"
+                  searchValue={search}
+                  onSearchChange={setSearch}
+                  searchPlaceholder={t("record.search")}
                 />
-              </Flex>
-            ))}
-          </Box>
+              </Box>
+            ) : null}
+            {!visible.length ? (
+              <Text color="text.muted" fontSize="sm" textAlign="center" py="8">
+                {t("panel.noResults")}
+              </Text>
+            ) : null}
+            <Box as="ul" listStyleType="none" data-cy="custom-templates">
+              {visible.map((template, index) => (
+                <Flex
+                  as="li"
+                  key={template.id}
+                  align="center"
+                  gap="3"
+                  position="relative"
+                  transition="background-color 150ms ease"
+                  _hover={{ bg: "bg.hover" }}
+                  px="4"
+                  py="3.5"
+                  borderTopWidth={index === 0 ? 0 : "1px"}
+                  borderColor="border.subtle"
+                >
+                  <ToneTile icon={FiLayoutTemplate} tone="info" />
+                  <Flex
+                    flex="1"
+                    minW={0}
+                    gap="2"
+                    direction={{ base: "column", md: "row" }}
+                    align={{ base: "start", md: "center" }}
+                  >
+                    <Box flex="1" minW={0} maxW="full">
+                      <Flex align="center" columnGap="3" rowGap="1" wrap="wrap">
+                        <Link
+                          asChild
+                          maxW="full"
+                          fontSize="sm"
+                          fontWeight="semibold"
+                          color="text.primary"
+                          position="static"
+                          _after={{
+                            content: '""',
+                            position: "absolute",
+                            inset: 0,
+                          }}
+                        >
+                          <RouterLink to={templatePath(template.id)}>
+                            <Text as="span" truncate>
+                              {template.name}
+                            </Text>
+                          </RouterLink>
+                        </Link>
+                        <Text fontSize="xs" color="text.muted">
+                          {t("fields.count", { count: template.fields.length })}
+                        </Text>
+                      </Flex>
+                      <Text fontSize="xs" color="text.muted" truncate mt="0.5">
+                        {template.description ||
+                          template.fields
+                            .map((field) => field.label)
+                            .join(" · ")}
+                      </Text>
+                    </Box>
+                    <Flex gap="1.5" wrap="wrap">
+                      {template.appliesToContacts ? (
+                        <StatusBadge
+                          status="info"
+                          label={t("panel.contacts")}
+                          hideDot
+                        />
+                      ) : null}
+                      {template.appliesToDeals ? (
+                        <StatusBadge
+                          status="info"
+                          label={t("panel.deals")}
+                          hideDot
+                        />
+                      ) : null}
+                      {!template.appliesToContacts &&
+                      !template.appliesToDeals ? (
+                        <StatusBadge
+                          status="neutral"
+                          label={t("panel.manual")}
+                          hideDot
+                        />
+                      ) : null}
+                    </Flex>
+                  </Flex>
+                  <Box position="relative">
+                    <ActionMenu
+                      triggerLabel={t("panel.actions", { name: template.name })}
+                      items={[
+                        {
+                          label: t("panel.edit"),
+                          icon: FiEdit2,
+                          onClick: () => open(template.id),
+                        },
+                        {
+                          label: t("panel.delete"),
+                          icon: FiTrash2,
+                          isDanger: true,
+                          onClick: () => setDeleting(template),
+                        },
+                      ]}
+                    />
+                  </Box>
+                </Flex>
+              ))}
+            </Box>
+          </>
         )}
       </Panel>
       <DeleteTemplateDialog
@@ -160,43 +214,5 @@ export function TemplatesPanel() {
         onClose={() => setDeleting(null)}
       />
     </>
-  );
-}
-
-/** Says how many contacts and deals lose the fields. */
-function DeleteTemplateDialog({
-  template,
-  onClose,
-}: {
-  template: CustomFieldTemplate | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation("customFields");
-  const { showSuccess } = useNotify();
-  const { data } = useCustomFieldTemplate(template?.id ?? null);
-  const remove = useDeleteCustomFieldTemplate();
-  return (
-    <ConfirmDialog
-      isOpen={template !== null}
-      onClose={onClose}
-      onConfirm={() => {
-        if (!template) return;
-        remove.mutate(template.id, {
-          onSuccess: () => showSuccess(t("delete.done")),
-          onSettled: onClose,
-        });
-      }}
-      isLoading={remove.isPending}
-      title={t("delete.title", { name: template?.name ?? "" })}
-      description={
-        data && data.contactCount + data.dealCount > 0
-          ? t("delete.used", {
-              contacts: t("delete.contacts", { count: data.contactCount }),
-              deals: t("delete.deals", { count: data.dealCount }),
-            })
-          : t("delete.description")
-      }
-      confirmLabel={t("panel.delete")}
-    />
   );
 }

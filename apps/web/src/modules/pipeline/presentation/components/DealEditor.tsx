@@ -1,10 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Box, chakra } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  MAX_DEAL_DESCRIPTION_LENGTH,
-  type AgentRefDTO,
-} from "@pingo/shared-types";
+import type { AgentRefDTO } from "@pingo/shared-types";
 import {
   ContactFormFields,
   useContactForm,
@@ -19,7 +16,6 @@ import type {
   DealCard,
   LostReason,
   PipelineStage,
-  UpdateDealInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { DealFieldsTab } from "@/modules/pipeline/presentation/components/DealFieldsTab";
 import { DealHistoryTab } from "@/modules/pipeline/presentation/components/DealHistoryTab";
@@ -96,11 +92,7 @@ export function DealEditor({
     setForm((current) => ({ ...current, [field]: value }));
 
   const isOpenStatus = form.status === "OPEN";
-  const fields: UpdateDealInput = {};
-  if (form.valueCents !== deal.valueCents) fields.valueCents = form.valueCents;
-  if (form.description !== deal.description)
-    fields.description = form.description;
-  const hasFields = Object.keys(fields).length > 0;
+  const valueChanged = form.valueCents !== deal.valueCents;
   const tagsChanged = !sameIds(
     form.tagIds,
     deal.dealTags.map((tag) => tag.id),
@@ -113,17 +105,14 @@ export function DealEditor({
     form.status === "LOST" &&
     lostReason !== null &&
     lostReason.label !== deal.lostReason;
-  const isTooLong =
-    (form.description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH;
   const hasChanges =
-    !isTooLong &&
-    (hasFields ||
-      tagsChanged ||
-      stageChanged ||
-      statusChanged ||
-      reasonChanged ||
-      customFields.hasChanges ||
-      contactForm.hasChanges);
+    valueChanged ||
+    tagsChanged ||
+    stageChanged ||
+    statusChanged ||
+    reasonChanged ||
+    customFields.hasChanges ||
+    contactForm.hasChanges;
   const isSaving =
     updateDeal.isPending ||
     setDealTags.isPending ||
@@ -148,8 +137,11 @@ export function DealEditor({
     if ((await customFields.save()) === "invalid") return onTabChange("fields");
     try {
       await Promise.all([
-        hasFields
-          ? updateDeal.mutateAsync({ id: deal.id, input: fields })
+        valueChanged
+          ? updateDeal.mutateAsync({
+              id: deal.id,
+              input: { valueCents: form.valueCents },
+            })
           : null,
         tagsChanged
           ? setDealTags.mutateAsync({ id: deal.id, tagIds: form.tagIds })
@@ -167,7 +159,7 @@ export function DealEditor({
     }
     if (stageChanged) onMoveStage(deal, form.stageId);
     if (
-      hasFields ||
+      valueChanged ||
       tagsChanged ||
       reasonChanged ||
       customFields.hasChanges ||

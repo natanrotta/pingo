@@ -363,7 +363,7 @@ export function useSetDealTags(pipelineId: string) {
   });
 }
 
-/** The deal's value or description, saved from the deal modal. */
+/** The deal's value, saved from the deal modal. */
 export function useUpdateDeal(pipelineId: string) {
   const refresh = useRefreshDeals();
   const { handleError } = useErrorHandler();
