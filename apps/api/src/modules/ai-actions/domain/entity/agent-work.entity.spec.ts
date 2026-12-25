@@ -9,6 +9,7 @@ const work = (overrides: Partial<AgentWorkProps> = {}): AgentWork =>
     label: "Ana",
     state: "gathering",
     events: [{ id: "e1", type: "deal.won", occurredAt: NOW }],
+    eventTypes: ["deal.won", "deal.updated"],
     eventCount: 7,
     dueAt: new Date(NOW.getTime() + 15_000),
     attempts: 0,
@@ -29,6 +30,7 @@ describe("AgentWork", () => {
       events: [
         { id: "e1", type: "deal.won", occurredAt: "2026-12-25T12:00:00.000Z" },
       ],
+      eventTypes: ["deal.won", "deal.updated"],
       eventCount: 7,
       attempts: 0,
       error: null,

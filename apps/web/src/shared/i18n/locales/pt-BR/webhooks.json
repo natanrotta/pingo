@@ -133,7 +133,17 @@
     },
     "chat": {
       "started": "Conversa iniciada",
-      "assigned": "Conversa mudou de responsável"
+      "assigned": "Conversa mudou de responsável",
+      "updated": "Grupo mudou de nome ou de foto",
+      "deleted": "Conversa apagada",
+      "message_received": "Mensagem recebida",
+      "message_sent": "Mensagem enviada",
+      "message_delivered": "Mensagem entregue",
+      "message_read": "Mensagem lida",
+      "message_failed": "Mensagem não enviada",
+      "message_edited": "Mensagem editada",
+      "message_deleted": "Mensagem apagada para todos",
+      "message_reacted": "Reação a uma mensagem"
     },
     "action": {
       "requested": "Agente pediu aprovação",

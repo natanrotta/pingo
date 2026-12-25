@@ -1,6 +1,10 @@
 import { injectable } from "tsyringe";
-import type { AvatarRef } from "@pingo/shared-types";
-import { appendAccountEvents } from "@core/database/append-account-event";
+import type { AvatarRef, DeviceType } from "@pingo/shared-types";
+import {
+  appendAccountEvents,
+  type AssigneeColumns,
+  assigneeTargetOf,
+} from "@core/database/append-account-event";
 import { appendDealsRemoved } from "@core/database/append-deals-removed";
 import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { prisma } from "@core/database/prisma/prisma-client";
@@ -486,11 +490,23 @@ export class PrismaContactsRepository implements IContactsRepository {
         await tx.$executeRaw`
           UPDATE contact SET deleted_at = now(), updated_at = now()
           WHERE account_id = ${accountId} AND id = ANY(${contactIds}::text[])`;
-        await tx.$executeRaw`
+        const chats = await tx.$queryRaw<
+          (AssigneeColumns & {
+            id: string;
+            device_id: string;
+            type: DeviceType;
+            contact_id: string;
+            is_notifier: boolean;
+          })[]
+        >`
           UPDATE chat SET deleted_at = now(), updated_at = now()
           WHERE account_id = ${accountId}
             AND contact_id = ANY(${contactIds}::text[])
-            AND deleted_at IS NULL`;
+            AND deleted_at IS NULL
+          RETURNING id, device_id, type::text AS type, contact_id,
+                    assignee_user_id, assignee_agent_id,
+                    (SELECT d.is_notifier FROM device d WHERE d.id = device_id)
+                      AS is_notifier`;
         await appendAccountEvents(
           tx,
           contactIds.map((contactId) => ({
@@ -500,6 +516,26 @@ export class PrismaContactsRepository implements IContactsRepository {
             type: "contact.deleted",
             payload: {},
           })),
+        );
+        await appendAccountEvents(
+          tx,
+          // The notifier's is no conversation of the account.
+          chats
+            .filter((chat) => !chat.is_notifier)
+            .map((chat) => ({
+              accountId,
+              type: "chat.deleted",
+              chatId: chat.id,
+              contactId: chat.contact_id,
+              assignee: assigneeTargetOf(chat),
+              origin,
+              payload: {
+                chatId: chat.id,
+                channel: chat.type,
+                deviceId: chat.device_id,
+                isGroup: false,
+              },
+            })),
         );
         return contactIds.length;
       });

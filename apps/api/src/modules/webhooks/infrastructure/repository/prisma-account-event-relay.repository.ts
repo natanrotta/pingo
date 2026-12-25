@@ -63,7 +63,7 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
           occurred_at: { gte: since },
           type: { in: [...types] },
           OR: [
-            { type: { not: "chat.assigned" } },
+            { type: { not: { startsWith: "chat." } } },
             ...channels.map((channel) => ({
               payload: { path: ["channel"], equals: channel },
             })),
@@ -128,22 +128,6 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
         pipelineId: row.pipeline_id,
         deviceId: row.device_id,
       }));
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async devicesOf(
-    accountId: string,
-    chatIds: string[],
-  ): Promise<Map<string, string>> {
-    if (chatIds.length === 0) return new Map();
-    try {
-      const rows = await prisma.chat.findMany({
-        where: { account_id: accountId, id: { in: chatIds } },
-        select: { id: true, device_id: true },
-      });
-      return new Map(rows.map((row) => [row.id, row.device_id]));
     } catch (error) {
       throw mapPrismaError(error);
     }

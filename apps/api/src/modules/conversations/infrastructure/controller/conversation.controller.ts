@@ -64,7 +64,10 @@ export class ConversationController {
   /** "Apagar conversa": out of the inbox, in Pingo only. */
   async deleteChat(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    await container.resolve(DeleteChatUseCase).execute(req.auth.accountId, id);
+    const { accountId, userId } = req.auth;
+    await container
+      .resolve(DeleteChatUseCase)
+      .execute(accountId, id, userOrigin(userId));
     return res.status(204).send();
   }
 

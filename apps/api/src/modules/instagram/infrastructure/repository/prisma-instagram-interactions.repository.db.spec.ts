@@ -338,6 +338,26 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInteractionsRepository", () => {
       });
     });
 
+    it("one that was not sent is told once, and in public it is not of the conversation", async () => {
+      const interaction = await answered();
+      const statuses = async () =>
+        (
+          await prisma.device_event.findMany({
+            where: { device_id: target.deviceId, type: "message.status" },
+          })
+        ).map(({ payload }) => payload);
+      const open = await start(interaction.id, "r-1", "PUBLIC");
+      await sut.failReply(target.deviceId, open!.reply.id, "refused", NOW);
+      expect(await statuses()).toEqual([]);
+      const reply = await start(interaction.id, "r-2");
+      const { id } = reply!.reply;
+      await sut.failReply(target.deviceId, id, null, NOW);
+      await sut.failReply(target.deviceId, id, null, NOW);
+      expect(await statuses()).toEqual([
+        { outboxId: id, status: "FAILED", reason: "unknown_error" },
+      ]);
+    });
+
     it("a key of another send answers nothing", async () => {
       const interaction = await answered();
       await prisma.message.create({

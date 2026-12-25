@@ -17,10 +17,16 @@ describe("agentWorkDisplay", () => {
             event("e2", "deal.won"),
             event("e3", "deal.updated"),
           ],
+          eventTypes: ["deal.updated", "deal.won"],
           eventCount: 7,
         }),
       ),
     ).toEqual({ types: ["deal.updated", "deal.won"], more: 4 });
+    // The messages of a month ago left the log; what they were stays.
+    const old = { eventTypes: ["chat.message_received" as const] };
+    expect(
+      workEvents(makeAgentWork({ ...old, events: [], eventCount: 3 })),
+    ).toEqual({ types: old.eventTypes, more: 0 });
   });
 
   it("tells when it goes, went or ended", () => {

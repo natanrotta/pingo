@@ -76,7 +76,9 @@ what official devices had stored encrypted.
    `replies`), through `core/database/append-device-event.ts`, which follows the same rules: change
    both together. Right after the event, it calls `pg_notify('device_events', <device id>)`:
    Postgres delivers it on the commit, so the API wakes up only for an event it can read. It only
-   saves time: the table says what happened.
+   saves time: the table says what happened. A `message.*` event is also told to the account
+   (`account_event`: its webhooks and agents) by the trigger `message_account_event`, in the same
+   transaction: it reads the payload, so change both together (`account_events_test.go`).
 3. **Sent: the queued row is the message, and it gets its id before the socket.** A send exists
    in its chat since the API accepted it (`PENDING`, with a preview as `content` and no `raw`), so
    one that waits or fails is seen too: `FAILED` keeps why in `error_reason`. It is claimed in the
@@ -178,7 +180,7 @@ what official devices had stored encrypted.
    name or photo (the CHECK `chat_group_only_chk`): `upsertChatRow` writes the name of a group
    only. Who a person is (name, phone, photo) is the contact's (the guard
    `internal/db/chat_identity_reads_test.go`); WhatsApp's photo notice re-checks the contact's
-   photo, or the group's (`RecheckAvatar`).
+   photo, or the group's (`RecheckAvatar`), and a `GroupInfo` brings a group's new name.
 11. **A person has one chat.** When WhatsApp reveals the LID of a chat saved under the phone, the
     chat changes its JID and **keeps its id**. If the LID already has a chat, the messages move to
     it with their ids (one that both have is kept once), and only then the other chat is deleted:

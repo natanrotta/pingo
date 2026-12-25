@@ -133,7 +133,17 @@
     },
     "chat": {
       "started": "Conversation started",
-      "assigned": "Conversation changed assignee"
+      "assigned": "Conversation changed assignee",
+      "updated": "Group changed its name or picture",
+      "deleted": "Conversation deleted",
+      "message_received": "Message received",
+      "message_sent": "Message sent",
+      "message_delivered": "Message delivered",
+      "message_read": "Message read",
+      "message_failed": "Message not sent",
+      "message_edited": "Message edited",
+      "message_deleted": "Message deleted for everyone",
+      "message_reacted": "Reaction to a message"
     },
     "action": {
       "requested": "Agent asked for approval",

@@ -203,7 +203,12 @@ export interface IConversationsRepository {
    * the chat stays (true). False when the account has no such chat; one
    * already deleted stays as it was (true).
    */
-  deleteChat(accountId: string, chatId: string, now: Date): Promise<boolean>;
+  deleteChat(
+    accountId: string,
+    chatId: string,
+    now: Date,
+    origin: ChangeOrigin,
+  ): Promise<boolean>;
   /** Only of a live chat: what was in a deleted one is gone for the user. */
   findMessage(
     accountId: string,

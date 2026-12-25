@@ -1,6 +1,8 @@
 import { container, type InjectionToken } from "tsyringe";
+import { MESSAGE_EVENT_DAYS } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { prisma } from "@core/database/prisma/prisma-client";
+import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
 import type { IEmailVerificationPinRepository } from "@modules/auth/domain/repository/email-verification-pin-repository.interface";
 import type { IPasswordResetTokenRepository } from "@modules/auth/domain/repository/password-reset-token-repository.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
@@ -99,6 +101,10 @@ export function dailyTasks(
       resolve<IDeviceEventsRepository>(DI_TOKENS.DeviceEventsRepository).purge(
         done,
       ),
+    messageEvents: () =>
+      resolve<IAccountEventFeedRepository>(
+        DI_TOKENS.AccountEventFeedRepository,
+      ).purgeMessages(daysAgo(MESSAGE_EVENT_DAYS)),
     deliveries: () =>
       resolve<IWebhookDeliveriesRepository>(
         DI_TOKENS.WebhookDeliveriesRepository,

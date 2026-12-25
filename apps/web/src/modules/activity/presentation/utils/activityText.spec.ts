@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import {
-  ACCOUNT_EVENT_TYPES,
+  HISTORY_EVENT_TYPES,
   type AccountEventDTO,
   type AccountEventPayloads,
   type AccountEventType,
+  type HistoryEventType,
 } from "@pingo/shared-types";
 import i18n from "@/shared/i18n";
 import en from "@/shared/i18n/locales/en";
@@ -208,7 +209,7 @@ describe("activity text", () => {
   it("has a text for every event in every language", () => {
     const assigned = { to: USER, from: null, taken: false };
     const chat = { channel: "WHATSAPP", chatId: "c1" } as const;
-    const payloads: AccountEventPayloads = {
+    const payloads: Pick<AccountEventPayloads, HistoryEventType> = {
       "contact.created": { source: "MANUAL" },
       "contact.updated": { fields: ["phone"] },
       "contact.tagged": { tags: [VIP] },
@@ -232,6 +233,8 @@ describe("activity text", () => {
       "deal.removed": { pipelineName: "Inbound", stageName: "Base" },
       "chat.started": { by: "user", ...chat },
       "chat.assigned": { ...assigned, ...chat },
+      "chat.updated": { fields: ["name", "avatar"], ...chat },
+      "chat.deleted": chat,
       "action.requested": { kind: "lose_deal", title: "Perder" },
       "action.decided": { kind: "x", outcome: "refused", via: "whatsapp" },
       "action.failed": { kind: "x", title: "Perder" },
@@ -242,14 +245,14 @@ describe("activity text", () => {
       for (const [namespace, texts] of Object.entries(bundle))
         i18n.addResourceBundle(language, namespace, texts, true, true);
     const written = (language: string) =>
-      ACCOUNT_EVENT_TYPES.map((type) =>
+      HISTORY_EVENT_TYPES.map((type) =>
         activityText(event(type, payloads[type]), translator(language)),
       );
     const [pt, english, spanish] = ["pt-BR", "en", "es"].map(written);
     for (const line of [...pt!, ...english!, ...spanish!])
       expect(line).not.toMatch(/^$|\{\{|^\w+\.\w+(\.\w+)?$/);
     // None fell back to Portuguese (a lost deal reads the same in Spanish).
-    ACCOUNT_EVENT_TYPES.forEach((type, index) => {
+    HISTORY_EVENT_TYPES.forEach((type, index) => {
       expect(english![index], type).not.toBe(pt![index]);
       if (type !== "deal.lost")
         expect(spanish![index], type).not.toBe(pt![index]);

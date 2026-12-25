@@ -386,12 +386,28 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     accountId: string,
     chatId: string,
     now: Date,
+    origin: ChangeOrigin,
   ): Promise<boolean> {
     const chat = this.chats.find(
       (row) => row.accountId === accountId && row.id === chatId,
     );
     if (!chat) return false;
     if (chat.lastMessageAt && chat.lastMessageAt > now) return true;
+    if (!chat.deletedAt)
+      this.events.push({
+        accountId,
+        type: "chat.deleted",
+        chatId,
+        contactId: chat.contactId ?? null,
+        assignee: assigneeTarget(toAssigneeDTO(chat.assignee ?? null)),
+        origin,
+        payload: {
+          chatId,
+          channel: chat.type,
+          deviceId: chat.deviceId,
+          isGroup: chat.isGroup,
+        },
+      });
     chat.deletedAt ??= now;
     chat.waitingSince = null;
     for (const message of this.messages) {
@@ -638,6 +654,8 @@ export class InMemoryConversationsRepository implements IConversationsRepository
         ...assignedPayload(origin.actor, assignee, from),
         channel: chat.type,
         chatId: chat.id,
+        deviceId: chat.deviceId,
+        isGroup: chat.isGroup,
       },
     });
   }

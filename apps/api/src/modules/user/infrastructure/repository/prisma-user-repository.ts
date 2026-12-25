@@ -140,7 +140,8 @@ export class PrismaUserRepository implements IUserRepository {
     try {
       await prisma.$transaction(async (tx) => {
         // Serialize ownership changes and invitation acceptance with account closure.
-        await tx.$queryRaw`SELECT id FROM account WHERE id IN (SELECT account_id FROM account_membership WHERE user_id=${id} AND deleted_at IS NULL) ORDER BY id FOR UPDATE`;
+        // Not FOR UPDATE: see `TeamRepository`.
+        await tx.$queryRaw`SELECT id FROM account WHERE id IN (SELECT account_id FROM account_membership WHERE user_id=${id} AND deleted_at IS NULL) ORDER BY id FOR NO KEY UPDATE`;
         const owned = await tx.account_membership.findMany({
           where: { user_id: id, is_owner: true, deleted_at: null },
           select: { account_id: true },

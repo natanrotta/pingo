@@ -896,6 +896,9 @@ func (s *Session) dispatch(client *whatsmeow.Client, event any) bool {
 		return s.onTimelock(e)
 	case *events.Picture:
 		return s.onPicture(client, e)
+	case *events.GroupInfo:
+		s.alive()
+		return s.onGroupInfo(e)
 	}
 	s.alive()
 	return true

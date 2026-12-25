@@ -41,6 +41,18 @@ const setup = async () => {
     type: "chat.started",
     payload: { by: "contact", channel: "WHATSAPP", chatId: "chat-1" },
   });
+  seed({
+    type: "chat.message_received",
+    payload: {
+      chatId: "chat-1",
+      channel: "WHATSAPP",
+      deviceId: "d1",
+      messageId: "m1",
+      messageType: "text",
+      isGroup: false,
+      by: "contact",
+    },
+  });
   seed({ type: "deal.won", payload: {} }, "somebody-else");
   const sut = new GetContactHistoryUseCase(contacts, events);
   const read = async (
@@ -59,7 +71,7 @@ const setup = async () => {
 };
 
 describe("GetContactHistoryUseCase", () => {
-  it("lists what happened to the contact, its deals and its chats, the newest first", async () => {
+  it("lists what happened to the contact, its deals and its chats, the newest first, and no message", async () => {
     const { read } = await setup();
     expect(await read()).toEqual([
       "chat.started",

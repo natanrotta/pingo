@@ -138,7 +138,7 @@
     "hears": {
       "description": "El agente recibe aviso de lo que pasa con sus negocios, sus conversaciones y sus contactos. Los cambios seguidos llegan juntos, y lo que él mismo hizo no vuelve a él.",
       "unassigned": "Escuchar también lo que no tiene responsable",
-      "unassignedHint": "Para un agente que recibe lo que llega y todavía no es de nadie.",
+      "unassignedHint": "Para un agente que recibe lo que llega y todavía no es de nadie. Los grupos quedan fuera: solo avisan al agente que los atiende.",
       "pipelines": "Negocios sin responsable de qué orígenes",
       "allPipelines": "Todos los orígenes",
       "selected": "Solo los elegidos",
@@ -207,7 +207,7 @@
         "discarded": "Descartado"
       },
       "stops": {
-        "loop": "Demasiadas entregas sobre el mismo asunto en una hora: Pingo lo retuvo para evitar un ciclo entre agentes",
+        "loop": "Demasiadas entregas sobre el mismo asunto en una hora: Pingo lo retuvo para evitar un ciclo entre agentes, o con un robot al otro lado",
         "paused": "la cola estaba en pausa",
         "agent_off": "el agente se apagó",
         "module_off": "el módulo de IA o el MCP se apagó",

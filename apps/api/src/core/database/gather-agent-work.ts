@@ -4,7 +4,7 @@ import {
   type AgentWorkSubjectType,
   MAX_WORK_EVENTS,
 } from "@pingo/shared-types";
-import type { Prisma } from "@generated/prisma/client";
+import { Prisma } from "@generated/prisma/client";
 
 /** What happened to one subject of an agent, to be told together. */
 export interface GatheredWorkRow {
@@ -20,11 +20,15 @@ export interface GatheredWorkRow {
   gatherUntil: Date | null;
 }
 
+const isReleased = Prisma.sql`(agent_work.status = 'held'
+  AND 'chat.message_received' = ANY(EXCLUDED.event_types))`;
+
 /**
  * Adds the events to the work each subject is gathering, or opens one, in the
  * transaction that numbers them: none is lost and none is told twice. A new
  * event puts the work off, never past the moment its first one set, and an
- * urgent one brings it forward; one the brake holds stays where it is.
+ * urgent one brings it forward; one the brake holds stays where it is, unless
+ * somebody wrote: whether that waits is for the brake to say again.
  */
 export async function gatherAgentWork(
   tx: Prisma.TransactionClient,
@@ -69,9 +73,13 @@ export async function gatherAgentWork(
       event_types = agent_work.event_types || ARRAY(
         SELECT t.type FROM unnest(EXCLUDED.event_types) WITH ORDINALITY AS t(type, place)
         WHERE t.type <> ALL(agent_work.event_types) ORDER BY t.place),
-      gather_until = LEAST(agent_work.gather_until, EXCLUDED.gather_until),
-      due_at = CASE agent_work.status
-        WHEN 'held' THEN agent_work.due_at
+      status = CASE WHEN ${isReleased} THEN 'gathering' ELSE agent_work.status END,
+      error = CASE WHEN ${isReleased} THEN NULL ELSE agent_work.error END,
+      gather_until = CASE WHEN ${isReleased} THEN EXCLUDED.gather_until
+        ELSE LEAST(agent_work.gather_until, EXCLUDED.gather_until) END,
+      due_at = CASE
+        WHEN ${isReleased} THEN EXCLUDED.due_at
+        WHEN agent_work.status = 'held' THEN agent_work.due_at
         ELSE LEAST(EXCLUDED.due_at, agent_work.gather_until, EXCLUDED.gather_until)
       END,
       updated_at = EXCLUDED.updated_at

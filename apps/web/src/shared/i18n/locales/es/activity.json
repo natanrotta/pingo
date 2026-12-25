@@ -80,7 +80,9 @@
     "taken": "{{to}} asumió el chat · {{channel}}",
     "takenFrom": "{{to}} asumió el chat, que estaba con {{from}} · {{channel}}",
     "passedOn": "Chat pasado a {{to}} · {{channel}}",
-    "unassigned": "El chat quedó sin responsable · {{channel}}"
+    "unassigned": "El chat quedó sin responsable · {{channel}}",
+    "updated": "El grupo cambió: {{fields}} · {{channel}}",
+    "deleted": "Chat eliminado · {{channel}}"
   },
   "action": {
     "requested": "Pidió aprobación: {{title}}",

@@ -561,6 +561,46 @@ describe.skipIf(noTestDatabase)("PrismaInstagramInboxRepository", () => {
     expect((await row()).status).toBe("READ");
   });
 
+  it("a receipt is told once per message, only of what Pingo sent", async () => {
+    const { chatId } = await saveKept(target, instagramMessage());
+    const [first, second] = [
+      await beginSend(chatId, "key-a", "um"),
+      await beginSend(chatId, "key-b", "dois"),
+    ];
+    await sends.complete(first, "out-a");
+    await sends.complete(second, "out-b");
+    // Typed on the Instagram app.
+    await saveKept(
+      target,
+      instagramMessage({ mid: "out-app", isEcho: true, text: "pelo app" }),
+    );
+    const seen = () =>
+      sut.saveReceipt(target, {
+        peer: "998877",
+        status: "READ",
+        mids: [],
+        watermark: new Date(Date.now() + 1_000),
+      });
+    await seen();
+    await seen();
+    const statuses = await prisma.device_event.findMany({
+      where: { device_id: target.deviceId, type: "message.status" },
+      orderBy: { seq: "asc" },
+    });
+    expect(statuses.map(({ payload }) => payload)).toEqual([
+      { outboxId: first.id, status: "READ" },
+      { outboxId: second.id, status: "READ" },
+    ]);
+    const heard = await prisma.account_event.findMany({
+      where: { chat_id: chatId, type: "chat.message_read" },
+      orderBy: { ordinal: "asc" },
+    });
+    expect(heard.map(({ payload }) => payload)).toMatchObject([
+      { messageId: first.id, channel: "INSTAGRAM", by: "api" },
+      { messageId: second.id, channel: "INSTAGRAM", by: "api" },
+    ]);
+  });
+
   it("an echo of a message typed on the Instagram app is a new row", async () => {
     const { chatId } = await saveKept(target, instagramMessage());
     const send = await beginSend(chatId, "key-3", "olá", "dashboard");

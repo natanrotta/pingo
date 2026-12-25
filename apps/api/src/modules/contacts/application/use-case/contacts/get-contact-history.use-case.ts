@@ -5,6 +5,7 @@ import {
   type AccountEventType,
   type AccountHistoryDTO,
   type DeviceType,
+  HISTORY_EVENT_TYPES,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IAccountEventsRepository } from "@modules/activity/domain/repository/account-events-repository.interface";
@@ -24,7 +25,7 @@ export interface GetContactHistoryInput {
 }
 
 /** What happened to a contact, its deals, its chats and what agents asked for
- *  about it, the newest first. */
+ *  about it, the newest first. Its messages are read in the chats. */
 @injectable()
 export class GetContactHistoryUseCase {
   constructor(
@@ -45,7 +46,10 @@ export class GetContactHistoryUseCase {
     if (!(await this.contacts.findById(accountId, contactId)))
       throw contactNotFound();
     const events = await this.events.listByContact(accountId, contactId, {
-      types: types.filter((type) => !kind || accountEventKind(type) === kind),
+      types: HISTORY_EVENT_TYPES.filter(
+        (type) =>
+          types.includes(type) && (!kind || accountEventKind(type) === kind),
+      ),
       channels,
       limit: historyLimit(limit),
     });

@@ -118,6 +118,7 @@ describe("AgentModal: the queue", () => {
           events: [
             { id: "e1", type: "chat.assigned", occurredAt: AGENT.createdAt },
           ],
+          eventTypes: ["chat.assigned"],
           eventCount: 3,
           attempts: 6,
           error: "timeout",

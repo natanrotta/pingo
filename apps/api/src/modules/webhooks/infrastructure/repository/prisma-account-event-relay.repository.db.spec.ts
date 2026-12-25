@@ -109,9 +109,8 @@ describe.skipIf(noTestDatabase)("the audience of an event (Postgres)", () => {
     expect(await relays.holdersOf(accountId, [contactId])).toEqual([held]);
   });
 
-  it("a chat is of its device, and a handoff of who asked", async () => {
-    const { accountId, deviceId } = device;
-    const chat = await addWhatsAppChat(device, `${randomUUID()}@lid`);
+  it("a handoff is of who asked", async () => {
+    const { accountId } = device;
     const action = await prisma.ai_action.create({
       data: {
         account_id: accountId,
@@ -124,14 +123,9 @@ describe.skipIf(noTestDatabase)("the audience of an event (Postgres)", () => {
         code: "1234",
       },
     });
-    expect(await relays.devicesOf(accountId, [chat.id])).toEqual(
-      new Map([[chat.id, deviceId]]),
-    );
     expect(await relays.askersOf(accountId, [action.id])).toEqual(
       new Map([[action.id, agentId]]),
     );
-    expect(await relays.devicesOf(randomUUID(), [chat.id])).toEqual(new Map());
     expect(await relays.askersOf(randomUUID(), [action.id])).toEqual(new Map());
-    expect(await relays.devicesOf(accountId, [])).toEqual(new Map());
   });
 });

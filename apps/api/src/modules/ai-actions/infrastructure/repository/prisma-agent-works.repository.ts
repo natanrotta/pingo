@@ -192,6 +192,9 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
             }))
             .filter((event) => !reader || reader.reads(event))
             .map(({ payload: _, ...event }) => event),
+          eventTypes: (row.event_types as AccountEventType[]).filter(
+            (type) => !reader || reader.types.includes(type),
+          ),
           eventCount: row.event_count,
           dueAt: row.due_at,
           attempts: row.attempts,
@@ -323,9 +326,15 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         due.length === 0
           ? []
           : await prisma.$queryRaw<
-              { subject_type: string; subject_id: string; sent_at: Date }[]
+              {
+                subject_type: string;
+                subject_id: string;
+                event_types: AccountEventType[];
+                sent_at: Date;
+              }[]
             >`
-              SELECT subject_type, subject_id, sent_at FROM agent_work
+              SELECT subject_type, subject_id, event_types, sent_at
+              FROM agent_work
               WHERE ${mine}
                 AND sent_at > ${new Date(now.getTime() - BRAKE_WINDOW_MS)}
                 AND (subject_type = 'batch' OR (subject_type, subject_id) IN (
@@ -345,23 +354,20 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         out: out.map(subjectOf),
         given: given.map((row) => ({
           subject: subjectOf(row),
+          eventTypes: row.event_types,
           at: row.sent_at,
         })),
       };
     });
   }
 
-  async hold(
-    { accountId, agentId }: AgentQueueRef,
-    held: DispatchPlan["hold"],
-  ): Promise<void> {
+  async hold(queue: AgentQueueRef, held: DispatchPlan["hold"]): Promise<void> {
     await this.run(async () => {
-      for (const { id, until } of held) {
+      for (const { work, until } of held) {
         await prisma.agent_work.updateMany({
           where: {
-            id,
-            account_id: accountId,
-            agent_id: agentId,
+            // As it was read: somebody may have written meanwhile.
+            ...this.asRead(queue, work),
             status: { in: ["gathering", "held"] },
           },
           data: {

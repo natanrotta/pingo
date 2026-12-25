@@ -3,6 +3,7 @@ import {
   AGENT_EVENT_TYPES,
   type AgentWorkMessage,
   MAX_WORK_EVENTS,
+  type PlatformFeature,
 } from "@pingo/shared-types";
 import { appendAccountEvents } from "@core/database/append-account-event";
 import { prisma } from "@core/database/prisma/prisma-client";
@@ -38,6 +39,7 @@ import { DeliverAgentWebhooksUseCase } from "@modules/webhooks/application/use-c
 import { DeliveryAgentWorkLine } from "@modules/webhooks/infrastructure/provider/delivery-agent-work.line";
 import { FakeWebhookSender } from "@modules/webhooks/test/fake-webhook-sender";
 import { mockEventDeliveryQueue } from "@modules/webhooks/test/mock-account-webhooks.repository";
+import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase, seedDevice, type SeededDevice } from "@test/database";
 import {
   fakeContentCipher,
@@ -369,6 +371,66 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     expect(sentTo(agent)).toHaveLength(4);
   });
 
+  it("a person who writes is heard in a chat the brake stopped", async () => {
+    const { id: chatId } = await addWhatsAppChat(device, "1@lid");
+    const agent = await addAgent("a");
+    const inChat = (type: "chat.assigned" | "chat.message_received") =>
+      ({
+        accountId,
+        type,
+        chatId,
+        payload: { chatId, channel: "WHATSAPP", deviceId: device.deviceId },
+        origin: userOrigin("u1"),
+        occurredAt: new Date(),
+        assignee: { type: "agent", agentId: agent.id },
+      }) as NewAccountEvent;
+    for (let round = 0; round < 4; round++) {
+      await happen(inChat("chat.assigned"));
+      await goOut(agent);
+    }
+    expect(sentTo(agent)).toHaveLength(3);
+    expect((await rows(agent)).at(-1)).toMatchObject({ status: "held" });
+    // Something else in the chat goes on waiting.
+    await happen(inChat("chat.assigned"));
+    expect((await rows(agent)).at(-1)).toMatchObject({ status: "held" });
+
+    await happen(inChat("chat.message_received"));
+    const work = (await rows(agent)).at(-1)!;
+    expect(work).toMatchObject({
+      status: "gathering",
+      error: null,
+      event_count: 3,
+      event_types: ["chat.assigned", "chat.message_received"],
+    });
+    expect(work.due_at.getTime()).toBeLessThan(Date.now() + 60_000);
+    // And for as long as they write.
+    for (let round = 0; round < 5; round++) {
+      await goOut(agent);
+      await happen(inChat("chat.message_received"));
+    }
+    expect(sentTo(agent)).toHaveLength(8);
+  });
+
+  it("what somebody wrote while it was being held is not held with it", async () => {
+    const agent = await addAgent("a");
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    const state = await works.state(queue, new Date(), ["PIPELINE"]);
+    const read = state!.due[0]!;
+    await happen(change(dealId, agent));
+    const until = new Date(Date.now() + 3_600_000);
+    await works.hold(queue, [{ work: read, until }]);
+    expect(await rows(agent)).toMatchObject([
+      { status: "gathering", event_count: 2 },
+    ]);
+    await works.hold(queue, [{ work: { ...read, eventCount: 2 }, until }]);
+    expect(await rows(agent)).toMatchObject([
+      { status: "held", due_at: until, error: "loop" },
+    ]);
+  });
+
   describe("an agent with no URL", () => {
     it("takes the same content, one at a time, and says when it is done", async () => {
       const agent = await addAgent("a", { url: false });
@@ -541,6 +603,25 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     expect(
       await next.execute(agent, ["MCP", "AI_ACTIONS", "PIPELINE"]),
     ).toMatchObject({ work: { data: { dealId } } });
+  });
+
+  it("says of a work only the types that who asks may read", async () => {
+    const agent = await addAgent("a");
+    await happen(change(randomUUID(), agent));
+    const [row] = await rows(agent);
+    await prisma.agent_work.update({
+      where: { id: row!.id },
+      data: { event_types: [...row!.event_types, "chat.deleted"] },
+    });
+    const typesFor = async (...modules: PlatformFeature[]) => {
+      const queue = { accountId, agentId: agent.id };
+      const { items } = await works.list(queue, { limit: 5, modules });
+      return items.map((work) => work.toJSON().eventTypes);
+    };
+    expect(await typesFor("PIPELINE")).toEqual([row!.event_types]);
+    expect(await typesFor("PIPELINE", "INBOX")).toEqual([
+      [...row!.event_types, "chat.deleted"],
+    ]);
   });
 
   it("with the module of a deal off, what waits about it does not go", async () => {

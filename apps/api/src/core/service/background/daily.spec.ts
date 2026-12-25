@@ -114,6 +114,12 @@ describe("dailyTasks", () => {
     ).toEqual([daysAgo(30)]);
   });
 
+  it("lets go the events of the messages of a month ago", () => {
+    expect(
+      called(DI_TOKENS.AccountEventFeedRepository, "purgeMessages"),
+    ).toEqual([daysAgo(30)]);
+  });
+
   it("forgets MillionSend's delivery ids after a month", () => {
     expect(called(DI_TOKENS.EmailWebhookEventsRepository, "purge")).toEqual([
       daysAgo(30),
@@ -154,6 +160,7 @@ describe("runDailyTasks", () => {
   const logger = { info: vi.fn(), error: vi.fn() };
   const tokens = [
     DI_TOKENS.DeviceEventsRepository,
+    DI_TOKENS.AccountEventFeedRepository,
     DI_TOKENS.WebhookDeliveriesRepository,
     DI_TOKENS.EmailVerificationPinRepository,
     DI_TOKENS.PasswordResetTokenRepository,

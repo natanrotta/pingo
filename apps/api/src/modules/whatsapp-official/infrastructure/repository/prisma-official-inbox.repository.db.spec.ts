@@ -1137,6 +1137,19 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         { outboxId: id, status: "DELIVERY_ACK" },
         { outboxId: id, status: "READ" },
       ]);
+      // And the account hears the same.
+      expect(
+        (
+          await prisma.account_event.findMany({
+            where: { payload: { path: ["messageId"], equals: id } },
+            orderBy: { ordinal: "asc" },
+          })
+        ).map(({ type }) => type),
+      ).toEqual([
+        "chat.message_sent",
+        "chat.message_delivered",
+        "chat.message_read",
+      ]);
     });
 
     it("only move forward, whatever the order", async () => {

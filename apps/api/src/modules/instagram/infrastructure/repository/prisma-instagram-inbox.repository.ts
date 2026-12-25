@@ -16,7 +16,11 @@ import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { saveMessageReaction } from "@core/database/save-message-reaction";
 import { Prisma } from "@generated/prisma/client";
-import { NOT_A_CARRIER, notACarrier } from "@core/database/reaction-carrier";
+import {
+  carrierStatus,
+  NOT_A_CARRIER,
+  notACarrier,
+} from "@core/database/reaction-carrier";
 import { statusesBefore } from "@modules/conversations/domain/value-object/status-order";
 import type { InstagramTarget } from "@modules/instagram/domain/repository/instagram-accounts-repository.interface";
 import type {
@@ -218,7 +222,10 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
         const until =
           named?.until && named.until > watermark ? named.until : watermark;
         // `message_live_updated` tells the dashboard of each status that moved.
-        await tx.$executeRaw`
+        const moved = await tx.$queryRaw<
+          { id: string; content_type: string; source: string | null }[]
+        >`
+          WITH moved AS (
           UPDATE message SET
             status = ${status}::message_status,
             delivered_at = COALESCE(delivered_at, ${watermark}),
@@ -226,7 +233,20 @@ export class PrismaInstagramInboxRepository implements IInstagramInboxRepository
               THEN COALESCE(read_at, ${watermark}) ELSE read_at END
           WHERE chat_id = ${chatId} AND type = 'OUTBOUND' AND deleted_at IS NULL
             AND occurred_at <= ${until}
-            AND (status IS NULL OR status::text = ANY(${from}::text[]))`;
+            AND (status IS NULL OR status::text = ANY(${from}::text[]))
+          RETURNING id, content_type, source, occurred_at)
+          SELECT id, content_type, source::text AS source FROM moved
+          ORDER BY occurred_at, id`;
+        // As on the other channels, only of what Pingo sent. An answer to a
+        // comment is not of the conversation.
+        for (const { id, content_type, source } of moved) {
+          if (source === "phone" || content_type === "comment") continue;
+          await appendDeviceEvent(tx, deviceId, "message.status", {
+            outboxId: id,
+            status,
+            ...carrierStatus(content_type),
+          });
+        }
         return "done";
       });
     } catch (error) {

@@ -61,7 +61,12 @@ describe("ClaimChatForAgentUseCase", () => {
     await expect(claim("agent-1", "account-2")).rejects.toMatchObject({
       code: ErrorCodes.CHAT_NOT_FOUND,
     });
-    await conversations.deleteChat("account-1", chatId, new Date());
+    await conversations.deleteChat(
+      "account-1",
+      chatId,
+      new Date(),
+      SYSTEM_ORIGIN,
+    );
     await expect(claim("agent-1")).rejects.toMatchObject({
       code: ErrorCodes.CHAT_NOT_FOUND,
     });

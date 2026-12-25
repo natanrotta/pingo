@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { Request, Response } from "express";
 import { ConversationController } from "./conversation.controller";
 
@@ -67,7 +68,7 @@ describe("ConversationController", () => {
 
     await controller.deleteChat(req, res);
 
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", "c1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "c1", userOrigin("u-1"));
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });

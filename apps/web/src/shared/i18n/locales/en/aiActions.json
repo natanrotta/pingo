@@ -138,7 +138,7 @@
     "hears": {
       "description": "The agent is told what happens to its own deals, chats and contacts. Changes close together arrive as one, and what it did itself does not come back to it.",
       "unassigned": "Also hear what has no owner",
-      "unassignedHint": "For an agent that takes what comes in and is not anyone's yet.",
+      "unassignedHint": "For an agent that takes what comes in and is not anyone's yet. Groups are left out: they only reach the agent that has them.",
       "pipelines": "Deals with no owner of which origins",
       "allPipelines": "All origins",
       "selected": "Only the chosen ones",
@@ -207,7 +207,7 @@
         "discarded": "Discarded"
       },
       "stops": {
-        "loop": "Too many deliveries on the same subject in an hour: Pingo held it to avoid a loop between agents",
+        "loop": "Too many deliveries on the same subject in an hour: Pingo held it to avoid a loop between agents, or with a bot on the other side",
         "paused": "the queue was paused",
         "agent_off": "the agent was turned off",
         "module_off": "the AI module or the MCP was turned off",
