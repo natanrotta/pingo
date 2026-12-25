@@ -112,7 +112,8 @@ export function relativeTime(
     numeric: "always",
     style: "short",
   });
-  if (elapsed < HOUR) return format.format(-Math.floor(elapsed / MINUTE), "minute");
+  if (elapsed < HOUR)
+    return format.format(-Math.floor(elapsed / MINUTE), "minute");
   if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), "hour");
   return format.format(-Math.floor(elapsed / DAY), "day");
 }
@@ -152,7 +153,10 @@ export function timelineStep(
     return {
       ...base,
       tone: "done",
-      phrase: { key: "timeline.requested", params: { agent: action.agent.name } },
+      phrase: {
+        key: "timeline.requested",
+        params: { agent: action.agent.name },
+      },
     };
   }
   if (event.type === "decided" || event.type === "assumed") {

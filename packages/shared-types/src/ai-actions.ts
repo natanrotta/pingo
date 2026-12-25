@@ -2,6 +2,12 @@
 // Ações da IA — agents, their policy and the catalog of actions.
 // ------------------------------------------------------------------
 
+import type {
+  AgentHears,
+  AgentQueuePauseDTO,
+  AgentReachDTO,
+} from "./agent-queue.js";
+
 /** What an agent's policy says about one action. */
 export const AI_ACTION_MODES = ["direct", "approval", "blocked"] as const;
 
@@ -153,8 +159,17 @@ export interface AgentDTO {
   source: AgentSource;
   /** Complete: every action of the catalog has a mode. */
   policy: AgentPolicy;
-  /** Where `action.decided` goes; the secret is never read back. */
+  /** Where its works go; the secret is never read back. With none, it takes
+   *  them itself (`work_next`). */
   responseWebhookUrl: string | null;
+  /** Complete: what wakes it, by type of event. */
+  hears: AgentHears;
+  reach: AgentReachDTO;
+  /** While paused, nothing wakes it. */
+  queuePaused: AgentQueuePauseDTO | null;
+  /** A work ends when the agent says so (`work_done`), not when it is
+   *  accepted. */
+  confirmsDone: boolean;
   createdAt: string;
   /** What it did and what it holds now. */
   stats: AgentStatsDTO;
@@ -176,15 +191,23 @@ export interface CreateAgentRequestDTO {
   active?: boolean;
   policy?: Partial<AgentPolicy>;
   responseWebhookUrl?: string | null;
+  hears?: Partial<AgentHears>;
+  reach?: AgentReachDTO;
+  confirmsDone?: boolean;
 }
 
-/** `PATCH /ai/agents/:id` body. */
+/** `PATCH /ai/agents/:id` body. `queuePaused: true`, like turning the agent
+ *  off, discards what it was not given yet. */
 export interface UpdateAgentRequestDTO {
   name?: string;
   color?: number;
   active?: boolean;
   policy?: Partial<AgentPolicy>;
   responseWebhookUrl?: string | null;
+  hears?: Partial<AgentHears>;
+  reach?: AgentReachDTO;
+  queuePaused?: boolean;
+  confirmsDone?: boolean;
 }
 
 /** The answer of a create or an update. `responseWebhookSecret` is present

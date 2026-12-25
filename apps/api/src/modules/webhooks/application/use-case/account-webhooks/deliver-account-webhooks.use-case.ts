@@ -5,7 +5,9 @@ import { renderAccountWebhookPausedEmail } from "@modules/webhooks/application/s
 import {
   type DeliveryOutcome,
   type Destination,
+  GONE,
   LineDeliverer,
+  mayBeSignedLater,
   type NoDestination,
 } from "@modules/webhooks/application/service/line-deliverer";
 import { accountWebhookSecretContext } from "@modules/webhooks/domain/entity/account-webhook.entity";
@@ -23,11 +25,6 @@ import type {
   ILoggerProvider,
   IMailProvider,
 } from "@shared/provider";
-
-/** What a receiver answers when it is not there any more. */
-const GONE = 410;
-/** What it answers to a signature it does not know. */
-const NOT_SIGNED_FOR_IT = [401, 403];
 
 /**
  * Sends what one webhook of the account is owed, in order. Too many given up
@@ -70,14 +67,10 @@ export class DeliverAccountWebhooksUseCase extends LineDeliverer<AccountWebhookW
       : "unreadable";
   }
 
-  /** A new URL has a new secret, and the receiver is given it a moment later. */
   protected override mayPass(
     refusal: Extract<WebhookResult, { ok: false }>,
   ): boolean {
-    return (
-      super.mayPass(refusal) ||
-      NOT_SIGNED_FOR_IT.includes(refusal.statusCode ?? 0)
-    );
+    return super.mayPass(refusal) || mayBeSignedLater(refusal);
   }
 
   protected override async settled(

@@ -25,6 +25,7 @@ describe("mcpReference", () => {
     expect(mcpGroupOf("pipeline_groups_create")).toBe("deals");
     expect(mcpGroupOf("pipelines_list")).toBe("deals");
     expect(mcpGroupOf("my_work")).toBe("account");
+    expect(mcpGroupOf("work_next")).toBe("account");
     expect(mcpGroupOf("devices_stats")).toBe("channels");
     expect(mcpGroupOf("instagram_reply")).toBe("chats");
     expect(mcpGroupOf("something_new")).toBe("other");

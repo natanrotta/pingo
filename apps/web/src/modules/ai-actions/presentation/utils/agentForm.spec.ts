@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { AI_ACTION_KINDS, DEFAULT_AGENT_POLICY } from "@pingo/shared-types";
+import {
+  AI_ACTION_KINDS,
+  DEFAULT_AGENT_HEARS,
+  DEFAULT_AGENT_POLICY,
+} from "@pingo/shared-types";
 import { makeAgent } from "@/test/factories";
 import {
   agentToForm,
@@ -36,6 +40,9 @@ describe("agentForm", () => {
       active: true,
       policy: DEFAULT_AGENT_POLICY,
       responseWebhookUrl: null,
+      hears: DEFAULT_AGENT_HEARS,
+      reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
+      confirmsDone: false,
     });
   });
 
@@ -55,6 +62,53 @@ describe("agentForm", () => {
       policy: { send_message: "blocked" },
       responseWebhookUrl: null,
     });
+  });
+
+  it("sends the types that changed, and where it hears from as a whole", () => {
+    const agent = makeAgent({
+      reach: { unassigned: true, pipelineIds: ["p1", "p2"], deviceIds: [] },
+    });
+    const saved = agentToForm(agent);
+    expect(saved).toMatchObject({
+      unassigned: true,
+      pipelineScope: "selected",
+      deviceScope: "all",
+    });
+    expect(
+      buildUpdateAgentInput(agent, { ...saved, pipelineIds: ["p2", "p1"] }),
+    ).toEqual({});
+    expect(
+      buildUpdateAgentInput(agent, {
+        ...saved,
+        hears: { ...agent.hears, "deal.won": true, "action.decided": false },
+        // Everything again: what was chosen does not go.
+        pipelineScope: "all",
+        deviceScope: "selected",
+        deviceIds: ["d1"],
+        confirmsDone: true,
+      }),
+    ).toEqual({
+      hears: { "action.decided": false, "deal.won": true },
+      reach: { unassigned: true, pipelineIds: [], deviceIds: ["d1"] },
+      confirmsDone: true,
+    });
+  });
+
+  it("asks for a choice only where one is made", () => {
+    const { pipelineIds, deviceIds } = agentValidators;
+    const chosen = {
+      unassigned: true,
+      pipelineScope: "selected",
+      deviceScope: "selected",
+    } as const;
+    expect(pipelineIds!([], form(chosen))).toBe("required");
+    expect(deviceIds!([], form(chosen))).toBe("required");
+    expect(pipelineIds!(["p1"], form(chosen))).toBeNull();
+    expect(deviceIds!(["d1"], form(chosen))).toBeNull();
+    const own = form({ ...chosen, unassigned: false });
+    expect(pipelineIds!([], own)).toBeNull();
+    expect(deviceIds!([], own)).toBeNull();
+    expect(pipelineIds!([], form({ unassigned: true }))).toBeNull();
   });
 
   it("counts what waits for an approval and what is refused", () => {

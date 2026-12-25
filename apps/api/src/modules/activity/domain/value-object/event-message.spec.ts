@@ -86,7 +86,7 @@ describe("toEventMessage", () => {
       );
     expect(started("e1", "d1")).toMatchObject({
       eventId: "start",
-      data: { batchId: null },
+      data: { batchId: null, dealId: null, pipelineId: null },
     });
     expect(started("e2", "d2").eventId).toBe("start");
   });

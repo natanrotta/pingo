@@ -153,7 +153,7 @@ describe("AiActionsPage: the agents", () => {
     await userEvent.type(within(form).getByLabelText("Nome"), "Agendador");
     await userEvent.click(within(form).getByRole("radio", { name: "Verde" }));
     await userEvent.type(
-      within(form).getByLabelText("Webhook de resposta"),
+      within(form).getByLabelText("Webhook do agente"),
       "https://a.example/hook",
     );
 
@@ -206,7 +206,7 @@ describe("AiActionsPage: the agents", () => {
     const form = await screen.findByRole("dialog", { name: "Novo agente" });
     await userEvent.type(within(form).getByLabelText("Nome"), "Agendador");
     await userEvent.type(
-      within(form).getByLabelText("Webhook de resposta"),
+      within(form).getByLabelText("Webhook do agente"),
       "http://a.example/hook",
     );
     await userEvent.click(within(form).getByRole("button", { name: "Salvar" }));

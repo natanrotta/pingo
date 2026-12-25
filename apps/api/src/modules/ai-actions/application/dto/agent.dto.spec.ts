@@ -24,6 +24,11 @@ describe("CreateAgentDTOSchema", () => {
     { responseWebhookUrl: "http://bot.example.com/hook" },
     { responseWebhookUrl: "https://bot.example.com:22/hook" },
     { key: "sdr-bot" },
+    { hears: { "action.requested": true } },
+    { hears: { "deal.won": "yes" } },
+    { reach: { unassigned: true } },
+    { reach: { unassigned: true, pipelineIds: ["p1"], deviceIds: [] } },
+    { queuePaused: true },
   ])("refuses %j", (change) => {
     expect(
       CreateAgentDTOSchema.safeParse({ name: "SDR Bot", color: 0, ...change })
@@ -42,6 +47,27 @@ describe("UpdateAgentDTOSchema", () => {
     ).toEqual({
       policy: { send_campaign: "blocked" },
       responseWebhookUrl: null,
+    });
+  });
+
+  it("takes what it hears, whose, and the state of its queue", () => {
+    const pipeline = "2f0c9f4e-7a0f-4b57-9b3c-1c1d6c7f8a90";
+    expect(
+      UpdateAgentDTOSchema.parse({
+        hears: { "deal.assigned": true },
+        reach: {
+          unassigned: true,
+          pipelineIds: [pipeline, pipeline],
+          deviceIds: [],
+        },
+        queuePaused: false,
+        confirmsDone: true,
+      }),
+    ).toEqual({
+      hears: { "deal.assigned": true },
+      reach: { unassigned: true, pipelineIds: [pipeline], deviceIds: [] },
+      queuePaused: false,
+      confirmsDone: true,
     });
   });
 

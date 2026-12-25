@@ -35,8 +35,12 @@ export const DI_TOKENS = {
   AiActionsRepository: "AiActionsRepository",
   AgentWorkGateway: "AgentWorkGateway",
   AgentActionCatalog: "AgentActionCatalog",
-  /** What is owed to an agent's own URL. */
-  AgentWebhookOutbox: "AgentWebhookOutbox",
+  /** What each agent has to work on. */
+  AgentWorksRepository: "AgentWorksRepository",
+  /** Asks for the queue of an agent to be looked at. */
+  AgentQueueJobs: "AgentQueueJobs",
+  /** The deliveries to an agent's own URL. */
+  AgentWorkLine: "AgentWorkLine",
   NoticeSettingsRepository: "NoticeSettingsRepository",
   NoticeChannel: "NoticeChannel",
 

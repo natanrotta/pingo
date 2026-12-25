@@ -198,7 +198,8 @@ quick login of the sign-in page. Three rules keep it out of production:
 - **`settings` → `webhooks` → `pipeline`**: the Webhooks tab of Configurações draws the panel of
   `webhooks` (the account's URLs, `/account-webhooks`), whose form lists the origins with
   `usePipelineGroups`. The names of the events are the namespace `webhooks` (`events.<type>`): the
-  catalogue of `/api/reference?surface=events` (`account`) reads them too. A new type gets its name there.
+  catalogue of `/api/reference?surface=events` (`account`) and what an agent hears (`ai-actions`) read
+  them too, both forms through `EventTypesField` (`shared/components/forms`). A new type gets its name there.
 - **`contacts`, `pipeline` and `settings` → `custom-fields`**: the contact and deal forms show the
   fields of their linked templates, and Settings holds the template editor; `custom-fields` imports
   none of them.

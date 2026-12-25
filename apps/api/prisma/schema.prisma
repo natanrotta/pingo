@@ -167,6 +167,7 @@ model account {
   account_event_stream     account_event_stream?
   account_event_batches    account_event_batch[]
   account_webhooks         account_webhook[]
+  agent_works              agent_work[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -262,8 +263,28 @@ model agent {
   active                  Boolean      @default(true)
   source                  agent_source
   policy                  Json         @default("{}")
+  /// Where its works go. With none, it takes them (`work_next`).
   response_webhook_url    String?
   response_webhook_secret String?
+  /// What wakes it: `AgentEventType`s, only the ones that differ from
+  /// `DEFAULT_AGENT_HEARS`.
+  hears                   Json         @default("{}")
+  /// Also of what is with nobody, of these pipelines and devices; empty is all.
+  hears_unassigned        Boolean      @default(false)
+  hears_pipeline_ids      String[]     @default([])
+  hears_device_ids        String[]     @default([])
+  /// What happened before it (its creation, or when it was last turned on or
+  /// taken off a pause) does not wake it.
+  hears_since             DateTime     @default(now())
+  /// A work ends with `work_done`, not when it is accepted.
+  confirms_done           Boolean      @default(false)
+  /// While paused nothing is gathered (`agent_queue_pause_chk`: both or none).
+  queue_paused_at         DateTime?
+  queue_pause_reason      String?
+  /// Works given up since the last one accepted.
+  dead_in_a_row           Int          @default(0)
+  /// When the ADMINs were last told of a loop.
+  brake_told_at           DateTime?
   created_at              DateTime     @default(now())
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
@@ -274,6 +295,7 @@ model agent {
   actions      ai_action[]
   oauth_grants oauth_grant[]
   deliveries   webhook_delivery[]
+  works        agent_work[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at])
@@ -2021,7 +2043,8 @@ model account_event {
   occurred_at       DateTime
   created_at        DateTime @default(now())
 
-  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  works   agent_work_event[]
 
   // `account_event_unnumbered_idx` and `account_event_batch_idx` (partial).
   @@unique([account_id, seq])
@@ -2030,11 +2053,71 @@ model account_event {
   @@map("account_event")
 }
 
+/// An item of an agent's queue: one subject and what happened to it, gathered.
+/// Kept for good (it holds only ids): it links what woke an agent to what the
+/// agent did.
+model agent_work {
+  id           String    @id @default(uuid())
+  account_id   String
+  agent_id     String
+  /// `AgentWorkSubjectType` (`agent_work_subject_chk`).
+  subject_type String
+  subject_id   String
+  /// `gathering`, `held` (the brake), `queued` (waits its turn, takes no more
+  /// events), `sending` (its delivery is in the line of the webhook),
+  /// `delivered` (the agent has it until `expires_at`), `done`, `no_answer`,
+  /// `failed`, `discarded` (`agent_work_status_chk`).
+  status       String
+  /// Every event; only the first `MAX_WORK_EVENTS` are linked.
+  event_count  Int
+  /// The type of every event, each once, in order.
+  event_types  String[]  @default([])
+  /// It goes from here on; a new event puts it off, up to `gather_until`.
+  due_at       DateTime
+  gather_until DateTime?
+  attempts     Int       @default(0)
+  /// `webhook` or `pull` (`work_next`): how it was last given.
+  via          String?
+  sent_at      DateTime?
+  expires_at   DateTime?
+  delivered_at DateTime?
+  finished_at  DateTime?
+  error        String?
+  /// What the agent wrote when it finished.
+  summary      String?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  agent   agent              @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: Cascade)
+  events  agent_work_event[]
+
+  // Not modeled, partial: `agent_work_gathering_key` and `agent_work_out_key`
+  // (one work of a subject in each state), `agent_work_action_key`,
+  // `agent_work_open_idx`, `agent_work_expiring_idx`.
+  @@index([agent_id, created_at(sort: Desc), id(sort: Desc)])
+  @@index([agent_id, sent_at])
+  @@index([account_id])
+  @@map("agent_work")
+}
+
+model agent_work_event {
+  work_id  String
+  event_id String
+
+  work  agent_work    @relation(fields: [work_id], references: [id], onDelete: Cascade)
+  event account_event @relation(fields: [event_id], references: [id], onDelete: Cascade)
+
+  @@id([work_id, event_id])
+  @@index([event_id])
+  @@map("agent_work_event")
+}
+
 /// How far the events of an account were numbered and handed to who listens.
 /// One relay at a time moves it.
 model account_event_stream {
-  account_id String   @id
-  last_seq   Int      @default(0)
+  account_id String @id
+  last_seq   Int    @default(0)
 
   account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
 

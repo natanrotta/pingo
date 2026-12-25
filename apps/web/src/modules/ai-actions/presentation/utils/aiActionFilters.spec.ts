@@ -107,7 +107,10 @@ describe("hasActiveFilters", () => {
       expect(hasActiveFilters("history", filters)).toBe(true);
     }
     expect(
-      hasActiveFilters("pending", { ...DEFAULT_AI_ACTION_FILTERS, search: " " }),
+      hasActiveFilters("pending", {
+        ...DEFAULT_AI_ACTION_FILTERS,
+        search: " ",
+      }),
     ).toBe(false);
   });
 

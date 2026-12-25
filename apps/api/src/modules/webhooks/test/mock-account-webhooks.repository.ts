@@ -1,3 +1,4 @@
+import type { IAccountEventRelayRepository } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
 import type { IAccountWebhooksRepository } from "@modules/webhooks/domain/repository/account-webhooks-repository.interface";
 
 export const mockAccountWebhooksRepository = () => ({
@@ -27,4 +28,17 @@ export const mockAccountWebhooksRepository = () => ({
 export const mockEventDeliveryQueue = () => ({
   relay: vi.fn(async (_accountId: string, _runAt?: Date) => undefined),
   deliver: vi.fn(async (_work: object, _runAt?: Date) => undefined),
+});
+
+/** Whose the events are; nobody's until a spec says so. */
+export const mockAudience = () => ({
+  holdersOf: vi
+    .fn<IAccountEventRelayRepository["holdersOf"]>()
+    .mockResolvedValue([]),
+  devicesOf: vi
+    .fn<IAccountEventRelayRepository["devicesOf"]>()
+    .mockResolvedValue(new Map()),
+  askersOf: vi
+    .fn<IAccountEventRelayRepository["askersOf"]>()
+    .mockResolvedValue(new Map()),
 });

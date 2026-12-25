@@ -28,7 +28,10 @@ allow(
 allow(["CONTACT_IMPORTS"], "contacts_import");
 allow(["CONTACTS", "TAGS"], "contacts_tag contacts_untag");
 allow(["TAGS"], "tags_create tags_delete tags_update tags_list");
-allow(["AI_ACTIONS"], "agents_list agents_get actions_get actions_list");
+allow(
+  ["AI_ACTIONS"],
+  "agents_list agents_get actions_get actions_list work_next work_done work_list",
+);
 allow(
   ["PIPELINE"],
   "deals_link_template deals_assign deals_create deals_delete deals_import deals_move deals_set_status deals_update pipeline_groups_create pipelines_create pipelines_save_stages deals_get deals_history deals_list deals_lost_reasons pipelines_list reports_pipeline",

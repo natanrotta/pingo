@@ -223,6 +223,12 @@ export const ErrorCodes = {
   AGENT_POLICY_DIRECT_NOT_ALLOWED: "AGENT_POLICY_DIRECT_NOT_ALLOWED",
   /** The chat or the deal is with the user or with another agent. */
   AGENT_NOT_ASSIGNEE: "AGENT_NOT_ASSIGNEE",
+  /** No such work in the queue of the agent. */
+  AGENT_WORK_NOT_FOUND: "AGENT_WORK_NOT_FOUND",
+  /** The agent is off, or its queue is paused: it takes no work. */
+  AGENT_QUEUE_PAUSED: "AGENT_QUEUE_PAUSED",
+  /** The agent finishes only what it was given. */
+  AGENT_WORK_NOT_GIVEN: "AGENT_WORK_NOT_GIVEN",
   /** The agent's policy does not allow the action. */
   AGENT_ACTION_BLOCKED: "AGENT_ACTION_BLOCKED",
   /** No such action in the account. */

@@ -1,9 +1,5 @@
-import {
-  ACCOUNT_EVENT_KINDS,
-  type AccountEventKind,
-  accountEventKind,
-  type AccountEventType,
-} from "@pingo/shared-types";
+import { accountEventKind, type AccountEventType } from "@pingo/shared-types";
+import type { Scope } from "@/shared/components/forms/ScopeField";
 import type { ValidationSchema } from "@/shared/hooks/useFormState";
 import { validateWebhookUrl } from "@/shared/utils/webhookUrl";
 import type {
@@ -15,7 +11,7 @@ export type WebhookForm = {
   url: string;
   eventTypes: AccountEventType[];
   /** The deals of every pipeline, or only of the chosen ones. */
-  scope: "all" | "selected";
+  scope: Scope;
   pipelineIds: string[];
 };
 
@@ -48,12 +44,3 @@ export const toWebhookInput = (
   eventTypes: form.eventTypes,
   pipelineIds: needsPipelines(form) ? form.pipelineIds : [],
 });
-
-/** The events by what they are about, in the order of the catalogue. */
-export const groupEvents = (
-  types: readonly AccountEventType[],
-): { kind: AccountEventKind; types: AccountEventType[] }[] =>
-  ACCOUNT_EVENT_KINDS.map((kind) => ({
-    kind,
-    types: types.filter((type) => accountEventKind(type) === kind),
-  })).filter(({ types: ofKind }) => ofKind.length > 0);

@@ -28,6 +28,8 @@ it.each([
   ["POST", "/email-marketing/campaigns/a/schedule", "EMAIL_MARKETING"],
   ["POST", "/ai/actions/a/approve", "AI_ACTIONS"],
   ["PATCH", "/ai/agents/a", "AI_ACTIONS"],
+  ["GET", "/ai/agents/a/works", "AI_ACTIONS"],
+  ["POST", "/ai/agents/a/works/w/resend", "AI_ACTIONS"],
   ["POST", "/ai/notifications/phone/code", "AI_ACTIONS"],
   ["POST", "/official/templates/sync", "TEMPLATES"],
 ])("requires an administrator for %s %s", async (method, url, key) => {

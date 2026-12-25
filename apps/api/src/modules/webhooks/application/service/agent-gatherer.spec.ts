@@ -1,0 +1,322 @@
+import {
+  AGENT_EVENT_TYPES,
+  type AgentReachDTO,
+  PLATFORM_FEATURES,
+} from "@pingo/shared-types";
+import type { AccountEventRecord } from "@modules/activity/domain/value-object/event-message";
+import type { AgentProps } from "@modules/ai-actions/domain/entity/agent.entity";
+import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
+import type {
+  ContactHolder,
+  GatheredWork,
+  IAccountEventRelayRepository,
+} from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
+import { BATCH_QUIET_MS } from "@modules/webhooks/domain/value-object/event-batch";
+import { mockAudience } from "@modules/webhooks/test/mock-account-webhooks.repository";
+import { mockAppConfig } from "@test/mocks";
+import { AgentGatherer } from "./agent-gatherer";
+
+const ACCOUNT = "account-1";
+const NOW = new Date("2026-12-25T12:00:00Z");
+const after = (ms: number) => new Date(NOW.getTime() + ms);
+const everything = Object.fromEntries(
+  AGENT_EVENT_TYPES.map((type) => [type, true]),
+);
+const agentRef = (id: string) => ({
+  type: "agent" as const,
+  id,
+  key: id,
+  name: id,
+  color: 0,
+});
+const unassigned = (
+  only: Partial<Omit<AgentReachDTO, "unassigned">> = {},
+): AgentReachDTO => ({
+  unassigned: true,
+  pipelineIds: [],
+  deviceIds: [],
+  ...only,
+});
+const holder = (data: Partial<ContactHolder>): ContactHolder => ({
+  contactId: "c1",
+  agentId: null,
+  isFree: false,
+  pipelineId: null,
+  deviceId: null,
+  ...data,
+});
+
+let written = 0;
+const event = (
+  type: AccountEventRecord["type"],
+  subject: Partial<AccountEventRecord["subject"]> = {},
+  data: Partial<AccountEventRecord> = {},
+): AccountEventRecord => ({
+  id: `e${++written}`,
+  seq: null,
+  type,
+  actor: null,
+  source: "dashboard",
+  subject: {
+    contactId: null,
+    dealId: type.startsWith("deal.") ? "d1" : null,
+    pipelineId: type.startsWith("deal.") ? "p1" : null,
+    chatId: null,
+    campaignId: null,
+    assignee: null,
+    aiActionId: null,
+    batchId: null,
+    ...subject,
+  },
+  payload: {},
+  occurredAt: NOW,
+  ...data,
+});
+
+/** Agents that hear everything, unless it is told otherwise. */
+const setup = (...props: Partial<AgentProps>[]) => {
+  const agents = new InMemoryAgentsRepository();
+  for (const each of props) {
+    agents.seed({ accountId: ACCOUNT, hears: everything, ...each });
+  }
+  const audience = mockAudience();
+  const sut = new AgentGatherer(
+    agents,
+    audience as unknown as IAccountEventRelayRepository,
+    mockAppConfig(),
+  );
+  const gather = (
+    events: AccountEventRecord[],
+    modules: Parameters<AgentGatherer["gather"]>[2] = PLATFORM_FEATURES,
+  ) => sut.gather(ACCOUNT, events, modules, NOW);
+  return { gather, audience };
+};
+const heard = (works: GatheredWork[]) =>
+  works.map(({ agentId, subject, eventIds }) => [
+    agentId,
+    `${subject.type}:${subject.id}`,
+    eventIds.length,
+  ]);
+
+describe("AgentGatherer", () => {
+  it("what happens to one subject is one work, and each subject its own", async () => {
+    const { gather } = setup({ id: "g1" });
+    const mine = { assignee: agentRef("g1") };
+    const works = await gather([
+      event("deal.updated", mine),
+      event("deal.stage_moved", mine),
+      event("deal.won", mine),
+      event("deal.won", { ...mine, dealId: "d2" }),
+    ]);
+    expect(heard(works)).toEqual([
+      ["g1", "deal:d1", 3],
+      ["g1", "deal:d2", 1],
+    ]);
+    expect(works[0]).toMatchObject({
+      dueAt: after(15_000),
+      gatherUntil: after(60_000),
+    });
+  });
+
+  it("an agent never hears of what it did itself", async () => {
+    const { gather } = setup({ id: "g1" });
+    const mine = { assignee: agentRef("g1") };
+    const by = (id: string) => ({ actor: { type: "agent" as const, id } });
+    const works = await gather([
+      event("deal.won", mine, by("g1") as Partial<AccountEventRecord>),
+      event("deal.lost", mine, by("g2") as Partial<AccountEventRecord>),
+    ]);
+    expect(heard(works)).toEqual([["g1", "deal:d1", 1]]);
+  });
+
+  it("a deal passed on wakes at once who got it, and who lost it", async () => {
+    const { gather } = setup({ id: "g1" }, { id: "g2" }, { id: "g3" });
+    const works = await gather([
+      event(
+        "deal.assigned",
+        { assignee: agentRef("g2") },
+        {
+          payload: {
+            to: agentRef("g2"),
+            from: agentRef("g1"),
+            taken: false,
+          },
+        },
+      ),
+    ]);
+    expect(works.map(({ agentId }) => agentId).sort()).toEqual(["g1", "g2"]);
+    expect(works[0]).toMatchObject({
+      dueAt: after(2000),
+      gatherUntil: after(2000),
+    });
+  });
+
+  it("an urgent event brings the rest of its subject with it", async () => {
+    const { gather } = setup({ id: "g1" });
+    const mine = { assignee: agentRef("g1") };
+    const [work] = await gather([
+      event("deal.updated", mine),
+      event("deal.assigned", mine, {
+        payload: { to: agentRef("g1"), from: null, taken: false },
+      }),
+      event("deal.tagged", mine),
+    ]);
+    expect(work).toMatchObject({ dueAt: after(2000) });
+    expect(work!.eventIds).toHaveLength(3);
+    expect(new Set(work!.eventTypes).size).toBe(work!.eventTypes.length);
+  });
+
+  it("a mass operation is one work, whatever it touched", async () => {
+    const { gather } = setup({ id: "g1" });
+    const works = await gather(
+      ["d1", "d2", "d3"].map((dealId) =>
+        event("deal.assigned", {
+          dealId,
+          batchId: "b1",
+          assignee: agentRef("g1"),
+        }),
+      ),
+    );
+    expect(heard(works)).toEqual([["g1", "batch:b1", 3]]);
+    expect(works[0]).toMatchObject({
+      dueAt: after(BATCH_QUIET_MS),
+      gatherUntil: null,
+    });
+  });
+
+  it("gathers only what the agent chose, since it listens", async () => {
+    const { gather } = setup(
+      { id: "g1", hears: { "deal.won": true } },
+      { id: "late", hearsSince: after(1) },
+      { id: "off", active: false },
+      { id: "paused", queuePaused: { at: NOW, reason: "manual" } },
+    );
+    const works = await gather(
+      ["g1", "late", "off", "paused"].flatMap((id) => [
+        event("deal.won", { assignee: agentRef(id), dealId: id }),
+        event("deal.lost", { assignee: agentRef(id), dealId: id }),
+      ]),
+    );
+    expect(heard(works)).toEqual([["g1", "deal:g1", 1]]);
+  });
+
+  it("gathers nothing with the module of the agents, or of the MCP, off", async () => {
+    const { gather, audience } = setup({ id: "g1" });
+    const events = [event("deal.won", { assignee: agentRef("g1") })];
+    for (const off of ["AI_ACTIONS", "MCP"]) {
+      const on = PLATFORM_FEATURES.filter((key) => key !== off);
+      expect(await gather(events, on)).toEqual([]);
+    }
+    expect(audience.holdersOf).not.toHaveBeenCalled();
+  });
+
+  it("the answer to a request is not gathered: it is told once it ran", async () => {
+    const { gather, audience } = setup({ id: "g1" });
+    audience.askersOf.mockResolvedValue(new Map([["a1", "g1"]]));
+    const mine = { aiActionId: "a1", chatId: "h1", assignee: agentRef("g1") };
+    expect(await gather([event("action.decided", mine)])).toEqual([]);
+  });
+
+  it("a handoff that was taken wakes who passed it on, about its chat or deal", async () => {
+    const { gather, audience } = setup({ id: "g1" }, { id: "g2" });
+    audience.askersOf.mockResolvedValue(
+      new Map([
+        ["a1", "g1"],
+        ["a2", "g1"],
+        ["a3", "g1"],
+      ]),
+    );
+    const works = await gather([
+      // It is with the user now, or with someone else.
+      event("handoff.assumed", {
+        aiActionId: "a1",
+        chatId: "h1",
+        assignee: agentRef("g2"),
+      }),
+      event("handoff.assumed", { aiActionId: "a2", dealId: "d1" }),
+      event("handoff.assumed", { aiActionId: "a3" }),
+    ]);
+    expect(heard(works)).toEqual([
+      ["g1", "chat:h1", 1],
+      ["g1", "deal:d1", 1],
+    ]);
+    expect(works[0]).toMatchObject({ dueAt: after(2000) });
+  });
+
+  it("the changes of a contact go to who has its deals or its chats", async () => {
+    const { gather, audience } = setup(
+      { id: "g1" },
+      { id: "g2" },
+      { id: "g3" },
+    );
+    audience.holdersOf.mockResolvedValue([
+      holder({ agentId: "g1", pipelineId: "p1" }),
+      holder({ agentId: "g1", deviceId: "v1" }),
+      holder({ agentId: "g2", deviceId: "v1" }),
+      holder({ agentId: "g3", contactId: "c2", pipelineId: "p1" }),
+    ]);
+    const works = await gather([event("contact.updated", { contactId: "c1" })]);
+    expect(heard(works)).toEqual([
+      ["g1", "contact:c1", 1],
+      ["g2", "contact:c1", 1],
+    ]);
+    expect(audience.holdersOf).toHaveBeenCalledExactlyOnceWith(ACCOUNT, ["c1"]);
+  });
+
+  it("a conversation that starts, written once per deal, is one event", async () => {
+    const { gather, audience } = setup({ id: "g1" });
+    audience.holdersOf.mockResolvedValue([
+      holder({ agentId: "g1", pipelineId: "p1" }),
+    ]);
+    const start = { contactId: "c1", chatId: "h1", batchId: "b" };
+    const works = await gather([
+      event("chat.started", { ...start, dealId: "d1" }),
+      event("chat.started", { ...start, dealId: "d2" }),
+    ]);
+    expect(heard(works)).toEqual([["g1", "chat:h1", 1]]);
+  });
+
+  describe("what is with nobody", () => {
+    it("wakes who looks after it, in the pipelines and devices it chose", async () => {
+      const { gather, audience } = setup(
+        { id: "all", reach: unassigned() },
+        { id: "p1", reach: unassigned({ pipelineIds: ["p1"] }) },
+        { id: "v2", reach: unassigned({ deviceIds: ["v2"] }) },
+        { id: "own" },
+      );
+      audience.devicesOf.mockResolvedValue(new Map([["h1", "v1"]]));
+      const free = await gather([
+        event("deal.created", { pipelineId: "p2" }),
+        event("chat.started", { chatId: "h1", contactId: "c1" }),
+      ]);
+      expect(heard(free)).toEqual([
+        ["all", "deal:d1", 1],
+        // No device chosen: every one of them.
+        ["v2", "deal:d1", 1],
+        ["all", "chat:h1", 1],
+        ["p1", "chat:h1", 1],
+      ]);
+      const taken = await gather([
+        event("deal.created", { assignee: agentRef("someone") }),
+      ]);
+      expect(taken).toEqual([]);
+    });
+
+    it("a contact is with nobody when nobody has its deal or its chat", async () => {
+      const { gather, audience } = setup(
+        { id: "all", reach: unassigned() },
+        { id: "p1", reach: unassigned({ pipelineIds: ["p1"] }) },
+      );
+      const changed = [event("contact.updated", { contactId: "c1" })];
+      const whoHears = async (holders: ContactHolder[]) => {
+        audience.holdersOf.mockResolvedValue(holders);
+        return (await gather(changed)).map(({ agentId }) => agentId);
+      };
+      // With no deal and no chat it is in no pipeline that was chosen.
+      expect(await whoHears([])).toEqual(["all"]);
+      const free = { isFree: true, pipelineId: "p1" };
+      expect(await whoHears([holder(free)])).toEqual(["all", "p1"]);
+      expect(await whoHears([holder({ pipelineId: "p1" })])).toEqual([]);
+    });
+  });
+});

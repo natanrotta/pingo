@@ -20,7 +20,6 @@ import {
 import type {
   FanOut,
   IWebhookDeliveriesRepository,
-  NewAgentDelivery,
   PendingTarget,
 } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import type {
@@ -353,28 +352,6 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
             },
         dueAt: row.next_attempt_at,
       }));
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async addForAgent({
-    work: { agentId, subject },
-    event,
-    eventType,
-  }: NewAgentDelivery): Promise<void> {
-    try {
-      await prisma.webhook_delivery.createMany({
-        data: {
-          agent_id: agentId,
-          hook: subject,
-          event_id: event.eventId,
-          event_seq: 0,
-          event_type: eventType,
-          payload: JSON.stringify(event),
-        },
-        skipDuplicates: true,
-      });
     } catch (error) {
       throw mapPrismaError(error);
     }

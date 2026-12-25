@@ -12,6 +12,7 @@ import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/devi
 import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/email-sends.job";
 import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
 import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
+import { startAgentWorkJobs } from "@modules/ai-actions/infrastructure/job/agent-works.job";
 import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
 import { startAccountEventJobs } from "@modules/webhooks/infrastructure/job/account-events.job";
@@ -25,10 +26,10 @@ import { startDaily } from "./daily";
  * (pg-boss): each is asked for by what changes it (a campaign started, a new
  * event of a device, a person's request) or by its time (a schedule, a retry),
  * and runs once in whichever process takes it, so it is safe with several
- * processes and a restart loses nothing. Only three things run on a clock: the
- * waiting chats and what is left of the accounts' events (every minute), and
- * the daily tasks. A queue that does not
- * start is fatal: the process exits, to be started again.
+ * processes and a restart loses nothing. Only four things run on a clock: the
+ * waiting chats, what is left of the accounts' events and what time changes in
+ * the queues of the agents (every minute), and the daily tasks. A queue that
+ * does not start is fatal: the process exits, to be started again.
  */
 export function startBackgroundJobs(): () => Promise<void> {
   const queue = container.resolve(PgBossJobQueue);
@@ -46,6 +47,7 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startCustomFieldRolloutJobs(queue, logger);
     await startCustomFieldErasureJobs(queue, logger);
     await startActionWebhookJobs(queue, logger);
+    await startAgentWorkJobs(queue, logger);
     // Ações da IA cannot know the events' listener (it would close a cycle):
     // it is handed how to subscribe.
     const events = container.resolve<IDeviceEventsListener>(

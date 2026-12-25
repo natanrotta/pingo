@@ -28,11 +28,15 @@ describe("DeleteAgentUseCase", () => {
     ).rejects.toMatchObject({ code: ErrorCodes.AGENT_NOT_FOUND });
   });
 
-  it("leaves its chats and deals with nobody", async () => {
-    const { create, remove, work } = setupAgents();
+  it("leaves its chats and deals with nobody, and puts its queue away", async () => {
+    const { create, remove, work, works } = setupAgents();
     const { agent } = await create.execute(freshAgent);
     await remove.execute({ ...who, agentId: agent.id });
 
     expect(work.released).toEqual([agent.id]);
+    expect(works.discard).toHaveBeenCalledExactlyOnceWith(
+      { accountId: "a", agentId: agent.id },
+      "agent_off",
+    );
   });
 });

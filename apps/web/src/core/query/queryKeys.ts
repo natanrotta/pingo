@@ -208,6 +208,9 @@ export const queryKeys = {
     all: ["ai-actions"] as const,
     /** The account's agents, with their policies. */
     agents: () => [...queryKeys.aiActions.all, "agents"] as const,
+    /** The queue of an agent, a page at a time. */
+    works: (agentId: string) =>
+      [...queryKeys.aiActions.all, "works", agentId] as const,
     /** Every list of actions, whatever its tab and its filter. */
     actionLists: () => [...queryKeys.aiActions.all, "actions"] as const,
     /** One list (Pendentes or Histórico), a page at a time. */

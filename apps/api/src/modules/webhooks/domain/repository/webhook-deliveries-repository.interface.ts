@@ -1,12 +1,8 @@
 import type { DeviceWebhooks } from "@pingo/shared-types";
-import {
-  type DeliveredEvent,
-  WebhookDelivery,
-} from "../entity/webhook-delivery.entity";
+import { WebhookDelivery } from "../entity/webhook-delivery.entity";
 import type { WebhookEvent } from "../entity/webhook-event";
 import type {
   AccountWebhookWork,
-  AgentWork,
   AnyDeliveryWork,
   DeliveryWork,
   EventWork,
@@ -34,13 +30,6 @@ export interface FanOut {
 export interface PendingTarget<Work extends AnyDeliveryWork = DeliveryWork> {
   target: Work;
   dueAt: Date;
-}
-
-/** One body for an agent. Queued twice with one `eventId`, it goes once. */
-export interface NewAgentDelivery {
-  work: AgentWork;
-  event: DeliveredEvent;
-  eventType: string;
 }
 
 /** The outbound webhooks: a table that the delivery jobs work through. */
@@ -101,7 +90,6 @@ export interface IWebhookDeliveriesRepository {
     limit: number,
     accountId?: string,
   ): Promise<PendingTarget<EventWork>[]>;
-  addForAgent(delivery: NewAgentDelivery): Promise<void>;
   markDelivered(id: string, statusCode: number): Promise<void>;
   /** `retryAt: null` gives up and keeps it as dead. */
   markFailed(

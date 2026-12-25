@@ -9,7 +9,7 @@ import {
 } from "@pingo/shared-types";
 import { CustomFieldInput } from "@/modules/custom-fields/presentation/components/CustomFieldInput";
 import { FieldOptionsEditor } from "@/modules/custom-fields/presentation/components/FieldOptionsEditor";
-import { SwitchRow } from "@/modules/custom-fields/presentation/components/SwitchRow";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { FIELD_TYPE_ICONS } from "@/modules/custom-fields/presentation/utils/fieldTypes";
 import { hasOptions } from "@/modules/custom-fields/presentation/utils/fieldValue";
 import {

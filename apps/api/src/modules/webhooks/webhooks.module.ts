@@ -1,13 +1,13 @@
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { IAgentWebhookOutbox } from "@modules/ai-actions/domain/provider/agent-webhook-outbox.interface";
+import type { IAgentWorkLine } from "@modules/ai-actions/domain/provider/agent-work-line.interface";
 import type { IEventDeliveryQueue } from "@modules/webhooks/domain/provider/event-delivery-queue.interface";
 import type { IWebhookSender } from "@modules/webhooks/domain/provider/webhook-sender.interface";
 import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
 import type { IAccountEventRelayRepository } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
 import type { IAccountWebhooksRepository } from "@modules/webhooks/domain/repository/account-webhooks-repository.interface";
 import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
-import { DeliveryAgentWebhookOutbox } from "@modules/webhooks/infrastructure/provider/delivery-agent-webhook.outbox";
+import { DeliveryAgentWorkLine } from "@modules/webhooks/infrastructure/provider/delivery-agent-work.line";
 import { HttpWebhookSender } from "@modules/webhooks/infrastructure/provider/http-webhook-sender";
 import { JobEventDeliveryQueue } from "@modules/webhooks/infrastructure/provider/job-event-delivery-queue.provider";
 import { JobWebhookQueue } from "@modules/webhooks/infrastructure/provider/job-webhook-queue.provider";
@@ -40,8 +40,8 @@ export function registerWebhooksModule(container: DependencyContainer): void {
     DI_TOKENS.EventDeliveryQueue,
     JobEventDeliveryQueue,
   );
-  container.registerSingleton<IAgentWebhookOutbox>(
-    DI_TOKENS.AgentWebhookOutbox,
-    DeliveryAgentWebhookOutbox,
+  container.registerSingleton<IAgentWorkLine>(
+    DI_TOKENS.AgentWorkLine,
+    DeliveryAgentWorkLine,
   );
 }

@@ -21,6 +21,7 @@ for (const action of ["unschedule", "pause", "cancel"]) {
 routes.post("/ai/agents", aiAdmin);
 routes.patch("/ai/agents/:id", aiAdmin);
 routes.delete("/ai/agents/:id", aiAdmin);
+routes.use("/ai/agents/:id/works", aiAdmin);
 routes.post("/ai/actions/:id/approve", aiAdmin);
 routes.use("/ai/notifications", aiAdmin);
 routes.post("/official/templates/sync", requireFeature("TEMPLATES", true));

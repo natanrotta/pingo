@@ -1,14 +1,31 @@
 import { injectable } from "tsyringe";
-import type { AgentPolicy } from "@pingo/shared-types";
+import type {
+  AgentHears,
+  AgentPolicy,
+  AgentQueuePauseDTO,
+  AgentReachDTO,
+} from "@pingo/shared-types";
+import { listAccountAdmins } from "@core/database/account-admins";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { agent as PrismaAgent } from "@generated/prisma/client";
 import { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import type {
+  AccountAdmin,
   CreateAgentData,
   IAgentsRepository,
   UpdateAgentData,
 } from "@modules/ai-actions/domain/repository/agents-repository.interface";
+
+const reachColumns = ({
+  unassigned,
+  pipelineIds,
+  deviceIds,
+}: AgentReachDTO) => ({
+  hears_unassigned: unassigned,
+  hears_pipeline_ids: pipelineIds,
+  hears_device_ids: deviceIds,
+});
 
 @injectable()
 export class PrismaAgentsRepository implements IAgentsRepository {
@@ -23,6 +40,19 @@ export class PrismaAgentsRepository implements IAgentsRepository {
       source: row.source === "MCP" ? "mcp" : "dashboard",
       policy: (row.policy ?? {}) as Partial<AgentPolicy>,
       responseWebhookUrl: row.response_webhook_url,
+      hears: (row.hears ?? {}) as Partial<AgentHears>,
+      reach: {
+        unassigned: row.hears_unassigned,
+        pipelineIds: row.hears_pipeline_ids,
+        deviceIds: row.hears_device_ids,
+      },
+      hearsSince: row.hears_since,
+      // Both or none (`agent_queue_pause_chk`).
+      queuePaused: row.queue_paused_at && {
+        at: row.queue_paused_at,
+        reason: row.queue_pause_reason as AgentQueuePauseDTO["reason"],
+      },
+      confirmsDone: row.confirms_done,
       createdAt: row.created_at,
       deletedAt: row.deleted_at,
     });
@@ -96,6 +126,10 @@ export class PrismaAgentsRepository implements IAgentsRepository {
           source: data.source === "mcp" ? "MCP" : "DASHBOARD",
           policy: data.policy,
           response_webhook_url: data.responseWebhookUrl,
+          hears: data.hears ?? {},
+          ...(data.reach && reachColumns(data.reach)),
+          confirms_done: data.confirmsDone ?? false,
+          hears_since: new Date(),
         },
       });
       return this.toEntity(row);
@@ -110,22 +144,59 @@ export class PrismaAgentsRepository implements IAgentsRepository {
     data: UpdateAgentData,
   ): Promise<Agent | null> {
     try {
-      const [row] = await prisma.agent.updateManyAndReturn({
-        where: { id, account_id: accountId, deleted_at: null },
-        data: {
-          ...(data.name !== undefined && { name: data.name }),
-          ...(data.color !== undefined && { color: data.color }),
-          ...(data.active !== undefined && { active: data.active }),
-          ...(data.policy !== undefined && { policy: data.policy }),
-          ...(data.responseWebhookUrl !== undefined && {
-            response_webhook_url: data.responseWebhookUrl,
-          }),
-          ...(data.responseWebhookSecret !== undefined && {
-            response_webhook_secret: data.responseWebhookSecret,
-          }),
-        },
+      const where = { id, account_id: accountId, deleted_at: null };
+      const now = new Date();
+      return await prisma.$transaction(async (tx) => {
+        if (data.active === true) {
+          await tx.agent.updateMany({
+            where: { ...where, active: false },
+            data: { hears_since: now },
+          });
+        }
+        if (data.queuePaused === true) {
+          await tx.agent.updateMany({
+            where: { ...where, queue_paused_at: null },
+            data: { queue_paused_at: now, queue_pause_reason: "manual" },
+          });
+        } else if (data.queuePaused === false) {
+          await tx.agent.updateMany({
+            where: { ...where, queue_paused_at: { not: null } },
+            data: {
+              queue_paused_at: null,
+              queue_pause_reason: null,
+              dead_in_a_row: 0,
+              hears_since: now,
+            },
+          });
+        }
+        const [row] = await tx.agent.updateManyAndReturn({
+          where,
+          data: {
+            ...(data.name !== undefined && { name: data.name }),
+            ...(data.color !== undefined && { color: data.color }),
+            ...(data.active !== undefined && { active: data.active }),
+            ...(data.policy !== undefined && { policy: data.policy }),
+            ...(data.responseWebhookUrl !== undefined && {
+              response_webhook_url: data.responseWebhookUrl,
+            }),
+            ...(data.responseWebhookSecret !== undefined && {
+              response_webhook_secret: data.responseWebhookSecret,
+            }),
+            ...(data.hears !== undefined && { hears: data.hears }),
+            ...(data.reach && reachColumns(data.reach)),
+            ...(data.confirmsDone !== undefined && {
+              confirms_done: data.confirmsDone,
+            }),
+          },
+        });
+        if (row && data.responseWebhookSecret) {
+          await tx.webhook_delivery.updateMany({
+            where: { agent_id: id, status: "PENDING" },
+            data: { attempts: 0, next_attempt_at: now },
+          });
+        }
+        return row ? this.toEntity(row) : null;
       });
-      return row ? this.toEntity(row) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -156,5 +227,69 @@ export class PrismaAgentsRepository implements IAgentsRepository {
     } catch (error) {
       throw mapPrismaError(error);
     }
+  }
+
+  async recordAccepted(accountId: string, id: string): Promise<void> {
+    try {
+      await prisma.agent.updateMany({
+        where: { id, account_id: accountId, dead_in_a_row: { gt: 0 } },
+        data: { dead_in_a_row: 0 },
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async recordDead(
+    accountId: string,
+    id: string,
+    { gone, max }: { gone: boolean; max: number },
+  ): Promise<"failures" | "gone" | null> {
+    try {
+      const where = { id, account_id: accountId, deleted_at: null };
+      const reason = gone ? "gone" : "failures";
+      return await prisma.$transaction(async (tx) => {
+        await tx.agent.updateMany({
+          where,
+          data: { dead_in_a_row: { increment: 1 } },
+        });
+        // Only one can take it from working to paused.
+        const { count } = await tx.agent.updateMany({
+          where: {
+            ...where,
+            queue_paused_at: null,
+            ...(!gone && { dead_in_a_row: { gte: max } }),
+          },
+          data: { queue_paused_at: new Date(), queue_pause_reason: reason },
+        });
+        return count > 0 ? reason : null;
+      });
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async claimLoopNotices(before: Date): Promise<Agent[]> {
+    try {
+      const rows = await prisma.agent.updateManyAndReturn({
+        where: {
+          deleted_at: null,
+          active: true,
+          queue_paused_at: null,
+          // Held now: past `due_at` the brake let it go, and it only waits for
+          // the agent to take it.
+          works: { some: { status: "held", due_at: { gt: new Date() } } },
+          OR: [{ brake_told_at: null }, { brake_told_at: { lt: before } }],
+        },
+        data: { brake_told_at: new Date() },
+      });
+      return rows.map((row) => this.toEntity(row));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  listAdmins(accountId: string): Promise<AccountAdmin[]> {
+    return listAccountAdmins(accountId);
   }
 }
