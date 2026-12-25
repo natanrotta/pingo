@@ -12,7 +12,12 @@
 import { createElement, forwardRef } from "react";
 import type { ComponentType, SVGProps } from "react";
 import {
+  Archive,
+  ArchiveRestore,
   Activity,
+  AlignLeft,
+  DollarSign,
+  Hash,
   UserRound,
   Shapes,
   LayoutTemplate,
@@ -65,6 +70,7 @@ import {
   KeyRound,
   Info,
   Link,
+  Unlink,
   Lock,
   List,
   ListOrdered,
@@ -213,6 +219,7 @@ export const FiFlag = lucide(Flag, "FiFlag");
 export const FiLock = lucide(Lock, "FiLock");
 export const FiGrip = lucide(GripVertical, "FiGrip");
 export const FiLink = lucide(Link, "FiLink");
+export const FiUnlink = lucide(Unlink, "FiUnlink");
 export const FiList = lucide(List, "FiList");
 export const FiListOrdered = lucide(ListOrdered, "FiListOrdered");
 export const FiBold = lucide(Bold, "FiBold");
@@ -234,6 +241,8 @@ export const FiPlay = lucide(Play, "FiPlay");
 export const FiPlayCircle = lucide(CirclePlay, "FiPlayCircle");
 export const FiPlus = lucide(Plus, "FiPlus");
 export const FiPower = lucide(Power, "FiPower");
+export const FiArchive = lucide(Archive, "FiArchive");
+export const FiArchiveRestore = lucide(ArchiveRestore, "FiArchiveRestore");
 export const FiRefreshCw = lucide(RefreshCw, "FiRefreshCw");
 export const FiSearch = lucide(Search, "FiSearch");
 export const FiSend = lucide(Send, "FiSend");
@@ -246,6 +255,9 @@ export const FiSun = lucide(Sun, "FiSun");
 export const FiTag = lucide(Tag, "FiTag");
 export const FiTerminal = lucide(Terminal, "FiTerminal");
 export const FiTrash2 = lucide(Trash2, "FiTrash2");
+export const FiAlignLeft = lucide(AlignLeft, "FiAlignLeft");
+export const FiHash = lucide(Hash, "FiHash");
+export const FiDollarSign = lucide(DollarSign, "FiDollarSign");
 export const FiType = lucide(Type, "FiType");
 export const FiUploadCloud = lucide(CloudUpload, "FiUploadCloud");
 export const FiUser = lucide(User, "FiUser");

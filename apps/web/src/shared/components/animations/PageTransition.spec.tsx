@@ -5,11 +5,11 @@ import { Link, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/render";
 import { PageTransition } from "./PageTransition";
 
-function renderPages() {
+function renderPages(pageOf?: (pathname: string) => string) {
   return renderWithProviders(
     <main data-app-scroll="">
       <Routes>
-        <Route element={<PageTransition />}>
+        <Route element={<PageTransition pageOf={pageOf} />}>
           <Route path="/a" element={<Link to="/b">to b</Link>} />
           <Route path="/b" element={<p>page b</p>} />
         </Route>
@@ -32,5 +32,16 @@ describe("PageTransition", () => {
       screen.queryByRole("link", { name: "to b" }),
     ).not.toBeInTheDocument();
     expect(scrollRoot.scrollTop).toBe(0);
+  });
+
+  it("keeps the page in place between pathnames that are one page", async () => {
+    renderPages(() => "same");
+    const scrollRoot = screen.getByRole("main");
+    scrollRoot.scrollTop = 300;
+
+    await userEvent.click(screen.getByRole("link", { name: "to b" }));
+
+    expect(screen.getByText("page b")).toBeInTheDocument();
+    expect(scrollRoot.scrollTop).toBe(300);
   });
 });

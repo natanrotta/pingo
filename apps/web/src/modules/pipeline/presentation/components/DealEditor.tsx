@@ -1,21 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Box, chakra } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  MAX_DEAL_DESCRIPTION_LENGTH,
-  type AgentRefDTO,
-} from "@pingo/shared-types";
+import type { AgentRefDTO } from "@pingo/shared-types";
 import {
   ContactFormFields,
   useContactForm,
   type Contact,
   type TagWithCount,
 } from "@/modules/contacts";
+import {
+  RecordFieldsPanel,
+  useRecordFieldsForm,
+} from "@/modules/custom-fields";
 import type {
   DealCard,
   LostReason,
   PipelineStage,
-  UpdateDealInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { DealFieldsTab } from "@/modules/pipeline/presentation/components/DealFieldsTab";
 import { DealHistoryTab } from "@/modules/pipeline/presentation/components/DealHistoryTab";
@@ -33,7 +33,7 @@ import {
 import { PageTabs } from "@/shared/components/ui/PageTabs";
 import { useNotify } from "@/shared/hooks/useNotify";
 
-export type DealTab = "deal" | "contact" | "history";
+export type DealTab = "deal" | "fields" | "contact" | "history";
 
 interface DealEditorProps {
   /** The id the modal's save button submits. */
@@ -57,7 +57,7 @@ interface DealEditorProps {
   onMoveStage: (deal: DealCard, stageId: string) => void;
 }
 
-/** The two forms of one deal and its history, mounted per deal (`key`): the
+/** The forms of one deal (its own, its custom fields, its contact) and its history, mounted per deal (`key`): the
  *  forms start from it. */
 export function DealEditor({
   formId,
@@ -83,6 +83,7 @@ export function DealEditor({
   const setDealTags = useSetDealTags(pipelineId);
   const refreshContact = useRefreshDealContact(pipelineId);
   const contactForm = useContactForm({ contact, tags, areTagsLoaded });
+  const customFields = useRecordFieldsForm("deal", deal.id);
   const [form, setForm] = useState<DealDraft>(() => draftOf(deal));
   const updateStatus = useUpdateDealStatus(pipelineId);
   // A lost deal's reason, when another is picked here.
@@ -91,11 +92,7 @@ export function DealEditor({
     setForm((current) => ({ ...current, [field]: value }));
 
   const isOpenStatus = form.status === "OPEN";
-  const fields: UpdateDealInput = {};
-  if (form.valueCents !== deal.valueCents) fields.valueCents = form.valueCents;
-  if (form.description !== deal.description)
-    fields.description = form.description;
-  const hasFields = Object.keys(fields).length > 0;
+  const valueChanged = form.valueCents !== deal.valueCents;
   const tagsChanged = !sameIds(
     form.tagIds,
     deal.dealTags.map((tag) => tag.id),
@@ -108,20 +105,19 @@ export function DealEditor({
     form.status === "LOST" &&
     lostReason !== null &&
     lostReason.label !== deal.lostReason;
-  const isTooLong =
-    (form.description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH;
   const hasChanges =
-    !isTooLong &&
-    (hasFields ||
-      tagsChanged ||
-      stageChanged ||
-      statusChanged ||
-      reasonChanged ||
-      contactForm.hasChanges);
+    valueChanged ||
+    tagsChanged ||
+    stageChanged ||
+    statusChanged ||
+    reasonChanged ||
+    customFields.hasChanges ||
+    contactForm.hasChanges;
   const isSaving =
     updateDeal.isPending ||
     setDealTags.isPending ||
     updateStatus.isPending ||
+    customFields.isSaving ||
     contactForm.isSaving;
 
   useEffect(() => {
@@ -138,10 +134,14 @@ export function DealEditor({
       if (saved === "invalid") return onTabChange("contact");
       void refreshContact(deal.id);
     }
+    if ((await customFields.save()) === "invalid") return onTabChange("fields");
     try {
       await Promise.all([
-        hasFields
-          ? updateDeal.mutateAsync({ id: deal.id, input: fields })
+        valueChanged
+          ? updateDeal.mutateAsync({
+              id: deal.id,
+              input: { valueCents: form.valueCents },
+            })
           : null,
         tagsChanged
           ? setDealTags.mutateAsync({ id: deal.id, tagIds: form.tagIds })
@@ -158,7 +158,13 @@ export function DealEditor({
       return onTabChange("deal");
     }
     if (stageChanged) onMoveStage(deal, form.stageId);
-    if (hasFields || tagsChanged || reasonChanged || contactForm.hasChanges)
+    if (
+      valueChanged ||
+      tagsChanged ||
+      reasonChanged ||
+      customFields.hasChanges ||
+      contactForm.hasChanges
+    )
       showSuccess(t("deals.modal.saved"));
     // Won or lost is confirmed over this modal, which the board closes then.
     if (statusChanged && form.status !== "OPEN")
@@ -188,6 +194,12 @@ export function DealEditor({
         items={[
           { value: "deal", label: t("deals.modal.tabs.deal") },
           {
+            value: "fields",
+            label: t("deals.modal.tabs.fields"),
+            hasAlert: customFields.isMissing,
+            alertLabel: t("deals.modal.tabs.fieldsMissing"),
+          },
+          {
             value: "contact",
             label: t("deals.modal.tabs.contact"),
             hasAlert: hasContactError,
@@ -213,6 +225,8 @@ export function DealEditor({
               onLostReasonChange={setLostReason}
               now={now}
             />
+          ) : tab === "fields" ? (
+            <RecordFieldsPanel form={customFields} />
           ) : tab === "contact" ? (
             <ContactFormFields
               form={contactForm}

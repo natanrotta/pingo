@@ -4,11 +4,11 @@ import {
   DEAL_SORTS,
   DEAL_STATUSES,
   MAX_CONTACTS_PER_BATCH,
-  MAX_DEAL_DESCRIPTION_LENGTH,
   MAX_DEAL_TAGS,
   MAX_DEAL_VALUE_CENTS,
   TAG_MATCHES,
 } from "@pingo/shared-types";
+import { NewRecordCustomFieldsDTOSchema } from "@modules/custom-fields/application/dto/custom-field.dto";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
@@ -26,27 +26,7 @@ const valueCentsField = z
   .int()
   .min(0)
   .max(MAX_DEAL_VALUE_CENTS)
-  .nullable()
-  .optional();
-
-/** What is left of the HTML without its tags and blank characters. */
-const textOf = (html: string): string =>
-  html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;|&#160;|&#xa0;/gi, " ")
-    .trim();
-
-/** Rich text as HTML, kept as given: the web renders it only through its
- *  editor's schema. Blank (`""`, `<p></p>`) is none; null clears it. */
-const descriptionField = z
-  .string()
-  .trim()
-  .max(MAX_DEAL_DESCRIPTION_LENGTH)
-  .nullable()
-  .optional()
-  .transform((value) =>
-    value === undefined ? undefined : value && textOf(value) ? value : null,
-  );
+  .nullable();
 
 /** With any user, with nobody, or with one agent. */
 const assigneeFilterField = z.union([
@@ -89,8 +69,8 @@ export const CreateDealDTOSchema = z
     status: statusField.default("OPEN"),
     lostReasonId: lostReasonIdField.optional(),
     tagIds: tagIdsField.default([]),
-    valueCents: valueCentsField,
-    description: descriptionField,
+    valueCents: valueCentsField.optional(),
+    customFields: NewRecordCustomFieldsDTOSchema.optional(),
   })
   .strict();
 
@@ -103,12 +83,8 @@ export const UpdateDealStatusDTOSchema = z
 export type UpdateDealStatusDTO = z.infer<typeof UpdateDealStatusDTOSchema>;
 
 export const UpdateDealDTOSchema = z
-  .object({ valueCents: valueCentsField, description: descriptionField })
-  .strict()
-  .refine(
-    (body) => body.valueCents !== undefined || body.description !== undefined,
-    { message: "Nothing to change" },
-  );
+  .object({ valueCents: valueCentsField })
+  .strict();
 
 export type UpdateDealDTO = z.infer<typeof UpdateDealDTOSchema>;
 

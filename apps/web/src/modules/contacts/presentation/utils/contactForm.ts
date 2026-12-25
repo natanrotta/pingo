@@ -1,4 +1,4 @@
-import { readTypedPhone } from "./phoneInput";
+import { readTypedPhone } from "@/shared/utils/phoneInput";
 import { ErrorCodes, type AvatarRef } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
 import type {

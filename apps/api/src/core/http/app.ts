@@ -12,6 +12,7 @@ import {
   csrfProtection,
 } from "./middlewares";
 import { createRateLimitStore } from "./middlewares/rate-limit-store";
+import { CUSTOM_FIELD_BODIES } from "./custom-field-bodies";
 import { isEmailTemplateWrite } from "./email-template-body";
 import { router } from "./routes";
 import { mcpRoutes } from "@modules/public-api/infrastructure/route/mcp.routes";
@@ -158,6 +159,9 @@ app.use(
 );
 // A campaign's audience may list up to 1000 contact ids (EMAIL_CAMPAIGN_LIMITS).
 app.use("/api/email-marketing/campaigns", express.json({ limit: "64kb" }));
+// The answers of a contact or a deal, a template of up to 60 fields with their
+// options, and the two creations that bring answers along.
+app.use(CUSTOM_FIELD_BODIES, express.json({ limit: "256kb" }));
 // An e-mail template carries up to 512 KB of HTML: its router parses it with
 // a 1 MB limit, after the session is checked. Every other body is 10 KB.
 const defaultJson = express.json({ limit: "10kb" });

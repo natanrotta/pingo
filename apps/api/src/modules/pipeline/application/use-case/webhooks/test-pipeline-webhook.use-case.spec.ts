@@ -1,6 +1,7 @@
 import type { PipelineWebhookProps } from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
+import type { CreateDealData } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { TestPipelineWebhookUseCase } from "./test-pipeline-webhook.use-case";
 
@@ -23,6 +24,8 @@ describe("TestPipelineWebhookUseCase", () => {
       world.contacts,
       world.pipelines,
       world.stages,
+      world.deals,
+      world.customFields,
     );
     const test = (payload: Record<string, unknown>) =>
       sut.execute({ accountId: "a", id: webhook.id, payload });
@@ -46,6 +49,7 @@ describe("TestPipelineWebhookUseCase", () => {
       },
       existingContactName: null,
       deal: { pipelineName: "Inbound", stageName: "Qualificação" },
+      customFields: [],
       ignoredKeys: ["utm_source"],
       error: null,
     });
@@ -62,6 +66,54 @@ describe("TestPipelineWebhookUseCase", () => {
     });
     const contactOnly = await setup({ mode: "CONTACT", stageId: null });
     expect((await contactOnly.test(lead)).deal).toBeNull();
+  });
+
+  it("shows what each custom field would get, of the contact and deal it would reuse too", async () => {
+    const world = await setup();
+    const { customTemplates, webhooks, webhook, contacts, records } = world;
+    const template = customTemplates.seed({
+      fields: [{ id: "city", label: "Cidade" }],
+    });
+    const line = (kind: "contact" | "deal") => ({
+      key: "cidade",
+      kind,
+      templateId: template.id,
+      fieldId: "city",
+    });
+    webhooks.rows.get(webhook.id)!.fields.push(line("contact"), line("deal"));
+    const payload = { ...lead, cidade: "Floripa" };
+    expect((await world.test(payload)).customFields).toEqual([
+      { ...line("contact"), outcome: "FILLED", value: "Floripa" },
+      { ...line("deal"), outcome: "FILLED", value: "Floripa" },
+    ]);
+
+    const ana = await contacts.create({
+      accountId: "a",
+      name: "Ana Souza",
+      nameSource: "USER",
+      email: "ana@exemplo.com",
+      phone: null,
+      tagIds: [],
+      source: "MANUAL",
+    });
+    const deal = await world.deals.create("a", {
+      pipelineId: world.pipelineId,
+      stageId: world.qualify.id,
+      contactId: ana.id,
+      status: "OPEN",
+      tagIds: [],
+    } as unknown as CreateDealData);
+    for (const [kind, id] of [
+      ["contact", ana.id],
+      ["deal", deal!.id],
+    ] as const) {
+      records.addRecord({ kind, accountId: "a", id }, [template.id], {
+        city: "São José",
+      });
+    }
+    expect(
+      (await world.test(payload)).customFields.map(({ outcome }) => outcome),
+    ).toEqual(["KEPT", "KEPT"]);
   });
 
   it("names the contact it would reuse", async () => {

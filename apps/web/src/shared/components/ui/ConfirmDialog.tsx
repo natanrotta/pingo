@@ -1,4 +1,5 @@
-import { Button } from "@chakra-ui/react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Box, Button } from "@chakra-ui/react";
 import {
   DialogBody,
   DialogContent,
@@ -8,21 +9,28 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTranslation } from "react-i18next";
+import { FormField } from "@/shared/components/forms/FormField";
 
 interface ConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
   title?: string;
-  description?: string;
+  description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   isLoading?: boolean;
   isDanger?: boolean;
+  /** What the user must write before the button works, for what takes a lot
+   *  with it and has no way back. Case and outer spaces do not matter. */
+  typeToConfirm?: string;
   /** Where the focus goes once it closes, when the element that opened it
    *  is gone (an item of a menu). */
   finalFocusEl?: () => HTMLElement | null;
 }
+
+const fold = (text: string) =>
+  text.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
 export function ConfirmDialog({
   isOpen,
@@ -34,9 +42,14 @@ export function ConfirmDialog({
   cancelLabel,
   isLoading = false,
   isDanger = true,
+  typeToConfirm,
   finalFocusEl,
 }: ConfirmDialogProps) {
   const { t } = useTranslation("common");
+  const [typed, setTyped] = useState("");
+  useEffect(() => setTyped(""), [isOpen, typeToConfirm]);
+  const isLockedByText =
+    typeToConfirm !== undefined && fold(typed) !== fold(typeToConfirm);
 
   const resolvedTitle = title ?? t("confirmDialog.defaultTitle");
   const resolvedDescription =
@@ -78,6 +91,27 @@ export function ConfirmDialog({
           pb="4.5"
         >
           {resolvedDescription}
+          {typeToConfirm !== undefined ? (
+            <Box
+              as="form"
+              mt="4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!isLockedByText && !isLoading) onConfirm();
+              }}
+            >
+              <FormField
+                label={t("confirmDialog.typeToConfirm", {
+                  text: typeToConfirm,
+                })}
+                value={typed}
+                onChange={setTyped}
+                disabled={isLoading}
+                autoComplete="off"
+                data-cy="confirm-dialog-text"
+              />
+            </Box>
+          ) : null}
         </DialogBody>
         <DialogFooter gap={2}>
           <Button
@@ -99,6 +133,7 @@ export function ConfirmDialog({
             variant={(isDanger ? "danger" : "solid") as "solid"}
             onClick={onConfirm}
             loading={isLoading}
+            disabled={isLockedByText}
           >
             {resolvedConfirmLabel}
           </Button>

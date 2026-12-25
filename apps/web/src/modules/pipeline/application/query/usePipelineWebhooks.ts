@@ -3,6 +3,7 @@ import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { STALE_TIMES } from "@/core/query/staleTimes";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
+import { refreshRefusedTemplates } from "@/modules/custom-fields";
 import type {
   PipelineWebhook,
   SavePipelineWebhookInput,
@@ -48,19 +49,23 @@ function useWriteWebhook(pipelineId: string) {
   };
 }
 
-/** No `onError`: the form keeps what was typed and says why in a toast. */
+/** The form keeps what was typed and says why in a toast; refused for a custom
+ *  field that is gone, the templates are read again and its line says so. */
 export function useCreatePipelineWebhook(pipelineId: string) {
+  const queryClient = useQueryClient();
   const write = useWriteWebhook(pipelineId);
   return useMutation({
     mutationFn: (input: SavePipelineWebhookInput) =>
       repositories.pipeline.createWebhook(pipelineId, input),
+    onError: (error) => refreshRefusedTemplates(queryClient, error),
     onSuccess: write,
   });
 }
 
-/** No `onError`, like `useCreatePipelineWebhook`. A webhook moved to another
+/** Fails like `useCreatePipelineWebhook`. A webhook moved to another
  *  origin leaves this list. */
 export function useUpdatePipelineWebhook(pipelineId: string) {
+  const queryClient = useQueryClient();
   const write = useWriteWebhook(pipelineId);
   return useMutation({
     mutationFn: ({
@@ -70,6 +75,7 @@ export function useUpdatePipelineWebhook(pipelineId: string) {
       id: string;
       input: SavePipelineWebhookInput;
     }) => repositories.pipeline.updateWebhook(id, input),
+    onError: (error) => refreshRefusedTemplates(queryClient, error),
     onSuccess: write,
   });
 }

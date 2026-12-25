@@ -156,7 +156,6 @@
       "stage": "Etapa",
       "status": "Status",
       "value": "Valor",
-      "description": "Descrição",
       "tags": "Tags",
       "lostReason": "Motivo da perda",
       "from": "De",

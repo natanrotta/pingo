@@ -45,6 +45,28 @@ describe("pipeline webhook DTOs", () => {
     expect(bad({ requireToken: undefined })).toBe(false);
   });
 
+  it("takes a custom field of the contact or of the deal, and no mix of the two shapes", () => {
+    const custom = {
+      key: " cidade ",
+      kind: "contact",
+      templateId: TAG,
+      fieldId: TAG,
+    };
+    const parse = (line: object) =>
+      SavePipelineWebhookDTOSchema.safeParse({ ...form, fields: [line] });
+    expect(parse(custom).data?.fields).toEqual([{ ...custom, key: "cidade" }]);
+    expect(parse({ ...custom, kind: "company" }).success).toBe(false);
+    expect(parse({ ...custom, fieldId: "city" }).success).toBe(false);
+    expect(parse({ ...custom, field: "name" }).success).toBe(false);
+    const many = (length: number) =>
+      SavePipelineWebhookDTOSchema.safeParse({
+        ...form,
+        fields: Array(length).fill(custom),
+      }).success;
+    expect(many(56)).toBe(true);
+    expect(many(57)).toBe(false);
+  });
+
   it("leaves the rules of the mapping to the use case (a repeated field still parses)", () => {
     expect(
       SavePipelineWebhookDTOSchema.safeParse({

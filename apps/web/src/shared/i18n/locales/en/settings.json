@@ -29,6 +29,11 @@
         "label": "Team",
         "hint": "Members and modules",
         "description": "Manage invitations and account access."
+      },
+      "custom-fields": {
+        "label": "Custom fields",
+        "hint": "Templates for contacts and deals",
+        "description": "Create field templates and link them to contacts and deals."
       }
     }
   },

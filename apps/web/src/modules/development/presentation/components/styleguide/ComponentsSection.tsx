@@ -43,6 +43,7 @@ import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { Timeline } from "@/shared/components/ui/Timeline";
 import { SecretField } from "@/shared/components/forms/SecretField";
 import { NumberField } from "@/shared/components/forms/NumberField";
+import { PhoneInput } from "@/shared/components/forms/PhoneInput";
 import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
@@ -464,6 +465,7 @@ function Switches() {
 function FieldsAndValues() {
   const [secret, setSecret] = useState("whsec_9f2c41aa07d3");
   const [count, setCount] = useState(3);
+  const [phone, setPhone] = useState({ country: "BR", number: "" });
   const [schedule, setSchedule] = useState(defaultSchedule);
   return (
     <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
@@ -497,6 +499,10 @@ function FieldsAndValues() {
           min={0}
           max={10}
         />
+      </Stack>
+      <Stack gap={3}>
+        <StyleguideLabel>Telefone com o país</StyleguideLabel>
+        <PhoneInput label="Telefone" {...phone} onChange={setPhone} />
       </Stack>
       <Stack gap={3}>
         <StyleguideLabel>Data e hora de um agendamento</StyleguideLabel>

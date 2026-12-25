@@ -3,7 +3,6 @@ import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   DEAL_STATUSES,
-  MAX_DEAL_DESCRIPTION_LENGTH,
   MAX_DEAL_VALUE_CENTS,
 } from "@pingo/shared-types";
 import {
@@ -15,6 +14,7 @@ import {
   tagColorToken,
   tagTint,
 } from "@/modules/contacts";
+import { NewRecordFields, useNewRecordFields } from "@/modules/custom-fields";
 import type {
   DealStatus,
   LostReason,
@@ -24,7 +24,6 @@ import type {
 import { usePipelineDetail } from "@/modules/pipeline/application/query/usePipeline";
 import { useCreateDeal } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { MoneyField } from "@/shared/components/forms/MoneyField";
-import { RichTextField } from "@/shared/components/forms/RichTextField";
 import { FiCheck, FiPlus } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
@@ -50,7 +49,8 @@ interface DealCreateModalProps {
 }
 
 /** A contact of the base into an origin: which stage, which status (lost
- *  with a reason) and the deal's own tags, besides the contact's. Its size is
+ *  with a reason), the deal's own tags, besides the contact's, and its custom
+ *  fields. Its size is
  *  fixed: nothing jumps as the form changes. */
 export function DealCreateModal({
   isOpen,
@@ -78,20 +78,18 @@ export function DealCreateModal({
   const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [valueCents, setValueCents] = useState<number | null>(null);
-  const [description, setDescription] = useState<string | null>(null);
   const [showRequired, setShowRequired] = useState(false);
   const [openField, setOpenField] = useState<"origin" | "stage" | null>(null);
   const create = useCreateDeal(originId);
+  const newFields = useNewRecordFields("deal", isOpen);
 
   const contactTagIds = useMemo(() => new Set(contact?.tags.map((tag) => tag.id) ?? []), [contact]);
 
   const submit = () => {
-    if (!contact) {
-      setShowRequired(true);
-      return;
-    }
-    if (!stage) return;
-    if ((description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH) return;
+    // Both say what is missing at once.
+    const customFields = newFields.read();
+    if (!contact) setShowRequired(true);
+    if (!contact || !stage || customFields === "invalid") return;
     create.mutate(
       {
         contactId: contact.id,
@@ -100,7 +98,7 @@ export function DealCreateModal({
         ...(status === "LOST" && lostReason ? { lostReasonId: lostReason.id } : {}),
         tagIds: tagIds.filter((id) => !contactTagIds.has(id)),
         ...(valueCents !== null ? { valueCents } : {}),
-        ...(description !== null ? { description } : {}),
+        ...(customFields ? { customFields } : {}),
       },
       {
         onSuccess: () => {
@@ -123,15 +121,19 @@ export function DealCreateModal({
       title={t("deals.create.title")}
       description={t("deals.create.description")}
       size="lg"
-      height="min(640px, 88dvh)"
+      maxW="min(48rem, calc(100vw - 24px))"
+      height={{
+        base: "min(840px, calc(100dvh - 2rem))",
+        sm: "min(680px, calc(100dvh - 2rem))",
+      }}
       primaryActionLabel={t("deals.create.submit")}
       primaryActionIcon={<FiPlus aria-hidden />}
       submitOnEnter
       onPrimaryAction={submit}
       isPrimaryLoading={create.isPending}
-      isPrimaryDisabled={!stage}
+      isPrimaryDisabled={!stage || !newFields.isReady}
     >
-      <Stack gap="5">
+      <Stack gap={{ base: "3", sm: "4" }}>
         <Stack gap="1.5">
           <ContactPicker
             tags={tags}
@@ -288,14 +290,7 @@ export function DealCreateModal({
             {t("deals.create.tagsHint")}
           </Text>
         </Stack>
-        <RichTextField
-          label={t("deals.fields.description")}
-          placeholder={t("deals.fields.descriptionPlaceholder")}
-          value={description}
-          onChange={setDescription}
-          maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
-          data-cy="pipeline-deal-description"
-        />
+        <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>
   );

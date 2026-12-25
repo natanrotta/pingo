@@ -79,7 +79,7 @@ export interface PipelineRepository {
   ): Promise<ImportDealsResult>;
   /** The deal's own tags, all of them. */
   setDealTags(id: string, tagIds: string[]): Promise<DealCard>;
-  /** The deal's own fields: its value, its description. */
+  /** Set or clear the deal's value. */
   updateDeal(id: string, input: UpdateDealInput): Promise<DealCard>;
   /** Hands the deal over; answers who it is with now (`null`: nobody). */
   setDealAssignee(

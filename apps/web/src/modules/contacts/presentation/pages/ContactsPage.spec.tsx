@@ -10,7 +10,13 @@ import type {
 import { makeContact, makeTag } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
+vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "ADMIN", features: ["CONTACTS"] } },
+  }),
+}));
 const repositories = vi.hoisted(() => ({
+  customFields: { listTemplates: vi.fn() },
   contacts: {
     list: vi.fn(),
     create: vi.fn(),
@@ -94,6 +100,7 @@ const byCy = (cy: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repositories.customFields.listTemplates.mockResolvedValue([]);
   tags.list.mockResolvedValue([VIP, LEADS, PROMO]);
   contacts.list.mockResolvedValue(page([ANA, BRUNO]));
   contacts.bulk.mockImplementation(({ contactIds }: { contactIds: string[] }) =>

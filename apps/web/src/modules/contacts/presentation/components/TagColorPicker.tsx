@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { chakra, Flex } from "@chakra-ui/react";
+import { chakra, Grid } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { TAG_COLORS, type TagColor } from "@pingo/shared-types";
 import { TagDot } from "@/modules/contacts/presentation/components/TagDot";
@@ -9,7 +9,7 @@ interface TagColorPickerProps {
   onChange: (color: TagColor) => void;
 }
 
-/** The eight colors of a tag, one round swatch each; the chosen one is
+/** The colors of a tag, one round swatch each; the chosen one is
  *  pressed and ringed. */
 export const TagColorPicker = memo(function TagColorPicker({
   value,
@@ -17,11 +17,14 @@ export const TagColorPicker = memo(function TagColorPicker({
 }: TagColorPickerProps) {
   const { t } = useTranslation("contacts");
   return (
-    <Flex
+    <Grid
       role="group"
       aria-label={t("tags.color")}
-      gap="1.5"
-      wrap="wrap"
+      columnGap="1"
+      rowGap="1.5"
+      templateColumns="repeat(8, minmax(0, 2rem))"
+      justifyContent="space-between"
+      w="full"
       data-cy="tag-color-picker"
     >
       {TAG_COLORS.map((color) => {
@@ -35,7 +38,9 @@ export const TagColorPicker = memo(function TagColorPicker({
             onClick={() => onChange(color)}
             display="grid"
             placeItems="center"
-            boxSize="8"
+            title={t(`colors.${color}`)}
+            w="full"
+            aspectRatio="1"
             borderRadius="full"
             borderWidth="2px"
             borderColor={isChosen ? "border.brand" : "transparent"}
@@ -51,6 +56,6 @@ export const TagColorPicker = memo(function TagColorPicker({
           </chakra.button>
         );
       })}
-    </Flex>
+    </Grid>
   );
 });

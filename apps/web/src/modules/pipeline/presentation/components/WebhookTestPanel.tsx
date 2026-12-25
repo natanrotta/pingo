@@ -1,17 +1,28 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { chakra, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
+import {
+  type CustomFieldTemplate,
+  displayValue,
+} from "@/modules/custom-fields";
+import { findCustomField } from "@/modules/pipeline/presentation/utils/webhookFields";
 import type { PipelineWebhookTestResult } from "@/modules/pipeline/domain/entities/Pipeline";
 import { FiAlertTriangle, FiCheckCircle, FiX } from "@/shared/components/icons";
 
 interface WebhookTestPanelProps {
   result: PipelineWebhookTestResult;
+  /** Undefined while they load. */
+  templates: CustomFieldTemplate[] | undefined;
   onDismiss: () => void;
 }
 
 /** What the example request would make, simulated: the contact (new or
  *  reused), the deal's place and the keys left out, or why it is refused. */
-export function WebhookTestPanel({ result, onDismiss }: WebhookTestPanelProps) {
+export function WebhookTestPanel({
+  result,
+  templates,
+  onDismiss,
+}: WebhookTestPanelProps) {
   const { t } = useTranslation("pipeline");
   const isRefused = result.error !== null;
   const tone = isRefused ? "error" : "success";
@@ -94,6 +105,29 @@ export function WebhookTestPanel({ result, onDismiss }: WebhookTestPanelProps) {
               <Text fontSize="xs" color="text.primary">
                 {result.deal.pipelineName} › {result.deal.stageName}
               </Text>
+            </ResultRow>
+          ) : null}
+          {result.customFields.length > 0 ? (
+            <ResultRow label={t("webhooks.test.customFields")}>
+              {result.customFields.map((line) => {
+                const found = findCustomField(templates, line);
+                const isFilled = line.outcome === "FILLED";
+                return (
+                  <Text
+                    key={`${line.kind}-${line.fieldId}`}
+                    fontSize="xs"
+                    color={isFilled ? "text.primary" : "text.muted"}
+                    wordBreak="break-word"
+                    data-cy="pipeline-webhook-test-custom"
+                  >
+                    {found?.field.label ?? line.key} (
+                    {t(`webhooks.records.${line.kind}`)}):{" "}
+                    {isFilled && line.value !== null && found
+                      ? displayValue(found.field, line.value)
+                      : t(`webhooks.test.outcomes.${line.outcome}`)}
+                  </Text>
+                );
+              })}
             </ResultRow>
           ) : null}
           {result.ignoredKeys.length > 0 ? (

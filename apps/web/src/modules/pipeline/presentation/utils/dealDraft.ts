@@ -9,7 +9,6 @@ export interface DealDraft {
   stageId: string;
   valueCents: number | null;
   tagIds: string[];
-  description: string | null;
 }
 
 export const draftOf = (deal: DealCard): DealDraft => ({
@@ -17,7 +16,6 @@ export const draftOf = (deal: DealCard): DealDraft => ({
   stageId: deal.stageId,
   valueCents: deal.valueCents,
   tagIds: deal.dealTags.map((tag) => tag.id),
-  description: deal.description,
 });
 
 /** The same ids in the same order. */

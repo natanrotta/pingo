@@ -11,6 +11,8 @@ interface MoneyFieldProps {
   max: number;
   placeholder?: string;
   helperText?: string;
+  error?: string;
+  required?: boolean;
   onBlur?: () => void;
   "data-cy"?: string;
 }
@@ -24,6 +26,8 @@ export const MoneyField = memo(function MoneyField({
   max,
   placeholder = "0,00",
   helperText,
+  error,
+  required,
   onBlur,
   "data-cy": dataCy,
 }: MoneyFieldProps) {
@@ -31,6 +35,8 @@ export const MoneyField = memo(function MoneyField({
     <FormField
       label={label}
       helperText={helperText}
+      error={error}
+      required={required}
       value={value === null ? "" : formatCents(value, false)}
       onChange={(text) => onChange(centsFromTyped(text, max))}
       onBlur={onBlur}

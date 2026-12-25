@@ -92,14 +92,14 @@ export function segmentedTile(isActive: boolean) {
 }
 
 /** The grid of option cards (`.ocard`): three a row from a tablet up. */
-export const segmentedCardGrid = {
+export const segmentedCardGrid = (count: number) => ({
   display: "grid",
   gridTemplateColumns: {
     base: "minmax(0, 1fr)",
-    md: "repeat(3, minmax(0, 1fr))",
+    md: `repeat(${count === 2 ? 2 : 3}, minmax(0, 1fr))`,
   },
   gap: "3",
-} as const;
+});
 
 /** One option card (`.ocard`): a hairline edge on the panel color; the chosen
  *  one is ringed in blue with a soft blue glow. */

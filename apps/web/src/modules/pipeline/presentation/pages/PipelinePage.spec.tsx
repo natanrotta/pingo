@@ -7,7 +7,13 @@ import type { PipelineGroup } from "@/modules/pipeline/domain/entities/Pipeline"
 import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
 import { renderWithProviders } from "@/test/render";
 
+vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "ADMIN", features: ["PIPELINE"] } },
+  }),
+}));
 const repositories = vi.hoisted(() => ({
+  customFields: { listTemplates: vi.fn() },
   pipeline: {
     listGroups: vi.fn(),
     getPipeline: vi.fn(),
@@ -71,6 +77,7 @@ const findAllCy = (id: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repositories.customFields.listTemplates.mockResolvedValue([]);
   localStorage.clear();
   pipeline.listGroups.mockResolvedValue([
     { ...geral, pipelines: [summary("p1", "Inbound", "g1", 3)] },

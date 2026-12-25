@@ -17,7 +17,8 @@ import {
   type ContactField,
   type ContactFormValues,
 } from "@/modules/contacts/presentation/utils/contactForm";
-import type { TypedPhone } from "@/modules/contacts/presentation/utils/phoneInput";
+import type { TypedPhone } from "@/shared/utils/phoneInput";
+import type { NewRecordCustomFields } from "@/modules/custom-fields";
 import { useFormState } from "@/shared/hooks/useFormState";
 import { useNotify } from "@/shared/hooks/useNotify";
 
@@ -110,8 +111,8 @@ export function useContactForm({
     [setError, showError],
   );
 
-  /** Checks the form, then creates or updates the contact. */
-  const save = async (): Promise<ContactSaveResult> => {
+  /** Says what is wrong beside each field; `true` when nothing is. */
+  const check = (): boolean => {
     const found = validateContactForm(formData);
     for (const field of ["name", "email", "phone"] as const) {
       const key = found[field];
@@ -119,10 +120,21 @@ export function useContactForm({
       else clearError(field);
     }
     setFormError(found.form ?? null);
-    if (Object.keys(found).length > 0) return "invalid";
+    return Object.keys(found).length === 0;
+  };
+
+  /** Checks the form, then creates (with its custom fields) or updates the
+   *  contact. */
+  const save = async (
+    customFields?: NewRecordCustomFields,
+  ): Promise<ContactSaveResult> => {
+    if (!check()) return "invalid";
     try {
       if (!contact) {
-        const created = await createContact.mutateAsync(toCreateInput(values));
+        const created = await createContact.mutateAsync({
+          ...toCreateInput(values),
+          ...(customFields ? { customFields } : {}),
+        });
         onCreated?.(created);
       } else if (changes && Object.keys(changes).length > 0) {
         await updateContact.mutateAsync({ id: contact.id, input: changes });
@@ -146,6 +158,7 @@ export function useContactForm({
     changePhone,
     changeTags,
     changeAvatar,
+    check,
     save,
   };
 }

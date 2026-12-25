@@ -101,7 +101,9 @@
     "tabs": {
       "label": "Contacto y negocios",
       "contact": "Contacto",
-      "deals": "Negocios"
+      "deals": "Negocios",
+      "fields": "Campos personalizados",
+      "fieldsMissing": "hay campos obligatorios en blanco"
     }
   },
   "source": {
@@ -147,6 +149,14 @@
     "newPlaceholder": "Ej.: Congreso 2026"
   },
   "colors": {
+    "indigo": "Índigo",
+    "petrol": "Azul petróleo",
+    "mint": "Menta",
+    "lime": "Verde lima",
+    "violet": "Violeta",
+    "fuchsia": "Fucsia",
+    "wine": "Burdeos",
+    "slate": "Gris azulado",
     "blue": "Azul",
     "sky": "Celeste",
     "teal": "Verde azulado",
@@ -172,14 +182,6 @@
   },
   "chat": {
     "title": "Contacto del chat"
-  },
-  "phone": {
-    "country": "País del teléfono: {{country}}",
-    "countries": "Países",
-    "search": "Buscar país…",
-    "searchLabel": "Buscar país",
-    "noResults": "Ningún país encontrado",
-    "numberPlaceholder": "Número"
   },
   "tagSelect": {
     "placeholder": "Selecciona etiquetas para el contacto",

@@ -46,10 +46,10 @@ interface DealModalProps {
 }
 
 /**
- * A deal and its contact, as the contact modal is a contact, in three tabs:
- * the deal (status and stage, value and assignee two by two, then the tags
- * and the description), the contact's own form, and what happened to the
- * deal. One save keeps the two forms; the assignee is saved as it is chosen;
+ * A deal and its contact, as the contact modal is a contact, in tabs:
+ * the deal (status and stage, value and assignee two by two, then the tags),
+ * its custom fields, the contact's own form, and what happened to the
+ * deal. One save keeps every form; the assignee is saved as it is chosen;
  * a deal won or lost is confirmed (and a reason asked) over the modal.
  */
 export function DealModal({
@@ -151,7 +151,9 @@ export function DealModal({
           : undefined
       }
       size="lg"
-      allowOverflow
+      maxW="min(48rem, calc(100vw - 24px))"
+      // The tags' list hangs past the short tabs; the custom fields scroll.
+      allowOverflow={tab !== "fields"}
       isBodyFlush
       isTabbed
       primaryActionLabel={t("deals.modal.save")}

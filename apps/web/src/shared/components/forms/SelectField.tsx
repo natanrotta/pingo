@@ -21,6 +21,7 @@ interface SelectFieldProps extends Omit<
   error?: string;
   onChange: (value: string) => void;
   isDisabled?: boolean;
+  required?: boolean;
 }
 
 function SelectFieldComponent({
@@ -31,6 +32,7 @@ function SelectFieldComponent({
   onChange,
   placeholder,
   isDisabled = false,
+  required,
   ...props
 }: SelectFieldProps) {
   return (
@@ -38,6 +40,7 @@ function SelectFieldComponent({
       invalid={Boolean(error)}
       disabled={isDisabled}
       label={label}
+      required={required}
       errorText={error}
     >
       <NativeSelectRoot disabled={isDisabled}>

@@ -51,7 +51,8 @@
   },
   "confirmDialog": {
     "defaultTitle": "Confirm action",
-    "defaultDescription": "Are you sure you want to continue? This action cannot be undone."
+    "defaultDescription": "Are you sure you want to continue? This action cannot be undone.",
+    "typeToConfirm": "Type “{{text}}” to confirm"
   },
   "filter": {
     "searchPlaceholder": "Search...",
@@ -245,5 +246,14 @@
   "timeline": {
     "today": "Today",
     "yesterday": "Yesterday"
-  }
+  },
+  "phone": {
+    "country": "Phone country: {{country}}",
+    "countries": "Countries",
+    "search": "Search country…",
+    "searchLabel": "Search country",
+    "noResults": "No country found",
+    "numberPlaceholder": "Number"
+  },
+  "unsavedChanges": "You have unsaved changes. Leave anyway?"
 }

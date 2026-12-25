@@ -19,7 +19,7 @@ import {
   filterTags,
   hasTagLabel,
 } from "@/modules/contacts/presentation/utils/contactTags";
-import { moveOptionFocus } from "@/modules/contacts/presentation/utils/optionFocus";
+import { moveOptionFocus } from "@/shared/utils/optionFocus";
 import {
   FiCheck,
   FiChevronDown,

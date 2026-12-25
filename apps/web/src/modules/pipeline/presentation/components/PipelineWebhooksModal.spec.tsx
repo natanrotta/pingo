@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ErrorCodes } from "@pingo/shared-types";
+import { AppError } from "@/core/errors/AppError";
 import type {
   PipelineDetail,
   PipelineGroupWithPipelines,
   PipelineWebhook,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import type { TagWithCount } from "@/modules/contacts";
+import type { CustomFieldTemplate } from "@/modules/custom-fields";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
@@ -20,6 +23,7 @@ const repositories = vi.hoisted(() => ({
     getPipeline: vi.fn(),
   },
   tags: { page: vi.fn(), create: vi.fn() },
+  customFields: { listTemplates: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -121,6 +125,46 @@ const fair: PipelineWebhook = {
   lastReceivedAt: null,
 };
 
+const person: CustomFieldTemplate = {
+  id: "m1",
+  name: "Dados pessoais",
+  description: null,
+  appliesToContacts: false,
+  appliesToDeals: false,
+  isArchived: false,
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  fields: [
+    {
+      id: "f1",
+      label: "Data de nascimento",
+      type: "DATE",
+      options: [],
+      isRequired: false,
+      defaultValue: null,
+    },
+    {
+      id: "f2",
+      label: "Orçamento",
+      type: "MONETARY",
+      options: [],
+      isRequired: false,
+      defaultValue: null,
+    },
+  ],
+};
+const birth = {
+  key: "nascimento",
+  kind: "contact",
+  templateId: "m1",
+  fieldId: "f1",
+} as const;
+const budget = {
+  key: "valor",
+  kind: "deal",
+  templateId: "m1",
+  fieldId: "f2",
+} as const;
+
 const render = () =>
   renderWithProviders(
     <PipelineWebhooksModal
@@ -151,6 +195,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   pipeline.listWebhooks.mockResolvedValue([site, fair]);
   repositories.tags.page.mockResolvedValue({ tags: [lead], nextCursor: null });
+  repositories.customFields.listTemplates.mockResolvedValue([person]);
 });
 
 describe("PipelineWebhooksModal", () => {
@@ -372,6 +417,7 @@ describe("PipelineWebhooksModal", () => {
       },
       existingContactName: "Ana S.",
       deal: { pipelineName: "Inbound", stageName: "Qualificação" },
+      customFields: [],
       ignoredKeys: ["utm"],
       error: null,
     });
@@ -403,6 +449,7 @@ describe("PipelineWebhooksModal", () => {
       contact: { name: null, phone: null, email: null },
       existingContactName: null,
       deal: null,
+      customFields: [],
       ignoredKeys: [],
       error: "PIPELINE_WEBHOOK_PAUSED",
     });
@@ -413,5 +460,199 @@ describe("PipelineWebhooksModal", () => {
     expect(result).toHaveTextContent(
       "O webhook está pausado: ative-o para receber envios.",
     );
+  });
+
+  describe("custom fields", () => {
+    const fieldOf = (n: number) =>
+      screen.getByRole("button", { name: `Campo no Pingo, linha ${n}` });
+
+    it("maps a field of the contact and one of the deal", async () => {
+      pipeline.createWebhook.mockResolvedValue(site);
+      render();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Novo webhook" }),
+      );
+      await findCy("pipeline-webhook-form");
+      await userEvent.type(cy("pipeline-webhook-name"), "Site");
+      const add = screen.getByRole("button", { name: "Adicionar campo" });
+
+      await userEvent.click(add);
+      await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(
+        await screen.findByText("Escolha o campo do Pingo."),
+      ).toBeInTheDocument();
+      expect(pipeline.createWebhook).not.toHaveBeenCalled();
+
+      await userEvent.click(fieldOf(4));
+      await userEvent.type(
+        await screen.findByPlaceholderText("Buscar campo ou modelo"),
+        "nascimento",
+      );
+      const contact = await screen.findByRole("group", {
+        name: "Contato · Dados pessoais",
+      });
+      await userEvent.click(within(contact).getByRole("option"));
+      // The empty key takes the field's name.
+      expect(
+        screen.getByRole("textbox", { name: "Campo do JSON, linha 4" }),
+      ).toHaveValue("data_de_nascimento");
+
+      // Picked again, a key the user did not type goes with the field.
+      const pickAgain = async (name: string) => {
+        await userEvent.click(fieldOf(4));
+        const group = await screen.findByRole("group", {
+          name: "Contato · Dados pessoais",
+        });
+        await userEvent.click(within(group).getByRole("option", { name }));
+      };
+      await pickAgain("Orçamento");
+      expect(
+        screen.getByRole("textbox", { name: "Campo do JSON, linha 4" }),
+      ).toHaveValue("orcamento");
+      await pickAgain("Data de nascimento");
+
+      await userEvent.click(add);
+      await userEvent.type(
+        screen.getByRole("textbox", { name: "Campo do JSON, linha 5" }),
+        "valor",
+      );
+      await userEvent.click(fieldOf(5));
+      const deal = await screen.findByRole("group", {
+        name: "Negócio · Dados pessoais",
+      });
+      await userEvent.click(
+        within(deal).getByRole("option", { name: /Orçamento/ }),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(pipeline.createWebhook).toHaveBeenCalled());
+      expect(pipeline.createWebhook.mock.calls[0][1].fields.slice(3)).toEqual([
+        { ...birth, key: "data_de_nascimento" },
+        budget,
+      ]);
+    });
+
+    it("offers no field of a deal when only the contact is made", async () => {
+      render();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Novo webhook" }),
+      );
+      await findCy("pipeline-webhook-form");
+      await userEvent.click(cy("pipeline-webhook-mode-CONTACT"));
+      await userEvent.click(fieldOf(3));
+      expect(
+        await screen.findByRole("group", { name: "Contato · Dados pessoais" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("group", { name: "Negócio · Dados pessoais" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("says a mapped model is archived, and asks for another field when it was deleted", async () => {
+      pipeline.listWebhooks.mockResolvedValue([
+        {
+          ...site,
+          fields: [...site.fields, birth, { ...budget, fieldId: "gone" }],
+        },
+      ]);
+      repositories.customFields.listTemplates.mockResolvedValue([
+        { ...person, isArchived: true },
+      ]);
+      const view = await openSite();
+      expect(view).toHaveTextContent("Data de nascimento");
+      expect(view).toHaveTextContent("Campo excluído");
+      await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+      expect(await findCy("pipeline-webhook-form")).toHaveTextContent(
+        "Modelo arquivado: este campo não recebe dados até você reativá-lo.",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(
+        await screen.findByText(
+          "Este campo foi excluído: escolha outro ou remova a linha.",
+        ),
+      ).toBeInTheDocument();
+      expect(pipeline.updateWebhook).not.toHaveBeenCalled();
+    });
+
+    it("reads the models again when the save is refused for one deleted meanwhile", async () => {
+      pipeline.listWebhooks.mockResolvedValue([
+        { ...site, fields: [...site.fields, birth] },
+      ]);
+      pipeline.updateWebhook.mockRejectedValue(
+        new AppError(
+          "Modelo não encontrado",
+          ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
+          404,
+        ),
+      );
+      await openSite();
+      await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+      await findCy("pipeline-webhook-form");
+      repositories.customFields.listTemplates.mockResolvedValue([]);
+      await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(
+        await screen.findByText(
+          "Este campo foi excluído: escolha outro ou remova a linha.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("sends a value of the field's type in the test, and shows what each one gets", async () => {
+      pipeline.listWebhooks.mockResolvedValue([
+        { ...site, fields: [...site.fields, birth, budget] },
+      ]);
+      pipeline.testWebhook.mockResolvedValue({
+        contact: { name: "Ana", phone: null, email: "ana@exemplo.com" },
+        existingContactName: null,
+        deal: null,
+        customFields: [
+          { ...birth, outcome: "FILLED", value: "2026-01-31" },
+          { ...budget, outcome: "INVALID", value: null },
+        ],
+        ignoredKeys: [],
+        error: null,
+      });
+      await openSite();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Enviar teste" }),
+      );
+      await waitFor(() =>
+        expect(pipeline.testWebhook).toHaveBeenCalledWith(
+          "w1",
+          expect.objectContaining({ nascimento: "2026-01-31", valor: 1500.5 }),
+        ),
+      );
+      const result = await findCy("pipeline-webhook-test-result");
+      expect(result).toHaveTextContent(
+        "Data de nascimento (Contato): 31/01/2026",
+      );
+      expect(result).toHaveTextContent(
+        "Orçamento (Negócio): o valor não serve para este campo",
+      );
+    });
+
+    it("goes on without them when they cannot be loaded, and tries again", async () => {
+      repositories.customFields.listTemplates.mockRejectedValue(
+        new Error("down"),
+      );
+      render();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Novo webhook" }),
+      );
+      await findCy("pipeline-webhook-form");
+      await userEvent.click(fieldOf(1));
+      expect(
+        await screen.findByText(
+          "Não foi possível carregar os campos personalizados.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole("option")).toHaveLength(3);
+      repositories.customFields.listTemplates.mockResolvedValue([person]);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Tentar de novo" }),
+      );
+      expect(
+        await screen.findByRole("group", { name: "Contato · Dados pessoais" }),
+      ).toBeInTheDocument();
+    });
   });
 });

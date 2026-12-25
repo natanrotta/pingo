@@ -1,23 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
-const features = vi.hoisted(() => ["AI_ACTIONS"]);
 vi.mock("@/modules/account/presentation/pages/ApiPage", () => ({
   ApiPage: () => <button>Novo token</button>,
 }));
 
 const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
-vi.mock("@/core/di/repositories", () => ({ repositories: { aiNotices } }));
+const customFields = vi.hoisted(() => ({ listTemplates: vi.fn() }));
+const seat = vi.hoisted(() => ({
+  active: { role: "ADMIN", features: ["AI_ACTIONS"] },
+}));
+vi.mock("@/core/di/repositories", () => ({
+  repositories: { aiNotices, customFields },
+}));
 
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
     user: {
       id: "u1",
-      active: { role: "ADMIN", features },
+      active: seat.active,
       name: "Ana Teste",
       email: "ana@teste.com",
       emailVerified: true,
@@ -52,7 +58,7 @@ describe("SettingsPage", () => {
   });
 
   it("opens API e MCP from settings when PUBLIC_API is enabled", async () => {
-    features.push("PUBLIC_API");
+    seat.active.features.push("PUBLIC_API");
     try {
       renderWithProviders(
         <>
@@ -67,7 +73,7 @@ describe("SettingsPage", () => {
       ).toBeVisible();
       expect(screen.getByTestId("search")).toHaveTextContent("?tab=api");
     } finally {
-      features.pop();
+      seat.active.features.pop();
     }
   });
 
@@ -127,6 +133,59 @@ describe("SettingsPage", () => {
     expect(
       await screen.findByRole("heading", { name: "WhatsApp de avisos" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens Campos personalizados for who has contacts or deals only", async () => {
+    customFields.listTemplates.mockResolvedValue([]);
+    const at = { initialEntries: ["/settings?tab=custom-fields"] };
+    seat.active = { role: "MEMBER", features: ["PIPELINE"] };
+    const { unmount } = renderWithProviders(<SettingsPage />, at);
+    expect(navItem(/^Campos personalizados/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(await screen.findByText("Nenhum modelo ainda")).toBeInTheDocument();
+    unmount();
+
+    seat.active = { role: "ADMIN", features: ["AI_ACTIONS"] };
+    renderWithProviders(<SettingsPage />, at);
+    expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText(/^Campos personalizados/)).toBeNull();
+  });
+
+  it("keeps the settings header and navigation mounted when opening a new model", async () => {
+    seat.active.features.push("CONTACTS");
+    customFields.listTemplates.mockResolvedValue([]);
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
+          <Route
+            path={ROUTE_PATHS.customFieldTemplate}
+            element={<SettingsPage />}
+          />
+        </Routes>,
+        { initialEntries: ["/settings?tab=custom-fields"] },
+      );
+      const header = screen.getByRole("heading", { name: "Configurações" });
+      const nav = navItem(/^Campos personalizados/);
+      await userEvent.click(
+        await screen.findByRole("link", { name: /Novo modelo/ }),
+      );
+      expect(screen.getByLabelText(/^Nome do modelo/)).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Configurações" })).toBe(
+        header,
+      );
+      expect(navItem(/^Campos personalizados/)).toBe(nav);
+      expect(nav).toHaveAttribute("aria-current", "page");
+      await userEvent.click(
+        screen.getByRole("link", { name: "Voltar aos modelos" }),
+      );
+      expect(await screen.findByText("Nenhum modelo ainda")).toBeVisible();
+      expect(navItem(/^Campos personalizados/)).toBe(nav);
+    } finally {
+      seat.active.features.pop();
+    }
   });
 
   it("opens Perfil for an old link to Segurança, or an unknown section", () => {

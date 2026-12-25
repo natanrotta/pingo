@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
-import { makeContact } from "@/test/factories";
+import { makeContact, makeCustomTemplate } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
@@ -13,8 +13,15 @@ const repositories = vi.hoisted(() => ({
   },
   contacts: { list: vi.fn(), create: vi.fn() },
   tags: { page: vi.fn(), create: vi.fn() },
+  customFields: { listTemplates: vi.fn() },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
+
+vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "MEMBER", features: ["PIPELINE"] } },
+  }),
+}));
 
 const { DealCreateModal } = await import("./DealCreateModal");
 const { pipeline, contacts } = repositories;
@@ -70,6 +77,7 @@ beforeEach(() => {
     total: 1,
   });
   pipeline.createDeal.mockResolvedValue({});
+  repositories.customFields.listTemplates.mockResolvedValue([]);
   pipeline.listLostReasons.mockResolvedValue({
     reasons: [{ id: "r1", label: "Preço" }],
     nextCursor: null,
@@ -127,6 +135,47 @@ describe("DealCreateModal", () => {
       "Escolha um contato.",
     );
     expect(pipeline.createDeal).not.toHaveBeenCalled();
+  });
+
+  it("creates a deal with the templates of new deals, once what is required is filled", async () => {
+    repositories.customFields.listTemplates.mockResolvedValue([
+      makeCustomTemplate({
+        id: "auto",
+        appliesToDeals: true,
+        fields: [{ id: "due", label: "Prazo", type: "DATE", isRequired: true }],
+      }),
+    ]);
+    renderWithProviders(
+      <DealCreateModal isOpen onClose={vi.fn()} detail={detail} tags={[]} />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Novo negócio" });
+    const submit = within(dialog).getByRole("button", {
+      name: "Criar negócio",
+    });
+    const due = await within(dialog).findByLabelText(/^Prazo/);
+    await userEvent.click(submit);
+    expect(within(dialog).getByText("Campo obrigatório")).toBeInTheDocument();
+    expect(within(dialog).getByText("Escolha um contato.")).toBeInTheDocument();
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Contato" }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole("option", { name: /Ana Souza/ }),
+    );
+    await userEvent.type(due, "2026-12-31");
+    await userEvent.click(submit);
+    await waitFor(() =>
+      expect(pipeline.createDeal).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({
+          customFields: {
+            templateIds: ["auto"],
+            values: { due: "2026-12-31" },
+          },
+        }),
+      ),
+    );
   });
 
   it("adds a contact lost in the stage of the column, with a reason of the account", async () => {
@@ -219,7 +268,7 @@ describe("DealCreateModal", () => {
     );
   });
 
-  it("sends the value typed and the description written", async () => {
+  it("sends the value typed without a description field", async () => {
     renderWithProviders(
       <DealCreateModal
         isOpen
@@ -239,11 +288,9 @@ describe("DealCreateModal", () => {
     const value = within(dialog).getByRole("textbox", { name: "Valor" });
     await userEvent.type(value, "150000");
     expect(value).toHaveValue("1.500,00");
-    // jsdom has no layout for the editor's typing: the text comes in pasted.
-    await userEvent.click(
-      within(dialog).getByRole("textbox", { name: "Descrição" }),
-    );
-    await userEvent.paste("Proposta enviada");
+    expect(
+      within(dialog).queryByRole("textbox", { name: "Descrição" }),
+    ).toBeNull();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Criar negócio" }),
     );
@@ -253,7 +300,6 @@ describe("DealCreateModal", () => {
         "p1",
         expect.objectContaining({
           valueCents: 150000,
-          description: "<p>Proposta enviada</p>",
         }),
       ),
     );

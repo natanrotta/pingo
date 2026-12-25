@@ -104,6 +104,12 @@ const SENSITIVE_BODY_FIELDS = [
   "body",
   // The JSON a pipeline webhook's owner simulates: a lead's data.
   "payload",
+  // Custom fields: the answers of a contact or a deal (`values` is keyed by the
+  // id of the field, `customFields` carries them on creation), and the default
+  // values of a template.
+  "customFields",
+  "values",
+  "fields",
 ];
 
 // A header key with non-word chars (e.g. x-csrf-token) needs bracket notation;

@@ -93,12 +93,11 @@ describe("DealsController", () => {
 
   it("update → 200 with the card, for the deal of the path, the session's account", async () => {
     const { req, res, status, json } = mockReqRes({
-      body: { valueCents: 1000, description: null, accountId: "other" },
+      body: { valueCents: 1000, accountId: "other" },
     });
     await controller.update(req, res);
     expect(mockExecute).toHaveBeenLastCalledWith({
       valueCents: 1000,
-      description: null,
       accountId: "acc-1",
       id: "x1",
     });

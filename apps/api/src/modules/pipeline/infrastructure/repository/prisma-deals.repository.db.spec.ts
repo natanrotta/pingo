@@ -109,6 +109,55 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       }),
     ).toBe(1);
   });
+
+  it("creates a deal and its custom fields together, or neither", async () => {
+    const template = await prisma.custom_field_template.create({
+      data: {
+        account_id: accountId,
+        name: "Dados",
+        fields: { create: { label: "Prazo", type: "DATE", position: 0 } },
+      },
+      include: { fields: true },
+    });
+    await prisma.custom_field_template_version.create({
+      data: {
+        account_id: accountId,
+        template_id: template.id,
+        number: 1,
+        name: template.name,
+        fields: [{ id: template.fields[0]!.id }],
+      },
+    });
+    const createWith = (templateId: string) =>
+      deals.create(accountId, {
+        pipelineId,
+        stageId: base.id,
+        contactId,
+        tagIds: [],
+        customFields: {
+          templateIds: [templateId],
+          values: [
+            {
+              fieldId: template.fields[0]!.id,
+              value: "2026-12-31",
+            },
+          ],
+        },
+      });
+    await expect(createWith("gone")).rejects.toMatchObject({
+      code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
+    });
+    expect(await prisma.deal.count({ where: { account_id: accountId } })).toBe(
+      0,
+    );
+    const deal = await createWith(template.id);
+    expect(
+      await prisma.deal_custom_value.findMany({
+        where: { deal_id: deal!.id },
+        select: { value: true },
+      }),
+    ).toEqual([{ value: "2026-12-31" }]);
+  });
   const setStatus = (
     id: string,
     status: DealStatus,
@@ -553,42 +602,36 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(await deals.setTags(otherAccountId, deal.id, [])).toBe(false);
   });
 
-  it("keeps a deal's value and description, changes and clears them, and the CHECKs hold", async () => {
+  it("stores, updates and clears deal value and enforces its bounds", async () => {
     const deal = (await deals.create(accountId, {
       pipelineId,
       stageId: base.id,
       contactId,
       tagIds: [],
       valueCents: 9_999_999_999_999,
-      description: "<p><strong>Plano</strong></p>",
     }))!;
     expect(deal.valueCents).toBe(9_999_999_999_999);
     expect(await deals.findCard(accountId, deal.id)).toMatchObject({
       valueCents: 9_999_999_999_999,
-      description: "<p><strong>Plano</strong></p>",
     });
     // Many deals of one contact in one origin.
     const again = await newDeal(base);
     expect(again.contactId).toBe(contactId);
     expect(again.valueCents).toBeNull();
-    expect(again.description).toBeNull();
 
     expect(await deals.update(accountId, deal.id, { valueCents: 0 })).toBe(
       true,
     );
     expect(await deals.findCard(accountId, deal.id)).toMatchObject({
       valueCents: 0,
-      description: "<p><strong>Plano</strong></p>",
     });
     expect(
       await deals.update(accountId, deal.id, {
         valueCents: null,
-        description: null,
       }),
     ).toBe(true);
     expect(await deals.findCard(accountId, deal.id)).toMatchObject({
       valueCents: null,
-      description: null,
     });
     expect(await deals.update(otherAccountId, deal.id, { valueCents: 1 })).toBe(
       false,
@@ -607,14 +650,6 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
         prisma.deal.update({
           where: { id: deal.id },
           data: { value_cents: 10_000_000_000_000n },
-        }),
-      ),
-    ).toBe("23514");
-    expect(
-      await sqlState(
-        prisma.deal.update({
-          where: { id: deal.id },
-          data: { description: "a".repeat(20_001) },
         }),
       ),
     ).toBe("23514");

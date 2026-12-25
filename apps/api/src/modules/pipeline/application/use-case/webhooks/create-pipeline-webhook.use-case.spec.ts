@@ -15,6 +15,7 @@ describe("CreatePipelineWebhookUseCase", () => {
       world.stages,
       world.tags,
       cipher,
+      world.customTemplates,
     );
     const form = {
       accountId: "a",
@@ -120,6 +121,42 @@ describe("CreatePipelineWebhookUseCase", () => {
         }),
       ),
     ).toBe(ErrorCodes.PIPELINE_WEBHOOK_INVALID_MAPPING);
+  });
+
+  it("maps custom fields the account has, those of a deal only with a deal", async () => {
+    const { sut, form, customTemplates } = await setup();
+    const template = customTemplates.seed({ fields: [{ id: "city" }] });
+    const line = {
+      key: "cidade",
+      kind: "contact" as const,
+      templateId: template.id,
+      fieldId: "city",
+    };
+    const fields = [...form.fields, line, { ...line, kind: "deal" as const }];
+    expect((await sut.execute({ ...form, fields })).fields).toEqual(fields);
+    expect(
+      (await sut.execute({ ...form, mode: "CONTACT", fields })).fields,
+    ).toEqual([...form.fields, line]);
+
+    const codeFor = (extra: object) =>
+      codeOf(
+        sut.execute({
+          ...form,
+          fields: [...form.fields, { ...line, ...extra }],
+        }),
+      );
+    const theirs = customTemplates.seed({ accountId: "b" });
+    expect(await codeFor({ templateId: theirs.id })).toBe(
+      ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
+    );
+    expect(await codeFor({ fieldId: "gone" })).toBe(
+      ErrorCodes.CUSTOM_FIELD_NOT_FOUND,
+    );
+    const archived = customTemplates.seed({
+      isArchived: true,
+      fields: [{ id: "x" }],
+    });
+    expect(await codeFor({ templateId: archived.id, fieldId: "x" })).toBeNull();
   });
 
   it("holds at most the limit per pipeline", async () => {

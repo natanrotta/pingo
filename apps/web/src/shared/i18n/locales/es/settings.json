@@ -29,6 +29,11 @@
         "label": "Equipo",
         "hint": "Personas y módulos",
         "description": "Administra invitaciones y accesos a esta cuenta."
+      },
+      "custom-fields": {
+        "label": "Campos personalizados",
+        "hint": "Modelos para contactos y negocios",
+        "description": "Crea modelos de campos y vincúlalos a contactos y negocios."
       }
     }
   },

@@ -51,7 +51,8 @@
   },
   "confirmDialog": {
     "defaultTitle": "Confirmar ação",
-    "defaultDescription": "Tem certeza que deseja continuar? Esta ação não pode ser desfeita."
+    "defaultDescription": "Tem certeza que deseja continuar? Esta ação não pode ser desfeita.",
+    "typeToConfirm": "Digite “{{text}}” para confirmar"
   },
   "filter": {
     "searchPlaceholder": "Buscar...",
@@ -245,5 +246,14 @@
   "timeline": {
     "today": "Hoje",
     "yesterday": "Ontem"
-  }
+  },
+  "phone": {
+    "country": "País do telefone: {{country}}",
+    "countries": "Países",
+    "search": "Buscar país…",
+    "searchLabel": "Buscar país",
+    "noResults": "Nenhum país encontrado",
+    "numberPlaceholder": "Número"
+  },
+  "unsavedChanges": "Você tem alterações não salvas. Deseja sair mesmo assim?"
 }

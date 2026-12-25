@@ -5,6 +5,7 @@ import {
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
+import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type { SavePipelineWebhookDTO } from "@modules/pipeline/application/dto/pipeline-webhook.dto";
 import type { IPipelineWebhooksRepository } from "@modules/pipeline/domain/repository/pipeline-webhooks-repository.interface";
 import type { IPipelineStagesRepository } from "@modules/pipeline/domain/repository/pipeline-stages-repository.interface";
@@ -40,6 +41,8 @@ export class UpdatePipelineWebhookUseCase {
     private readonly tags: ITagsRepository,
     @inject(DI_TOKENS.SecretCipher)
     private readonly cipher: IContentCipher,
+    @inject(DI_TOKENS.CustomFieldTemplatesRepository)
+    private readonly customTemplates: ICustomFieldTemplatesRepository,
   ) {}
 
   async execute({
@@ -75,6 +78,11 @@ export class UpdatePipelineWebhookUseCase {
   }
 
   private formDeps(): WebhookFormDeps {
-    return { pipelines: this.pipelines, stages: this.stages, tags: this.tags };
+    return {
+      pipelines: this.pipelines,
+      stages: this.stages,
+      tags: this.tags,
+      customTemplates: this.customTemplates,
+    };
   }
 }

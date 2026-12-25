@@ -2,6 +2,7 @@ import { makePipelineWebhook } from "@modules/pipeline/test/pipeline.factory";
 import { ErrorCodes } from "@shared/error/error-codes";
 import {
   assertWebhookFields,
+  webhookLineOf,
   webhookTokenContext,
 } from "./pipeline-webhook.entity";
 
@@ -65,6 +66,54 @@ describe("assertWebhookFields", () => {
         ]),
       ),
     ).toBe(null);
+  });
+
+  it("takes a custom field once per record, of at most 5 templates in each", () => {
+    const line = (
+      kind: "contact" | "deal",
+      templateId: string,
+      fieldId = `field-${templateId}`,
+    ) => ({ key: "k", kind, templateId, fieldId });
+    const five = ["1", "2", "3", "4", "5"];
+    const check = (...lines: ReturnType<typeof line>[]) =>
+      code(() => assertWebhookFields([{ key: "e", field: "email" }, ...lines]));
+    expect(
+      check(
+        ...five.map((id) => line("contact", id)),
+        ...five.map((id) => line("deal", id)),
+        line("contact", "1", "another"),
+      ),
+    ).toBe(null);
+    expect(check(line("contact", "1"), line("contact", "1"))).toBe(
+      ErrorCodes.PIPELINE_WEBHOOK_INVALID_MAPPING,
+    );
+    expect(check(...[...five, "6"].map((id) => line("deal", id)))).toBe(
+      ErrorCodes.PIPELINE_WEBHOOK_INVALID_MAPPING,
+    );
+  });
+
+  it("reads a stored line of either shape, and none of another", () => {
+    const custom = {
+      key: "k",
+      kind: "deal",
+      templateId: "t",
+      fieldId: "f",
+    };
+    expect(webhookLineOf({ key: "k", field: "name", more: 1 })).toEqual({
+      key: "k",
+      field: "name",
+    });
+    expect(webhookLineOf(custom)).toEqual(custom);
+    for (const bad of [
+      null,
+      "x",
+      { field: "name" },
+      { key: "k", field: "cpf" },
+      { ...custom, kind: "company" },
+      { ...custom, fieldId: undefined },
+    ]) {
+      expect(webhookLineOf(bad)).toBeNull();
+    }
   });
 
   it("refuses a repeated field, and a mapping that reaches nobody", () => {

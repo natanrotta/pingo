@@ -12,6 +12,7 @@ import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import { useLiveEvents } from "@/shared/hooks/useLiveEvents";
+import { refreshRefusedTemplates } from "@/modules/custom-fields";
 import type {
   CreateDealInput,
   DealAssigneeTarget,
@@ -135,12 +136,14 @@ function useRefreshDeals() {
   };
 }
 
-/** No `onError`: the modal shows it. */
+/** The modal shows a refusal. */
 export function useCreateDeal(pipelineId: string) {
   const refresh = useRefreshDeals();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateDealInput) =>
       repositories.pipeline.createDeal(pipelineId, input),
+    onError: (error) => refreshRefusedTemplates(queryClient, error),
     onSuccess: (deal) => refresh(pipelineId, deal),
   });
 }
@@ -360,7 +363,7 @@ export function useSetDealTags(pipelineId: string) {
   });
 }
 
-/** The deal's value or description, saved from the deal modal. */
+/** The deal's value, saved from the deal modal. */
 export function useUpdateDeal(pipelineId: string) {
   const refresh = useRefreshDeals();
   const { handleError } = useErrorHandler();

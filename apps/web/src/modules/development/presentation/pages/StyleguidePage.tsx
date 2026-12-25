@@ -401,6 +401,7 @@ function ControlSection() {
 function OverlaySection() {
   const modal = useDisclosure();
   const confirm = useDisclosure();
+  const typedConfirm = useDisclosure();
   const { showSuccess, showInfo, showWarning, showError } = useNotify();
 
   return (
@@ -411,6 +412,9 @@ function OverlaySection() {
         </Button>
         <Button size="sm" variant="outline" onClick={confirm.onOpen}>
           Abrir confirmação
+        </Button>
+        <Button size="sm" variant="outline" onClick={typedConfirm.onOpen}>
+          Abrir confirmação digitada
         </Button>
         <Button
           size="sm"
@@ -461,6 +465,14 @@ function OverlaySection() {
         onConfirm={confirm.onClose}
         title="Excluir dispositivo?"
         description="Esta ação não pode ser desfeita."
+      />
+      <ConfirmDialog
+        isOpen={typedConfirm.open}
+        onClose={typedConfirm.onClose}
+        onConfirm={typedConfirm.onClose}
+        title="Excluir Dados da empresa?"
+        description="12 contatos vão perder os dados."
+        typeToConfirm="Dados da empresa"
       />
     </StyleguideSection>
   );

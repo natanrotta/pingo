@@ -81,6 +81,24 @@ describe("TagsModal", () => {
     );
   });
 
+  it("offers the expanded tag palette and saves a new shade", async () => {
+    render();
+    const band = within(
+      await screen.findByRole("form", { name: "Nova etiqueta" }),
+    );
+    const palette = band.getByRole("group", { name: "Cor da etiqueta" });
+    expect(within(palette).getAllByRole("button")).toHaveLength(16);
+    await userEvent.type(band.getByLabelText("Nome"), "Feira");
+    await userEvent.click(band.getByRole("button", { name: "Violeta" }));
+    await userEvent.click(band.getByRole("button", { name: "Criar" }));
+    await waitFor(() =>
+      expect(tags.create).toHaveBeenCalledWith({
+        label: "Feira",
+        color: "violet",
+      }),
+    );
+  });
+
   it("says a taken label beside the field", async () => {
     tags.create.mockRejectedValue(
       new AppError("Taken", "TAG_LABEL_TAKEN", 409),

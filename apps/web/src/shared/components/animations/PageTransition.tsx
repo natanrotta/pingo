@@ -6,16 +6,20 @@ import { MOTION, cancelAll, playEnter } from "@/shared/lib/motion";
 /**
  * The page under the shell, keyed by pathname: a new page replaces the old one
  * at once and rises 6px into place (220ms, on the compositor), while its header
- * plays its own entrance (`PageHeader`). No route swaps its URL in place, so
- * the pathname is a stable key; a tab change keeps the pathname and only its
- * panel moves (`PageTabs`).
+ * plays its own entrance (`PageHeader`). `pageOf` names one page for the
+ * pathnames that swap in place, without an entrance.
  *
  * The shell's scroll root outlives the routes, so it goes back to the top with
  * each new page. The box is a flex column that grows, so a page can fill the
  * height left in the panel.
  */
-export function PageTransition() {
+export function PageTransition({
+  pageOf = (pathname) => pathname,
+}: {
+  pageOf?: (pathname: string) => string;
+}) {
   const { pathname } = useLocation();
+  const page = pageOf(pathname);
   const outlet = useOutlet();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -26,11 +30,11 @@ export function PageTransition() {
     if (scrollRoot) scrollRoot.scrollTop = 0;
     const animations = playEnter(root, { y: 6, durationMs: MOTION.base });
     return () => cancelAll(animations);
-  }, [pathname]);
+  }, [page]);
 
   return (
     <Flex
-      key={pathname}
+      key={page}
       ref={rootRef}
       direction="column"
       flex="1 0 auto"

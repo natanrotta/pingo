@@ -3,6 +3,7 @@ import { Button, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { PIPELINE_WEBHOOK_LIMITS } from "@pingo/shared-types";
 import type { TagWithCount } from "@/modules/contacts";
+import { useCustomFieldTemplates } from "@/modules/custom-fields";
 import type {
   PipelineDetail,
   PipelineGroupWithPipelines,
@@ -73,6 +74,8 @@ export function PipelineWebhooksModal({
   const formId = useId();
   const pipelineId = detail.pipeline.id;
   const query = usePipelineWebhooks(pipelineId);
+  // A model made in another tab is offered when the user comes back.
+  const customTemplates = useCustomFieldTemplates({ isFresh: true });
   const create = useCreatePipelineWebhook(pipelineId);
   const update = useUpdatePipelineWebhook(pipelineId);
   const setActive = useSetPipelineWebhookActive(pipelineId);
@@ -173,7 +176,7 @@ export function PipelineWebhooksModal({
     if (!current) return;
     const id = current.id;
     test.mutate(
-      { id, payload: samplePayload(current.fields) },
+      { id, payload: samplePayload(current.fields, customTemplates.data) },
       { onSuccess: (result) => setTested({ id, result }) },
     );
   };
@@ -224,6 +227,11 @@ export function PipelineWebhooksModal({
           detail={detail}
           groups={groups}
           tags={tags}
+          templates={{
+            list: customTemplates.data,
+            isError: customTemplates.isError,
+            onRetry: () => void customTemplates.refetch(),
+          }}
           onSubmit={save}
         />
       );
@@ -234,6 +242,7 @@ export function PipelineWebhooksModal({
           webhook={current}
           detail={detail}
           tags={tagsById}
+          templates={customTemplates.data}
           now={now}
           onBack={() => setView({ kind: "list" })}
           onToggle={toggle}

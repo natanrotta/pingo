@@ -187,6 +187,7 @@ model account {
   deals                    deal[]
   deal_tags                deal_tag[]
   deal_lost_reasons        deal_lost_reason[]
+  custom_field_templates   custom_field_template[]
 
   @@map("account")
 }
@@ -1087,6 +1088,14 @@ enum tag_color {
   pink
   red
   gray
+  indigo
+  petrol
+  mint
+  lime
+  violet
+  fuchsia
+  wine
+  slate
 }
 
 /// A phone in E.164. A user's phone and a contact's never clash: one person can
@@ -1154,6 +1163,8 @@ model contact {
   chats            chat[]
   email_recipients email_campaign_recipient[]
   deals            deal[]
+  custom_templates contact_custom_template[]
+  custom_values    contact_custom_value[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
@@ -1291,6 +1302,188 @@ model contact_tag {
   @@unique([contact_id, tag_id])
   @@index([tag_id])
   @@map("contact_tag")
+}
+
+// ============================================================
+// CUSTOM FIELDS (models of fields, linked to contacts and to deals)
+// ============================================================
+
+enum custom_field_type {
+  TEXT
+  RICH_TEXT
+  NUMBER
+  MONETARY
+  PHONE
+  OPTION
+  MULTI_OPTION
+  DATE
+  HOUR
+}
+
+/// A model of fields. It says nothing about who uses it: the links live in
+/// `contact_custom_template` and `deal_custom_template`. The hand-written
+/// triggers `contact_custom_defaults` and `deal_custom_defaults` link the ones
+/// marked `applies_to_contacts` / `applies_to_deals` to every record inserted,
+/// with their default values. Not modeled by Prisma:
+/// `custom_field_template_name_key`, one live name per account whatever its case.
+/// `version` is the last one, whose fields are the live rows of `custom_field`.
+/// `rollout_version` is the one a job is taking to the records that have an
+/// earlier one. An archived model is linked to nothing new, nor applies by itself
+/// (`custom_field_template_archived_check`, hand-written), and the records that
+/// have it do not show it. One with `deleted_at` is waiting for the job that
+/// erases its answers and links, and then its own row.
+model custom_field_template {
+  id                  String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id          String
+  name                String    @db.VarChar(80)
+  description         String?   @db.VarChar(500)
+  applies_to_contacts Boolean   @default(false)
+  applies_to_deals    Boolean   @default(false)
+  version             Int       @default(1)
+  rollout_version     Int?
+  rollout_failed      Boolean   @default(false)
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @default(now()) @updatedAt
+  archived_at         DateTime?
+  deleted_at          DateTime?
+
+  account  account                         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  versions custom_field_template_version[]
+  fields   custom_field[]
+  contacts contact_custom_template[]
+  deals    deal_custom_template[]
+
+  @@unique([id, account_id])
+  @@index([account_id])
+  @@map("custom_field_template")
+}
+
+/// What a model was at one save, never changed: the records linked to it then
+/// keep it. `fields` is the fields in order, without their default values: those
+/// only matter to a new link.
+model custom_field_template_version {
+  account_id  String
+  template_id String
+  number      Int
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(500)
+  fields      Json
+  created_at  DateTime @default(now())
+
+  template custom_field_template     @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contacts contact_custom_template[]
+  deals    deal_custom_template[]
+
+  @@id([template_id, number])
+  @@map("custom_field_template_version")
+}
+
+/// A field, the same in every version that has it: its answers are found by its
+/// id whatever the version. The columns are what it last was. `options` is
+/// `[{ id, label, isArchived }]`: an answer keeps the option's id, so renaming
+/// one rewrites nothing. Its type never changes: another type is another field.
+model custom_field {
+  id            String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id    String
+  template_id   String
+  label         String            @db.VarChar(120)
+  type          custom_field_type
+  options       Json              @default("[]")
+  is_required   Boolean           @default(false)
+  /// In the shape of an answer (`contact_custom_value.value`).
+  default_value Json?
+  position      Int
+  created_at    DateTime          @default(now())
+  updated_at    DateTime          @default(now()) @updatedAt
+  deleted_at    DateTime?
+
+  template       custom_field_template  @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact_values contact_custom_value[]
+  deal_values    deal_custom_value[]
+
+  @@unique([id, account_id])
+  @@index([template_id, position])
+  @@map("custom_field")
+}
+
+/// A model on a contact, in the version it was linked with until somebody moves
+/// it to a later one. Unlinking sets `deleted_at` and keeps the answers:
+/// linking again brings them back. The trigger `contact_custom_fields`
+/// (hand-written) moves links and answers when the contact is merged, and
+/// erases them when it is deleted.
+model contact_custom_template {
+  account_id       String
+  contact_id       String
+  template_id      String
+  version          Int
+  /// Fields taken out of this record alone. Their answers stay stored.
+  /// NOT NULL is hand-written.
+  hidden_field_ids String[]  @default([])
+  created_at       DateTime  @default(now())
+  deleted_at       DateTime?
+
+  contact        contact                       @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  template       custom_field_template         @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  linked_version custom_field_template_version @relation(fields: [template_id, version], references: [template_id, number], onDelete: NoAction)
+
+  @@id([contact_id, template_id])
+  @@index([template_id, version])
+  @@map("contact_custom_template")
+}
+
+/// The same, on a deal.
+model deal_custom_template {
+  account_id       String
+  deal_id          String
+  template_id      String
+  version          Int
+  /// Fields taken out of this record alone. Their answers stay stored.
+  /// NOT NULL is hand-written.
+  hidden_field_ids String[]  @default([])
+  created_at       DateTime  @default(now())
+  deleted_at       DateTime?
+
+  deal           deal                          @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  template       custom_field_template         @relation(fields: [template_id, account_id], references: [id, account_id], onDelete: Cascade)
+  linked_version custom_field_template_version @relation(fields: [template_id, version], references: [template_id, number], onDelete: NoAction)
+
+  @@id([deal_id, template_id])
+  @@index([template_id, version])
+  @@map("deal_custom_template")
+}
+
+/// What a contact answered. Text, date, hour and phone are strings; a number is
+/// a number; money is integer cents; an option is its id, several are a list of
+/// ids. A blank answer has no row.
+model contact_custom_value {
+  account_id String
+  contact_id String
+  field_id   String
+  value      Json
+  updated_at DateTime @default(now()) @updatedAt
+
+  contact contact      @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  field   custom_field @relation(fields: [field_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@id([contact_id, field_id])
+  @@index([field_id])
+  @@map("contact_custom_value")
+}
+
+/// The same, of a deal.
+model deal_custom_value {
+  account_id String
+  deal_id    String
+  field_id   String
+  value      Json
+  updated_at DateTime @default(now()) @updatedAt
+
+  deal  deal         @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  field custom_field @relation(fields: [field_id, account_id], references: [id, account_id], onDelete: Cascade)
+
+  @@id([deal_id, field_id])
+  @@index([field_id])
+  @@map("deal_custom_value")
 }
 
 // ============================================================
@@ -1630,8 +1823,6 @@ model deal {
   closed_at         DateTime?
   /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
   value_cents       BigInt?
-  /// Rich text as HTML, 20000 characters at most (CHECK); never blank.
-  description       String?
   /// Who owns it: the account's user, an agent or nobody. At most one
   /// (`deal_assignee_chk`, hand-written).
   assignee_user_id  String?
@@ -1639,14 +1830,16 @@ model deal {
   created_at        DateTime    @default(now())
   updated_at        DateTime    @default(now()) @updatedAt
 
-  assignee_agent agent?          @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
-  assignee_user  user?           @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
-  account        account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  pipeline       pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
-  stage          pipeline_stage  @relation("deal_stage", fields: [stage_id, pipeline_id, account_id], references: [id, pipeline_id, account_id], onDelete: NoAction)
-  reopen_stage   pipeline_stage? @relation("deal_reopen_stage", fields: [reopen_stage_id], references: [id], onDelete: SetNull)
-  contact        contact         @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
-  tags           deal_tag[]
+  assignee_agent   agent?                 @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  assignee_user    user?                  @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  account          account                @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline         pipeline               @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage            pipeline_stage         @relation("deal_stage", fields: [stage_id, pipeline_id, account_id], references: [id, pipeline_id, account_id], onDelete: NoAction)
+  reopen_stage     pipeline_stage?        @relation("deal_reopen_stage", fields: [reopen_stage_id], references: [id], onDelete: SetNull)
+  contact          contact                @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  tags             deal_tag[]
+  custom_templates deal_custom_template[]
+  custom_values    deal_custom_value[]
 
   @@unique([id, account_id])
   @@unique([stage_id, position])
@@ -1998,8 +2191,10 @@ model pipeline_webhook {
   /// The stage a deal enters. A single-column FK so deleting the stage only
   /// clears it (Prisma can't SET NULL one column of a composite key).
   stage_id         String?
-  /// `[{ key, field }]`: the JSON key (a dotted path) and the contact's field
-  /// it fills (`name`, `phone` or `email`, each at most once).
+  /// The JSON key (a dotted path) and the field it fills, each field at most
+  /// once: `{ key, field }` for the contact's `name`, `phone` or `email`,
+  /// `{ key, kind, templateId, fieldId }` for a custom field of the contact or
+  /// of the deal. One deleted or archived since is skipped on arrival.
   field_map        Json
   /// Tags given to the contact and to the deal. Ids of tags deleted since are
   /// skipped when a submission arrives.

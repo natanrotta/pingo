@@ -111,6 +111,15 @@ describe("e-mail marketing bodies", () => {
     return line;
   };
 
+  it("never logs the answers of custom fields, nor their default values", () => {
+    const line = logRejected({
+      customFields: { templateIds: [], values: { f1: "111.222.333-44" } },
+      values: { f1: "555.666.777-88" },
+      fields: [{ label: "CPF", defaultValue: "999.000.111-22" }],
+    });
+    expect(line).not.toMatch(/111\.222|555\.666|999\.000/);
+  });
+
   it("never logs the MillionSend key or the sender of a refused connection", () => {
     const line = logRejected({
       apiKey: "ms_live_supersecret",

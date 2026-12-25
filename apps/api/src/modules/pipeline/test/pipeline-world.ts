@@ -1,5 +1,10 @@
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
+import type { CustomFieldValue } from "@pingo/shared-types";
+import type { RecordKind } from "@modules/custom-fields/domain/value-object/record-kind";
+import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
+import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
+import { PipelineWebhookCustomFields } from "@modules/pipeline/application/service/pipeline-webhook-custom-fields";
 import { InMemoryDealsRepository } from "./in-memory-deals.repository";
 import { InMemoryPipelineGroupsRepository } from "./in-memory-pipeline-groups.repository";
 import { InMemoryPipelineStagesRepository } from "./in-memory-pipeline-stages.repository";
@@ -39,7 +44,9 @@ export async function boardWorld() {
 
 /** `boardWorld` with a stage "Qualificação" between Base and Concluído, the
  *  account's tags and contacts, and its webhooks. A contact made in
- *  `contacts` can be given a deal (`deals` knows it too). */
+ *  `contacts` can be given a deal (`deals` knows it too). A contact and a deal
+ *  start with the custom templates that apply by themselves, like the
+ *  database's triggers do. */
 export async function webhookWorld() {
   const world = await boardWorld();
   const saved = await world.stages.save("a", world.pipelineId, [
@@ -49,6 +56,36 @@ export async function webhookWorld() {
   if (!qualify) throw new Error("The stage was not saved");
   const tags = new InMemoryTagsRepository();
   const contacts = new InMemoryContactsRepository(tags);
+  const customTemplates = new InMemoryCustomFieldTemplatesRepository();
+  const records = new InMemoryRecordCustomFieldsRepository(customTemplates);
+  const addRecord = async (kind: RecordKind, accountId: string, id: string) => {
+    const applied = (await customTemplates.list(accountId)).filter(
+      (template) => {
+        const { appliesToContacts, appliesToDeals, isArchived } =
+          template.toJSON();
+        return (
+          !isArchived &&
+          (kind === "contact" ? appliesToContacts : appliesToDeals)
+        );
+      },
+    );
+    records.addRecord(
+      { kind, accountId, id },
+      applied.map((template) => template.id),
+      Object.fromEntries(
+        applied
+          .flatMap((template) => template.fields)
+          .filter(({ defaultValue }) => defaultValue !== null)
+          .map((field) => [field.id, field.defaultValue as CustomFieldValue]),
+      ),
+    );
+  };
+  const createDeal = world.deals.create.bind(world.deals);
+  world.deals.create = async (accountId, ...rest) => {
+    const card = await createDeal(accountId, ...rest);
+    if (card) await addRecord("deal", accountId, card.id);
+    return card;
+  };
   const create = contacts.create.bind(contacts);
   contacts.create = async (data) => {
     const contact = await create(data);
@@ -57,8 +94,18 @@ export async function webhookWorld() {
       accountId: data.accountId,
       name: contact.name,
     });
+    await addRecord("contact", data.accountId, contact.id);
     return contact;
   };
   const webhooks = new InMemoryPipelineWebhooksRepository(world.pipelines);
-  return { ...world, qualify, tags, contacts, webhooks };
+  return {
+    ...world,
+    qualify,
+    tags,
+    contacts,
+    webhooks,
+    customTemplates,
+    records,
+    customFields: new PipelineWebhookCustomFields(customTemplates, records),
+  };
 }

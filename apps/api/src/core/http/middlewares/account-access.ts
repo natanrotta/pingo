@@ -7,13 +7,19 @@ export const activeAccount: RequestHandler = (req, _res, next) => {
     return next(new ForbiddenError("Select an authorized account"));
   next();
 };
+/** The seat needs the feature (any of them, when more than one serves). */
 export function requireFeature(
-  key: PlatformFeature,
+  key: PlatformFeature | PlatformFeature[],
   admin = false,
 ): RequestHandler {
+  const keys = [key].flat();
   return (req, _res, next) => {
     const seat = req.auth.active;
-    if (!seat?.features.includes(key) || (admin && seat.role !== "ADMIN"))
+    if (
+      !seat ||
+      !keys.some((each) => seat.features.includes(each)) ||
+      (admin && seat.role !== "ADMIN")
+    )
       return next(new ForbiddenError("Module unavailable"));
     next();
   };

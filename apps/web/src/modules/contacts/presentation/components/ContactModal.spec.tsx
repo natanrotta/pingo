@@ -6,7 +6,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError } from "@/core/errors/AppError";
 import type { Contact } from "@/modules/contacts/domain/entities/Contact";
-import { makeContact, makeTag } from "@/test/factories";
+import { makeContact, makeCustomTemplate, makeTag } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
@@ -19,11 +19,21 @@ const repositories = vi.hoisted(() => ({
   },
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   pipeline: { listContactDeals: vi.fn() },
+  customFields: {
+    listTemplates: vi.fn(),
+    getRecord: vi.fn(),
+    saveValues: vi.fn(),
+  },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
+vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "MEMBER", features: ["CONTACTS", "PIPELINE"] } },
+  }),
+}));
 
 const { ContactModal } = await import("./ContactModal");
-const { contacts } = repositories;
+const { contacts, customFields } = repositories;
 
 const VIP = makeTag({ id: "t1", label: "VIP" });
 const LEADS = makeTag({ id: "t2", label: "Leads", color: "blue" });
@@ -54,7 +64,17 @@ beforeEach(() => {
   contacts.create.mockResolvedValue(makeContact());
   contacts.update.mockResolvedValue(makeContact());
   contacts.delete.mockResolvedValue(undefined);
+  customFields.listTemplates.mockResolvedValue([]);
+  customFields.getRecord.mockResolvedValue({ templates: [] });
 });
+
+/** A question opened over the modal takes the pointer an instant later. */
+async function clickOnceOnTop(button: HTMLElement) {
+  await waitFor(() =>
+    expect(getComputedStyle(button).pointerEvents).not.toBe("none"),
+  );
+  await userEvent.click(button);
+}
 
 describe("ContactModal", () => {
   it("opens as Novo contato with the name required", async () => {
@@ -101,6 +121,171 @@ describe("ContactModal", () => {
       }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("creates a contact with the templates of new contacts, once what is required is filled", async () => {
+    customFields.listTemplates.mockResolvedValue([
+      makeCustomTemplate({
+        id: "auto",
+        name: "Dados pessoais",
+        appliesToContacts: true,
+        fields: [
+          { id: "cpf", label: "CPF", isRequired: true },
+          { id: "city", label: "Cidade", defaultValue: "Floripa" },
+          { id: "job", label: "Cargo" },
+        ],
+      }),
+      makeCustomTemplate({
+        id: "other",
+        name: "Só negócios",
+        appliesToDeals: true,
+      }),
+    ]);
+    render();
+    const cpf = await field(/^CPF/);
+    expect(screen.queryByText("Só negócios")).toBeNull();
+    await userEvent.click(createButton());
+    // The contact's own fields and the custom ones, at once.
+    expect(await screen.findByText("Informe o nome")).toBeInTheDocument();
+    expect(screen.getByText("Campo obrigatório")).toBeInTheDocument();
+    expect(contacts.create).not.toHaveBeenCalled();
+
+    await userEvent.type(await field(/^Nome/), "Ana");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    await userEvent.type(cpf, "123");
+    await userEvent.click(createButton());
+    await waitFor(() =>
+      expect(contacts.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customFields: {
+            templateIds: ["auto"],
+            values: { cpf: "123", city: "Floripa" },
+          },
+        }),
+      ),
+    );
+  });
+
+  it("links the templates picked without creating the contact", async () => {
+    customFields.listTemplates.mockResolvedValue([
+      makeCustomTemplate({ id: "t1", name: "Dados pessoais" }),
+      makeCustomTemplate({ id: "t2", name: "Empresa" }),
+    ]);
+    render();
+    await userEvent.type(await field(/^Nome/), "Ana");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Vincular modelo" }),
+    );
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Vincular modelo" }),
+    );
+    // Enter in the search is not the form's.
+    await userEvent.type(dialog.getByRole("textbox"), "emp{Enter}");
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Empresa" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Vincular" }));
+    expect(
+      await screen.findByRole("region", { name: "Empresa" }),
+    ).toBeInTheDocument();
+    expect(contacts.create).not.toHaveBeenCalled();
+  });
+
+  it("reads the templates again when the creation is refused by them", async () => {
+    customFields.listTemplates.mockResolvedValueOnce([
+      makeCustomTemplate({ appliesToContacts: true }),
+    ]);
+    customFields.listTemplates.mockResolvedValue([
+      makeCustomTemplate({
+        appliesToContacts: true,
+        fields: [{ label: "CPF", isRequired: true }],
+      }),
+    ]);
+    contacts.create.mockRejectedValue(
+      new AppError("Required", "CUSTOM_FIELD_REQUIRED", 422),
+    );
+    render();
+    await field("Campo 1");
+    await userEvent.type(await field(/^Nome/), "Ana");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    await userEvent.click(createButton());
+    expect(await field(/^CPF/)).toBeRequired();
+    expect(await field(/^Nome/)).toHaveValue("Ana");
+  });
+
+  it("creates nothing while the templates cannot be read", async () => {
+    customFields.listTemplates.mockRejectedValueOnce(new Error("offline"));
+    render();
+    const retry = await screen.findByRole("button", {
+      name: "Tentar de novo",
+    });
+    expect(createButton()).toBeDisabled();
+    await userEvent.click(retry);
+    await waitFor(() => expect(createButton()).toBeEnabled());
+  });
+
+  it("creates a contact without the template taken out", async () => {
+    customFields.listTemplates.mockResolvedValue([
+      makeCustomTemplate({
+        name: "Dados pessoais",
+        appliesToContacts: true,
+        fields: [{ isRequired: true }],
+      }),
+    ]);
+    render();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Desvincular Dados pessoais" }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Desvincular Dados pessoais?",
+    });
+    expect(contacts.create).not.toHaveBeenCalled();
+    await clickOnceOnTop(
+      within(confirm).getByRole("button", { name: "Desvincular" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.type(await field(/^Nome/), "Ana");
+    await userEvent.type(await field("Telefone"), "48991023381");
+    await userEvent.click(createButton());
+    await waitFor(() =>
+      expect(contacts.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customFields: { templateIds: [], values: {} },
+        }),
+      ),
+    );
+  });
+
+  it("saves only the custom fields of a contact that has neither e-mail nor phone", async () => {
+    const [template] = [
+      makeCustomTemplate({ fields: [{ id: "cpf", label: "CPF" }] }),
+    ];
+    const record = (value: string | null) => ({
+      templates: [
+        {
+          ...template,
+          fields: template.fields.map((each) => ({
+            ...each,
+            value,
+            isArchived: false,
+          })),
+        },
+      ],
+    });
+    customFields.getRecord.mockResolvedValue(record(null));
+    customFields.saveValues.mockResolvedValue(record("123"));
+    const { onClose } = render(makeContact({ email: null, phone: null }));
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "Campos personalizados" }),
+    );
+    await userEvent.type(await field("CPF"), "123");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(customFields.saveValues).toHaveBeenCalledWith("contact", "c1", {
+        cpf: "123",
+      }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(contacts.update).not.toHaveBeenCalled();
   });
 
   it("creates a new tag without submitting the contact form", async () => {
@@ -242,7 +427,7 @@ describe("ContactModal", () => {
     const question = await screen.findByRole("alertdialog", { hidden: true });
     expect(question).toHaveTextContent("Excluir Ana Souza?");
     expect(question).toHaveTextContent("Excluir é definitivo");
-    await userEvent.click(
+    await clickOnceOnTop(
       within(question).getByRole("button", { name: "Excluir", hidden: true }),
     );
 

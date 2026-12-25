@@ -1,14 +1,13 @@
 import { inject, injectable } from "tsyringe";
 import {
-  PIPELINE_WEBHOOK_FIELDS,
   PIPELINE_WEBHOOK_MODES,
-  type PipelineWebhookField,
   type PipelineWebhookMode,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import type {
-  PipelineWebhook,
-  PipelineWebhookConfig,
+import {
+  type PipelineWebhook,
+  type PipelineWebhookConfig,
+  webhookLineOf,
 } from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 import type {
   IPipelineWebhooksRepository,
@@ -53,11 +52,7 @@ const configCodec: CacheCodec<PipelineWebhookConfig> = {
       PIPELINE_WEBHOOK_MODES.includes(config.mode as PipelineWebhookMode) &&
       (config.stageId === null || typeof config.stageId === "string") &&
       Array.isArray(config.fields) &&
-      config.fields.every(
-        (line) =>
-          typeof line?.key === "string" &&
-          PIPELINE_WEBHOOK_FIELDS.includes(line.field as PipelineWebhookField),
-      ) &&
+      config.fields.every((line) => webhookLineOf(line) !== null) &&
       isStrings(config.contactTagIds) &&
       isStrings(config.dealTagIds) &&
       typeof config.reuseContact === "boolean" &&

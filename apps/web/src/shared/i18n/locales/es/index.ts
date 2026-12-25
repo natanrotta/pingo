@@ -11,6 +11,7 @@ import templates from "./templates.json";
 import instagram from "./instagram.json";
 import contacts from "./contacts.json";
 import emailMarketing from "./emailMarketing.json";
+import customFields from "./customFields.json";
 import pipeline from "./pipeline.json";
 import aiActions from "./aiActions.json";
 
@@ -26,6 +27,7 @@ export default {
   instagram: instagram,
   contacts: contacts,
   emailMarketing: emailMarketing,
+  customFields: customFields,
   pipeline: pipeline,
   aiActions: aiActions,
 } as const;

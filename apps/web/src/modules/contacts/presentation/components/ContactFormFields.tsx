@@ -5,7 +5,7 @@ import type {
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
 import { ContactAvatarPicker } from "@/modules/contacts/presentation/components/ContactAvatarPicker";
-import { PhoneInput } from "@/modules/contacts/presentation/components/PhoneInput";
+import { PhoneInput } from "@/shared/components/forms/PhoneInput";
 import { TagSelect } from "@/modules/contacts/presentation/components/TagSelect";
 import type { ContactFormState } from "@/modules/contacts/presentation/hooks/useContactForm";
 import type { ContactField } from "@/modules/contacts/presentation/utils/contactForm";

@@ -3,6 +3,7 @@
 // that put a contact in one of them.
 // ------------------------------------------------------------------
 
+import type { NewRecordCustomFieldsDTO } from "./custom-fields.js";
 import type { AssigneeDTO, AssigneeFilter } from "./assignee.js";
 import type { AvatarRef } from "./avatars.js";
 import type { TagColor, TagDTO, TagMatch } from "./contacts.js";
@@ -48,9 +49,6 @@ export const DEAL_PAGE_SIZE = 30;
 
 /** A deal's value, in cents (R$ 99.999.999.999,99 at most). */
 export const MAX_DEAL_VALUE_CENTS = 9_999_999_999_999;
-
-/** A deal's description: rich text as HTML, this many characters at most. */
-export const MAX_DEAL_DESCRIPTION_LENGTH = 20_000;
 
 /** The most tags a deal has of its own. */
 export const MAX_DEAL_TAGS = 50;
@@ -222,9 +220,6 @@ export interface DealCardDTO {
   closedAt: string | null;
   /** What the deal is worth, in cents; `null` when not told. */
   valueCents: number | null;
-  /** Rich text as HTML (paragraphs, bold, italic, lists, links); `null` when
-   *  empty. */
-  description: string | null;
   contact: DealContactDTO;
   /** The contact's tags: read only here. */
   contactTags: TagDTO[];
@@ -277,14 +272,12 @@ export interface CreateDealRequestDTO {
   lostReasonId?: string;
   tagIds?: string[];
   valueCents?: number | null;
-  description?: string | null;
+  customFields?: NewRecordCustomFieldsDTO;
 }
 
-/** `PATCH /pipeline/deals/:id` body: the deal's own fields, at least one;
- *  `null` clears it. Answers the `DealCardDTO`. */
+/** `PATCH /pipeline/deals/:id` sets the value or clears it with `null`. */
 export interface UpdateDealRequestDTO {
-  valueCents?: number | null;
-  description?: string | null;
+  valueCents: number | null;
 }
 
 /** `PATCH /pipeline/deals/:id/status` body. Answers the `DealCardDTO`. */

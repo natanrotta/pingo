@@ -15,6 +15,7 @@ import type { ContactImportRepository } from "@/modules/contacts/domain/reposito
 import type { EmailCampaignRepository } from "@/modules/email-marketing/domain/repositories/EmailCampaignRepository";
 import type { EmailConnectionRepository } from "@/modules/email-marketing/domain/repositories/EmailConnectionRepository";
 import type { EmailTemplateRepository } from "@/modules/email-marketing/domain/repositories/EmailTemplateRepository";
+import type { CustomFieldRepository } from "@/modules/custom-fields/domain/repositories/CustomFieldRepository";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type { AgentRepository } from "@/modules/ai-actions/domain/repositories/AgentRepository";
 import type { AiActionRepository } from "@/modules/ai-actions/domain/repositories/AiActionRepository";
@@ -35,6 +36,7 @@ import { HttpContactImportRepository } from "@/modules/contacts/infrastructure/r
 import { HttpEmailCampaignRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailCampaignRepository";
 import { HttpEmailConnectionRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailConnectionRepository";
 import { HttpEmailTemplateRepository } from "@/modules/email-marketing/infrastructure/repositories/HttpEmailTemplateRepository";
+import { HttpCustomFieldRepository } from "@/modules/custom-fields/infrastructure/repositories/HttpCustomFieldRepository";
 import { HttpPipelineRepository } from "@/modules/pipeline/infrastructure/repositories/HttpPipelineRepository";
 import { HttpAgentRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAgentRepository";
 import { HttpAiActionRepository } from "@/modules/ai-actions/infrastructure/repositories/HttpAiActionRepository";
@@ -59,6 +61,7 @@ export const repositories = {
   emailConnection: new HttpEmailConnectionRepository() as EmailConnectionRepository,
   emailTemplates: new HttpEmailTemplateRepository() as EmailTemplateRepository,
   emailCampaigns: new HttpEmailCampaignRepository() as EmailCampaignRepository,
+  customFields: new HttpCustomFieldRepository() as CustomFieldRepository,
   pipeline: new HttpPipelineRepository() as PipelineRepository,
   agents: new HttpAgentRepository() as AgentRepository,
   aiActions: new HttpAiActionRepository() as AiActionRepository,

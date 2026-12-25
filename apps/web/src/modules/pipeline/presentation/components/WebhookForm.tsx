@@ -1,18 +1,7 @@
 import { type FormEvent, useMemo, useState } from "react";
-import {
-  Box,
-  Button,
-  chakra,
-  Flex,
-  Grid,
-  Icon,
-  IconButton,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { Box, chakra, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
-  PIPELINE_WEBHOOK_FIELDS,
   PIPELINE_WEBHOOK_LIMITS,
   PIPELINE_WEBHOOK_MODES,
 } from "@pingo/shared-types";
@@ -21,30 +10,27 @@ import { TagDot, TagPicker, type TagWithCount } from "@/modules/contacts";
 import type {
   PipelineDetail,
   PipelineGroupWithPipelines,
-  PipelineWebhookField,
   PipelineWebhookMode,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 import { usePipelineDetail } from "@/modules/pipeline/application/query/usePipeline";
 import {
   defaultStageId,
   hasProblems,
-  nextFreeField,
   type WebhookDraft,
   webhookDraftProblems,
+  webhookRowsOf,
 } from "@/modules/pipeline/presentation/utils/pipelineWebhooks";
 import { FormField } from "@/shared/components/forms/FormField";
 import {
-  FiArrowRight,
   FiCheck,
   FiKanban,
-  FiPlus,
   FiSparkles,
-  FiTrash2,
   FiUser,
   type IconType,
 } from "@/shared/components/icons";
-import { WEBHOOK_FIELD_ICONS } from "@/modules/pipeline/presentation/utils/webhookDisplay";
 import { PickerField, PickerOption } from "./PickerField";
+import type { WebhookTemplates } from "./WebhookFieldPicker";
+import { WebhookMapping } from "./WebhookMapping";
 import { GlyphTile } from "./WebhookParts";
 
 const MODE_ICONS: Record<PipelineWebhookMode, IconType> = {
@@ -61,6 +47,7 @@ interface WebhookFormProps {
   detail: PipelineDetail;
   groups: PipelineGroupWithPipelines[];
   tags: TagWithCount[];
+  templates: WebhookTemplates;
   /** A draft with no problem, and the stage its deals enter. */
   onSubmit: (draft: WebhookDraft, stageId: string | null) => void;
 }
@@ -75,6 +62,7 @@ export function WebhookForm({
   detail,
   groups,
   tags,
+  templates,
   onSubmit,
 }: WebhookFormProps) {
   const { t } = useTranslation("pipeline");
@@ -94,7 +82,11 @@ export function WebhookForm({
     openStages.find((item) => item.id === draft.stageId) ??
     openStages.find((item) => item.id === defaultStageId(openStages));
   const isDeal = draft.mode === "CONTACT_AND_DEAL";
-  const problems = webhookDraftProblems(draft, stage?.id ?? null);
+  const problems = webhookDraftProblems(
+    draft,
+    stage?.id ?? null,
+    templates.list,
+  );
   const tagsById = useMemo(
     () => new Map(tags.map((tag) => [tag.id, tag])),
     [tags],
@@ -105,28 +97,10 @@ export function WebhookForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (hasProblems(problems)) {
-      setShowErrors(true);
-      return;
-    }
+    // Kept on: a save the server refuses may flag a line too.
+    setShowErrors(true);
+    if (hasProblems(problems)) return;
     onSubmit(draft, isDeal ? (stage?.id ?? null) : null);
-  };
-
-  const setRow = (
-    rowId: number,
-    patch: { key?: string; field?: PipelineWebhookField },
-  ) =>
-    set(
-      "rows",
-      draft.rows.map((row) =>
-        row.rowId === rowId ? { ...row, ...patch } : row,
-      ),
-    );
-  const addRow = () => {
-    const field = nextFreeField(draft.rows);
-    if (!field) return;
-    const rowId = Math.max(-1, ...draft.rows.map((row) => row.rowId)) + 1;
-    set("rows", [...draft.rows, { rowId, key: "", field }]);
   };
 
   const groupOf = groups.find((group) =>
@@ -347,134 +321,15 @@ export function WebhookForm({
           </Grid>
         ) : null}
 
-        <Stack gap="2">
-          <Flex align="baseline" gap="2" wrap="wrap">
-            <Text fontSize="sm" fontWeight="medium" color="text.secondary">
-              {t("webhooks.form.mapping")}
-            </Text>
-            <Text fontSize="xs" color="text.muted">
-              {t("webhooks.form.mappingHint")}
-            </Text>
-          </Flex>
-          {draft.rows.map((row, index) => {
-            const n = String(index + 1);
-            const used = new Set(
-              draft.rows
-                .filter((other) => other.rowId !== row.rowId)
-                .map((other) => other.field),
-            );
-            return (
-              <Flex
-                key={row.rowId}
-                align="flex-start"
-                gap="2"
-                data-cy="pipeline-webhook-row"
-              >
-                <Box flex="1" minW={0}>
-                  <FormField
-                    aria-label={t("webhooks.form.keyLabel", { n })}
-                    value={row.key}
-                    onChange={(key) => setRow(row.rowId, { key })}
-                    textStyle="mono"
-                    fontSize="sm"
-                    maxLength={PIPELINE_WEBHOOK_LIMITS.keyMax}
-                    error={
-                      showErrors && problems.rowIds.includes(row.rowId)
-                        ? t("webhooks.form.errors.key")
-                        : undefined
-                    }
-                    data-cy="pipeline-webhook-key"
-                  />
-                </Box>
-                <Flex h="10" align="center" flexShrink={0}>
-                  <Icon boxSize="3.5" color="text.muted" aria-hidden>
-                    <FiArrowRight />
-                  </Icon>
-                </Flex>
-                <Box flex="1" minW={0}>
-                  <PickerField
-                    label={t("webhooks.form.fieldLabel", { n })}
-                    isLabelHidden
-                    open={openPicker === `row-${row.rowId}`}
-                    onOpenChange={(open) =>
-                      setOpenPicker(open ? `row-${row.rowId}` : null)
-                    }
-                    value={<FieldChoice field={row.field} />}
-                    data-cy="pipeline-webhook-field"
-                  >
-                    <Stack
-                      role="listbox"
-                      aria-label={t("webhooks.form.fieldLabel", { n })}
-                      gap="0.5"
-                      p="1.5"
-                    >
-                      {PIPELINE_WEBHOOK_FIELDS.map((field) => {
-                        const isUsed = used.has(field);
-                        return (
-                          <PickerOption
-                            key={field}
-                            isSelected={field === row.field}
-                            isDisabled={isUsed}
-                            onSelect={() => {
-                              setRow(row.rowId, { field });
-                              setOpenPicker(null);
-                            }}
-                          >
-                            <Box flex="1" minW={0} opacity={isUsed ? 0.55 : 1}>
-                              <FieldChoice field={field} />
-                            </Box>
-                            {isUsed ? (
-                              <Text fontSize="xs" color="text.muted">
-                                {t("webhooks.form.inUse")}
-                              </Text>
-                            ) : field === row.field ? (
-                              <FiCheck aria-hidden />
-                            ) : null}
-                          </PickerOption>
-                        );
-                      })}
-                    </Stack>
-                  </PickerField>
-                </Box>
-                <Flex h="10" align="center" flexShrink={0}>
-                  <IconButton
-                    aria-label={t("webhooks.form.removeRow", { n })}
-                    variant="ghost"
-                    size="sm"
-                    color="text.muted"
-                    disabled={draft.rows.length === 1}
-                    onClick={() =>
-                      set(
-                        "rows",
-                        draft.rows.filter((other) => other.rowId !== row.rowId),
-                      )
-                    }
-                    data-cy="pipeline-webhook-remove-row"
-                  >
-                    <FiTrash2 />
-                  </IconButton>
-                </Flex>
-              </Flex>
-            );
-          })}
-          {nextFreeField(draft.rows) ? (
-            <Button
-              alignSelf="flex-start"
-              size="xs"
-              variant="ghost"
-              onClick={addRow}
-              data-cy="pipeline-webhook-add-row"
-            >
-              <FiPlus aria-hidden />
-              {t("webhooks.form.addRow")}
-            </Button>
-          ) : null}
-          {showErrors && problems.fields ? (
-            <Text fontSize="xs" color="status.error.fg" role="alert">
-              {t(problems.fields)}
-            </Text>
-          ) : null}
-        </Stack>
+        <WebhookMapping
+          rows={webhookRowsOf(draft)}
+          isDeal={isDeal}
+          templates={templates}
+          problems={showErrors ? problems : null}
+          onChange={(update) =>
+            setDraft((current) => ({ ...current, rows: update(current.rows) }))
+          }
+        />
 
         <TagPicker
           label={t("webhooks.form.contactTags")}
@@ -535,18 +390,6 @@ export function WebhookForm({
         </Flex>
       </Stack>
     </chakra.form>
-  );
-}
-
-function FieldChoice({ field }: { field: PipelineWebhookField }) {
-  const { t } = useTranslation("pipeline");
-  return (
-    <Flex align="center" gap="2" minW={0}>
-      <GlyphTile icon={WEBHOOK_FIELD_ICONS[field]} />
-      <Text fontSize="sm" fontWeight="medium" color="text.primary" truncate>
-        {t(`webhooks.fields.${field}`)}
-      </Text>
-    </Flex>
   );
 }
 
