@@ -16,6 +16,14 @@ export const TAG_COLORS = [
   "pink",
   "red",
   "gray",
+  "indigo",
+  "petrol",
+  "mint",
+  "lime",
+  "violet",
+  "fuchsia",
+  "wine",
+  "slate",
 ] as const;
 
 export type TagColor = (typeof TAG_COLORS)[number];

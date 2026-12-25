@@ -121,6 +121,14 @@
     "done": "Modelo eliminado. Sus datos se están borrando"
   },
   "editor": {
+    "back": "Volver a los modelos",
+    "statusAutoSaved": "Guardado automáticamente",
+    "incompleteHint": "Para guardar el modelo, escribe un nombre y añade al menos un campo. Si sales ahora, perderás los cambios pendientes.",
+    "saveError": "Error al guardar",
+    "leaveTitle": "¿Descartar cambios?",
+    "leaveHint": "Se perderán los cambios sin guardar.",
+    "continue": "Seguir editando",
+    "discard": "Descartar y salir",
     "untitled": "Modelo sin nombre",
     "ofMax": "{{count}} de {{max}} campos",
     "required_one": "{{count}} obligatorio",
@@ -166,6 +174,9 @@
     "savedRollout": "Modelo guardado. Actualizando a quienes ya lo usan"
   },
   "field": {
+    "optionsHint": "Presiona Enter para añadir o pega varias opciones, una por línea.",
+    "optionLimit": "El límite es de {{max}} opciones.",
+    "optionTooLong": "Cada opción puede tener hasta {{max}} caracteres.",
     "add": "Agregar campo",
     "edit": "Editar campo",
     "label": "Nombre del campo",

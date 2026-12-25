@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { Button, Flex, Icon, useDisclosure } from "@chakra-ui/react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Button, chakra, Flex, Icon, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -24,7 +24,7 @@ import { buildPostmanCollection } from "@/modules/account/presentation/utils/pos
  * connected by OAuth, and how a system connects: by MCP at the URL of an
  * agent, or by REST.
  */
-export function ApiPage() {
+export function ApiPage({ heading }: { heading?: ReactNode }) {
   const { t } = useTranslation("settings");
   const { showSuccess } = useNotify();
   const endpoints = useMemo(() => resolveApiEndpoints(), []);
@@ -61,30 +61,42 @@ export function ApiPage() {
 
   return (
     <>
-      <Flex gap="2" wrap="wrap" mb="4">
-        <Button variant="outline" asChild>
-          <RouterLink
-            to={ROUTE_PATHS.apiReference}
-            data-cy="api-reference-link"
+      <Flex align="center" wrap="wrap" gap="3" mb="4">
+        {heading}
+        <Flex gap="2" wrap="wrap" ms="auto" justify="end">
+          <Button variant="outline" asChild>
+            <RouterLink
+              to={ROUTE_PATHS.apiReference}
+              data-cy="api-reference-link"
+              aria-label={t("apiPage.reference")}
+              title={t("apiPage.reference")}
+            >
+              <Icon boxSize={3.5}>
+                <FiBookOpen />
+              </Icon>
+              <chakra.span hideBelow="sm">{t("apiPage.reference")}</chakra.span>
+            </RouterLink>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleDownloadCollection}
+            aria-label={t("apiPage.collection.button")}
+            title={t("apiPage.collection.button")}
           >
             <Icon boxSize={3.5}>
-              <FiBookOpen />
+              <FiDownload />
             </Icon>
-            {t("apiPage.reference")}
-          </RouterLink>
-        </Button>
-        <Button variant="outline" onClick={handleDownloadCollection}>
-          <Icon boxSize={3.5}>
-            <FiDownload />
-          </Icon>
-          {t("apiPage.collection.button")}
-        </Button>
-        <Button onClick={createModal.onOpen}>
-          <Icon boxSize={3.5}>
-            <FiPlus />
-          </Icon>
-          {t("apiPage.newToken")}
-        </Button>
+            <chakra.span hideBelow="sm">
+              {t("apiPage.collection.button")}
+            </chakra.span>
+          </Button>
+          <Button onClick={createModal.onOpen}>
+            <Icon boxSize={3.5}>
+              <FiPlus />
+            </Icon>
+            {t("apiPage.newToken")}
+          </Button>
+        </Flex>
       </Flex>
       <Flex
         direction={{ base: "column", "2xl": "row" }}

@@ -29,7 +29,7 @@ interface GroupModalProps {
   group?: PipelineGroup | null;
 }
 
-/** A group of origins: a name, one of the eight colors and an emoji, with a
+/** A group of origins: a name, a palette color and an emoji, with a
  *  preview of how the selector shows it. A taken name is said beside the
  *  field. */
 export function GroupModal({ isOpen, onClose, group = null }: GroupModalProps) {

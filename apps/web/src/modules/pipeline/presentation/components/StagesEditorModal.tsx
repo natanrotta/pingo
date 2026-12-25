@@ -389,7 +389,7 @@ function EditableStage({ stage, index, total, isNew, onChange, onMove, onRemove 
               </chakra.button>
             </PopoverTrigger>
             <PopoverContent w="auto" p="3" borderRadius="xl">
-              <Box w="176px">
+              <Box w="min(18rem, calc(100vw - 4rem))">
                 <TagColorPicker
                   value={stage.color}
                   onChange={(color) => {

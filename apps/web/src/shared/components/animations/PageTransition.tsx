@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
 import { Flex } from "@chakra-ui/react";
-import { useLocation, useOutlet } from "react-router-dom";
+import { matchPath, useLocation, useOutlet } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { MOTION, cancelAll, playEnter } from "@/shared/lib/motion";
 
 /**
  * The page under the shell, keyed by pathname: a new page replaces the old one
  * at once and rises 6px into place (220ms, on the compositor), while its header
- * plays its own entrance (`PageHeader`). No route swaps its URL in place, so
- * the pathname is a stable key; a tab change keeps the pathname and only its
- * panel moves (`PageTabs`).
+ * plays its own entrance (`PageHeader`). Settings keeps its shell when the template editor
+ * replaces a new draft URL with the saved template URL.
  *
  * The shell's scroll root outlives the routes, so it goes back to the top with
  * each new page. The box is a flex column that grows, so a page can fill the
@@ -16,6 +16,9 @@ import { MOTION, cancelAll, playEnter } from "@/shared/lib/motion";
  */
 export function PageTransition() {
   const { pathname } = useLocation();
+  const page = matchPath(ROUTE_PATHS.customFieldTemplate, pathname)
+    ? ROUTE_PATHS.settings
+    : pathname;
   const outlet = useOutlet();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -26,11 +29,11 @@ export function PageTransition() {
     if (scrollRoot) scrollRoot.scrollTop = 0;
     const animations = playEnter(root, { y: 6, durationMs: MOTION.base });
     return () => cancelAll(animations);
-  }, [pathname]);
+  }, [page]);
 
   return (
     <Flex
-      key={pathname}
+      key={page}
       ref={rootRef}
       direction="column"
       flex="1 0 auto"

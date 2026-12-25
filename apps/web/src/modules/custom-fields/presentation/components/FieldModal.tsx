@@ -63,6 +63,8 @@ export function FieldModal({
       ? addOption(field, newOption)
       : field;
   const errors = fieldErrorsOf(complete);
+  if (hasOptions(field.type) && newOption.trim() && complete === field)
+    errors.options = "field.errors.sameOption";
   const errorText = (key?: string) => (isChecked && key ? t(key) : undefined);
   const isAnswered = field.answerCount > 0;
   const isRetyped =
@@ -74,7 +76,7 @@ export function FieldModal({
       onClose={onClose}
       title={t(initial ? "field.edit" : "field.add")}
       size="md"
-      maxW="560px"
+      maxW="min(40rem, calc(100vw - 24px))"
       scrollBehavior="inside"
       submitOnEnter
       // Nothing typed is lost to a click outside.
@@ -95,7 +97,7 @@ export function FieldModal({
         )
       }
     >
-      <Stack gap="4">
+      <Stack gap="3">
         {isAnswered && !isRetyped ? (
           <Notice tone="info">
             {t("field.answers", { count: field.answerCount })}
@@ -115,26 +117,37 @@ export function FieldModal({
           css={{
             "& [role=radiogroup]": {
               gridTemplateColumns:
-                "repeat(auto-fit, minmax(min(100%, 142px), 1fr))",
+                "repeat(auto-fit, minmax(min(100%, min(150px, 40vw)), 1fr))",
             },
             "& [role=radio]": {
               whiteSpace: "normal",
               textAlign: "start",
               height: "auto",
-              minH: "9",
+              minH: "8",
               py: "1",
             },
           }}
         >
-          <Text textStyle="label" fontSize="sm">
-            {t("field.type")}
-          </Text>
+          <Box
+            display="flex"
+            alignItems="center"
+            justifyContent="space-between"
+            gap="2"
+          >
+            <Text textStyle="label" fontSize="sm">
+              {t("field.type")}
+            </Text>
+            <Text color="text.muted" fontSize="xs" aria-live="polite">
+              {t(`examples.${field.type}`)}
+            </Text>
+          </Box>
           <SegmentedControl
             variant="grid"
             ariaLabel={t("field.type")}
             value={field.type}
             onChange={(type) => {
               if (type === field.type) return;
+              if (!hasOptions(type)) setNewOption("");
               setField(changeType(field, type));
               setChecked(false);
             }}
@@ -151,9 +164,6 @@ export function FieldModal({
               };
             })}
           />
-          <Text color="text.muted" fontSize="xs" aria-live="polite">
-            {t(`examples.${field.type}`)}
-          </Text>
           {isRetyped ? (
             <Notice>
               {isAnswered

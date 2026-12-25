@@ -14,6 +14,14 @@ export const TAG_COLOR_TOKENS: Readonly<Record<TagColor, string>> = {
   pink: "tag.pink",
   red: "tag.red",
   gray: "tag.gray",
+  indigo: "tag.indigo",
+  petrol: "tag.petrol",
+  mint: "tag.mint",
+  lime: "tag.lime",
+  violet: "tag.violet",
+  fuchsia: "tag.fuchsia",
+  wine: "tag.wine",
+  slate: "tag.slate",
 };
 
 /** A color the API sent that this build does not know is drawn gray. */
@@ -34,6 +42,14 @@ export const TAG_TINTS: Readonly<Record<TagColor, string>> = {
   pink: "color-mix(in srgb, {colors.tag.pink} 14%, transparent)",
   red: "color-mix(in srgb, {colors.tag.red} 14%, transparent)",
   gray: "color-mix(in srgb, {colors.tag.gray} 14%, transparent)",
+  indigo: "color-mix(in srgb, {colors.tag.indigo} 14%, transparent)",
+  petrol: "color-mix(in srgb, {colors.tag.petrol} 14%, transparent)",
+  mint: "color-mix(in srgb, {colors.tag.mint} 14%, transparent)",
+  lime: "color-mix(in srgb, {colors.tag.lime} 14%, transparent)",
+  violet: "color-mix(in srgb, {colors.tag.violet} 14%, transparent)",
+  fuchsia: "color-mix(in srgb, {colors.tag.fuchsia} 14%, transparent)",
+  wine: "color-mix(in srgb, {colors.tag.wine} 14%, transparent)",
+  slate: "color-mix(in srgb, {colors.tag.slate} 14%, transparent)",
 };
 
 /** The label of a tag's chip: its color, drawn toward the text so it reads
@@ -47,6 +63,15 @@ export const TAG_INKS: Readonly<Record<TagColor, string>> = {
   pink: "color-mix(in srgb, {colors.tag.pink} 78%, {colors.text.primary})",
   red: "color-mix(in srgb, {colors.tag.red} 78%, {colors.text.primary})",
   gray: "color-mix(in srgb, {colors.tag.gray} 78%, {colors.text.primary})",
+  indigo: "color-mix(in srgb, {colors.tag.indigo} 78%, {colors.text.primary})",
+  petrol: "color-mix(in srgb, {colors.tag.petrol} 78%, {colors.text.primary})",
+  mint: "color-mix(in srgb, {colors.tag.mint} 78%, {colors.text.primary})",
+  lime: "color-mix(in srgb, {colors.tag.lime} 78%, {colors.text.primary})",
+  violet: "color-mix(in srgb, {colors.tag.violet} 78%, {colors.text.primary})",
+  fuchsia:
+    "color-mix(in srgb, {colors.tag.fuchsia} 78%, {colors.text.primary})",
+  wine: "color-mix(in srgb, {colors.tag.wine} 78%, {colors.text.primary})",
+  slate: "color-mix(in srgb, {colors.tag.slate} 78%, {colors.text.primary})",
 };
 
 /** The ink of a color; one this build does not know is gray. */

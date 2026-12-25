@@ -107,6 +107,163 @@ beforeEach(() => {
 });
 
 describe("CustomFieldTemplatePage", () => {
+  it("autosaves once and keeps edits made while the template is being created", async () => {
+    let finish!: (value: typeof detail) => void;
+    customFields.createTemplate.mockReturnValueOnce(
+      new Promise<typeof detail>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    open("new");
+    const name = await screen.findByLabelText(/^Nome do modelo/);
+    await userEvent.type(name, "Ficha");
+    await userEvent.click(button(/^Texto Uma linha/));
+    const modal = await dialog("Adicionar campo");
+    await userEvent.type(modal.getByLabelText("Nome do campo"), "CPF");
+    await userEvent.click(modal.getByRole("button", { name: "Adicionar" }));
+    await waitFor(
+      () => expect(customFields.createTemplate).toHaveBeenCalledTimes(1),
+      { timeout: 2500 },
+    );
+    await userEvent.type(name, " nova");
+    finish({ ...detail, name: "Ficha", fields: detail.fields.slice(0, 1) });
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        "/settings/custom-fields/t1",
+      ),
+    );
+    expect(screen.getByLabelText(/^Nome do modelo/)).toHaveValue("Ficha nova");
+    await waitFor(
+      () =>
+        expect(customFields.updateTemplate).toHaveBeenCalledWith(
+          "t1",
+          expect.objectContaining({
+            name: "Ficha nova",
+            updatedAt: detail.updatedAt,
+            applyToLinked: false,
+            fields: [expect.objectContaining({ id: "f1" })],
+          }),
+        ),
+      { timeout: 2500 },
+    );
+    expect(await screen.findByText(/^Salvo( automaticamente)?$/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Concluir" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("link", { name: "Voltar aos modelos" }),
+    );
+    expect(screen.getByTestId("path")).toHaveTextContent(
+      "/settings?tab=custom-fields",
+    );
+    expect(customFields.createTemplate).toHaveBeenCalledTimes(1);
+  }, 10000);
+
+  it("flushes edits on back and waits for the latest write before leaving", async () => {
+    let finish!: (value: typeof detail) => void;
+    customFields.updateTemplate.mockReturnValueOnce(
+      new Promise<typeof detail>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    open("t1");
+    const name = await screen.findByLabelText(/^Nome do modelo/);
+    await userEvent.type(name, " 2");
+    await waitFor(
+      () => expect(customFields.updateTemplate).toHaveBeenCalledTimes(1),
+      { timeout: 2500 },
+    );
+    await userEvent.type(name, "3");
+    await userEvent.click(
+      screen.getByRole("link", { name: "Voltar aos modelos" }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByTestId("path")).toHaveTextContent(
+      "/settings/custom-fields/t1",
+    );
+    const updatedAt = "2027-02-02T00:00:00.000Z";
+    finish({ ...detail, updatedAt, name: "Dados pessoais 2" });
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        "/settings?tab=custom-fields",
+      ),
+    );
+    expect(customFields.updateTemplate).toHaveBeenCalledTimes(2);
+    expect(customFields.updateTemplate).toHaveBeenLastCalledWith(
+      "t1",
+      expect.objectContaining({
+        name: "Dados pessoais 23",
+        updatedAt,
+        applyToLinked: false,
+      }),
+    );
+  });
+
+  it("keeps a failed exit save available to retry without discarding", async () => {
+    customFields.updateTemplate.mockRejectedValueOnce(new Error("offline"));
+    open("t1");
+    const name = await screen.findByLabelText(/^Nome do modelo/);
+    await userEvent.type(name, " novo");
+    const back = screen.getByRole("link", { name: "Voltar aos modelos" });
+    await userEvent.click(back);
+    expect(await screen.findByText("Falha ao salvar")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(name).toHaveValue("Dados pessoais novo");
+    await userEvent.type(name, "!");
+    await userEvent.click(back);
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        "/settings?tab=custom-fields",
+      ),
+    );
+    expect(customFields.updateTemplate).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers to keep editing an incomplete draft before leaving", async () => {
+    open("new");
+    await userEvent.type(
+      await screen.findByLabelText(/^Nome do modelo/),
+      "Ficha",
+    );
+    const back = screen.getByRole("link", { name: "Voltar aos modelos" });
+    await userEvent.click(back);
+    const prompt = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(
+      prompt.getByRole("button", { name: "Continuar editando" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByLabelText(/^Nome do modelo/)).toHaveValue("Ficha");
+    await userEvent.click(back);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Descartar e sair" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        "/settings?tab=custom-fields",
+      ),
+    );
+    expect(customFields.createTemplate).not.toHaveBeenCalled();
+  });
+
+  it("pastes unique options in order and flags a repeated entry", async () => {
+    const user = userEvent.setup();
+    open("new");
+    await user.click(await screen.findByRole("button", { name: /^Seleção / }));
+    const modal = await dialog("Adicionar campo");
+    const input = modal.getByLabelText("Nova opção");
+    await user.click(input);
+    await user.paste("Prata\n Ouro \nPRATA\n\nDiamante");
+    expect(modal.getByLabelText("Opção 1")).toHaveValue("Prata");
+    expect(modal.getByLabelText("Opção 2")).toHaveValue("Ouro");
+    expect(modal.getByLabelText("Opção 3")).toHaveValue("Diamante");
+    expect(modal.queryByLabelText("Opção 4")).toBeNull();
+    await user.type(input, "ouro{Enter}");
+    expect(modal.getByText("Há opções repetidas")).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "Bronze");
+    await user.click(modal.getByRole("button", { name: "Adicionar opção" }));
+    expect(input).toHaveFocus();
+    expect(modal.getByLabelText("Opção 4")).toHaveValue("Bronze");
+  });
+
   it("opens a new template with no prefilled fields or automatic links", async () => {
     open("new");
     expect(await screen.findByLabelText(/^Nome do modelo/)).toHaveValue("");

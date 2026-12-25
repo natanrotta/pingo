@@ -121,6 +121,14 @@
     "done": "Modelo excluído. Os dados dele estão sendo apagados"
   },
   "editor": {
+    "back": "Voltar aos modelos",
+    "statusAutoSaved": "Salvo automaticamente",
+    "incompleteHint": "Para salvar o modelo, informe um nome e adicione pelo menos um campo. Se sair agora, as alterações pendentes serão perdidas.",
+    "saveError": "Falha ao salvar",
+    "leaveTitle": "Descartar alterações?",
+    "leaveHint": "As alterações que ainda não foram salvas serão perdidas.",
+    "continue": "Continuar editando",
+    "discard": "Descartar e sair",
     "untitled": "Modelo sem nome",
     "ofMax": "{{count}} de {{max}} campos",
     "required_one": "{{count}} obrigatório",
@@ -166,6 +174,9 @@
     "savedRollout": "Modelo salvo. Atualizando quem já usa"
   },
   "field": {
+    "optionsHint": "Pressione Enter para adicionar ou cole várias opções, uma por linha.",
+    "optionLimit": "O limite é de {{max}} opções.",
+    "optionTooLong": "Cada opção pode ter até {{max}} caracteres.",
     "add": "Adicionar campo",
     "edit": "Editar campo",
     "label": "Nome do campo",

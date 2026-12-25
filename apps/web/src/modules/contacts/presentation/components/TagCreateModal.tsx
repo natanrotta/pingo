@@ -26,7 +26,7 @@ interface TagCreateModalProps {
   onCreated?: (tag: Tag) => void;
 }
 
-/** A new tag: a short name and one of the eight colors, with a preview of
+/** A new tag: a short name and a palette color, with a preview of
  *  the chip it makes. A taken name is said beside the field. */
 export function TagCreateModal({
   isOpen,

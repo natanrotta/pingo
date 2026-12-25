@@ -57,13 +57,6 @@ const loadSettingsPage = () =>
 const SettingsPage = lazyWithRetry(() =>
   loadSettingsPage().then((m) => ({ default: m.SettingsPage })),
 );
-const loadCustomFieldTemplatePage = () =>
-  import("@/modules/custom-fields/presentation/pages/CustomFieldTemplatePage");
-const CustomFieldTemplatePage = lazyWithRetry(() =>
-  loadCustomFieldTemplatePage().then((m) => ({
-    default: m.CustomFieldTemplatePage,
-  })),
-);
 const loadAiActionsPage = () =>
   import("@/modules/ai-actions/presentation/pages/AiActionsPage");
 const AiActionsPage = lazyWithRetry(() =>
@@ -143,7 +136,6 @@ const PROTECTED_PAGES = [
   loadAiActionsPage,
   loadApiReferencePage,
   loadSettingsPage,
-  loadCustomFieldTemplatePage,
 ];
 
 // Dev-only styleguide: excluded from production builds, so the chunk never
@@ -303,7 +295,7 @@ export function AppRouter() {
         <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
         <Route
           path={ROUTE_PATHS.customFieldTemplate}
-          element={<CustomFieldTemplatePage />}
+          element={<SettingsPage />}
         />
         <Route path={ROUTE_PATHS.aiActions} element={<AiActionsPage />} />
         <Route

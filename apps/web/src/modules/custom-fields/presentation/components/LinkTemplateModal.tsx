@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, startTransition, Suspense, useState } from "react";
 import { Button, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { MAX_CUSTOM_TEMPLATES_PER_RECORD } from "@pingo/shared-types";
@@ -41,6 +41,8 @@ export function LinkTemplateModal({
 }: LinkTemplateModalProps) {
   const { t } = useTranslation("customFields");
   const [creating, setCreating] = useState(false);
+  // Keep the current dialog visible until the editor is ready.
+  const openEditor = () => startTransition(() => setCreating(true));
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const query = useCustomFieldTemplates({ enabled: isOpen, isFresh: true });
@@ -91,7 +93,7 @@ export function LinkTemplateModal({
         !createFirst && (!picked.length || picked.length > free)
       }
       isPrimaryLoading={isLoading}
-      onPrimaryAction={() => (createFirst ? setCreating(true) : onLink(picked))}
+      onPrimaryAction={() => (createFirst ? openEditor() : onLink(picked))}
     >
       <Stack gap="3" inert={isLoading}>
         {!empty ? (
@@ -115,7 +117,7 @@ export function LinkTemplateModal({
                 size="xs"
                 color="text.brand"
                 disabled={isFull || query.isPending}
-                onClick={() => setCreating(true)}
+                onClick={openEditor}
               >
                 <FiPlus aria-hidden />
                 {t("record.create")}
@@ -169,18 +171,21 @@ export function LinkTemplateModal({
     </AppModal>
   );
 
-  if (!creating) return selection;
   return (
     <Suspense fallback={selection}>
-      <TemplateEditor
-        template={null}
-        onCancel={() => setCreating(false)}
-        onSaved={(id) => {
-          setSearch("");
-          setChosen((current) => [...current, id]);
-          setCreating(false);
-        }}
-      />
+      {creating ? (
+        <TemplateEditor
+          template={null}
+          onCancel={() => setCreating(false)}
+          onSaved={(id) => {
+            setSearch("");
+            setChosen((current) => [...current, id]);
+            setCreating(false);
+          }}
+        />
+      ) : (
+        selection
+      )}
     </Suspense>
   );
 }

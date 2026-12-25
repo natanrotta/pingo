@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useReadTemplateUsage,
@@ -22,15 +22,39 @@ import {
 import { useNotify } from "@/shared/hooks/useNotify";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
 
-/**
- * A template being written, new (`null`) or saved, with all its fields: what
- * changes stays here until one save keeps everything. Records that have it keep
- * the version they have: a save that changes what they show first asks whether
- * it goes to them too.
- */
+const AUTOSAVE_DELAY = 1000;
+
+/** Keep the server's field ids without replacing changes made during the request.
+ * The response follows the submitted order, but local rows may have moved. */
+function withSavedIds(
+  current: TemplateDraft,
+  sent: TemplateDraft,
+  next: TemplateDraft,
+): TemplateDraft {
+  const rows = new Map(
+    sent.fields.map(({ key }, index) => [key, next.fields[index]]),
+  );
+  return {
+    ...current,
+    fields: current.fields.map((field) => {
+      const saved = rows.get(field.key);
+      return saved
+        ? {
+            ...field,
+            id: saved.id,
+            savedType: saved.type,
+            answerCount: saved.answerCount,
+          }
+        : field;
+    }),
+  };
+}
+
 export function useTemplateEditor(
   initial: CustomFieldTemplateDetail | null,
   onSaved: (id: string) => void,
+  onCreated: ((id: string) => void) | undefined,
+  pauseAutosave: boolean,
 ) {
   const { t } = useTranslation("customFields");
   const { showSuccess } = useNotify();
@@ -40,14 +64,36 @@ export function useTemplateEditor(
   );
   const [draft, setDraft] = useState<TemplateDraft>(base);
   const [errors, setErrors] = useState<TemplateErrors>({});
-  const save = useSaveCustomFieldTemplate(saved?.id ?? null);
+  const { mutate, isPending } = useSaveCustomFieldTemplate(saved?.id ?? null);
   /** The records a save would leave behind; the save waits for the answer. */
   const [asking, setAsking] = useState<CustomFieldTemplateDetail | null>(null);
   const usage = useReadTemplateUsage();
   const current = useTemplateProgress(saved);
   const isDirty = !isSameTemplate(base, draft);
   const changes = useMemo(() => templateChangesOf(base, draft), [base, draft]);
-  useUnsavedChangesGuard(isDirty);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const requestExit = useCallback(
+    (proceed: () => void) => setLeaving((pending) => pending ?? proceed),
+    [],
+  );
+  const [automatic, setAutomatic] = useState(false);
+  const [failedDraft, setFailedDraft] = useState<TemplateDraft | null>(null);
+  const [autoSaved, setAutoSaved] = useState(false);
+  const isSaving = automatic || isPending || usage.isPending;
+  const failed = failedDraft === draft;
+  const incomplete = hasErrors(templateErrorsOf(draft));
+  const canAutosave =
+    !pauseAutosave && !incomplete && !failed && !asking && !saved?.isArchived;
+  useUnsavedChangesGuard(isDirty || isSaving, requestExit);
+
+  // Wait for the last edit, including changes made during an earlier request.
+  // Run navigation only once the unsaved changes guard has been removed.
+  useEffect(() => {
+    if (leaving && !isDirty && !isSaving) {
+      setLeaving(null);
+      leaving();
+    }
+  }, [isDirty, isSaving, leaving]);
 
   const setFields = useCallback(
     (update: (fields: FieldDraft[]) => FieldDraft[]) =>
@@ -60,7 +106,16 @@ export function useTemplateEditor(
       setErrors(({ fields: _, ...rest }) => rest);
       setFields((fields) =>
         fields.some(({ key }) => key === field.key)
-          ? fields.map((each) => (each.key === field.key ? field : each))
+          ? fields.map((each) =>
+              each.key === field.key
+                ? {
+                    ...field,
+                    id: each.id,
+                    savedType: each.savedType,
+                    answerCount: each.answerCount,
+                  }
+                : each,
+            )
           : [...fields, field],
       );
     },
@@ -88,36 +143,70 @@ export function useTemplateEditor(
     setDraft(next);
   };
 
-  const send = (applyToLinked: boolean) => {
-    const input = toTemplateInput(draft);
-    save.mutate(
-      saved ? { ...input, updatedAt: saved.updatedAt, applyToLinked } : input,
-      {
-        onSuccess: (template) => {
-          showSuccess(
-            t(
-              template.rollout === "RUNNING"
-                ? "editor.savedRollout"
-                : saved
-                  ? "editor.saved"
-                  : "editor.created",
-            ),
-          );
-          // How far it got on the records that have it is told here.
-          if (template.rollout) adopt(template);
-          else onSaved(template.id);
+  const send = useCallback(
+    (applyToLinked: boolean, background = false) => {
+      setAutomatic(background);
+      const input = toTemplateInput(draft);
+      mutate(
+        saved ? { ...input, updatedAt: saved.updatedAt, applyToLinked } : input,
+        {
+          onError: () => {
+            setFailedDraft(draft);
+            setLeaving(null);
+          },
+          onSuccess: (template) => {
+            setFailedDraft(null);
+            if (background) {
+              const next = draftOfTemplate(template);
+              setSaved(template);
+              setBase(withSavedIds(draft, draft, next));
+              setDraft((current) => withSavedIds(current, draft, next));
+              setAutoSaved(true);
+              if (!saved) onCreated?.(template.id);
+              return;
+            }
+            showSuccess(
+              t(
+                template.rollout === "RUNNING"
+                  ? "editor.savedRollout"
+                  : saved
+                    ? "editor.saved"
+                    : "editor.created",
+              ),
+            );
+            // How far it got on the records that have it is told here.
+            if (template.rollout) adopt(template);
+            else onSaved(template.id);
+          },
+          onSettled: () => {
+            setAsking(null);
+            setAutomatic(false);
+          },
         },
-        onSettled: () => setAsking(null),
-      },
-    );
-  };
+      );
+    },
+    [draft, mutate, onCreated, onSaved, saved, showSuccess, t],
+  );
+
+  // Automatic saves update only the template. Updating existing records
+  // always needs the explicit scope or "Update all" confirmation.
+  useEffect(() => {
+    if (!canAutosave || !isDirty || isSaving) return;
+    // Flush on in-app navigation instead of waiting for the typing delay.
+    if (leaving) return send(false, true);
+    if (current?.rollout === "RUNNING") return;
+    const timer = window.setTimeout(() => send(false, true), AUTOSAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [canAutosave, current?.rollout, isDirty, isSaving, leaving, send]);
 
   const submit = () => {
+    if (isSaving || !isDirty) return;
     const found = templateErrorsOf(draft);
     setErrors(found);
     if (hasErrors(found)) return;
     if (!saved || changes.length === 0) return send(false);
     usage.mutate(saved.id, {
+      onError: () => setFailedDraft(draft),
       onSuccess: (now) =>
         now.contactCount + now.dealCount > 0 ? setAsking(now) : send(false),
     });
@@ -146,7 +235,14 @@ export function useTemplateEditor(
     draft,
     errors,
     isDirty,
-    isSaving: save.isPending || usage.isPending,
+    isSaving,
+    automatic,
+    autoSaved,
+    failed,
+    incomplete,
+    confirmDiscard: !isSaving && isDirty && !canAutosave ? leaving : null,
+    requestExit,
+    keepEditing: () => setLeaving(null),
     change: (changes: Partial<Omit<TemplateDraft, "fields">>) => {
       if (changes.name?.trim()) setErrors(({ name: _, ...rest }) => rest);
       setDraft((current) => ({ ...current, ...changes }));

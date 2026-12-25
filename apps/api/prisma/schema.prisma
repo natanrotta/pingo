@@ -1088,6 +1088,14 @@ enum tag_color {
   pink
   red
   gray
+  indigo
+  petrol
+  mint
+  lime
+  violet
+  fuchsia
+  wine
+  slate
 }
 
 /// A phone in E.164. A user's phone and a contact's never clash: one person can

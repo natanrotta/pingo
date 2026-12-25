@@ -321,7 +321,7 @@ export const semanticTokens = defineSemanticTokens({
         "4": { value: { _light: "#0f7f60", _dark: "#4cc3a5" } },
       },
     },
-    // The dot of a contact tag: the eight keys of `TAG_COLORS`
+    // The dot of a contact tag: the keys of `TAG_COLORS`
     // (`@pingo/shared-types`). The dot is colored; where a tag is picked its
     // chip takes a faint wash of it (`TAG_TINTS`, web), elsewhere it is gray.
     tag: {
@@ -332,6 +332,14 @@ export const semanticTokens = defineSemanticTokens({
       purple: { value: { _light: "#6550c9", _dark: "#a594ff" } },
       pink: { value: { _light: "#c2417a", _dark: "#f06ba8" } },
       red: { value: { _light: "#cd2b31", _dark: "#ff6369" } },
+      indigo: { value: { _light: "#3949b0", _dark: "#7385ff" } },
+      petrol: { value: { _light: "#12526a", _dark: "#3395ad" } },
+      mint: { value: { _light: "#329052", _dark: "#94e8be" } },
+      lime: { value: { _light: "#668514", _dark: "#b0d956" } },
+      violet: { value: { _light: "#9339c7", _dark: "#ce8bff" } },
+      fuchsia: { value: { _light: "#b522a2", _dark: "#e75cdb" } },
+      wine: { value: { _light: "#891e49", _dark: "#d44c73" } },
+      slate: { value: { _light: "#475569", _dark: "#7d90ac" } },
       gray: {
         value: {
           _light: "{colors.neutral.500}",

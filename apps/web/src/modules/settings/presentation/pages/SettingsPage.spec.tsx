@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { makeAiNoticeSettings } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
@@ -150,6 +151,41 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />, at);
     expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(/^Campos personalizados/)).toBeNull();
+  });
+
+  it("keeps the settings header and navigation mounted when opening a new model", async () => {
+    seat.active.features.push("CONTACTS");
+    customFields.listTemplates.mockResolvedValue([]);
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path={ROUTE_PATHS.settings} element={<SettingsPage />} />
+          <Route
+            path={ROUTE_PATHS.customFieldTemplate}
+            element={<SettingsPage />}
+          />
+        </Routes>,
+        { initialEntries: ["/settings?tab=custom-fields"] },
+      );
+      const header = screen.getByRole("heading", { name: "Configurações" });
+      const nav = navItem(/^Campos personalizados/);
+      await userEvent.click(
+        await screen.findByRole("link", { name: /Novo modelo/ }),
+      );
+      expect(screen.getByLabelText(/^Nome do modelo/)).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Configurações" })).toBe(
+        header,
+      );
+      expect(navItem(/^Campos personalizados/)).toBe(nav);
+      expect(nav).toHaveAttribute("aria-current", "page");
+      await userEvent.click(
+        screen.getByRole("link", { name: "Voltar aos modelos" }),
+      );
+      expect(await screen.findByText("Nenhum modelo ainda")).toBeVisible();
+      expect(navItem(/^Campos personalizados/)).toBe(nav);
+    } finally {
+      seat.active.features.pop();
+    }
   });
 
   it("opens Perfil for an old link to Segurança, or an unknown section", () => {

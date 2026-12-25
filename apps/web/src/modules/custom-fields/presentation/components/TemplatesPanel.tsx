@@ -138,13 +138,17 @@ export function TemplatesPanel() {
                   gap="3"
                   position="relative"
                   transition="background-color 150ms ease"
+                  bg={template.isArchived ? "bg.muted" : undefined}
                   _hover={{ bg: "bg.hover" }}
                   px="4"
                   py="3.5"
                   borderTopWidth={index === 0 ? 0 : "1px"}
                   borderColor="border.subtle"
                 >
-                  <ToneTile icon={FiLayoutTemplate} tone="info" />
+                  <ToneTile
+                    icon={template.isArchived ? FiArchive : FiLayoutTemplate}
+                    tone={template.isArchived ? "neutral" : "info"}
+                  />
                   <Flex
                     flex="1"
                     minW={0}
@@ -159,7 +163,16 @@ export function TemplatesPanel() {
                           maxW="full"
                           fontSize="sm"
                           fontWeight="semibold"
-                          color="text.primary"
+                          color={
+                            template.isArchived
+                              ? "text.secondary"
+                              : "text.primary"
+                          }
+                          textDecoration="none"
+                          _hover={{
+                            textDecoration: "none",
+                            color: "text.brand",
+                          }}
                           position="static"
                           _after={{
                             content: '""',
@@ -187,9 +200,8 @@ export function TemplatesPanel() {
                     <Flex gap="1.5" wrap="wrap">
                       {template.isArchived ? (
                         <StatusBadge
-                          status="neutral"
+                          status="warning"
                           label={t("panel.archived")}
-                          hideDot
                         />
                       ) : null}
                       {!template.isArchived && template.appliesToContacts ? (
