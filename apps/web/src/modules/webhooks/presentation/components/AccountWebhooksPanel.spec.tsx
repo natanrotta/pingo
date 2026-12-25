@@ -63,6 +63,11 @@ const open = (features?: PlatformFeature[]) =>
   );
 const row = async (address = "crm.example.com/hook") =>
   (await screen.findByText(address)).closest("li") as HTMLElement;
+/** In one go: each key would draw the whole form again. */
+const fill = async (field: HTMLElement, text: string) => {
+  await userEvent.click(field);
+  await userEvent.paste(text);
+};
 const choose = async (item: string) => {
   await userEvent.click(
     await screen.findByRole("button", {
@@ -108,7 +113,7 @@ describe("AccountWebhooksPanel", () => {
       within(dialog).getByText("Escolha pelo menos um evento."),
     ).toBeVisible();
 
-    await userEvent.type(
+    await fill(
       within(dialog).getByLabelText("URL"),
       "https://crm.example.com/hook",
     );
@@ -169,7 +174,7 @@ describe("AccountWebhooksPanel", () => {
     expect(within(dialog).queryByText(hint)).toBeNull();
     const field = within(dialog).getByLabelText("URL");
     await userEvent.clear(field);
-    await userEvent.type(field, url);
+    await fill(field, url);
     expect(within(dialog).getByText(hint)).toBeVisible();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Salvar" }),
