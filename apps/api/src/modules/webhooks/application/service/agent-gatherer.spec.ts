@@ -1,6 +1,7 @@
 import {
   AGENT_EVENT_TYPES,
   type AgentReachDTO,
+  type MessageEventType,
   PLATFORM_FEATURES,
 } from "@pingo/shared-types";
 import type { AccountEventRecord } from "@modules/activity/domain/value-object/event-message";
@@ -278,16 +279,26 @@ describe("AgentGatherer", () => {
 
   describe("what is with nobody", () => {
     it("wakes who looks after it, in the pipelines and devices it chose", async () => {
-      const { gather, audience } = setup(
+      const { gather } = setup(
         { id: "all", reach: unassigned() },
         { id: "p1", reach: unassigned({ pipelineIds: ["p1"] }) },
         { id: "v2", reach: unassigned({ deviceIds: ["v2"] }) },
         { id: "own" },
       );
-      audience.devicesOf.mockResolvedValue(new Map([["h1", "v1"]]));
       const free = await gather([
         event("deal.created", { pipelineId: "p2" }),
-        event("chat.started", { chatId: "h1", contactId: "c1" }),
+        event(
+          "chat.started",
+          { chatId: "h1", contactId: "c1" },
+          {
+            payload: {
+              by: "contact",
+              channel: "WHATSAPP",
+              chatId: "h1",
+              deviceId: "v1",
+            },
+          },
+        ),
       ]);
       expect(heard(free)).toEqual([
         ["all", "deal:d1", 1],
@@ -318,5 +329,116 @@ describe("AgentGatherer", () => {
       expect(await whoHears([holder(free)])).toEqual(["all", "p1"]);
       expect(await whoHears([holder({ pipelineId: "p1" })])).toEqual([]);
     });
+  });
+
+  describe("a message", () => {
+    const message = (
+      subject: Partial<AccountEventRecord["subject"]> = {},
+      isGroup = false,
+      type: MessageEventType = "chat.message_received",
+      data: Partial<AccountEventRecord> = {},
+    ) =>
+      event(
+        type,
+        { chatId: "h1", contactId: isGroup ? null : "c1", ...subject },
+        {
+          payload: {
+            chatId: "h1",
+            channel: "WHATSAPP",
+            deviceId: "v1",
+            messageId: "m1",
+            messageType: "text",
+            isGroup,
+            by: "contact",
+          },
+          ...data,
+        },
+      );
+    const all = { reach: unassigned() };
+
+    it("wakes who has the chat, once for what comes together", async () => {
+      const { gather, audience } = setup({ id: "g1" }, { id: "all", ...all });
+      const mine = { assignee: agentRef("g1") };
+      const works = await gather([message(mine), message(mine)]);
+      expect(heard(works)).toEqual([["g1", "chat:h1", 2]]);
+      expect(works[0]).toMatchObject({
+        eventTypes: ["chat.message_received"],
+        dueAt: after(15_000),
+        gatherUntil: after(60_000),
+      });
+      // Whose it is was already said.
+      expect(audience.holdersOf).toHaveBeenCalledExactlyOnceWith(ACCOUNT, []);
+    });
+
+    it("that the agent sent does not wake it; that it was not sent does", async () => {
+      const { gather } = setup({ id: "g1" });
+      const mine = { assignee: agentRef("g1") };
+      const sent = message(mine, false, "chat.message_sent", {
+        actor: { type: "agent", id: "g1", key: "g1", name: "g1" },
+      });
+      expect(await gather([sent])).toEqual([]);
+      const failed = message(mine, false, "chat.message_failed");
+      expect(heard(await gather([sent, failed]))).toEqual([
+        ["g1", "chat:h1", 1],
+      ]);
+    });
+
+    it("with nobody in the chat is of who has the contact's deal", async () => {
+      const { gather, audience } = setup(
+        { id: "g1" },
+        { id: "g2" },
+        { id: "all", ...all },
+      );
+      const whoHears = async (holders: ContactHolder[]) => {
+        audience.holdersOf.mockResolvedValue(holders);
+        return (await gather([message()])).map(({ agentId }) => agentId);
+      };
+      const deal = { pipelineId: "p1" };
+      expect(await whoHears([holder({ ...deal, agentId: "g1" })])).toEqual([
+        "g1",
+      ]);
+      // A person has it: no agent answers.
+      expect(await whoHears([holder(deal)])).toEqual([]);
+      expect(await whoHears([holder({ ...deal, isFree: true })])).toEqual([
+        "all",
+      ]);
+      // Who has another chat of the contact has not this one.
+      expect(
+        await whoHears([holder({ deviceId: "v2", agentId: "g2" })]),
+      ).toEqual(["all"]);
+    });
+
+    it("in a group wakes only who was given the group", async () => {
+      const { gather } = setup({ id: "g1" }, { id: "all", ...all });
+      expect(await gather([message({}, true)])).toEqual([]);
+      const mine = { assignee: agentRef("g1") };
+      expect(heard(await gather([message(mine, true)]))).toEqual([
+        ["g1", "chat:h1", 1],
+      ]);
+    });
+
+    it.each(["chat.updated", "chat.assigned", "chat.deleted"] as const)(
+      "of a group with nobody, %s wakes nobody",
+      async (type) => {
+        const { gather } = setup({ id: "all", ...all });
+        const about = (isGroup: boolean) =>
+          event(
+            type,
+            { chatId: "h1" },
+            {
+              payload: {
+                chatId: "h1",
+                channel: "WHATSAPP",
+                deviceId: "v1",
+                isGroup,
+              },
+            },
+          );
+        expect(await gather([about(true)])).toEqual([]);
+        expect(heard(await gather([about(false)]))).toEqual([
+          ["all", "chat:h1", 1],
+        ]);
+      },
+    );
   });
 });

@@ -34,4 +34,7 @@ export interface IAccountEventFeedRepository {
     accountId: string,
     limit: number,
   ): Promise<AccountEventRecord[]>;
+  /** Deletes what is told and not kept (`MESSAGE_EVENT_TYPES`), of every
+   *  account, written before this. */
+  purgeMessages(before: Date): Promise<number>;
 }

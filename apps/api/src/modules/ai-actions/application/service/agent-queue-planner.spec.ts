@@ -44,12 +44,12 @@ describe("AgentQueuePlanner", () => {
   it("holds what the brake stops", async () => {
     const { works, sut } = setup();
     const work = waitingWork("a");
-    const { subject } = work;
+    const { subject, eventTypes } = work;
     works.state.mockResolvedValue(
       queueState([work], {
         given: [
-          { subject, at: new Date() },
-          { subject, at: new Date() },
+          { subject, eventTypes, at: new Date() },
+          { subject, eventTypes, at: new Date() },
         ],
       }),
     );

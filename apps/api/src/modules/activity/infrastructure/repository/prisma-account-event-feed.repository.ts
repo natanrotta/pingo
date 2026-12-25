@@ -4,6 +4,7 @@ import type {
   AccountEventType,
   WebhookAssigneeDTO,
 } from "@pingo/shared-types";
+import { deleteInBatches } from "@core/database/delete-in-batches";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
@@ -187,5 +188,21 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
       Prisma.sql`e.ordinal`,
       limit,
     );
+  }
+
+  async purgeMessages(before: Date): Promise<number> {
+    try {
+      // As written in `account_event_message_idx`, or it is not used.
+      return await deleteInBatches(async (limit) => ({
+        count: await prisma.$executeRaw`
+          DELETE FROM account_event WHERE id IN (
+            SELECT id FROM account_event
+            WHERE type LIKE 'chat.message%' AND created_at < ${before}
+            ORDER BY created_at
+            LIMIT ${limit})`,
+      }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
   }
 }

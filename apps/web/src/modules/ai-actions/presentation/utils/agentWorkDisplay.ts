@@ -18,13 +18,14 @@ export const WORK_TONES: Record<AgentWorkStatus, StatusTone> = {
 
 /** The types of what happened, each once and in order, and how many events
  *  there are past the ones the list brings. */
-export function workEvents({ events, eventCount }: AgentWork): {
-  types: AgentWork["events"][number]["type"][];
+export function workEvents({ events, eventTypes, eventCount }: AgentWork): {
+  types: AgentWork["eventTypes"];
   more: number;
 } {
   return {
-    types: [...new Set(events.map(({ type }) => type))],
-    more: Math.max(eventCount - events.length, 0),
+    types: eventTypes,
+    // With none left to list (the messages of a month ago), only the types.
+    more: events.length > 0 ? eventCount - events.length : 0,
   };
 }
 

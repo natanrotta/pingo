@@ -35,9 +35,6 @@ export const mockAudience = () => ({
   holdersOf: vi
     .fn<IAccountEventRelayRepository["holdersOf"]>()
     .mockResolvedValue([]),
-  devicesOf: vi
-    .fn<IAccountEventRelayRepository["devicesOf"]>()
-    .mockResolvedValue(new Map()),
   askersOf: vi
     .fn<IAccountEventRelayRepository["askersOf"]>()
     .mockResolvedValue(new Map()),

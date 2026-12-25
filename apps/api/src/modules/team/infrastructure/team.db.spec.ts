@@ -5,6 +5,7 @@ import { PrismaLoginChallenge } from "@modules/auth/infrastructure/repository/pr
 import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
+import { addWhatsAppChat } from "@test/chats";
 import { noTestDatabase } from "@test/database";
 import { PrismaSessionStore } from "@modules/auth/infrastructure/repository/prisma-session-store";
 import { PrismaUserRepository } from "@modules/user/infrastructure/repository/prisma-user-repository";
@@ -181,6 +182,54 @@ describe.skipIf(noTestDatabase)("team isolation", () => {
     });
     await team.change(actor, member.id, "REMOVE", "USER", []);
     expect((await read())?.active).toBeUndefined();
+  });
+
+  it("a message saved in a chat of who is leaving waits for nobody", async () => {
+    const owner = await signup(),
+      member = await signup();
+    const { accountId } = owner;
+    const { id } = await prisma.account_membership.create({
+      data: { account_id: accountId, user_id: member.id, role: "USER" },
+    });
+    const { id: deviceId } = await prisma.device.create({
+      data: { account_id: accountId, name: "d", signing_secret: "s" },
+    });
+    const chat = await addWhatsAppChat({ accountId, deviceId }, "1@lid", {
+      assignee_user_id: member.id,
+    });
+    let leaving!: Promise<void>;
+    await prisma.$transaction(async (tx) => {
+      // A message takes its chat first, and its event refers to the account.
+      await tx.$executeRaw`SELECT 1 FROM chat WHERE id = ${chat.id} FOR UPDATE`;
+      leaving = team.change(
+        { userId: owner.id, accountId },
+        id,
+        "REMOVE",
+        "USER",
+        [],
+      );
+      await vi.waitFor(async () => {
+        const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        expect(row!.waiting).toBeGreaterThan(0);
+      }, 4_000);
+      await tx.account_event.create({
+        data: {
+          id: randomUUID(),
+          account_id: accountId,
+          type: "chat.message_received",
+          chat_id: chat.id,
+          source: "system",
+          payload: {},
+          occurred_at: new Date(),
+        },
+      });
+    });
+    await leaving;
+    expect(
+      await prisma.chat.findUniqueOrThrow({ where: { id: chat.id } }),
+    ).toMatchObject({ assignee_user_id: null });
   });
 
   it("requires transfer before closing a shared account and keeps its new owner active", async () => {

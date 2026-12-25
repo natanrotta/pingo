@@ -127,8 +127,7 @@ describe("ContactsController", () => {
       "contact.untagged",
       "contact.merged",
       "contact.deleted",
-      "chat.started",
-      "chat.assigned",
+      ...ACCOUNT_EVENT_TYPES.filter((type) => type.startsWith("chat.")),
     ]);
     expect(await typesFor(["PIPELINE", "AI_ACTIONS"])).toEqual(
       expect.arrayContaining(["deal.won", "action.decided", "handoff.opened"]),

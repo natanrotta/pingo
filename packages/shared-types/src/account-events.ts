@@ -6,8 +6,31 @@
 
 import type { AssigneeDTO } from "./assignee.js";
 import type { ContactSource } from "./contacts.js";
+import type { StoredMessageType } from "./conversations.js";
 import type { DeviceType } from "./devices.js";
 import type { PlatformFeature } from "./features.js";
+
+/**
+ * What happens to a message of a chat, one fact each, on every channel. They
+ * are told, not kept: they are in no history, and leave the log after
+ * `MESSAGE_EVENT_DAYS`. An import of old messages tells none.
+ */
+export const MESSAGE_EVENT_TYPES = [
+  "chat.message_received",
+  /** The channel took it. */
+  "chat.message_sent",
+  "chat.message_delivered",
+  "chat.message_read",
+  "chat.message_failed",
+  "chat.message_edited",
+  /** For everyone. */
+  "chat.message_deleted",
+  "chat.message_reacted",
+] as const;
+
+export type MessageEventType = (typeof MESSAGE_EVENT_TYPES)[number];
+
+export const MESSAGE_EVENT_DAYS = 30;
 
 export const ACCOUNT_EVENT_TYPES = [
   "contact.created",
@@ -28,6 +51,9 @@ export const ACCOUNT_EVENT_TYPES = [
   "deal.removed",
   "chat.started",
   "chat.assigned",
+  "chat.updated",
+  "chat.deleted",
+  ...MESSAGE_EVENT_TYPES,
   "action.requested",
   "action.decided",
   "action.failed",
@@ -36,6 +62,18 @@ export const ACCOUNT_EVENT_TYPES = [
 ] as const;
 
 export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];
+
+export const isMessageEvent = (
+  type: AccountEventType,
+): type is MessageEventType =>
+  (MESSAGE_EVENT_TYPES as readonly string[]).includes(type);
+
+/** What a history shows. */
+export type HistoryEventType = Exclude<AccountEventType, MessageEventType>;
+
+export const HISTORY_EVENT_TYPES = ACCOUNT_EVENT_TYPES.filter(
+  (type): type is HistoryEventType => !isMessageEvent(type),
+);
 
 /** The surface a change came through: `whatsapp` is an answer to a notice,
  *  `system` is Pingo itself. */
@@ -114,6 +152,27 @@ export interface AssignedPayloadDTO {
   taken: boolean;
 }
 
+/** Which chat, and where. The last two are absent on what happened before
+ *  they were kept. */
+export interface ChatPayloadDTO {
+  chatId: string;
+  channel: DeviceType;
+  deviceId?: string;
+  isGroup?: boolean;
+}
+
+/** Which message, and whose. What it says is read with its chat. */
+export interface MessagePayloadDTO extends ChatPayloadDTO {
+  deviceId: string;
+  messageId: string;
+  messageType: StoredMessageType;
+  isGroup: boolean;
+  /** Who did it (sent, edited, deleted, reacted); of a delivery, a read or a
+   *  failure, who had sent it. `contact` is also a member of a group, `device`
+   *  the phone or another tool on the same number. */
+  by: "contact" | "user" | "agent" | "api" | "device";
+}
+
 /**
  * Ids, states and the names of the moment. Never the text of a message, the
  * value of a custom field, or who a contact is (name, phone, e-mail): this
@@ -152,12 +211,31 @@ export interface AccountEventPayloads {
   "deal.reopened": { stageId: string; stageName: string };
   "deal.assigned": AssignedPayloadDTO;
   "deal.removed": { pipelineName: string; stageName: string };
-  "chat.started": {
+  "chat.started": ChatPayloadDTO & {
     by: "contact" | "user" | "agent" | "device";
-    channel: DeviceType;
-    chatId: string;
   };
-  "chat.assigned": AssignedPayloadDTO & { channel: DeviceType; chatId: string };
+  "chat.assigned": AssignedPayloadDTO & ChatPayloadDTO;
+  /** Of a group: a person's are the contact's. */
+  "chat.updated": ChatPayloadDTO & { fields: ("name" | "avatar")[] };
+  "chat.deleted": ChatPayloadDTO;
+  "chat.message_received": MessagePayloadDTO;
+  "chat.message_sent": MessagePayloadDTO;
+  "chat.message_delivered": MessagePayloadDTO;
+  "chat.message_read": MessagePayloadDTO;
+  /** `reason` is Pingo's or the channel's code for it. */
+  "chat.message_failed": MessagePayloadDTO & { reason: string | null };
+  "chat.message_edited": MessagePayloadDTO;
+  "chat.message_deleted": MessagePayloadDTO;
+  /** `by` is who reacted. The two of the message are null when it is not
+   *  stored. */
+  "chat.message_reacted": Omit<
+    MessagePayloadDTO,
+    "messageId" | "messageType"
+  > & {
+    messageId: string | null;
+    messageType: StoredMessageType | null;
+    removed: boolean;
+  };
   /** An agent asked for a person's yes. */
   "action.requested": { kind: string; title: string };
   "action.decided": {
@@ -174,7 +252,7 @@ export interface AccountEventPayloads {
 
 /** One line of a history. The text is written by the dashboard. */
 export type AccountEventDTO = {
-  [Type in AccountEventType]: {
+  [Type in HistoryEventType]: {
     id: string;
     type: Type;
     /** Who did it; `null` is Pingo or the contact. */
@@ -187,7 +265,7 @@ export type AccountEventDTO = {
     payload: AccountEventPayloads[Type];
     occurredAt: string;
   };
-}[AccountEventType];
+}[HistoryEventType];
 
 /** `GET /deals/:id/history` and `GET /contacts/:id/history` 200: the newest
  *  first. */

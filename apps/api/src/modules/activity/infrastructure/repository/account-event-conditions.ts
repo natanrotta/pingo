@@ -14,10 +14,11 @@ export const contactPerson = (
     WHERE c.account_id = ${accountId})
   SELECT id FROM person)`;
 
-/** The events of a chat, only of these channels. */
+/** The events of a chat, only of these channels: every one of them says its
+ *  own, and no other event has one. */
 export const ofChannels = (channels: readonly string[]): Prisma.Sql =>
-  Prisma.sql`(e.type NOT IN ('chat.started', 'chat.assigned')
-    OR e.payload->>'channel' = ANY(${[...channels]}::text[]))`;
+  Prisma.sql`COALESCE(
+    e.payload->>'channel' = ANY(${[...channels]}::text[]), true)`;
 
 /** Leaves only the first of the rows of a chat's start, one per open deal of
  *  the contact. */

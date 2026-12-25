@@ -54,6 +54,7 @@ const setup = (events: AccountEventRecord[], lastSeq = 0) => {
     listUnnumbered: vi.fn(async (_account: string, limit: number) =>
       waiting.slice(0, limit),
     ),
+    purgeMessages: vi.fn<IAccountEventFeedRepository["purgeMessages"]>(),
   };
   const relays = {
     ...mockAudience(),

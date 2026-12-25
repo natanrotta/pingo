@@ -3,6 +3,7 @@
  * CRM (`account-events.ts`), each choosing the events and the pipelines.
  */
 
+import { isMessageEvent } from "./account-events.js";
 import type {
   AccountEventPayloads,
   AccountEventSource,
@@ -169,11 +170,27 @@ const ID = {
   action: "3f0c2a5e-0000-4000-8000-00000000000b",
   event: "3f0c2a5e-0000-4000-8000-00000000000c",
   other: "3f0c2a5e-0000-4000-8000-00000000000d",
+  device: "3f0c2a5e-0000-4000-8000-00000000000e",
+  message: "3f0c2a5e-0000-4000-8000-00000000000f",
 } as const;
 
 const USER = { type: "user", id: ID.user } as const;
 const AGENT = { type: "agent", id: ID.agent, name: "SDR" } as const;
 const TAGS = { tags: [{ id: ID.tag, label: "VIP" }] };
+
+const CHAT = {
+  chatId: ID.chat,
+  channel: "WHATSAPP",
+  deviceId: ID.device,
+  isGroup: false,
+} as const;
+const RECEIVED = {
+  ...CHAT,
+  messageId: ID.message,
+  messageType: "text",
+  by: "contact",
+} as const;
+const SENT = { ...RECEIVED, by: "user" } as const;
 
 const SAMPLES: {
   [Type in AccountEventType]: AccountEventMessagePayload<Type>;
@@ -204,14 +221,18 @@ const SAMPLES: {
   "deal.reopened": { stageId: ID.stage, stageName: "Contato" },
   "deal.assigned": { to: AGENT, from: USER, taken: false },
   "deal.removed": { pipelineName: "Vendas", stageName: "Contato" },
-  "chat.started": { by: "contact", channel: "WHATSAPP", chatId: ID.chat },
-  "chat.assigned": {
-    to: AGENT,
-    from: null,
-    taken: false,
-    channel: "WHATSAPP",
-    chatId: ID.chat,
-  },
+  "chat.started": { ...CHAT, by: "contact" },
+  "chat.assigned": { ...CHAT, to: AGENT, from: null, taken: false },
+  "chat.updated": { ...CHAT, isGroup: true, fields: ["name"] },
+  "chat.deleted": CHAT,
+  "chat.message_received": RECEIVED,
+  "chat.message_sent": SENT,
+  "chat.message_delivered": SENT,
+  "chat.message_read": SENT,
+  "chat.message_failed": { ...SENT, reason: "expired" },
+  "chat.message_edited": RECEIVED,
+  "chat.message_deleted": RECEIVED,
+  "chat.message_reacted": { ...RECEIVED, removed: false },
   "action.requested": { kind: "send_message" },
   "action.decided": {
     kind: "send_message",
@@ -246,6 +267,11 @@ export function sampleAccountEvent(
   const isDeal = isAbout(type, "deal");
   const isChat = isAbout(type, "chat");
   const byAgent = type === "action.requested" || type === "action.failed";
+  // Of the channel, except for what was sent.
+  const byNobody =
+    type === "chat.started" ||
+    type === "chat.updated" ||
+    (isMessageEvent(type) && type !== "chat.message_sent");
   const aiActionId =
     isAbout(type, "action") || isAbout(type, "handoff") ? ID.action : null;
   return {
@@ -253,15 +279,15 @@ export function sampleAccountEvent(
     type,
     seq: 1284,
     timestamp,
-    actor:
-      type === "chat.started"
-        ? null
-        : byAgent || type === "handoff.opened"
-          ? { type: "agent", id: ID.agent, key: "sdr", name: "SDR" }
-          : USER,
-    source: type === "chat.started" ? "system" : byAgent ? "mcp" : "dashboard",
+    actor: byNobody
+      ? null
+      : byAgent || type === "handoff.opened"
+        ? { type: "agent", id: ID.agent, key: "sdr", name: "SDR" }
+        : USER,
+    source: byNobody ? "system" : byAgent ? "mcp" : "dashboard",
     data: {
-      contactId: ID.contact,
+      // A group has no contact.
+      contactId: type === "chat.updated" ? null : ID.contact,
       dealId: isDeal ? ID.deal : null,
       pipelineId: isDeal ? ID.pipeline : null,
       chatId: isChat || aiActionId ? ID.chat : null,

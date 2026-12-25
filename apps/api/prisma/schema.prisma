@@ -2046,7 +2046,8 @@ model account_event {
   account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   works   agent_work_event[]
 
-  // `account_event_unnumbered_idx` and `account_event_batch_idx` (partial).
+  // `account_event_unnumbered_idx`, `account_event_batch_idx` and
+  // `account_event_message_idx` (partial).
   @@unique([account_id, seq])
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@index([account_id, contact_id, occurred_at(sort: Desc), id])

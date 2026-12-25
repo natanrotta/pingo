@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
 import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
@@ -150,7 +151,12 @@ describe("AssignChatUseCase", () => {
       code: ErrorCodes.CHAT_NOT_FOUND,
     });
 
-    await conversations.deleteChat("account-1", chatId, new Date());
+    await conversations.deleteChat(
+      "account-1",
+      chatId,
+      new Date(),
+      SYSTEM_ORIGIN,
+    );
     await expect(assign(toUser)).rejects.toMatchObject({
       code: ErrorCodes.CHAT_NOT_FOUND,
     });

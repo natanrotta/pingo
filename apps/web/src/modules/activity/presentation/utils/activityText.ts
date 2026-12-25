@@ -130,6 +130,15 @@ export function activityText(event: AccountEventDTO, t: Translate): string {
         t,
         t(`common:deviceType.${event.payload.channel}`),
       );
+    case "chat.updated":
+      return t("chat.updated", {
+        fields: event.payload.fields.map((f) => t(`field.${f}`)).join(", "),
+        channel: t(`common:deviceType.${event.payload.channel}`),
+      });
+    case "chat.deleted":
+      return t("chat.deleted", {
+        channel: t(`common:deviceType.${event.payload.channel}`),
+      });
     case "action.requested":
       return t("action.requested", { title: event.payload.title });
     case "action.decided":

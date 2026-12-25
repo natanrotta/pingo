@@ -12,6 +12,7 @@ const work = (id: string) =>
     label: "Ana",
     state: "done",
     events: [],
+    eventTypes: [],
     eventCount: 1,
     dueAt: NOW,
     attempts: 1,

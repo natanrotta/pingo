@@ -79,15 +79,21 @@ export async function releaseChats(
   const userId = holder.type === "user" ? holder.userId : null;
   const agentId = holder.type === "agent" ? holder.agentId : null;
   const released = await tx.$queryRaw<
-    { id: string; contact_id: string | null; type: DeviceType }[]
+    {
+      id: string;
+      device_id: string;
+      contact_id: string | null;
+      type: DeviceType;
+      is_group: boolean;
+    }[]
   >`
     WITH released AS (
       UPDATE chat SET assignee_user_id = NULL, assignee_agent_id = NULL,
         updated_at = now()
       WHERE account_id = ${accountId} AND deleted_at IS NULL
         AND (assignee_user_id = ${userId} OR assignee_agent_id = ${agentId})
-      RETURNING id, device_id, contact_id, type)
-    SELECT id, contact_id, type::text AS type,
+      RETURNING id, device_id, contact_id, type, is_group)
+    SELECT id, device_id, contact_id, type::text AS type, is_group,
       live_event(${accountId}, 'chat.updated', device_id, id, NULL)::text
     FROM released`;
   if (released.length === 0) return 0;
@@ -105,6 +111,8 @@ export async function releaseChats(
         ...assignedPayload(origin.actor, null, from),
         channel: chat.type,
         chatId: chat.id,
+        deviceId: chat.device_id,
+        isGroup: chat.is_group,
       },
     })),
   );

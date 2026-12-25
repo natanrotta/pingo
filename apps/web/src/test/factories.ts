@@ -380,6 +380,7 @@ export const makeAgentWork = (
   subject: { type: "deal", id: "d1", label: "Odonto Prime" },
   status: "gathering",
   events: [{ id: "e1", type: "deal.stage_moved", occurredAt: DATE }],
+  eventTypes: ["deal.stage_moved"],
   eventCount: 1,
   attempts: 0,
   error: null,

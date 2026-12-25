@@ -337,7 +337,12 @@ describe.skipIf(noTestDatabase)(
         ).resolves.toBe("chat_not_found");
         expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
 
-        await sut.deleteChat(device.accountId, chat.id, new Date());
+        await sut.deleteChat(
+          device.accountId,
+          chat.id,
+          new Date(),
+          SYSTEM_ORIGIN,
+        );
         await expect(
           sut.setAssignee(device.accountId, chat.id, toUser, SYSTEM_ORIGIN),
         ).resolves.toBe("chat_not_found");
@@ -436,7 +441,12 @@ describe.skipIf(noTestDatabase)(
           await sut.claimChatForAgent(device.accountId, chat.id, agent.id);
         }
         await sut.claimChatForAgent(device.accountId, others!.id, another.id);
-        await sut.deleteChat(device.accountId, deleted!.id, new Date());
+        await sut.deleteChat(
+          device.accountId,
+          deleted!.id,
+          new Date(),
+          SYSTEM_ORIGIN,
+        );
 
         expect(await sut.countChatsByAgent(device.accountId)).toEqual(
           new Map([
@@ -1800,7 +1810,9 @@ describe.skipIf(noTestDatabase)(
         await add(kept, "oi kept", 1);
         await add(gone, "oi gone", 2);
 
-        expect(await sut.deleteChat(device.accountId, gone.id, NOW)).toBe(true);
+        expect(
+          await sut.deleteChat(device.accountId, gone.id, NOW, SYSTEM_ORIGIN),
+        ).toBe(true);
 
         expect((await previews([device.deviceId])).map(({ id }) => id)).toEqual(
           [kept.id],
@@ -1840,7 +1852,7 @@ describe.skipIf(noTestDatabase)(
         });
         const message = await add(gone, "oi", 1);
 
-        await sut.deleteChat(device.accountId, gone.id, NOW);
+        await sut.deleteChat(device.accountId, gone.id, NOW, SYSTEM_ORIGIN);
 
         expect(
           await sut.findChat(device.accountId, device.deviceId, "gone@lid"),
@@ -1876,16 +1888,21 @@ describe.skipIf(noTestDatabase)(
 
       it("is idempotent, and never deletes a chat of another account", async () => {
         const gone = await addChat(device, "gone@lid", 1);
-        await sut.deleteChat(device.accountId, gone.id, NOW);
+        await sut.deleteChat(device.accountId, gone.id, NOW, SYSTEM_ORIGIN);
         expect(
-          await sut.deleteChat(device.accountId, gone.id, new Date()),
+          await sut.deleteChat(
+            device.accountId,
+            gone.id,
+            new Date(),
+            SYSTEM_ORIGIN,
+          ),
         ).toBe(true);
         expect((await chatRow(gone)).deleted_at).toEqual(NOW);
 
         const theirs = await addChat(other, "a@lid", 1);
-        expect(await sut.deleteChat(device.accountId, theirs.id, NOW)).toBe(
-          false,
-        );
+        expect(
+          await sut.deleteChat(device.accountId, theirs.id, NOW, SYSTEM_ORIGIN),
+        ).toBe(false);
         expect((await chatRow(theirs)).deleted_at).toBeNull();
       });
 
@@ -1897,7 +1914,7 @@ describe.skipIf(noTestDatabase)(
         async (type) => {
           const chat = await addChat(device, "back@lid", 1);
           await add(chat, "old", 1);
-          await sut.deleteChat(device.accountId, chat.id, NOW);
+          await sut.deleteChat(device.accountId, chat.id, NOW, SYSTEM_ORIGIN);
 
           await expect(
             add(
@@ -1924,7 +1941,7 @@ describe.skipIf(noTestDatabase)(
           waiting_since: at(1),
         });
 
-        await sut.deleteChat(device.accountId, chat.id, NOW);
+        await sut.deleteChat(device.accountId, chat.id, NOW, SYSTEM_ORIGIN);
 
         expect(await chatRow(chat)).toMatchObject({
           unread_count: 0,
@@ -1942,9 +1959,9 @@ describe.skipIf(noTestDatabase)(
         const chat = await addChat(device, "race@lid", 5);
         await add(chat, "chegou agora", 5);
 
-        expect(await sut.deleteChat(device.accountId, chat.id, at(3))).toBe(
-          true,
-        );
+        expect(
+          await sut.deleteChat(device.accountId, chat.id, at(3), SYSTEM_ORIGIN),
+        ).toBe(true);
 
         expect(await chatRow(chat)).toMatchObject({
           deleted_at: null,
@@ -1955,7 +1972,7 @@ describe.skipIf(noTestDatabase)(
 
       it("does not come back for a reaction: it is refused", async () => {
         const chat = await addChat(device, "back@lid", 1);
-        await sut.deleteChat(device.accountId, chat.id, NOW);
+        await sut.deleteChat(device.accountId, chat.id, NOW, SYSTEM_ORIGIN);
         // One that the person sent.
         await expect(
           add(chat, "", 5, {

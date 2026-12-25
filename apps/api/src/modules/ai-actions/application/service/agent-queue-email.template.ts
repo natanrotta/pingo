@@ -49,7 +49,7 @@ const COPY: Record<EmailLocale, Copy> = {
       gone: (agent) =>
         `O endereço do agente ${agent} respondeu que não existe mais (410). Por isso, pausamos a fila dele.`,
       loop: (agent, count) =>
-        `O agente ${agent} foi chamado ${count} vezes em uma hora sobre o mesmo assunto. Isso costuma acontecer quando dois agentes respondem um ao outro sem parar.`,
+        `O agente ${agent} foi chamado ${count} vezes ou mais em uma hora sobre o mesmo assunto. Isso costuma acontecer quando dois agentes, ou o agente e um robô do outro lado da conversa, respondem um ao outro sem parar.`,
     },
     now: paused(
       "Enquanto a fila estiver pausada, o que acontece na conta não chega a ele. Corrija o endereço, retome a fila e reenvie o que falhou.",
@@ -71,7 +71,7 @@ const COPY: Record<EmailLocale, Copy> = {
       gone: (agent) =>
         `The address of the agent ${agent} answered that it no longer exists (410), so we paused its queue.`,
       loop: (agent, count) =>
-        `The agent ${agent} was called ${count} times in one hour about the same subject. This usually happens when two agents keep answering each other.`,
+        `The agent ${agent} was called ${count} times or more in one hour about the same subject. This usually happens when two agents, or the agent and a bot on the other side of the conversation, keep answering each other.`,
     },
     now: paused(
       "While the queue is paused, what happens in the account does not reach it. Fix the address, resume the queue and send again what failed.",
@@ -93,7 +93,7 @@ const COPY: Record<EmailLocale, Copy> = {
       gone: (agent) =>
         `La dirección del agente ${agent} respondió que ya no existe (410). Por eso pausamos su cola.`,
       loop: (agent, count) =>
-        `El agente ${agent} fue llamado ${count} veces en una hora sobre el mismo asunto. Suele ocurrir cuando dos agentes se responden sin parar.`,
+        `El agente ${agent} fue llamado ${count} veces o más en una hora sobre el mismo asunto. Suele ocurrir cuando dos agentes, o el agente y un robot al otro lado de la conversación, se responden sin parar.`,
     },
     now: paused(
       "Mientras la cola esté pausada, lo que ocurre en la cuenta no le llega. Corrige la dirección, reanuda la cola y reenvía lo que falló.",

@@ -74,6 +74,7 @@ interface LockedChat {
   id: string;
   device_id: string;
   type: DeviceType;
+  is_group: boolean;
   contact_id: string | null;
   assignee_user_id: string | null;
   assignee_agent_id: string | null;
@@ -610,13 +611,19 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     accountId: string,
     chatId: string,
     now: Date,
+    origin: ChangeOrigin,
   ): Promise<boolean> {
     try {
       return await prisma.$transaction(async (tx) => {
         // The chat first: a message's save takes it too (`message_sync_chat`),
         // so one that lands meanwhile is either seen here or waits for us.
-        const [chat] = await tx.$queryRaw<{ has_newer: boolean }[]>`
-          SELECT COALESCE(last_message_at > ${now}::timestamp, false) AS has_newer
+        const [chat] = await tx.$queryRaw<
+          (LockedChat & { has_newer: boolean; is_told: boolean })[]
+        >`
+          SELECT COALESCE(last_message_at > ${now}::timestamp, false) AS has_newer,
+                 (deleted_at IS NULL ${notOfNotifier("chat")}) AS is_told,
+                 id, device_id, type::text AS type, is_group, contact_id,
+                 assignee_user_id, assignee_agent_id
           FROM chat WHERE id = ${chatId} AND account_id = ${accountId}
           FOR UPDATE`;
         if (!chat) return false;
@@ -641,6 +648,21 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           },
           data: { read_at: now },
         });
+        if (chat.is_told)
+          await appendAccountEvents(tx, {
+            accountId,
+            type: "chat.deleted",
+            chatId,
+            contactId: chat.contact_id,
+            assignee: assigneeTargetOf(chat),
+            origin,
+            payload: {
+              chatId,
+              channel: chat.type,
+              deviceId: chat.device_id,
+              isGroup: chat.is_group,
+            },
+          });
         return true;
       });
     } catch (error) {
@@ -907,7 +929,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     chatId: string,
   ): Promise<LockedChat | undefined> {
     const [chat] = await tx.$queryRaw<LockedChat[]>`
-      SELECT id, device_id, type::text AS type, contact_id,
+      SELECT id, device_id, type::text AS type, is_group, contact_id,
              assignee_user_id, assignee_agent_id
       FROM chat
       WHERE id = ${chatId} AND account_id = ${accountId}
@@ -947,6 +969,8 @@ export class PrismaConversationsRepository implements IConversationsRepository {
         ),
         channel: chat.type,
         chatId: chat.id,
+        deviceId: chat.device_id,
+        isGroup: chat.is_group,
       },
     });
   }

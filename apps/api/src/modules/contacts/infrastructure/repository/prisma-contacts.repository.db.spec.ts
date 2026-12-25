@@ -488,6 +488,23 @@ describe.skipIf(noTestDatabase)("Prisma contacts and tags (Postgres)", () => {
       select: { id: true },
     });
     expect(deleted).toEqual([{ id: anas.id }]);
+    expect(
+      await prisma.account_event.findMany({
+        where: { account_id: accountId, type: "chat.deleted" },
+        select: { chat_id: true, contact_id: true, payload: true },
+      }),
+    ).toEqual([
+      {
+        chat_id: anas.id,
+        contact_id: ana.id,
+        payload: {
+          chatId: anas.id,
+          channel: "WHATSAPP",
+          deviceId: device.id,
+          isGroup: false,
+        },
+      },
+    ]);
   });
 
   describe("what it leaves in the account's log", () => {

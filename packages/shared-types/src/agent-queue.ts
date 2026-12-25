@@ -5,7 +5,10 @@
  * the agent to take it (`work_next`).
  */
 
-import type { AccountEventType } from "./account-events.js";
+import {
+  type AccountEventType,
+  MESSAGE_EVENT_TYPES,
+} from "./account-events.js";
 import type {
   AccountEventMessage,
   AccountWebhookPauseReason,
@@ -28,6 +31,9 @@ export const AGENT_EVENT_TYPES = [
   "deal.removed",
   "chat.assigned",
   "chat.started",
+  "chat.updated",
+  "chat.deleted",
+  ...MESSAGE_EVENT_TYPES,
   "contact.created",
   "contact.updated",
   "contact.tagged",
@@ -113,8 +119,11 @@ export interface AgentWorkDTO {
     label: string | null;
   };
   status: AgentWorkStatus;
-  /** The first ones, in order; `eventCount` has them all. */
+  /** The first ones, in order; `eventCount` has them all. The ones of a
+   *  message leave with it (`MESSAGE_EVENT_DAYS`). */
   events: { id: string; type: AccountEventType; occurredAt: string }[];
+  /** The type of every event, each once, in order. */
+  eventTypes: AccountEventType[];
   eventCount: number;
   /** Times it was sent, or taken with `work_next`. */
   attempts: number;

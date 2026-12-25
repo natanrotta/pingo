@@ -1,6 +1,6 @@
 import {
-  ACCOUNT_EVENT_TYPES,
   DEVICE_TYPES,
+  HISTORY_EVENT_TYPES,
   type PlatformFeature,
 } from "@pingo/shared-types";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
@@ -81,9 +81,17 @@ describe("events_list", () => {
     expect(feed.list).toHaveBeenCalledExactlyOnceWith("a", {
       dealId: DEAL,
       limit: 50,
-      types: ACCOUNT_EVENT_TYPES,
+      types: HISTORY_EVENT_TYPES,
       channels: DEVICE_TYPES,
     });
+  });
+
+  it("gives the messages only when they are asked for by name", async () => {
+    await call({ types: ["chat.message_received", "chat.assigned"] });
+    expect(feed.list.mock.calls[0]![1].types).toEqual([
+      "chat.assigned",
+      "chat.message_received",
+    ]);
   });
 
   it("a full page goes on from its last event", async () => {

@@ -48,7 +48,7 @@ export async function appendAccountEvents(
   }
 }
 
-interface AssigneeColumns {
+export interface AssigneeColumns {
   assignee_user_id: string | null;
   assignee_agent_id: string | null;
 }

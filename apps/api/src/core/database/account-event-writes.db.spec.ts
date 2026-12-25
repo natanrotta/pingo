@@ -132,7 +132,13 @@ describe.skipIf(noTestDatabase)(
             chat_id: chat.id,
             deal_id: null,
             source: "system",
-            payload: { by: "contact", channel: "WHATSAPP", chatId: chat.id },
+            payload: {
+              by: "contact",
+              channel: "WHATSAPP",
+              chatId: chat.id,
+              deviceId: device.deviceId,
+              isGroup: false,
+            },
           }),
         ]);
       });
@@ -316,7 +322,12 @@ describe.skipIf(noTestDatabase)(
 
         const ana = { type: "user", id: userId, name: "Ana" };
         const sdr = { type: "agent", id: agentId, name: "SDR", color: 1 };
-        const where = { channel: "WHATSAPP", chatId: chat.id };
+        const where = {
+          channel: "WHATSAPP",
+          chatId: chat.id,
+          deviceId: device.deviceId,
+          isGroup: false,
+        };
         expect(await lines()).toEqual([
           expect.objectContaining({
             type: "chat.assigned",
@@ -391,7 +402,13 @@ describe.skipIf(noTestDatabase)(
           expect.objectContaining({
             type: "chat.assigned",
             chat_id: chat.id,
-            payload: { ...back, channel: "WHATSAPP", chatId: chat.id },
+            payload: {
+              ...back,
+              channel: "WHATSAPP",
+              chatId: chat.id,
+              deviceId: device.deviceId,
+              isGroup: false,
+            },
           }),
         ]),
       );

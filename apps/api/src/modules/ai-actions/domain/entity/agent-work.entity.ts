@@ -12,6 +12,8 @@ export interface AgentWorkProps {
   state: AgentWorkState;
   /** Only the first ones; `eventCount` has them all. */
   events: { id: string; type: AccountEventType; occurredAt: Date }[];
+  /** Of all of them, each once, in order. */
+  eventTypes: AccountEventType[];
   eventCount: number;
   dueAt: Date;
   attempts: number;
@@ -61,6 +63,7 @@ export class AgentWork {
         type,
         occurredAt: occurredAt.toISOString(),
       })),
+      eventTypes: props.eventTypes,
       eventCount: props.eventCount,
       attempts: props.attempts,
       error: props.error,

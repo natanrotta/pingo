@@ -138,7 +138,7 @@
     "hears": {
       "description": "O agente é avisado do que acontece com os negócios, as conversas e os contatos dele. Mudanças seguidas chegam juntas, e o que ele mesmo fez não volta para ele.",
       "unassigned": "Ouvir também o que está sem responsável",
-      "unassignedHint": "Para um agente que recebe o que chega e ainda não é de ninguém.",
+      "unassignedHint": "Para um agente que recebe o que chega e ainda não é de ninguém. Grupos ficam de fora: só avisam o agente que cuida deles.",
       "pipelines": "Negócios sem responsável de quais origens",
       "allPipelines": "Todas as origens",
       "selected": "Só as escolhidas",
@@ -207,7 +207,7 @@
         "discarded": "Descartado"
       },
       "stops": {
-        "loop": "Muitas entregas sobre o mesmo assunto em uma hora: o Pingo segurou para evitar um ciclo entre agentes",
+        "loop": "Muitas entregas sobre o mesmo assunto em uma hora: o Pingo segurou para evitar um ciclo entre agentes, ou com um robô do outro lado",
         "paused": "a fila estava pausada",
         "agent_off": "o agente foi desligado",
         "module_off": "o módulo de IA ou o MCP foi desligado",

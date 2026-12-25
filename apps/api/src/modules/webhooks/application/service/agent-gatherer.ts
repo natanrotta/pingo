@@ -2,6 +2,7 @@ import { inject, injectable } from "tsyringe";
 import {
   AGENT_EVENT_TYPES,
   type AgentEventType,
+  isMessageEvent,
   type PlatformFeature,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -39,7 +40,6 @@ type AgentEvent = AccountEventRecord & { type: AgentEventType };
 /** What the events do not say about whose they are. */
 interface Audience {
   holders: ContactHolder[];
-  devices: Map<string, string>;
   askers: Map<string, string>;
 }
 
@@ -49,9 +49,16 @@ const isAgentEvent = (event: AccountEventRecord): event is AgentEvent =>
   event.type !== "action.decided" &&
   (AGENT_EVENT_TYPES as readonly string[]).includes(event.type);
 
-/** Whose it is depends on who has the deals and the chats of the contact. */
-const isOfContact = ({ type }: AgentEvent): boolean =>
-  type.startsWith("contact.") || type === "chat.started";
+/** Whose it is depends on who has the deals and the chats of the contact. A
+ *  message is of who has its chat; with nobody there, of who has a deal. */
+const isOfContact = ({ type, subject }: AgentEvent): boolean =>
+  type.startsWith("contact.") ||
+  type === "chat.started" ||
+  (isMessageEvent(type) && !subject.assignee);
+
+/** Everybody talks there: it wakes only who was given the group. */
+const isOfGroup = ({ payload }: AgentEvent): boolean =>
+  "isGroup" in payload && payload.isGroup === true;
 
 const subjectOf = (event: AgentEvent): WorkSubject | null => {
   const { contactId, dealId, chatId } = event.subject;
@@ -160,17 +167,10 @@ export class AgentGatherer {
       which: (event: AgentEvent) => boolean,
       id: (event: AgentEvent) => string | null,
     ) => present(events.filter(which).map(id));
-    const [holders, devices, askers] = await Promise.all([
+    const [holders, askers] = await Promise.all([
       this.relays.holdersOf(
         accountId,
         ids(isOfContact, ({ subject }) => subject.contactId),
-      ),
-      this.relays.devicesOf(
-        accountId,
-        ids(
-          ({ type }) => type.startsWith("chat."),
-          ({ subject }) => subject.chatId,
-        ),
       ),
       this.relays.askersOf(
         accountId,
@@ -180,13 +180,13 @@ export class AgentGatherer {
         ),
       ),
     ]);
-    return { holders, devices, askers };
+    return { holders, askers };
   }
 
   private isFor(
     agent: Agent,
     event: AgentEvent,
-    { holders, devices, askers }: Audience,
+    { holders, askers }: Audience,
   ): boolean {
     const { type, subject, payload } = event;
     const isAgent = (who: { type: string; id: string } | null | undefined) =>
@@ -205,12 +205,16 @@ export class AgentGatherer {
       return true;
     }
     const ofContact = isOfContact(event)
-      ? holders.filter(({ contactId }) => contactId === subject.contactId)
+      ? holders.filter(
+          ({ contactId, pipelineId }) =>
+            contactId === subject.contactId &&
+            (pipelineId !== null || !isMessageEvent(type)),
+        )
       : [];
     if (ofContact.some(({ agentId }) => agentId === agent.id)) return true;
 
     const { unassigned, pipelineIds, deviceIds } = agent.reach;
-    if (!unassigned) return false;
+    if (!unassigned || isOfGroup(event)) return false;
     if (type.startsWith("contact.")) {
       return ofContact.length === 0
         ? pipelineIds.length === 0 && deviceIds.length === 0
@@ -223,9 +227,12 @@ export class AgentGatherer {
           );
     }
     if (subject.assignee) return false;
-    return type.startsWith("deal.")
-      ? isIn(pipelineIds, subject.pipelineId)
-      : isIn(deviceIds, devices.get(subject.chatId ?? ""));
+    if (type.startsWith("deal.")) return isIn(pipelineIds, subject.pipelineId);
+    // Somebody has the deal of who wrote it.
+    if (isMessageEvent(type) && ofContact.some(({ isFree }) => !isFree)) {
+      return false;
+    }
+    return isIn(deviceIds, "deviceId" in payload ? payload.deviceId : null);
   }
 
   private whenOf(

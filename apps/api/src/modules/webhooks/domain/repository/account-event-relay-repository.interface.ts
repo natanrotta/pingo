@@ -93,8 +93,6 @@ export interface IAccountEventRelayRepository {
   /** For whom the agents' events are. A contact that was deleted is read with
    *  the chats that went with it. */
   holdersOf(accountId: string, contactIds: string[]): Promise<ContactHolder[]>;
-  /** The device of each chat. */
-  devicesOf(accountId: string, chatIds: string[]): Promise<Map<string, string>>;
   /** The agent that asked for each action. */
   askersOf(
     accountId: string,

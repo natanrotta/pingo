@@ -80,7 +80,9 @@
     "taken": "{{to}} took the chat · {{channel}}",
     "takenFrom": "{{to}} took the chat, which was with {{from}} · {{channel}}",
     "passedOn": "Chat passed on to {{to}} · {{channel}}",
-    "unassigned": "Chat left with no assignee · {{channel}}"
+    "unassigned": "Chat left with no assignee · {{channel}}",
+    "updated": "The group changed: {{fields}} · {{channel}}",
+    "deleted": "Chat deleted · {{channel}}"
   },
   "action": {
     "requested": "Asked for approval: {{title}}",
