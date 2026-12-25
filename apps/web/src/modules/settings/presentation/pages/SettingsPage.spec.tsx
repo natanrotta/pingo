@@ -10,6 +10,10 @@ vi.mock("@/modules/account/presentation/pages/ApiPage", () => ({
   ApiPage: () => <button>Novo token</button>,
 }));
 
+vi.mock("@/modules/webhooks", () => ({
+  AccountWebhooksPanel: () => <button>Novo webhook</button>,
+}));
+
 const aiNotices = vi.hoisted(() => ({ get: vi.fn(), preview: vi.fn() }));
 const customFields = vi.hoisted(() => ({ listTemplates: vi.fn() }));
 const seat = vi.hoisted(() => ({
@@ -74,6 +78,27 @@ describe("SettingsPage", () => {
       expect(screen.getByTestId("search")).toHaveTextContent("?tab=api");
     } finally {
       seat.active.features.pop();
+    }
+  });
+
+  it("opens Webhooks for an ADMIN with the module, and for nobody else", async () => {
+    const at = { initialEntries: ["/settings?tab=webhooks"] };
+    const before = seat.active;
+    try {
+      seat.active = { role: "ADMIN", features: ["DEVICE_WEBHOOKS"] };
+      const { unmount } = renderWithProviders(<SettingsPage />, at);
+      expect(
+        await screen.findByRole("button", { name: "Novo webhook" }),
+      ).toBeVisible();
+      expect(navItem(/^Webhooks/)).toHaveAttribute("aria-current", "page");
+      unmount();
+
+      seat.active = { role: "USER", features: ["DEVICE_WEBHOOKS"] };
+      renderWithProviders(<SettingsPage />, at);
+      expect(screen.queryByRole("button", { name: /^Webhooks/ })).toBeNull();
+      expect(navItem(/^Perfil/)).toHaveAttribute("aria-current", "page");
+    } finally {
+      seat.active = before;
     }
   });
 

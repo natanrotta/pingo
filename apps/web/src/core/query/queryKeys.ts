@@ -197,6 +197,13 @@ export const queryKeys = {
     oauthConsent: (request: string) =>
       [...queryKeys.account.all, "oauth-consent", request] as const,
   },
+  accountWebhooks: {
+    all: ["account-webhooks"] as const,
+    list: () => [...queryKeys.accountWebhooks.all, "list"] as const,
+    /** What one of them never took. */
+    failed: (id: string) =>
+      [...queryKeys.accountWebhooks.all, "failed", id] as const,
+  },
   aiActions: {
     all: ["ai-actions"] as const,
     /** The account's agents, with their policies. */

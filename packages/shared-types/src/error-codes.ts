@@ -193,6 +193,9 @@ export const ErrorCodes = {
   WEBHOOK_NOT_AVAILABLE: "WEBHOOK_NOT_AVAILABLE",
   /** A webhook test for a hook with no saved URL. */
   WEBHOOK_URL_MISSING: "WEBHOOK_URL_MISSING",
+  ACCOUNT_WEBHOOK_NOT_FOUND: "ACCOUNT_WEBHOOK_NOT_FOUND",
+  /** The account has `MAX_ACCOUNT_WEBHOOKS` already. */
+  ACCOUNT_WEBHOOK_LIMIT: "ACCOUNT_WEBHOOK_LIMIT",
 
   // WhatsApp Gateway — API tokens (Authorization: Bearer pgo_…)
   /** No `Authorization: Bearer` API token on `/api/v1` or `/api/mcp`. */

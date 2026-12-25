@@ -22,11 +22,13 @@ export interface ChangeOrigin {
   batchId?: string;
 }
 
-/** The same origin for every record of a mass operation. */
+/** The same origin for every record of a mass operation. One record alone is
+ *  not one: it is told like any other change. */
 export const inBatch = (
   origin: ChangeOrigin,
-  batchId: string = randomUUID(),
-): ChangeOrigin => ({ ...origin, batchId: origin.batchId ?? batchId });
+  records = Number.POSITIVE_INFINITY,
+): ChangeOrigin =>
+  records > 1 ? { ...origin, batchId: origin.batchId ?? randomUUID() } : origin;
 
 /** A change made by Pingo itself, with no author. */
 export const SYSTEM_ORIGIN: ChangeOrigin = { actor: null, source: "system" };

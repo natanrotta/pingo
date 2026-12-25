@@ -164,6 +164,9 @@ model account {
   api_tokens               api_token[]
   agents                   agent[]
   account_events           account_event[]
+  account_event_stream     account_event_stream?
+  account_event_batches    account_event_batch[]
+  account_webhooks         account_webhook[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -265,11 +268,12 @@ model agent {
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
 
-  account      account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account      account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   chats        chat[]
   deals        deal[]
   actions      ai_action[]
   oauth_grants oauth_grant[]
+  deliveries   webhook_delivery[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at])
@@ -881,30 +885,76 @@ model scheduled_message {
 /// `device_event_stream.relayed_seq`, so an event is fanned out exactly once.
 /// The URL and the secret are read from the device at delivery time.
 model webhook_delivery {
-  id               String                  @id @default(uuid())
-  device_id        String
-  event_seq        Int
-  event_type       String
-  /// Which URL column of the device it goes to (`onReceive`, …).
-  hook             String
-  /// The event to sign, as JSON. It can quote a message.
-  payload          String
-  status           webhook_delivery_status @default(PENDING)
-  attempts         Int                     @default(0)
-  next_attempt_at  DateTime                @default(now())
-  last_status_code Int?
-  last_error       String?
-  created_at       DateTime                @default(now())
-  updated_at       DateTime                @updatedAt
+  id                 String                  @id @default(uuid())
+  /// Where it goes, exactly one of the three (`webhook_delivery_destination_chk`).
+  device_id          String?
+  account_webhook_id String?
+  agent_id           String?
+  /// Its place in the line of its destination.
+  event_seq          Int
+  event_type         String
+  /// The line it waits in: the URL column of the device (`onReceive`, …), or
+  /// what the agent is told about (`action:<id>`). A webhook of the account
+  /// has one line.
+  hook               String?
+  /// The `eventId` it carries, so nothing is queued twice. A device's event has
+  /// its `event_seq` for that.
+  event_id           String?
+  /// The event to sign, as JSON. A device's can quote a message.
+  payload            String
+  status             webhook_delivery_status @default(PENDING)
+  attempts           Int                     @default(0)
+  next_attempt_at    DateTime                @default(now())
+  last_status_code   Int?
+  last_error         String?
+  created_at         DateTime                @default(now())
+  updated_at         DateTime                @updatedAt
 
-  device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
+  device          device?          @relation(fields: [device_id], references: [id], onDelete: Cascade)
+  account_webhook account_webhook? @relation(fields: [account_webhook_id], references: [id], onDelete: Cascade)
+  agent           agent?           @relation(fields: [agent_id], references: [id], onDelete: Cascade)
 
   @@unique([device_id, event_seq, hook])
-  // The oldest pending one of a URL.
+  @@unique([account_webhook_id, event_id])
+  @@unique([agent_id, event_id])
+  // The oldest pending one of a line.
   @@index([status, device_id, hook, event_seq])
+  @@index([account_webhook_id, status, event_seq])
+  @@index([agent_id, status, hook, event_seq])
   @@index([device_id, status, created_at])
   @@index([created_at])
   @@map("webhook_delivery")
+}
+
+/// A URL of the account that hears what happens in its CRM. Only an admin sets
+/// it, in the dashboard.
+model account_webhook {
+  id            String    @id @default(uuid())
+  account_id    String
+  url           String
+  /// What signs its deliveries, sealed with the content key.
+  sealed_secret String
+  /// `AccountEventType`s it hears.
+  event_types   String[]
+  /// Only the deals of these pipelines; empty is all of them.
+  pipeline_ids  String[]
+  /// What happened before it (its creation, or the end of its last pause) is
+  /// not delivered.
+  listens_since DateTime
+  /// While paused, nothing new is queued and what waits stays.
+  paused_at     DateTime?
+  /// `AccountWebhookPauseReason` (`account_webhook_pause_chk`: with `paused_at`).
+  pause_reason  String?
+  /// Deliveries given up since the last one accepted.
+  dead_in_a_row Int       @default(0)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  account    account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  deliveries webhook_delivery[]
+
+  @@index([account_id, created_at])
+  @@map("account_webhook")
 }
 
 // ============================================================
@@ -1944,6 +1994,11 @@ model crm_event {
 model account_event {
   id                String   @id
   account_id        String
+  /// The order it was written in. None on the rows older than the column.
+  ordinal           BigInt?  @default(autoincrement())
+  /// Its position in the account. Empty until the relay gives it, after the
+  /// commit, so no write waits for another.
+  seq               Int?
   /// `AccountEventType`.
   type              String
   deal_id           String?
@@ -1968,9 +2023,39 @@ model account_event {
 
   account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
+  // `account_event_unnumbered_idx` and `account_event_batch_idx` (partial).
+  @@unique([account_id, seq])
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@index([account_id, contact_id, occurred_at(sort: Desc), id])
   @@map("account_event")
+}
+
+/// How far the events of an account were numbered and handed to who listens.
+/// One relay at a time moves it.
+model account_event_stream {
+  account_id String   @id
+  last_seq   Int      @default(0)
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@map("account_event_stream")
+}
+
+/// A mass operation that somebody listens to. When nothing new comes until
+/// `due_at`, it is told as one `batch.completed` and the row goes.
+model account_event_batch {
+  account_id String
+  batch_id   String
+  /// What it already covers: the events of the batch between the two.
+  from_seq   Int
+  last_seq   Int
+  due_at     DateTime
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@id([account_id, batch_id])
+  @@index([due_at])
+  @@map("account_event_batch")
 }
 
 enum ai_action_mode {

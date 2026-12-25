@@ -18,6 +18,11 @@ import type {
   StageMoveCount,
 } from "@modules/activity/domain/repository/account-events-repository.interface";
 import type { Actor } from "@modules/activity/domain/value-object/actor";
+import {
+  contactPerson,
+  ofChannels,
+  oncePerStart,
+} from "./account-event-conditions";
 
 interface AccountEventRow {
   id: string;
@@ -135,22 +140,10 @@ export class PrismaAccountEventsRepository implements IAccountEventsRepository {
   ): Promise<AccountEvent[]> {
     return this.list(
       accountId,
-      Prisma.sql`e.contact_id IN (
-          WITH RECURSIVE person AS (
-            SELECT id FROM contact
-            WHERE id = ${contactId} AND account_id = ${accountId}
-            UNION
-            SELECT c.id FROM contact c
-            JOIN person ON c.merged_into_id = person.id
-            WHERE c.account_id = ${accountId})
-          SELECT id FROM person)
+      Prisma.sql`e.contact_id IN ${contactPerson(accountId, contactId)}
         AND e.type = ANY(${[...types]}::text[])
-        AND (e.type NOT IN ('chat.started', 'chat.assigned')
-          OR e.payload->>'channel' = ANY(${[...channels]}::text[]))
-        AND NOT (e.type = 'chat.started' AND EXISTS (
-          SELECT 1 FROM account_event o
-          WHERE o.account_id = e.account_id AND o.contact_id = e.contact_id
-            AND o.type = e.type AND o.batch_id = e.batch_id AND o.id < e.id))`,
+        AND ${ofChannels(channels)}
+        AND ${oncePerStart}`,
       limit,
     );
   }

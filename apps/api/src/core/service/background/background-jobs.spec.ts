@@ -9,6 +9,7 @@ import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job"
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
 import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
+import { startAccountEventJobs } from "@modules/webhooks/infrastructure/job/account-events.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { startBackgroundJobs } from "./background-jobs";
 
@@ -30,6 +31,7 @@ const stopDaily = vi.hoisted(() =>
 );
 const unsubscribe = vi.hoisted(() => ({
   webhooks: vi.fn(() => calls.push("webhooks.unsubscribe")),
+  events: vi.fn(() => calls.push("events.unsubscribe")),
   media: vi.fn(() => calls.push("media.unsubscribe")),
   notices: vi.fn(() => calls.push("notices.unsubscribe")),
 }));
@@ -48,6 +50,9 @@ vi.mock("@modules/email-marketing/infrastructure/job/email-sends.job", () => ({
 }));
 vi.mock("@modules/webhooks/infrastructure/job/webhook.job", () => ({
   startWebhookJobs: vi.fn(async () => unsubscribe.webhooks),
+}));
+vi.mock("@modules/webhooks/infrastructure/job/account-events.job", () => ({
+  startAccountEventJobs: vi.fn(async () => unsubscribe.events),
 }));
 vi.mock("@modules/conversations/infrastructure/job/media.job", () => ({
   startMediaJobs: vi.fn(async () => unsubscribe.media),
@@ -91,6 +96,7 @@ describe("startBackgroundJobs", () => {
     for (const start of [
       startEmailSendJobs,
       startWebhookJobs,
+      startAccountEventJobs,
       startMediaJobs,
       startScheduledMessageJobs,
       startDeviceProfileJobs,
@@ -119,6 +125,7 @@ describe("startBackgroundJobs", () => {
     expect(calls).toEqual([
       "tracker.stopAll",
       "webhooks.unsubscribe",
+      "events.unsubscribe",
       "media.unsubscribe",
       "notices.unsubscribe",
       "daily.stop",

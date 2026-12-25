@@ -1,3 +1,5 @@
+import { DEVICE_TYPES, type DeviceType } from "./devices.js";
+
 /** Stable product keys in invitation order. Labels are translated by the UI. */
 export const FEATURE_CATALOG = {
   DEVICES: { parent: null, description: "Dispositivos" },
@@ -61,6 +63,12 @@ export function normalizeSeatFeatures(
 ): PlatformFeature[] {
   return normalizeFeatureKeys(keys).filter((key) => isFeatureActive(keys, key));
 }
+
+/** The channels a reader with these modules sees. */
+export const channelsFor = (keys: readonly PlatformFeature[]): DeviceType[] =>
+  DEVICE_TYPES.filter((type) =>
+    keys.includes(type === "WHATSAPP" ? "WHATSAPP_QR" : type),
+  );
 
 export interface FeatureAccess {
   role: "ADMIN" | "USER";

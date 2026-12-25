@@ -17,4 +17,10 @@ describe("MCP feature coverage", () => {
     expect(allowsTool(keys, "deals_list", true)).toBe(false);
     expect(allowsTool(["MCP", "CONTACTS"], "contacts_list", true)).toBe(false);
   });
+  it("offers the log to who reads any module it tells about", () => {
+    const base = ["PUBLIC_API", "MCP"];
+    for (const key of ["CONTACTS", "PIPELINE", "INBOX", "AI_ACTIONS"])
+      expect(allowsTool([...base, key], "events_list", true)).toBe(true);
+    expect(allowsTool([...base, "TAGS"], "events_list", true)).toBe(false);
+  });
 });

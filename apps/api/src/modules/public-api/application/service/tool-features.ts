@@ -1,4 +1,9 @@
-import { isFeatureActive, type PlatformFeature } from "@pingo/shared-types";
+import {
+  isFeatureActive,
+  normalizeSeatFeatures,
+  type PlatformFeature,
+  readableEventTypes,
+} from "@pingo/shared-types";
 
 // These tools aggregate across channels. Until the projection accepts a
 // channel filter, only offer it when the entire set is authorized.
@@ -71,6 +76,9 @@ export function allowsTool(
       isFeatureActive(keys, "CONTACTS") || isFeatureActive(keys, "PIPELINE")
     );
   }
+  // The log of the account gives what the modules of the connection show.
+  if (name === "events_list")
+    return readableEventTypes(normalizeSeatFeatures(keys)).length > 0;
   return (
     Object.hasOwn(rules, name) &&
     rules[name]!.every((key) => isFeatureActive(keys, key))

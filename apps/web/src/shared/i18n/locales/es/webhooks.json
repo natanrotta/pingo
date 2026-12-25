@@ -1,0 +1,151 @@
+{
+  "panel": {
+    "title": "Destinos",
+    "description": "Un POST firmado por cada evento.",
+    "full": "Ya usas los {{max}} webhooks de la cuenta. Elimina uno para crear otro.",
+    "new": "Nuevo webhook",
+    "catalogue": "Ver eventos"
+  },
+  "empty": {
+    "title": "Aún no hay webhooks",
+    "description": "Indica una URL y elige qué recibe: contactos, negocios, conversaciones y lo que piden los agentes."
+  },
+  "loadError": {
+    "title": "No se pudieron cargar los webhooks",
+    "description": "Las entregas continúan. Inténtalo de nuevo en unos instantes.",
+    "retry": "Intentar de nuevo"
+  },
+  "row": {
+    "active": "Activo",
+    "paused": "Pausado",
+    "events_one": "{{count}} evento",
+    "events_other": "{{count}} eventos",
+    "pipelines_one": "{{count}} origen",
+    "pipelines_other": "{{count}} orígenes",
+    "failed_one": "{{count}} fallo",
+    "failed_other": "{{count}} fallos",
+    "actions": "Acciones de {{address}}",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "resumeLabel": "Reanudar {{address}}",
+    "stopped": "Webhook en pausa. Lo que ocurra ahora no se entregará.",
+    "resumed": "Webhook activo de nuevo. Recibe lo que ocurra a partir de ahora.",
+    "reason": {
+      "failures": "Pausado por Pingo: fallaron muchas entregas seguidas. Corrige el destino y reanúdalo.",
+      "gone": "Pausado por Pingo: el destino respondió que ya no existe (HTTP 410)."
+    }
+  },
+  "form": {
+    "newTitle": "Nuevo webhook",
+    "editTitle": "Editar webhook",
+    "create": "Crear webhook",
+    "saved": "Webhook guardado",
+    "url": "URL",
+    "urlChanged": "Una nueva URL recibe un nuevo secreto al guardar.",
+    "events": "Eventos",
+    "all": "Marcar todos",
+    "clear": "Limpiar",
+    "allOfGroup": "Marcar todos de {{group}}",
+    "clearGroup": "Limpiar {{group}}",
+    "pipelines": "Negocios de qué orígenes",
+    "scope": {
+      "all": "Todos los orígenes",
+      "selected": "Solo los elegidos"
+    },
+    "deletedPipeline": "Un origen elegido se eliminó y ya no envía eventos.",
+    "pipelinesError": "No se pudieron cargar los orígenes. Inténtalo de nuevo en unos instantes.",
+    "errors": {
+      "url": "Indica una URL https.",
+      "events": "Elige al menos un evento.",
+      "pipelines": "Elige al menos un origen."
+    }
+  },
+  "secret": {
+    "title": "Webhook creado",
+    "newTitle": "Nuevo secreto",
+    "warning": "Este secreto firma cada entrega y solo aparece ahora: cópialo y guárdalo.",
+    "label": "Secreto",
+    "copy": "Copiar secreto",
+    "done": "Listo"
+  },
+  "test": {
+    "action": "Probar",
+    "delivered": "Prueba entregada · {{event}} · HTTP {{status}} · {{latency}} ms",
+    "failed": "La prueba falló · {{event}} · {{reason}}"
+  },
+  "errors": {
+    "timeout": "el destino tardó demasiado",
+    "network_error": "destino inaccesible",
+    "blocked_url": "dirección no permitida",
+    "no_url": "la URL fue eliminada",
+    "http_error": "el destino la rechazó",
+    "unreadable": "no se pudo abrir el contenido o la clave"
+  },
+  "failed": {
+    "title": "Entregas fallidas",
+    "description": "Se agotaron los intentos. Corrige el destino y reenvía: cada fallo queda aquí 7 días.",
+    "summary_one": "{{date}} · {{count}} intento",
+    "summary_other": "{{date}} · {{count}} intentos",
+    "resend": "Reenviar",
+    "all": "Reenviar todas",
+    "resent_one": "{{count}} entrega de vuelta en la cola.",
+    "resent_other": "{{count}} entregas de vuelta en la cola.",
+    "paused": "El webhook está en pausa. Reanúdalo para reenviar.",
+    "error": "No se pudieron cargar los fallos. Inténtalo de nuevo en unos instantes.",
+    "empty": {
+      "title": "Sin fallos",
+      "description": "Todo lo que salió fue entregado."
+    }
+  },
+  "delete": {
+    "title": "Eliminar webhook",
+    "description": "{{url}} deja de recibir eventos al instante, y lo que estaba en la cola ya no sale.",
+    "done": "Webhook eliminado"
+  },
+  "kinds": {
+    "contact": "Contactos",
+    "deal": "Negocios",
+    "chat": "Conversaciones",
+    "agent": "Agentes"
+  },
+  "events": {
+    "contact": {
+      "created": "Contacto creado",
+      "updated": "Contacto modificado",
+      "tagged": "Contacto recibió etiqueta",
+      "untagged": "Contacto perdió etiqueta",
+      "merged": "Registros unidos",
+      "deleted": "Contacto eliminado"
+    },
+    "deal": {
+      "created": "Negocio creado",
+      "updated": "Negocio modificado",
+      "tagged": "Negocio recibió etiqueta",
+      "untagged": "Negocio perdió etiqueta",
+      "stage_moved": "Negocio cambió de etapa",
+      "won": "Negocio ganado",
+      "lost": "Negocio perdido",
+      "reopened": "Negocio reabierto",
+      "assigned": "Negocio cambió de responsable",
+      "removed": "Negocio quitado"
+    },
+    "chat": {
+      "started": "Conversación iniciada",
+      "assigned": "Conversación cambió de responsable"
+    },
+    "action": {
+      "requested": "Un agente pidió aprobación",
+      "decided": "Pedido aprobado o rechazado",
+      "failed": "Falló la acción de un agente"
+    },
+    "handoff": {
+      "opened": "Un agente pasó a una persona",
+      "assumed": "Una persona asumió el traspaso"
+    },
+    "batch": {
+      "completed": "Operación masiva"
+    }
+  }
+}

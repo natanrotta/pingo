@@ -3,16 +3,13 @@ import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
   ACCOUNT_EVENT_TYPES,
-  type AccountEventKind,
-  accountEventKind,
-  type AccountEventType,
   type AccountHistoryDTO,
   type ApiSuccessResponse,
+  channelsFor,
   DEVICE_TYPES,
-  type PlatformFeature,
+  readableEventTypes,
 } from "@pingo/shared-types";
 import type { ContactHistoryQuery } from "@modules/contacts/application/dto/contact.dto";
-import { channelsFor } from "@core/http/middlewares/channel-access";
 import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   BulkContactsUseCase,
@@ -48,23 +45,6 @@ function visibleContact<T extends { tags: unknown[] }>(
   return !seat || readsTags(seat) ? contact : { ...contact, tags: [] };
 }
 
-const EVENT_READERS = {
-  contact: "CONTACTS",
-  deal: "PIPELINE",
-  chat: "INBOX",
-  agent: "AI_ACTIONS",
-} as const satisfies Record<AccountEventKind, PlatformFeature>;
-
-/** A line of the history is read by who reads the module it tells about. */
-function canReadEvent(req: Request, type: AccountEventType): boolean {
-  const seat = req.auth.active;
-  if (!seat) return true;
-  return (
-    seat.features.includes(EVENT_READERS[accountEventKind(type)]) &&
-    (!/tagged$/.test(type) || readsTags(seat))
-  );
-}
-
 /** The account's contacts, in the dashboard. */
 export class ContactsController {
   async list(req: Request, res: Response): Promise<Response> {
@@ -90,14 +70,15 @@ export class ContactsController {
 
   async history(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
+    const seat = req.auth.active;
     const data = await container.resolve(GetContactHistoryUseCase).execute({
       ...(req.query as ContactHistoryQuery),
       accountId: req.auth.accountId,
       contactId: id,
-      types: ACCOUNT_EVENT_TYPES.filter((type) => canReadEvent(req, type)),
-      channels: req.auth.active
-        ? channelsFor(req.auth.active.features)
-        : DEVICE_TYPES,
+      types: seat
+        ? readableEventTypes(seat.features, readsTags(seat))
+        : ACCOUNT_EVENT_TYPES,
+      channels: seat ? channelsFor(seat.features) : DEVICE_TYPES,
     });
     return res.status(200).json({
       ok: true,

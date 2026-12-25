@@ -36,7 +36,7 @@ export class BulkDealsUseCase {
   ) {
     if ("tagId" in input)
       await assertAccountTags(this.tags, accountId, [input.tagId]);
-    const batch = inBatch(origin);
+    const batch = inBatch(origin, input.ids.length);
     return runBulk(input.ids, async (id) => {
       const deal = await this.deals.findById(accountId, id);
       if (!deal || deal.pipelineId !== pipelineId) throw dealNotFound();

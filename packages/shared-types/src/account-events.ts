@@ -7,6 +7,7 @@
 import type { AssigneeDTO } from "./assignee.js";
 import type { ContactSource } from "./contacts.js";
 import type { DeviceType } from "./devices.js";
+import type { PlatformFeature } from "./features.js";
 
 export const ACCOUNT_EVENT_TYPES = [
   "contact.created",
@@ -67,6 +68,25 @@ export const accountEventKind = (type: AccountEventType): AccountEventKind => {
     ? subject
     : "agent";
 };
+
+const KIND_FEATURES = {
+  contact: "CONTACTS",
+  deal: "PIPELINE",
+  chat: "INBOX",
+  agent: "AI_ACTIONS",
+} as const satisfies Record<AccountEventKind, PlatformFeature>;
+
+/** What a reader with these modules sees of the log: an event is read by who
+ *  reads the module it tells about, and a tag by who reads the tags. */
+export const readableEventTypes = (
+  features: readonly PlatformFeature[],
+  readsTags = features.includes("TAGS"),
+): AccountEventType[] =>
+  ACCOUNT_EVENT_TYPES.filter(
+    (type) =>
+      features.includes(KIND_FEATURES[accountEventKind(type)]) &&
+      (readsTags || !type.endsWith("tagged")),
+  );
 
 /** A tag or a custom field, with its label of the moment. */
 export interface EventLabelDTO {

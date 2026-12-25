@@ -18,6 +18,7 @@ import customFieldsPtBR from "./locales/pt-BR/customFields.json";
 import pipelinePtBR from "./locales/pt-BR/pipeline.json";
 import aiActionsPtBR from "./locales/pt-BR/aiActions.json";
 import activityPtBR from "./locales/pt-BR/activity.json";
+import webhooksPtBR from "./locales/pt-BR/webhooks.json";
 
 const NAMESPACES = [
   "common",
@@ -35,6 +36,7 @@ const NAMESPACES = [
   "pipeline",
   "aiActions",
   "activity",
+  "webhooks",
 ] as const;
 
 i18n
@@ -61,6 +63,7 @@ i18n
         pipeline: pipelinePtBR,
         aiActions: aiActionsPtBR,
         activity: activityPtBR,
+        webhooks: webhooksPtBR,
       },
     },
     fallbackLng: "pt-BR",

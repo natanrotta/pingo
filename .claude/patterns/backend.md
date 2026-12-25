@@ -341,12 +341,13 @@ Every list is bounded: the device list is per-account and small, and the rest ha
 (`core/provider/queue/pg-boss-job-queue.ts`, schema `pgboss`), run by the API process: there is no worker and no
 broker, and Redis is only the cache and the rate-limit store. `core/service/background/background-jobs.ts` starts the
 jobs of every module; each one lives in its module's `infrastructure/job/` and calls a use case. Nothing wakes on a
-clock to look at the tables, but the two things that are a clock themselves.
+clock to look at the tables, but the three things below that are a clock themselves.
 
 - **A job is asked for by the event that makes it due**: a use case asks through a port of its module
   (`IEmailSendQueue`, `IScheduledMessageQueue`, `IWebhookQueue`, `IDeviceProfileQueue`,
   `ICustomFieldRolloutQueue`; generic: `IJobQueue`), and a new event of a device
-  (`DeviceEventsListener`, Postgres `LISTEN`) asks for the jobs of that device. A time to come (a schedule, a retry,
+  (`DeviceEventsListener`, Postgres `LISTEN`) asks for the jobs of that device, as one of an account's log
+  (`AccountEventsListener`) asks for its relay. A time to come (a schedule, a retry,
   the end of a pause) is the job's `runAt`.
 - **Every queue is `stately` and every job has a key** (the account, the device, the URL): per key one job waits and one
   runs, so asking twice is harmless, and asking for an earlier time brings the waiting one forward.
@@ -364,7 +365,8 @@ clock to look at the tables, but the two things that are a clock themselves.
   each module asks for the work its rows show pending (`pendingInternal`, `pendingStreams`, `pendingDevicesInternal`).
 - **Work that keeps an order** (the deliveries of one URL) is one job per key, done one at a time; a slow key holds
   only itself (`webhooks/infrastructure/job/webhook.job.ts`).
-- **On a clock**: the waiting chats (`replies`, a pg-boss cron every minute, once for all processes) and **the daily
+- **On a clock**: the waiting chats (`replies`) and the sweep of the account's events (`webhooks`), each a pg-boss cron
+  every minute, once for all processes, and **the daily
   tasks** (`core/service/background/daily.ts`), at 03:00 São Paulo under `pg_try_advisory_xact_lock`: the retention
   purges (`RETENTION_DAYS`), the files of deleted messages and the renewal of Meta's tokens. Each may run twice harmlessly.
 - **A purge runs in batches** (`deleteInBatches`): a long delete holds back who writes.

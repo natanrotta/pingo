@@ -6,4 +6,4 @@ export * from "./get-ai-summary.use-case";
 export * from "./list-ai-actions.use-case";
 export * from "./open-handoff.use-case";
 export * from "./run-agent-action.use-case";
-export * from "./deliver-action-webhook.use-case";
+export * from "./queue-action-webhook.use-case";

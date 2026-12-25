@@ -35,7 +35,7 @@ import {
   isTestable,
   toWebhookUrl,
   validateWebhookUrl,
-} from "@/modules/devices/presentation/utils/webhookUrl";
+} from "@/shared/utils/webhookUrl";
 import type { Device } from "@/modules/devices/domain/entities/Device";
 
 type WaitingForm = Record<keyof WaitingSettings, number> & { url: string };

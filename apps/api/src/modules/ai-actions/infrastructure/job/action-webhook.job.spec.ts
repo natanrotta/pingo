@@ -1,48 +1,40 @@
+import { FAILED_JOB_RETRY_MS } from "@core/provider/queue";
 import { ACTION_WEBHOOK_QUEUE } from "@modules/ai-actions/application/service/action-decided-notifier";
-import { actionWebhookRetryAt, runActionWebhook } from "./action-webhook.job";
+import { runActionWebhook } from "./action-webhook.job";
 
-const NOW = new Date("2026-12-08T12:00:00Z");
 const job = { accountId: "a", actionId: "action-1" };
 
-const setup = (outcome: "sent" | "retry" | Error) => {
-  const enqueue = vi.fn(async () => undefined);
-  const deps = {
-    deliver: {
-      execute: vi.fn(async () => {
-        if (outcome instanceof Error) throw outcome;
-        return outcome;
-      }),
-    },
-    queue: { enqueue },
-    logger: { error: vi.fn() },
-  };
-  return { deps, enqueue };
-};
+const setup = (execute: () => Promise<void>) => ({
+  webhook: { execute: vi.fn(execute) },
+  queue: { enqueue: vi.fn(async () => undefined) },
+  logger: { error: vi.fn() },
+});
 
 describe("runActionWebhook", () => {
-  it("is done when it was delivered", async () => {
-    const { deps, enqueue } = setup("sent");
-    await runActionWebhook(job, deps, NOW);
-    expect(enqueue).not.toHaveBeenCalled();
+  it("saves what the agent is owed, once", async () => {
+    const deps = setup(async () => undefined);
+    // A job of the version that counted its own attempts.
+    await runActionWebhook({ ...job, failures: 2 }, deps);
+    expect(deps.webhook.execute).toHaveBeenCalledExactlyOnceWith(
+      "a",
+      "action-1",
+    );
+    expect(deps.queue.enqueue).not.toHaveBeenCalled();
   });
 
-  it("asks for the next attempt later each time", async () => {
-    const { deps, enqueue } = setup("retry");
-    await runActionWebhook({ ...job, failures: 2 }, deps, NOW);
-    expect(enqueue).toHaveBeenCalledExactlyOnceWith(
+  it("asks again when it broke", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-08T12:00:00Z") });
+    const deps = setup(() => Promise.reject(new Error("db away")));
+    await runActionWebhook(job, deps);
+    expect(deps.queue.enqueue).toHaveBeenCalledExactlyOnceWith(
       ACTION_WEBHOOK_QUEUE,
-      { ...job, failures: 3 },
-      { key: "action-1", runAt: new Date("2026-12-08T12:04:00Z") },
+      job,
+      {
+        key: "action-1",
+        runAt: new Date(Date.now() + FAILED_JOB_RETRY_MS),
+      },
     );
-    expect(actionWebhookRetryAt(20, NOW)).toEqual(
-      new Date("2026-12-08T13:00:00Z"),
-    );
-  });
-
-  it("asks again when the attempt itself broke", async () => {
-    const { deps, enqueue } = setup(new Error("db away"));
-    await runActionWebhook(job, deps, NOW);
-    expect(enqueue).toHaveBeenCalledOnce();
     expect(deps.logger.error).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

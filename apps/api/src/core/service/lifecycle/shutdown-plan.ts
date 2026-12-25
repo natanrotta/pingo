@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import type { DependencyContainer } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { shutdownRateLimitStore } from "@core/http/middlewares/rate-limit-store";
+import type { IAccountEventsListener } from "@modules/events/domain/provider/account-events-listener.interface";
 import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
 import type { ILiveEventsListener } from "@modules/events/domain/provider/live-events-listener.interface";
 import type { ICacheProvider } from "@shared/provider";
@@ -63,6 +64,13 @@ export function buildShutdownPlan({
         run: () =>
           container
             .resolve<IDeviceEventsListener>(DI_TOKENS.DeviceEventsListener)
+            .shutdown(),
+      },
+      {
+        name: "account-events",
+        run: () =>
+          container
+            .resolve<IAccountEventsListener>(DI_TOKENS.AccountEventsListener)
             .shutdown(),
       },
     ],

@@ -34,6 +34,11 @@
         "label": "Campos personalizados",
         "hint": "Modelos para contactos y negocios",
         "description": "Crea modelos de campos y vincúlalos a contactos y negocios."
+      },
+      "webhooks": {
+        "label": "Webhooks",
+        "hint": "Eventos para tu sistema",
+        "description": "Lo que ocurre en la cuenta, entregado a tus URL."
       }
     }
   },
@@ -357,10 +362,8 @@
     "title": "Referencia de la API y del MCP",
     "description": "Cada ruta REST y cada herramienta del MCP: qué hace, qué recibe y un ejemplo para copiar.",
     "surface": "Superficie",
-    "rest_one": "REST · {{count}} ruta",
-    "rest_other": "REST · {{count}} rutas",
-    "mcp_one": "MCP · {{count}} herramienta",
-    "mcp_other": "MCP · {{count}} herramientas",
+    "rest": "REST · {{count}}",
+    "mcp": "MCP · {{count}}",
     "mcpLoading": "MCP",
     "search": "Buscar ruta, herramienta o palabra",
     "restIntro": "Todas las rutas usan Authorization: Bearer con un token pgo_, a partir de",
@@ -405,7 +408,12 @@
       "email": "Email marketing",
       "reports": "Informes",
       "other": "Otras"
-    }
+    },
+    "events": "Eventos · {{count}}",
+    "eventsIntro": "El cuerpo que entregan los webhooks de la cuenta y que devuelve la herramienta events_list. Cada POST va firmado con el secreto del webhook, según Standard Webhooks (webhook-signature) y en X-Signature; responde 2xx para confirmarlo. Si no, Pingo lo intenta de nuevo, con el mismo eventId. Nunca lleva el texto de un mensaje, un teléfono, un correo ni el valor de un campo personalizado.",
+    "batchHint": "Una importación o acción masiva llega una sola vez, con cuántos eventos tuvo de cada tipo. Lee cada uno con events_list y el batchId.",
+    "eventBody": "Cuerpo entregado",
+    "mass": "En masa"
   },
   "team": {
     "people": "Personas",

@@ -33,7 +33,7 @@ export class BulkTemplateUseCase {
     origin: ChangeOrigin;
     beforeEach?: (id: string) => Promise<void>;
   }) {
-    const batch = inBatch(origin);
+    const batch = inBatch(origin, ids.length);
     return runBulk(ids, async (id) => {
       await beforeEach?.(id);
       const record = { accountId, kind, id };

@@ -120,7 +120,7 @@ Optional, each only when its trigger happens:
 |---|---|---|
 | `domain/schemas.ts` | the module validates a form with Zod | `auth` |
 | `presentation/context/` | a provider shares session or UI state; the definition and the provider live together (`F-H27`) | `auth`, `conversations` (the inbox's pending sends) |
-| `presentation/utils/` | a pure helper has a business name | `account`, `activity`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates` |
+| `presentation/utils/` | a pure helper has a business name | `account`, `activity`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates`, `webhooks` |
 
 A module may have **only `presentation/`** when it owns no data and has no repository: `settings`
 (the Configurações screen, over the session that `auth` owns and the WhatsApp notices that
@@ -195,6 +195,10 @@ quick login of the sign-in page. Three rules keep it out of production:
   like one: `ai-actions` gives its own connect and QR routes to the devices' `useQrPairingSession`
   (a `QrPairingSource`), and `settings` draws the devices' `QrPairingStep`. Neither `devices` nor
   `ai-actions` imports `settings`, and `devices` never imports `ai-actions`.
+- **`settings` → `webhooks` → `pipeline`**: the Webhooks tab of Configurações draws the panel of
+  `webhooks` (the account's URLs, `/account-webhooks`), whose form lists the origins with
+  `usePipelineGroups`. The names of the events are the namespace `webhooks` (`events.<type>`): the
+  catalogue of `/api/reference?surface=events` (`account`) reads them too. A new type gets its name there.
 - **`contacts`, `pipeline` and `settings` → `custom-fields`**: the contact and deal forms show the
   fields of their linked templates, and Settings holds the template editor; `custom-fields` imports
   none of them.

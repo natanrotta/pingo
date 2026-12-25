@@ -17,10 +17,7 @@ import {
   DEVICE_CAPABILITIES,
   type EventHook,
 } from "@/modules/devices/presentation/utils/deviceCapabilities";
-import {
-  toWebhookUrl,
-  validateWebhookUrl,
-} from "@/modules/devices/presentation/utils/webhookUrl";
+import { toWebhookUrl, validateWebhookUrl } from "@/shared/utils/webhookUrl";
 import type { Device } from "@/modules/devices/domain/entities/Device";
 
 interface WebhookUrlsPanelProps {

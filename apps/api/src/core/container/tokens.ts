@@ -35,7 +35,8 @@ export const DI_TOKENS = {
   AiActionsRepository: "AiActionsRepository",
   AgentWorkGateway: "AgentWorkGateway",
   AgentActionCatalog: "AgentActionCatalog",
-  ActionWebhookSender: "ActionWebhookSender",
+  /** What is owed to an agent's own URL. */
+  AgentWebhookOutbox: "AgentWebhookOutbox",
   NoticeSettingsRepository: "NoticeSettingsRepository",
   NoticeChannel: "NoticeChannel",
 
@@ -52,6 +53,7 @@ export const DI_TOKENS = {
 
   // Activity
   AccountEventsRepository: "AccountEventsRepository",
+  AccountEventFeedRepository: "AccountEventFeedRepository",
 
   // Pipeline
   PipelineGroupsRepository: "PipelineGroupsRepository",
@@ -93,6 +95,8 @@ export const DI_TOKENS = {
   DeviceEventsRepository: "DeviceEventsRepository",
   OutboxRepository: "OutboxRepository",
   WebhookDeliveriesRepository: "WebhookDeliveriesRepository",
+  AccountWebhooksRepository: "AccountWebhooksRepository",
+  AccountEventRelayRepository: "AccountEventRelayRepository",
   RepliesRepository: "RepliesRepository",
 
   // WhatsApp Official
@@ -142,6 +146,8 @@ export const DI_TOKENS = {
   EmailSendQueue: "EmailSendQueue",
   /** Asks the queue for a device's relay and a URL's deliveries. */
   WebhookQueue: "WebhookQueue",
+  /** Asks the queue for an account's relay and a line's deliveries. */
+  EventDeliveryQueue: "EventDeliveryQueue",
   /** Asks the queue for a refresh of a device's profile. */
   DeviceProfileQueue: "DeviceProfileQueue",
   /** Meta's Cloud API. */
@@ -153,6 +159,8 @@ export const DI_TOKENS = {
   WhatsAppGateway: "WhatsAppGateway",
   /** Tells at once that a device has new events. */
   DeviceEventsListener: "DeviceEventsListener",
+  /** Tells at once that an account has new events in its log. */
+  AccountEventsListener: "AccountEventsListener",
   /** Tells the dashboard's live streams what changed, by account. */
   LiveEventsListener: "LiveEventsListener",
   /** Signs and POSTs one webhook. */
