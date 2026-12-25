@@ -30,8 +30,7 @@ export function FieldsGrid<F extends ShownField>({
     <SimpleGrid columns={{ base: 1, md: 2 }} gap="4">
       {fields.map((field) => {
         const problem = errorOf?.(field);
-        const isWide =
-          field.type === "RICH_TEXT" || field.type === "MULTI_OPTION";
+        const isWide = field.type === "RICH_TEXT";
         return (
           <GridItem
             key={field.id}

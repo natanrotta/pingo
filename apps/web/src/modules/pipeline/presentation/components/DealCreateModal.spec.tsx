@@ -17,6 +17,12 @@ const repositories = vi.hoisted(() => ({
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
+vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
+  useAuth: () => ({
+    user: { active: { role: "MEMBER", features: ["PIPELINE"] } },
+  }),
+}));
+
 const { DealCreateModal } = await import("./DealCreateModal");
 const { pipeline, contacts } = repositories;
 
@@ -262,7 +268,7 @@ describe("DealCreateModal", () => {
     );
   });
 
-  it("sends the value typed and the description written", async () => {
+  it("sends the value typed without a description field", async () => {
     renderWithProviders(
       <DealCreateModal
         isOpen
@@ -282,11 +288,9 @@ describe("DealCreateModal", () => {
     const value = within(dialog).getByRole("textbox", { name: "Valor" });
     await userEvent.type(value, "150000");
     expect(value).toHaveValue("1.500,00");
-    // jsdom has no layout for the editor's typing: the text comes in pasted.
-    await userEvent.click(
-      within(dialog).getByRole("textbox", { name: "Descrição" }),
-    );
-    await userEvent.paste("Proposta enviada");
+    expect(
+      within(dialog).queryByRole("textbox", { name: "Descrição" }),
+    ).toBeNull();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Criar negócio" }),
     );
@@ -296,7 +300,6 @@ describe("DealCreateModal", () => {
         "p1",
         expect.objectContaining({
           valueCents: 150000,
-          description: "<p>Proposta enviada</p>",
         }),
       ),
     );

@@ -7,6 +7,7 @@ import { renderWithProviders } from "@/test/render";
 
 const customFields = vi.hoisted(() => ({
   listTemplates: vi.fn(),
+  createTemplate: vi.fn(),
   getRecord: vi.fn(),
   linkTemplate: vi.fn(),
   unlinkTemplate: vi.fn(),
@@ -15,9 +16,10 @@ const customFields = vi.hoisted(() => ({
   saveValues: vi.fn(),
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories: { customFields } }));
+const seat = vi.hoisted(() => ({ role: "MEMBER" }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
-    user: { active: { role: "MEMBER", features: ["CONTACTS", "PIPELINE"] } },
+    user: { active: { role: seat.role, features: ["CONTACTS", "PIPELINE"] } },
   }),
 }));
 
@@ -65,6 +67,7 @@ const saveButton = () => screen.getByRole("button", { name: "Salvar tudo" });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  seat.role = "MEMBER";
   customFields.listTemplates.mockResolvedValue([personal, company]);
   customFields.getRecord.mockResolvedValue(recordWith("1"));
   customFields.saveValues.mockResolvedValue(recordWith(null));
@@ -73,6 +76,35 @@ beforeEach(() => {
 });
 
 describe("RecordFieldsPanel", () => {
+  it("places the template name and unlink action above even a single group", async () => {
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText(/^CPF/);
+    const heading = screen.getByRole("heading", { name: "Dados pessoais" });
+    expect(
+      heading.compareDocumentPosition(screen.getByLabelText(/^CPF/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole("separator")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Desvincular Dados pessoais" }),
+    ).toBeEnabled();
+  });
+
+  it("names and separates each group when more than one template is linked", async () => {
+    customFields.getRecord.mockResolvedValue({
+      templates: [...recordWith("1").templates, { ...company, fields: [] }],
+    });
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText(/^CPF/);
+    expect(
+      screen.getAllByRole("heading").map((node) => node.textContent),
+    ).toEqual(["Dados pessoais", "Empresa"]);
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+    expect(
+      screen.getAllByRole("button", { name: "Vincular modelo" }),
+    ).toHaveLength(1);
+  });
+
   it("warns about a blank required field, and lets it be saved", async () => {
     renderWithProviders(<Harness />);
     const cpf = await screen.findByLabelText(/^CPF/);
@@ -171,6 +203,51 @@ describe("RecordFieldsPanel", () => {
     );
   };
 
+  it("creates in place, keeps previous selections and waits for confirmation", async () => {
+    seat.role = "ADMIN";
+    const created = makeCustomTemplate({
+      id: "new",
+      name: "Visita",
+      fields: [{ id: "day", label: "Dia", type: "DATE" }],
+    });
+    customFields.createTemplate.mockImplementation(async () => {
+      customFields.listTemplates.mockResolvedValue([
+        personal,
+        company,
+        created,
+      ]);
+      return created;
+    });
+    const dialog = await openLinking();
+    await userEvent.click(
+      await dialog.findByRole("checkbox", { name: "Empresa" }),
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Criar modelo" }));
+    await userEvent.type(
+      await screen.findByLabelText(/^Nome do modelo/),
+      "Visita",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Data / }));
+    await userEvent.type(await screen.findByLabelText("Nome do campo"), "Dia");
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Criar e selecionar" }),
+    );
+    expect(
+      await screen.findByRole("checkbox", { name: "Visita" }),
+    ).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Empresa" })).toBeChecked();
+    expect(customFields.linkTemplate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Vincular 2" }));
+    await waitFor(() =>
+      expect(customFields.linkTemplate).toHaveBeenCalledWith(
+        "deal",
+        "d1",
+        "new",
+      ),
+    );
+  });
+
   it("links at once what was picked among the templates it does not have", async () => {
     const third = makeCustomTemplate({ id: "t3", name: "Contrato" });
     customFields.listTemplates.mockResolvedValue([
@@ -184,7 +261,7 @@ describe("RecordFieldsPanel", () => {
     expect(dialog.getByText("4 de 5 vagas livres")).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Vincular" })).toBeDisabled();
     expect(
-      dialog.getByRole("link", { name: "Criar modelo" }),
+      dialog.getByRole("button", { name: "Criar modelo" }),
     ).toBeInTheDocument();
 
     await userEvent.click(dialog.getByRole("checkbox", { name: "Empresa" }));
@@ -265,6 +342,30 @@ describe("RecordFieldsPanel", () => {
       await userEvent.click(await dialog.findByRole("checkbox", { name }));
     expect(dialog.getByRole("checkbox", { name: "e" })).toBeDisabled();
     expect(dialog.getByRole("checkbox", { name: "a" })).toBeEnabled();
+  });
+
+  it("asks even for an empty template and keeps the fields on cancel", async () => {
+    customFields.getRecord.mockResolvedValue({
+      templates: [
+        {
+          ...personal,
+          fields: [{ ...personal.fields[0]!, value: null, isArchived: false }],
+        },
+      ],
+    });
+    renderWithProviders(<Harness />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Desvincular Dados pessoais" }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Desvincular Dados pessoais?",
+    });
+    await userEvent.click(
+      within(confirm).getByRole("button", { name: "Cancelar" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(customFields.unlinkTemplate).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^CPF/)).toBeInTheDocument();
   });
 
   it("confirms before taking out a template with answers", async () => {

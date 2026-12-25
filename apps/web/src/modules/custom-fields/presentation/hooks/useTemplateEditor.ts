@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import {
   useReadTemplateUsage,
   useSaveCustomFieldTemplate,
@@ -20,12 +19,8 @@ import {
   templateErrorsOf,
   toTemplateInput,
 } from "@/modules/custom-fields/presentation/utils/templateDraft";
-import { templatePath } from "@/modules/custom-fields/presentation/utils/templatePath";
 import { useNotify } from "@/shared/hooks/useNotify";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
-
-const draftOf = (template: CustomFieldTemplateDetail | null) =>
-  template ? draftOfTemplate(template) : emptyTemplate();
 
 /**
  * A template being written, new (`null`) or saved, with all its fields: what
@@ -35,13 +30,14 @@ const draftOf = (template: CustomFieldTemplateDetail | null) =>
  */
 export function useTemplateEditor(
   initial: CustomFieldTemplateDetail | null,
-  onCreated?: (id: string) => void,
+  onSaved: (id: string) => void,
 ) {
   const { t } = useTranslation("customFields");
   const { showSuccess } = useNotify();
-  const navigate = useNavigate();
   const [saved, setSaved] = useState(initial);
-  const [base, setBase] = useState<TemplateDraft>(() => draftOf(initial));
+  const [base, setBase] = useState<TemplateDraft>(() =>
+    initial ? draftOfTemplate(initial) : emptyTemplate(),
+  );
   const [draft, setDraft] = useState<TemplateDraft>(base);
   const [errors, setErrors] = useState<TemplateErrors>({});
   const save = useSaveCustomFieldTemplate(saved?.id ?? null);
@@ -71,7 +67,7 @@ export function useTemplateEditor(
     [setFields],
   );
   const moveFieldBy = useCallback(
-    (key: string, step: 1 | -1) =>
+    (key: string, step: number) =>
       setFields((fields) => {
         const from = fields.findIndex((field) => field.key === key);
         return moveField(fields, from, from + step);
@@ -107,10 +103,9 @@ export function useTemplateEditor(
                   : "editor.created",
             ),
           );
-          adopt(template);
-          if (saved) return;
-          onCreated?.(template.id);
-          navigate(templatePath(template.id), { replace: true });
+          // How far it got on the records that have it is told here.
+          if (template.rollout) adopt(template);
+          else onSaved(template.id);
         },
         onSettled: () => setAsking(null),
       },
@@ -152,8 +147,10 @@ export function useTemplateEditor(
     errors,
     isDirty,
     isSaving: save.isPending || usage.isPending,
-    change: (changes: Partial<Omit<TemplateDraft, "fields">>) =>
-      setDraft((current) => ({ ...current, ...changes })),
+    change: (changes: Partial<Omit<TemplateDraft, "fields">>) => {
+      if (changes.name?.trim()) setErrors(({ name: _, ...rest }) => rest);
+      setDraft((current) => ({ ...current, ...changes }));
+    },
     putField,
     moveFieldBy,
     removeField,

@@ -1,4 +1,4 @@
-import { Button, Flex, Stack } from "@chakra-ui/react";
+import { Button, Flex, Stack, type ConditionalValue } from "@chakra-ui/react";
 import {
   DialogBody,
   DialogCloseTrigger,
@@ -14,7 +14,9 @@ import { useTranslation } from "react-i18next";
 
 function isFormInput(input: HTMLInputElement) {
   return (
-    ["text", "email", "tel", "url", "password", "number"].includes(input.type) &&
+    ["text", "email", "tel", "url", "password", "number"].includes(
+      input.type,
+    ) &&
     !input.matches(":disabled") &&
     !input.readOnly &&
     !input.closest(
@@ -71,7 +73,7 @@ interface AppModalProps extends PropsWithChildren {
    *  "xl" and less than "cover" (an editor beside its preview). */
   maxW?: string;
   /** A fixed height: the body fills it and lays out its own scrolling. */
-  height?: string;
+  height?: ConditionalValue<string>;
   /** It has tabs: it takes its most height in every one of them, so going
    *  from tab to tab never resizes it (the body scrolls past it). */
   isTabbed?: boolean;
@@ -192,6 +194,13 @@ export function AppModal({
       initialFocusEl={
         primaryActionFormId || submitOnEnter ? initialFocus : undefined
       }
+      // Moving focus between stacked dialogs must not dismiss the underlying form.
+      onFocusOutside={(event) => {
+        const target = event.detail.originalEvent.target;
+        if (target instanceof Element && target.closest('[role="dialog"]')) {
+          event.preventDefault();
+        }
+      }}
       onOpenChange={({ open }) => {
         if (!open && !isLocked) onClose();
       }}

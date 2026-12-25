@@ -30,6 +30,15 @@ describe("fieldValue", () => {
     expect(phoneValueOf({ country: "PT", number: "" })).toBeNull();
   });
 
+  it("checks dates and hours before saving typed input", () => {
+    expect(isValidValue("DATE", "2026-02-29")).toBe(false);
+    expect(isValidValue("DATE", "2028-02-29")).toBe(true);
+    expect(isValidValue("DATE", "31/12")).toBe(false);
+    expect(isValidValue("HOUR", "24:00")).toBe(false);
+    expect(isValidValue("HOUR", "14:7")).toBe(false);
+    expect(isValidValue("HOUR", "14:07")).toBe(true);
+  });
+
   it("refuses half a phone", () => {
     expect(isValidValue("PHONE", "+554899")).toBe(false);
     expect(isValidValue("PHONE", "+5548991023381")).toBe(true);

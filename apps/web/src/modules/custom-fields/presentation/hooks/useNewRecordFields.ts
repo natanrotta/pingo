@@ -56,8 +56,6 @@ export function useNewRecordFields(kind: RecordKind, enabled = true) {
   return {
     kind,
     templates,
-    /** The account has templates: with none, the form says nothing. */
-    hasAny: all.length > 0,
     /** Until the templates are read, what is required cannot be checked. */
     isReady: !enabled || data !== undefined,
     isError: query.isError && data === undefined,

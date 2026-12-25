@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   CustomFieldType,
@@ -39,6 +39,35 @@ const setup = (
 };
 
 describe("CustomFieldInput", () => {
+  // A zero-sized jsdom viewport makes floating controls hide as detached.
+  beforeEach(() => {
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(
+      1024,
+    );
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(
+      768,
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(40, 40, 220, 32),
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["TEXT", "Digite aqui…"],
+    ["NUMBER", "Digite um número…"],
+  ] as const)(
+    "hints at the input for an empty %s without setting a value",
+    (type, hint) => {
+      const { input, onChange } = setup(type);
+      expect(input()).toHaveAttribute("placeholder", hint);
+      expect(input()).toHaveDisplayValue("");
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
   it.each<[CustomFieldType, string, CustomFieldValue]>([
     ["TEXT", "oi", "oi"],
     ["NUMBER", "-1.5", -1.5],
@@ -46,7 +75,10 @@ describe("CustomFieldInput", () => {
     ["MONETARY", "1990", 1990],
     ["PHONE", "48991023381", "+5548991023381"],
     ["DATE", "2026-12-31", "2026-12-31"],
+    ["DATE", "31/12/2026", "2026-12-31"],
+    ["DATE", "31122026", "2026-12-31"],
     ["HOUR", "23:59", "23:59"],
+    ["HOUR", "1407", "14:07"],
   ])("%s keeps %s", async (type, typed, value) => {
     const { input, onChange } = setup(type);
     await userEvent.type(input(), typed);
@@ -66,19 +98,63 @@ describe("CustomFieldInput", () => {
   });
 
   it("offers an option taken out only where it is the answer", async () => {
-    const { input, onChange } = setup("OPTION", "old");
-    expect(input()).toHaveDisplayValue("Bronze (removida)");
-    await userEvent.selectOptions(input(), "a");
-    expect(onChange).toHaveBeenLastCalledWith("a");
-    expect(screen.queryByText("Bronze (removida)")).toBeNull();
+    const { onChange } = setup("OPTION", "old");
+    const trigger = screen.getByRole("combobox", { name: "Campo" });
+    expect(trigger).toHaveTextContent("Bronze (removida)");
+    await userEvent.click(trigger);
+    const menu = await screen.findByRole("listbox");
+    await waitFor(() => expect(menu).toHaveFocus());
+    menu.scrollTo = () => undefined; // jsdom does not implement element scrolling.
+    await userEvent.click(within(menu).getByRole("option", { name: "Ouro" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("a"));
+    expect(trigger).toHaveTextContent("Ouro");
+    await userEvent.click(trigger);
+    expect(
+      within(await screen.findByRole("listbox")).queryByText(
+        "Bronze (removida)",
+      ),
+    ).toBeNull();
   });
 
-  it("ticks more than one option", async () => {
+  it("keeps the list open for multiple picks and clears the last one", async () => {
     const { onChange } = setup("MULTI_OPTION", ["a"]);
-    await userEvent.click(screen.getByText("Prata"));
+    await userEvent.click(screen.getByRole("combobox", { name: "Campo" }));
+    const menu = await screen.findByRole("listbox");
+    await waitFor(() => expect(menu).toHaveFocus());
+    const list = within(menu);
+    await userEvent.click(list.getByRole("option", { name: "Prata" }));
     expect(onChange).toHaveBeenLastCalledWith(["a", "b"]);
-    await userEvent.click(screen.getByText("Prata"));
-    await userEvent.click(screen.getByText("Ouro"));
+    await userEvent.click(list.getByRole("option", { name: "Prata" }));
+    await userEvent.click(list.getByRole("option", { name: "Ouro" }));
     expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it("drops an option of another version once the answer changes", async () => {
+    const { onChange } = setup("MULTI_OPTION", ["a", "gone"]);
+    await userEvent.click(screen.getByRole("combobox", { name: "Campo" }));
+    const menu = await screen.findByRole("listbox");
+    await waitFor(() => expect(menu).toHaveFocus());
+    await userEvent.click(within(menu).getByRole("option", { name: "Prata" }));
+    expect(onChange).toHaveBeenLastCalledWith(["a", "b"]);
+  });
+
+  it("picks a quarter hour from the list", async () => {
+    const { input, onChange } = setup("HOUR");
+    await userEvent.click(input());
+    await userEvent.click(await screen.findByRole("option", { name: "00:15" }));
+    expect(onChange).toHaveBeenLastCalledWith("00:15");
+    expect(input()).toHaveValue("00:15");
+  });
+
+  it("opens the month of the answer and picks a new day", async () => {
+    const { input, onChange } = setup("DATE", "2026-12-10");
+    expect(input()).toHaveValue("10/12/2026");
+    await userEvent.click(input());
+    const calendar = within(
+      await screen.findByRole("dialog", { name: "Abrir calendário" }),
+    );
+    await userEvent.click(calendar.getByText("24"));
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-24");
+    expect(input()).toHaveValue("24/12/2026");
   });
 });

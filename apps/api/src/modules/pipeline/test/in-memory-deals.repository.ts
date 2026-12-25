@@ -260,7 +260,6 @@ export class InMemoryDealsRepository implements IDealsRepository {
       lostReason: close ? lostReasonFor(close.status, close.lostReason) : null,
       closedAt: close ? now : null,
       valueCents: data.valueCents ?? null,
-      description: data.description ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -307,7 +306,6 @@ export class InMemoryDealsRepository implements IDealsRepository {
         lostReason: null,
         closedAt: null,
         valueCents: null,
-        description: null,
         createdAt: now,
         updatedAt: now,
       });
@@ -394,8 +392,7 @@ export class InMemoryDealsRepository implements IDealsRepository {
     if (row?.accountId !== accountId) return false;
     this.rows.set(id, {
       ...row,
-      ...(data.valueCents !== undefined && { valueCents: data.valueCents }),
-      ...(data.description !== undefined && { description: data.description }),
+      valueCents: data.valueCents,
     });
     return true;
   }
@@ -569,7 +566,6 @@ export class InMemoryDealsRepository implements IDealsRepository {
       lostReason: row.lostReason,
       closedAt: row.closedAt,
       valueCents: row.valueCents,
-      description: row.description,
       createdAt: row.createdAt,
       contact: {
         id: row.contactId,

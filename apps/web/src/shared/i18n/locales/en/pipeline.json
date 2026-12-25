@@ -270,9 +270,7 @@
     "entryLocked": "Entry stage, fixed",
     "exitLocked": "Exit stage, fixed",
     "fields": {
-      "value": "Value",
-      "description": "Description",
-      "descriptionPlaceholder": "Context, next steps, agreements…"
+      "value": "Value"
     },
     "assignee": {
       "changed": "Assignee: {{name}}",

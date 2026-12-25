@@ -1,25 +1,26 @@
-import { useMemo, useState } from "react";
-import {
-  Box,
-  Button,
-  chakra,
-  Flex,
-  Icon,
-  Skeleton,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { lazy, Suspense, useState } from "react";
+import { Button, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink } from "react-router-dom";
 import { MAX_CUSTOM_TEMPLATES_PER_RECORD } from "@pingo/shared-types";
 import { useCustomFieldTemplates } from "@/modules/custom-fields/application/query/useCustomFieldTemplates";
 import type { RecordKind } from "@/modules/custom-fields/domain/entities/CustomField";
-import { useCanManageTemplates } from "@/modules/custom-fields/presentation/hooks/useCanManageTemplates";
-import { templatePath } from "@/modules/custom-fields/presentation/utils/templatePath";
-import { FiCheck, FiListOrdered, FiPlus, FiX } from "@/shared/components/icons";
+import { searchTemplates } from "../utils/templateSearch";
+import {
+  FiLink,
+  FiPlus,
+  FiUsers,
+  FiBriefcase,
+} from "@/shared/components/icons";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { ToneTile } from "@/shared/components/ui/ToneTile";
+import { TemplateChoice } from "./TemplateChoice";
+
+const TemplateEditor = lazy(async () => {
+  const module = await import("./TemplateEditor");
+  return { default: module.TemplateEditor };
+});
 
 interface LinkTemplateModalProps {
   kind: RecordKind;
@@ -30,8 +31,6 @@ interface LinkTemplateModalProps {
   onLink: (templateIds: string[]) => void;
 }
 
-/** The account's templates the record does not have yet, to search, pick (up
- *  to the free slots) and link at once. */
 export function LinkTemplateModal({
   kind,
   linkedIds,
@@ -41,26 +40,19 @@ export function LinkTemplateModal({
   onLink,
 }: LinkTemplateModalProps) {
   const { t } = useTranslation("customFields");
-  const canManage = useCanManageTemplates();
+  const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
-  // One made in the other tab is here when the user comes back.
   const query = useCustomFieldTemplates({ enabled: isOpen, isFresh: true });
-  // One linked already (another after it was refused) is no longer to link.
-  const picked = chosen.filter((id) => !linkedIds.includes(id));
+  const usable = (query.data ?? []).filter((item) => !item.isArchived);
+  const available = usable.filter((item) => !linkedIds.includes(item.id));
+  // After a partial failure only retry selections that are still available.
+  const picked = chosen.filter((id) =>
+    available.some((item) => item.id === id),
+  );
   const free = MAX_CUSTOM_TEMPLATES_PER_RECORD - linkedIds.length;
   const isFull = picked.length >= free;
-
-  const offered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (query.data ?? []).filter(
-      ({ id, name, isArchived }) =>
-        !isArchived &&
-        !linkedIds.includes(id) &&
-        name.toLowerCase().includes(term),
-    );
-  }, [linkedIds, query.data, search]);
-
+  const offered = searchTemplates(available, search);
   const toggle = (id: string) =>
     setChosen((current) =>
       current.includes(id)
@@ -68,127 +60,127 @@ export function LinkTemplateModal({
         : [...current, id],
     );
 
-  return (
+  const empty = query.isSuccess && available.length === 0;
+  const createFirst = empty && !isFull && !isLoading;
+  const selection = (
     <AppModal
       isOpen={isOpen}
       onClose={onClose}
       title={t("record.link")}
+      titleIcon={
+        <ToneTile icon={kind === "deal" ? FiBriefcase : FiUsers} tone="info" />
+      }
       description={t(`record.linkHint.${kind}`)}
-      size="lg"
+      size="md"
+      maxW="560px"
       scrollBehavior="inside"
       isLocked={isLoading}
-      cancelActionIcon={<FiX aria-hidden />}
       primaryActionLabel={
-        picked.length > 1
-          ? t("record.linkSome", { count: picked.length })
-          : t("record.linkConfirm")
+        empty
+          ? createFirst
+            ? t("record.create")
+            : undefined
+          : picked.length > 1
+            ? t("record.linkSome", { count: picked.length })
+            : t("record.linkConfirm")
       }
-      primaryActionIcon={<FiCheck aria-hidden />}
-      isPrimaryDisabled={picked.length === 0}
+      primaryActionIcon={
+        createFirst ? <FiPlus aria-hidden /> : <FiLink aria-hidden />
+      }
+      isPrimaryDisabled={
+        !createFirst && (!picked.length || picked.length > free)
+      }
       isPrimaryLoading={isLoading}
-      onPrimaryAction={() => onLink(picked)}
-      footerLeft={
-        <Flex align="center" gap="3" wrap="wrap">
-          {canManage ? (
-            <Button asChild variant="ghost" size="sm" color="text.brand">
-              {/* In another tab: what is being typed here stays. */}
-              <RouterLink
-                to={templatePath(null)}
-                target="_blank"
-                rel="noreferrer"
+      onPrimaryAction={() => (createFirst ? setCreating(true) : onLink(picked))}
+    >
+      <Stack gap="3" inert={isLoading}>
+        {!empty ? (
+          <>
+            {available.length > 0 || search ? (
+              <FilterBar
+                searchValue={search}
+                onSearchChange={setSearch}
+                searchPlaceholder={t("record.search")}
+              />
+            ) : null}
+            <Flex align="center" justify="space-between" gap="2" wrap="wrap">
+              <Text fontSize="xs" color="text.muted" aria-live="polite">
+                {t("record.slots", {
+                  free: Math.max(0, free - picked.length),
+                  total: MAX_CUSTOM_TEMPLATES_PER_RECORD,
+                })}
+              </Text>
+              <Button
+                variant="ghost"
+                size="xs"
+                color="text.brand"
+                disabled={isFull || query.isPending}
+                onClick={() => setCreating(true)}
               >
                 <FiPlus aria-hidden />
                 {t("record.create")}
-              </RouterLink>
-            </Button>
-          ) : null}
-          <Text fontSize="sm" color="text.muted">
-            {t("record.slots", {
-              free: free - picked.length,
-              total: MAX_CUSTOM_TEMPLATES_PER_RECORD,
-            })}
-          </Text>
-        </Flex>
-      }
-    >
-      <Stack gap="3">
-        <FilterBar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder={t("record.search")}
-          searchLabel={t("record.search")}
-        />
+              </Button>
+            </Flex>
+          </>
+        ) : null}
         {query.isPending ? (
           <Stack gap="2" aria-hidden>
-            <Skeleton h="14" borderRadius="lg" />
-            <Skeleton h="14" borderRadius="lg" />
-            <Skeleton h="14" borderRadius="lg" />
+            <Skeleton h="14" />
+            <Skeleton h="14" />
           </Stack>
-        ) : offered.length === 0 ? (
+        ) : query.isError ? (
+          <Stack align="center" py="5">
+            <Text fontSize="sm" color="text.secondary">
+              {t("loadError.title")}
+            </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void query.refetch()}
+            >
+              {t("loadError.retry")}
+            </Button>
+          </Stack>
+        ) : empty ? (
+          <EmptyState
+            size="sm"
+            icon={FiLink}
+            title={t(usable.length ? "record.noneToLink" : "panel.empty.title")}
+            description={t("record.createHint")}
+          />
+        ) : !offered.length ? (
           <Text py="6" fontSize="sm" color="text.muted" textAlign="center">
-            {t(query.isError ? "loadError.title" : "record.noneToLink")}
+            {t("panel.noResults")}
           </Text>
         ) : (
-          <Stack gap="1" role="group" aria-label={t("record.templates")}>
-            {offered.map((template) => {
-              const isPicked = picked.includes(template.id);
-              return (
-                <chakra.button
-                  key={template.id}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isPicked}
-                  aria-label={template.name}
-                  disabled={isFull && !isPicked}
-                  onClick={() => toggle(template.id)}
-                  display="flex"
-                  alignItems="center"
-                  gap="3"
-                  w="full"
-                  px="2.5"
-                  py="2.5"
-                  borderRadius="lg"
-                  textAlign="start"
-                  bg={isPicked ? "bg.brand.subtle" : undefined}
-                  _hover={{ bg: isPicked ? "bg.brand.subtle" : "bg.hover" }}
-                  _focusVisible={{
-                    outline: "none",
-                    boxShadow: "input-focus",
-                  }}
-                  _disabled={{ opacity: 0.5, cursor: "not-allowed" }}
-                >
-                  <ToneTile icon={FiListOrdered} tone="neutral" />
-                  <Box flex="1" minW={0}>
-                    <Flex align="baseline" gap="2">
-                      <Text
-                        fontSize="sm"
-                        fontWeight="500"
-                        color="text.primary"
-                        truncate
-                      >
-                        {template.name}
-                      </Text>
-                      <Text fontSize="xs" color="text.muted" flexShrink={0}>
-                        {t("fields.count", { count: template.fields.length })}
-                      </Text>
-                    </Flex>
-                    {template.description ? (
-                      <Text fontSize="xs" color="text.secondary" truncate>
-                        {template.description}
-                      </Text>
-                    ) : null}
-                  </Box>
-                  {isPicked ? (
-                    <Icon boxSize="4" color="text.brand" aria-hidden>
-                      <FiCheck />
-                    </Icon>
-                  ) : null}
-                </chakra.button>
-              );
-            })}
+          <Stack gap="2" role="group" aria-label={t("record.templates")}>
+            {offered.map((template) => (
+              <TemplateChoice
+                key={template.id}
+                template={template}
+                selected={picked.includes(template.id)}
+                full={isFull}
+                onToggle={() => toggle(template.id)}
+              />
+            ))}
           </Stack>
         )}
       </Stack>
     </AppModal>
+  );
+
+  if (!creating) return selection;
+  return (
+    <Suspense fallback={selection}>
+      <TemplateEditor
+        template={null}
+        onCancel={() => setCreating(false)}
+        onSaved={(id) => {
+          setSearch("");
+          setChosen((current) => [...current, id]);
+          setCreating(false);
+        }}
+      />
+    </Suspense>
   );
 }

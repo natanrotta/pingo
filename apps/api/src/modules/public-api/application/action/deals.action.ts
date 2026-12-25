@@ -89,14 +89,6 @@ const VALUE_CENTS = {
   minimum: 0,
   description: "What the deal is worth, in cents. null clears it.",
 };
-const DESCRIPTION = {
-  type: ["string", "null"],
-  description:
-    "Notes about the deal, as simple HTML (p, strong, em, ul, ol, a). null clears it.",
-};
-
-const MAX_TEXT_IN_BODY = 500;
-
 type Stage = PipelineDetailDTO["stages"][number];
 
 const dealOf = (accountId: string, dealId: string): Promise<DealCardDTO> =>
@@ -135,19 +127,6 @@ async function tagLabels(
 /** Cents as a plain amount: the account's currency is not kept anywhere. */
 const amount = (cents: number | null | undefined): string | undefined =>
   cents === null || cents === undefined ? undefined : (cents / 100).toFixed(2);
-
-/** A rich text as the words in it, short enough for an approval. */
-const words = (html: string | null | undefined): string | undefined => {
-  const plain = html
-    ?.replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;|&#160;|&#xa0;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!plain) return undefined;
-  return plain.length > MAX_TEXT_IN_BODY
-    ? `${plain.slice(0, MAX_TEXT_IN_BODY)}…`
-    : plain;
-};
 
 /** What every action about one deal says it is about. */
 const about = (deal: DealCardDTO) => ({
@@ -241,7 +220,6 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
       contactId: { type: "string", description: "From contacts_list." },
       tagIds: TAG_IDS,
       valueCents: VALUE_CENTS,
-      description: DESCRIPTION,
     },
     required: ["pipelineId", "stageId", "contactId"],
     args: DealsCreateArgsSchema,
@@ -266,7 +244,6 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
             [t("deals.field.stage"), stage.name],
             [t("deals.field.value"), amount(args.valueCents)],
             [t("deals.field.tags"), await tagLabels(accountId, args.tagIds)],
-            [t("deals.field.description"), words(args.description)],
           ),
         ),
       };
@@ -571,11 +548,10 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     name: "deals_update",
     title: "Edit a deal",
     description:
-      "Changes a deal's value, description or its own tags. What is not sent stays; null clears the value or the description. tagIds is the whole set of the deal's tags (the contact's tags are not touched).",
+      "Updates the value or tags of a deal. Omitted fields stay unchanged. Set valueCents to null to clear it. tagIds is the whole set of the deal's tags (the contact's tags are not touched).",
     properties: {
       dealId: DEAL_ID,
       valueCents: VALUE_CENTS,
-      description: DESCRIPTION,
       tagIds: {
         ...TAG_IDS,
         description: "Tag ids, from tags_list. The whole set.",
@@ -583,7 +559,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     },
     required: ["dealId"],
     args: DealsUpdateArgsSchema,
-    plan: async ({ dealId, valueCents, description, tagIds }, context) => {
+    plan: async ({ dealId, valueCents, tagIds }, context) => {
       const { accountId, t } = context;
       const { deal, detail } = await dealAndPipeline(accountId, dealId);
       const empty = t("contacts.field.empty");
@@ -616,24 +592,15 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
               await tagLabels(accountId, tagIds),
               tagIds !== undefined,
             ),
-            [
-              t("deals.field.description"),
-              description === undefined
-                ? undefined
-                : (words(description) ?? empty),
-            ],
           ),
         ),
       };
     },
-    execute: async (
-      { dealId, valueCents, description, tagIds },
-      { accountId },
-    ) => {
-      if (valueCents !== undefined || description !== undefined) {
+    execute: async ({ dealId, valueCents, tagIds }, { accountId }) => {
+      if (valueCents !== undefined) {
         await container
           .resolve(UpdateDealUseCase)
-          .execute({ accountId, id: dealId, valueCents, description });
+          .execute({ accountId, id: dealId, valueCents });
       }
       if (tagIds !== undefined) {
         await container

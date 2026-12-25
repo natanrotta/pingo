@@ -59,7 +59,7 @@ describe("CreateDealUseCase", () => {
     });
   });
 
-  it("keeps the value and the description, none when not told", async () => {
+  it("returns the value in cents, or null if omitted", async () => {
     const { sut, pipelineId, base, deals } = await setup();
     const input = {
       accountId: "a",
@@ -73,16 +73,14 @@ describe("CreateDealUseCase", () => {
     const card = await sut.execute({
       ...input,
       valueCents: 150_000,
-      description: "<p><strong>Plano</strong> anual</p>",
     });
     expect(card).toMatchObject({
       valueCents: 150_000,
-      description: "<p><strong>Plano</strong> anual</p>",
     });
+    expect(card).not.toHaveProperty("description");
     expect((await deals.findById("a", card.id))?.valueCents).toBe(150_000);
     expect(await sut.execute(input)).toMatchObject({
       valueCents: null,
-      description: null,
     });
   });
 

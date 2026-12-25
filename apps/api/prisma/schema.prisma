@@ -1813,8 +1813,6 @@ model deal {
   closed_at         DateTime?
   /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
   value_cents       BigInt?
-  /// Rich text as HTML, 20000 characters at most (CHECK); never blank.
-  description       String?
   /// Who owns it: the account's user, an agent or nobody. At most one
   /// (`deal_assignee_chk`, hand-written).
   assignee_user_id  String?

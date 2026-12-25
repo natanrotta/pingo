@@ -297,7 +297,6 @@ describe("AGENTS_TOOLS", () => {
             lostReason: null,
             closedAt: null,
             valueCents: 1000,
-            description: null,
             createdAt: at,
             contact: {
               id: "c-1",

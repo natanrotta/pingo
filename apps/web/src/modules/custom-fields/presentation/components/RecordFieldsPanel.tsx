@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Button, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { LinkTemplateButton } from "@/modules/custom-fields/presentation/components/LinkTemplateButton";
-import { TemplateFieldsCard } from "@/modules/custom-fields/presentation/components/TemplateFieldsCard";
+import { TemplateFields } from "@/modules/custom-fields/presentation/components/TemplateFields";
 import type { RecordFieldsFormState } from "@/modules/custom-fields/presentation/hooks/useRecordFieldsForm";
-import { isBlank } from "@/modules/custom-fields/presentation/utils/fieldValue";
-import { FiListOrdered } from "@/shared/components/icons";
+import { FiLayoutTemplate } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Notice } from "@/shared/components/ui/Notice";
@@ -18,11 +17,6 @@ interface RecordFieldsPanelProps {
  *  templates linked to it, to fill, link and take out. */
 export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
   const { t } = useTranslation("customFields");
-  const [leaving, setLeaving] = useState<{
-    id: string;
-    name: string;
-    isArchived: boolean;
-  } | null>(null);
   const [upgrading, setUpgrading] = useState<{
     id: string;
     name: string;
@@ -62,91 +56,64 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
       </Stack>
     );
 
+  const linkAction = (
+    <LinkTemplateButton
+      kind={form.kind}
+      linkedIds={templates.map(({ id }) => id)}
+      onLink={form.link}
+      isLoading={form.isLinking}
+    />
+  );
   return (
     <Stack gap="4" data-cy="custom-fields-panel">
-      <Flex align="center" justify="space-between" gap="4">
-        <Text fontSize="sm" color="text.muted">
-          {t("record.description")}
-        </Text>
-        <LinkTemplateButton
-          kind={form.kind}
-          linkedIds={templates.map(({ id }) => id)}
-          onLink={form.link}
-          isLoading={form.isLinking}
-        />
-      </Flex>
       {form.isMissing ? <Notice>{t("record.missing")}</Notice> : null}
-      {templates.length === 0 ? (
-        <EmptyState
-          size="sm"
-          icon={FiListOrdered}
-          title={t("record.empty.title")}
-          description={t("record.empty.description")}
-        />
-      ) : (
-        templates.map((template) => (
-          <TemplateFieldsCard
-            key={template.id}
-            template={template}
-            valueOf={form.valueOf}
-            errorOf={form.errorOf}
-            onChange={form.change}
-            onUnlink={() =>
-              template.fields.some((field) => !isBlank(form.valueOf(field)))
-                ? setLeaving(template)
-                : form.unlink(template.id, () => undefined)
-            }
-            onRemoveField={({ id, label }) =>
-              setHiding({
-                templateId: template.id,
-                id,
-                label,
-                isArchived: template.isArchived,
-              })
-            }
-            notice={
-              template.isOutdated ? (
-                <Notice
-                  tone="info"
-                  action={
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      // A field that leaves would take what was typed in it.
-                      disabled={form.hasChanges || form.isLinking}
-                      onClick={() => setUpgrading(template)}
-                    >
-                      {t("record.upgrade")}
-                    </Button>
-                  }
+      <TemplateFields
+        templates={templates}
+        valueOf={form.valueOf}
+        errorOf={form.errorOf}
+        onChange={form.change}
+        onUnlink={form.unlink}
+        onRemoveField={({ id, label }, template) =>
+          setHiding({
+            templateId: template.id,
+            id,
+            label,
+            isArchived: template.isArchived ?? false,
+          })
+        }
+        noticeOf={(template) =>
+          template.isOutdated ? (
+            <Notice
+              tone="info"
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  // A field that leaves would take what was typed in it.
+                  disabled={form.hasChanges || form.isLinking}
+                  onClick={() => setUpgrading(template)}
                 >
-                  {t(
-                    form.hasChanges
-                      ? "record.outdatedUnsaved"
-                      : "record.outdated",
-                  )}
-                </Notice>
-              ) : null
-            }
-            isDisabled={form.isLinking}
+                  {t("record.upgrade")}
+                </Button>
+              }
+            >
+              {t(
+                form.hasChanges ? "record.outdatedUnsaved" : "record.outdated",
+              )}
+            </Notice>
+          ) : null
+        }
+        isDisabled={form.isLinking}
+        linkAction={linkAction}
+        emptyState={
+          <EmptyState
+            size="sm"
+            icon={FiLayoutTemplate}
+            title={t("record.empty.title")}
+            description={t("record.empty.description")}
           />
-        ))
-      )}
-      <ConfirmDialog
-        isOpen={leaving !== null}
-        onClose={() => setLeaving(null)}
-        onConfirm={() => {
-          if (leaving) form.unlink(leaving.id, () => setLeaving(null));
-        }}
-        isLoading={form.isLinking}
-        title={t("record.confirmUnlink.title", { name: leaving?.name ?? "" })}
-        description={t(
-          leaving?.isArchived
-            ? "record.confirmUnlink.archived"
-            : "record.confirmUnlink.description",
-        )}
-        confirmLabel={t("record.confirmUnlink.confirm")}
+        }
       />
       <ConfirmDialog
         isOpen={upgrading !== null}

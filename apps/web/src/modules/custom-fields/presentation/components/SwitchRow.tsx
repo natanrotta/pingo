@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { Flex, Stack, Text } from "@chakra-ui/react";
 import { Switch } from "@/components/ui/switch";
 
 interface SwitchRowProps {
   label: string;
-  hint: string;
+  icon?: ReactNode;
+  hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   isDisabled?: boolean;
@@ -12,6 +14,7 @@ interface SwitchRowProps {
 /** One thing to turn on, with what it does, and its switch at the end. */
 export function SwitchRow({
   label,
+  icon,
   hint,
   checked,
   onChange,
@@ -19,13 +22,16 @@ export function SwitchRow({
 }: SwitchRowProps) {
   return (
     <Flex align="center" gap="3" px="4" py="3">
+      {icon}
       <Stack gap="0.5" flex="1" minW="0">
         <Text fontSize="sm" fontWeight="500" color="text.primary">
           {label}
         </Text>
-        <Text fontSize="xs" color="text.muted">
-          {hint}
-        </Text>
+        {hint ? (
+          <Text fontSize="xs" color="text.muted">
+            {hint}
+          </Text>
+        ) : null}
       </Stack>
       <Switch
         checked={checked}

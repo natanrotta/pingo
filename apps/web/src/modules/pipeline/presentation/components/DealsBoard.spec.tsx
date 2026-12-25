@@ -99,7 +99,6 @@ const ana: DealCard = {
   lostReason: null,
   closedAt: null,
   valueCents: null,
-  description: null,
   contact: {
     id: "c1",
     name: "Ana Souza",

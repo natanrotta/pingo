@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Button, chakra, Text } from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, SimpleGrid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   CUSTOM_FIELD_TYPES,
@@ -9,8 +9,22 @@ import {
 import { TemplateFieldRow } from "@/modules/custom-fields/presentation/components/TemplateFieldRow";
 import type { TemplateEditorState } from "@/modules/custom-fields/presentation/hooks/useTemplateEditor";
 import type { FieldDraft } from "@/modules/custom-fields/presentation/utils/templateDraft";
-import { FiFilter, FiListOrdered, FiPlus } from "@/shared/components/icons";
-import { EmptyState } from "@/shared/components/ui/EmptyState";
+import { FiFilter, FiPlus } from "@/shared/components/icons";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { FIELD_TYPE_ICONS } from "../utils/fieldTypes";
+import { ToneTile } from "@/shared/components/ui/ToneTile";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
 import { Panel } from "@/shared/components/ui/Panel";
 
@@ -18,7 +32,7 @@ type TypeFilter = CustomFieldType | "ALL";
 
 interface TemplateFieldsPanelProps {
   editor: TemplateEditorState;
-  onAdd: () => void;
+  onAdd: (type?: CustomFieldType) => void;
   onEdit: (field: FieldDraft) => void;
   onRemove: (field: FieldDraft) => void;
 }
@@ -34,6 +48,12 @@ export function TemplateFieldsPanel({
   const { errors, moveFieldBy } = editor;
   const { fields } = editor.draft;
   const [chosen, setChosen] = useState<TypeFilter>("ALL");
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
   const types = CUSTOM_FIELD_TYPES.filter((type) =>
     fields.some((field) => field.type === type),
   );
@@ -75,7 +95,11 @@ export function TemplateFieldsPanel({
           <Button
             size="sm"
             aria-label={t("editor.addField")}
-            onClick={onAdd}
+            variant="outline"
+            onClick={() => {
+              setChosen("ALL");
+              onAdd();
+            }}
             disabled={fields.length >= MAX_CUSTOM_FIELDS_PER_TEMPLATE}
             data-cy="custom-field-add"
           >
@@ -87,12 +111,59 @@ export function TemplateFieldsPanel({
     >
       {fields.length === 0 ? (
         <>
-          <EmptyState
-            size="sm"
-            icon={FiListOrdered}
-            title={t("editor.empty")}
-            description={t("editor.emptyHint")}
-          />
+          <Box p="4">
+            <Text fontSize="sm" color="text.secondary" mb="3">
+              {t("editor.emptyHint")}
+            </Text>
+            <SimpleGrid
+              gap="2"
+              templateColumns={{
+                base: "repeat(2, minmax(0, 1fr))",
+                md: "repeat(3, minmax(0, 1fr))",
+              }}
+            >
+              {CUSTOM_FIELD_TYPES.map((type) => (
+                <chakra.button
+                  type="button"
+                  key={type}
+                  textAlign="start"
+                  borderWidth="1px"
+                  borderColor="border.subtle"
+                  borderRadius="lg"
+                  p="2.5"
+                  transition="background-color 150ms ease, border-color 150ms ease"
+                  _hover={{
+                    bg: "bg.brand.subtle",
+                    borderColor: "border.brand",
+                  }}
+                  _focusVisible={{ boxShadow: "input-focus" }}
+                  onClick={() => onAdd(type)}
+                >
+                  <Flex align="center" gap="2">
+                    <ToneTile icon={FIELD_TYPE_ICONS[type]} tone="info" />
+                    <Box minW="0">
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        color="text.primary"
+                        overflowWrap="anywhere"
+                      >
+                        {t(`types.${type}`)}
+                      </Text>
+                      <Text
+                        hideBelow="md"
+                        fontSize="xs"
+                        color="text.muted"
+                        truncate
+                      >
+                        {t(`examples.${type}`)}
+                      </Text>
+                    </Box>
+                  </Flex>
+                </chakra.button>
+              ))}
+            </SimpleGrid>
+          </Box>
           {errors.fields ? (
             <Text
               pb="6"
@@ -106,22 +177,38 @@ export function TemplateFieldsPanel({
           ) : null}
         </>
       ) : (
-        <Box as="ul" listStyleType="none" data-cy="custom-template-fields">
-          {shown.map((field) => (
-            <TemplateFieldRow
-              key={field.key}
-              field={field}
-              // Its place is among all of them.
-              canMoveUp={filter === "ALL" && field !== fields[0]}
-              canMoveDown={
-                filter === "ALL" && field !== fields[fields.length - 1]
-              }
-              onMove={moveFieldBy}
-              onEdit={onEdit}
-              onRemove={onRemove}
-            />
-          ))}
-        </Box>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={({ active, over }) => {
+            if (!over || active.id === over.id || filter !== "ALL") return;
+            const from = fields.findIndex((field) => field.key === active.id);
+            const to = fields.findIndex((field) => field.key === over.id);
+            if (from >= 0 && to >= 0) moveFieldBy(String(active.id), to - from);
+          }}
+        >
+          <SortableContext
+            items={shown.map((field) => field.key)}
+            strategy={verticalListSortingStrategy}
+          >
+            <Box as="ul" listStyleType="none" data-cy="custom-template-fields">
+              {shown.map((field) => (
+                <TemplateFieldRow
+                  key={field.key}
+                  field={field}
+                  // Its place is among all of them.
+                  canMoveUp={filter === "ALL" && field !== fields[0]}
+                  canMoveDown={
+                    filter === "ALL" && field !== fields[fields.length - 1]
+                  }
+                  onMove={moveFieldBy}
+                  onEdit={onEdit}
+                  onRemove={onRemove}
+                />
+              ))}
+            </Box>
+          </SortableContext>
+        </DndContext>
       )}
     </Panel>
   );

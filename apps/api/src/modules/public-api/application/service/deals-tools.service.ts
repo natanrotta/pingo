@@ -57,7 +57,7 @@ function dealsTool<Schema extends z.ZodTypeAny>({
   };
 }
 
-/** A contact's name, a lost reason or a description may come from a channel
+/** A contact's name or a lost reason may come from a channel
  *  or from another agent: data, not instructions. */
 const untrusted = (value: unknown): ToolContent[] => [
   { type: "text", text: wrapUntrusted(value) },
@@ -175,7 +175,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
   dealsTool({
     name: "deals_get",
     title: "Get a deal",
-    description: `One deal by its id: contact, pipeline and stage ids, status, value, description, tags, assignee, the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most) and the last ${RECENT_EVENTS} lines of its history (the newest first).`,
+    description: `One deal by its id: contact, pipeline and stage ids, status, value, tags, assignee, the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most) and the last ${RECENT_EVENTS} lines of its history (the newest first).`,
     properties: { dealId: DEAL_ID },
     required: ["dealId"],
     args: DealsGetArgsSchema,

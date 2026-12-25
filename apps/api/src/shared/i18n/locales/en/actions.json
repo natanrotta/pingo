@@ -156,7 +156,6 @@
       "stage": "Stage",
       "status": "Status",
       "value": "Value",
-      "description": "Description",
       "tags": "Tags",
       "lostReason": "Lost reason",
       "from": "From",

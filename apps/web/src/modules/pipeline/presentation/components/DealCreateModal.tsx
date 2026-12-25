@@ -3,7 +3,6 @@ import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   DEAL_STATUSES,
-  MAX_DEAL_DESCRIPTION_LENGTH,
   MAX_DEAL_VALUE_CENTS,
 } from "@pingo/shared-types";
 import {
@@ -25,7 +24,6 @@ import type {
 import { usePipelineDetail } from "@/modules/pipeline/application/query/usePipeline";
 import { useCreateDeal } from "@/modules/pipeline/application/query/usePipelineDeals";
 import { MoneyField } from "@/shared/components/forms/MoneyField";
-import { RichTextField } from "@/shared/components/forms/RichTextField";
 import { FiCheck, FiPlus } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
@@ -80,7 +78,6 @@ export function DealCreateModal({
   const [lostReason, setLostReason] = useState<LostReason | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [valueCents, setValueCents] = useState<number | null>(null);
-  const [description, setDescription] = useState<string | null>(null);
   const [showRequired, setShowRequired] = useState(false);
   const [openField, setOpenField] = useState<"origin" | "stage" | null>(null);
   const create = useCreateDeal(originId);
@@ -93,7 +90,6 @@ export function DealCreateModal({
     const customFields = newFields.read();
     if (!contact) setShowRequired(true);
     if (!contact || !stage || customFields === "invalid") return;
-    if ((description?.length ?? 0) > MAX_DEAL_DESCRIPTION_LENGTH) return;
     create.mutate(
       {
         contactId: contact.id,
@@ -102,7 +98,6 @@ export function DealCreateModal({
         ...(status === "LOST" && lostReason ? { lostReasonId: lostReason.id } : {}),
         tagIds: tagIds.filter((id) => !contactTagIds.has(id)),
         ...(valueCents !== null ? { valueCents } : {}),
-        ...(description !== null ? { description } : {}),
         ...(customFields ? { customFields } : {}),
       },
       {
@@ -126,7 +121,11 @@ export function DealCreateModal({
       title={t("deals.create.title")}
       description={t("deals.create.description")}
       size="lg"
-      height="min(640px, 88dvh)"
+      maxW="min(48rem, calc(100vw - 24px))"
+      height={{
+        base: "min(840px, calc(100dvh - 2rem))",
+        sm: "min(680px, calc(100dvh - 2rem))",
+      }}
       primaryActionLabel={t("deals.create.submit")}
       primaryActionIcon={<FiPlus aria-hidden />}
       submitOnEnter
@@ -134,7 +133,7 @@ export function DealCreateModal({
       isPrimaryLoading={create.isPending}
       isPrimaryDisabled={!stage || !newFields.isReady}
     >
-      <Stack gap="5">
+      <Stack gap={{ base: "3", sm: "4" }}>
         <Stack gap="1.5">
           <ContactPicker
             tags={tags}
@@ -291,14 +290,6 @@ export function DealCreateModal({
             {t("deals.create.tagsHint")}
           </Text>
         </Stack>
-        <RichTextField
-          label={t("deals.fields.description")}
-          placeholder={t("deals.fields.descriptionPlaceholder")}
-          value={description}
-          onChange={setDescription}
-          maxLength={MAX_DEAL_DESCRIPTION_LENGTH}
-          data-cy="pipeline-deal-description"
-        />
         <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>

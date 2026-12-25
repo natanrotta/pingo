@@ -12,14 +12,14 @@
     "MONETARY": "Monetário",
     "PHONE": "Telefone",
     "OPTION": "Seleção",
-    "MULTI_OPTION": "Multi-seleção",
+    "MULTI_OPTION": "Múltipla escolha",
     "DATE": "Data",
     "HOUR": "Hora"
   },
   "examples": {
     "TEXT": "Uma linha",
     "RICH_TEXT": "Parágrafos e listas",
-    "NUMBER": "12, 37.5",
+    "NUMBER": "12 ou 37,5",
     "MONETARY": "R$ 150,00",
     "PHONE": "(11) 90000-0000",
     "OPTION": "Uma opção",
@@ -32,29 +32,35 @@
     "invalid": "Valor incompleto ou inválido"
   },
   "fields": {
-    "noOption": "Nenhuma",
     "archivedOption": "{{label}} (removida)",
-    "filled": "{{filled}} de {{total}} preenchidos",
     "archived": "Respostas de campos fora desta versão",
     "count_one": "{{count}} campo",
-    "count_other": "{{count}} campos"
+    "count_other": "{{count}} campos",
+    "select": "Selecione…",
+    "noOptions": "Nenhuma opção disponível",
+    "navigate": "Navegar",
+    "choose": "Selecionar",
+    "textPlaceholder": "Digite aqui…",
+    "numberPlaceholder": "Digite um número…",
+    "datePlaceholder": "dd/mm/aaaa",
+    "calendar": "Abrir calendário"
   },
   "record": {
-    "description": "Vincule modelos para guardar mais informações aqui.",
     "link": "Vincular modelo",
     "unlink": "Desvincular {{name}}",
     "full": "O limite é de {{count}} modelos",
-    "search": "Buscar modelo…",
+    "search": "Buscar por modelo ou campo…",
     "templates": "Modelos",
-    "noneToLink": "Nenhum modelo para vincular",
+    "noneToLink": "Todos os modelos já estão vinculados.",
     "missing": "Há campos obrigatórios em branco. Você pode salvar mesmo assim.",
     "empty": {
       "title": "Nenhum modelo vinculado",
-      "description": "Vincule um modelo para preencher os campos dele. Você cria modelos em Configurações."
+      "description": "Escolha um modelo para adicionar campos a este cadastro."
     },
     "confirmUnlink": {
       "title": "Desvincular {{name}}?",
       "description": "Os campos deixam de aparecer aqui. As respostas salvas ficam guardadas e voltam se você vincular o modelo de novo.",
+      "newDescription": "Os campos deste modelo serão removidos do formulário. As respostas desses campos não serão salvas ao criar o cadastro.",
       "confirm": "Desvincular",
       "archived": "Os campos deixam de aparecer aqui e as respostas ficam guardadas. O modelo está arquivado: para vincular de novo, será preciso reativar."
     },
@@ -67,6 +73,8 @@
     "linkConfirm": "Vincular",
     "slots": "{{free}} de {{total}} vagas livres",
     "create": "Criar modelo",
+    "createSelect": "Criar e selecionar",
+    "createHint": "O modelo ficará disponível para toda a equipe.",
     "outdated": "Há uma versão mais nova deste modelo.",
     "outdatedUnsaved": "Há uma versão mais nova deste modelo. Salve o que você digitou para atualizar.",
     "upgrade": "Atualizar",
@@ -86,7 +94,6 @@
   },
   "panel": {
     "title": "Modelos",
-    "description": "Cada modelo é um conjunto de campos para contatos e negócios",
     "new": "Novo modelo",
     "edit": "Editar",
     "delete": "Excluir",
@@ -95,8 +102,10 @@
     "deals": "Novos negócios",
     "empty": {
       "title": "Nenhum modelo ainda",
-      "description": "Crie um modelo com os campos que faltam no cadastro e vincule a contatos e negócios."
+      "description": "Crie um modelo para reunir os campos que você quer usar em contatos e negócios."
     },
+    "noResults": "Nenhum resultado para essa busca.",
+    "manual": "Vínculo manual",
     "archive": "Arquivar",
     "restore": "Reativar",
     "archived": "Arquivado"
@@ -104,9 +113,9 @@
   "delete": {
     "title": "Excluir {{name}}?",
     "description": "Nenhum contato ou negócio usou este modelo. Esta ação não pode ser desfeita.",
+    "used": "Para não perder respostas, um modelo que já foi usado não pode ser excluído. Você pode arquivar.",
     "done": "Modelo excluído",
     "usedTitle": "{{name}} já foi usado",
-    "used": "Para não perder respostas, um modelo que já foi usado não pode ser excluído. Você pode arquivar.",
     "usedArchived": "Para não perder respostas, um modelo que já foi usado não pode ser excluído. Ele já está arquivado.",
     "understood": "Entendi"
   },
@@ -121,21 +130,18 @@
     "preview": "Pré-visualizar",
     "created": "Modelo criado",
     "saved": "Modelo salvo",
-    "info": "Informações",
+    "info": "Sobre o modelo",
     "name": "Nome do modelo",
     "namePlaceholder": "Ex.: Dados da empresa",
     "descriptionLabel": "Descrição",
     "autoApply": "Vincular automaticamente",
-    "autoApplyHint": "Os que já existem não mudam.",
+    "autoApplyHint": "Os campos aparecem ao criar o cadastro. Os registros existentes continuam como estão.",
     "contacts": "Em novos contatos",
-    "contactsHint": "Entra junto ao cadastrar",
     "deals": "Em novos negócios",
-    "dealsHint": "Entra junto ao criar",
-    "autoApplyFull": "Até {{count}} modelos podem entrar sozinhos. Desligue um para trocar.",
+    "autoApplyFull": "Limite de {{count}} modelos. Desative outro vínculo automático para liberar espaço.",
     "fields": "Campos",
     "all": "Todos",
     "filter": "Tipo",
-    "empty": "Nenhum campo ainda",
     "addField": "Adicionar campo",
     "isRequired": "Obrigatório",
     "defaultLabel": "Padrão",
@@ -148,13 +154,19 @@
       "name": "Dê um nome ao modelo",
       "fields": "Adicione pelo menos um campo"
     },
-    "emptyHint": "Adicione o primeiro para montar o modelo.",
+    "emptyHint": "Escolha o tipo do primeiro campo.",
+    "descriptionPlaceholder": "Para que serve este modelo? (opcional)",
+    "reorder": "Reordenar {{name}}",
+    "manualHint": "Abra o contato ou negócio e, na aba Campos personalizados, escolha Vincular modelo.",
+    "open": {
+      "contacts": "Contatos",
+      "deals": "Negócios"
+    },
     "savedRollout": "Modelo salvo. Atualizando quem já usa"
   },
   "field": {
     "add": "Adicionar campo",
     "edit": "Editar campo",
-    "description": "Escolha o tipo certo: ele define como o dado é preenchido.",
     "label": "Nome do campo",
     "labelPlaceholder": "Ex.: Segmento",
     "type": "Tipo do campo",
@@ -166,9 +178,9 @@
     "addOption": "Adicionar opção",
     "removeOption": "Remover {{label}}",
     "defaultValue": "Valor padrão",
-    "defaultHint": "Opcional. Já vem preenchido quando o modelo for usado.",
+    "defaultHint": "Opcional. O campo já começa com esse valor.",
     "required": "Campo obrigatório",
-    "requiredHint": "Exigir ao criar o contato ou o negócio aqui no painel",
+    "requiredHint": "Exigir o preenchimento ao criar um contato ou negócio.",
     "remaining_one": "{{count}} campo restante neste modelo",
     "remaining_other": "{{count}} campos restantes neste modelo",
     "submit": "Adicionar",

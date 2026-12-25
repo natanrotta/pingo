@@ -11,8 +11,7 @@ export interface UpdateDealInput extends UpdateDealDTO {
   id: string;
 }
 
-/** The deal's own fields (value, description): those sent change, null
- *  clears one, the rest stay. */
+/** Set or clear a deal's value. */
 @injectable()
 export class UpdateDealUseCase {
   constructor(
@@ -24,11 +23,9 @@ export class UpdateDealUseCase {
     accountId,
     id,
     valueCents,
-    description,
   }: UpdateDealInput): Promise<DealCardDTO> {
     const saved = await this.deals.update(accountId, id, {
       valueCents,
-      description,
     });
     const card = saved ? await this.deals.findCard(accountId, id) : null;
     if (!card) throw dealNotFound();

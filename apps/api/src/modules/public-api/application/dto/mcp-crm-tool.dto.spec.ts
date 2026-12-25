@@ -107,9 +107,8 @@ describe("mcp-crm-tool.dto", () => {
     const valid = ok(DealsCreateArgsSchema);
     const deal = { pipelineId: A, stageId: B, contactId: A };
     expect(DealsCreateArgsSchema.parse(deal)).toEqual({ ...deal, tagIds: [] });
-    expect(valid({ ...deal, valueCents: 1000, description: "<p>x</p>" })).toBe(
-      true,
-    );
+    expect(valid({ ...deal, valueCents: 1000 })).toBe(true);
+    expect(valid({ ...deal, description: "Legacy" })).toBe(false);
     expect(valid({ ...deal, status: "WON" })).toBe(false);
     expect(valid({ ...deal, lostReasonId: A })).toBe(false);
     expect(valid({ ...deal, valueCents: 1.5 })).toBe(false);
@@ -159,15 +158,13 @@ describe("mcp-crm-tool.dto", () => {
     expect(valid({ dealId: A, to: "team" })).toBe(false);
   });
 
-  it("deals_update needs something to change; blank text clears the description", () => {
+  it("deals_update accepts a value or tags", () => {
     const valid = ok(DealsUpdateArgsSchema);
     expect(valid({ dealId: A, valueCents: null })).toBe(true);
     expect(valid({ dealId: A, tagIds: [] })).toBe(true);
     expect(valid({ dealId: A })).toBe(false);
     expect(valid({ dealId: A, valueCents: -1 })).toBe(false);
-    expect(
-      DealsUpdateArgsSchema.parse({ dealId: A, description: "<p></p>" }),
-    ).toEqual({ dealId: A, description: null });
+    expect(valid({ dealId: A, description: "Legacy" })).toBe(false);
     expect(DealsUpdateArgsSchema.parse({ dealId: A, tagIds: [A, A] })).toEqual({
       dealId: A,
       tagIds: [A],

@@ -36,10 +36,18 @@ export function isSameValue(a: Value, b: Value): boolean {
     : a === b;
 }
 
-/** Whether an answer that is there can be saved. The other types only let a
- *  good one be typed; the API has the last word. */
+export function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-"))
+    return false;
+  const day = new Date(value + "T00:00:00Z");
+  return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
+}
+
+/** Partially typed values stay in the form until the user finishes them. */
 export function isValidValue(type: CustomFieldType, value: Value): boolean {
   if (typeof value !== "string" || isBlank(value)) return true;
+  if (type === "DATE") return isDay(value);
+  if (type === "HOUR") return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
   if (type === "PHONE")
     return parsePhoneNumberFromString(value)?.isPossible() ?? false;
   if (type === "RICH_TEXT")

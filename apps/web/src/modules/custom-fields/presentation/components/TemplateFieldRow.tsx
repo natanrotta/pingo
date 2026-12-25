@@ -1,4 +1,7 @@
-import { memo } from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useEnterOnMount, useReducedMotion } from "@/shared/lib/motion";
+import { memo, useRef } from "react";
 import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FIELD_TYPE_ICONS } from "@/modules/custom-fields/presentation/utils/fieldTypes";
@@ -14,6 +17,7 @@ import {
   FiArrowDown,
   FiArrowUp,
   FiEdit2,
+  FiGrip,
   FiTrash2,
 } from "@/shared/components/icons";
 import { ActionMenu } from "@/shared/components/ui/ActionMenu";
@@ -41,6 +45,19 @@ export const TemplateFieldRow = memo(function TemplateFieldRow({
 }: TemplateFieldRowProps) {
   const { t } = useTranslation("customFields");
   const { label, type, options, defaultValue } = field;
+  const canSort = canMoveUp || canMoveDown;
+  const reduced = useReducedMotion();
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: field.key, disabled: !canSort });
+  const content = useRef<HTMLDivElement>(null);
+  useEnterOnMount(content, { y: 4 });
   const details = [
     t(`types.${type}`),
     ...(hasOptions(type) ? [options.map((each) => each.label).join(", ")] : []),
@@ -54,9 +71,18 @@ export const TemplateFieldRow = memo(function TemplateFieldRow({
   return (
     <Flex
       as="li"
+      ref={setNodeRef}
+      position="relative"
+      zIndex={isDragging ? 1 : undefined}
+      bg={isDragging ? "bg.brand.subtle" : "bg.surface"}
+      _hover={{ bg: isDragging ? "bg.brand.subtle" : "bg.hover" }}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: reduced ? "none" : transition,
+      }}
       align="center"
-      gap="3"
-      px="4"
+      gap="2"
+      px="3"
       py="3"
       borderTopWidth="1px"
       borderColor="border.subtle"
@@ -64,17 +90,17 @@ export const TemplateFieldRow = memo(function TemplateFieldRow({
       data-cy="custom-field-row"
     >
       <ToneTile icon={FIELD_TYPE_ICONS[type]} tone="neutral" />
-      <Box flex="1" minW={0}>
+      <Box ref={content} flex="1" minW={0}>
         <chakra.button
           type="button"
           display="block"
-          maxW="full"
+          w="full"
           truncate
           fontSize="sm"
           fontWeight="600"
           color="text.primary"
           textAlign="start"
-          _hover={{ textDecoration: "underline" }}
+          _hover={{ color: "text.brand" }}
           onClick={() => onEdit(field)}
         >
           {label}
@@ -83,6 +109,23 @@ export const TemplateFieldRow = memo(function TemplateFieldRow({
           {details}
         </Text>
       </Box>
+      {canSort ? (
+        <chakra.button
+          {...attributes}
+          {...listeners}
+          type="button"
+          ref={setActivatorNodeRef}
+          aria-label={t("editor.reorder", { name: label })}
+          order="-1"
+          p="1"
+          color="text.muted"
+          _hover={{ color: "text.brand" }}
+          touchAction="none"
+          cursor={isDragging ? "grabbing" : "grab"}
+        >
+          <FiGrip aria-hidden />
+        </chakra.button>
+      ) : null}
       {field.isRequired ? (
         <StatusBadge status="info" label={t("editor.isRequired")} hideDot />
       ) : null}
