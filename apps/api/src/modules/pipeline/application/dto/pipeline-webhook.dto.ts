@@ -64,6 +64,26 @@ export type SetPipelineWebhookActiveDTO = z.infer<
   typeof SetPipelineWebhookActiveDTOSchema
 >;
 
+/** `PUT /pipeline/webhooks/:id/assignee`. */
+export const SetPipelineWebhookAssigneeDTOSchema = z
+  .object({
+    assignee: z
+      .discriminatedUnion("type", [
+        z
+          .object({ type: z.literal("user"), userId: z.string().uuid() })
+          .strict(),
+        z
+          .object({ type: z.literal("agent"), agentId: z.string().uuid() })
+          .strict(),
+      ])
+      .nullable(),
+  })
+  .strict();
+
+export type SetPipelineWebhookAssigneeDTO = z.infer<
+  typeof SetPipelineWebhookAssigneeDTOSchema
+>;
+
 /** A JSON object to simulate (not an array, not a value). */
 export const TestPipelineWebhookDTOSchema = z
   .object({ payload: z.record(z.string(), z.unknown()) })

@@ -36,6 +36,8 @@ export const ACCOUNT = "account-1";
 export const setupActions = () => {
   const actions = new InMemoryAiActionsRepository();
   const work = new FakeAgentWorkGateway();
+  // The deal the calls here are about: only its agent writes in it.
+  work.deals.set("deal-1", { type: "agent", agentId: makeAgent().id });
   // The queue: what a call names as its work.
   const works = mockAgentWorksRepository();
   const logger = mockLoggerProvider();

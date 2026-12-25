@@ -34,6 +34,13 @@ export interface IPipelinesRepository {
     id: string,
     changes: Partial<CreatePipelineData>,
   ): Promise<Pipeline | null>;
+  /** Days a deal may stay in a stage, or null. Null when the pipeline is not
+   *  the account's. */
+  setStalledDays(
+    accountId: string,
+    id: string,
+    days: number | null,
+  ): Promise<Pipeline | null>;
   /** With its stages and deals, each deal with its event; false when it is
    *  not the account's. */
   delete(accountId: string, id: string, origin: ChangeOrigin): Promise<boolean>;

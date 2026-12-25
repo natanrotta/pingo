@@ -7,6 +7,8 @@ import { parsePhone } from "@modules/contacts/domain/value-object/phone";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { fakeContentCipher } from "@test/mocks";
+import { LeadArrivalService } from "@modules/pipeline/application/service/lead-arrival.service";
+import { fakeLeadAssignees } from "@modules/pipeline/test/fake-lead-assignees";
 import { CreateDealUseCase } from "../deals/create-deal.use-case";
 import { ReceivePipelineWebhookUseCase } from "./receive-pipeline-webhook.use-case";
 
@@ -17,6 +19,8 @@ describe("ReceivePipelineWebhookUseCase", () => {
     const world = await webhookWorld();
     const cipher = fakeContentCipher();
     const recorder = fakeDealHistory();
+    const assignees = fakeLeadAssignees();
+    world.deals.agents.set("ag-1", { accountId: "a", name: "SDR", color: 4 });
     const vip = world.tags.seed({ label: "VIP" });
     const hot = world.tags.seed({ label: "Quente" });
     const webhook = world.webhooks.seed({
@@ -51,10 +55,21 @@ describe("ReceivePipelineWebhookUseCase", () => {
       cipher,
       createDeal,
       world.customFields,
+      new LeadArrivalService(world.deals, assignees, recorder.history),
     );
     const receive = (payload: unknown, token: string | null = null) =>
       sut.execute({ publicId: PUBLIC_ID, token, payload });
-    return { ...world, cipher, recorder, vip, hot, webhook, sut, receive };
+    return {
+      ...world,
+      assignees,
+      cipher,
+      recorder,
+      vip,
+      hot,
+      webhook,
+      sut,
+      receive,
+    };
   };
 
   const lead = {
@@ -103,7 +118,126 @@ describe("ReceivePipelineWebhookUseCase", () => {
         type: "deal.created",
         origin: { actor: null, source: "webhook" },
       }),
+      expect.objectContaining({
+        type: "lead.received",
+        origin: { actor: null, source: "webhook" },
+      }),
     ]);
+  });
+
+  describe("the assignee of the webhook, and the event of each lead", () => {
+    const SDR = { type: "agent" as const, id: "ag-1", name: "SDR", color: 4 };
+    const target = { type: "agent" as const, agentId: "ag-1" };
+    const types = (events: { type: string }[]) =>
+      events.map(({ type }) => type);
+
+    it("gives the new deal to it, and tells the lead arrived", async () => {
+      const { receive, deals, recorder, webhook } = await setup({
+        assignee: SDR,
+      });
+      const { dealId, contactId } = await receive(lead);
+      expect(deals.rows.get(dealId!)?.assignee).toEqual(SDR);
+      expect(types(recorder.events)).toEqual([
+        "deal.created",
+        "deal.assigned",
+        "lead.received",
+      ]);
+      expect(recorder.events.at(-1)).toMatchObject({
+        accountId: "a",
+        dealId,
+        contactId,
+        pipelineId: webhook.config.pipelineId,
+        assignee: target,
+        payload: {
+          webhookId: webhook.id,
+          webhookName: "Formulário",
+          contact: "created",
+          deal: "created",
+          assignment: "assigned",
+        },
+      });
+    });
+
+    it("tells a lead that made nothing new, and takes the deal from nobody", async () => {
+      const { receive, deals, recorder } = await setup({ assignee: SDR });
+      const { dealId } = await receive(lead);
+      deals.users.set("u-1", { accountId: "a", name: "Ana" });
+      await deals.assign("a", dealId!, { type: "user", userId: "u-1" });
+      recorder.events.length = 0;
+
+      expect(await receive(lead)).toMatchObject({
+        dealId,
+        dealCreated: false,
+        contactCreated: false,
+      });
+      expect(deals.rows.get(dealId!)?.assignee).toMatchObject({ id: "u-1" });
+      expect(recorder.events).toEqual([
+        expect.objectContaining({
+          type: "lead.received",
+          assignee: { type: "user", userId: "u-1" },
+          payload: expect.objectContaining({
+            contact: "reused",
+            deal: "reused",
+            assignment: "kept",
+          }),
+        }),
+      ]);
+    });
+
+    it("takes the open deal that was with nobody", async () => {
+      const { receive, deals, recorder, webhooks, webhook } = await setup();
+      const { dealId } = await receive(lead);
+      expect(recorder.events.at(-1)).toMatchObject({
+        assignee: null,
+        payload: { assignment: "none" },
+      });
+      await webhooks.setAssignee("a", webhook.id, target);
+      recorder.events.length = 0;
+      await receive(lead);
+      expect(deals.rows.get(dealId!)?.assignee).toEqual(SDR);
+      expect(types(recorder.events)).toEqual([
+        "deal.assigned",
+        "lead.received",
+      ]);
+      expect(recorder.events.at(-1)).toMatchObject({
+        payload: { deal: "reused", assignment: "assigned" },
+      });
+    });
+
+    it("never refuses a lead for an assignee that is off or gone", async () => {
+      const { receive, deals, recorder, assignees } = await setup({
+        assignee: SDR,
+      });
+      assignees.isAvailable.mockResolvedValue(false);
+      const { dealId } = await receive(lead);
+      expect(deals.rows.get(dealId!)?.assignee).toBeNull();
+      expect(types(recorder.events)).toEqual(["deal.created", "lead.received"]);
+      expect(recorder.events.at(-1)).toMatchObject({
+        assignee: null,
+        payload: { assignment: "unavailable" },
+      });
+    });
+
+    it("tells the assignee of a lead that makes only a contact", async () => {
+      const { receive, recorder } = await setup({
+        mode: "CONTACT",
+        stageId: null,
+        assignee: SDR,
+      });
+      const { contactId } = await receive(lead);
+      expect(recorder.events).toEqual([
+        expect.objectContaining({
+          type: "lead.received",
+          contactId,
+          dealId: null,
+          assignee: target,
+          payload: expect.objectContaining({
+            deal: null,
+            assignment: "assigned",
+          }),
+        }),
+      ]);
+    });
   });
 
   describe("custom fields", () => {
@@ -239,7 +373,11 @@ describe("ReceivePipelineWebhookUseCase", () => {
     expect(contact).toMatchObject({ name: "Ana Souza", tagIds: [vip.id] });
     expect(contact?.phone?.e164).toBe("+5548991023381");
     expect(deals.rows.size).toBe(1);
-    expect(recorder.events).toHaveLength(1);
+    expect(recorder.events.map(({ type }) => type)).toEqual([
+      "deal.created",
+      "lead.received",
+      "lead.received",
+    ]);
   });
 
   it("gives a reused contact a new deal when the one it had is closed", async () => {

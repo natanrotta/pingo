@@ -315,7 +315,9 @@
     "stages": "Editar etapas",
     "stagesHint": "Nombres, colores y orden de las columnas",
     "webhooks": "Webhooks",
-    "webhooksHint": "Entrada automática de contactos"
+    "webhooksHint": "Entrada automática de contactos",
+    "stalled": "Negocios parados",
+    "stalledHint": "Avisa cuando un negocio no avanza"
   },
   "webhooks": {
     "title": "Webhooks de entrada",
@@ -483,6 +485,26 @@
     "records": {
       "contact": "Contacto",
       "deal": "Negocio"
+    },
+    "assignee": {
+      "label": "Responsable del lead",
+      "nobody": "Nadie",
+      "hint": "El negocio nuevo ya nace con este responsable. Un negocio abierto que ya tiene a alguien no cambia.",
+      "unavailable": "Este responsable fue desactivado o salió de la cuenta. Los leads están entrando sin responsable.",
+      "saved": "Responsable actualizado.",
+      "failed": "No se pudieron cargar los responsables.",
+      "contactHint": "Queda como responsable en el registro de cada lead. Si es un agente, se le avisa."
     }
+  },
+  "stalled": {
+    "title": "Negocios parados",
+    "description": "Cuando un negocio pasa demasiado tiempo en la misma etapa, eso entra en el historial y va al agente responsable.",
+    "days": "Días en la misma etapa",
+    "placeholder": "Sin aviso",
+    "hint": "Déjalo vacío para no avisar. El aviso sale una vez por etapa.",
+    "range": "Usa de 1 a {{max}} días.",
+    "save": "Guardar",
+    "saved": "Aviso de negocio parado guardado.",
+    "off": "Aviso de negocio parado desactivado."
   }
 }

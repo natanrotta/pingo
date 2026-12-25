@@ -285,9 +285,8 @@ describe("DEALS_ACTIONS", () => {
     expect(world.deals.rows.size).toBe(50);
   });
 
-  it("moves a deal of the agent, and claims one that is with nobody", async () => {
+  it("moves a deal of the agent", async () => {
     const deal = await create();
-    world.ai.work.deals.clear();
     const moved = dataOf<DealCardDTO>(
       await call("deals_move", {
         dealId: deal.id,
@@ -296,10 +295,6 @@ describe("DEALS_ACTIONS", () => {
       }),
     );
     expect(moved.stageId).toBe(stage.id);
-    expect(world.ai.work.deals.get(deal.id)).toEqual({
-      type: "agent",
-      agentId: world.agent.id,
-    });
     expect(world.lastAction()).toMatchObject({
       kind: "move_deal",
       status: "executed",
@@ -339,7 +334,8 @@ describe("DEALS_ACTIONS", () => {
 
   it("refuses and records a write to a deal that is with someone else", async () => {
     const deal = await create();
-    world.ai.work.deals.set(deal.id, { type: "user", userId: "u-1" });
+    world.deals.users.set("u-1", { accountId: "a", name: "Natan" });
+    await world.deals.assign("a", deal.id, { type: "user", userId: "u-1" });
     await expect(
       call("deals_move", { dealId: deal.id, stageId: stage.id }),
     ).rejects.toMatchObject({ code: ErrorCodes.AGENT_NOT_ASSIGNEE });
@@ -349,6 +345,60 @@ describe("DEALS_ACTIONS", () => {
       dealId: deal.id,
     });
     expect(world.deals.rows.get(deal.id)?.stageId).toBe(world.base.id);
+  });
+
+  it("writes in no deal that is with nobody until it takes it", async () => {
+    const deal = await create();
+    await world.deals.assign("a", deal.id, null);
+    const move = () =>
+      call("deals_move", { dealId: deal.id, stageId: stage.id });
+    await expect(move()).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+      message: expect.stringContaining("deals_claim"),
+    });
+    expect(world.deals.rows.get(deal.id)?.assignee).toBeNull();
+
+    expect(
+      dataOf<DealCardDTO>(await call("deals_claim", { dealId: deal.id })),
+    ).toMatchObject({ assignee: { type: "agent", id: world.agent.id } });
+    const row = world.lastAction();
+    expect(row).toMatchObject({
+      kind: "claim_deal",
+      status: "executed",
+      title: "Assumir negócio",
+      summary: "Inbound › Base",
+      dealId: deal.id,
+    });
+    expect(world.recorder.events.at(-1)).toMatchObject({
+      type: "deal.assigned",
+      payload: { from: null, taken: true },
+      origin: { aiActionId: row?.id },
+    });
+    await move();
+    expect(world.deals.rows.get(deal.id)?.stageId).toBe(stage.id);
+  });
+
+  it("takes no deal that is its own or somebody else's, even with an approval", async () => {
+    const deal = await create();
+    const claim = () => call("deals_claim", { dealId: deal.id });
+    await expect(claim()).rejects.toMatchObject({
+      message: "This deal is already yours",
+    });
+    world.policy({ claim_deal: "approval" });
+    await world.deals.assign("a", deal.id, null);
+    const { actionId } = dataOf<Pending>(await claim());
+    const closer = world.seedAgent("closer");
+    const withCloser = { type: "agent" as const, agentId: closer.id };
+    await world.deals.assign("a", deal.id, withCloser);
+    await expect(claim()).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+    });
+    await expect(world.approve(DEALS_ACTIONS, actionId)).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+    });
+    expect(world.deals.rows.get(deal.id)?.assignee).toMatchObject({
+      id: closer.id,
+    });
   });
 
   it("refuses and records what the policy blocks", async () => {

@@ -49,6 +49,11 @@ export const ACCOUNT_EVENT_TYPES = [
   "deal.reopened",
   "deal.assigned",
   "deal.removed",
+  /** In the same stage for the days its pipeline says, told once per stay. */
+  "deal.stalled",
+  /** A submission to an inbound webhook of a pipeline, even one that made
+   *  nothing new. */
+  "lead.received",
   "chat.started",
   "chat.assigned",
   "chat.updated",
@@ -104,6 +109,7 @@ export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number];
 
 export const accountEventKind = (type: AccountEventType): AccountEventKind => {
   const [subject] = type.split(".");
+  if (subject === "lead") return "deal";
   return subject === "contact" || subject === "deal" || subject === "chat"
     ? subject
     : "agent";
@@ -125,6 +131,7 @@ export const readableEventTypes = (
   ACCOUNT_EVENT_TYPES.filter(
     (type) =>
       features.includes(KIND_FEATURES[accountEventKind(type)]) &&
+      (type !== "lead.received" || features.includes("PIPELINE_WEBHOOKS")) &&
       (readsTags || !type.endsWith("tagged")),
   );
 
@@ -213,6 +220,24 @@ export interface AccountEventPayloads {
   "deal.reopened": { stageId: string; stageName: string };
   "deal.assigned": AssignedPayloadDTO;
   "deal.removed": { pipelineName: string; stageName: string };
+  "deal.stalled": {
+    stageId: string;
+    stageName: string;
+    stageEnteredAt: string;
+    /** What its pipeline calls stalled, at that moment. */
+    stalledDays: number;
+  };
+  "lead.received": {
+    webhookId: string;
+    webhookName: string;
+    contact: "created" | "reused";
+    /** Null when the webhook makes no deal. */
+    deal: "created" | "reused" | null;
+    /** What became of the assignee the webhook gives. `kept`: the deal was
+     *  with somebody already. `unavailable`: the one chosen is off, or left
+     *  the account, so the lead is with nobody. `none`: none is chosen. */
+    assignment: "assigned" | "kept" | "unavailable" | "none";
+  };
   "chat.started": ChatPayloadDTO & {
     by: "contact" | "user" | "agent" | "device";
   };

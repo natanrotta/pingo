@@ -101,6 +101,7 @@ describe("a call about a work", () => {
       pipelineId: world.pipelineId,
       stageId: world.base.id,
       tagIds: [],
+      assignee: { type: "agent", agentId: world.agent.id },
     });
     const assign = () =>
       world.call(AGENT_ACTIONS, "deals_assign", {

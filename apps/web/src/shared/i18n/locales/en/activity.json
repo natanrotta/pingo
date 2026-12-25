@@ -68,7 +68,15 @@
     "lost": "Marked as lost",
     "lostReason": "Marked as lost: {{reason}}",
     "reopened": "Reopened in the {{stage}} stage",
-    "removed": "Removed from {{pipeline}} ({{stage}} stage)"
+    "removed": "Removed from {{pipeline}} ({{stage}} stage)",
+    "stalled_one": "Stalled in {{stage}} for more than {{count}} day",
+    "stalled_other": "Stalled in {{stage}} for more than {{count}} days"
+  },
+  "lead": {
+    "received": "Lead received by {{webhook}}",
+    "dealReused": "there was an open deal already",
+    "contactReused": "the contact already existed",
+    "unavailable": "the webhook's assignee is not available, left with nobody"
   },
   "chat": {
     "started": {

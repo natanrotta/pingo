@@ -81,7 +81,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve<ITagsRepository>(DI_TOKENS.TagsRepository)",
     "container .resolve<IAgentsRepository>(DI_TOKENS.AgentsRepository)",
     "container.resolve(GetContactUseCase)",
-    "container .resolve(CreateDealUseCase)",
+    "container.resolve(CreateDealUseCase)",
     "container .resolve(ClaimDealForAgentUseCase)",
     "container .resolve<IContactsRepository>(DI_TOKENS.ContactsRepository)",
     "container.resolve(ImportDealsUseCase)",

@@ -84,6 +84,17 @@ export class InMemoryPipelinesRepository implements IPipelinesRepository {
     return new Pipeline(saved);
   }
 
+  async setStalledDays(
+    accountId: string,
+    id: string,
+    days: number | null,
+  ): Promise<Pipeline | null> {
+    const row = this.rows.get(id);
+    if (row?.accountId !== accountId) return null;
+    this.rows.set(id, { ...row, stalledDays: days });
+    return new Pipeline({ ...row, stalledDays: days });
+  }
+
   async delete(accountId: string, id: string): Promise<boolean> {
     if (this.rows.get(id)?.accountId !== accountId) return false;
     for (const [key, stage] of this.stages.rows) {
@@ -111,6 +122,7 @@ export class InMemoryPipelinesRepository implements IPipelinesRepository {
       accountId,
       ...data,
       position: this.nextPosition(accountId, data.groupId),
+      stalledDays: null,
       createdAt: now,
       updatedAt: now,
     };

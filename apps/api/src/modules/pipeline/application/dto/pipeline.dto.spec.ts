@@ -5,6 +5,7 @@ import type {
 } from "@pingo/shared-types";
 import {
   CreatePipelineDTOSchema,
+  SetPipelineStalledDTOSchema,
   UpdatePipelineDTOSchema,
 } from "./pipeline.dto";
 
@@ -44,5 +45,17 @@ describe("UpdatePipelineDTOSchema", () => {
     expect(UpdatePipelineDTOSchema.parse({ groupId: GROUP })).toEqual({
       groupId: GROUP,
     });
+  });
+});
+
+describe("SetPipelineStalledDTOSchema", () => {
+  const ok = (body: unknown) =>
+    SetPipelineStalledDTOSchema.safeParse(body).success;
+
+  it("takes 1 to 365 whole days, or null to stop", () => {
+    for (const days of [1, 365, null]) expect(ok({ days })).toBe(true);
+    for (const days of [0, 366, 1.5, "3", undefined]) {
+      expect(ok({ days })).toBe(false);
+    }
   });
 });

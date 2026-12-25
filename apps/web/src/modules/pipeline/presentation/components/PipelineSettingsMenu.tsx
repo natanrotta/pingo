@@ -9,6 +9,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import {
+  FiClock,
   FiColumns,
   FiSettings,
   FiWebhook,
@@ -18,13 +19,16 @@ import {
 interface PipelineSettingsMenuProps {
   onEditStages: () => void;
   onOpenWebhooks: () => void;
+  /** Only for an ADMIN, the only one who changes it. */
+  onEditStalled?: () => void;
 }
 
 /** The gear at the end of the board's toolbar: what is set up for this
- *  origin, its stages and its inbound webhooks. */
+ *  origin, its stages, its inbound webhooks and when a deal is stalled. */
 export const PipelineSettingsMenu = memo(function PipelineSettingsMenu({
   onEditStages,
   onOpenWebhooks,
+  onEditStalled,
 }: PipelineSettingsMenuProps) {
   const { t } = useTranslation("pipeline");
   return (
@@ -61,6 +65,16 @@ export const PipelineSettingsMenu = memo(function PipelineSettingsMenu({
             onSelect={onOpenWebhooks}
             dataCy="pipeline-settings-webhooks"
           />
+          {onEditStalled ? (
+            <SettingsItem
+              value="stalled"
+              icon={FiClock}
+              title={t("settings.stalled")}
+              hint={t("settings.stalledHint")}
+              onSelect={onEditStalled}
+              dataCy="pipeline-settings-stalled"
+            />
+          ) : null}
         </MenuItemGroup>
       </MenuContent>
     </MenuRoot>

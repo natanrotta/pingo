@@ -12,6 +12,7 @@ import {
   type AiAction,
   newActionCode,
 } from "@modules/ai-actions/domain/entity/ai-action.entity";
+import { needsOwnDeal } from "@modules/ai-actions/domain/value-object/deal-ownership";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type {
   AiActionTransition,
@@ -129,8 +130,8 @@ export class RunAgentActionUseCase {
       if (description.chatId) {
         await this.work.claimChat(accountId, description.chatId, agent.id);
       }
-      if (description.dealId) {
-        await this.work.claimDeal(accountId, description.dealId, agent.id);
+      if (description.dealId && needsOwnDeal(kind)) {
+        await this.work.requireDeal(accountId, description.dealId, agent.id);
       }
     } catch (error) {
       if (

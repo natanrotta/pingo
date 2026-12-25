@@ -75,13 +75,16 @@ export const setupNotices = async () => {
     });
   /** An agent asks to lose a deal, which waits for the user. */
   const ask = async (title = "Marcar Odonto Prime como perdido") => {
+    const agent = makeAgent({ policy: { lose_deal: "approval" } });
+    const dealId = `deal-${title}`;
+    base.work.deals.set(dealId, { type: "agent", agentId: agent.id });
     const { actionId } = await base.run.execute(
       agentCall({
-        agent: makeAgent({ policy: { lose_deal: "approval" } }),
+        agent,
         kind: "lose_deal",
-        args: { deal_id: `deal-${title}` },
+        args: { deal_id: dealId },
         reason: "Fechou com outro fornecedor",
-        describe: async () => ({ title, dealId: `deal-${title}` }),
+        describe: async () => ({ title, dealId }),
       }),
     );
     const action = await base.actions.findById(ACCOUNT, actionId);

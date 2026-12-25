@@ -1,4 +1,7 @@
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
+import { assigneeTarget } from "@modules/activity/domain/value-object/assignment";
 import {
+  type AssigneeDTO,
   isPipelineWebhookCustomLine,
   MAX_CUSTOM_TEMPLATES_PER_RECORD,
   PIPELINE_WEBHOOK_FIELDS,
@@ -16,6 +19,7 @@ export interface PipelineWebhookConfig {
   accountId: string;
   pipelineId: string;
   publicId: string;
+  name: string;
   mode: PipelineWebhookMode;
   /** Null in `CONTACT`, or when the stage was deleted. */
   stageId: string | null;
@@ -24,13 +28,20 @@ export interface PipelineWebhookConfig {
   dealTagIds: string[];
   reuseContact: boolean;
   isActive: boolean;
+  /** Who gets the leads, as chosen: it may not be available any more. */
+  assignee: AssigneeTarget;
   /** Sealed under `webhookTokenContext(publicId)`; null when the URL alone
    *  is enough. */
   sealedToken: string | null;
 }
 
-export interface PipelineWebhookProps extends PipelineWebhookConfig {
-  name: string;
+export interface PipelineWebhookProps extends Omit<
+  PipelineWebhookConfig,
+  "assignee"
+> {
+  /** By name, as its owner sees it. */
+  assignee: AssigneeDTO | null;
+  isAssigneeAvailable: boolean;
   receivedCount: number;
   lastReceivedAt: Date | null;
   createdAt: Date;
@@ -139,6 +150,7 @@ export class PipelineWebhook {
       accountId: props.accountId,
       pipelineId: props.pipelineId,
       publicId: props.publicId,
+      name: props.name,
       mode: props.mode,
       stageId: props.stageId,
       fields: props.fields.map((line) => ({ ...line })),
@@ -146,6 +158,7 @@ export class PipelineWebhook {
       dealTagIds: [...props.dealTagIds],
       reuseContact: props.reuseContact,
       isActive: props.isActive,
+      assignee: assigneeTarget(props.assignee),
       sealedToken: props.sealedToken,
     };
   }
@@ -164,6 +177,8 @@ export class PipelineWebhook {
       dealTagIds: [...this.props.dealTagIds],
       reuseContact: this.props.reuseContact,
       isActive: this.props.isActive,
+      assignee: this.props.assignee,
+      isAssigneeAvailable: this.props.isAssigneeAvailable,
       token,
       receivedCount: this.props.receivedCount,
       lastReceivedAt: this.props.lastReceivedAt?.toISOString() ?? null,

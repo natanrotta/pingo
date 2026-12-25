@@ -15,7 +15,16 @@ export interface IAgentWorkGateway {
    * (`AGENT_NOT_ASSIGNEE`).
    */
   claimChat(accountId: string, chatId: string, agentId: string): Promise<void>;
-  claimDeal(accountId: string, dealId: string, agentId: string): Promise<void>;
+  /**
+   * The rule of a deal is stricter: it is the agent's already, or it is
+   * refused (`AGENT_NOT_ASSIGNEE`). One with nobody is taken on purpose
+   * (`deals_claim`), never by writing in it.
+   */
+  requireDeal(
+    accountId: string,
+    dealId: string,
+    agentId: string,
+  ): Promise<void>;
   assignChat(
     accountId: string,
     chatId: string,

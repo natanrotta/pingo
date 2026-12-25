@@ -31,8 +31,14 @@ export class FakeAgentWorkGateway implements IAgentWorkGateway {
     this.claim(this.chats, chatId, agentId);
   }
 
-  async claimDeal(_accountId: string, dealId: string, agentId: string) {
-    this.claim(this.deals, dealId, agentId);
+  async requireDeal(_accountId: string, dealId: string, agentId: string) {
+    const owner = this.deals.get(dealId) ?? null;
+    if (owner?.type === "agent" && owner.agentId === agentId) return;
+    throw new ForbiddenError(
+      owner ? "It is with someone else" : "It is with nobody",
+      undefined,
+      ErrorCodes.AGENT_NOT_ASSIGNEE,
+    );
   }
 
   async assignChat(

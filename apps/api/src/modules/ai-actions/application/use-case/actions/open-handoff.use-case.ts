@@ -55,7 +55,7 @@ export class OpenHandoffUseCase {
     const { chatId, dealId } = description;
     // Only its own work can be passed on.
     if (chatId) await this.work.claimChat(accountId, chatId, agent.id);
-    if (dealId) await this.work.claimDeal(accountId, dealId, agent.id);
+    if (dealId) await this.work.requireDeal(accountId, dealId, agent.id);
 
     const target = chatId ? { chatId } : { dealId: dealId as string };
     const findOpen = async () =>

@@ -249,6 +249,27 @@ describe("CreateDealUseCase", () => {
     );
   });
 
+  it("makes it already with who it was given to, and says so after it was made", async () => {
+    const { sut, pipelineId, base, recorder } = await setup();
+    await sut.execute({
+      accountId: "a",
+      origin,
+      pipelineId,
+      contactId: "c1",
+      stageId: base.id,
+      status: "OPEN",
+      tagIds: [],
+      assignee: { type: "agent", agentId: "g-1" },
+    });
+    expect(recorder.events).toMatchObject([
+      { type: "deal.created" },
+      {
+        type: "deal.assigned",
+        payload: { to: { type: "agent", id: "g-1" }, from: null },
+      },
+    ]);
+  });
+
   it("records nothing for a deal that was not made", async () => {
     const { sut, pipelineId, base, recorder } = await setup();
     await expect(

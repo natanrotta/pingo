@@ -5,6 +5,7 @@ import { ActionDecidedNotifier } from "@modules/ai-actions/application/service/a
 import { ActionNoticeService } from "@modules/ai-actions/application/service/action-notice.service";
 import type { AiAction } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { IAgentActionCatalog } from "@modules/ai-actions/domain/provider/agent-action-catalog.interface";
+import { needsOwnDeal } from "@modules/ai-actions/domain/value-object/deal-ownership";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type {
@@ -111,8 +112,8 @@ export class RunApprovedActionUseCase {
       if (action.chatId) {
         await this.work.claimChat(accountId, action.chatId, agentId);
       }
-      if (action.dealId) {
-        await this.work.claimDeal(accountId, action.dealId, agentId);
+      if (action.dealId && needsOwnDeal(kind)) {
+        await this.work.requireDeal(accountId, action.dealId, agentId);
       }
       const result = await this.catalog.runApproved({
         accountId,

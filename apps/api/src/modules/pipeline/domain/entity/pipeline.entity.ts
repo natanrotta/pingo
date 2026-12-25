@@ -7,6 +7,8 @@ export interface PipelineProps {
   groupId: string;
   name: string;
   position: number;
+  /** Null tells nothing of a deal that stays in a stage. */
+  stalledDays: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,12 +42,17 @@ export class Pipeline {
     return this.props.position;
   }
 
+  get stalledDays(): number | null {
+    return this.props.stalledDays;
+  }
+
   public toJSON(): PipelineDTO {
     return {
       id: this.id,
       groupId: this.props.groupId,
       name: this.props.name,
       position: this.props.position,
+      stalledDays: this.props.stalledDays,
     };
   }
 }

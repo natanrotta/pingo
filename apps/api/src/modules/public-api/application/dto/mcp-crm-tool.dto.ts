@@ -167,6 +167,8 @@ export const DealsSetStatusArgsSchema = z
     path: ["lostReasonId"],
   });
 
+export const DealsClaimArgsSchema = z.object({ dealId: id }).strict();
+
 export const DealsDeleteArgsSchema = z.object({ dealId: id }).strict();
 
 /** To another agent (by the key of its URL), to the account's user, or to

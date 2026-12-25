@@ -1,6 +1,7 @@
 import {
   SavePipelineWebhookDTOSchema,
   SetPipelineWebhookActiveDTOSchema,
+  SetPipelineWebhookAssigneeDTOSchema,
   TestPipelineWebhookDTOSchema,
 } from "./pipeline-webhook.dto";
 
@@ -95,5 +96,21 @@ describe("pipeline webhook DTOs", () => {
     expect(ok([1, 2])).toBe(false);
     expect(ok("text")).toBe(false);
     expect(ok(null)).toBe(false);
+  });
+});
+
+describe("SetPipelineWebhookAssigneeDTOSchema", () => {
+  const id = "3f0c2a5e-0000-4000-8000-000000000001";
+  const ok = (assignee: unknown) =>
+    SetPipelineWebhookAssigneeDTOSchema.safeParse({ assignee }).success;
+
+  it("takes an agent, a member or nobody, and no mix of them", () => {
+    expect(ok({ type: "agent", agentId: id })).toBe(true);
+    expect(ok({ type: "user", userId: id })).toBe(true);
+    expect(ok(null)).toBe(true);
+    expect(ok(undefined)).toBe(false);
+    expect(ok({ type: "agent", userId: id })).toBe(false);
+    expect(ok({ type: "user", userId: id, agentId: id })).toBe(false);
+    expect(ok({ type: "agent", agentId: "sdr" })).toBe(false);
   });
 });

@@ -96,7 +96,7 @@ describe("RunApprovedActionUseCase", () => {
       policy: { move_deal: "blocked" },
     });
     const chat = vi.spyOn(work, "claimChat");
-    const deal = vi.spyOn(work, "claimDeal");
+    const deal = vi.spyOn(work, "requireDeal");
     await go();
     expect(row.status).toBe("failed");
     expect(runApproved).not.toHaveBeenCalled();

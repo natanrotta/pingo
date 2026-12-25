@@ -276,7 +276,7 @@
     },
     "link_deal_template": {
       "label": "Vincular modelo a negócios",
-      "description": "Adiciona os campos aos negócios e assume os que estão sem responsável."
+      "description": "Adiciona os campos aos negócios do agente."
     },
     "fill_deal_fields": {
       "label": "Preencher campos do negócio",
@@ -309,6 +309,10 @@
     "create_deal": {
       "label": "Criar negócio",
       "description": "Contato da base numa origem."
+    },
+    "claim_deal": {
+      "label": "Assumir negócio sem responsável",
+      "description": "O agente só escreve nos negócios que são dele."
     },
     "import_deals": {
       "label": "Trazer contatos da base",

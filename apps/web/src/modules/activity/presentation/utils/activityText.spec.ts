@@ -223,6 +223,27 @@ describe("activity text", () => {
     expect(activityDeal(event("deal.created", created, on), t)).toBeNull();
   });
 
+  it("says which webhook a lead came through, and what it did not make", () => {
+    const lead = { webhookId: "w1", webhookName: "Site" } as const;
+    const read = (payload: AccountEventPayloads["lead.received"]) =>
+      activityText(event("lead.received", payload), t);
+    const fresh = read({
+      ...lead,
+      contact: "created",
+      deal: "created",
+      assignment: "assigned",
+    });
+    expect(fresh).toContain("Site");
+    expect(fresh).not.toContain("·");
+    const again = read({
+      ...lead,
+      contact: "reused",
+      deal: "reused",
+      assignment: "unavailable",
+    });
+    expect(again.split(" · ")).toHaveLength(3);
+  });
+
   it("has a text for every event in every language", () => {
     const assigned = { to: USER, from: null, taken: false };
     const chat = { channel: "WHATSAPP", chatId: "c1" } as const;
@@ -248,6 +269,19 @@ describe("activity text", () => {
       "deal.reopened": at,
       "deal.assigned": assigned,
       "deal.removed": { pipelineName: "Inbound", stageName: "Base" },
+      "deal.stalled": {
+        stageId: "s1",
+        stageName: "Proposta",
+        stageEnteredAt: "2026-12-01T10:00:00.000Z",
+        stalledDays: 5,
+      },
+      "lead.received": {
+        webhookId: "w1",
+        webhookName: "Site",
+        contact: "reused",
+        deal: "created",
+        assignment: "unavailable",
+      },
       "chat.started": { by: "user", ...chat },
       "chat.assigned": { ...assigned, ...chat },
       "chat.updated": { fields: ["name", "avatar"], ...chat },

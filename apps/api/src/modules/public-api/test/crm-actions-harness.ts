@@ -43,6 +43,7 @@ import {
   GetDealUseCase,
   ImportDealsUseCase,
   ListContactDealsUseCase,
+  RequireDealOfAgentUseCase,
   MoveDealUseCase,
   SearchDealsUseCase,
   SetDealTagsUseCase,
@@ -252,6 +253,10 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
   const { signal } = new AbortController();
   // A deal has fields of its own, whoever made it.
   const createDeal = deals.create.bind(deals);
+  // Whose a deal is, is read from the deals here, as `public-api` does.
+  const owned = new RequireDealOfAgentUseCase(deals);
+  ai.work.requireDeal = (accountId, dealId, agentId) =>
+    owned.execute({ accountId, dealId, agentId });
   deals.create = async (...args) => {
     const deal = await createDeal(...args);
     if (deal) {

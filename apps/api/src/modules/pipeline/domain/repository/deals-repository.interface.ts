@@ -25,10 +25,23 @@ export interface CreateDealData {
   tagIds: string[];
   /** In cents; null or absent when not told. */
   valueCents?: number | null;
+  /** Who it is with from the start; one no longer available (a member who
+   *  left, an agent that is off) leaves it with nobody. */
+  assignee?: AssigneeTarget;
   /** Created won or lost. */
   close?: { status: Exclude<DealStatus, "OPEN">; lostReason: string | null };
   /** Absent, it gets the templates that apply to every new deal. */
   customFields?: NewRecordFields | undefined;
+}
+
+/** A deal that has just become stalled, with the names of the moment. */
+export interface StalledDeal {
+  accountId: string;
+  deal: Pick<Deal, "id" | "contactId" | "pipelineId" | "assignee">;
+  stageId: string;
+  stageName: string;
+  stageEnteredAt: Date;
+  stalledDays: number;
 }
 
 /** Set the value in cents, or clear it with null. */
@@ -256,14 +269,19 @@ export interface IDealsRepository {
     id: string,
     target: AssigneeTarget,
   ): Promise<DealAssignment | null>;
-  /** The agent takes a deal that is with nobody, in one statement: of two
-   *  agents asking at once, one gets it. `claimed` is false when nothing was
-   *  written; the deal says who it is with. Null when the deal is gone. */
-  claimForAgent(
+  /** A deal that is with nobody goes to the target, in one statement: of two
+   *  asking at once, one gets it. `claimed` is false when nothing was written
+   *  (a member who left takes nothing); the deal says who it is with. Null when
+   *  the deal is gone. */
+  claimFree(
     accountId: string,
     id: string,
-    agentId: string,
+    target: NonNullable<AssigneeTarget>,
   ): Promise<{ deal: Deal; claimed: boolean } | null>;
+  /** System-triggered: open deals in the same stage for the days their
+   *  pipeline says, of accounts with the module on, not told yet for this
+   *  stay. Marked as told here, so only inside `atomic`, with their events. */
+  markStalledInternal(now: Date, limit: number): Promise<StalledDeal[]>;
   /** Every deal of the agent is left with nobody, each with its event. How
    *  many were. */
   releaseAgentDeals(

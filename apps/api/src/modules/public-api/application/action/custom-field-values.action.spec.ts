@@ -65,6 +65,7 @@ describe.each(["contact", "deal"] as const)("custom fields of a %s", (kind) => {
         pipelineId: world.pipelineId,
         stageId: world.base.id,
         tagIds: [],
+        assignee: { type: "agent", agentId: world.agent.id },
       });
       id = deal!.id;
     }

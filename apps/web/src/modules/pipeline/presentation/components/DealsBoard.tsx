@@ -37,6 +37,8 @@ interface DealsBoardProps {
    *  webhooks. */
   onEditStages: () => void;
   onOpenWebhooks: () => void;
+  /** Only for an ADMIN. */
+  onEditStalled?: () => void;
 }
 
 /** `dropped`: the card was dropped on Concluído, won or lost is chosen. */
@@ -52,6 +54,7 @@ export function DealsBoard({
   onCreate,
   onEditStages,
   onOpenWebhooks,
+  onEditStalled,
 }: DealsBoardProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
@@ -242,6 +245,7 @@ export function DealsBoard({
         counts={boardQuery.data}
         onEditStages={onEditStages}
         onOpenWebhooks={onOpenWebhooks}
+        onEditStalled={onEditStalled}
       />
       {selected.size ? (
         <DealBulkActions

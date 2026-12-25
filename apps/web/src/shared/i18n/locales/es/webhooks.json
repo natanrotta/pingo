@@ -129,7 +129,11 @@
       "lost": "Negocio perdido",
       "reopened": "Negocio reabierto",
       "assigned": "Negocio cambió de responsable",
-      "removed": "Negocio quitado"
+      "removed": "Negocio quitado",
+      "stalled": "Negocio parado en la etapa"
+    },
+    "lead": {
+      "received": "Lead recibido por un webhook"
     },
     "chat": {
       "started": "Conversación iniciada",

@@ -13,7 +13,7 @@ import {
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import {
   AssignDealUseCase,
-  ClaimDealForAgentUseCase,
+  RequireDealOfAgentUseCase,
 } from "@modules/pipeline/application/use-case/deals";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
 
@@ -41,13 +41,13 @@ export class AgentWorkGateway implements IAgentWorkGateway {
       .execute({ accountId, chatId, agentId });
   }
 
-  async claimDeal(
+  async requireDeal(
     accountId: string,
     dealId: string,
     agentId: string,
   ): Promise<void> {
     await container
-      .resolve(ClaimDealForAgentUseCase)
+      .resolve(RequireDealOfAgentUseCase)
       .execute({ accountId, dealId, agentId });
   }
 

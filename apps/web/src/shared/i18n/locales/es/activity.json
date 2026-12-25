@@ -68,7 +68,15 @@
     "lost": "Marcado como perdido",
     "lostReason": "Marcado como perdido: {{reason}}",
     "reopened": "Reabierto en la etapa {{stage}}",
-    "removed": "Quitado de {{pipeline}} (etapa {{stage}})"
+    "removed": "Quitado de {{pipeline}} (etapa {{stage}})",
+    "stalled_one": "Parado en {{stage}} desde hace más de {{count}} día",
+    "stalled_other": "Parado en {{stage}} desde hace más de {{count}} días"
+  },
+  "lead": {
+    "received": "Lead recibido por {{webhook}}",
+    "dealReused": "ya tenía un negocio abierto",
+    "contactReused": "el contacto ya existía",
+    "unavailable": "el responsable del webhook no está disponible, quedó sin nadie"
   },
   "chat": {
     "started": {

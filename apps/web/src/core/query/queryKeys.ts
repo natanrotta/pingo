@@ -152,6 +152,9 @@ export const queryKeys = {
     /** An origin's inbound webhooks. */
     webhooks: (pipelineId: string) =>
       [...queryKeys.pipeline.all, "webhooks", pipelineId] as const,
+    /** Whom an inbound webhook can give its leads to. */
+    webhookAssignees: () =>
+      [...queryKeys.pipeline.all, "webhook-assignees"] as const,
     /** The lost reasons a picker shows, by its search. */
     lostReasonPage: (search: string) =>
       [...queryKeys.pipeline.lostReasons(), "page", search] as const,

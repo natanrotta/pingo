@@ -8,6 +8,7 @@ const origin = (id: string, name: string, groupId: string) => ({
   groupId,
   position: 0,
   dealCount: 0,
+  stalledDays: null,
   stageCount: 2,
 });
 

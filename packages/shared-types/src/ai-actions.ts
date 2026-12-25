@@ -80,6 +80,7 @@ export const AI_ACTION_KINDS = [
   kind("link_deal_template", "deals", "approval", ["deals_link_template"]),
   kind("fill_deal_fields", "deals", "direct", ["deals_set_fields"]),
   kind("create_deal", "deals", "direct", ["deals_create"]),
+  kind("claim_deal", "deals", "direct", ["deals_claim"]),
   kind("import_deals", "deals", "approval", ["deals_import"]),
   kind("move_deal", "deals", "direct", ["deals_move"]),
   kind("win_deal", "deals", "direct", ["deals_set_status"]),

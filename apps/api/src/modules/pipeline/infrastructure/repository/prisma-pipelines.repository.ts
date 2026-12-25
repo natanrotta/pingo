@@ -36,6 +36,7 @@ export class PrismaPipelinesRepository implements IPipelinesRepository {
       groupId: row.group_id,
       name: row.name,
       position: row.position,
+      stalledDays: row.stalled_days,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -148,6 +149,22 @@ export class PrismaPipelinesRepository implements IPipelinesRepository {
       if (isPrismaCode(error, "P2003")) throw pipelineGroupNotFound();
       // Deleted between the read and the write.
       if (isPrismaCode(error, "P2025")) return null;
+      throw mapPrismaError(error);
+    }
+  }
+
+  async setStalledDays(
+    accountId: string,
+    id: string,
+    days: number | null,
+  ): Promise<Pipeline | null> {
+    try {
+      const { count } = await prisma.pipeline.updateMany({
+        where: { id, account_id: accountId },
+        data: { stalled_days: days },
+      });
+      return count === 0 ? null : await this.findById(accountId, id);
+    } catch (error) {
       throw mapPrismaError(error);
     }
   }

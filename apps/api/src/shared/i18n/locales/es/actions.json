@@ -146,6 +146,9 @@
       "nobody": "Nadie",
       "handoffAnswer": "Traspaso abierto: se avisó al usuario. El negocio sigue siendo tuyo hasta que lo asuma; lee actions_get con este id."
     },
+    "claim": {
+      "title": "Asumir negocio"
+    },
     "update": {
       "title": "Editar negocio"
     },
@@ -342,7 +345,7 @@
       "create_field_template": "Crea un modelo de campos personalizados en la cuenta.",
       "link_contact_template": "Añade los campos del modelo a los contactos seleccionados.",
       "fill_contact_fields": "Se rellenan los campos personalizados del contacto.",
-      "link_deal_template": "Añade campos a los negocios y asume los que no tienen responsable.",
+      "link_deal_template": "Añade los campos a los negocios del agente.",
       "fill_deal_fields": "Se rellenan los campos personalizados del negocio.",
       "create_contact": "El contacto se crea en la base.",
       "edit_contact": "Se cambian los datos del contacto.",
@@ -351,6 +354,7 @@
       "manage_tags": "La etiqueta cambia para toda la cuenta.",
       "delete_contacts": "Los contactos se eliminan de la base, con su historial.",
       "create_deal": "El negocio se crea en el origen.",
+      "claim_deal": "El negocio pasa a ser del agente.",
       "import_deals": "Los contactos entran en la etapa como negocios.",
       "move_deal": "El negocio cambia de etapa.",
       "win_deal": "El negocio va a Concluido como ganado.",

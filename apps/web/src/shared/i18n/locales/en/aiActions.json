@@ -276,7 +276,7 @@
     },
     "link_deal_template": {
       "label": "Link template to deals",
-      "description": "Adds fields to deals and claims unassigned ones."
+      "description": "Adds the fields to the agent's deals."
     },
     "fill_deal_fields": {
       "label": "Fill in deal fields",
@@ -309,6 +309,10 @@
     "create_deal": {
       "label": "Create a deal",
       "description": "A contact of the base in an origin."
+    },
+    "claim_deal": {
+      "label": "Take an unassigned deal",
+      "description": "The agent only writes in deals that are its own."
     },
     "import_deals": {
       "label": "Bring contacts from the base",

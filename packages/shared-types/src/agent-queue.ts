@@ -31,6 +31,8 @@ export const AGENT_EVENT_TYPES = [
   "deal.lost",
   "deal.reopened",
   "deal.removed",
+  "deal.stalled",
+  "lead.received",
   "chat.assigned",
   "chat.started",
   "chat.updated",

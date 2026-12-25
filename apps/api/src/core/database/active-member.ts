@@ -1,5 +1,6 @@
 import type { Prisma } from "@generated/prisma/client";
 import {
+  type AssigneeTarget,
   type ChangeOrigin,
   inBatch,
 } from "@modules/activity/domain/value-object/actor";
@@ -18,6 +19,28 @@ export async function lockMember(
   AND u.status='ACTIVE' AND u.deleted_at IS NULL FOR SHARE OF m`;
   return rows.length > 0;
 }
+
+/** The same for an agent: it is on, and stays so until the assignment commits. */
+async function lockAgent(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  agentId: string,
+) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+  SELECT id FROM agent WHERE id=${agentId} AND account_id=${accountId}
+  AND active AND deleted_at IS NULL FOR SHARE`;
+  return rows.length > 0;
+}
+
+/** Whether work can be given to it now, held as such until the commit. */
+export const lockAssignee = (
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  target: NonNullable<AssigneeTarget>,
+): Promise<boolean> =>
+  target.type === "user"
+    ? lockMember(tx, accountId, target.userId)
+    : lockAgent(tx, accountId, target.agentId);
 
 export async function releaseMemberWork(
   tx: Prisma.TransactionClient,
