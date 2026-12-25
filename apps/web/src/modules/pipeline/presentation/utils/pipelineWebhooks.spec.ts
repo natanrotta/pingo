@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PipelineStage } from "@/modules/pipeline/domain/entities/Pipeline";
+import type { CustomFieldTemplate } from "@/modules/custom-fields";
+import { suggestedKey, targetOf, type WebhookTarget } from "./webhookFields";
 import {
   defaultStageId,
   hasProblems,
@@ -22,6 +24,18 @@ const stage = (id: string, kind: PipelineStage["kind"]): PipelineStage => ({
 });
 
 describe("samplePayload", () => {
+  it("keeps the contact's own field under a key a custom one also reads", () => {
+    expect(
+      samplePayload([
+        { key: "telefone", field: "phone" },
+        { key: "telefone", kind: "contact", templateId: "t", fieldId: "f" },
+      ]),
+    ).toEqual({ telefone: "+5548999998888" });
+    expect(suggestedKey("Telefone", ["telefone", "telefone_2"])).toBe(
+      "telefone_3",
+    );
+  });
+
   it("puts a sample value under each key, a dotted key into nested objects", () => {
     expect(
       samplePayload([
@@ -33,6 +47,113 @@ describe("samplePayload", () => {
       lead: { nome: "Ana Souza", contato: { tel: "+5548999998888" } },
       email: "ana@exemplo.com",
     });
+  });
+});
+
+const template: CustomFieldTemplate = {
+  id: "m1",
+  name: "Dados pessoais",
+  description: null,
+  appliesToContacts: false,
+  appliesToDeals: false,
+  isArchived: false,
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  fields: (["MONETARY", "OPTION", "MULTI_OPTION", "DATE"] as const).map(
+    (type) => ({
+      id: type,
+      label: type,
+      type,
+      isRequired: false,
+      defaultValue: null,
+      options: type.includes("OPTION")
+        ? [
+            { id: "old", label: "Antiga", isArchived: true },
+            { id: "a", label: "Alta", isArchived: false },
+          ]
+        : [],
+    }),
+  ),
+};
+const custom = (
+  fieldId: string,
+  kind: "contact" | "deal" = "contact",
+  templateId = "m1",
+) => ({ kind, templateId, fieldId });
+
+describe("custom fields", () => {
+  it("has a sample of the type of each one, an option by its label", () => {
+    expect(
+      samplePayload(
+        [...template.fields.map(({ id }) => id), "gone"].map((id) => ({
+          key: id,
+          ...custom(id),
+        })),
+        [template],
+      ),
+    ).toEqual({
+      MONETARY: 1500.5,
+      OPTION: "Alta",
+      MULTI_OPTION: ["Alta"],
+      DATE: "2026-01-31",
+      gone: "Exemplo",
+    });
+  });
+
+  const draft = {
+    ...newWebhookDraft("p1", [stage("base", "ENTRY")]),
+    name: "Site",
+  };
+  const withTargets = (...targets: (WebhookTarget | null)[]) => ({
+    ...draft,
+    rows: [
+      ...draft.rows,
+      ...targets.map((target, i) => ({ rowId: 10 + i, key: "k", target })),
+    ],
+  });
+
+  it("asks for a field in every row, and not for one that was deleted", () => {
+    const rows = withTargets(null, custom("DATE"), custom("gone"));
+    expect(webhookDraftProblems(rows, "base", [template]).targetRowIds).toEqual(
+      [10, 12],
+    );
+    // Until the models load, none is gone.
+    expect(webhookDraftProblems(rows, "base").targetRowIds).toEqual([10]);
+    expect(
+      hasProblems(webhookDraftProblems(withTargets(null), "base", [])),
+    ).toBe(true);
+  });
+
+  it("takes fields of at most 5 models in each record", () => {
+    const of = (count: number, kind: "contact" | "deal") =>
+      Array.from({ length: count }, (_, i) => custom(`f${i}`, kind, `m${i}`));
+    expect(
+      webhookDraftProblems(
+        withTargets(...of(5, "contact"), ...of(5, "deal")),
+        "base",
+      ).fields,
+    ).toBeUndefined();
+    expect(
+      webhookDraftProblems(withTargets(...of(6, "deal")), "base").fields,
+    ).toBe("webhooks.form.errors.templates");
+  });
+
+  it("saves the ones of the deal only with a deal, and reads them back", () => {
+    const full = withTargets(custom("DATE"), custom("DATE", "deal"));
+    const lines = webhookSaveInput(full, "base").fields;
+    expect(lines.slice(3)).toEqual([
+      { key: "k", ...custom("DATE") },
+      { key: "k", ...custom("DATE", "deal") },
+    ]);
+    expect(
+      webhookSaveInput({ ...full, mode: "CONTACT" }, null).fields.slice(3),
+    ).toEqual([{ key: "k", ...custom("DATE") }]);
+    expect(targetOf(lines[4])).toEqual(custom("DATE", "deal"));
+  });
+
+  it("suggests a key from the name of the field", () => {
+    expect(suggestedKey(" Data de Nascimento (dia) ")).toBe(
+      "data_de_nascimento_dia",
+    );
   });
 });
 
@@ -63,10 +184,10 @@ describe("drafts", () => {
       reuseContact: true,
       requireToken: false,
     });
-    expect(draft.rows.map(({ key, field }) => [key, field])).toEqual([
-      ["nome", "name"],
-      ["telefone", "phone"],
-      ["email", "email"],
+    expect(draft.rows.map(({ key, target }) => [key, target])).toEqual([
+      ["nome", { field: "name" }],
+      ["telefone", { field: "phone" }],
+      ["email", { field: "email" }],
     ]);
     expect(nextFreeField(draft.rows)).toBeNull();
     expect(
@@ -77,13 +198,14 @@ describe("drafts", () => {
   it("asks for a name, a phone or an e-mail, every key and a stage", () => {
     const draft = {
       ...newWebhookDraft("p1", stages),
-      rows: [{ rowId: 0, key: " ", field: "name" as const }],
+      rows: [{ rowId: 0, key: " ", target: { field: "name" as const } }],
     };
     const problems = webhookDraftProblems(draft, null);
     expect(problems).toEqual({
       name: "webhooks.form.errors.name",
       fields: "webhooks.form.errors.reachable",
       rowIds: [0],
+      targetRowIds: [],
       stage: "webhooks.form.errors.stage",
     });
     expect(hasProblems(problems)).toBe(true);

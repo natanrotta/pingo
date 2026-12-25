@@ -124,7 +124,7 @@ export const pipelineWebhookContactUnreachable = (): ValidationError =>
 
 export const pipelineWebhookInvalidMapping = (): ValidationError =>
   new ValidationError(
-    "Map the phone or the e-mail, each field at most once",
+    "Map the phone or the e-mail, each field at most once, of at most 5 templates per record",
     undefined,
     ErrorCodes.PIPELINE_WEBHOOK_INVALID_MAPPING,
   );

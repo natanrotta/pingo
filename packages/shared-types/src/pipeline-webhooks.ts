@@ -2,6 +2,8 @@
 // creates a contact (or reuses the one with that e-mail or phone) and, in
 // `CONTACT_AND_DEAL`, an open deal in the stage picked.
 
+import type { CustomFieldValue } from "./custom-fields.js";
+
 /** What each submission creates. */
 export const PIPELINE_WEBHOOK_MODES = ["CONTACT", "CONTACT_AND_DEAL"] as const;
 export type PipelineWebhookMode = (typeof PIPELINE_WEBHOOK_MODES)[number];
@@ -15,6 +17,8 @@ export const PIPELINE_WEBHOOK_LIMITS = {
   /** A JSON key, or a dotted path into nested objects (`lead.telefone`). */
   keyMax: 120,
   tagsMax: 20,
+  /** Lines that fill a custom field. */
+  customFieldsMax: 50,
   /** Webhooks per pipeline. */
   perPipeline: 20,
 } as const;
@@ -23,11 +27,28 @@ export const PIPELINE_WEBHOOK_LIMITS = {
 export const PIPELINE_WEBHOOK_ID_PREFIX = "wh_";
 export const PIPELINE_WEBHOOK_TOKEN_PREFIX = "whsec_";
 
-/** One line of the field mapping: the JSON key and the field it fills. */
-export interface PipelineWebhookFieldMapDTO {
+/** A JSON key and the contact's own field it fills. */
+export interface PipelineWebhookBasicLineDTO {
   key: string;
   field: PipelineWebhookField;
 }
+
+/** A JSON key and the custom field it fills, in the contact or in the deal. */
+export interface PipelineWebhookCustomLineDTO {
+  key: string;
+  /** `deal` only in `CONTACT_AND_DEAL`. */
+  kind: "contact" | "deal";
+  templateId: string;
+  fieldId: string;
+}
+
+/** One line of the field mapping. */
+export type PipelineWebhookFieldMapDTO =
+  PipelineWebhookBasicLineDTO | PipelineWebhookCustomLineDTO;
+
+export const isPipelineWebhookCustomLine = (
+  line: PipelineWebhookFieldMapDTO,
+): line is PipelineWebhookCustomLineDTO => "fieldId" in line;
 
 /** A webhook, as its owner sees it in the dashboard. */
 export interface PipelineWebhookDTO {
@@ -63,7 +84,9 @@ export interface PipelineWebhookListDTO {
  *  `PUT /pipeline/webhooks/:id` body: the whole webhook. `pipelineId` (on PUT)
  *  moves it to another pipeline of the account; `stageId` is required in
  *  `CONTACT_AND_DEAL` and must be one of the pipeline's stages other than
- *  Concluído. The fields map at least the phone or the e-mail. `requireToken`
+ *  Concluído. The fields map at least the phone or the e-mail, each field
+ *  once; the custom ones are of at most `MAX_CUSTOM_TEMPLATES_PER_RECORD`
+ *  models in the contact and as many in the deal. `requireToken`
  *  turned on makes a new token; kept on, the token stays. */
 export interface SavePipelineWebhookRequestDTO {
   pipelineId?: string;
@@ -87,6 +110,21 @@ export interface TestPipelineWebhookRequestDTO {
   payload: Record<string, unknown>;
 }
 
+/** What a submission does with a custom field. `FILLED`: stored. `KEPT`: a
+ *  contact or deal that already existed keeps the answer it had. `MISSING`:
+ *  the JSON has no value for it. `INVALID`: the value does not fit the field.
+ *  `UNAVAILABLE`: the model or the field is deleted, archived, not in the
+ *  version the record has, or past the most models a record takes. Only
+ *  `FILLED` changes anything, and none stops the submission. */
+export type PipelineWebhookCustomOutcome =
+  "FILLED" | "KEPT" | "MISSING" | "INVALID" | "UNAVAILABLE";
+
+export interface PipelineWebhookCustomResultDTO extends PipelineWebhookCustomLineDTO {
+  outcome: PipelineWebhookCustomOutcome;
+  /** As it would be stored; null unless `FILLED`. */
+  value: CustomFieldValue | null;
+}
+
 /** `POST /pipeline/webhooks/:id/test` 200: what a submission with this JSON
  *  would create, without creating anything. `error` is the code the real
  *  submission would answer (e.g. `PIPELINE_WEBHOOK_CONTACT_UNREACHABLE`). */
@@ -96,6 +134,8 @@ export interface PipelineWebhookTestResultDTO {
   existingContactName: string | null;
   /** The deal's place, in `CONTACT_AND_DEAL`. */
   deal: { pipelineName: string; stageName: string } | null;
+  /** One per line that fills a custom field, in order. */
+  customFields: PipelineWebhookCustomResultDTO[];
   /** Keys of the JSON that no line maps (top-level keys only). */
   ignoredKeys: string[];
   error: string | null;
@@ -109,4 +149,6 @@ export interface PipelineWebhookReceiptDTO {
    *  in the pipeline. */
   dealId: string | null;
   dealCreated: boolean;
+  /** Mapped keys that came with a value no custom field took. */
+  skippedKeys: string[];
 }

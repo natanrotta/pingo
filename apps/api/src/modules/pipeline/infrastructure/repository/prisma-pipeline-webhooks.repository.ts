@@ -1,9 +1,5 @@
 import { injectable } from "tsyringe";
-import {
-  PIPELINE_WEBHOOK_FIELDS,
-  type PipelineWebhookField,
-  type PipelineWebhookFieldMapDTO,
-} from "@pingo/shared-types";
+import type { PipelineWebhookFieldMapDTO } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type {
@@ -13,6 +9,7 @@ import type {
 import {
   PipelineWebhook,
   type PipelineWebhookConfig,
+  webhookLineOf,
 } from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 import type {
   IPipelineWebhooksRepository,
@@ -26,16 +23,7 @@ import { pipelineWebhookLimit } from "@modules/pipeline/domain/value-object/pipe
  *  skipped rather than trusted. */
 const fieldsOf = (value: Prisma.JsonValue): PipelineWebhookFieldMapDTO[] =>
   Array.isArray(value)
-    ? value.flatMap((line) => {
-        const { key, field } = (line ?? {}) as {
-          key?: unknown;
-          field?: unknown;
-        };
-        return typeof key === "string" &&
-          PIPELINE_WEBHOOK_FIELDS.includes(field as PipelineWebhookField)
-          ? [{ key, field: field as PipelineWebhookField }]
-          : [];
-      })
+    ? value.flatMap((line) => webhookLineOf(line) ?? [])
     : [];
 
 const configOf = (row: PrismaPipelineWebhook): PipelineWebhookConfig => ({
@@ -68,7 +56,7 @@ const toColumns = (data: PipelineWebhookData) => ({
   name: data.name,
   mode: data.mode,
   stage_id: data.stageId,
-  field_map: data.fields.map(({ key, field }) => ({ key, field })),
+  field_map: data.fields.map((line) => ({ ...line })),
   contact_tag_ids: data.contactTagIds,
   deal_tag_ids: data.dealTagIds,
   reuse_contact: data.reuseContact,

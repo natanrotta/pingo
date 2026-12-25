@@ -26,7 +26,10 @@ export const isJsonObject = (
 
 /** A key as it is (a flat key may hold dots), else as a dotted path into
  *  nested objects (`lead.telefone`). */
-function valueAt(payload: Record<string, unknown>, key: string): unknown {
+export function webhookValueAt(
+  payload: Record<string, unknown>,
+  key: string,
+): unknown {
   if (Object.hasOwn(payload, key)) return payload[key];
   let current: unknown = payload;
   for (const part of key.split(".")) {
@@ -41,7 +44,7 @@ function valueAt(payload: Record<string, unknown>, key: string): unknown {
 /** A string trimmed, or a finite number as its digits; anything else (and
  *  a blank) is nothing. */
 function textAt(payload: Record<string, unknown>, key: string): string | null {
-  const value = valueAt(payload, key);
+  const value = webhookValueAt(payload, key);
   const text =
     typeof value === "string"
       ? value.trim()
@@ -59,7 +62,9 @@ export function readWebhookContact(
   payload: Record<string, unknown>,
 ): WebhookContact {
   const text = (field: PipelineWebhookField): string | null => {
-    const line = fields.find((candidate) => candidate.field === field);
+    const line = fields.find(
+      (candidate) => "field" in candidate && candidate.field === field,
+    );
     return line ? textAt(payload, line.key) : null;
   };
   const rawEmail = text("email");

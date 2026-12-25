@@ -30,6 +30,12 @@ describe.skipIf(noTestDatabase)("pipeline webhooks (Postgres)", () => {
     fields: [
       { key: "lead.telefone", field: "phone" },
       { key: "email", field: "email" },
+      {
+        key: "cidade",
+        kind: "contact",
+        templateId: "template",
+        fieldId: "field",
+      },
     ],
     contactTagIds: [],
     dealTagIds: [],

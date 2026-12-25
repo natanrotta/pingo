@@ -1,7 +1,9 @@
 import {
+  MAX_CUSTOM_TEMPLATES_PER_RECORD,
   PIPELINE_WEBHOOK_FIELDS,
   PIPELINE_WEBHOOK_LIMITS,
 } from "@pingo/shared-types";
+import type { CustomFieldTemplate } from "@/modules/custom-fields";
 import type {
   PipelineStage,
   PipelineWebhook,
@@ -10,6 +12,13 @@ import type {
   PipelineWebhookMode,
   SavePipelineWebhookInput,
 } from "@/modules/pipeline/domain/entities/Pipeline";
+import {
+  findCustomField,
+  isCustomTarget,
+  sampleCustomValue,
+  targetOf,
+  type WebhookTarget,
+} from "./webhookFields";
 import { resolveApiUrl } from "@/shared/utils/apiUrl";
 
 /** Where a platform posts: `<api>/hooks/<publicId>`. */
@@ -24,13 +33,23 @@ const SAMPLE_VALUES: Record<PipelineWebhookField, string> = {
   email: "ana@exemplo.com",
 };
 
-/** A JSON object with a sample value under each mapped key; a dotted key
- *  (`lead.telefone`) is a path into nested objects. */
+/** A JSON object with a sample value under each mapped key, one of its type for
+ *  a custom field; a dotted key (`lead.telefone`) is a path into nested
+ *  objects. Under a key two lines read, the contact's own field wins: it is what
+ *  makes the contact. */
 export function samplePayload(
   fields: readonly PipelineWebhookFieldMap[],
+  templates?: readonly CustomFieldTemplate[],
 ): Record<string, unknown> {
   const root: Record<string, unknown> = {};
-  for (const { key, field } of fields) {
+  const ownKeys = new Set(
+    fields.flatMap((line) =>
+      isCustomTarget(targetOf(line)) ? [] : [line.key],
+    ),
+  );
+  for (const line of fields) {
+    if (isCustomTarget(targetOf(line)) && ownKeys.has(line.key)) continue;
+    const { key } = line;
     const path = key.split(".").filter(Boolean);
     const last = path.pop();
     if (!last) continue;
@@ -45,7 +64,10 @@ export function samplePayload(
         node = created;
       }
     }
-    node[last] = SAMPLE_VALUES[field];
+    const target = targetOf(line);
+    node[last] = isCustomTarget(target)
+      ? sampleCustomValue(findCustomField(templates, target)?.field)
+      : SAMPLE_VALUES[target.field];
   }
   return root;
 }
@@ -77,7 +99,8 @@ export function defaultStageId(
 export interface WebhookRow {
   rowId: number;
   key: string;
-  field: PipelineWebhookField;
+  /** `null` until one is picked. */
+  target: WebhookTarget | null;
 }
 
 export interface WebhookDraft {
@@ -114,7 +137,7 @@ export function newWebhookDraft(
     rows: PIPELINE_WEBHOOK_FIELDS.map((field, index) => ({
       rowId: index,
       key: DEFAULT_KEYS[field],
-      field,
+      target: { field },
     })),
     contactTagIds: [],
     dealTagIds: [],
@@ -129,7 +152,11 @@ export function webhookDraftOf(webhook: PipelineWebhook): WebhookDraft {
     mode: webhook.mode,
     pipelineId: webhook.pipelineId,
     stageId: webhook.stageId,
-    rows: webhook.fields.map((line, index) => ({ rowId: index, ...line })),
+    rows: webhook.fields.map((line, index) => ({
+      rowId: index,
+      key: line.key,
+      target: targetOf(line),
+    })),
     contactTagIds: webhook.contactTagIds,
     dealTagIds: webhook.dealTagIds,
     reuseContact: webhook.reuseContact,
@@ -137,13 +164,32 @@ export function webhookDraftOf(webhook: PipelineWebhook): WebhookDraft {
   };
 }
 
-/** The first field no line fills yet; `null` when all three are taken. */
+/** The lines of what the webhook makes: with no deal, those of the deal wait
+ *  in the draft. */
+export const webhookRowsOf = ({
+  rows,
+  mode,
+}: Pick<WebhookDraft, "rows" | "mode">): WebhookRow[] =>
+  rows.filter(
+    ({ target }) =>
+      mode === "CONTACT_AND_DEAL" ||
+      !target ||
+      !isCustomTarget(target) ||
+      target.kind === "contact",
+  );
+
+/** The first of the contact's own fields no line fills yet; `null` when all
+ *  three are taken. */
 export function nextFreeField(
   rows: readonly WebhookRow[],
 ): PipelineWebhookField | null {
   return (
     PIPELINE_WEBHOOK_FIELDS.find(
-      (field) => !rows.some((row) => row.field === field),
+      (field) =>
+        !rows.some(
+          ({ target }) =>
+            target && !isCustomTarget(target) && target.field === field,
+        ),
     ) ?? null
   );
 }
@@ -154,27 +200,58 @@ export interface WebhookDraftProblems {
   fields?: string;
   /** The rows whose key is empty or too long. */
   rowIds: number[];
+  /** The rows with no field picked, or with one that was deleted. */
+  targetRowIds: number[];
   stage?: string;
 }
 
 export function webhookDraftProblems(
   draft: WebhookDraft,
   stageId: string | null,
+  templates?: readonly CustomFieldTemplate[],
 ): WebhookDraftProblems {
+  const rows = webhookRowsOf(draft);
   const name = draft.name.trim();
-  const rowIds = draft.rows
+  const rowIds = rows
     .filter((row) => {
       const key = row.key.trim();
       return key.length === 0 || key.length > PIPELINE_WEBHOOK_LIMITS.keyMax;
     })
     .map((row) => row.rowId);
-  const reachable = draft.rows.some(
-    (row) => row.field === "phone" || row.field === "email",
+  const targets = rows.flatMap(({ target }) => target ?? []);
+  const reachable = targets.some(
+    (target) =>
+      !isCustomTarget(target) &&
+      (target.field === "phone" || target.field === "email"),
   );
+  const customs = targets.filter(isCustomTarget);
+  const hasTooMany = (["contact", "deal"] as const).some(
+    (kind) =>
+      new Set(
+        customs
+          .filter((target) => target.kind === kind)
+          .map(({ templateId }) => templateId),
+      ).size > MAX_CUSTOM_TEMPLATES_PER_RECORD,
+  );
+  const targetRowIds = rows
+    .filter(
+      ({ target }) =>
+        !target ||
+        // While the templates load, nothing says it is gone.
+        (templates &&
+          isCustomTarget(target) &&
+          !findCustomField(templates, target)),
+    )
+    .map((row) => row.rowId);
   return {
     ...(name.length === 0 ? { name: "webhooks.form.errors.name" } : {}),
-    ...(reachable ? {} : { fields: "webhooks.form.errors.reachable" }),
+    ...(!reachable
+      ? { fields: "webhooks.form.errors.reachable" }
+      : hasTooMany
+        ? { fields: "webhooks.form.errors.templates" }
+        : {}),
     rowIds,
+    targetRowIds,
     ...(draft.mode === "CONTACT_AND_DEAL" && !stageId
       ? { stage: "webhooks.form.errors.stage" }
       : {}),
@@ -183,7 +260,8 @@ export function webhookDraftProblems(
 
 export const hasProblems = (problems: WebhookDraftProblems): boolean =>
   Boolean(problems.name || problems.fields || problems.stage) ||
-  problems.rowIds.length > 0;
+  problems.rowIds.length > 0 ||
+  problems.targetRowIds.length > 0;
 
 /** The body of the create or the save. `movedFrom`: the origin it is in now
  *  (a save names the origin only when it changes). */
@@ -200,7 +278,9 @@ export function webhookSaveInput(
     name: draft.name.trim(),
     mode: draft.mode,
     stageId: isDeal ? stageId : null,
-    fields: draft.rows.map(({ key, field }) => ({ key: key.trim(), field })),
+    fields: webhookRowsOf(draft).flatMap(({ key, target }) =>
+      target ? [{ key: key.trim(), ...target }] : [],
+    ),
     contactTagIds: draft.contactTagIds,
     dealTagIds: isDeal ? draft.dealTagIds : [],
     reuseContact: draft.reuseContact,

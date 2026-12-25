@@ -16,8 +16,14 @@ describe("UpdatePipelineWebhookUseCase", () => {
       world.tags,
       cipher,
     ] as const;
-    const create = new CreatePipelineWebhookUseCase(...deps);
-    const sut = new UpdatePipelineWebhookUseCase(...deps);
+    const create = new CreatePipelineWebhookUseCase(
+      ...deps,
+      world.customTemplates,
+    );
+    const sut = new UpdatePipelineWebhookUseCase(
+      ...deps,
+      world.customTemplates,
+    );
     const form = {
       name: "Site",
       mode: "CONTACT_AND_DEAL" as const,
@@ -46,6 +52,24 @@ describe("UpdatePipelineWebhookUseCase", () => {
       () => null,
       (error: { code: string }) => error.code,
     );
+
+  it("saves the custom fields mapped, and refuses one that is gone", async () => {
+    const { sut, form, made, customTemplates } = await setup();
+    const template = customTemplates.seed({ fields: [{ id: "city" }] });
+    const line = {
+      key: "cidade",
+      kind: "deal" as const,
+      templateId: template.id,
+      fieldId: "city",
+    };
+    const input = { ...form, accountId: "a", id: made.id };
+    const fields = [...form.fields, line];
+    expect((await sut.execute({ ...input, fields })).fields).toEqual(fields);
+    customTemplates.rows.delete(template.id);
+    expect(await codeOf(sut.execute({ ...input, fields }))).toBe(
+      ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
+    );
+  });
 
   it("saves the whole form and keeps the public id and the token", async () => {
     const { sut, form, made } = await setup();

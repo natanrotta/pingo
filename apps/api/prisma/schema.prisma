@@ -2183,8 +2183,10 @@ model pipeline_webhook {
   /// The stage a deal enters. A single-column FK so deleting the stage only
   /// clears it (Prisma can't SET NULL one column of a composite key).
   stage_id         String?
-  /// `[{ key, field }]`: the JSON key (a dotted path) and the contact's field
-  /// it fills (`name`, `phone` or `email`, each at most once).
+  /// The JSON key (a dotted path) and the field it fills, each field at most
+  /// once: `{ key, field }` for the contact's `name`, `phone` or `email`,
+  /// `{ key, kind, templateId, fieldId }` for a custom field of the contact or
+  /// of the deal. One deleted or archived since is skipped on arrival.
   field_map        Json
   /// Tags given to the contact and to the deal. Ids of tags deleted since are
   /// skipped when a submission arrives.

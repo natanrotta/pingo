@@ -385,7 +385,9 @@
     "fields": {
       "name": "Nombre del contacto",
       "phone": "Teléfono",
-      "email": "Correo"
+      "email": "Correo",
+      "custom": "Campo personalizado",
+      "gone": "Campo eliminado"
     },
     "detail": {
       "receives": "Recibe",
@@ -460,8 +462,18 @@
         "name": "Ponle un nombre.",
         "reachable": "Mapea el teléfono o el correo: sin ellos no hay cómo crear el contacto.",
         "key": "Escribe el campo del JSON.",
-        "stage": "Elige la etapa."
-      }
+        "stage": "Elige la etapa.",
+        "target": "Elige el campo de Pingo.",
+        "gone": "Este campo fue eliminado: elige otro o quita la línea.",
+        "templates": "Usa campos de hasta {{max}} modelos en el contacto y {{max}} en el negocio."
+      },
+      "fieldPlaceholder": "Elige el campo",
+      "fieldSearch": "Buscar campo o modelo",
+      "noFields": "No se encontró ningún campo.",
+      "fieldsFailed": "No se pudieron cargar los campos personalizados.",
+      "noTemplates": "Para recibir otros datos, crea un modelo en Configuración › Campos personalizados.",
+      "customHint": "Un valor que no sirve para el campo personalizado se ignora, y el contacto se crea igual. Los montos llegan en reales.",
+      "archived": "Modelo archivado: este campo no recibe datos hasta que lo reactives."
     },
     "delete": {
       "title": "¿Eliminar el webhook {{name}}?",
@@ -485,9 +497,20 @@
         "PIPELINE_WEBHOOK_TOKEN_INVALID": "El token no llegó o no coincide.",
         "PIPELINE_WEBHOOK_PAYLOAD_INVALID": "El envío no es un objeto JSON.",
         "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE": "Los campos mapeados no traen un teléfono válido ni un correo.",
-        "PIPELINE_WEBHOOK_INVALID_MAPPING": "El mapeo repite un campo o no mapea el teléfono ni el correo.",
+        "PIPELINE_WEBHOOK_INVALID_MAPPING": "El mapeo repite un campo, usa demasiados modelos o no mapea el teléfono ni el correo.",
         "fallback": "El envío sería rechazado ({{code}})."
+      },
+      "customFields": "Campos personalizados",
+      "outcomes": {
+        "KEPT": "mantiene lo que ya estaba completado",
+        "MISSING": "no llegó en el envío",
+        "INVALID": "el valor no sirve para este campo",
+        "UNAVAILABLE": "campo no disponible en este registro"
       }
+    },
+    "records": {
+      "contact": "Contacto",
+      "deal": "Negocio"
     }
   }
 }

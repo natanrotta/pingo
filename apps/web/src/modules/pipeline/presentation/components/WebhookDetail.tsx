@@ -3,6 +3,7 @@ import { Box, chakra, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import { TagDot, type TagWithCount } from "@/modules/contacts";
+import type { CustomFieldTemplate } from "@/modules/custom-fields";
 import type {
   PipelineDetail,
   PipelineWebhook,
@@ -21,13 +22,15 @@ import {
   FiWebhook,
   type IconType,
 } from "@/shared/components/icons";
+import { DOTTED_GROUND } from "@/modules/pipeline/presentation/utils/webhookDisplay";
 import {
-  DOTTED_GROUND,
-  WEBHOOK_FIELD_ICONS,
-} from "@/modules/pipeline/presentation/utils/webhookDisplay";
+  targetKey,
+  targetOf,
+} from "@/modules/pipeline/presentation/utils/webhookFields";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { CopyField } from "@/shared/components/ui/CopyField";
 import { ReceivedLine } from "./WebhookList";
+import { WebhookFieldLabel } from "./WebhookFieldLabel";
 import { GlyphTile, WebhookTagChips } from "./WebhookParts";
 import { WebhookTestPanel } from "./WebhookTestPanel";
 
@@ -36,6 +39,8 @@ interface WebhookDetailProps {
   /** The origin it is in: its stages and its group's name. */
   detail: PipelineDetail;
   tags: ReadonlyMap<string, TagWithCount>;
+  /** Undefined while they load. */
+  templates: CustomFieldTemplate[] | undefined;
   now: number;
   onBack: () => void;
   onToggle: (webhook: PipelineWebhook, isActive: boolean) => void;
@@ -50,6 +55,7 @@ export function WebhookDetail({
   webhook,
   detail,
   tags,
+  templates,
   now,
   onBack,
   onToggle,
@@ -59,8 +65,13 @@ export function WebhookDetail({
   const { t, i18n } = useTranslation("pipeline");
   const url = webhookUrl(webhook.publicId);
   const example = useMemo(
-    () => sampleRequest(url, webhook.token, samplePayload(webhook.fields)),
-    [url, webhook.token, webhook.fields],
+    () =>
+      sampleRequest(
+        url,
+        webhook.token,
+        samplePayload(webhook.fields, templates),
+      ),
+    [url, webhook.token, webhook.fields, templates],
   );
   const isDeal = webhook.mode === "CONTACT_AND_DEAL";
   const stage =
@@ -73,7 +84,9 @@ export function WebhookDetail({
   );
 
   return (
-    <Stack gap="5" data-cy="pipeline-webhook-detail">
+    // Holds what is only for a screen reader: placed past the body, it would let
+    // the dialog itself scroll.
+    <Stack gap="5" position="relative" data-cy="pipeline-webhook-detail">
       <chakra.button
         type="button"
         onClick={onBack}
@@ -128,7 +141,11 @@ export function WebhookDetail({
       </Flex>
 
       {testResult ? (
-        <WebhookTestPanel result={testResult} onDismiss={onDismissTest} />
+        <WebhookTestPanel
+          result={testResult}
+          templates={templates}
+          onDismiss={onDismissTest}
+        />
       ) : null}
 
       <Grid
@@ -223,7 +240,7 @@ export function WebhookDetail({
           </thead>
           <tbody>
             {webhook.fields.map((line) => (
-              <tr key={`${line.key}-${line.field}`}>
+              <tr key={targetKey(targetOf(line))}>
                 <BodyCell>
                   <Box
                     as="code"
@@ -248,16 +265,10 @@ export function WebhookDetail({
                   </Icon>
                 </BodyCell>
                 <BodyCell>
-                  <Flex align="center" gap="2">
-                    <GlyphTile icon={WEBHOOK_FIELD_ICONS[line.field]} />
-                    <Text
-                      fontSize="sm"
-                      fontWeight="medium"
-                      color="text.primary"
-                    >
-                      {t(`webhooks.fields.${line.field}`)}
-                    </Text>
-                  </Flex>
+                  <WebhookFieldLabel
+                    target={targetOf(line)}
+                    templates={templates}
+                  />
                 </BodyCell>
               </tr>
             ))}

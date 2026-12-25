@@ -385,7 +385,9 @@
     "fields": {
       "name": "Contact name",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "custom": "Custom field",
+      "gone": "Deleted field"
     },
     "detail": {
       "receives": "Receives",
@@ -460,8 +462,18 @@
         "name": "Give it a name.",
         "reachable": "Map the phone or the email: without them there is no way to create the contact.",
         "key": "Type the JSON field.",
-        "stage": "Pick the stage."
-      }
+        "stage": "Pick the stage.",
+        "target": "Pick the Pingo field.",
+        "gone": "This field was deleted: pick another or remove the line.",
+        "templates": "Use fields of up to {{max}} templates in the contact and {{max}} in the deal."
+      },
+      "fieldPlaceholder": "Pick the field",
+      "fieldSearch": "Search field or template",
+      "noFields": "No field found.",
+      "fieldsFailed": "The custom fields could not be loaded.",
+      "noTemplates": "To receive other data, create a template in Settings › Custom fields.",
+      "customHint": "A value that does not suit the custom field is ignored, and the contact is created anyway. Money comes in reais.",
+      "archived": "Archived template: this field receives nothing until you restore it."
     },
     "delete": {
       "title": "Delete the webhook {{name}}?",
@@ -485,9 +497,20 @@
         "PIPELINE_WEBHOOK_TOKEN_INVALID": "The token is missing or does not match.",
         "PIPELINE_WEBHOOK_PAYLOAD_INVALID": "The submission is not a JSON object.",
         "PIPELINE_WEBHOOK_CONTACT_UNREACHABLE": "The mapped fields bring neither a valid phone nor an email.",
-        "PIPELINE_WEBHOOK_INVALID_MAPPING": "The mapping repeats a field or maps neither the phone nor the email.",
+        "PIPELINE_WEBHOOK_INVALID_MAPPING": "The mapping repeats a field, uses too many templates or maps neither the phone nor the email.",
         "fallback": "The submission would be refused ({{code}})."
+      },
+      "customFields": "Custom fields",
+      "outcomes": {
+        "KEPT": "keeps what was already filled",
+        "MISSING": "not in the submission",
+        "INVALID": "the value does not suit this field",
+        "UNAVAILABLE": "field not available in this record"
       }
+    },
+    "records": {
+      "contact": "Contact",
+      "deal": "Deal"
     }
   }
 }

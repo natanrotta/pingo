@@ -49,6 +49,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       world.stages,
       cipher,
       createDeal,
+      world.customFields,
     );
     const receive = (payload: unknown, token: string | null = null) =>
       sut.execute({ publicId: PUBLIC_ID, token, payload });
@@ -106,6 +107,100 @@ describe("ReceivePipelineWebhookUseCase", () => {
     ]);
   });
 
+  describe("custom fields", () => {
+    const setupCustom = async (
+      overrides: Partial<PipelineWebhookProps> = {},
+    ) => {
+      const world = await setup();
+      const person = world.customTemplates.seed({
+        appliesToContacts: true,
+        fields: [{ id: "city", label: "Cidade", defaultValue: "Outra" }],
+      });
+      const sale = world.customTemplates.seed({
+        fields: [{ id: "budget", label: "Orçamento", type: "MONETARY" }],
+      });
+      Object.assign(world.webhooks.rows.get(world.webhook.id)!, {
+        fields: [
+          { key: "email", field: "email" },
+          {
+            key: "cidade",
+            kind: "contact",
+            templateId: person.id,
+            fieldId: "city",
+          },
+          {
+            key: "lead.valor",
+            kind: "deal",
+            templateId: sale.id,
+            fieldId: "budget",
+          },
+        ],
+        ...overrides,
+      });
+      const valuesOf = async (kind: "contact" | "deal", id: string | null) =>
+        Object.fromEntries(
+          (await world.records.find({ kind, accountId: "a", id: id! }))
+            ?.values ?? [],
+        );
+      return { ...world, valuesOf };
+    };
+    const form = {
+      email: "ana@exemplo.com",
+      cidade: "Floripa",
+      lead: { valor: "1.500,00" },
+    };
+
+    it("fills the ones of the contact and of the deal it makes", async () => {
+      const { receive, valuesOf } = await setupCustom();
+      const receipt = await receive(form);
+      expect(receipt.skippedKeys).toEqual([]);
+      expect(await valuesOf("contact", receipt.contactId)).toEqual({
+        city: "Floripa",
+      });
+      expect(await valuesOf("deal", receipt.dealId)).toEqual({
+        budget: 150000,
+      });
+    });
+
+    it("makes the contact and the deal even when no value fits", async () => {
+      const { receive, valuesOf } = await setupCustom();
+      const receipt = await receive({ ...form, lead: { valor: "a combinar" } });
+      expect(receipt).toMatchObject({
+        contactCreated: true,
+        dealCreated: true,
+        skippedKeys: ["lead.valor"],
+      });
+      expect(await valuesOf("deal", receipt.dealId)).toEqual({});
+    });
+
+    it("gives the reused contact and the deal it keeps only what they lack", async () => {
+      const { receive, valuesOf } = await setupCustom();
+      const first = await receive({ ...form, lead: {} });
+      const again = await receive({ ...form, cidade: "Curitiba" });
+      expect(again).toMatchObject({
+        dealCreated: false,
+        skippedKeys: ["cidade"],
+      });
+      expect(await valuesOf("contact", first.contactId)).toEqual({
+        city: "Floripa",
+      });
+      expect(await valuesOf("deal", first.dealId)).toEqual({ budget: 150000 });
+    });
+
+    it("never loses the deal to a failure of the custom fields: sent again, it goes on", async () => {
+      const { receive, valuesOf, records, deals } = await setupCustom();
+      vi.spyOn(records, "saveValues").mockRejectedValueOnce(new Error("down"));
+      await expect(receive(form)).rejects.toThrow("down");
+      expect(deals.rows.size).toBe(1);
+      const again = await receive(form);
+      expect(again).toMatchObject({
+        contactCreated: false,
+        dealCreated: false,
+      });
+      expect(await valuesOf("deal", again.dealId)).toEqual({ budget: 150000 });
+    });
+  });
+
   it("makes only the contact in CONTACT", async () => {
     const { receive, deals } = await setup({ mode: "CONTACT", stageId: null });
     expect(await receive(lead)).toMatchObject({
@@ -139,6 +234,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       contactCreated: false,
       dealId: first.dealId,
       dealCreated: false,
+      skippedKeys: [],
     });
     const contact = await contacts.findById("a", first.contactId);
     expect(contact).toMatchObject({ name: "Ana Souza", tagIds: [vip.id] });
