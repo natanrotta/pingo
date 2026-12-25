@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { AI_ACTION_KINDS } from "@pingo/shared-types";
@@ -312,7 +313,13 @@ describe("CONTACTS_ACTIONS", () => {
     });
 
     const ana = await world.seedContact("Ana");
-    await world.contacts.bulkTag("a", [ana.id], "addTag", created.id);
+    await world.contacts.bulkTag(
+      "a",
+      [ana.id],
+      "addTag",
+      created.id,
+      SYSTEM_ORIGIN,
+    );
     const pending = dataOf<{ actionId: string }>(
       await call("tags_delete", { tagId: created.id }),
     );

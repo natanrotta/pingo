@@ -1,4 +1,5 @@
 import { injectable } from "tsyringe";
+import { appendDealsRemoved } from "@core/database/append-deals-removed";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -6,6 +7,10 @@ import {
   Prisma,
   type pipeline as PrismaPipeline,
 } from "@generated/prisma/client";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
 import { Pipeline } from "@modules/pipeline/domain/entity/pipeline.entity";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type {
@@ -147,12 +152,28 @@ export class PrismaPipelinesRepository implements IPipelinesRepository {
     }
   }
 
-  async delete(accountId: string, id: string): Promise<boolean> {
+  async delete(
+    accountId: string,
+    id: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
     try {
-      const { count } = await prisma.pipeline.deleteMany({
-        where: { id, account_id: accountId },
+      return await inTransaction(async (tx) => {
+        // Held: no deal enters while its deals are told and deleted.
+        const [pipeline] = await tx.$queryRaw<{ name: string }[]>`
+          SELECT name FROM pipeline
+          WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (!pipeline) return false;
+        await appendDealsRemoved(
+          tx,
+          accountId,
+          { pipelineId: id },
+          inBatch(origin),
+        );
+        await tx.pipeline.delete({ where: { id, account_id: accountId } });
+        return true;
       });
-      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }

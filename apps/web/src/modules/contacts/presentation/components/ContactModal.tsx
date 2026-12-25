@@ -7,6 +7,7 @@ import type {
   TagWithCount,
 } from "@/modules/contacts/domain/entities/Contact";
 import { ContactDealsTab } from "@/modules/contacts/presentation/components/ContactDealsTab";
+import { ContactHistoryTab } from "@/modules/contacts/presentation/components/ContactHistoryTab";
 import { ContactFormFields } from "@/modules/contacts/presentation/components/ContactFormFields";
 import { useContactForm } from "@/modules/contacts/presentation/hooks/useContactForm";
 import { useDeleteContact } from "@/modules/contacts/application/query/useContacts";
@@ -51,7 +52,8 @@ interface ContactModalProps {
 /**
  * A contact, new or saved: name, e-mail, phone with its country, tags and
  * custom fields. It needs an e-mail or a phone. A saved one also says where it came from and
- * when, its deals in every origin (a tab of their own), and can be deleted.
+ * when, its deals in every origin and what happened to it (a tab each), and
+ * can be deleted.
  * A refusal of the API is said beside its field.
  */
 export function ContactModal({
@@ -188,6 +190,7 @@ export function ContactModal({
               ...(canReadDeals
                 ? [{ value: "deals" as const, label: t("form.tabs.deals") }]
                 : []),
+              { value: "history", label: t("form.tabs.history") },
               ...extraTabs.map(({ value, label }) => ({ value, label })),
             ]}
             value={tab}
@@ -203,6 +206,9 @@ export function ContactModal({
               ) : null}
               {canReadDeals && tab === "deals" ? (
                 <ContactDealsTab contactId={contact.id} now={now} />
+              ) : null}
+              {tab === "history" ? (
+                <ContactHistoryTab contactId={contact.id} />
               ) : null}
               {extraTabs.map((extra) =>
                 tab === extra.value ? (

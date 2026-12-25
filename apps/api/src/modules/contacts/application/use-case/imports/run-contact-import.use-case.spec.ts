@@ -81,6 +81,10 @@ describe("RunContactImportUseCase", () => {
       ["PROCESSING", IMPORT_BATCH_ROWS + 1],
       ["COMPLETED", IMPORT_BATCH_ROWS + 1],
     ]);
+    // The whole file is one mass operation in the account's log.
+    expect(contacts.events).toHaveLength(IMPORT_BATCH_ROWS + 1);
+    for (const { origin } of contacts.events)
+      expect(origin).toEqual({ actor: null, source: "import", batchId: id });
   });
 
   it("stops when the turn's time is up and says lines are left", async () => {

@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -41,10 +42,15 @@ describe("ClaimChatForAgentUseCase", () => {
   });
 
   it("is refused in a chat that is with the user", async () => {
-    await conversations.setAssignee("account-1", chatId, {
-      type: "user",
-      userId: "user-1",
-    });
+    await conversations.setAssignee(
+      "account-1",
+      chatId,
+      {
+        type: "user",
+        userId: "user-1",
+      },
+      SYSTEM_ORIGIN,
+    );
     await expect(claim("agent-1")).rejects.toMatchObject({
       code: ErrorCodes.AGENT_NOT_ASSIGNEE,
     });

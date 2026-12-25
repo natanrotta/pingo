@@ -1,5 +1,5 @@
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { makePipelineStage } from "@modules/pipeline/test/pipeline.factory";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -9,7 +9,7 @@ const origin = userOrigin("u-1");
 
 const setup = async () => {
   const world = await boardWorld();
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const { deals, stages, pipelineId, base } = world;
   const [, proposal] = (await stages.save("a", pipelineId, [
     { name: "Proposta", color: "blue" },
@@ -148,7 +148,7 @@ describe("MoveDealUseCase", () => {
       stageId: base.id,
       beforeId: b.id,
     });
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
 
     await sut.execute({
       origin,
@@ -156,13 +156,12 @@ describe("MoveDealUseCase", () => {
       id: a.id,
       stageId: proposal.id,
     });
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
         dealId: a.id,
         contactId: "c1",
-        type: "stage_moved",
-        actorUserId: "u-1",
-        source: "dashboard",
+        type: "deal.stage_moved",
+        origin,
         payload: {
           fromStageId: base.id,
           fromStageName: base.name,
@@ -187,9 +186,9 @@ describe("MoveDealUseCase", () => {
       id: a.id,
       stageId: proposal.id,
     });
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
-        type: "reopened",
+        type: "deal.reopened",
         payload: { stageId: proposal.id, stageName: "Proposta" },
       }),
     ]);

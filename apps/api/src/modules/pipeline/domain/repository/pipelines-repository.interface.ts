@@ -1,3 +1,4 @@
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { Pipeline } from "../entity/pipeline.entity";
 import type { PipelineStage } from "../entity/pipeline-stage.entity";
 
@@ -33,6 +34,7 @@ export interface IPipelinesRepository {
     id: string,
     changes: Partial<CreatePipelineData>,
   ): Promise<Pipeline | null>;
-  /** With its stages and deals; false when it is not the account's. */
-  delete(accountId: string, id: string): Promise<boolean>;
+  /** With its stages and deals, each deal with its event; false when it is
+   *  not the account's. */
+  delete(accountId: string, id: string, origin: ChangeOrigin): Promise<boolean>;
 }

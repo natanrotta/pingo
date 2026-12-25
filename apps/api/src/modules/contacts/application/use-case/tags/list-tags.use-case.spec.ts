@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { ListTagsUseCase } from "./list-tags.use-case";
@@ -18,10 +19,11 @@ describe("ListTagsUseCase", () => {
         phone: null,
         tagIds: [vip.id],
         source: "MANUAL",
+        origin: SYSTEM_ORIGIN,
       });
     await add("a@x.com");
     const gone = await add("b@x.com");
-    await contacts.softDelete("a", gone.id);
+    await contacts.softDelete("a", gone.id, SYSTEM_ORIGIN);
 
     await expect(new ListTagsUseCase(tags).execute("a")).resolves.toEqual([
       { id: lead.id, label: "Lead", color: "blue", contactCount: 0 },

@@ -1,5 +1,5 @@
 import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";

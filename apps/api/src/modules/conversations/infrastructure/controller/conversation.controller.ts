@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import type { AssigneeResponseDTO } from "@pingo/shared-types";
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import type { SetChatAssigneeDTO } from "@modules/conversations/application/dto/conversation.dto";
 import {
   DeleteMessageUseCase,

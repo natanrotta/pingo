@@ -1,6 +1,10 @@
 import { inject, injectable } from "tsyringe";
 import type { BulkContactsResultDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
 import type { BulkContactsDTO } from "@modules/contacts/application/dto/contact.dto";
 import { tagNotFound } from "@modules/contacts/application/service/contact-errors";
 import { assertAccountTags } from "@modules/contacts/application/service/contact-input";
@@ -9,6 +13,7 @@ import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-r
 
 export interface BulkContactsInput extends BulkContactsDTO {
   accountId: string;
+  origin: ChangeOrigin;
 }
 
 /** One action on the contacts picked in the list. An id that is not a live
@@ -27,10 +32,12 @@ export class BulkContactsUseCase {
     contactIds,
     action,
     tagId,
+    origin,
   }: BulkContactsInput): Promise<BulkContactsResultDTO> {
+    const batch = inBatch(origin);
     if (action === "delete") {
       return {
-        affected: await this.contacts.bulkDelete(accountId, contactIds),
+        affected: await this.contacts.bulkDelete(accountId, contactIds, batch),
       };
     }
     // The schema asks for one with these actions.
@@ -42,6 +49,7 @@ export class BulkContactsUseCase {
         contactIds,
         action,
         tagId,
+        batch,
       ),
     };
   }

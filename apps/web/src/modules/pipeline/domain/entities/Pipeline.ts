@@ -3,10 +3,9 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  AccountHistoryDTO,
   AssigneeDTO,
   AssigneeFilter,
-  DealEventDTO,
-  DealHistoryDTO,
   LostReasonDTO,
   SetAssigneeRequestDTO,
   CreateDealRequestDTO,
@@ -87,9 +86,8 @@ export type DealAssignee = AssigneeDTO;
 export type DealAssigneeTarget = SetAssigneeRequestDTO["assignee"];
 /** The board's filter by assignee: the user's, nobody's, or one agent's. */
 export type DealAssigneeFilter = AssigneeFilter;
-/** One line of a deal's history. */
-export type DealEvent = DealEventDTO;
-export type DealHistory = DealHistoryDTO;
+/** What happened to a deal. */
+export type DealHistory = AccountHistoryDTO;
 /** An inbound webhook of an origin: each JSON sent to its URL makes a
  *  contact, or a contact and a deal. */
 export type PipelineWebhook = PipelineWebhookDTO;

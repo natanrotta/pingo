@@ -598,16 +598,16 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: async ({ dealId, valueCents, tagIds }, { accountId }) => {
+    execute: async ({ dealId, valueCents, tagIds }, { accountId, origin }) => {
       if (valueCents !== undefined) {
         await container
           .resolve(UpdateDealUseCase)
-          .execute({ accountId, id: dealId, valueCents });
+          .execute({ accountId, id: dealId, origin, valueCents });
       }
       if (tagIds !== undefined) {
         await container
           .resolve(SetDealTagsUseCase)
-          .execute({ accountId, id: dealId, tagIds });
+          .execute({ accountId, id: dealId, origin, tagIds });
       }
       return dealOf(accountId, dealId);
     },
@@ -703,10 +703,10 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ pipelineId, stages }, { accountId }) =>
+    execute: ({ pipelineId, stages }, { accountId, origin }) =>
       container
         .resolve(SavePipelineStagesUseCase)
-        .execute({ accountId, id: pipelineId, stages }),
+        .execute({ accountId, id: pipelineId, origin, stages }),
   }),
 
   defineAction({

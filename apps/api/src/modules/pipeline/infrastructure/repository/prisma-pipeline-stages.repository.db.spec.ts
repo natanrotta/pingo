@@ -1,3 +1,7 @@
+import {
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase } from "@test/database";
@@ -50,16 +54,26 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
   });
 
   it("creates, reorders and renames in one save, Concluído always last", async () => {
-    const first = (await stages.save(accountId, pipelineId, [
-      { name: "Contato", color: "blue" },
-      { name: "Proposta", color: "pink" },
-    ]))!;
+    const first = (await stages.save(
+      accountId,
+      pipelineId,
+      [
+        { name: "Contato", color: "blue" },
+        { name: "Proposta", color: "pink" },
+      ],
+      SYSTEM_ORIGIN,
+    ))!;
     const [, contato, proposta] = first;
-    const second = (await stages.save(accountId, pipelineId, [
-      { id: proposta!.id, name: "Proposta", color: "pink" },
-      { name: "Reunião", color: "teal" },
-      { id: contato!.id, name: "Primeiro contato", color: "blue" },
-    ]))!;
+    const second = (await stages.save(
+      accountId,
+      pipelineId,
+      [
+        { id: proposta!.id, name: "Proposta", color: "pink" },
+        { name: "Reunião", color: "teal" },
+        { id: contato!.id, name: "Primeiro contato", color: "blue" },
+      ],
+      SYSTEM_ORIGIN,
+    ))!;
     expect(second.map((stage) => [stage.name, stage.position])).toEqual([
       ["Base", 0],
       ["Proposta", 1],
@@ -77,6 +91,7 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
         { name: "Contato", color: "blue" },
         { name: "Proposta", color: "pink" },
       ],
+      SYSTEM_ORIGIN,
     ))!;
     const inBase = await newDeal(base);
     const b = await newDeal(proposta!);
@@ -89,7 +104,12 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
       new Date(),
     );
 
-    const saved = (await stages.save(accountId, pipelineId, []))!;
+    const saved = (await stages.save(
+      accountId,
+      pipelineId,
+      [],
+      SYSTEM_ORIGIN,
+    ))!;
 
     expect(saved.map((stage) => stage.name)).toEqual(["Base", "Concluído"]);
     const column = await deals.listByStage(accountId, base.id);
@@ -102,11 +122,21 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
 
   it("runs two saves at the same time one after the other", async () => {
     await Promise.all([
-      stages.save(accountId, pipelineId, [{ name: "A", color: "blue" }]),
-      stages.save(accountId, pipelineId, [
-        { name: "B", color: "red" },
-        { name: "C", color: "red" },
-      ]),
+      stages.save(
+        accountId,
+        pipelineId,
+        [{ name: "A", color: "blue" }],
+        SYSTEM_ORIGIN,
+      ),
+      stages.save(
+        accountId,
+        pipelineId,
+        [
+          { name: "B", color: "red" },
+          { name: "C", color: "red" },
+        ],
+        SYSTEM_ORIGIN,
+      ),
     ]);
     const final = await stages.listByPipeline(accountId, pipelineId);
     expect(final.map((stage) => stage.position)).toEqual(
@@ -116,19 +146,78 @@ describe.skipIf(noTestDatabase)("pipeline stages save (Postgres)", () => {
   });
 
   it("is nothing for another account, and refuses another pipeline's stage", async () => {
-    expect(await stages.save(otherAccountId, pipelineId, [])).toBeNull();
+    expect(
+      await stages.save(otherAccountId, pipelineId, [], SYSTEM_ORIGIN),
+    ).toBeNull();
     const group = await groups.ensureDefault(accountId);
     const other = await pipelines.create(accountId, {
       groupId: group.id,
       name: "Eventos",
     });
-    const [, foreign] = (await stages.save(accountId, other.pipeline.id, [
-      { name: "X", color: "blue" },
-    ]))!;
+    const [, foreign] = (await stages.save(
+      accountId,
+      other.pipeline.id,
+      [{ name: "X", color: "blue" }],
+      SYSTEM_ORIGIN,
+    ))!;
     await expect(
-      stages.save(accountId, pipelineId, [
-        { id: foreign!.id, name: "X", color: "blue" },
-      ]),
+      stages.save(
+        accountId,
+        pipelineId,
+        [{ id: foreign!.id, name: "X", color: "blue" }],
+        SYSTEM_ORIGIN,
+      ),
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_STAGE_NOT_FOUND });
+  });
+
+  it("logs the move of each deal of a stage that goes, and the end of each deal of a pipeline that goes", async () => {
+    const [, gone] = (await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Contato", color: "blue" }],
+      SYSTEM_ORIGIN,
+    ))!;
+    const [moved, stayed] = [await newDeal(gone!), await newDeal(base)];
+    const lines = async (type: string) =>
+      prisma.account_event.findMany({
+        where: { account_id: accountId, type },
+        orderBy: { deal_id: "asc" },
+      });
+
+    await stages.save(accountId, pipelineId, [], userOrigin("u-1"));
+    const moves = await lines("deal.stage_moved");
+    expect(moves).toEqual([
+      expect.objectContaining({
+        deal_id: moved.id,
+        contact_id: moved.contactId,
+        pipeline_id: pipelineId,
+        actor_user_id: "u-1",
+        batch_id: expect.any(String),
+        payload: {
+          fromStageId: gone!.id,
+          fromStageName: "Contato",
+          toStageId: base.id,
+          toStageName: base.name,
+        },
+      }),
+    ]);
+
+    expect(
+      await pipelines.delete(otherAccountId, pipelineId, SYSTEM_ORIGIN),
+    ).toBe(false);
+    expect(await lines("deal.removed")).toEqual([]);
+    expect(
+      await pipelines.delete(accountId, pipelineId, userOrigin("u-1")),
+    ).toBe(true);
+    const removed = await lines("deal.removed");
+    expect(removed.map(({ deal_id }) => deal_id)).toEqual(
+      [moved.id, stayed.id].sort(),
+    );
+    expect(new Set(removed.map(({ batch_id }) => batch_id)).size).toBe(1);
+    expect(removed[0]).toMatchObject({
+      actor_user_id: "u-1",
+      batch_id: expect.any(String),
+      payload: { pipelineName: "Inbound", stageName: base.name },
+    });
   });
 });

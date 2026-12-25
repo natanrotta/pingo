@@ -1,3 +1,7 @@
+import {
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { randomUUID } from "node:crypto";
 import { metaErrorReason, metaErrorRule } from "@pingo/shared-types";
 import {
@@ -131,17 +135,27 @@ describe.skipIf(noTestDatabase)(
             role: "ADMIN",
           },
         });
-        expect(await sut.setAssignee(device.accountId, chat.id, target)).toBe(
-          "set",
-        );
+        expect(
+          await sut.setAssignee(
+            device.accountId,
+            chat.id,
+            target,
+            SYSTEM_ORIGIN,
+          ),
+        ).toBe("set");
         await prisma.account_membership.updateMany({
           where: { user_id: user.id },
           data: { deleted_at: new Date() },
         });
         const home = await addChat(other, "home@lid");
-        expect(await sut.setAssignee(other.accountId, home.id, target)).toBe(
-          "assignee_not_found",
-        );
+        expect(
+          await sut.setAssignee(
+            other.accountId,
+            home.id,
+            target,
+            SYSTEM_ORIGIN,
+          ),
+        ).toBe("assignee_not_found");
       });
 
       it("is nobody until somebody is given it", async () => {
@@ -161,10 +175,15 @@ describe.skipIf(noTestDatabase)(
         const agent = await addAgent(device, { color: 4 });
 
         await expect(
-          sut.setAssignee(device.accountId, chat.id, {
-            type: "user",
-            userId: user.id,
-          }),
+          sut.setAssignee(
+            device.accountId,
+            chat.id,
+            {
+              type: "user",
+              userId: user.id,
+            },
+            SYSTEM_ORIGIN,
+          ),
         ).resolves.toBe("set");
         expect(await assigneeOf(chat)).toEqual({ user: user.id, agent: null });
         expect(await shown(chat)).toEqual({
@@ -174,10 +193,15 @@ describe.skipIf(noTestDatabase)(
           avatarRef: "user-12",
         });
 
-        await sut.setAssignee(device.accountId, chat.id, {
-          type: "agent",
-          agentId: agent.id,
-        });
+        await sut.setAssignee(
+          device.accountId,
+          chat.id,
+          {
+            type: "agent",
+            agentId: agent.id,
+          },
+          SYSTEM_ORIGIN,
+        );
         expect(await assigneeOf(chat)).toEqual({ user: null, agent: agent.id });
         expect(await shown(chat)).toEqual({
           type: "agent",
@@ -198,17 +222,22 @@ describe.skipIf(noTestDatabase)(
           color: 4,
         });
 
-        await sut.setAssignee(device.accountId, chat.id, null);
+        await sut.setAssignee(device.accountId, chat.id, null, SYSTEM_ORIGIN);
         expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
       });
 
       it("keeps the name and the colour of an agent that was deleted", async () => {
         const chat = await addChat(device, "ana@lid");
         const agent = await addAgent(device, { name: "Antigo", color: 7 });
-        await sut.setAssignee(device.accountId, chat.id, {
-          type: "agent",
-          agentId: agent.id,
-        });
+        await sut.setAssignee(
+          device.accountId,
+          chat.id,
+          {
+            type: "agent",
+            agentId: agent.id,
+          },
+          SYSTEM_ORIGIN,
+        );
         await prisma.agent.update({
           where: { id: agent.id },
           data: { deleted_at: new Date() },
@@ -224,14 +253,24 @@ describe.skipIf(noTestDatabase)(
         ]);
         const user = await addUser(device);
         const agent = await addAgent(device);
-        await sut.setAssignee(device.accountId, withUser.id, {
-          type: "user",
-          userId: user.id,
-        });
-        await sut.setAssignee(device.accountId, withAgent.id, {
-          type: "agent",
-          agentId: agent.id,
-        });
+        await sut.setAssignee(
+          device.accountId,
+          withUser.id,
+          {
+            type: "user",
+            userId: user.id,
+          },
+          SYSTEM_ORIGIN,
+        );
+        await sut.setAssignee(
+          device.accountId,
+          withAgent.id,
+          {
+            type: "agent",
+            agentId: agent.id,
+          },
+          SYSTEM_ORIGIN,
+        );
         const inbox = async (
           assignee: "user" | "none" | { agentId: string },
           accountId = device.accountId,
@@ -251,11 +290,11 @@ describe.skipIf(noTestDatabase)(
         const chat = await addChat(device, "ana@lid");
         const user = await addUser(device);
         const toUser = { type: "user", userId: user.id } as const;
-        await sut.setAssignee(device.accountId, chat.id, toUser);
+        await sut.setAssignee(device.accountId, chat.id, toUser, SYSTEM_ORIGIN);
         const before = (await chatRow(chat)).updated_at;
 
         await expect(
-          sut.setAssignee(device.accountId, chat.id, toUser),
+          sut.setAssignee(device.accountId, chat.id, toUser, SYSTEM_ORIGIN),
         ).resolves.toBe("set");
         expect((await chatRow(chat)).updated_at).toEqual(before);
       });
@@ -267,25 +306,40 @@ describe.skipIf(noTestDatabase)(
         const toUser = { type: "user", userId: user.id } as const;
 
         await expect(
-          sut.setAssignee(other.accountId, chat.id, {
-            type: "user",
-            userId: stranger.id,
-          }),
+          sut.setAssignee(
+            other.accountId,
+            chat.id,
+            {
+              type: "user",
+              userId: stranger.id,
+            },
+            SYSTEM_ORIGIN,
+          ),
         ).resolves.toBe("chat_not_found");
         await expect(
-          sut.setAssignee(device.accountId, chat.id, {
-            type: "user",
-            userId: stranger.id,
-          }),
+          sut.setAssignee(
+            device.accountId,
+            chat.id,
+            {
+              type: "user",
+              userId: stranger.id,
+            },
+            SYSTEM_ORIGIN,
+          ),
         ).resolves.toBe("assignee_not_found");
         await expect(
-          sut.setAssignee(device.accountId, randomUUID(), toUser),
+          sut.setAssignee(
+            device.accountId,
+            randomUUID(),
+            toUser,
+            SYSTEM_ORIGIN,
+          ),
         ).resolves.toBe("chat_not_found");
         expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
 
         await sut.deleteChat(device.accountId, chat.id, new Date());
         await expect(
-          sut.setAssignee(device.accountId, chat.id, toUser),
+          sut.setAssignee(device.accountId, chat.id, toUser, SYSTEM_ORIGIN),
         ).resolves.toBe("chat_not_found");
       });
 
@@ -302,18 +356,33 @@ describe.skipIf(noTestDatabase)(
         ];
         const claim = (chat: { id: string }, accountId = device.accountId) =>
           sut.claimChatForAgent(accountId, chat.id, agent.id);
-        await sut.setAssignee(device.accountId, mine!.id, {
-          type: "agent",
-          agentId: agent.id,
-        });
-        await sut.setAssignee(device.accountId, users!.id, {
-          type: "user",
-          userId: user.id,
-        });
-        await sut.setAssignee(device.accountId, theirs!.id, {
-          type: "agent",
-          agentId: another.id,
-        });
+        await sut.setAssignee(
+          device.accountId,
+          mine!.id,
+          {
+            type: "agent",
+            agentId: agent.id,
+          },
+          SYSTEM_ORIGIN,
+        );
+        await sut.setAssignee(
+          device.accountId,
+          users!.id,
+          {
+            type: "user",
+            userId: user.id,
+          },
+          SYSTEM_ORIGIN,
+        );
+        await sut.setAssignee(
+          device.accountId,
+          theirs!.id,
+          {
+            type: "agent",
+            agentId: another.id,
+          },
+          SYSTEM_ORIGIN,
+        );
 
         await expect(claim(free!)).resolves.toBe("claimed");
         await expect(claim(mine!)).resolves.toBe("own");
@@ -377,24 +446,37 @@ describe.skipIf(noTestDatabase)(
         );
         expect(await sut.countChatsByAgent(other.accountId)).toEqual(new Map());
 
-        // Neither another account's agent nor to another account's user.
+        await prisma.account_event.deleteMany({
+          where: { account_id: device.accountId },
+        });
+        const origin = userOrigin(user.id);
         await expect(
-          sut.reassignAgentChats(other.accountId, agent.id, stranger.id),
+          sut.releaseAgentChats(other.accountId, agent.id, origin),
         ).resolves.toBe(0);
         await expect(
-          sut.reassignAgentChats(device.accountId, agent.id, stranger.id),
-        ).resolves.toBe(0);
-        // The deleted one goes too.
-        await expect(
-          sut.reassignAgentChats(device.accountId, agent.id, user.id),
-        ).resolves.toBe(3);
+          sut.releaseAgentChats(device.accountId, agent.id, origin),
+        ).resolves.toBe(2);
 
-        for (const chat of [first!, second!, deleted!]) {
-          expect(await assigneeOf(chat)).toEqual({
-            user: user.id,
-            agent: null,
-          });
+        for (const chat of [first!, second!]) {
+          expect(await assigneeOf(chat)).toEqual({ user: null, agent: null });
         }
+        const lines = await prisma.account_event.findMany({
+          where: { account_id: device.accountId },
+        });
+        expect(lines.map(({ chat_id }) => chat_id).sort()).toEqual(
+          [first!.id, second!.id].sort(),
+        );
+        expect(lines[0]).toMatchObject({
+          type: "chat.assigned",
+          actor_user_id: user.id,
+          batch_id: lines[1]!.batch_id,
+          payload: {
+            to: null,
+            from: { type: "agent", id: agent.id },
+            taken: false,
+            channel: "WHATSAPP",
+          },
+        });
         expect(await assigneeOf(others!)).toEqual({
           user: null,
           agent: another.id,

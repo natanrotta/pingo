@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { pipelineWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { SavePipelineStagesUseCase } from "./save-pipeline-stages.use-case";
@@ -27,6 +28,7 @@ describe("SavePipelineStagesUseCase", () => {
         { name: "Contato", color: "blue" },
         { name: "Proposta", color: "pink" },
       ],
+      origin: SYSTEM_ORIGIN,
     });
     expect(first.stages.map((s) => [s.name, s.kind, s.position])).toEqual([
       ["Base", "ENTRY", 0],
@@ -42,6 +44,7 @@ describe("SavePipelineStagesUseCase", () => {
         { id: proposta!.id, name: "Proposta enviada", color: "red" },
         { id: contato!.id, name: "Contato", color: "blue" },
       ],
+      origin: SYSTEM_ORIGIN,
     });
     expect(second.stages.map((s) => [s.name, s.color])).toEqual([
       ["Base", "gray"],
@@ -60,6 +63,7 @@ describe("SavePipelineStagesUseCase", () => {
         { name: "Contato", color: "blue" },
         { name: "Proposta", color: "pink" },
       ],
+      origin: SYSTEM_ORIGIN,
     });
     const [, contato, proposta] = await stages.listByPipeline("a", pipelineId);
     deals.addContact({ id: "c0" });
@@ -89,6 +93,7 @@ describe("SavePipelineStagesUseCase", () => {
       accountId: "a",
       id: pipelineId,
       stages: [],
+      origin: SYSTEM_ORIGIN,
     });
 
     expect(after.stages.map((s) => [s.name, s.dealCount])).toEqual([
@@ -106,7 +111,12 @@ describe("SavePipelineStagesUseCase", () => {
   it("is 404 for another account's origin, and leaves it as it was", async () => {
     const { sut, pipelineId, stages } = await setup();
     await expect(
-      sut.execute({ accountId: "b", id: pipelineId, stages: [] }),
+      sut.execute({
+        accountId: "b",
+        id: pipelineId,
+        stages: [],
+        origin: SYSTEM_ORIGIN,
+      }),
     ).rejects.toMatchObject({
       statusCode: 404,
       code: ErrorCodes.PIPELINE_NOT_FOUND,

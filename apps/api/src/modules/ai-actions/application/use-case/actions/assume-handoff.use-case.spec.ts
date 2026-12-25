@@ -7,7 +7,7 @@ import { ErrorCodes } from "@shared/error/error-codes";
 
 describe("AssumeHandoffUseCase", () => {
   it("Assumir gives the deal to the user and answers the handoff", async () => {
-    const { handoff, assume, work, summary } = setupActions();
+    const { actions, handoff, assume, work, summary } = setupActions();
     const { actionId } = await handoff.execute(
       agentHandoff({
         description: { title: "Repasse do negócio", dealId: "deal-1" },
@@ -32,9 +32,9 @@ describe("AssumeHandoffUseCase", () => {
       "requested",
       "assumed",
     ]);
-    expect(work.dealEvents.map(({ event }) => event.type)).toEqual([
-      "action_required",
-      "action_resolved",
+    expect(actions.logged.map(({ type }) => type)).toEqual([
+      "handoff.opened",
+      "handoff.assumed",
     ]);
     expect(await summary.execute(ACCOUNT)).toEqual({ pending: 0 });
   });

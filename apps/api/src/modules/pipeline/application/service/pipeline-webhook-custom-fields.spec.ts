@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import type { PipelineWebhookFieldMapDTO } from "@pingo/shared-types";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { customTemplateArchived } from "@modules/custom-fields/domain/value-object/custom-field-errors";
@@ -29,7 +30,7 @@ describe("PipelineWebhookCustomFields", () => {
       };
     };
     const fill = (payload: Record<string, unknown>, isNew = false) =>
-      world.customFields.fill(RECORD, isNew, lines, payload);
+      world.customFields.fill(RECORD, isNew, lines, payload, SYSTEM_ORIGIN);
     return { ...world, template, line, lines, stored, fill };
   };
 
@@ -75,7 +76,7 @@ describe("PipelineWebhookCustomFields", () => {
     const { records, customFields, template, lines, fill, stored } =
       await setup();
     records.addRecord(RECORD, [template.id], { city: "São José" });
-    await records.unlink(RECORD, template.id);
+    await records.unlink(RECORD, template.id, SYSTEM_ORIGIN);
     const payload = { city: "Floripa" };
     expect(
       (await customFields.preview("a", "contact", RECORD, lines, payload)).map(
@@ -111,11 +112,9 @@ describe("PipelineWebhookCustomFields", () => {
       line("city"),
     ];
     const payload = { x: "1", y: "2", gone: "3", city: "Floripa" };
-    expect(await customFields.fill(RECORD, true, lines, payload)).toEqual([
-      "x",
-      "y",
-      "gone",
-    ]);
+    expect(
+      await customFields.fill(RECORD, true, lines, payload, SYSTEM_ORIGIN),
+    ).toEqual(["x", "y", "gone"]);
     expect((await world.stored()).values).toEqual({ city: "Floripa" });
   });
 
@@ -130,10 +129,16 @@ describe("PipelineWebhookCustomFields", () => {
     });
     const lines = [world.line("new"), world.line("city")];
     expect(
-      await world.customFields.fill(RECORD, false, lines, {
-        new: "1",
-        city: "Floripa",
-      }),
+      await world.customFields.fill(
+        RECORD,
+        false,
+        lines,
+        {
+          new: "1",
+          city: "Floripa",
+        },
+        SYSTEM_ORIGIN,
+      ),
     ).toEqual(["new"]);
     expect((await world.stored()).values).toEqual({ city: "Floripa" });
   });

@@ -163,6 +163,7 @@ model account {
   devices                  device[]
   api_tokens               api_token[]
   agents                   agent[]
+  account_events           account_event[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -1146,7 +1147,9 @@ model contact {
   avatar_ref        String              @default(dbgenerated("('avatar-'::text || lpad((((floor((random() * (32)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   source            contact_source
   /// Set with `deleted_at` when a channel showed it is the same person as
-  /// another contact (`merge_contacts`, SQL). No FK guards it.
+  /// another contact (`merge_contacts`, SQL). No FK guards it. Indexed where
+  /// it is set (`contact_merged_into_idx`, hand-written): the history of a
+  /// contact is also that of the ones merged into it.
   merged_into_id    String?
   /// For good: nothing brings a deleted contact back. It keeps its identities
   /// (what the person sends is dropped: `inbound_dropped`) until a live
@@ -1886,6 +1889,7 @@ model deal_tag {
   @@map("deal_tag")
 }
 
+/// Only for the version before `account_event`: see the model below.
 enum crm_event_type {
   DEAL_CREATED
   ASSIGNED
@@ -1901,17 +1905,11 @@ enum crm_event_type {
   REMOVED
 }
 
-/// The history of a deal: insert only. The `id` is given by who records the
-/// event and is also the key of its job, so a retry never duplicates it. The
-/// payload carries the names of the moment (stage, origin, reason); nothing is
-/// read back to draw a line. `deal_id` and `contact_id` have no foreign key:
-/// the last event of a deal is its removal. At most one author
-/// (`crm_event_actor_chk`, hand-written); none is Pingo or the contact.
-/// The trigger `message_chat_started` (hand-written) records CHAT_STARTED on
-/// the open deals of the contact when the first message of a person's chat is
-/// inserted, whoever wrote it.
-/// `crm_event_stage_moved_idx` (hand-written, partial): the stage moves of an
-/// account by date, for the pipeline report.
+/// The history of the deals before `account_event`, which copied it. Nothing
+/// here reads or writes it: it is kept for the previous version, which runs
+/// until it is replaced, and again after a rollback. What that one writes is
+/// copied to `account_event` by a trigger (`crm_event_to_account_event`). To
+/// be dropped by a later release, with its enum.
 model crm_event {
   id             String         @id
   account_id     String
@@ -1920,7 +1918,6 @@ model crm_event {
   type           crm_event_type
   actor_user_id  String?
   actor_agent_id String?
-  /// dashboard, mcp, api, import or system.
   source         String
   ai_action_id   String?
   payload        Json           @default("{}")
@@ -1931,6 +1928,49 @@ model crm_event {
 
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@map("crm_event")
+}
+
+/// The log of the account: what happens to a contact, a deal, the assignee of
+/// a chat or an agent's request, one row each, in the transaction of the
+/// change (`core/database/append-account-event.ts`; in SQL, the functions
+/// `message_chat_started`, `resolve_chat_contact` and `merge_contacts`).
+/// Insert only, for the life of the account: it is the history of a deal and
+/// of a contact. The payload (`AccountEventPayloads`) carries the names of the
+/// moment, never who the contact is. The ids of what it is about have no
+/// foreign key: the last event of a deal is its removal. At most one author
+/// (`account_event_actor_chk`, hand-written); none is Pingo or the contact.
+/// `account_event_stage_moved_idx` (hand-written, partial): the stage moves of
+/// an account by date, for the pipeline report.
+model account_event {
+  id                String   @id
+  account_id        String
+  /// `AccountEventType`.
+  type              String
+  deal_id           String?
+  pipeline_id       String?
+  contact_id        String?
+  chat_id           String?
+  campaign_id       String?
+  actor_user_id     String?
+  actor_agent_id    String?
+  /// `AccountEventSource` (`account_event_source_chk`).
+  source            String
+  ai_action_id      String?
+  /// The mass operation it is part of.
+  batch_id          String?
+  /// Who had the deal or the chat right after it (`account_event_assignee_chk`:
+  /// one at most).
+  assignee_user_id  String?
+  assignee_agent_id String?
+  payload           Json     @default("{}")
+  occurred_at       DateTime
+  created_at        DateTime @default(now())
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, deal_id, occurred_at(sort: Desc), id])
+  @@index([account_id, contact_id, occurred_at(sort: Desc), id])
+  @@map("account_event")
 }
 
 enum ai_action_mode {
@@ -2338,9 +2378,9 @@ model auth_session {
 }
 
 model media_deletion {
-  key       String   @id
-  attempts  Int      @default(0)
-  next_at   DateTime @default(now())
+  key        String   @id
+  attempts   Int      @default(0)
+  next_at    DateTime @default(now())
   created_at DateTime @default(now())
 
   @@index([next_at, key])
@@ -2348,19 +2388,19 @@ model media_deletion {
 
 /// Provisioned out of band. Account administration never grants this role.
 model platform_operator {
-  user_id String @id
+  user_id    String   @id
   created_at DateTime @default(now())
 }
 
 model account_feature_change {
-  account_id String
-  version Int
+  account_id  String
+  version     Int
   operator_id String
-  previous String[]
-  selected String[]
-  created_at DateTime @default(now())
+  previous    String[]
+  selected    String[]
+  created_at  DateTime @default(now())
 
-  @@id([account_id,version])
+  @@id([account_id, version])
 }
 
 /// Fixed windows shared across replicas. Never stores a raw address.

@@ -1,4 +1,9 @@
 import type { Prisma } from "@generated/prisma/client";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
+import { releaseChats, releaseDeals } from "./release-work";
 
 // Keep the seat until the assignment commits. Removal waits, then unassigns
 // pending work in that account. The user's original account grants no rights.
@@ -18,20 +23,12 @@ export async function releaseMemberWork(
   tx: Prisma.TransactionClient,
   account_id: string,
   user_id: string,
+  origin: ChangeOrigin,
 ) {
-  const assigned = { account_id, assignee_user_id: user_id };
-  // The chat trigger does not watch assignee changes.
-  await tx.$executeRaw`
-    WITH released AS (
-      UPDATE chat SET assignee_user_id=NULL, updated_at=now()
-      WHERE account_id=${account_id} AND assignee_user_id=${user_id} AND deleted_at IS NULL
-      RETURNING device_id,id
-    )
-    SELECT live_event(${account_id},'chat.updated',device_id,id,NULL) FROM released`;
-  await tx.deal.updateMany({
-    where: { ...assigned, status: "OPEN" },
-    data: { assignee_user_id: null },
-  });
+  const holder = { type: "user", userId: user_id } as const;
+  const batch = inBatch(origin);
+  await releaseChats(tx, account_id, holder, batch);
+  await releaseDeals(tx, account_id, holder, batch, { status: "OPEN" });
   await tx.account_invite.updateMany({
     where: { account_id, invited_by: user_id, status: "PENDING" },
     data: { status: "REVOKED" },

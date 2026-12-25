@@ -48,6 +48,9 @@ export const queryKeys = {
     details: () => [...queryKeys.contacts.all, "detail"] as const,
     /** One contact, as a chat's header shows it. */
     detail: (id: string) => [...queryKeys.contacts.details(), id] as const,
+    /** What happened to it: under it, so a save reads it again. */
+    history: (id: string, kind: string | null) =>
+      [...queryKeys.contacts.detail(id), "history", kind ?? "all"] as const,
     /** One list, a page at a time. The tags are sorted by the caller, so the
      *  same choice is the same list. */
     list: (filter: {

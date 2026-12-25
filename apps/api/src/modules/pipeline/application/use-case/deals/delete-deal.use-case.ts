@@ -1,7 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
-import type { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
+import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
 import {
   dealRemovedEvent,
   stageNameOf,
@@ -18,7 +18,7 @@ export interface DeleteDealInput {
 }
 
 /** Out of the origin for good; the contact stays. Its history ends with
- *  `removed`, naming where it was. */
+ *  `deal.removed`, naming where it was. */
 @injectable()
 export class DeleteDealUseCase {
   constructor(
@@ -28,8 +28,8 @@ export class DeleteDealUseCase {
     private readonly pipelines: IPipelinesRepository,
     @inject(DI_TOKENS.PipelineStagesRepository)
     private readonly stages: IPipelineStagesRepository,
-    @inject(DI_TOKENS.CrmEventRecorder)
-    private readonly history: CrmEventRecorder,
+    @inject(DI_TOKENS.DealHistory)
+    private readonly history: IDealHistory,
   ) {}
 
   async execute({ accountId, id, origin }: DeleteDealInput): Promise<void> {

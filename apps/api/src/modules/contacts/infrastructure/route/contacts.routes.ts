@@ -7,6 +7,7 @@ import {
 } from "@core/http/middlewares";
 import {
   BulkContactsDTOSchema,
+  ContactHistoryQuerySchema,
   CreateContactDTOSchema,
   ListContactsDTOSchema,
   UpdateContactDTOSchema,
@@ -42,6 +43,15 @@ contactRoutes.get(
   "/:id",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(controller.get.bind(controller)),
+);
+
+contactRoutes.get(
+  "/:id/history",
+  validateRequest({
+    params: UuidParamSchema,
+    query: ContactHistoryQuerySchema,
+  }),
+  asyncHandler(controller.history.bind(controller)),
 );
 
 contactRoutes.patch(

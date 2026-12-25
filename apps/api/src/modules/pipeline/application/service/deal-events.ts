@@ -1,15 +1,19 @@
-import type { AssigneeDTO } from "@pingo/shared-types";
+import type { AssigneeDTO, EventLabelDTO } from "@pingo/shared-types";
 import {
-  type AssigneeTarget,
-  type ChangeOrigin,
-  isSelfAssignment,
-} from "@modules/ai-actions/domain/value-object/actor";
+  assignedPayload,
+  assigneeTarget,
+} from "@modules/activity/domain/value-object/assignment";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { Deal } from "@modules/pipeline/domain/entity/deal.entity";
+import type {
+  DealTagRef,
+  DealTagsChange,
+} from "@modules/pipeline/domain/repository/deals-repository.interface";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
-import type { NewCrmEvent } from "./crm-event-recorder";
+import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
 
-/** The deal an event is about. */
-type DealRef = Pick<Deal, "id" | "contactId">;
+/** The deal an event is about, as it is after it. */
+type DealRef = Pick<Deal, "id" | "contactId" | "pipelineId" | "assignee">;
 
 const base = (
   accountId: string,
@@ -19,7 +23,9 @@ const base = (
 ) => ({
   accountId,
   dealId: deal.id,
+  pipelineId: deal.pipelineId,
   contactId: deal.contactId,
+  assignee: assigneeTarget(deal.assignee),
   origin,
   occurredAt,
 });
@@ -41,11 +47,24 @@ export const dealCreatedEvent = (
   place: DealPlaceNames,
   origin: ChangeOrigin,
   occurredAt: Date,
-): NewCrmEvent => ({
+): NewAccountEvent => ({
   ...base(accountId, deal, origin, occurredAt),
-  type: "deal_created",
+  type: "deal.created",
   payload: place,
 });
+
+/** Won, or lost with the reason of the moment. */
+export function dealClosedEvent(
+  accountId: string,
+  deal: Deal,
+  origin: ChangeOrigin,
+  occurredAt: Date,
+): NewAccountEvent {
+  const common = base(accountId, deal, origin, occurredAt);
+  return deal.status === "WON"
+    ? { ...common, type: "deal.won", payload: {} }
+    : { ...common, type: "deal.lost", payload: { reason: deal.lostReason } };
+}
 
 /**
  * What a move or a change of status did, read from the deal before and after:
@@ -60,16 +79,15 @@ export function dealChangeEvent(
   stages: PipelineStage[],
   origin: ChangeOrigin,
   occurredAt: Date,
-): NewCrmEvent | null {
+): NewAccountEvent | null {
   const common = base(accountId, after, origin, occurredAt);
   if (after.status !== before.status) {
-    if (after.status === "WON") return { ...common, type: "won", payload: {} };
-    if (after.status === "LOST") {
-      return { ...common, type: "lost", payload: { reason: after.lostReason } };
+    if (!after.isOpen) {
+      return dealClosedEvent(accountId, after, origin, occurredAt);
     }
     return {
       ...common,
-      type: "reopened",
+      type: "deal.reopened",
       payload: {
         stageId: after.stageId,
         stageName: stageNameOf(stages, after.stageId),
@@ -79,7 +97,7 @@ export function dealChangeEvent(
   if (after.stageId === before.stageId) return null;
   return {
     ...common,
-    type: "stage_moved",
+    type: "deal.stage_moved",
     payload: {
       fromStageId: before.stageId,
       fromStageName: stageNameOf(stages, before.stageId),
@@ -95,32 +113,59 @@ export const dealRemovedEvent = (
   names: { pipelineName: string; stageName: string },
   origin: ChangeOrigin,
   occurredAt: Date,
-): NewCrmEvent => ({
+): NewAccountEvent => ({
   ...base(accountId, deal, origin, occurredAt),
-  type: "removed",
+  type: "deal.removed",
   payload: names,
 });
 
-/** What the history keeps of who a deal was with: the name of the moment.
- *  The user's illustration is read live, so it is not copied. */
-const snapshotOf = (assignee: AssigneeDTO | null): AssigneeDTO | null =>
-  assignee?.type === "user"
-    ? { type: "user", id: assignee.id, name: assignee.name }
-    : assignee;
+/** Its own value, when it changed. */
+export function dealUpdatedEvent(
+  accountId: string,
+  deal: Deal,
+  valueBefore: number | null,
+  origin: ChangeOrigin,
+): NewAccountEvent[] {
+  if (deal.valueCents === valueBefore) return [];
+  return [
+    {
+      ...base(accountId, deal, origin, new Date()),
+      type: "deal.updated",
+      payload: { valueCents: { from: valueBefore, to: deal.valueCents } },
+    },
+  ];
+}
 
-/** `assigned` when the author took it for itself, else `passed_on`. */
-export function dealAssignedEvent(
+const labelsOf = (tags: DealTagRef[]): EventLabelDTO[] =>
+  tags.map(({ id, label }) => ({ id, label }));
+
+/** One event for the tags it got, one for the ones it lost. */
+export function dealTagsEvents(
+  accountId: string,
+  { deal, added, removed }: DealTagsChange,
+  origin: ChangeOrigin,
+): NewAccountEvent[] {
+  const common = base(accountId, deal, origin, new Date());
+  const tagged = { type: "deal.tagged", tags: added } as const;
+  const untagged = { type: "deal.untagged", tags: removed } as const;
+  return [tagged, untagged]
+    .filter(({ tags }) => tags.length > 0)
+    .map(({ type, tags }) => ({
+      ...common,
+      type,
+      payload: { tags: labelsOf(tags) },
+    }));
+}
+
+/** It went to somebody, or to nobody: `taken` when the author took it. */
+export const dealAssignedEvent = (
   accountId: string,
   deal: DealRef,
-  target: AssigneeTarget,
-  change: { to: AssigneeDTO | null; from: AssigneeDTO | null },
+  from: AssigneeDTO | null,
   origin: ChangeOrigin,
   occurredAt: Date,
-): NewCrmEvent {
-  const common = base(accountId, deal, origin, occurredAt);
-  const to = snapshotOf(change.to);
-  const from = snapshotOf(change.from);
-  return to && isSelfAssignment(origin.actor, target)
-    ? { ...common, type: "assigned", payload: { to, from } }
-    : { ...common, type: "passed_on", payload: { to, from } };
-}
+): NewAccountEvent => ({
+  ...base(accountId, deal, origin, occurredAt),
+  type: "deal.assigned",
+  payload: assignedPayload(origin.actor, deal.assignee, from),
+});

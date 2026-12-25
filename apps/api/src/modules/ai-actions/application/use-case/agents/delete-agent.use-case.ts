@@ -1,5 +1,6 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -35,7 +36,7 @@ export class DeleteAgentUseCase {
     if (!(await this.agents.softDelete(accountId, agentId))) {
       throw agentNotFound();
     }
-    await this.work.releaseAgent(accountId, agentId);
+    await this.work.releaseAgent(accountId, agentId, userOrigin(userId));
     this.logger.info({ accountId, userId, agentId }, "agent deleted");
   }
 }

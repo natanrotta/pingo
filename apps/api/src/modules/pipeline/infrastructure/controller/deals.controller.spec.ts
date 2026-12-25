@@ -100,6 +100,7 @@ describe("DealsController", () => {
       valueCents: 1000,
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     expect(status).toHaveBeenLastCalledWith(200);
     expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "d1" } });
@@ -124,6 +125,7 @@ describe("DealsController", () => {
       tagIds: ["t1"],
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     await controller.move(
       { ...req, body: { stageId: "s1", beforeId: "x2" } } as unknown as Request,

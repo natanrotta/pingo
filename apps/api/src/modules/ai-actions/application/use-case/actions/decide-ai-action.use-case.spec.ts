@@ -81,7 +81,7 @@ describe("DecideAiActionUseCase", () => {
   });
 
   it("a yes runs exactly what was asked, as the agent", async () => {
-    const { decide, runApproved, who, work } = await setup();
+    const { actions, decide, runApproved, who, work } = await setup();
     const detail = await decide.execute({ ...who, decision: "approved" });
 
     expect(runApproved).toHaveBeenCalledWith({
@@ -105,9 +105,9 @@ describe("DecideAiActionUseCase", () => {
       "decided",
       "executed",
     ]);
-    expect(work.dealEvents.map(({ event }) => event.type)).toEqual([
-      "action_required",
-      "action_resolved",
+    expect(actions.logged.map(({ type }) => type)).toEqual([
+      "action.requested",
+      "action.decided",
     ]);
     // It stays with the agent.
     expect(work.deals.get("deal-1")).toEqual({
@@ -117,7 +117,7 @@ describe("DecideAiActionUseCase", () => {
   });
 
   it("a yes whose run fails ends as failed, without throwing", async () => {
-    const { decide, runApproved, who, work } = await setup();
+    const { actions, decide, runApproved, who } = await setup();
     runApproved.mockRejectedValue(new Error("Stage not found"));
     const detail = await decide.execute({
       ...who,
@@ -131,25 +131,35 @@ describe("DecideAiActionUseCase", () => {
       decidedVia: "whatsapp",
     });
     expect(detail.events.at(-1)).toMatchObject({ type: "failed" });
-    expect(work.dealEvents.at(-1)!.event).toMatchObject({
-      type: "action_failed",
-      payload: { error: "Stage not found" },
+    expect(actions.logged.at(-1)).toMatchObject({
+      dealId: "deal-1",
+      type: "action.failed",
     });
   });
 
   it("a no runs nothing and gives the chat and the deal to the user", async () => {
-    const { decide, runApproved, who, work } = await setup();
-    const detail = await decide.execute({ ...who, decision: "refused" });
+    const { actions, decide, runApproved, who, work } = await setup();
+    const detail = await decide.execute({
+      ...who,
+      decision: "refused",
+      via: "whatsapp",
+    });
 
     expect(runApproved).not.toHaveBeenCalled();
     expect(detail.status).toBe("refused");
     const user = { type: "user", userId: "user-1" };
     expect(work.chats.get("chat-1")).toEqual(user);
     expect(work.deals.get("deal-1")).toEqual(user);
-    expect(work.dealEvents.at(-1)!.event).toMatchObject({
-      type: "action_resolved",
-      payload: { outcome: "refused", via: "dashboard" },
+    expect(actions.logged.at(-1)).toMatchObject({
+      type: "action.decided",
+      origin: { actor: user, source: "whatsapp" },
+      payload: { outcome: "refused", via: "whatsapp" },
     });
+    // Whoever got the work got it by that same answer.
+    expect(work.assignments.map(({ origin }) => origin)).toEqual([
+      { actor: user, source: "whatsapp", aiActionId: detail.id },
+      { actor: user, source: "whatsapp", aiActionId: detail.id },
+    ]);
   });
 
   it("a no about no chat and no deal only refuses", async () => {

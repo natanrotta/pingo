@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import type { DeviceWebhooks } from "@pingo/shared-types";
 import { RelayEventsUseCase } from "./relay-events.use-case";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
@@ -179,14 +180,24 @@ describe("RelayEventsUseCase", () => {
       name: "Vendas",
       color: 3,
     });
-    await conversations.setAssignee("a", "chat-ana@lid", {
-      type: "user",
-      userId: "user-1",
-    });
-    await conversations.setAssignee("a", "chat-bia@lid", {
-      type: "agent",
-      agentId: "agent-1",
-    });
+    await conversations.setAssignee(
+      "a",
+      "chat-ana@lid",
+      {
+        type: "user",
+        userId: "user-1",
+      },
+      SYSTEM_ORIGIN,
+    );
+    await conversations.setAssignee(
+      "a",
+      "chat-bia@lid",
+      {
+        type: "agent",
+        agentId: "agent-1",
+      },
+      SYSTEM_ORIGIN,
+    );
     const agent = {
       type: "agent",
       id: "agent-1",

@@ -50,15 +50,16 @@ export const DI_TOKENS = {
   /** Asks the queue for the next turn of an import of contacts. */
   ContactImportQueue: "ContactImportQueue",
 
+  // Activity
+  AccountEventsRepository: "AccountEventsRepository",
+
   // Pipeline
   PipelineGroupsRepository: "PipelineGroupsRepository",
   PipelinesRepository: "PipelinesRepository",
   PipelineStagesRepository: "PipelineStagesRepository",
   DealsRepository: "DealsRepository",
-  CrmEventsRepository: "CrmEventsRepository",
-  /** Writes the history of the deals: one `crm-event` job per event. */
-  DealTransaction: "DealTransaction",
-  CrmEventRecorder: "CrmEventRecorder",
+  /** Writes a deal and its events in one transaction. */
+  DealHistory: "DealHistory",
   LostReasonsRepository: "LostReasonsRepository",
   /** The inbound webhooks of the pipelines; resolves to the cache decorator
    *  (the public receiver reads the config by public id from Redis). */

@@ -177,8 +177,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       ),
     }),
-    execute: (args, { accountId }) =>
-      container.resolve(CreateContactUseCase).execute({ ...args, accountId }),
+    execute: (args, { accountId, origin }) =>
+      container
+        .resolve(CreateContactUseCase)
+        .execute({ ...args, accountId, origin }),
   }),
 
   defineAction({
@@ -237,10 +239,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ contactId, ...changes }, { accountId }) =>
+    execute: ({ contactId, ...changes }, { accountId, origin }) =>
       container
         .resolve(UpdateContactUseCase)
-        .execute({ ...changes, accountId, id: contactId }),
+        .execute({ ...changes, accountId, id: contactId, origin }),
   }),
 
   defineAction({
@@ -290,10 +292,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ contacts }, { accountId }) =>
+    execute: ({ contacts }, { accountId, origin }) =>
       container
         .resolve(ImportContactsUseCase)
-        .execute({ accountId, rows: contacts, source: "MCP" }),
+        .execute({ accountId, rows: contacts, source: "MCP", origin }),
     answer: plain,
   }),
 
@@ -306,10 +308,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     required: ["contactIds", "tagId"],
     args: ContactsTagArgsSchema,
     plan: (args, context) => tagPlan("tag", args, context),
-    execute: (args, { accountId }) =>
+    execute: (args, { accountId, origin }) =>
       container
         .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "addTag" }),
+        .execute({ ...args, accountId, action: "addTag", origin }),
     answer: plain,
   }),
 
@@ -322,10 +324,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     required: ["contactIds", "tagId"],
     args: ContactsTagArgsSchema,
     plan: (args, context) => tagPlan("untag", args, context),
-    execute: (args, { accountId }) =>
+    execute: (args, { accountId, origin }) =>
       container
         .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "removeTag" }),
+        .execute({ ...args, accountId, action: "removeTag", origin }),
     answer: plain,
   }),
 
@@ -467,10 +469,10 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: (args, { accountId }) =>
+    execute: (args, { accountId, origin }) =>
       container
         .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "delete" }),
+        .execute({ ...args, accountId, action: "delete", origin }),
     answer: plain,
   }),
 ];

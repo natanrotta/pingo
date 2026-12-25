@@ -5,12 +5,12 @@ import type {
   ApiSuccessResponse,
   AssigneeResponseDTO,
   ContactDealDTO,
-  DealHistoryDTO,
+  AccountHistoryDTO,
 } from "@pingo/shared-types";
 import {
   type AssigneeTarget,
   userOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import type { SetDealAssigneeDTO } from "@modules/pipeline/application/dto/deal.dto";
 import {
   AssignDealUseCase,
@@ -90,9 +90,12 @@ export class DealsController {
 
   async update(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(UpdateDealUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    const data = await container.resolve(UpdateDealUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(200).json({ ok: true, data });
   }
 
@@ -120,9 +123,12 @@ export class DealsController {
 
   async setTags(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(SetDealTagsUseCase)
-      .execute({ ...req.body, accountId: req.auth.accountId, id });
+    const data = await container.resolve(SetDealTagsUseCase).execute({
+      ...req.body,
+      accountId: req.auth.accountId,
+      id,
+      origin: userOrigin(req.auth.userId),
+    });
     return res.status(200).json({ ok: true, data });
   }
 
@@ -186,6 +192,6 @@ export class DealsController {
     return res.status(200).json({
       ok: true,
       data,
-    } satisfies ApiSuccessResponse<DealHistoryDTO>);
+    } satisfies ApiSuccessResponse<AccountHistoryDTO>);
   }
 }

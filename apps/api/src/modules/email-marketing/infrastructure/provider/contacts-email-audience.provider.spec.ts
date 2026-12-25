@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { InMemoryEmailSuppressionsRepository } from "@modules/email-marketing/test/in-memory-email-suppressions.repository";
@@ -16,6 +17,7 @@ describe("ContactsEmailAudience", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     const bia = await contacts.create({
       accountId: "a",
@@ -25,6 +27,7 @@ describe("ContactsEmailAudience", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     const gone = await contacts.create({
       accountId: "a",
@@ -34,8 +37,9 @@ describe("ContactsEmailAudience", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
-    await contacts.softDelete("a", gone.id);
+    await contacts.softDelete("a", gone.id, SYSTEM_ORIGIN);
     const sut = new ContactsEmailAudience(
       contacts,
       new InMemoryEmailSuppressionsRepository(),
@@ -84,6 +88,7 @@ describe("ContactsEmailAudience", () => {
         phone: null,
         tagIds: [],
         source: "MANUAL",
+        origin: SYSTEM_ORIGIN,
       });
     const ana = await create("a", "Ana");
     const other = await create("b", "Ana B");
@@ -98,7 +103,7 @@ describe("ContactsEmailAudience", () => {
         ?.emailUnsubscribed,
     ).toBe(false);
     // Deleted and created again with the address: still suppressed.
-    await contacts.softDelete("a", ana.id);
+    await contacts.softDelete("a", ana.id, SYSTEM_ORIGIN);
     const again = await create("a", "Ana de novo");
     expect(
       (await sut.find("a", { contactIds: [again.id] }, 1))[0]

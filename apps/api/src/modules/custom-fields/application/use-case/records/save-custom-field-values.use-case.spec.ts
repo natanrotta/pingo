@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -31,13 +32,17 @@ describe("SaveCustomFieldValuesUseCase", () => {
     Object.fromEntries((await records.find(contact))!.values);
 
   it("changes only the answers it names, and may blank a required one", async () => {
-    await sut.execute(contact, { values: { cpf: null, plan: "old" } });
+    await sut.execute(
+      contact,
+      { values: { cpf: null, plan: "old" } },
+      SYSTEM_ORIGIN,
+    );
     expect(await stored()).toEqual({ age: 3, plan: "old" });
   });
 
   it("writes nothing when one answer does not fit", async () => {
     await expect(
-      sut.execute(contact, { values: { cpf: "2", age: "x" } }),
+      sut.execute(contact, { values: { cpf: "2", age: "x" } }, SYSTEM_ORIGIN),
     ).rejects.toMatchObject({
       statusCode: 422,
       code: ErrorCodes.CUSTOM_FIELD_VALUE_INVALID,
@@ -48,13 +53,17 @@ describe("SaveCustomFieldValuesUseCase", () => {
 
   it("refuses a field of a template that is not linked", async () => {
     await expect(
-      sut.execute(contact, { values: { elsewhere: "x" } }),
+      sut.execute(contact, { values: { elsewhere: "x" } }, SYSTEM_ORIGIN),
     ).rejects.toMatchObject({ code: ErrorCodes.CUSTOM_FIELD_NOT_FOUND });
   });
 
   it("does not find a contact of another account", async () => {
     await expect(
-      sut.execute({ ...contact, accountId: "b" }, { values: {} }),
+      sut.execute(
+        { ...contact, accountId: "b" },
+        { values: {} },
+        SYSTEM_ORIGIN,
+      ),
     ).rejects.toMatchObject({ code: ErrorCodes.CONTACT_NOT_FOUND });
   });
 });

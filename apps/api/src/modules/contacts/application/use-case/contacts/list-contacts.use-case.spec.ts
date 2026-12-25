@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
@@ -24,6 +25,7 @@ describe("ListContactsUseCase", () => {
         phone: parsePhone(`4899102338${i}`),
         tagIds: [],
         source: "MANUAL",
+        origin: SYSTEM_ORIGIN,
       });
     }
     await contacts.create({
@@ -34,6 +36,7 @@ describe("ListContactsUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
   });
 

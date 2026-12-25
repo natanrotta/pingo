@@ -1,4 +1,5 @@
 import { releaseMemberWork } from "@core/database/active-member";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { ConflictError } from "@shared/error";
 import { injectable } from "tsyringe";
 import type { UserAvatarRef } from "@pingo/shared-types";
@@ -177,7 +178,7 @@ export class PrismaUserRepository implements IUserRepository {
           data: { deleted_at, version: { increment: 1 } },
         });
         for (const seat of memberships)
-          await releaseMemberWork(tx, seat.account_id, id);
+          await releaseMemberWork(tx, seat.account_id, id, userOrigin(id));
         await tx.auth_session.deleteMany({ where: { user_id: id } });
         await tx.user.update({
           where: { id },

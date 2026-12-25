@@ -1,3 +1,4 @@
+import { ACCOUNT_EVENT_TYPES, DEVICE_TYPES } from "@pingo/shared-types";
 import { Request, Response } from "express";
 import { ContactsController } from "./contacts.controller";
 
@@ -21,6 +22,9 @@ function mockReqRes(overrides: Partial<Request> = {}) {
   const res = { status, json, send } as unknown as Response;
   return { req, res, status, json, send };
 }
+
+/** Every change of the dashboard is the session's user's. */
+const byUser = { actor: { type: "user", userId: "u-1" }, source: "dashboard" };
 
 describe("ContactsController", () => {
   const controller = new ContactsController();
@@ -60,6 +64,7 @@ describe("ContactsController", () => {
       accountId: "acc-1",
       id: "c1",
       tagIds: undefined,
+      origin: byUser,
     });
     expect(json).toHaveBeenCalledWith({
       ok: true,
@@ -79,12 +84,68 @@ describe("ContactsController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
+  it("history → 200 with the lines of the modules the reader has", async () => {
+    const { req, res, status, json } = mockReqRes({
+      query: { kind: "deal", limit: 20 },
+    } as unknown as Partial<Request>);
+    mockExecute.mockResolvedValue({ events: [] });
+    const typesFor = async (features?: string[], tagOptions = false) => {
+      req.auth.active = features && {
+        id: "acc-1",
+        name: "A",
+        role: "USER",
+        owner: false,
+        features: features as never,
+        tagOptions,
+      };
+      await controller.history(req, res);
+      return (mockExecute.mock.lastCall![0] as { types: string[] }).types;
+    };
+
+    expect(await typesFor()).toEqual(ACCOUNT_EVENT_TYPES);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      contactId: "c1",
+      kind: "deal",
+      limit: 20,
+      types: ACCOUNT_EVENT_TYPES,
+      channels: DEVICE_TYPES,
+    });
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: { events: [] } });
+
+    expect(await typesFor(["CONTACTS"])).toEqual([
+      "contact.created",
+      "contact.updated",
+      "contact.merged",
+      "contact.deleted",
+    ]);
+    expect(await typesFor(["CONTACTS", "INBOX"], true)).toEqual([
+      "contact.created",
+      "contact.updated",
+      "contact.tagged",
+      "contact.untagged",
+      "contact.merged",
+      "contact.deleted",
+      "chat.started",
+      "chat.assigned",
+    ]);
+    expect(await typesFor(["PIPELINE", "AI_ACTIONS"])).toEqual(
+      expect.arrayContaining(["deal.won", "action.decided", "handoff.opened"]),
+    );
+    await typesFor(["INBOX", "WHATSAPP_QR"]);
+    expect(mockExecute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ channels: ["WHATSAPP"] }),
+    );
+  });
+
   it("create → 201", async () => {
     const { req, res, status } = mockReqRes({ body: { name: "Ana" } });
     await controller.create(req, res);
     expect(mockExecute).toHaveBeenCalledWith({
       name: "Ana",
       accountId: "acc-1",
+      origin: byUser,
     });
     expect(status).toHaveBeenCalledWith(201);
   });
@@ -96,6 +157,7 @@ describe("ContactsController", () => {
       name: "Ana",
       accountId: "acc-1",
       id: "c1",
+      origin: byUser,
     });
     expect(status).toHaveBeenCalledWith(200);
   });
@@ -103,7 +165,7 @@ describe("ContactsController", () => {
   it("delete → 204", async () => {
     const { req, res, status, send } = mockReqRes();
     await controller.delete(req, res);
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", "c1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "c1", byUser);
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });
@@ -117,6 +179,7 @@ describe("ContactsController", () => {
       contactIds: ["c1"],
       action: "delete",
       accountId: "acc-1",
+      origin: byUser,
     });
     expect(status).toHaveBeenCalledWith(200);
   });

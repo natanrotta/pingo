@@ -7,7 +7,6 @@ import { newActionCode } from "@modules/ai-actions/domain/entity/ai-action.entit
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
-import { agentOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { ConflictError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -97,18 +96,6 @@ export class OpenHandoffUseCase {
       );
     }
     const action = created;
-    if (dealId) {
-      await this.work.recordDealEvent(accountId, dealId, {
-        type: "action_required",
-        payload: {
-          kind: AI_ACTION_HANDOFF_KIND,
-          mode: "handoff",
-          title: action.title,
-        },
-        origin: agentOrigin(agent.id),
-        aiActionId: action.id,
-      });
-    }
     this.logger.info(
       { accountId, agentId: agent.id, actionId: action.id, chatId, dealId },
       "agent handoff opened",

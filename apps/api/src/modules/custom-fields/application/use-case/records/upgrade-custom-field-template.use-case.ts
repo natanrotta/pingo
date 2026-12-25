@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { RecordCustomFieldsDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   readRecordFields,
   recordCustomFieldsDTO,
@@ -22,8 +23,9 @@ export class UpgradeCustomFieldTemplateUseCase {
   async execute(
     record: RecordRef,
     templateId: string,
+    origin: ChangeOrigin,
   ): Promise<RecordCustomFieldsDTO> {
-    if (!(await this.records.upgrade(record, templateId)))
+    if (!(await this.records.upgrade(record, templateId, origin)))
       throw recordNotFound(record.kind);
     return recordCustomFieldsDTO(await readRecordFields(this.records, record));
   }

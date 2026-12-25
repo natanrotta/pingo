@@ -11,8 +11,12 @@ import {
   ImportContactsUseCase,
   ListContactsUseCase,
 } from "@modules/contacts/application/use-case/contacts";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import { ListTagsUseCase } from "@modules/contacts/application/use-case/tags";
 import { requireAccess } from "../middleware/api-token-auth.middleware";
+
+/** A token of the API is the account's, not of one of its users. */
+const API_ORIGIN: ChangeOrigin = { actor: null, source: "api" };
 
 /** `/api/v1/contacts` and `/api/v1/tags`: the account's contacts. */
 export class PublicContactsController {
@@ -25,9 +29,12 @@ export class PublicContactsController {
       contacts.some((row) => row.tags?.length)
     )
       throw new ForbiddenError("Tags unavailable");
-    const data = await container
-      .resolve(ImportContactsUseCase)
-      .execute({ accountId, rows: contacts, source: "API" });
+    const data = await container.resolve(ImportContactsUseCase).execute({
+      accountId,
+      rows: contacts,
+      source: "API",
+      origin: API_ORIGIN,
+    });
     return res.status(200).json({ ok: true, data });
   }
 
@@ -57,9 +64,11 @@ export class PublicContactsController {
 
   async tag(req: Request, res: Response): Promise<Response> {
     const { accountId } = requireAccess(req);
-    const data = await container
-      .resolve(BulkContactsUseCase)
-      .execute({ ...(req.body as TagContactsDTO), accountId });
+    const data = await container.resolve(BulkContactsUseCase).execute({
+      ...(req.body as TagContactsDTO),
+      accountId,
+      origin: API_ORIGIN,
+    });
     return res.status(200).json({ ok: true, data });
   }
 

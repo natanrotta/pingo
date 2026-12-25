@@ -8,6 +8,7 @@ import { DI_TOKENS } from "./tokens";
 import { registerUserModule } from "@modules/user/user.module";
 import { registerAuthModule } from "@modules/auth/auth.module";
 import { registerAccountModule } from "@modules/account/account.module";
+import { registerActivityModule } from "@modules/activity/activity.module";
 import { registerAiActionsModule } from "@modules/ai-actions/ai-actions.module";
 import { registerOAuthModule } from "@modules/oauth/oauth.module";
 import { registerCustomFieldsModule } from "@modules/custom-fields/custom-fields.module";
@@ -61,6 +62,7 @@ import { GitHubActionsCiProvider } from "@core/provider/ci/github-actions-ci.pro
 import { PinoLoggerProvider } from "@core/provider/logger/pino-logger-provider";
 
 // ── Modules ──
+registerActivityModule(container);
 registerUserModule(container);
 registerAuthModule(container);
 registerAccountModule(container);

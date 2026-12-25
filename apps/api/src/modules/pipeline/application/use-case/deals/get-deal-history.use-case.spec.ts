@@ -1,13 +1,13 @@
-import type { DealEventType } from "@pingo/shared-types";
-import { crmEventPayload } from "@modules/pipeline/domain/entity/crm-event.entity";
-import { InMemoryCrmEventsRepository } from "@modules/pipeline/test/in-memory-crm-events.repository";
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
+import type { AccountEventFact } from "@modules/activity/domain/entity/account-event.entity";
+import {
+  HISTORY_DEFAULT_LIMIT,
+  HISTORY_MAX_LIMIT,
+} from "@modules/activity/domain/value-object/history-limit";
+import { InMemoryAccountEventsRepository } from "@modules/activity/test/in-memory-account-events.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
-import {
-  DEAL_HISTORY_DEFAULT_LIMIT,
-  DEAL_HISTORY_MAX_LIMIT,
-  GetDealHistoryUseCase,
-} from "./get-deal-history.use-case";
+import { GetDealHistoryUseCase } from "./get-deal-history.use-case";
 
 const setup = async () => {
   const world = await boardWorld();
@@ -17,11 +17,10 @@ const setup = async () => {
     contactId: "c1",
     tagIds: [],
   }))!;
-  const events = new InMemoryCrmEventsRepository();
+  const events = new InMemoryAccountEventsRepository();
   let minute = 0;
   const seed = (
-    type: DealEventType,
-    payload: unknown,
+    fact: AccountEventFact,
     origin: Parameters<typeof events.seed>[0]["origin"],
     dealId = deal.id,
   ) =>
@@ -30,10 +29,8 @@ const setup = async () => {
       accountId: "a",
       dealId,
       contactId: "c1",
-      type,
+      ...fact,
       origin,
-      aiActionId: null,
-      payload: crmEventPayload(type, payload),
       occurredAt: new Date(Date.UTC(2026, 11, 8, 10, minute++)),
     });
   return {
@@ -52,26 +49,29 @@ describe("GetDealHistoryUseCase", () => {
     const sdr = { type: "agent" as const, id: "ag-1", name: "SDR", color: 3 };
     events.authors.set("u-1", ana).set("ag-1", sdr);
     seed(
-      "deal_created",
       {
-        pipelineId: "p",
-        pipelineName: "Inbound",
-        stageId: "s",
-        stageName: "Base",
+        type: "deal.created",
+        payload: {
+          pipelineId: "p",
+          pipelineName: "Inbound",
+          stageId: "s",
+          stageName: "Base",
+        },
       },
       { actor: { type: "user", userId: "u-1" }, source: "dashboard" },
     );
     seed(
-      "chat_started",
-      { by: "contact", channel: "WHATSAPP", chat_id: "chat-1" },
+      {
+        type: "chat.started",
+        payload: { by: "contact", channel: "WHATSAPP", chatId: "chat-1" },
+      },
       { actor: null, source: "system" },
     );
     seed(
-      "won",
-      {},
+      { type: "deal.won", payload: {} },
       { actor: { type: "agent", agentId: "ag-1" }, source: "mcp" },
     );
-    seed("won", {}, { actor: null, source: "system" }, "another-deal");
+    seed({ type: "deal.won", payload: {} }, SYSTEM_ORIGIN, "another-deal");
 
     const { events: lines } = await sut.execute({
       accountId: "a",
@@ -80,21 +80,22 @@ describe("GetDealHistoryUseCase", () => {
 
     expect(lines).toEqual([
       expect.objectContaining({
-        type: "won",
+        type: "deal.won",
         actor: sdr,
         source: "mcp",
         payload: {},
       }),
       {
         id: "e-1",
-        type: "chat_started",
+        type: "chat.started",
         actor: null,
         source: "system",
         aiActionId: null,
+        pipelineName: null,
         payload: { by: "contact", channel: "WHATSAPP", chatId: "chat-1" },
         occurredAt: "2026-12-08T10:01:00.000Z",
       },
-      expect.objectContaining({ type: "deal_created", actor: ana }),
+      expect.objectContaining({ type: "deal.created", actor: ana }),
     ]);
   });
 
@@ -104,15 +105,11 @@ describe("GetDealHistoryUseCase", () => {
     const read = (limit?: number) =>
       sut.execute({ accountId: "a", dealId: deal.id, limit });
     await read();
-    expect(list).toHaveBeenLastCalledWith(
-      "a",
-      deal.id,
-      DEAL_HISTORY_DEFAULT_LIMIT,
-    );
+    expect(list).toHaveBeenLastCalledWith("a", deal.id, HISTORY_DEFAULT_LIMIT);
     await read(5);
     expect(list).toHaveBeenLastCalledWith("a", deal.id, 5);
     await read(10_000);
-    expect(list).toHaveBeenLastCalledWith("a", deal.id, DEAL_HISTORY_MAX_LIMIT);
+    expect(list).toHaveBeenLastCalledWith("a", deal.id, HISTORY_MAX_LIMIT);
     await read(0);
     expect(list).toHaveBeenLastCalledWith("a", deal.id, 1);
   });

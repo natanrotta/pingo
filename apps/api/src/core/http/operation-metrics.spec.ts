@@ -16,14 +16,15 @@ it.each([
 });
 
 it("isolates concurrent requests and attributes nested jobs to the right attempt", async () => {
-  const id = "675f3654-3196-4dce-b6b8-430b72390171";
   await Promise.all(
     ["a", "b"].map((requestId) =>
       operationContext.run({ requestId }, async () => {
         await Promise.resolve();
-        expect(
-          enqueueFields("crm-event", "job", { id, phone: "private" }),
-        ).toEqual({ requestId, queue: "crm-event", jobId: "job", eventId: id });
+        expect(enqueueFields("reply", "job")).toEqual({
+          requestId,
+          queue: "reply",
+          jobId: "job",
+        });
         await observeJob(
           "queue",
           {
@@ -35,12 +36,10 @@ it("isolates concurrent requests and attributes nested jobs to the right attempt
           },
           mockLoggerProvider(),
           async () => {
-            expect(
-              enqueueFields("crm-event", "child", { id: "private" }),
-            ).toEqual({
+            expect(enqueueFields("reply", "child")).toEqual({
               parentJobId: "job",
               parentAttempt: 2,
-              queue: "crm-event",
+              queue: "reply",
               jobId: "child",
             });
           },

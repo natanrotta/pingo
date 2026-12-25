@@ -15,7 +15,7 @@ import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository
 import {
   agentOrigin,
   userOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import { ConflictError, ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -89,17 +89,8 @@ export class DecideAiActionUseCase {
       { accountId, userId, actionId, decision, via, kind: decided.kind },
       "ai action decided",
     );
-    if (decided.dealId) {
-      await this.work.recordDealEvent(accountId, decided.dealId, {
-        type: "action_resolved",
-        payload: { kind: decided.kind, outcome: decision, via },
-        origin: userOrigin(userId),
-        aiActionId: actionId,
-      });
-    }
-
     if (decision === "approved") await this.run(decided);
-    else await this.takeOver(decided, userId);
+    else await this.takeOver(decided, userId, via);
     // After it ran: the agent is told the result with the decision.
     await this.notifier.notify(accountId, actionId);
 
@@ -159,14 +150,6 @@ export class DecideAiActionUseCase {
         error: reason,
         event: { type: "failed", detail: { error: reason } },
       });
-      if (action.dealId) {
-        await this.work.recordDealEvent(accountId, action.dealId, {
-          type: "action_failed",
-          payload: { kind: action.kind, title: action.title, error: reason },
-          origin,
-          aiActionId: id,
-        });
-      }
       this.logger.warn(
         { accountId, actionId: id, kind: action.kind, reason },
         "approved ai action failed",
@@ -176,25 +159,20 @@ export class DecideAiActionUseCase {
   }
 
   /** D17: what was refused goes to the user. Best effort: the no stands. */
-  private async takeOver(action: AiAction, userId: string): Promise<void> {
+  private async takeOver(
+    action: AiAction,
+    userId: string,
+    via: AiActionVia,
+  ): Promise<void> {
     const { accountId } = action;
     const assignee = { type: "user" as const, userId };
+    const origin = { ...userOrigin(userId, via), aiActionId: action.id };
     try {
       if (action.chatId) {
-        await this.work.assignChat(
-          accountId,
-          action.chatId,
-          assignee,
-          userOrigin(userId),
-        );
+        await this.work.assignChat(accountId, action.chatId, assignee, origin);
       }
       if (action.dealId) {
-        await this.work.assignDeal(
-          accountId,
-          action.dealId,
-          assignee,
-          userOrigin(userId),
-        );
+        await this.work.assignDeal(accountId, action.dealId, assignee, origin);
       }
     } catch (error) {
       this.logger.error(

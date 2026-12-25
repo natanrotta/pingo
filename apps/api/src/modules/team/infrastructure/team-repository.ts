@@ -1,5 +1,6 @@
 import { consumeBudget } from "@core/database/request-budget";
 import { releaseMemberWork } from "@core/database/active-member";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import {
   BadRequestError,
@@ -251,7 +252,12 @@ export class TeamRepository {
           data: features.map((key) => ({ account_id, membership_id: id, key })),
         });
       if (action === "REMOVE") {
-        await releaseMemberWork(tx, account_id, member.user_id);
+        await releaseMemberWork(
+          tx,
+          account_id,
+          member.user_id,
+          userOrigin(actor.userId),
+        );
         await tx.auth_session.updateMany({
           where: { user_id: member.user_id, account_id },
           data: { account_id: null },

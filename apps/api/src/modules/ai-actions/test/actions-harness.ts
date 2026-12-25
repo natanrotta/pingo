@@ -25,7 +25,7 @@ export const setupActions = () => {
   const actions = new InMemoryAiActionsRepository();
   const work = new FakeAgentWorkGateway();
   const logger = mockLoggerProvider();
-  const close = new CloseHandoffsUseCase(actions, work, logger);
+  const close = new CloseHandoffsUseCase(actions, logger);
   // Asked for, never sent here: the notice job has its own spec.
   const noticed = vi.fn(async () => undefined);
   const notices = { notify: noticed } as unknown as ActionNoticeService;

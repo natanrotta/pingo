@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase } from "@test/database";
@@ -131,7 +132,9 @@ describe.skipIf(noTestDatabase)("groups and origins (Postgres)", () => {
     await expect(
       pipelines.update(accountId, pipeline.id, { name: "eventos" }),
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_NAME_TAKEN });
-    expect(await pipelines.delete(accountId, pipeline.id)).toBe(true);
+    expect(await pipelines.delete(accountId, pipeline.id, SYSTEM_ORIGIN)).toBe(
+      true,
+    );
     expect(
       await prisma.deal.count({ where: { pipeline_id: pipeline.id } }),
     ).toBe(0);
