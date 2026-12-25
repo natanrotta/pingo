@@ -146,6 +146,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM message WHERE chat_id = NEW.chat_id AND id <> NEW.id) THEN
     RETURN NULL;
   END IF;
+  -- The notifier of the AI actions talks to who approves: no conversation of
+  -- the account.
+  IF EXISTS (SELECT 1 FROM device WHERE id = NEW.device_id AND is_notifier) THEN
+    RETURN NULL;
+  END IF;
   INSERT INTO account_event (id, account_id, type, deal_id, pipeline_id, contact_id, chat_id,
     actor_user_id, actor_agent_id, source, batch_id, assignee_user_id, assignee_agent_id,
     payload, occurred_at)

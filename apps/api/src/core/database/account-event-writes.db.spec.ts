@@ -137,6 +137,17 @@ describe.skipIf(noTestDatabase)(
         ]);
       });
 
+      it("of the notifier with who approves is not of the account", async () => {
+        await prisma.device.update({
+          where: { id: device.deviceId },
+          data: { is_notifier: true },
+        });
+        const chat = await addChat();
+        await forget();
+        await say(chat.id);
+        expect(await lines()).toEqual([]);
+      });
+
       it("is told on each open deal, all as one, with who has it", async () => {
         const chat = await addChat();
         const userId = await addUser();
