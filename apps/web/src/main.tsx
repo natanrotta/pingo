@@ -10,9 +10,11 @@ import { applyTextSize, readTextSize } from "./shared/utils/textSize";
 import "@pingo/theme/fonts";
 import "./shared/i18n";
 import { App } from "./app/App";
+import { guardHistoryNavigation } from "./shared/hooks/useUnsavedChangesGuard";
 
 try{localStorage.removeItem(STORAGE_KEYS.sandboxRecentRecipients)}catch{/* Storage may be disabled. */}
 initErrorReporter();
+window.addEventListener("popstate", guardHistoryNavigation, true);
 // Self-heal a stale chunk graph (a new deploy in prod / a Vite re-optimize in
 // dev) by reloading once when a dynamic import fails outside a lazy boundary.
 installStaleChunkReloadListener();

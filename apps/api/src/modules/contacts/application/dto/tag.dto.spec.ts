@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { TAG_COLORS } from "@pingo/shared-types";
 import type {
   CreateTagRequestDTO,
   UpdateTagRequestDTO,
@@ -6,6 +7,11 @@ import type {
 import { CreateTagDTOSchema, UpdateTagDTOSchema } from "./tag.dto";
 
 describe("CreateTagDTOSchema", () => {
+  it.each(TAG_COLORS)("accepts %s on creation and update", (color) => {
+    expect(CreateTagDTOSchema.parse({ label: "VIP", color }).color).toBe(color);
+    expect(UpdateTagDTOSchema.parse({ color }).color).toBe(color);
+  });
+
   it("trims the label", () => {
     expect(
       CreateTagDTOSchema.parse({ label: "  Lead ", color: "teal" }),

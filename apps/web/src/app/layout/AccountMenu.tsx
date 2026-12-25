@@ -17,7 +17,7 @@ import { FiLogOut, FiMoon, FiSettings, FiSun } from "@/shared/components/icons";
 import { AppVersion } from "@/shared/components/layout/AppVersion";
 import { UserAvatar } from "@/shared/components/ui/UserAvatar";
 import { useAuth, useChangeLanguage, useSelectAccount } from "@/modules/auth";
-import { confirmLeaving } from "@/shared/hooks/useUnsavedChangesGuard";
+import { requestLeave } from "@/shared/hooks/useUnsavedChangesGuard";
 import { originOf, playScreenTransition } from "@/shared/lib/motion";
 import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -86,7 +86,7 @@ export function AccountMenu({ placement }: AccountMenuProps) {
             value={account.id}
             disabled={account.id === user.active?.id}
             onClick={() => {
-              if (confirmLeaving()) void selectAccount(account.id);
+              requestLeave(() => void selectAccount(account.id));
             }}
           >
             {account.name}
@@ -96,7 +96,7 @@ export function AccountMenu({ placement }: AccountMenuProps) {
           value="settings"
           data-cy="user-menu-settings"
           onClick={() => {
-            if (confirmLeaving()) navigate(ROUTE_PATHS.settings);
+            requestLeave(() => navigate(ROUTE_PATHS.settings));
           }}
         >
           <Icon boxSize="15px" aria-hidden>
@@ -145,7 +145,7 @@ export function AccountMenu({ placement }: AccountMenuProps) {
           data-cy="user-menu-sign-out"
           color="status.error.fg"
           onClick={() => {
-            if (confirmLeaving()) void signOut();
+            requestLeave(() => void signOut());
           }}
           disabled={isSubmitting}
         >

@@ -118,7 +118,7 @@ export function TemplateFieldsPanel({
             <SimpleGrid
               gap="2"
               templateColumns={{
-                base: "repeat(2, minmax(0, 1fr))",
+                base: "repeat(auto-fit, minmax(min(135px, 100%), 1fr))",
                 md: "repeat(3, minmax(0, 1fr))",
               }}
             >

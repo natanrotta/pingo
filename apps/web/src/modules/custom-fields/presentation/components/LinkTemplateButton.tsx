@@ -32,7 +32,7 @@ export function LinkTemplateButton({
       <Button
         type="button"
         size="sm"
-        variant={linkedIds.length ? "ghost" : "solid"}
+        variant={linkedIds.length ? "ghost" : "outline"}
         flexShrink={0}
         disabled={isFull}
         title={

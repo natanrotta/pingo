@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { IconType } from "@/shared/components/icons";
@@ -27,6 +27,17 @@ function SettingsNavComponent<T extends string>({
   onChange,
 }: SettingsNavProps<T>) {
   const { t } = useTranslation("settings");
+  const active = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = active.current;
+    const list = button?.closest("ul");
+    if (!button || !list || list.scrollWidth <= list.clientWidth) return;
+    const item = button.getBoundingClientRect();
+    const view = list.getBoundingClientRect();
+    if (item.left < view.left || item.right > view.right)
+      list.scrollLeft += item.left - view.left - (view.width - item.width) / 2;
+  }, [value]);
+
   return (
     <chakra.nav aria-label={t("page.nav.label")} data-cy="settings-nav">
       <Text
@@ -50,6 +61,7 @@ function SettingsNavComponent<T extends string>({
           return (
             <li key={item.value}>
               <chakra.button
+                ref={isCurrent ? active : undefined}
                 type="button"
                 aria-current={isCurrent ? "page" : undefined}
                 onClick={() => onChange(item.value)}

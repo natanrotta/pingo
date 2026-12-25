@@ -205,7 +205,7 @@ export const TagRow = memo(function TagRow({ tag }: TagRowProps) {
           </chakra.button>
         </PopoverTrigger>
         {/* Inside the modal, which hides what is outside it. */}
-        <PopoverContent w="auto" portalled={false}>
+        <PopoverContent w="min(19rem, calc(100vw - 4rem))" portalled={false}>
           <PopoverBody p="2">
             <TagColorPicker value={tag.color} onChange={handleColor} />
           </PopoverBody>

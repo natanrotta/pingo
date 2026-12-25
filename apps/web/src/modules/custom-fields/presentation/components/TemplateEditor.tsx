@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Box, Button, chakra, Grid, Stack } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  chakra,
+  Flex,
+  Grid,
+  Stack,
+  Text,
+  useBreakpointValue,
+} from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   type CustomFieldType,
@@ -17,9 +26,9 @@ import { useTemplateEditor } from "@/modules/custom-fields/presentation/hooks/us
 import type { FieldDraft } from "@/modules/custom-fields/presentation/utils/templateDraft";
 import { TEMPLATES_PATH } from "@/modules/custom-fields/presentation/utils/templatePath";
 import { AppModal } from "@/shared/components/ui/AppModal";
-import { FiEye } from "@/shared/components/icons";
+import { FiChevronLeft, FiEye } from "@/shared/components/icons";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
-import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { Link } from "react-router-dom";
 import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 
@@ -28,19 +37,19 @@ interface TemplateEditorProps {
   template: CustomFieldTemplateDetail | null;
   onCancel?: () => void;
   onSaved: (id: string) => void;
+  onCreated?: (id: string) => void;
 }
 
 /** A template of custom fields: its fields, what it is called and what gets
- *  it by itself. Nothing is kept before Salvar. */
+ *  it by itself. In-place creation waits for explicit confirmation. */
 export function TemplateEditor({
   template,
   onSaved,
+  onCreated,
   onCancel,
 }: TemplateEditorProps) {
   const { t } = useTranslation("customFields");
-  const editor = useTemplateEditor(template, onSaved);
-  const { saved, current, draft, isDirty, isSaving } = editor;
-  const isArchived = saved?.isArchived ?? false;
+  const compact = useBreakpointValue({ base: true, sm: false });
   const [isPreviewing, setPreviewing] = useState(false);
   // `field: null` is a new one; the number mounts a fresh modal each time.
   const [editing, setEditing] = useState<{
@@ -50,6 +59,14 @@ export function TemplateEditor({
   }>({ field: null, key: 0 });
   const [isFieldOpen, setFieldOpen] = useState(false);
   const [removing, setRemoving] = useState<FieldDraft | null>(null);
+  const editor = useTemplateEditor(
+    template,
+    onSaved,
+    onCreated,
+    !!onCancel || isFieldOpen || !!removing,
+  );
+  const { saved, current, draft, isDirty, isSaving } = editor;
+  const isArchived = saved?.isArchived ?? false;
   const openField = (field: FieldDraft | null, type?: CustomFieldType) => {
     setEditing(({ key }) => ({ field, type, key: key + 1 }));
     setFieldOpen(true);
@@ -60,17 +77,14 @@ export function TemplateEditor({
       templateColumns={
         onCancel
           ? "minmax(0, 1fr)"
-          : { base: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 328px" }
+          : { base: "minmax(0, 1fr)", xl: "minmax(0, 1fr) minmax(280px, 26%)" }
       }
       gap="4"
       alignItems="start"
-      maxW="1140px"
+      minW="0"
       w="full"
-      mx="auto"
       pb={onCancel ? 0 : "10"}
-      // The saved copy takes the place of the draft: nothing changes under it.
-      // An archived one is only to read.
-      inert={isSaving || isArchived}
+      inert={(isSaving && !editor.automatic) || isArchived}
       opacity={isArchived ? 0.6 : undefined}
       data-cy="custom-template-editor"
     >
@@ -90,7 +104,7 @@ export function TemplateEditor({
       </Stack>
       {!onCancel ? (
         <Box
-          position={{ lg: "sticky" }}
+          position={{ xl: "sticky" }}
           top="calc(var(--page-header-h, 0px) + 16px)"
         >
           <TemplateAutoLinkPanel editor={editor} />
@@ -103,7 +117,7 @@ export function TemplateEditor({
       {onCancel ? (
         <AppModal
           isOpen
-          onClose={onCancel}
+          onClose={() => (isDirty ? editor.requestExit(onCancel) : onCancel())}
           title={t("record.create")}
           description={t("record.createHint")}
           size="lg"
@@ -119,64 +133,87 @@ export function TemplateEditor({
         </AppModal>
       ) : (
         <>
-          <PageHeader
-            parent={{ label: t("title"), to: TEMPLATES_PATH }}
-            title={draft.name.trim() || t("panel.new")}
-            titleAfter={
-              saved ? (
-                <StatusBadge
-                  status={
-                    isSaving || isArchived
-                      ? "neutral"
-                      : isDirty
-                        ? "warning"
-                        : "success"
-                  }
-                  label={t(
-                    isSaving
-                      ? "editor.statusSaving"
-                      : isArchived
-                        ? "panel.archived"
-                        : isDirty
-                          ? "editor.statusUnsaved"
-                          : "editor.statusSaved",
-                  )}
-                />
-              ) : undefined
-            }
-            actions={
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={t("editor.preview")}
-                  disabled={draft.fields.length === 0}
-                  onClick={() => setPreviewing(true)}
-                  data-cy="custom-template-preview"
-                >
-                  <FiEye aria-hidden />
-                  <chakra.span hideBelow="sm">
-                    {t("editor.preview")}
-                  </chakra.span>
-                </Button>
-                {isArchived ? null : (
-                  <SaveButton
-                    isDirty={isDirty}
-                    isSaving={isSaving}
-                    onClick={editor.submit}
+          <Flex
+            align="center"
+            justify="space-between"
+            gap="3"
+            mb="4"
+            wrap="nowrap"
+          >
+            <Flex align="center" gap="2" minW="0" flex="1 1 0">
+              <Button
+                asChild
+                size="xs"
+                variant="ghost"
+                ms="-1"
+                aria-label={t("editor.back")}
+                title={t("editor.back")}
+              >
+                <Link to={TEMPLATES_PATH} replace>
+                  <FiChevronLeft aria-hidden />
+                </Link>
+              </Button>
+              <Text
+                as="h2"
+                id="settings-section-title"
+                textStyle="sectionTitle"
+                truncate
+              >
+                {draft.name.trim() || t("panel.new")}
+              </Text>
+              {saved || isDirty ? (
+                <Box role="status" flexShrink="0">
+                  <StatusBadge
+                    isPending={isSaving}
+                    status={
+                      isSaving || isArchived
+                        ? "neutral"
+                        : editor.failed
+                          ? "error"
+                          : isDirty
+                            ? "warning"
+                            : "success"
+                    }
+                    label={t(
+                      isSaving
+                        ? "editor.statusSaving"
+                        : isArchived
+                          ? "panel.archived"
+                          : editor.failed
+                            ? "editor.saveError"
+                            : isDirty
+                              ? "editor.statusUnsaved"
+                              : editor.autoSaved && !compact
+                                ? "editor.statusAutoSaved"
+                                : "editor.statusSaved",
+                    )}
                   />
-                )}
-              </>
-            }
-          />
+                </Box>
+              ) : null}
+            </Flex>
+            <Flex gap="2" ms="auto">
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={t("editor.preview")}
+                disabled={draft.fields.length === 0}
+                onClick={() => setPreviewing(true)}
+                data-cy="custom-template-preview"
+              >
+                <FiEye aria-hidden />
+                <chakra.span hideBelow="sm">{t("editor.preview")}</chakra.span>
+              </Button>
+              {isArchived ? null : (
+                <SaveButton
+                  isDirty={isDirty}
+                  isSaving={isSaving}
+                  onClick={editor.submit}
+                />
+              )}
+            </Flex>
+          </Flex>
           {current ? (
-            <Box
-              mb="4"
-              maxW="1140px"
-              w="full"
-              mx="auto"
-              _empty={{ display: "none" }}
-            >
+            <Box mb="4" _empty={{ display: "none" }}>
               <TemplateStatusNotice
                 template={current}
                 onChange={editor.refresh}
@@ -186,6 +223,22 @@ export function TemplateEditor({
           {content}
         </>
       )}
+      <ConfirmDialog
+        isOpen={!!editor.confirmDiscard}
+        title={t("editor.leaveTitle")}
+        description={t(
+          editor.incomplete ? "editor.incompleteHint" : "editor.leaveHint",
+        )}
+        cancelLabel={t("editor.continue")}
+        confirmLabel={t("editor.discard")}
+        isLoading={isSaving}
+        onClose={editor.keepEditing}
+        onConfirm={() => {
+          if (isSaving) return;
+          editor.keepEditing();
+          editor.confirmDiscard?.();
+        }}
+      />
       {editing.key > 0 ? (
         <FieldModal
           key={editing.key}

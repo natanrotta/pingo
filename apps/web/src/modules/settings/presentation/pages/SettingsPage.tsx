@@ -2,7 +2,9 @@ import { lazyWithRetry } from "@/app/router/lazyWithRetry";
 import { TeamPanel } from "@/modules/team/presentation/TeamPanel";
 import { useCallback, useMemo } from "react";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
-import { useSearchParams } from "react-router-dom";
+import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import { requestLeave } from "@/shared/hooks/useUnsavedChangesGuard";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   FiCode,
@@ -19,6 +21,7 @@ import {
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
 import { useAuth } from "@/modules/auth";
+import { CustomFieldTemplatePage } from "@/modules/custom-fields/presentation/pages/CustomFieldTemplatePage";
 import { TemplatesPanel, useCanManageTemplates } from "@/modules/custom-fields";
 import { ApprovalsPanel } from "@/modules/settings/presentation/components/ApprovalsPanel";
 import { PreferencesPanel } from "@/modules/settings/presentation/components/PreferencesPanel";
@@ -58,10 +61,13 @@ const ICONS = {
  * old link to Segurança opens Perfil, where the password now is.
  */
 export function SettingsPage() {
+  // The editor ships with Settings so changing panels never suspends the shell.
+  const { templateId } = useParams();
+  const navigate = useNavigate();
   const { t } = useTranslation("settings");
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
+  const requested = templateId ? "custom-fields" : params.get("tab");
   const canManage = user?.active?.role === "ADMIN";
   const approvals =
     canManage && !!user?.active?.features.includes("AI_ACTIONS");
@@ -88,7 +94,19 @@ export function SettingsPage() {
     items.find(({ value }) => value === requested)?.value ?? "profile";
 
   const handleSection = useCallback(
-    (value: SettingsSectionKey) =>
+    (value: SettingsSectionKey) => {
+      if (templateId) {
+        requestLeave(() =>
+          navigate(
+            {
+              pathname: ROUTE_PATHS.settings,
+              search: value === "profile" ? "" : "?tab=" + value,
+            },
+            { replace: true },
+          ),
+        );
+        return;
+      }
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -97,12 +115,30 @@ export function SettingsPage() {
           return next;
         },
         { replace: true },
-      ),
-    [setParams],
+      );
+    },
+    [navigate, setParams, templateId],
   );
 
   // The shell renders a page only with a session.
   if (!user) return null;
+  const heading = (
+    <Box flex="1 1 220px" minW="0">
+      <Heading
+        as="h2"
+        id="settings-section-title"
+        fontSize="xl"
+        fontWeight="semibold"
+        letterSpacing="-0.01em"
+        color="text.primary"
+      >
+        {t(`page.nav.${section}.label`)}
+      </Heading>
+      <Text fontSize="sm" color="text.muted" mt="1">
+        {t(`page.nav.${section}.description`)}
+      </Text>
+    </Box>
+  );
 
   return (
     <>
@@ -150,25 +186,19 @@ export function SettingsPage() {
           px={PAGE_GUTTER_X}
           py={PAGE_GUTTER_TOP}
         >
-          <Box mb="4">
-            <Heading
-              as="h2"
-              id="settings-section-title"
-              fontSize="xl"
-              fontWeight="semibold"
-              letterSpacing="-0.01em"
-              color="text.primary"
-            >
-              {t(`page.nav.${section}.label`)}
-            </Heading>
-            <Text fontSize="sm" color="text.muted" mt="1">
-              {t(`page.nav.${section}.description`)}
-            </Text>
-          </Box>
-          {section === "api" ? (
-            <ApiPanel key={user.active?.id} />
+          {!templateId && section !== "team" && section !== "api" && (
+            <Box mb="4">{heading}</Box>
+          )}
+          {templateId ? (
+            <CustomFieldTemplatePage />
+          ) : section === "api" ? (
+            <ApiPanel heading={heading} key={user.active?.id} />
           ) : section === "team" && user.active ? (
-            <TeamPanel key={user.active.id} account={user.active} />
+            <TeamPanel
+              heading={heading}
+              key={user.active.id}
+              account={user.active}
+            />
           ) : section === "profile" ? (
             <ProfilePanel user={user} />
           ) : section === "preferences" ? (

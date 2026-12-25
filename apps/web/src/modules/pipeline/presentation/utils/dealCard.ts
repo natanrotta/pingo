@@ -1,4 +1,4 @@
-import { TAG_COLORS, type TagColor } from "@pingo/shared-types";
+import type { TagColor } from "@pingo/shared-types";
 import type { DealCard, DealTag } from "@/modules/pipeline/domain/entities/Pipeline";
 import { formatPhoneDisplay } from "@/shared/utils/phone";
 
@@ -59,11 +59,10 @@ export const contactLineOf = (deal: DealCard): string | null =>
   deal.contact.email ??
   (deal.contact.phone ? formatPhoneDisplay(deal.contact.phone) : null);
 
-/** A color of the tag palette for a name, always the same one, so a contact
- *  is told apart at a glance. Gray is left to tags. */
+// Keep the original order and length so adding tag colors doesn't recolor avatars.
+const AVATAR_COLORS = ["blue", "sky", "teal", "green", "purple", "pink", "red"] as const;
 export const avatarColorOf = (name: string): TagColor => {
-  const colors = TAG_COLORS.filter((color) => color !== "gray");
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return colors[hash % colors.length] ?? "blue";
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length] ?? "blue";
 };

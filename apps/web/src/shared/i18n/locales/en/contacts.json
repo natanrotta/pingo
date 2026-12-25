@@ -149,6 +149,14 @@
     "newPlaceholder": "E.g.: Congress 2026"
   },
   "colors": {
+    "indigo": "Indigo",
+    "petrol": "Petrol blue",
+    "mint": "Mint",
+    "lime": "Lime",
+    "violet": "Violet",
+    "fuchsia": "Fuchsia",
+    "wine": "Wine",
+    "slate": "Slate",
     "blue": "Blue",
     "sky": "Sky",
     "teal": "Teal",

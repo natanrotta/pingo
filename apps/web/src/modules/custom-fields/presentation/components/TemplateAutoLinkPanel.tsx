@@ -44,8 +44,9 @@ export function TemplateAutoLinkPanel({
   const { data: templates = [] } = useCustomFieldTemplates();
 
   return (
-    <Stack gap="4">
+    <Stack gap="4" direction={{ base: "column", md: "row", xl: "column" }}>
       <Panel
+        flex={{ md: "1", xl: "initial" }}
         title={t("editor.autoApply")}
         icon={
           <Icon color="text.brand">
@@ -90,7 +91,7 @@ export function TemplateAutoLinkPanel({
           {t("editor.autoApplyHint")}
         </Text>
       </Panel>
-      <Panel title={t("panel.manual")}>
+      <Panel flex={{ md: "1", xl: "initial" }} title={t("panel.manual")}>
         <Stack p="4" gap="3">
           <Text color="text.secondary" fontSize="sm">
             {t("editor.manualHint")}

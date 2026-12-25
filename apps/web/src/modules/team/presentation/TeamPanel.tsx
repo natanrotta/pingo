@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Box,
   Button,
@@ -25,21 +25,43 @@ import { useTeam } from "../application/useTeam";
 import type { Team } from "../domain/team";
 import { TeamAccessModal } from "./TeamAccessModal";
 
-export function TeamPanel({ account }: { account: AccountSeatDTO }) {
+export function TeamPanel({
+  account,
+  heading,
+}: {
+  account: AccountSeatDTO;
+  heading?: ReactNode;
+}) {
   const { t } = useTranslation("settings");
   const { data, list, action } = useTeam(account);
   const [editor, setEditor] = useState<"invite" | Team["members"][number]>();
   const member = editor === "invite" ? undefined : editor;
   if (!data && list.isError)
     return (
-      <Button onClick={() => void list.refetch()}>{t("team.retry")}</Button>
+      <Stack gap="4">
+        <Box>{heading}</Box>
+        <Button alignSelf="start" onClick={() => void list.refetch()}>
+          {t("team.retry")}
+        </Button>
+      </Stack>
     );
-  if (!data) return <Spinner />;
+  if (!data)
+    return (
+      <Stack gap="4">
+        <Box>{heading}</Box>
+        <Spinner />
+      </Stack>
+    );
   return (
-    <Stack gap="3">
-      <Flex align="center" justify="space-between">
-        <Text textStyle="sectionTitle">{t("team.people")}</Text>
-        <Button disabled={action.isPending} onClick={() => setEditor("invite")}>
+    <Stack gap="4">
+      <Flex align="center" gap="3">
+        {heading}
+        <Button
+          ms="auto"
+          flexShrink="0"
+          disabled={action.isPending}
+          onClick={() => setEditor("invite")}
+        >
           <FiPlus />
           {t("team.invite")}
         </Button>

@@ -26,9 +26,32 @@ const pushCopy = () => {
 export const confirmLeaving = () =>
   unsavedForms === 0 || window.confirm(i18n.t("common:unsavedChanges"));
 
+type LeavePrompt = (proceed: () => void) => void;
+let askInApp: LeavePrompt | undefined;
+let interceptHistory: ((event: PopStateEvent) => void) | undefined;
+
+/** Register before BrowserRouter so the editor stays mounted while the user decides. */
+export function guardHistoryNavigation(event: PopStateEvent) {
+  interceptHistory?.(event);
+}
+
+/** For button/menu navigation, including the settings sidebar. */
+export function requestLeave(proceed: () => void) {
+  if (askInApp) askInApp(proceed);
+  else if (confirmLeaving()) proceed();
+}
+
 /** Asks before unsaved changes are lost: closing the tab, a link of the app,
  *  the browser's Back. */
-export function useUnsavedChangesGuard(isDirty: boolean) {
+export function useUnsavedChangesGuard(isDirty: boolean, prompt?: LeavePrompt) {
+  useEffect(() => {
+    if (!isDirty || !prompt) return;
+    askInApp = prompt;
+    return () => {
+      if (askInApp === prompt) askInApp = undefined;
+    };
+  }, [isDirty, prompt]);
+
   // Block browser close / tab close
   useEffect(() => {
     if (!isDirty) return;
@@ -49,7 +72,9 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
   useEffect(() => {
     if (!isDirty) return;
 
+    let replaying = false;
     const handler = (event: MouseEvent) => {
+      if (replaying) return;
       const link =
         event.target instanceof Element
           ? event.target.closest<HTMLAnchorElement>("a[href]")
@@ -64,23 +89,62 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
         event.shiftKey
       )
         return;
-      if (confirmLeaving()) return;
+      if (!prompt && confirmLeaving()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      prompt?.(() => {
+        replaying = true;
+        try {
+          link.click();
+        } finally {
+          replaying = false;
+        }
+      });
     };
 
     document.addEventListener("click", handler, true);
     return () => document.removeEventListener("click", handler, true);
-  }, [isDirty]);
+  }, [isDirty, prompt]);
+
+  // A modal is asynchronous. Restore the current history entry before asking,
+  // then replay the requested Back/Forward only if the user accepts.
+  useEffect(() => {
+    if (!isDirty || !prompt) return;
+    const index = window.history.state?.idx;
+    if (typeof index !== "number") return;
+    let restoring = false;
+    const onPop = (event: PopStateEvent) => {
+      const target = event.state?.idx;
+      if (typeof target !== "number") return;
+      event.stopImmediatePropagation();
+      if (restoring) {
+        restoring = false;
+        return;
+      }
+      const delta = target - index;
+      if (!delta) return;
+      restoring = true;
+      window.history.go(-delta);
+      prompt(() => {
+        interceptHistory = undefined;
+        window.history.go(delta);
+      });
+    };
+    interceptHistory = onPop;
+    return () => {
+      if (interceptHistory === onPop) interceptHistory = undefined;
+    };
+  }, [isDirty, prompt]);
 
   // Block the browser's Back
   useEffect(() => {
-    isOnCopy = isCopy();
-  }, []);
+    if (!prompt) isOnCopy = isCopy();
+  }, [prompt]);
   useEffect(() => {
-    if (isDirty) pushCopy();
-  }, [isDirty]);
+    if (isDirty && !prompt) pushCopy();
+  }, [isDirty, prompt]);
   useEffect(() => {
+    if (prompt) return;
     const handlePopState = (event: PopStateEvent) => {
       if (!isOnCopy) return;
       // One form answers for all of the page.
@@ -92,5 +156,5 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [prompt]);
 }
