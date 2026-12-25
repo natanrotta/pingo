@@ -247,6 +247,14 @@ const SAMPLES: {
   "chat.message_edited": RECEIVED,
   "chat.message_deleted": RECEIVED,
   "chat.message_reacted": { ...RECEIVED, removed: false },
+  "chats.waiting": {
+    channel: "WHATSAPP",
+    deviceId: ID.device,
+    deviceName: "Comercial",
+    reason: "wait_time",
+    chats: 3,
+    waitingSince: "2026-12-25T13:48:10.000Z",
+  },
   "action.requested": { kind: "send_message" },
   "action.decided": {
     kind: "send_message",
@@ -287,6 +295,7 @@ export function sampleAccountEvent(
   const byNobody =
     type === "chat.started" ||
     type === "chat.updated" ||
+    type === "chats.waiting" ||
     (isMessageEvent(type) && type !== "chat.message_sent");
   const aiActionId =
     isAbout(type, "action") || isAbout(type, "handoff") ? ID.action : null;
@@ -303,13 +312,16 @@ export function sampleAccountEvent(
     source: byNobody ? "system" : byAgent ? "mcp" : "dashboard",
     data: {
       // A group has no contact.
-      contactId: type === "chat.updated" ? null : ID.contact,
+      contactId:
+        type === "chat.updated" || type === "chats.waiting" ? null : ID.contact,
       dealId: isDeal ? ID.deal : null,
       pipelineId: isDeal ? ID.pipeline : null,
       chatId: isChat || aiActionId ? ID.chat : null,
       campaignId: null,
       assignee:
-        type === "deal.assigned" || type === "chat.assigned"
+        type === "deal.assigned" ||
+        type === "chat.assigned" ||
+        type === "chats.waiting"
           ? { type: "agent", id: ID.agent, key: "sdr", name: "SDR" }
           : null,
       aiActionId,

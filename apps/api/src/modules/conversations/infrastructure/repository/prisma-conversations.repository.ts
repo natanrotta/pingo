@@ -11,6 +11,7 @@ import { dailyActivity, responseTimes } from "./conversation-reports";
 import { injectable } from "tsyringe";
 import {
   type AgentRefDTO,
+  type AssigneeFilter,
   type UserAvatarRef,
   type DeviceType,
   type MediaStatus,
@@ -127,6 +128,16 @@ interface StoredLastMessage {
   /** Absent in a copy made before messages said for whom they were deleted. */
   deletedScope?: "EVERYONE" | "ME" | null;
 }
+
+/** Only the chats (`c`) with a member, with nobody, or with this agent. */
+const isWith = (assignee: AssigneeFilter | undefined): Prisma.Sql =>
+  assignee === undefined
+    ? Prisma.empty
+    : assignee === "user"
+      ? Prisma.sql`AND c.assignee_user_id IS NOT NULL`
+      : assignee === "none"
+        ? Prisma.sql`AND c.assignee_user_id IS NULL AND c.assignee_agent_id IS NULL`
+        : Prisma.sql`AND c.assignee_agent_id = ${assignee.agentId}`;
 
 const assigneeOf = ({
   assignee_user: user,
@@ -520,15 +531,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           ${types ? Prisma.sql`AND c.type::text = ANY(${types}::text[])` : Prisma.empty}
           ${chatIds ? Prisma.sql`AND c.id = ANY(${chatIds}::text[])` : Prisma.empty}
           ${TAB_FILTER[tab]}
-          ${
-            assignee === undefined
-              ? Prisma.empty
-              : assignee === "user"
-                ? Prisma.sql`AND c.assignee_user_id IS NOT NULL`
-                : assignee === "none"
-                  ? Prisma.sql`AND c.assignee_user_id IS NULL AND c.assignee_agent_id IS NULL`
-                  : Prisma.sql`AND c.assignee_agent_id = ${assignee.agentId}`
-          }
+          ${isWith(assignee)}
           ${from ? Prisma.sql`AND c.last_message_at >= ${from}` : Prisma.empty}
           ${to ? Prisma.sql`AND c.last_message_at <= ${to}` : Prisma.empty}
           ${matches}
@@ -1007,7 +1010,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
   readonly responseTimes = responseTimes;
   async listUnanswered(
     accountId: string,
-    { deviceId, since, includeGroups, limit }: UnansweredFilter,
+    { deviceId, since, assignee, includeGroups, limit }: UnansweredFilter,
   ): Promise<UnansweredChats> {
     try {
       // The literal predicate of the "waiting" tab, for `chat_waiting_idx`.
@@ -1020,6 +1023,7 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           ${notOfNotifier("c")}
           ${deviceId ? Prisma.sql`AND c.device_id = ${deviceId}` : Prisma.empty}
           ${includeGroups ? Prisma.empty : Prisma.sql`AND NOT c.is_group`}
+          ${isWith(assignee)}
           ${since?.from ? Prisma.sql`AND c.waiting_since >= ${since.from}::timestamp` : Prisma.empty}
           ${since?.to ? Prisma.sql`AND c.waiting_since < ${since.to}::timestamp` : Prisma.empty}
         ORDER BY c.waiting_since, c.id

@@ -838,7 +838,18 @@ describe("WHATSAPP_TOOLS", () => {
       "a",
       D1,
       { limit: 10 },
-      { canSend: true, allowedRecipients: [] },
+      { canSend: true, allowedRecipients: [], agentId: "agent-1" },
+    );
+  });
+
+  it("a connection with no agent sees every chat that waits", async () => {
+    const tool = WHATSAPP_TOOLS.find(({ name }) => name === "chats_waiting")!;
+    await tool.run({}, { access, agent: null, signal });
+    expect(execute).toHaveBeenLastCalledWith(
+      "a",
+      D1,
+      { limit: 10 },
+      { canSend: true, allowedRecipients: [], agentId: null },
     );
   });
 
@@ -848,7 +859,7 @@ describe("WHATSAPP_TOOLS", () => {
       "a",
       D1,
       { limit: 3, groups: "only" },
-      { canSend: true, allowedRecipients: [] },
+      { canSend: true, allowedRecipients: [], agentId: "agent-1" },
     );
     await expect(call("chats_waiting", { groups: "all" })).rejects.toThrow();
   });

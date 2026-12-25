@@ -14,12 +14,16 @@ describe("ListWaitingChatsUseCase", () => {
   let sut: ListWaitingChatsUseCase;
   let deviceId: string;
 
-  const list = (canSend = true, accountId = "a") =>
+  const list = (
+    canSend = true,
+    accountId = "a",
+    agentId: string | null = null,
+  ) =>
     sut.execute(
       accountId,
       deviceId,
       { limit: 5 },
-      { canSend, allowedRecipients: ["5511999990000"] },
+      { canSend, allowedRecipients: ["5511999990000"], agentId },
     );
 
   beforeEach(() => {
@@ -65,6 +69,14 @@ describe("ListWaitingChatsUseCase", () => {
     });
   });
 
+  it("asks only for what the agent may answer", async () => {
+    await list(true, "a", "agent-1");
+    expect(replies.listWaiting).toHaveBeenCalledWith(
+      deviceId,
+      expect.objectContaining({ agentId: "agent-1" }),
+    );
+  });
+
   it.each(["only", "exclude"] as const)(
     "asks the repository for the groups filter it got (%s)",
     async (groups) => {
@@ -72,7 +84,7 @@ describe("ListWaitingChatsUseCase", () => {
         "a",
         deviceId,
         { limit: 5, groups },
-        { canSend: false, allowedRecipients: [] },
+        { canSend: false, allowedRecipients: [], agentId: null },
       );
       expect(replies.listWaiting).toHaveBeenCalledWith(
         deviceId,

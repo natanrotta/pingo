@@ -255,6 +255,9 @@ export function WaitingChatsPanel({ device }: WaitingChatsPanelProps) {
               </Stack>
             </Grid>
 
+            <Text fontSize="sm" color="text.secondary" maxW="720px">
+              {t("waiting.whom")}
+            </Text>
             <Box>
               <Button
                 variant="ghost"

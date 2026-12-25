@@ -56,6 +56,14 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
     return this.live(accountId).map((row) => new Agent(row));
   }
 
+  /** Every module is on, for the accounts of a spec. */
+  async listTakingWorkInternal(accountIds: string[]): Promise<Agent[]> {
+    return accountIds
+      .flatMap((accountId) => this.live(accountId))
+      .map((row) => new Agent(row))
+      .filter((agent) => agent.takesWork);
+  }
+
   async count(accountId: string): Promise<number> {
     return this.live(accountId).length;
   }

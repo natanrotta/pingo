@@ -24,6 +24,7 @@ import {
   ReportsResponseTimeArgsSchema,
   ReportsUnansweredArgsSchema,
 } from "@modules/public-api/application/dto/mcp-reports-tool.dto";
+import { assigneeFilterOf, CHAT_ASSIGNEE } from "./assignee-argument";
 import { readTool } from "./read-tool.builder";
 import { untrusted } from "./tool-answer";
 import type { WhatsAppTool } from "./whatsapp-tools.service";
@@ -73,6 +74,7 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
       from: instant("Only who waits since this moment or later."),
       to: instant("Only who waits since before this moment."),
       deviceId: DEVICE_ID,
+      assignee: CHAT_ASSIGNEE,
       includeGroups: {
         type: "boolean",
         description:
@@ -86,11 +88,15 @@ export const REPORTS_TOOLS: WhatsAppTool[] = [
       },
     },
     args: ReportsUnansweredArgsSchema,
-    run: async ({ from, to, ...filter }, { access }) =>
+    run: async ({ from, to, assignee, ...filter }, { access, agent }) =>
       untrusted(
         await container
           .resolve(GetUnansweredReportUseCase)
-          .execute(access.accountId, { ...filter, since: { from, to } }),
+          .execute(access.accountId, {
+            ...filter,
+            since: { from, to },
+            assignee: assigneeFilterOf(assignee, agent),
+          }),
       ),
   }),
 

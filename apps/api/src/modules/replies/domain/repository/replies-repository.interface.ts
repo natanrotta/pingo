@@ -22,6 +22,9 @@ export interface ListWaitingFilter extends WaitingWindow {
   allowedRecipients: string[];
   /** "only" the groups, or "exclude" them; without it, both. */
   groups?: "only" | "exclude" | undefined;
+  /** Only what this agent may answer: its own chats and the ones with nobody.
+   *  Without it, every chat. */
+  agentId?: string | undefined;
   limit: number;
   messagesPerChat: number;
   /** Keeps the returned chats for the caller until then; null only looks. */
@@ -89,10 +92,16 @@ export interface IRepliesRepository {
    * Asks `decide` whether to announce the chats that nobody reserved. If so, it
    * marks their messages and adds the event to the log, in one transaction: each
    * message is announced at most once, even with several API processes.
+   *
+   * It asks once for each of `toldAgentIds` about the chats it has, and tells
+   * that agent (an event of the account); and once about the rest, which the
+   * device tells (`onWaiting`): the ones with nobody, and those of an agent that
+   * is not told by itself. The chats of a member are not announced.
    */
   announce(
     deviceId: string,
     window: WaitingWindow,
+    toldAgentIds: string[],
     decide: (
       summary: UnannouncedSummary,
     ) => DeviceEventPayloads["chats.waiting"] | null,

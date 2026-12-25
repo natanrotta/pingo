@@ -4,8 +4,10 @@ import type {
   AgentPolicy,
   AgentQueuePauseDTO,
   AgentReachDTO,
+  PlatformFeature,
 } from "@pingo/shared-types";
 import { listAccountAdmins } from "@core/database/account-admins";
+import { hasModules } from "@core/database/account-features";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type { agent as PrismaAgent } from "@generated/prisma/client";
@@ -63,6 +65,27 @@ export class PrismaAgentsRepository implements IAgentsRepository {
       const rows = await prisma.agent.findMany({
         where: { account_id: accountId, deleted_at: null },
         orderBy: [{ created_at: "asc" }, { id: "asc" }],
+      });
+      return rows.map((row) => this.toEntity(row));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async listTakingWorkInternal(
+    accountIds: string[],
+    modules: readonly PlatformFeature[],
+  ): Promise<Agent[]> {
+    if (accountIds.length === 0) return [];
+    try {
+      const rows = await prisma.agent.findMany({
+        where: {
+          account_id: { in: accountIds },
+          deleted_at: null,
+          active: true,
+          queue_paused_at: null,
+          account: hasModules(...modules),
+        },
       });
       return rows.map((row) => this.toEntity(row));
     } catch (error) {

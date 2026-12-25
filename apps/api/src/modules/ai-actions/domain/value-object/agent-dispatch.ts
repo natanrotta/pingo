@@ -71,9 +71,10 @@ export const BRAKE_WINDOW_MS = 60 * 60 * 1000;
  *  still a limit: a robot on the other side would answer for ever. */
 export const CONVERSATION_ROOM = 6;
 
-/** Whether somebody wrote to it: what the agent does next is an answer. */
+/** Whether somebody wrote to it, or in the chats that wait: what the agent does
+ *  next is an answer. */
 const isConversation = (types: readonly AccountEventType[]): boolean =>
-  types.includes("chat.message_received");
+  types.includes("chat.message_received") || types.includes("chats.waiting");
 
 /** Each mass operation is a subject of its own: together they are one, or two
  *  agents that answer each other with them would never stop. What people write

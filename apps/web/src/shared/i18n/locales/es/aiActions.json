@@ -156,7 +156,8 @@
       "deletedDevice": "Un dispositivo elegido se eliminó y ya no avisa al agente.",
       "noDevice": "Elige al menos un dispositivo.",
       "confirmsDone": "Solo termina cuando el agente confirma",
-      "confirmsDoneHint": "Cada entrega se queda con él hasta que llame a work_done. Sin respuesta en 30 minutos, aparece como Sin respuesta. Desactivado, basta con que el webhook la acepte."
+      "confirmsDoneHint": "Cada entrega se queda con él hasta que llame a work_done. Sin respuesta en 30 minutos, aparece como Sin respuesta. Desactivado, basta con que el webhook la acepte.",
+      "waitingNote": "El aviso de conversaciones esperando solo vale en los dispositivos con el \"Webhook programable\" activado, en la pestaña Webhooks del dispositivo. Los límites son los de allí."
     },
     "queue": {
       "description": "Lo que espera al agente, lo que está con él y lo que ya terminó.",
@@ -199,7 +200,8 @@
         "contact": "Contacto",
         "chat": "Conversación",
         "action": "Solicitud",
-        "batch": "Operación en masa"
+        "batch": "Operación en masa",
+        "device": "Dispositivo"
       },
       "statuses": {
         "gathering": "Juntando",

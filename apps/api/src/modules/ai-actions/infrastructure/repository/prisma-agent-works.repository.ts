@@ -81,10 +81,28 @@ type WorkRow = Prisma.agent_workGetPayload<{ include: typeof withEvents }>;
 const readableBy = (modules: readonly PlatformFeature[]): Prisma.Sql => {
   const { types, channels } = new EventReader(modules);
   return Prisma.sql`(subject_type = 'action'
-    OR event_types && ${[...types]}::text[] AND (subject_type <> 'chat' OR EXISTS (
-      SELECT 1 FROM chat c
-      WHERE c.id = subject_id AND c.type::text = ANY(${[...channels]}::text[]))))`;
+    OR event_types && ${[...types]}::text[] AND CASE subject_type
+      WHEN 'chat' THEN EXISTS (
+        SELECT 1 FROM chat c
+        WHERE c.id = subject_id AND c.type::text = ANY(${[...channels]}::text[]))
+      WHEN 'device' THEN EXISTS (
+        SELECT 1 FROM device d
+        WHERE d.id = subject_id AND d.type::text = ANY(${[...channels]}::text[]))
+      ELSE true END)`;
 };
+
+/** The agent will not hear of its chats that wait in these devices (`works`:
+ *  `agent_id`, `device_id`): they were told to nobody, so they are told again,
+ *  now by the URL of the device. Locked in the order of their ids, as every
+ *  write of several chats. */
+const untellWaiting = (works: Prisma.Sql): Prisma.Sql => Prisma.sql`
+  UPDATE chat SET announced_at = NULL
+  FROM (
+    SELECT c.id FROM chat c
+    WHERE c.announced_at IS NOT NULL
+      AND (c.assignee_agent_id, c.device_id) IN (${works})
+    ORDER BY c.id FOR UPDATE) untold
+  WHERE chat.id = untold.id`;
 
 /** What the agent may end: what it has or had, and what went back to the
  *  queue because it took too long. */
@@ -567,14 +585,25 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
   ): Promise<void> {
     await this.run(() =>
       prisma.$transaction(async (tx) => {
-        await tx.agent_work.updateMany({
+        const discarded = await tx.agent_work.updateManyAndReturn({
           where: {
             account_id: accountId,
             agent_id: agentId,
             status: { in: [...WAITING_STATUSES, "sending"] },
           },
           data: { status: "discarded", finished_at: new Date(), error: why },
+          select: { subject_type: true, subject_id: true },
         });
+        const deviceIds = discarded.flatMap((work) =>
+          work.subject_type === "device" ? [work.subject_id] : [],
+        );
+        if (deviceIds.length > 0) {
+          await tx.$executeRaw(
+            untellWaiting(
+              Prisma.sql`SELECT ${agentId}, unnest(${deviceIds}::text[])`,
+            ),
+          );
+        }
         await dropAgentDeliveries(tx, agentId);
       }),
     );
@@ -624,7 +653,10 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
             AND (NOT g.active OR g.deleted_at IS NOT NULL
               OR g.queue_paused_at IS NOT NULL OR on_now.modules < 2
               OR w.due_at <= ${old})
-          RETURNING w.agent_id, w.subject_type || ':' || w.subject_id AS line)
+          RETURNING w.agent_id, w.subject_type, w.subject_id,
+            w.subject_type || ':' || w.subject_id AS line),
+        untold AS (${untellWaiting(Prisma.sql`
+          SELECT agent_id, subject_id FROM gone WHERE subject_type = 'device'`)})
         DELETE FROM webhook_delivery d USING gone
         WHERE d.agent_id = gone.agent_id AND d.hook = gone.line
           AND d.status = 'PENDING'`,

@@ -29,7 +29,7 @@ export async function labelsOfWorks(
         : [],
     },
   });
-  const [deals, contacts, chats, actions] = await Promise.all([
+  const [deals, contacts, chats, actions, devices] = await Promise.all([
     prisma.deal.findMany({
       where: mine("deal", "PIPELINE"),
       select: { id: true, contact },
@@ -50,6 +50,10 @@ export async function labelsOfWorks(
       where: mine("action", "AI_ACTIONS"),
       select: { id: true, title: true },
     }),
+    prisma.device.findMany({
+      where: { ...mine("device", "INBOX"), type: { in: channelsFor(modules) } },
+      select: { id: true, name: true },
+    }),
   ]);
   return new Map([
     ...deals.map((deal) => [deal.id, nameOf(deal.contact)] as const),
@@ -58,5 +62,6 @@ export async function labelsOfWorks(
       (chat) => [chat.id, nameOf(chat.contact) ?? chat.name] as const,
     ),
     ...actions.map(({ id, title }) => [id, title] as const),
+    ...devices.map(({ id, name }) => [id, name] as const),
   ]);
 }

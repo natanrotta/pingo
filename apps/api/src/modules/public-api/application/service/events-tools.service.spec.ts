@@ -95,6 +95,13 @@ describe("events_list", () => {
     ]);
   });
 
+  it("gives the notices of waiting chats only by name", async () => {
+    await call({});
+    expect(feed.list.mock.calls[0]![1].types).not.toContain("chats.waiting");
+    await call({ types: ["chats.waiting"] });
+    expect(feed.list.mock.calls[1]![1].types).toEqual(["chats.waiting"]);
+  });
+
   it("a full page goes on from its last event", async () => {
     feed.lastSeq.mockResolvedValue(90);
     feed.list.mockResolvedValue([event(11), event(12)]);

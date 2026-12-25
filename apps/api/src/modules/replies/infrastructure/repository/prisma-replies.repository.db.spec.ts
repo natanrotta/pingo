@@ -102,7 +102,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
     chats,
     waitingSince: waitingSince.toISOString(),
   });
-  const announce = () => sut.announce(device.deviceId, window, always);
+  const announce = () => sut.announce(device.deviceId, window, [], always);
   const events = () =>
     prisma.device_event.findMany({
       where: { device_id: device.deviceId },
@@ -431,7 +431,9 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
 
     it("leaves everything as it was when it is too soon", async () => {
       const decide = vi.fn().mockReturnValue(null);
-      expect(await sut.announce(device.deviceId, window, decide)).toBe(false);
+      expect(await sut.announce(device.deviceId, window, [], decide)).toBe(
+        false,
+      );
       expect(decide).toHaveBeenCalledWith({ chats: 2, waitingSince: ago(20) });
       expect(await events()).toEqual([]);
       expect(await announce()).toBe(true);
@@ -445,7 +447,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       // The wait restarts at the new message, not at the one already announced.
       await addMessage("ana@lid", 1);
       const decide = vi.fn().mockReturnValue(null);
-      await sut.announce(device.deviceId, window, decide);
+      await sut.announce(device.deviceId, window, [], decide);
       expect(decide).toHaveBeenCalledWith({ chats: 1, waitingSince: ago(1) });
     });
 
@@ -454,7 +456,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       await list({ limit: 1, reserveUntil });
       await addMessage("ana@lid", 1);
       const decide = vi.fn().mockReturnValue(null);
-      await sut.announce(device.deviceId, window, decide);
+      await sut.announce(device.deviceId, window, [], decide);
       expect(decide).toHaveBeenLastCalledWith({
         chats: 1,
         waitingSince: ago(10),
@@ -462,10 +464,142 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
 
       // Once the reservation ends, only the message nobody got counts.
       const later = new Date(reserveUntil.getTime() + 1);
-      await sut.announce(device.deviceId, { ...window, now: later }, decide);
+      await sut.announce(
+        device.deviceId,
+        { ...window, now: later },
+        [],
+        decide,
+      );
       expect(decide).toHaveBeenLastCalledWith({
         chats: 2,
         waitingSince: ago(10),
+      });
+    });
+
+    describe("by who has the chat", () => {
+      const accountEvents = () =>
+        prisma.account_event.findMany({
+          where: { account_id: device.accountId, type: "chats.waiting" },
+          orderBy: { assignee_agent_id: "asc" },
+        });
+      const addAgent = async (key: string) =>
+        (
+          await prisma.agent.create({
+            data: {
+              account_id: device.accountId,
+              key,
+              name: key,
+              color: 0,
+              policy: {},
+              source: "DASHBOARD",
+            },
+          })
+        ).id;
+      const give = async (
+        jid: string,
+        to: { assignee_agent_id?: string; assignee_user_id?: string },
+      ) => {
+        await prisma.chat.update({
+          where: { id: await chatIdOf(jid) },
+          data: to,
+        });
+      };
+      let agentId: string;
+      let otherId: string;
+
+      beforeEach(async () => {
+        for (const jid of ["bia@lid", "leo@lid"]) {
+          await addChat(jid);
+          await addMessage(jid, 5);
+        }
+        agentId = await addAgent("sdr");
+        otherId = await addAgent("suporte");
+        const user = await prisma.user.create({
+          data: {
+            account_id: device.accountId,
+            name: "Ana",
+            email: `${randomUUID()}@example.com`,
+            memberships: {
+              create: { account_id: device.accountId, role: "USER" },
+            },
+          },
+        });
+        await give("ana@lid", { assignee_agent_id: agentId });
+        await give("bia@lid", { assignee_user_id: user.id });
+        await give("leo@lid", { assignee_agent_id: otherId });
+      });
+
+      it("the agent that listens in its queue, the device for the rest, nobody for a member's", async () => {
+        const told = () =>
+          sut.announce(device.deviceId, window, [agentId], always);
+        expect(await told()).toBe(true);
+        expect(await accountEvents()).toMatchObject([
+          {
+            assignee_agent_id: agentId,
+            actor_agent_id: null,
+            source: "system",
+            contact_id: null,
+            chat_id: null,
+            payload: {
+              channel: "WHATSAPP",
+              deviceId: device.deviceId,
+              reason: "chat_limit",
+              chats: 1,
+              waitingSince: ago(20).toISOString(),
+            },
+          },
+        ]);
+        // The group, with nobody, and the chat of the agent that does not listen.
+        expect(await events()).toMatchObject([
+          { type: "chats.waiting", payload: { chats: 2 } },
+        ]);
+        expect(await told()).toBe(false);
+
+        // The member lets it go: it waits for anyone, and nobody was told.
+        await prisma.chat.update({
+          where: { id: await chatIdOf("bia@lid") },
+          data: { assignee_user_id: null },
+        });
+        expect(await told()).toBe(true);
+        expect(await events()).toHaveLength(2);
+      });
+
+      it("each by its own count and wait: one does not take the other along", async () => {
+        const decide = vi.fn((summary: UnannouncedSummary) =>
+          summary.waitingSince <= ago(20) ? always(summary) : null,
+        );
+        expect(
+          await sut.announce(
+            device.deviceId,
+            window,
+            [agentId, otherId],
+            decide,
+          ),
+        ).toBe(true);
+        expect(decide).toHaveBeenCalledTimes(3);
+        expect(await accountEvents()).toMatchObject([
+          { assignee_agent_id: agentId },
+        ]);
+        expect(await events()).toEqual([]);
+        // What was not told yet still counts.
+        const later = vi.fn().mockReturnValue(null);
+        await sut.announce(device.deviceId, window, [agentId, otherId], later);
+        expect(later.mock.calls).toEqual([
+          [{ chats: 1, waitingSince: ago(10) }],
+          [{ chats: 1, waitingSince: ago(5) }],
+        ]);
+      });
+
+      it("the list of an agent has its chats and the ones with nobody", async () => {
+        expect(await waiting({ agentId })).toEqual(["ana@lid", "team@g.us"]);
+        expect(await waiting({ agentId: otherId })).toEqual([
+          "team@g.us",
+          "leo@lid",
+        ]);
+        expect(await waiting()).toHaveLength(4);
+        const reserveUntil = new Date(now.getTime() + 10 * MINUTE);
+        await waiting({ agentId, reserveUntil });
+        expect(await waiting({ agentId: otherId })).toEqual(["leo@lid"]);
       });
     });
 
@@ -473,7 +607,7 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
       // Postgres refuses this character in a JSON.
       const decide = () => ({ broken: "\u0000" }) as never;
       await expect(
-        sut.announce(device.deviceId, window, decide),
+        sut.announce(device.deviceId, window, [], decide),
       ).rejects.toThrow();
       expect(await announce()).toBe(true);
     });
@@ -726,7 +860,8 @@ describe.skipIf(noTestDatabase)("PrismaRepliesRepository (Postgres)", () => {
 
     it("is reserved, announced once and dismissed like the others", async () => {
       const id = await add(10);
-      const announceIt = () => sut.announce(device.deviceId, official, always);
+      const announceIt = () =>
+        sut.announce(device.deviceId, official, [], always);
       expect(await announceIt()).toBe(true);
       expect(await announceIt()).toBe(false);
       expect(await events()).toMatchObject([

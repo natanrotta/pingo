@@ -5,6 +5,7 @@ import { AGENT_EVENT_TYPES, readableEventTypes } from "@pingo/shared-types";
 import { FeatureContext } from "@/core/access/FeatureContext";
 import { EventTypesField } from "@/shared/components/forms/EventTypesField";
 import { SwitchRow } from "@/shared/components/forms/SwitchRow";
+import { Notice } from "@/shared/components/ui/Notice";
 import type {
   AgentEventType,
   AgentHears,
@@ -51,6 +52,9 @@ export function AgentHearsFields({
         {t("agent.hears.description")}
       </Text>
       <EventTypesField options={options} value={heard} onChange={handleHeard} />
+      {formData.hears["chats.waiting"] ? (
+        <Notice tone="info">{t("agent.hears.waitingNote")}</Notice>
+      ) : null}
       <Stack gap="4">
         <SwitchRow
           isFlush

@@ -42,6 +42,7 @@ export interface UnansweredFilter {
   deviceId?: string | undefined;
   /** Only the chats that wait since a moment of this period. */
   since?: Partial<ReportPeriod> | undefined;
+  assignee?: AssigneeFilter | undefined;
   includeGroups: boolean;
   limit: number;
 }

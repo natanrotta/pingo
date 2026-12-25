@@ -315,6 +315,58 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     ]);
   });
 
+  it("the chats that wait are a work of their device, for who reads its channel", async () => {
+    await gather(
+      { type: "device", id: device.deviceId },
+      { type: "chats.waiting", payload: { channel: "WHATSAPP" } },
+    );
+    const { name } = await prisma.device.findUniqueOrThrow({
+      where: { id: device.deviceId },
+    });
+    const seen = async (modules: PlatformFeature[]) =>
+      (await works.list(queue, { limit: 5, modules })).items.map(
+        (work) => work.toJSON().subject,
+      );
+    expect(await seen(["INBOX", "WHATSAPP_QR"])).toEqual([
+      { type: "device", id: device.deviceId, label: name },
+    ]);
+    expect(await seen(["INBOX", "INSTAGRAM"])).toEqual([]);
+    expect(await seen(["CONTACTS", "WHATSAPP_QR"])).toEqual([]);
+  });
+
+  it.each(["discard", "discardStale"] as const)(
+    "chats an agent will not hear of any more are told again (%s)",
+    async (how) => {
+      const at = new Date();
+      const add = (agentId: string | null) =>
+        addWhatsAppChat(device, `${randomUUID()}@lid`, {
+          assignee_agent_id: agentId,
+          announced_at: at,
+        });
+      const mine = await add(queue.agentId);
+      const others = [await add(null), await add(await addAgent())];
+      await gather(
+        { type: "device", id: device.deviceId },
+        { type: "chats.waiting", dueAt: at },
+      );
+      if (how === "discard") await works.discard(queue, "paused");
+      else {
+        await prisma.agent.update({
+          where: { id: queue.agentId },
+          data: { active: false },
+        });
+        await works.discardStale(at);
+      }
+      const told = await prisma.chat.findMany({
+        where: { id: { in: [mine, ...others].map(({ id }) => id) } },
+        select: { id: true, announced_at: true },
+      });
+      expect(
+        told.filter((chat) => !chat.announced_at).map(({ id }) => id),
+      ).toEqual([mine.id]);
+    },
+  );
+
   it("keeps the type of every event, each once, past those it links", async () => {
     const subject = deal();
     await gather(subject, { type: "deal.assigned" });

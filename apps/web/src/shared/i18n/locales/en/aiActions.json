@@ -156,7 +156,8 @@
       "deletedDevice": "A device you chose was deleted and no longer tells the agent.",
       "noDevice": "Choose at least one device.",
       "confirmsDone": "It ends only when the agent confirms",
-      "confirmsDoneHint": "Each delivery stays with it until it calls work_done. With no answer in 30 minutes, it shows as No answer. When off, it is enough that the webhook accepts it."
+      "confirmsDoneHint": "Each delivery stays with it until it calls work_done. With no answer in 30 minutes, it shows as No answer. When off, it is enough that the webhook accepts it.",
+      "waitingNote": "The notice of waiting chats only works on devices whose \"Scheduled webhook\" is on, in the Webhooks tab of the device. The limits are the ones set there."
     },
     "queue": {
       "description": "What waits for the agent, what is with it and what has ended.",
@@ -199,7 +200,8 @@
         "contact": "Contact",
         "chat": "Chat",
         "action": "Request",
-        "batch": "Mass operation"
+        "batch": "Mass operation",
+        "device": "Device"
       },
       "statuses": {
         "gathering": "Gathering",

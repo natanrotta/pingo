@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AssigneeFilter } from "@pingo/shared-types";
 import { recordChatActivity } from "@core/database/chat-activity";
 import { prisma } from "@core/database/prisma/prisma-client";
 import type { chat as PrismaChat, Prisma } from "@generated/prisma/client";
@@ -195,6 +196,27 @@ describe.skipIf(noTestDatabase)(
             deviceId: other.deviceId,
           }),
         ).toEqual({ total: 0, chats: [] });
+
+        const agent = await prisma.agent.create({
+          data: {
+            account_id: device.accountId,
+            key: "sdr",
+            name: "SDR",
+            color: 0,
+            source: "DASHBOARD",
+          },
+        });
+        await prisma.chat.update({
+          where: { id: ana.id },
+          data: { assignee_agent_id: agent.id },
+        });
+        const of = async (assignee: AssigneeFilter) =>
+          (
+            await sut.listUnanswered(device.accountId, { ...filter, assignee })
+          ).chats.map(({ id }) => id);
+        expect(await of({ agentId: agent.id })).toEqual([ana.id]);
+        expect(await of("none")).toEqual([bia.id]);
+        expect(await of("user")).toEqual([]);
       });
     });
 

@@ -4,7 +4,7 @@ import { container } from "tsyringe";
 import {
   ACCOUNT_EVENT_TYPES,
   channelsFor,
-  isMessageEvent,
+  HISTORY_EVENT_TYPES,
   PLATFORM_FEATURES,
   readableEventTypes,
 } from "@pingo/shared-types";
@@ -38,7 +38,7 @@ export const EVENTS_TOOLS: WhatsAppTool[] = [
         type: "array",
         items: { type: "string", enum: [...ACCOUNT_EVENT_TYPES] },
         description:
-          "Absent: every type but the ones of a message (chat.message_*), which you ask for by name.",
+          "Absent: every type but the ones of a message (chat.message_*) and chats.waiting, which you ask for by name.",
       },
       contactId: { type: "string", description: "From contacts_list." },
       dealId: { type: "string", description: "From deals_list." },
@@ -60,7 +60,7 @@ export const EVENTS_TOOLS: WhatsAppTool[] = [
       const events = await feed.list(access.accountId, {
         ...filter,
         types: readable.filter((type) =>
-          types ? types.includes(type) : !isMessageEvent(type),
+          (types ?? HISTORY_EVENT_TYPES).some((wanted) => wanted === type),
         ),
         channels: channelsFor(features),
       });

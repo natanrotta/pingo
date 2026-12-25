@@ -8,6 +8,7 @@ import type { AssigneeDTO } from "./assignee.js";
 import type { ContactSource } from "./contacts.js";
 import type { StoredMessageType } from "./conversations.js";
 import type { DeviceType } from "./devices.js";
+import type { WaitingReason } from "./events.js";
 import type { PlatformFeature } from "./features.js";
 
 /**
@@ -59,6 +60,9 @@ export const ACCOUNT_EVENT_TYPES = [
   "chat.updated",
   "chat.deleted",
   ...MESSAGE_EVENT_TYPES,
+  /** Chats of an agent that wait for an answer, in one device. Told to that
+   *  agent: the ones with nobody are the device's own notice (`onWaiting`). */
+  "chats.waiting",
   "action.requested",
   "action.decided",
   "action.failed",
@@ -75,11 +79,15 @@ export const isMessageEvent = (
 ): type is MessageEventType =>
   (MESSAGE_EVENT_TYPES as readonly string[]).includes(type);
 
-/** What a history shows. */
-export type HistoryEventType = Exclude<AccountEventType, MessageEventType>;
+/** What a history shows: not what is only told. */
+export type HistoryEventType = Exclude<
+  AccountEventType,
+  MessageEventType | "chats.waiting"
+>;
 
 export const HISTORY_EVENT_TYPES = ACCOUNT_EVENT_TYPES.filter(
-  (type): type is HistoryEventType => !isMessageEvent(type),
+  (type): type is HistoryEventType =>
+    !isMessageEvent(type) && type !== "chats.waiting",
 );
 
 /** The surface a change came through: `whatsapp` is an answer to a notice,
@@ -110,6 +118,7 @@ export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number];
 export const accountEventKind = (type: AccountEventType): AccountEventKind => {
   const [subject] = type.split(".");
   if (subject === "lead") return "deal";
+  if (subject === "chats") return "chat";
   return subject === "contact" || subject === "deal" || subject === "chat"
     ? subject
     : "agent";
@@ -262,6 +271,17 @@ export interface AccountEventPayloads {
     messageId: string | null;
     messageType: StoredMessageType | null;
     removed: boolean;
+  };
+  /** They had not been told yet. */
+  "chats.waiting": {
+    channel: DeviceType;
+    deviceId: string;
+    deviceName: string;
+    reason: WaitingReason;
+    /** How many of them. */
+    chats: number;
+    /** When the oldest message that was not told yet was sent. */
+    waitingSince: string;
   };
   /** An agent asked for a person's yes. */
   "action.requested": { kind: string; title: string };

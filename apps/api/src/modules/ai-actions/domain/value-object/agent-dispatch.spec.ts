@@ -123,6 +123,19 @@ describe("planDispatch", () => {
       expect(held(at(most))).toEqual(["wrote"]);
     });
 
+    it("so do the chats that wait in a device", () => {
+      const waits = waitingWork("waits", {
+        subject: { type: "device", id: "dev-1" },
+        eventTypes: ["chats.waiting"],
+      });
+      const given = givenAt(waits.subject, 1, 2, 3, 4).map((work) => ({
+        ...work,
+        eventTypes: waits.eventTypes,
+      }));
+      const plan = planDispatch(queueState([waits], { given }), LIMITS, NOW);
+      expect(ids(plan.give)).toEqual(["waits"]);
+    });
+
     it("and what agents do in the same chat do not count for each other", () => {
       const passed = waitingWork("passed", {
         subject: chat,

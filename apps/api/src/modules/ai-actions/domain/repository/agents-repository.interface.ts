@@ -3,6 +3,7 @@ import type {
   AgentPolicy,
   AgentReachDTO,
   AgentSource,
+  PlatformFeature,
 } from "@pingo/shared-types";
 import type { Agent } from "../entity/agent.entity";
 
@@ -73,6 +74,12 @@ export interface IAgentsRepository {
     stop: { gone: boolean; max: number },
   ): Promise<"failures" | "gone" | null>;
   listAdmins(accountId: string): Promise<AccountAdmin[]>;
+  /** System-triggered. The agents of these accounts whose queue takes works,
+   *  where all of these modules are on. */
+  listTakingWorkInternal(
+    accountIds: string[],
+    modules: readonly PlatformFeature[],
+  ): Promise<Agent[]>;
   /** System-triggered. The agents with something the brake stopped, of which
    *  nobody was told since `before`: each goes to one caller. */
   claimLoopNotices(before: Date): Promise<Agent[]>;

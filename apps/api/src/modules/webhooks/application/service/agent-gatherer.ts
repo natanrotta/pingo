@@ -31,6 +31,8 @@ const AT_ONCE: readonly AgentEventType[] = [
   "handoff.assumed",
   "handoff.closed",
   "lead.received",
+  // They waited as long as the device lets them.
+  "chats.waiting",
 ];
 /** So that what comes with it goes with it: a deal and its chat, passed on in
  *  one go. */
@@ -85,6 +87,12 @@ const subjectOf = (event: AgentEvent): WorkSubject | null => {
   }
   if (event.type.startsWith("contact.")) {
     return contactId ? { type: "contact", id: contactId } : null;
+  }
+  if (event.type === "chats.waiting") {
+    const { payload } = event;
+    return "deviceId" in payload && payload.deviceId
+      ? { type: "device", id: payload.deviceId }
+      : null;
   }
   // A chat, or a handoff, which is of a chat or of a deal.
   if (chatId) return { type: "chat", id: chatId };

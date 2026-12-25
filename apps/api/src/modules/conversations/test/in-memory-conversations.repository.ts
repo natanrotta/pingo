@@ -1,4 +1,8 @@
-import type { UserAvatarRef, DeviceType } from "@pingo/shared-types";
+import type {
+  AssigneeFilter,
+  DeviceType,
+  UserAvatarRef,
+} from "@pingo/shared-types";
 import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
 import {
   agentOrigin,
@@ -58,6 +62,16 @@ const chatPropsOf = ({
   deletedAt: _deletedAt,
   ...row
 }: ChatRow): ChatProps => propsOf(row);
+
+const isWith = (
+  current: ChatAssignee | null,
+  assignee: AssigneeFilter | undefined,
+): boolean => {
+  if (assignee === undefined) return true;
+  if (assignee === "none") return current === null;
+  if (assignee === "user") return current?.type === "user";
+  return current?.type === "agent" && current.id === assignee.agentId;
+};
 
 /** Newest first, the id breaking a tie. */
 const newestFirst = (
@@ -267,13 +281,6 @@ export class InMemoryConversationsRepository implements IConversationsRepository
       limit,
     }: InboxFilter,
   ): Promise<InboxPage> {
-    const isWith = (chat: ChatRow): boolean => {
-      const current = chat.assignee ?? null;
-      if (assignee === undefined) return true;
-      if (assignee === "none") return current === null;
-      if (assignee === "user") return current?.type === "user";
-      return current?.type === "agent" && current.id === assignee.agentId;
-    };
     const term = searchFold(search ?? "");
     const tabs: Record<InboxFilter["tab"], (chat: ChatRow) => boolean> = {
       all: () => true,
@@ -292,7 +299,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
           (!types || types.includes(chat.type)) &&
           (!chatIds || chatIds.includes(chat.id)) &&
           tabs[tab](chat) &&
-          isWith(chat) &&
+          isWith(chat.assignee ?? null, assignee) &&
           (!from ||
             (chat.lastMessageAt !== null && chat.lastMessageAt >= from)) &&
           (!to || (chat.lastMessageAt !== null && chat.lastMessageAt <= to)) &&
@@ -799,7 +806,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
 
   async listUnanswered(
     accountId: string,
-    { deviceId, since, includeGroups, limit }: UnansweredFilter,
+    { deviceId, since, assignee, includeGroups, limit }: UnansweredFilter,
   ): Promise<UnansweredChats> {
     const found = this.chats
       .flatMap((chat) =>
@@ -808,6 +815,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
         chat.waitingSince &&
         (!deviceId || chat.deviceId === deviceId) &&
         (includeGroups || !chat.isGroup) &&
+        isWith(chat.assignee ?? null, assignee) &&
         (!since?.from || chat.waitingSince >= since.from) &&
         (!since?.to || chat.waitingSince < since.to)
           ? [{ id: chat.id, since: chat.waitingSince }]

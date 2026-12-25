@@ -998,6 +998,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
           since: new Date(Date.now() - 60 * 60_000),
           now: new Date(),
         },
+        [],
         ({ chats, waitingSince }) => ({
           reason: "chat_limit",
           chats,
