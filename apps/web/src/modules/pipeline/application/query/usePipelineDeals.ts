@@ -421,11 +421,13 @@ export function useSetDealAssignee(pipelineId: string) {
   });
 }
 
-/** What happened to a deal, the newest first; read when its tab opens. */
+/** What happened to a deal, the newest first. Read again each time its tab
+ *  opens: the custom fields and the tags of the deal write in it too. */
 export function useDealHistory(pipelineId: string, id: string) {
   return useQuery({
     queryKey: queryKeys.pipeline.dealHistory(pipelineId, id),
     queryFn: ({ signal }) => repositories.pipeline.getDealHistory(id, signal),
+    staleTime: 0,
   });
 }
 

@@ -1,5 +1,8 @@
 import type { AssigneeFilter, DeviceType, InboxTab } from "@pingo/shared-types";
-import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import type {
+  AssigneeTarget,
+  ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import type { ReadReceiptTarget } from "../provider/channel.interface";
 import { Chat } from "../entity/chat.entity";
 import { ChatMessage } from "../entity/chat-message.entity";
@@ -255,8 +258,8 @@ export interface IConversationsRepository {
   ): Promise<ChatMessage[]>;
   /**
    * Gives a live chat of the account to the user, to an agent or to nobody
-   * (`null`). It writes, and tells the dashboard (`chat.updated`), only when
-   * that changes who the chat is with. A user is checked to be the account's
+   * (`null`). It writes, tells the dashboard (`chat.updated`) and logs the
+   * event, only when that changes who the chat is with. A user is checked to be the account's
    * here; an agent is the caller's to check (the database only refuses one of
    * another account).
    */
@@ -264,6 +267,7 @@ export interface IConversationsRepository {
     accountId: string,
     chatId: string,
     assignee: AssigneeTarget,
+    origin: ChangeOrigin,
   ): Promise<SetAssigneeResult>;
   /**
    * An agent is about to write in the chat: one with nobody becomes its own,
@@ -275,12 +279,12 @@ export interface IConversationsRepository {
     chatId: string,
     agentId: string,
   ): Promise<ChatClaim>;
-  /** Every chat of the agent, the deleted ones too, goes to the account's
-   *  user, or to nobody with `null` (an agent that is deleted leaves none behind). Returns how many. */
-  reassignAgentChats(
+  /** Every live chat of the agent is left with nobody, each with its event.
+   *  Returns how many. */
+  releaseAgentChats(
     accountId: string,
     agentId: string,
-    userId: string | null,
+    origin: ChangeOrigin,
   ): Promise<number>;
   /** How many live chats each agent of the account has; one with none is
    *  absent. */

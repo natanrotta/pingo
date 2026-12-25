@@ -7,8 +7,8 @@ import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/ag
 import type {
   AssigneeTarget,
   ChangeOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
-import type { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
+} from "@modules/activity/domain/value-object/actor";
+import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
 import { dealAssignedEvent } from "@modules/pipeline/application/service/deal-events";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { dealNotFound } from "@modules/pipeline/domain/value-object/pipeline-errors";
@@ -34,9 +34,8 @@ const isWith = (
 
 /**
  * Gives a deal to the account's user, to an agent (a live and active one) or
- * to nobody. The history gets `assigned` when the author took it for itself,
- * else `passed_on`, with the names of the moment; a deal already with the
- * target is left as it is, with no event.
+ * to nobody. The history gets `deal.assigned`, with the names of the moment; a
+ * deal already with the target is left as it is, with no event.
  */
 @injectable()
 export class AssignDealUseCase {
@@ -45,8 +44,8 @@ export class AssignDealUseCase {
     private readonly deals: IDealsRepository,
     @inject(DI_TOKENS.AgentsRepository)
     private readonly agents: IAgentsRepository,
-    @inject(DI_TOKENS.CrmEventRecorder)
-    private readonly history: CrmEventRecorder,
+    @inject(DI_TOKENS.DealHistory)
+    private readonly history: IDealHistory,
     @inject(CloseHandoffsUseCase)
     private readonly handoffs: CloseHandoffsUseCase,
   ) {}
@@ -74,15 +73,13 @@ export class AssignDealUseCase {
     const updated = await this.history.atomic(async () => {
       const assignment = await this.deals.assign(accountId, dealId, assignee);
       if (!assignment) throw dealNotFound();
-      const to = assignment.deal.assignee;
       // Someone else gave it to the same target meanwhile: theirs is the event.
       if (!assignment.changed) return assignment;
       await this.history.record(
         dealAssignedEvent(
           accountId,
           assignment.deal,
-          assignee,
-          { to, from: assignment.from },
+          assignment.from,
           origin,
           new Date(),
         ),

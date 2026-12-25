@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { appendAccountEvents } from "@core/database/append-account-event";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { CrmEvent } from "@modules/pipeline/domain/entity/crm-event.entity";
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
+import { PrismaAccountEventsRepository } from "@modules/activity/infrastructure/repository/prisma-account-events.repository";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import { noTestDatabase } from "@test/database";
-import { PrismaCrmEventsRepository } from "./prisma-crm-events.repository";
 import { PrismaDealsRepository } from "./prisma-deals.repository";
 import { PrismaPipelineGroupsRepository } from "./prisma-pipeline-groups.repository";
 import { PrismaPipelinesRepository } from "./prisma-pipelines.repository";
@@ -12,7 +13,7 @@ describe.skipIf(noTestDatabase)("pipeline reports (Postgres)", () => {
   const groups = new PrismaPipelineGroupsRepository();
   const pipelines = new PrismaPipelinesRepository();
   const deals = new PrismaDealsRepository();
-  const events = new PrismaCrmEventsRepository();
+  const events = new PrismaAccountEventsRepository();
 
   let accountId: string;
   let otherAccountId: string;
@@ -75,15 +76,13 @@ describe.skipIf(noTestDatabase)("pipeline reports (Postgres)", () => {
     on: Date,
     account = accountId,
   ) =>
-    events.insert(
-      new CrmEvent({
-        id: randomUUID(),
+    prisma.$transaction((tx) =>
+      appendAccountEvents(tx, {
         accountId: account,
         dealId,
         contactId,
-        type: "stage_moved",
-        origin: { actor: null, source: "system" },
-        aiActionId: null,
+        type: "deal.stage_moved",
+        origin: SYSTEM_ORIGIN,
         payload: {
           fromStageId: from.id,
           fromStageName: from.name,

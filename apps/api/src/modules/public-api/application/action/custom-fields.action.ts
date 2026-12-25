@@ -208,7 +208,7 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
         frozenArgs: { templateId, ids, updatedAt: template.updatedAt },
       };
     },
-    execute: ({ ids, templateId }, { accountId, agentId }) => {
+    execute: ({ ids, templateId }, { accountId, agentId, origin }) => {
       const work =
         kind === "deal"
           ? container.resolve<IAgentWorkGateway>(DI_TOKENS.AgentWorkGateway)
@@ -219,6 +219,7 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
         templateId,
         ids,
         action: "link",
+        origin,
         beforeEach: work
           ? (id) => work.claimDeal(accountId, id, agentId)
           : undefined,

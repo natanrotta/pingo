@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import type { PipelineWebhookProps } from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
@@ -95,6 +96,7 @@ describe("TestPipelineWebhookUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     const deal = await world.deals.create("a", {
       pipelineId: world.pipelineId,
@@ -126,6 +128,7 @@ describe("TestPipelineWebhookUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     expect(await test(lead)).toMatchObject({
       existingContactName: "Ana Souza",
@@ -153,6 +156,7 @@ describe("TestPipelineWebhookUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     expect(await noReuse.test(lead)).toMatchObject({
       existingContactName: null,
@@ -168,6 +172,7 @@ describe("TestPipelineWebhookUseCase", () => {
       phone: parsePhone("+5548991023381"),
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     expect((await otherEmail.test(lead)).error).toBe(
       ErrorCodes.CONTACT_PHONE_TAKEN,

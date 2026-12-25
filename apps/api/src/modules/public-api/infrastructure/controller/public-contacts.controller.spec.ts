@@ -45,6 +45,7 @@ describe("PublicContactsController", () => {
       accountId: "acc-1",
       rows: [{ email: "ana@x.com" }],
       source: "API",
+      origin: { actor: null, source: "api" },
     });
     expect(status).toHaveBeenCalledWith(200);
     expect(json).toHaveBeenCalledWith({ ok: true, data: { created: 1 } });
@@ -65,6 +66,7 @@ describe("PublicContactsController", () => {
       action: "addTag",
       tagId: "t",
       accountId: "acc-1",
+      origin: { actor: null, source: "api" },
     });
   });
 

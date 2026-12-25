@@ -1,4 +1,5 @@
-import type { CrmEventSource } from "@pingo/shared-types";
+import { randomUUID } from "node:crypto";
+import type { AccountEventSource } from "@pingo/shared-types";
 
 /**
  * Who did something to a chat or a deal: the account's user, an agent of the
@@ -14,17 +15,25 @@ export type AssigneeTarget =
 /** The author of a change and the surface it came through. */
 export interface ChangeOrigin {
   actor: Actor;
-  source: CrmEventSource;
+  source: AccountEventSource;
   /** The agent's action the change is part of: its history lines open it. */
   aiActionId?: string;
+  /** The mass operation it is part of: one id for all its records. */
+  batchId?: string;
 }
+
+/** The same origin for every record of a mass operation. */
+export const inBatch = (
+  origin: ChangeOrigin,
+  batchId: string = randomUUID(),
+): ChangeOrigin => ({ ...origin, batchId: origin.batchId ?? batchId });
 
 /** A change made by Pingo itself, with no author. */
 export const SYSTEM_ORIGIN: ChangeOrigin = { actor: null, source: "system" };
 
 export const userOrigin = (
   userId: string,
-  source: CrmEventSource = "dashboard",
+  source: AccountEventSource = "dashboard",
 ): ChangeOrigin => ({ actor: { type: "user", userId }, source });
 
 export const agentOrigin = (agentId: string): ChangeOrigin => ({

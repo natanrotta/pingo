@@ -38,7 +38,7 @@ describe("DEALS_ACTIONS", () => {
         ...extra,
       }),
     );
-  const types = () => world.recorder.jobs().map(({ type }) => type);
+  const types = () => world.recorder.events.map(({ type }) => type);
 
   beforeEach(async () => {
     world = await crmWorld(instances);
@@ -181,13 +181,15 @@ describe("DEALS_ACTIONS", () => {
       },
     });
     // The history line of the deal opens the action.
-    expect(world.recorder.jobs()[0]).toMatchObject({
-      type: "deal_created",
-      actorAgentId: world.agent.id,
-      source: "mcp",
-      aiActionId: row?.id,
+    expect(world.recorder.events[0]).toMatchObject({
+      type: "deal.created",
+      origin: {
+        actor: { type: "agent", agentId: world.agent.id },
+        source: "mcp",
+        aiActionId: row?.id,
+      },
     });
-    expect(types()).toEqual(["deal_created", "assigned"]);
+    expect(types()).toEqual(["deal.created", "deal.assigned"]);
   });
 
   it("refuses a deal for nobody, in no stage, or born in the last stage", async () => {
@@ -309,7 +311,7 @@ describe("DEALS_ACTIONS", () => {
       targetType: "deal",
       targetLabel: "Ana",
     });
-    expect(types()).toContain("stage_moved");
+    expect(types()).toContain("deal.stage_moved");
   });
 
   it("refuses a move that is not what the agent saw", async () => {
@@ -374,9 +376,9 @@ describe("DEALS_ACTIONS", () => {
       fromStageId: world.base.id,
     });
     expect(world.deals.rows.get(deal.id)?.stageId).toBe(world.base.id);
-    expect(world.ai.work.dealEvents.map(({ event }) => event.type)).toEqual([
-      "action_required",
-      "action_required",
+    expect(world.ai.actions.logged.map(({ type }) => type)).toEqual([
+      "action.requested",
+      "action.requested",
     ]);
 
     // The user drags it to the stage the first request asked for.
@@ -489,7 +491,7 @@ describe("DEALS_ACTIONS", () => {
       lostReason: "Preço",
     });
     expect(types()).toEqual(
-      expect.arrayContaining(["won", "reopened", "lost"]),
+      expect.arrayContaining(["deal.won", "deal.reopened", "deal.lost"]),
     );
   });
 
@@ -530,7 +532,7 @@ describe("DEALS_ACTIONS", () => {
       deleted: true,
     });
     expect(world.deals.rows.has(deal.id)).toBe(false);
-    expect(types()).toContain("removed");
+    expect(types()).toContain("deal.removed");
     await expect(
       world.approve(DEALS_ACTIONS, pending.actionId),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
@@ -565,7 +567,7 @@ describe("DEALS_ACTIONS", () => {
         ],
       },
     });
-    expect(types()).toContain("passed_on");
+    expect(types().at(-1)).toBe("deal.assigned");
 
     await world.deals.assign("a", deal.id, {
       type: "agent",

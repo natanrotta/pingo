@@ -14,6 +14,7 @@ import emailMarketing from "./emailMarketing.json";
 import customFields from "./customFields.json";
 import pipeline from "./pipeline.json";
 import aiActions from "./aiActions.json";
+import activity from "./activity.json";
 
 export default {
   common: common,
@@ -30,4 +31,5 @@ export default {
   customFields: customFields,
   pipeline: pipeline,
   aiActions: aiActions,
+  activity: activity,
 } as const;

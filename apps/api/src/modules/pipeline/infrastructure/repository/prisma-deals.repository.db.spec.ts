@@ -1,5 +1,9 @@
+import {
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { Client } from "pg";
-import { PrismaDealTransaction } from "./deal-transaction";
+import { PrismaDealHistory } from "./deal-transaction";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { sqlStateOf } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
@@ -7,7 +11,10 @@ import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase } from "@test/database";
 import type { DealStatus } from "@pingo/shared-types";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
-import type { DealColumnQuery } from "@modules/pipeline/domain/repository/deals-repository.interface";
+import type {
+  DealColumnQuery,
+  DealTagsChange,
+} from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { PrismaDealsRepository } from "./prisma-deals.repository";
 import { PrismaPipelineGroupsRepository } from "./prisma-pipeline-groups.repository";
 import { PrismaPipelinesRepository } from "./prisma-pipelines.repository";
@@ -73,25 +80,19 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       tagIds,
     }))!;
 
-  it("commits the history and the deal together, without a queue", async () => {
-    const unit = new PrismaDealTransaction();
+  it("commits the history and the deal together", async () => {
+    const unit = new PrismaDealHistory();
     const create = async (fail: boolean) =>
       unit.atomic(async () => {
         const deal = await newDeal(base);
-        const event = {
-          id: deal.id,
+        await unit.record({
           accountId,
           dealId: deal.id,
           contactId,
-          type: "won",
-          source: "system",
-          actorUserId: null,
-          actorAgentId: null,
-          aiActionId: null,
+          type: "deal.won",
           payload: {},
-          occurredAt: new Date().toISOString(),
-        } as const;
-        await unit.append([event, event]);
+          origin: SYSTEM_ORIGIN,
+        });
         if (fail) throw new Error("interrupted");
         return deal.id;
       });
@@ -100,11 +101,11 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       0,
     );
     expect(
-      await prisma.crm_event.count({ where: { account_id: accountId } }),
+      await prisma.account_event.count({ where: { account_id: accountId } }),
     ).toBe(0);
     const id = await create(false);
     expect(
-      await prisma.crm_event.count({
+      await prisma.account_event.count({
         where: { account_id: accountId, deal_id: id },
       }),
     ).toBe(1);
@@ -158,11 +159,19 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       }),
     ).toEqual([{ value: "2026-12-31" }]);
   });
-  const setStatus = (
+  const setStatus = async (
     id: string,
     status: DealStatus,
     lostReason = null as string | null,
-  ) => deals.changeStatus(accountId, id, { status, lostReason }, new Date());
+  ) =>
+    (
+      await deals.changeStatus(
+        accountId,
+        id,
+        { status, lostReason },
+        new Date(),
+      )
+    )?.after;
 
   const column = (stage: PipelineStage, rest: Partial<DealColumnQuery> = {}) =>
     deals.listColumn(accountId, {
@@ -595,20 +604,35 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       ),
     );
     const deal = await newDeal(base, contactId, [a!.id]);
-    expect(await deals.setTags(accountId, deal.id, [b!.id])).toBe(true);
+    const changeOf = (change: DealTagsChange | null) =>
+      change && [
+        change.added.map(({ label }) => label),
+        change.removed.map(({ label }) => label),
+      ];
+    expect(changeOf(await deals.setTags(accountId, deal.id, [b!.id]))).toEqual([
+      ["B"],
+      ["A"],
+    ]);
+    expect(changeOf(await deals.setTags(accountId, deal.id, [b!.id]))).toEqual([
+      [],
+      [],
+    ]);
     expect((await deals.findById(accountId, deal.id))?.toJSON().tagIds).toEqual(
       [b!.id],
     );
-    expect(await deals.setTags(otherAccountId, deal.id, [])).toBe(false);
-    expect(await deals.changeTag(otherAccountId, deal.id, b!.id, "untag")).toBe(
-      false,
-    );
-    await deals.changeTag(accountId, deal.id, a!.id, "tag");
-    await deals.changeTag(accountId, deal.id, a!.id, "tag");
+    expect(await deals.setTags(otherAccountId, deal.id, [])).toBeNull();
+    expect(
+      await deals.changeTag(otherAccountId, deal.id, b!.id, "untag"),
+    ).toBeNull();
+    const change = async (tagId: string, action: "tag" | "untag") =>
+      changeOf(await deals.changeTag(accountId, deal.id, tagId, action));
+    expect(await change(a!.id, "tag")).toEqual([["A"], []]);
+    expect(await change(a!.id, "tag")).toEqual([[], []]);
     expect(
       (await deals.findById(accountId, deal.id))?.toJSON().tagIds.sort(),
     ).toEqual([a!.id, b!.id].sort());
-    await deals.changeTag(accountId, deal.id, b!.id, "untag");
+    expect(await change(b!.id, "untag")).toEqual([[], ["B"]]);
+    expect(await change(b!.id, "untag")).toEqual([[], []]);
     expect((await deals.findById(accountId, deal.id))?.toJSON().tagIds).toEqual(
       [a!.id],
     );
@@ -631,9 +655,12 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     expect(again.contactId).toBe(contactId);
     expect(again.valueCents).toBeNull();
 
-    expect(await deals.update(accountId, deal.id, { valueCents: 0 })).toBe(
-      true,
-    );
+    expect(
+      await deals.update(accountId, deal.id, { valueCents: 0 }),
+    ).toMatchObject({
+      deal: { valueCents: 0 },
+      valueBefore: 9_999_999_999_999,
+    });
     expect(await deals.findCard(accountId, deal.id)).toMatchObject({
       valueCents: 0,
     });
@@ -641,13 +668,13 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       await deals.update(accountId, deal.id, {
         valueCents: null,
       }),
-    ).toBe(true);
+    ).toMatchObject({ deal: { valueCents: null }, valueBefore: 0 });
     expect(await deals.findCard(accountId, deal.id)).toMatchObject({
       valueCents: null,
     });
-    expect(await deals.update(otherAccountId, deal.id, { valueCents: 1 })).toBe(
-      false,
-    );
+    expect(
+      await deals.update(otherAccountId, deal.id, { valueCents: 1 }),
+    ).toBeNull();
 
     expect(
       await sqlState(
@@ -669,7 +696,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
 
   const order = async (stage: PipelineStage) =>
     (await deals.listByStage(accountId, stage.id)).map((deal) => deal.id);
-  const move = (
+  const change = (
     id: string,
     stage: PipelineStage,
     beforeId?: string,
@@ -681,11 +708,16 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       { stageId: stage.id, beforeId, afterId },
       new Date(),
     );
+  const move = async (...args: Parameters<typeof change>) =>
+    (await change(...args))?.after;
 
   it("moves between the neighbours as they are now, and an anchor gone is the top", async () => {
-    const [, target] = (await stages.save(accountId, pipelineId, [
-      { name: "Proposta", color: "blue" },
-    ]))! as [PipelineStage, PipelineStage];
+    const [, target] = (await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Proposta", color: "blue" }],
+      SYSTEM_ORIGIN,
+    ))! as [PipelineStage, PipelineStage];
     const a = await newDeal(base);
     const b = await newDeal(base);
     const c = await newDeal(base);
@@ -707,6 +739,24 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
     await expect(move(b.id, done)).rejects.toMatchObject({
       code: ErrorCodes.DEAL_STATUS_STAGE_MISMATCH,
     });
+  });
+
+  it("tells each of two moves at once what the deal was before it", async () => {
+    const [, target] = (await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Proposta", color: "blue" }],
+      SYSTEM_ORIGIN,
+    ))! as [PipelineStage, PipelineStage];
+    const { id } = await newDeal(base);
+    const both = await Promise.all([change(id, target), change(id, target)]);
+    expect(both.map((one) => one?.before.stageId).sort()).toEqual(
+      [base.id, target.id].sort(),
+    );
+    expect(both.map((one) => one?.after.stageId)).toEqual([
+      target.id,
+      target.id,
+    ]);
   });
 
   it("queues two moves to one point: both land, in order, with different keys", async () => {
@@ -847,12 +897,15 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
   });
 
   it("makes a stage save wait for a deal being placed, and the other way round", async () => {
-    const custom = (await stages.save(accountId, pipelineId, [
-      { name: "Contato", color: "blue" },
-    ]))![1]!;
+    const custom = (await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Contato", color: "blue" }],
+      SYSTEM_ORIGIN,
+    ))![1]!;
     const deal = await newDeal(custom);
     const results = await Promise.allSettled([
-      stages.save(accountId, pipelineId, []),
+      stages.save(accountId, pipelineId, [], SYSTEM_ORIGIN),
       setStatus(deal.id, "WON"),
       newDeal(base),
     ]);
@@ -1125,7 +1178,7 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       expect(await deals.countDealsByAgent(otherAccountId)).toEqual(new Map());
     });
 
-    it("hands every deal of an agent to a user of the account, and to nobody else", async () => {
+    it("leaves every deal of an agent with nobody, each with its line, only in its account", async () => {
       const [one, two, kept] = [
         await newDeal(base),
         await newDeal(base),
@@ -1134,29 +1187,38 @@ describe.skipIf(noTestDatabase)("pipeline repositories (Postgres)", () => {
       const agentId = await newAgent();
       const other = await newAgent("Outro");
       const userId = await newUser();
-      const stranger = await newUser(otherAccountId);
       for (const deal of [one, two]) {
         await deals.assign(accountId, deal.id, { type: "agent", agentId });
       }
       await deals.assign(accountId, kept.id, { type: "agent", agentId: other });
 
-      expect(await deals.reassignAgentDeals(accountId, agentId, stranger)).toBe(
-        0,
-      );
+      const origin = userOrigin(userId);
       expect(
-        await deals.reassignAgentDeals(otherAccountId, agentId, stranger),
+        await deals.releaseAgentDeals(otherAccountId, agentId, origin),
       ).toBe(0);
-      expect(await deals.reassignAgentDeals(accountId, agentId, userId)).toBe(
-        2,
-      );
+      expect(await deals.releaseAgentDeals(accountId, agentId, origin)).toBe(2);
       for (const deal of [one, two]) {
-        expect((await deals.findById(accountId, deal.id))?.assignee).toEqual({
-          type: "user",
-          id: userId,
-          name: "Ana",
-          avatarRef: "user-12",
-        });
+        expect((await deals.findById(accountId, deal.id))?.assignee).toBeNull();
       }
+      const lines = await prisma.account_event.findMany({
+        where: { account_id: accountId, type: "deal.assigned" },
+      });
+      expect(lines.map(({ deal_id }) => deal_id).sort()).toEqual(
+        [one.id, two.id].sort(),
+      );
+      expect(new Set(lines.map(({ batch_id }) => batch_id)).size).toBe(1);
+      expect(lines[0]).toMatchObject({
+        contact_id: contactId,
+        pipeline_id: pipelineId,
+        actor_user_id: userId,
+        source: "dashboard",
+        batch_id: expect.any(String),
+        payload: {
+          to: null,
+          from: { type: "agent", id: agentId, name: expect.any(String) },
+          taken: false,
+        },
+      });
       expect(
         (await deals.findById(accountId, kept.id))?.assignee,
       ).toMatchObject({

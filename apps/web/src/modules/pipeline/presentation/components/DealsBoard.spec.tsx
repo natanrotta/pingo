@@ -835,6 +835,7 @@ describe("DealsBoard", () => {
       actor: null,
       source: "dashboard",
       aiActionId: null,
+      pipelineName: "Inbound",
       occurredAt: AT,
       ...rest,
     });
@@ -851,18 +852,14 @@ describe("DealsBoard", () => {
       pipeline.getDealHistory.mockResolvedValue({
         events: [
           event("e3", {
-            type: "action_required",
+            type: "action.requested",
             actor: SDR_ASSIGNEE,
             source: "mcp",
             aiActionId: "ac1",
-            payload: {
-              kind: "lose_deal",
-              mode: "approval",
-              title: "Marcar como perdido",
-            },
+            payload: { kind: "lose_deal", title: "Marcar como perdido" },
           }),
           event("e2", {
-            type: "stage_moved",
+            type: "deal.stage_moved",
             actor: { type: "user", id: "u1", name: "Natan" },
             payload: {
               fromStageId: "s0",
@@ -872,7 +869,7 @@ describe("DealsBoard", () => {
             },
           }),
           event("e1", {
-            type: "deal_created",
+            type: "deal.created",
             source: "import",
             payload: {
               pipelineId: "p1",
@@ -891,7 +888,7 @@ describe("DealsBoard", () => {
       );
       const lines = await waitFor(() => {
         const found = Array.from(
-          dialog.querySelectorAll('[data-cy="pipeline-deal-event"]'),
+          dialog.querySelectorAll('[data-cy="activity-event"]'),
         );
         if (found.length === 0) throw new Error("loading");
         return found;
@@ -902,7 +899,8 @@ describe("DealsBoard", () => {
       );
       expect(lines[0]).toHaveTextContent("SDR Bot ·");
       expect(lines[1]).toHaveTextContent("Movido de Base para Proposta");
-      expect(lines[1]).toHaveTextContent("Natan ·");
+      // Its deal is the one open: the line does not name it.
+      expect(lines[1]).toHaveTextContent(/Natan · \d/);
       expect(lines[2]).toHaveTextContent(
         "Negócio criado em Inbound, na etapa Base",
       );
@@ -947,14 +945,13 @@ describe("DealsBoard", () => {
       pipeline.getDealHistory.mockResolvedValue({
         events: [
           event("e1", {
-            type: "action_failed",
+            type: "action.failed",
             actor: SDR_ASSIGNEE,
             source: "mcp",
             aiActionId: "ac1",
             payload: {
               kind: "lose_deal",
               title: "Marcar como perdido",
-              error: null,
             },
           }),
         ],

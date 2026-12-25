@@ -1,3 +1,7 @@
+import {
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { env } from "@core/config";
@@ -440,9 +444,19 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     });
     const toAgent = { type: "agent", agentId: agent.id } as const;
 
-    await conversations.setAssignee(device.accountId, chat.id, toAgent);
+    await conversations.setAssignee(
+      device.accountId,
+      chat.id,
+      toAgent,
+      SYSTEM_ORIGIN,
+    );
     // Already so: nothing to tell.
-    await conversations.setAssignee(device.accountId, chat.id, toAgent);
+    await conversations.setAssignee(
+      device.accountId,
+      chat.id,
+      toAgent,
+      SYSTEM_ORIGIN,
+    );
     await conversations.claimChatForAgent(device.accountId, chat.id, agent.id);
     await settle(tab);
     expect(tab.events).toEqual([updated(chat.id)]);
@@ -457,7 +471,11 @@ describe.skipIf(noTestDatabase)("PgLiveEventsListener (Postgres)", () => {
     expect(tab.events).toEqual([updated(second.id)]);
 
     tab.events = [];
-    await conversations.reassignAgentChats(device.accountId, agent.id, user.id);
+    await conversations.releaseAgentChats(
+      device.accountId,
+      agent.id,
+      userOrigin(user.id),
+    );
     await settle(tab);
     expect(tab.events).toHaveLength(2);
     expect(tab.events).toEqual(

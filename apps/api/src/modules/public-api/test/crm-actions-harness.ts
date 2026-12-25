@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { availableCapacity } from "@test/work-capacity";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
 import {
@@ -51,8 +52,8 @@ import {
   GetPipelineUseCase,
   SavePipelineStagesUseCase,
 } from "@modules/pipeline/application/use-case/pipelines";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
-import { InMemoryCrmEventsRepository } from "@modules/pipeline/test/in-memory-crm-events.repository";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
+import { InMemoryAccountEventsRepository } from "@modules/activity/test/in-memory-account-events.repository";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import {
@@ -107,9 +108,9 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
   const reasons = new InMemoryLostReasonsRepository();
   const templates = new InMemoryCustomFieldTemplatesRepository();
   const agents = new InMemoryAgentsRepository();
-  const events = new InMemoryCrmEventsRepository();
+  const events = new InMemoryAccountEventsRepository();
   const conversations = new InMemoryConversationsRepository(ACCOUNT);
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const { history } = recorder;
 
   const seedAgent = (key: string, overrides = {}) => {
@@ -134,6 +135,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     deals.addContact({ id: contact.id, name });
     return contact;
@@ -200,8 +202,8 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
       DeleteDealUseCase,
       new DeleteDealUseCase(deals, pipelines, stages, history),
     )
-    .set(UpdateDealUseCase, new UpdateDealUseCase(deals))
-    .set(SetDealTagsUseCase, new SetDealTagsUseCase(deals, tags))
+    .set(UpdateDealUseCase, new UpdateDealUseCase(deals, history))
+    .set(SetDealTagsUseCase, new SetDealTagsUseCase(deals, tags, history))
     .set(
       AssignDealUseCase,
       new AssignDealUseCase(deals, agents, history, ai.close),

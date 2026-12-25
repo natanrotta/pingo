@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { ContactDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { UpdateContactDTO } from "@modules/contacts/application/dto/contact.dto";
 import {
   contactNeedsEmailOrPhone,
@@ -16,6 +17,7 @@ import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-r
 export interface UpdateContactInput extends UpdateContactDTO {
   accountId: string;
   id: string;
+  origin: ChangeOrigin;
 }
 
 /** What is absent stays; `null` clears. A name typed here is the user's: the
@@ -37,6 +39,7 @@ export class UpdateContactUseCase {
     phone,
     tagIds,
     avatarRef,
+    origin,
   }: UpdateContactInput): Promise<ContactDTO> {
     const current = await this.contacts.findById(accountId, id);
     if (!current) throw contactNotFound();
@@ -47,13 +50,18 @@ export class UpdateContactUseCase {
     if (tagIds) await assertAccountTags(this.tags, accountId, tagIds);
 
     const renamed = name !== undefined && name !== current.name;
-    const updated = await this.contacts.update(accountId, id, {
-      ...(renamed ? { name, nameSource: "USER" as const } : {}),
-      email,
-      phone: read,
-      tagIds,
-      avatarRef,
-    });
+    const updated = await this.contacts.update(
+      accountId,
+      id,
+      {
+        ...(renamed ? { name, nameSource: "USER" as const } : {}),
+        email,
+        phone: read,
+        tagIds,
+        avatarRef,
+      },
+      origin,
+    );
     // Deleted between the two statements.
     if (!updated) throw contactNotFound();
     return updated.toJSON();

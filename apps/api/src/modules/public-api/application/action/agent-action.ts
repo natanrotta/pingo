@@ -5,7 +5,7 @@ import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import { RunAgentActionUseCase } from "@modules/ai-actions/application/use-case/actions";
 import type { ApprovedActionCall } from "@modules/ai-actions/domain/provider/agent-action-catalog.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   AccountLanguageService,
   type Translate,

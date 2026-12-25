@@ -12,6 +12,8 @@ import type {
   CreateAiActionData,
   IAiActionsRepository,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
+import { actionLogFact } from "@modules/ai-actions/domain/value-object/action-log-fact";
 
 const OPEN: AiActionStatus[] = ["pending", "handoff_open"];
 
@@ -21,6 +23,8 @@ export interface Row extends AiActionProps {
 
 /** In-memory actions for specs: the same rules the database enforces. */
 export class InMemoryAiActionsRepository implements IAiActionsRepository {
+  /** What the account's log got. */
+  readonly logged: NewAccountEvent[] = [];
   readonly rows: Row[] = [];
   readonly events = new Map<string, AiActionEvent[]>();
   /** Message of the notifier → action. */
@@ -82,7 +86,19 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     this.rows.push(row);
     this.push(row.id, "requested");
     if (data.event) this.push(row.id, data.event.type, data.event.detail);
+    this.log(row, data);
     return new AiAction(row);
+  }
+
+  private log(row: Row, change: Parameters<typeof actionLogFact>[1]): void {
+    const fact = actionLogFact({ ...row, agentId: row.agent.id }, change);
+    if (!fact) return;
+    const { accountId, dealId, chatId, contactId, campaignId, pipelineId } =
+      row;
+    this.logged.push({
+      ...{ accountId, dealId, chatId, contactId, campaignId, pipelineId },
+      ...fact,
+    });
   }
 
   private of(accountId: string): Row[] {
@@ -194,6 +210,7 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
       row.decidedAt = data.decidedAt ?? new Date(this.clock);
     }
     this.push(id, data.event.type, data.event.detail);
+    this.log(row, data);
     return new AiAction(row);
   }
 

@@ -4,6 +4,7 @@ import type {
   ContactSource,
   TagMatch,
 } from "@pingo/shared-types";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { NewRecordFields } from "@modules/custom-fields/domain/value-object/custom-field-value";
 import type { PagePosition } from "@shared/util/page-cursor";
 import type { Contact, ContactNameSource } from "../entity/contact.entity";
@@ -45,6 +46,7 @@ export interface CreateContactData {
   source: ContactSource;
   /** Absent, it gets the templates that apply to every new contact. */
   customFields?: NewRecordFields | undefined;
+  origin: ChangeOrigin;
 }
 
 /** What is absent stays; `null` clears. */
@@ -84,7 +86,8 @@ export interface ContactAudienceMember {
  * The e-mail is one live contact's per account (409 `CONTACT_EMAIL_TAKEN`), and
  * so is the phone (409 `CONTACT_PHONE_TAKEN`). A phone that only a deleted
  * contact still holds goes to whom asks for it. Deleting is final: a deleted
- * contact is never brought back, and its chats are deleted with it.
+ * contact is never brought back, and its chats and deals are deleted with it.
+ * Every write logs, in its transaction, what it really changed.
  */
 export interface IContactsRepository {
   list(accountId: string, filter: ContactFilter): Promise<ContactPage>;
@@ -103,8 +106,13 @@ export interface IContactsRepository {
     accountId: string,
     id: string,
     changes: ContactChanges,
+    origin: ChangeOrigin,
   ): Promise<Contact | null>;
-  softDelete(accountId: string, id: string): Promise<boolean>;
+  softDelete(
+    accountId: string,
+    id: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean>;
   /** Each returns how many of the account's live contacts it reached; the
    *  other ids are ignored. */
   bulkTag(
@@ -112,8 +120,13 @@ export interface IContactsRepository {
     ids: string[],
     action: ContactBulkTagAction,
     tagId: string,
+    origin: ChangeOrigin,
   ): Promise<number>;
-  bulkDelete(accountId: string, ids: string[]): Promise<number>;
+  bulkDelete(
+    accountId: string,
+    ids: string[],
+    origin: ChangeOrigin,
+  ): Promise<number>;
   /** The account's live contacts of a selection, the oldest first, at most
    *  `limit`: the audience of an e-mail campaign (`email-marketing`). */
   findAudience(

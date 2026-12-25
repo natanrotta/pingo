@@ -1,6 +1,7 @@
 import { MAX_DEAL_TAGS } from "@pingo/shared-types";
 import { ConflictError } from "@shared/error";
 import { lockMember } from "@core/database/active-member";
+import { releaseDeals } from "@core/database/release-work";
 import { bounded } from "@core/database/bounded-read";
 import { board, filterSql } from "./deal-board";
 import type { ContactDealDTO } from "@pingo/shared-types";
@@ -14,19 +15,24 @@ import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { writeDeal, dealClient } from "./deal-transaction";
 import { Prisma } from "@generated/prisma/client";
-import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import type {
+  AssigneeTarget,
+  ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import {
   Deal,
   lostReasonFor,
 } from "@modules/pipeline/domain/entity/deal.entity";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type {
+  DealChange,
   CreateDealData,
   DealAssignment,
   DealCard,
   DealColumnPage,
   DealColumnQuery,
   DealPlace,
+  DealTagsChange,
   DealsReport,
   IDealsRepository,
   ImportedDeal,
@@ -275,7 +281,9 @@ async function renumber(
 
 @injectable()
 export class PrismaDealsRepository implements IDealsRepository {
-  private toEntity(row: DealRow): Deal {
+  private toEntity(
+    row: Omit<DealRow, "tags"> & { tags: { tag_id: string }[] },
+  ): Deal {
     return new Deal({
       id: row.id,
       accountId: row.account_id,
@@ -587,9 +595,9 @@ export class PrismaDealsRepository implements IDealsRepository {
     id: string,
     change: { status: Deal["status"]; lostReason: string | null },
     now: Date,
-  ): Promise<Deal | null> {
+  ): Promise<DealChange | null> {
     try {
-      const row = await writeDeal(async (tx) => {
+      return await writeDeal(async (tx) => {
         const found = await tx.deal.findFirst({
           where: { id, account_id: accountId },
           select: { pipeline_id: true },
@@ -620,7 +628,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           position,
           now,
         );
-        return tx.deal.update({
+        const row = await tx.deal.update({
           where: { id_account_id: { id, account_id: accountId } },
           data: {
             stage_id: state.stageId,
@@ -633,8 +641,8 @@ export class PrismaDealsRepository implements IDealsRepository {
           },
           include,
         });
+        return { before: deal, after: this.toEntity(row) };
       });
-      return row ? this.toEntity(row) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -645,9 +653,9 @@ export class PrismaDealsRepository implements IDealsRepository {
     id: string,
     place: DealPlace,
     now: Date,
-  ): Promise<Deal | null> {
+  ): Promise<DealChange | null> {
     try {
-      const row = await writeDeal(async (tx) => {
+      return await writeDeal(async (tx) => {
         const found = await tx.deal.findFirst({
           where: { id, account_id: accountId },
           select: { pipeline_id: true },
@@ -677,7 +685,7 @@ export class PrismaDealsRepository implements IDealsRepository {
           position = await renumber(tx, accountId, id, target.id, gap.before);
         }
         const { state } = deal.moveTo(target, position, now);
-        return tx.deal.update({
+        const row = await tx.deal.update({
           where: { id_account_id: { id, account_id: accountId } },
           data: {
             stage_id: state.stageId,
@@ -690,8 +698,8 @@ export class PrismaDealsRepository implements IDealsRepository {
           },
           include,
         });
+        return { before: deal, after: this.toEntity(row) };
       });
-      return row ? this.toEntity(row) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -701,80 +709,95 @@ export class PrismaDealsRepository implements IDealsRepository {
     accountId: string,
     id: string,
     data: UpdateDealData,
-  ): Promise<boolean> {
+  ): Promise<{ deal: Deal; valueBefore: number | null } | null> {
     try {
-      const { count } = await dealClient().deal.updateMany({
-        where: { id, account_id: accountId },
-        data: {
-          value_cents: centsField(data.valueCents),
-        },
+      return await writeDeal(async (tx) => {
+        const [before] = await tx.$queryRaw<{ value_cents: bigint | null }[]>`
+          SELECT value_cents FROM deal
+          WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (!before) return null;
+        const row = await tx.deal.update({
+          where: { id_account_id: { id, account_id: accountId } },
+          data: { value_cents: centsField(data.valueCents) },
+          include,
+        });
+        return {
+          deal: this.toEntity(row),
+          valueBefore: centsOf(before.value_cents),
+        };
       });
-      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async changeTag(
+  changeTag(
     accountId: string,
     id: string,
     tagId: string,
     action: "tag" | "untag",
-  ): Promise<boolean> {
-    try {
-      return await writeDeal(async (tx) => {
-        const locked = await tx.$queryRaw<
-          unknown[]
-        >`SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId} FOR UPDATE`;
-        if (!locked.length) return false;
-        const where = { id_account_id: { id, account_id: accountId } };
-        if (action === "tag") {
-          const deal = await tx.deal.findUniqueOrThrow({
-            where,
-            select: { tags: { select: { tag_id: true } } },
-          });
-          if (deal.tags.some((tag) => tag.tag_id === tagId)) return true;
-          if (deal.tags.length >= MAX_DEAL_TAGS)
-            throw new ConflictError("Too many deal tags");
-        }
-        await tx.deal.update({
-          where,
-          data: {
-            tags:
-              action === "tag"
-                ? { create: { tag_id: tagId } }
-                : { deleteMany: { tag_id: tagId } },
-          },
-        });
-        return true;
-      });
-    } catch (error) {
-      if (error instanceof ConflictError) throw error;
-      throw mapPrismaError(error);
-    }
+  ): Promise<DealTagsChange | null> {
+    return this.writeTags(accountId, id, (current) => {
+      if (action === "untag") return current.filter((tag) => tag !== tagId);
+      if (current.includes(tagId)) return current;
+      if (current.length >= MAX_DEAL_TAGS)
+        throw new ConflictError("Too many deal tags");
+      return [...current, tagId];
+    });
   }
 
-  async setTags(
+  setTags(
     accountId: string,
     id: string,
     tagIds: string[],
-  ): Promise<boolean> {
+  ): Promise<DealTagsChange | null> {
+    return this.writeTags(accountId, id, () => tagIds);
+  }
+
+  /** The tags `next` gives for the ones the deal has, which is locked. */
+  private async writeTags(
+    accountId: string,
+    id: string,
+    next: (current: string[]) => string[],
+  ): Promise<DealTagsChange | null> {
     try {
-      await dealClient().deal.update({
-        where: { id_account_id: { id, account_id: accountId } },
-        data: {
-          tags: {
-            deleteMany: { tag_id: { notIn: tagIds } },
-            connectOrCreate: tagIds.map((tagId) => ({
-              where: { deal_id_tag_id: { deal_id: id, tag_id: tagId } },
-              create: { tag_id: tagId },
-            })),
+      return await writeDeal(async (tx) => {
+        const locked = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM deal WHERE id = ${id} AND account_id = ${accountId}
+          FOR UPDATE`;
+        if (!locked.length) return null;
+        const where = { id_account_id: { id, account_id: accountId } };
+        const before = (
+          await tx.deal_tag.findMany({
+            where: { deal_id: id, account_id: accountId },
+            ...tagSelect,
+          })
+        ).map(({ tag }) => tag);
+        const tagIds = next(before.map((tag) => tag.id));
+        const removed = before.filter((tag) => !tagIds.includes(tag.id));
+        const addedIds = tagIds.filter(
+          (tagId) => !before.some((tag) => tag.id === tagId),
+        );
+        const row = await tx.deal.update({
+          where,
+          data: {
+            ...((removed.length > 0 || addedIds.length > 0) && {
+              tags: {
+                deleteMany: { tag_id: { in: removed.map((tag) => tag.id) } },
+                create: addedIds.map((tagId) => ({ tag_id: tagId })),
+              },
+            }),
           },
-        },
+          include: { ...include, tags: { include: tagSelect.select } },
+        });
+        const added = row.tags
+          .map(({ tag }) => tag)
+          .filter((tag) => addedIds.includes(tag.id));
+        return { deal: this.toEntity(row), added, removed };
       });
-      return true;
     } catch (error) {
-      if (isPrismaCode(error, "P2025")) return false;
+      if (error instanceof ConflictError) throw error;
       throw mapPrismaError(error);
     }
   }
@@ -855,23 +878,15 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
-  async reassignAgentDeals(
+  async releaseAgentDeals(
     accountId: string,
     agentId: string,
-    userId: string | null,
+    origin: ChangeOrigin,
   ): Promise<number> {
     try {
-      const { count } = await dealClient().deal.updateMany({
-        where: {
-          account_id: accountId,
-          assignee_agent_id: agentId,
-          ...(userId !== null && {
-            account: { users: { some: { id: userId, deleted_at: null } } },
-          }),
-        },
-        data: { assignee_user_id: userId, assignee_agent_id: null },
-      });
-      return count;
+      return await writeDeal((tx) =>
+        releaseDeals(tx, accountId, { type: "agent", agentId }, origin),
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

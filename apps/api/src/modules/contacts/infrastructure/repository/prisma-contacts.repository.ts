@@ -1,10 +1,13 @@
 import { injectable } from "tsyringe";
 import type { AvatarRef } from "@pingo/shared-types";
+import { appendAccountEvents } from "@core/database/append-account-event";
+import { appendDealsRemoved } from "@core/database/append-deals-removed";
 import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   contactEmailTaken,
   contactPhoneTaken,
@@ -20,6 +23,7 @@ import type {
   CreateContactData,
   IContactsRepository,
 } from "@modules/contacts/domain/repository/contacts-repository.interface";
+import { contactChangeFacts } from "@modules/contacts/domain/value-object/contact-facts";
 import {
   type Phone,
   phoneFromE164,
@@ -337,6 +341,13 @@ export class PrismaContactsRepository implements IContactsRepository {
             { kind: "contact", accountId: data.accountId, id },
             data.customFields,
           );
+        await appendAccountEvents(tx, {
+          accountId: data.accountId,
+          contactId: id,
+          origin: data.origin,
+          type: "contact.created",
+          payload: { source: data.source },
+        });
         return this.toEntity(
           await tx.contact.findUniqueOrThrow({ where: { id }, include }),
         );
@@ -367,6 +378,7 @@ export class PrismaContactsRepository implements IContactsRepository {
     accountId: string,
     id: string,
     changes: ContactChanges,
+    origin: ChangeOrigin,
   ): Promise<Contact | null> {
     try {
       return await prisma.$transaction(async (tx) => {
@@ -376,6 +388,11 @@ export class PrismaContactsRepository implements IContactsRepository {
           WHERE id = ${id} AND account_id = ${accountId} AND deleted_at IS NULL
           FOR UPDATE`;
         if (!current) return null;
+        const read = async () =>
+          this.toEntity(
+            await tx.contact.findUniqueOrThrow({ where: { id }, include }),
+          );
+        const before = await read();
 
         let phoneId: string | null | undefined;
         if (changes.phone !== undefined) {
@@ -412,22 +429,39 @@ export class PrismaContactsRepository implements IContactsRepository {
           await this.addTags(tx, accountId, id, changes.tagIds);
         }
         await this.addTags(tx, accountId, id, changes.addTagIds ?? []);
-        return this.toEntity(
-          await tx.contact.findUniqueOrThrow({ where: { id }, include }),
+        const after = await read();
+        await appendAccountEvents(
+          tx,
+          contactChangeFacts(before, after).map((fact) => ({
+            accountId,
+            contactId: id,
+            origin,
+            ...fact,
+          })),
         );
+        return after;
       });
     } catch (error) {
       throw uniqueConflict(error) ?? mapPrismaError(error);
     }
   }
 
-  async softDelete(accountId: string, id: string): Promise<boolean> {
-    return (await this.bulkDelete(accountId, [id])) > 0;
+  async softDelete(
+    accountId: string,
+    id: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return (await this.bulkDelete(accountId, [id], origin)) > 0;
   }
 
-  /** Final: the contacts and their chats on every device are deleted, and
-   *  what the people send afterwards is dropped (`inbound_dropped`). */
-  async bulkDelete(accountId: string, ids: string[]): Promise<number> {
+  /** Final: the contacts, their chats on every device and their deals (the
+   *  trigger `contact_deals`) are deleted, and what the people send afterwards
+   *  is dropped (`inbound_dropped`). */
+  async bulkDelete(
+    accountId: string,
+    ids: string[],
+    origin: ChangeOrigin,
+  ): Promise<number> {
     try {
       return await inTransaction(async (tx) => {
         // Chats before contacts, each in the order of their ids, as the link
@@ -440,23 +474,34 @@ export class PrismaContactsRepository implements IContactsRepository {
             AND deleted_at IS NULL
           ORDER BY id
           FOR UPDATE`;
-        const deleted = await tx.$queryRaw<{ id: string }[]>`
-          WITH picked AS (
-            SELECT id FROM contact
-            WHERE id = ANY(${ids}::text[]) AND account_id = ${accountId}
-              AND deleted_at IS NULL
-            ORDER BY id
-            FOR UPDATE)
+        const picked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM contact
+          WHERE id = ANY(${ids}::text[]) AND account_id = ${accountId}
+            AND deleted_at IS NULL
+          ORDER BY id
+          FOR UPDATE`;
+        if (picked.length === 0) return 0;
+        const contactIds = picked.map(({ id }) => id);
+        await appendDealsRemoved(tx, accountId, { contactIds }, origin);
+        await tx.$executeRaw`
           UPDATE contact SET deleted_at = now(), updated_at = now()
-          FROM picked WHERE contact.id = picked.id
-          RETURNING contact.id`;
-        if (deleted.length === 0) return 0;
+          WHERE account_id = ${accountId} AND id = ANY(${contactIds}::text[])`;
         await tx.$executeRaw`
           UPDATE chat SET deleted_at = now(), updated_at = now()
           WHERE account_id = ${accountId}
-            AND contact_id = ANY(${deleted.map(({ id }) => id)}::text[])
+            AND contact_id = ANY(${contactIds}::text[])
             AND deleted_at IS NULL`;
-        return deleted.length;
+        await appendAccountEvents(
+          tx,
+          contactIds.map((contactId) => ({
+            accountId,
+            contactId,
+            origin,
+            type: "contact.deleted",
+            payload: {},
+          })),
+        );
+        return contactIds.length;
       });
     } catch (error) {
       throw mapPrismaError(error);
@@ -468,32 +513,54 @@ export class PrismaContactsRepository implements IContactsRepository {
     ids: string[],
     action: ContactBulkTagAction,
     tagId: string,
+    origin: ChangeOrigin,
   ): Promise<number> {
     try {
-      if (action === "removeTag") {
-        const { count } = await prisma.contact_tag.deleteMany({
-          where: {
-            account_id: accountId,
-            tag_id: tagId,
-            contact_id: { in: ids },
-            contact: { deleted_at: null },
-          },
+      return await prisma.$transaction(async (tx) => {
+        const tag = await tx.tag.findFirst({
+          where: { id: tagId, account_id: accountId },
+          select: { id: true, label: true },
         });
-        return count;
-      }
-      const live = await prisma.contact.findMany({
-        where: { id: { in: ids }, account_id: accountId, deleted_at: null },
-        select: { id: true },
+        if (!tag) return 0;
+        /** Only the contacts it changed: the others keep their history. */
+        const log = (changed: { contact_id: string }[]) =>
+          appendAccountEvents(
+            tx,
+            changed.map(({ contact_id }) => ({
+              accountId,
+              contactId: contact_id,
+              origin,
+              type: action === "addTag" ? "contact.tagged" : "contact.untagged",
+              payload: { tags: [tag] },
+            })),
+          );
+        if (action === "removeTag") {
+          const untagged = await tx.$queryRaw<{ contact_id: string }[]>`
+            DELETE FROM contact_tag t USING contact c
+            WHERE t.account_id = ${accountId} AND t.tag_id = ${tagId}
+              AND t.contact_id = ANY(${ids}::text[])
+              AND c.id = t.contact_id AND c.deleted_at IS NULL
+            RETURNING t.contact_id`;
+          await log(untagged);
+          return untagged.length;
+        }
+        const live = await tx.contact.findMany({
+          where: { id: { in: ids }, account_id: accountId, deleted_at: null },
+          select: { id: true },
+        });
+        await log(
+          await tx.contact_tag.createManyAndReturn({
+            data: live.map(({ id }) => ({
+              account_id: accountId,
+              contact_id: id,
+              tag_id: tagId,
+            })),
+            skipDuplicates: true,
+            select: { contact_id: true },
+          }),
+        );
+        return live.length;
       });
-      await prisma.contact_tag.createMany({
-        data: live.map(({ id }) => ({
-          account_id: accountId,
-          contact_id: id,
-          tag_id: tagId,
-        })),
-        skipDuplicates: true,
-      });
-      return live.length;
     } catch (error) {
       throw mapPrismaError(error);
     }

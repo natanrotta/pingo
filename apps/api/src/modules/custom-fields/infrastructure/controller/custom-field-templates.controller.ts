@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
@@ -24,6 +25,7 @@ export class CustomFieldTemplatesController {
       kind,
       ids: req.body.ids,
       action: req.body.action,
+      origin: userOrigin(req.auth.userId),
     });
     return res.status(200).json({ ok: true, data });
   }

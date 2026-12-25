@@ -17,6 +17,7 @@ import emailMarketingPtBR from "./locales/pt-BR/emailMarketing.json";
 import customFieldsPtBR from "./locales/pt-BR/customFields.json";
 import pipelinePtBR from "./locales/pt-BR/pipeline.json";
 import aiActionsPtBR from "./locales/pt-BR/aiActions.json";
+import activityPtBR from "./locales/pt-BR/activity.json";
 
 const NAMESPACES = [
   "common",
@@ -33,6 +34,7 @@ const NAMESPACES = [
   "customFields",
   "pipeline",
   "aiActions",
+  "activity",
 ] as const;
 
 i18n
@@ -58,6 +60,7 @@ i18n
         customFields: customFieldsPtBR,
         pipeline: pipelinePtBR,
         aiActions: aiActionsPtBR,
+        activity: activityPtBR,
       },
     },
     fallbackLng: "pt-BR",

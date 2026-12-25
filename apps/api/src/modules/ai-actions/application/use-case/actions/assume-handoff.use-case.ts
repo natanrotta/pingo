@@ -3,7 +3,7 @@ import type { AiActionDetailDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { ConflictError, NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { CloseHandoffsUseCase } from "./close-handoffs.use-case";

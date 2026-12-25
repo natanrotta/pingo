@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { PipelineDetailDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { SavePipelineStagesDTO } from "@modules/pipeline/application/dto/pipeline-stages.dto";
 import { pipelineDetail } from "@modules/pipeline/application/service/pipeline-detail";
 import type { IPipelineGroupsRepository } from "@modules/pipeline/domain/repository/pipeline-groups-repository.interface";
@@ -11,10 +12,12 @@ import { pipelineNotFound } from "@modules/pipeline/domain/value-object/pipeline
 export interface SavePipelineStagesInput extends SavePipelineStagesDTO {
   accountId: string;
   id: string;
+  origin: ChangeOrigin;
 }
 
 /** Creates, renames, recolors, reorders and deletes the stages between Base
- *  and Concluído in one go; a deleted stage's deals go to Base. */
+ *  and Concluído in one go; a deleted stage's deals go to Base,
+ *  each with its event. */
 @injectable()
 export class SavePipelineStagesUseCase {
   constructor(
@@ -29,9 +32,10 @@ export class SavePipelineStagesUseCase {
   async execute({
     accountId,
     id,
+    origin,
     stages,
   }: SavePipelineStagesInput): Promise<PipelineDetailDTO> {
-    const saved = await this.stages.save(accountId, id, stages);
+    const saved = await this.stages.save(accountId, id, stages, origin);
     if (!saved) throw pipelineNotFound();
     const pipeline = await this.pipelines.findById(accountId, id);
     const group = pipeline

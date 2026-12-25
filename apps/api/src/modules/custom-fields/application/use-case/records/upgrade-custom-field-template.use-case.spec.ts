@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -25,7 +26,7 @@ describe("UpgradeCustomFieldTemplateUseCase", () => {
         { id: "rg", isDeleted: true },
       ],
     });
-    const { templates: shown } = await sut.execute(deal, id);
+    const { templates: shown } = await sut.execute(deal, id, SYSTEM_ORIGIN);
     expect(shown).toMatchObject([
       {
         name: "Depois",
@@ -40,9 +41,9 @@ describe("UpgradeCustomFieldTemplateUseCase", () => {
 
   it("does not find a deal of another account, nor a template not linked", async () => {
     await expect(
-      sut.execute({ ...deal, accountId: "b" }, "t"),
+      sut.execute({ ...deal, accountId: "b" }, "t", SYSTEM_ORIGIN),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
-    await expect(sut.execute(deal, "t")).rejects.toMatchObject({
+    await expect(sut.execute(deal, "t", SYSTEM_ORIGIN)).rejects.toMatchObject({
       code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
     });
   });

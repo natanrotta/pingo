@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { ListInboxUseCase } from "./list-inbox.use-case";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
 import { InMemoryDevicesRepository } from "@modules/devices/test/in-memory-devices.repository";
@@ -85,10 +86,15 @@ describe("ListInboxUseCase", () => {
     }
     conversations.addUser("user-1", "Ana", "o");
     await conversations.claimChatForAgent("o", "chat-bot@lid", "agent-1");
-    await conversations.setAssignee("o", "chat-person@lid", {
-      type: "user",
-      userId: "user-1",
-    });
+    await conversations.setAssignee(
+      "o",
+      "chat-person@lid",
+      {
+        type: "user",
+        userId: "user-1",
+      },
+      SYSTEM_ORIGIN,
+    );
     const of = async (assignee: "user" | "none" | { agentId: string }) =>
       (await sut.execute("o", { tab: "all", limit: 50, assignee })).chats.map(
         (chat) => chat.jid,

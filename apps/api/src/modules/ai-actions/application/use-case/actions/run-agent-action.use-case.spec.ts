@@ -96,19 +96,21 @@ describe("RunAgentActionUseCase", () => {
     await expect(run.execute(input)).rejects.toThrow("Stage not found");
     const [row] = actions.rows;
     expect(row).toMatchObject({ status: "failed", error: "Stage not found" });
-    expect(work.dealEvents).toEqual([
-      {
+    expect(actions.logged).toEqual([
+      expect.objectContaining({
+        accountId: ACCOUNT,
         dealId: "deal-1",
-        event: expect.objectContaining({
-          type: "action_failed",
+        type: "action.failed",
+        origin: {
+          actor: { type: "agent", agentId: input.agent.id },
+          source: "mcp",
           aiActionId: row!.id,
-          payload: {
-            kind: "move_deal",
-            title: "Mover negócio",
-            error: "Stage not found",
-          },
-        }),
-      },
+        },
+        payload: {
+          kind: "move_deal",
+          title: "Mover negócio",
+        },
+      }),
     ]);
   });
 
@@ -130,10 +132,13 @@ describe("RunAgentActionUseCase", () => {
       reason: "O cliente pediu",
       args: input.args,
     });
-    expect(work.dealEvents[0]!.event).toMatchObject({
-      type: "action_required",
-      payload: { kind: "move_deal", mode: "approval", title: "Mover negócio" },
-    });
+    expect(actions.logged).toEqual([
+      expect.objectContaining({
+        dealId: "deal-1",
+        type: "action.requested",
+        payload: { kind: "move_deal", title: "Mover negócio" },
+      }),
+    ]);
   });
 
   it("asks for the WhatsApp notice of a new request, once, and of a failure", async () => {

@@ -2,9 +2,9 @@ import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
 import {
   agentOrigin,
   userOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { AssignDealUseCase } from "./assign-deal.use-case";
@@ -32,7 +32,7 @@ const setup = async () => {
     contactId: "c1",
     tagIds: [],
   }))!;
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const handoffs = noHandoffs();
   const sut = new AssignDealUseCase(deals, agents, recorder.history, handoffs);
   const assign = (
@@ -63,15 +63,16 @@ describe("AssignDealUseCase", () => {
     const { assign, deals, deal, recorder } = await setup();
     expect(await assign({ type: "user", userId: "u-1" })).toEqual(anaNow);
     expect((await deals.findById("a", deal.id))?.assignee).toEqual(anaNow);
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
         accountId: "a",
         dealId: deal.id,
         contactId: "c1",
-        type: "assigned",
-        actorUserId: "u-1",
-        source: "dashboard",
-        payload: { to: ana, from: null },
+        pipelineId: deal.pipelineId,
+        assignee: { type: "user", userId: "u-1" },
+        type: "deal.assigned",
+        origin: userOrigin("u-1"),
+        payload: { to: ana, from: null, taken: true },
       }),
     ]);
   });
@@ -96,11 +97,11 @@ describe("AssignDealUseCase", () => {
     await assign({ type: "user", userId: "u-1" });
     expect(await assign({ type: "agent", agentId: sdr.id })).toEqual(agent);
     expect(await assign(null)).toBeNull();
-    expect(recorder.jobs().map(({ type, payload }) => [type, payload])).toEqual(
+    expect(recorder.events.map(({ type, payload }) => [type, payload])).toEqual(
       [
-        ["assigned", { to: ana, from: null }],
-        ["passed_on", { to: agent, from: ana }],
-        ["passed_on", { to: null, from: agent }],
+        ["deal.assigned", { to: ana, from: null, taken: true }],
+        ["deal.assigned", { to: agent, from: ana, taken: false }],
+        ["deal.assigned", { to: null, from: agent, taken: false }],
       ],
     );
   });
@@ -109,14 +110,17 @@ describe("AssignDealUseCase", () => {
     const { assign, sdr, closer, recorder } = await setup();
     await assign({ type: "agent", agentId: sdr.id }, agentOrigin(sdr.id));
     await assign({ type: "agent", agentId: closer.id }, agentOrigin(sdr.id));
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
-        type: "assigned",
-        actorAgentId: sdr.id,
-        actorUserId: null,
-        source: "mcp",
+        type: "deal.assigned",
+        origin: agentOrigin(sdr.id),
+        payload: expect.objectContaining({ taken: true }),
       }),
-      expect.objectContaining({ type: "passed_on", actorAgentId: sdr.id }),
+      expect.objectContaining({
+        type: "deal.assigned",
+        origin: agentOrigin(sdr.id),
+        payload: expect.objectContaining({ taken: false }),
+      }),
     ]);
   });
 
@@ -129,7 +133,7 @@ describe("AssignDealUseCase", () => {
       id: sdr.id,
     });
     expect(write).not.toHaveBeenCalled();
-    expect(recorder.jobs()).toHaveLength(1);
+    expect(recorder.events).toHaveLength(1);
   });
 
   it("refuses an agent that does not exist, was deleted, is of another account or is turned off", async () => {
@@ -151,7 +155,7 @@ describe("AssignDealUseCase", () => {
       assign({ type: "agent", agentId: off.id }),
     ).rejects.toMatchObject({ code: ErrorCodes.AGENT_INACTIVE });
     expect((await deals.findById("a", deal.id))?.assignee).toBeNull();
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
   });
 
   it("refuses a user that is not of the account", async () => {
@@ -162,7 +166,7 @@ describe("AssignDealUseCase", () => {
         statusCode: 404,
       });
     }
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
   });
 
   it("is 404 for another account's deal", async () => {
@@ -170,6 +174,6 @@ describe("AssignDealUseCase", () => {
     await expect(
       assign({ type: "user", userId: "u-9" }, userOrigin("u-9"), "b"),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
   });
 });

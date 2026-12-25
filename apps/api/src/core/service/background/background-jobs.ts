@@ -13,7 +13,6 @@ import { startEmailSendJobs } from "@modules/email-marketing/infrastructure/job/
 import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
 import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
 import type { IDeviceEventsListener } from "@modules/events/domain/provider/device-events-listener.interface";
-import { startCrmEventJobs } from "@modules/pipeline/infrastructure/job/crm-event.job";
 import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -43,7 +42,6 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startContactImportJobs(queue, logger);
     await startCustomFieldRolloutJobs(queue, logger);
     await startCustomFieldErasureJobs(queue, logger);
-    await startCrmEventJobs(queue, logger);
     await startActionWebhookJobs(queue, logger);
     // Ações da IA cannot know the events' listener (it would close a cycle):
     // it is handed how to subscribe.

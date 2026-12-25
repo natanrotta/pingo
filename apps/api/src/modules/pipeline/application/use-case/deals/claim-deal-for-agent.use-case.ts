@@ -1,7 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
-import { agentOrigin } from "@modules/ai-actions/domain/value-object/actor";
-import type { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
+import { agentOrigin } from "@modules/activity/domain/value-object/actor";
+import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
 import { dealAssignedEvent } from "@modules/pipeline/application/service/deal-events";
 import type { IDealsRepository } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { dealNotFound } from "@modules/pipeline/domain/value-object/pipeline-errors";
@@ -17,7 +17,7 @@ export interface ClaimDealForAgentInput {
 
 /**
  * The rule of every write an agent makes to a deal: a deal with nobody
- * becomes the agent's (the history gets `assigned`), its own deal is fine,
+ * becomes the agent's (the history gets `deal.assigned`), its own deal is fine,
  * and one that is with the user or with another agent is refused.
  */
 @injectable()
@@ -25,8 +25,8 @@ export class ClaimDealForAgentUseCase {
   constructor(
     @inject(DI_TOKENS.DealsRepository)
     private readonly deals: IDealsRepository,
-    @inject(DI_TOKENS.CrmEventRecorder)
-    private readonly history: CrmEventRecorder,
+    @inject(DI_TOKENS.DealHistory)
+    private readonly history: IDealHistory,
   ) {}
 
   async execute({
@@ -51,8 +51,7 @@ export class ClaimDealForAgentUseCase {
           dealAssignedEvent(
             accountId,
             deal,
-            { type: "agent", agentId },
-            { to: owner, from: null },
+            null,
             agentOrigin(agentId),
             new Date(),
           ),

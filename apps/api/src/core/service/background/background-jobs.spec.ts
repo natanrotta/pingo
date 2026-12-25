@@ -9,7 +9,6 @@ import { startReplyJobs } from "@modules/replies/infrastructure/job/replies.job"
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startActionNoticeJobs } from "@modules/ai-actions/infrastructure/job/action-notice.job";
 import { startActionWebhookJobs } from "@modules/ai-actions/infrastructure/job/action-webhook.job";
-import { startCrmEventJobs } from "@modules/pipeline/infrastructure/job/crm-event.job";
 import { startWebhookJobs } from "@modules/webhooks/infrastructure/job/webhook.job";
 import { startBackgroundJobs } from "./background-jobs";
 
@@ -80,9 +79,6 @@ vi.mock("@modules/ai-actions/infrastructure/job/action-webhook.job", () => ({
 vi.mock("@modules/ai-actions/infrastructure/job/action-notice.job", () => ({
   startActionNoticeJobs: vi.fn(async () => unsubscribe.notices),
 }));
-vi.mock("@modules/pipeline/infrastructure/job/crm-event.job", () => ({
-  startCrmEventJobs: vi.fn(async () => undefined),
-}));
 
 describe("startBackgroundJobs", () => {
   beforeEach(() => {
@@ -102,7 +98,6 @@ describe("startBackgroundJobs", () => {
       startContactImportJobs,
       startCustomFieldRolloutJobs,
       startCustomFieldErasureJobs,
-      startCrmEventJobs,
       startActionWebhookJobs,
     ]) {
       expect(start).toHaveBeenCalledExactlyOnceWith(

@@ -7,7 +7,6 @@ import type { NewRecordCustomFieldsDTO } from "./custom-fields.js";
 import type { AssigneeDTO, AssigneeFilter } from "./assignee.js";
 import type { AvatarRef } from "./avatars.js";
 import type { TagColor, TagDTO, TagMatch } from "./contacts.js";
-import type { DeviceType } from "./devices.js";
 
 /** ENTRY is Base (fixed, first), EXIT is Concluído (fixed, last). */
 export const PIPELINE_STAGE_KINDS = ["ENTRY", "CUSTOM", "EXIT"] as const;
@@ -316,7 +315,6 @@ export interface ImportDealsResultDTO {
   created: number;
 }
 
-
 /** `PUT /pipeline/deals/:id/tags` body: the deal's own tags, all of them.
  *  Answers the `DealCardDTO`. */
 export interface SetDealTagsRequestDTO {
@@ -354,92 +352,4 @@ export interface LostReasonPageDTO {
  *  answered instead of a second one (200; 201 when made). */
 export interface CreateLostReasonRequestDTO {
   label: string;
-}
-
-/** What can happen to a deal, in its history. */
-export const DEAL_EVENT_TYPES = [
-  "deal_created",
-  "assigned",
-  "passed_on",
-  "chat_started",
-  "stage_moved",
-  "won",
-  "lost",
-  "reopened",
-  "action_required",
-  "action_resolved",
-  "action_failed",
-  "removed",
-] as const;
-
-export type DealEventType = (typeof DEAL_EVENT_TYPES)[number];
-
-export const CRM_EVENT_SOURCES = [
-  "dashboard",
-  "mcp",
-  "api",
-  "import",
-  "webhook",
-  "system",
-] as const;
-
-export type CrmEventSource = (typeof CRM_EVENT_SOURCES)[number];
-
-/**
- * The data of each event, with the names of the moment: nothing is read back
- * to draw a line. An assignee here is who it went to or came from.
- */
-export interface DealEventPayloads {
-  deal_created: {
-    pipelineId: string;
-    pipelineName: string;
-    stageId: string;
-    stageName: string;
-  };
-  /** Someone took it (`to`), from whoever had it (`from`). */
-  assigned: { to: AssigneeDTO; from: AssigneeDTO | null };
-  /** Handed on: to another agent, to the user, or to nobody (`to: null`). */
-  passed_on: { to: AssigneeDTO | null; from: AssigneeDTO | null };
-  chat_started: {
-    by: "contact" | "user" | "agent" | "device";
-    channel: DeviceType;
-    chatId: string;
-  };
-  stage_moved: {
-    fromStageId: string;
-    fromStageName: string;
-    toStageId: string;
-    toStageName: string;
-  };
-  won: Record<string, never>;
-  lost: { reason: string | null };
-  reopened: { stageId: string; stageName: string };
-  action_required: { kind: string; mode: "approval" | "handoff"; title: string };
-  action_resolved: {
-    kind: string;
-    outcome: "approved" | "refused" | "assumed";
-    via: "dashboard" | "whatsapp";
-  };
-  action_failed: { kind: string; title: string; error: string | null };
-  removed: { pipelineName: string; stageName: string };
-}
-
-/** One line of a deal's history. The text is written by the dashboard. */
-export type DealEventDTO = {
-  [Type in DealEventType]: {
-    id: string;
-    type: Type;
-    /** Who did it; `null` is Pingo or the contact. */
-    actor: AssigneeDTO | null;
-    source: CrmEventSource;
-    /** The agent's action it came from: the line opens it. */
-    aiActionId: string | null;
-    payload: DealEventPayloads[Type];
-    occurredAt: string;
-  };
-}[DealEventType];
-
-/** `GET /deals/:id/history` 200: the newest first. */
-export interface DealHistoryDTO {
-  events: DealEventDTO[];
 }

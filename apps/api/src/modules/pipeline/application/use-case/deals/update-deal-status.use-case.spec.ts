@@ -1,5 +1,5 @@
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -16,7 +16,7 @@ describe("UpdateDealStatusUseCase", () => {
       deals,
       reasons,
       stages,
-      fakeCrmEventRecorder().history,
+      fakeDealHistory().history,
     );
     const deal = (await deals.create("a", {
       pipelineId,
@@ -60,7 +60,7 @@ describe("UpdateDealStatusUseCase", () => {
       deals,
       reasons,
       stages,
-      fakeCrmEventRecorder().history,
+      fakeDealHistory().history,
     );
     const deal = (await deals.create("a", {
       pipelineId,
@@ -93,7 +93,7 @@ describe("UpdateDealStatusUseCase", () => {
       deals,
       reasons,
       stages,
-      fakeCrmEventRecorder().history,
+      fakeDealHistory().history,
     );
     const deal = (await deals.create("a", {
       pipelineId,
@@ -126,7 +126,7 @@ describe("UpdateDealStatusUseCase", () => {
       deals,
       new InMemoryLostReasonsRepository(),
       stages,
-      fakeCrmEventRecorder().history,
+      fakeDealHistory().history,
     );
     const deal = (await deals.create("a", {
       pipelineId,
@@ -144,7 +144,7 @@ describe("UpdateDealStatusUseCase", () => {
     const { deals, stages, pipelineId, base } = await boardWorld();
     const reasons = new InMemoryLostReasonsRepository();
     const price = reasons.seed({ label: "Preço" });
-    const recorder = fakeCrmEventRecorder();
+    const recorder = fakeDealHistory();
     const sut = new UpdateDealStatusUseCase(
       deals,
       reasons,
@@ -167,23 +167,19 @@ describe("UpdateDealStatusUseCase", () => {
       });
 
     await set("OPEN");
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
     await set("LOST", price.id);
     await set("LOST");
     await set("WON");
     await set("OPEN");
 
-    const jobs = recorder.jobs();
-    expect(jobs.map(({ type, payload }) => [type, payload])).toEqual([
-      ["lost", { reason: "Preço" }],
-      ["won", {}],
-      ["reopened", { stageId: base.id, stageName: base.name }],
+    const { events } = recorder;
+    expect(events.map(({ type, payload }) => [type, payload])).toEqual([
+      ["deal.lost", { reason: "Preço" }],
+      ["deal.won", {}],
+      ["deal.reopened", { stageId: base.id, stageName: base.name }],
     ]);
-    expect(jobs.every((job) => job.dealId === deal.id)).toBe(true);
-    expect(jobs.every((job) => job.actorUserId === "u-1")).toBe(true);
-    // One job per event: the second never replaces the first.
-    const keys = recorder.calls().map(([, , { key }]) => key);
-    expect(new Set(keys).size).toBe(3);
-    expect(keys).toEqual(jobs.map((job) => job.id));
+    expect(events.every((event) => event.dealId === deal.id)).toBe(true);
+    expect(events.every((event) => event.origin === origin)).toBe(true);
   });
 });

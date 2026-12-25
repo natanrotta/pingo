@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { InMemoryRecordCustomFieldsRepository } from "@modules/custom-fields/test/in-memory-record-custom-fields.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -12,7 +13,11 @@ describe("UnlinkCustomFieldTemplateUseCase", () => {
 
   it("takes a template off a deal and keeps its answers", async () => {
     records.addRecord(deal, [template.id], { cpf: "1" });
-    const { templates: shown } = await sut.execute(deal, template.id);
+    const { templates: shown } = await sut.execute(
+      deal,
+      template.id,
+      SYSTEM_ORIGIN,
+    );
     expect(shown).toEqual([]);
     // The answer waits for the template to be linked again.
     expect((await records.find(deal))?.values.get("cpf")).toBe("1");
@@ -21,7 +26,9 @@ describe("UnlinkCustomFieldTemplateUseCase", () => {
   it("leaves an archived template to come back where it was", async () => {
     records.addRecord(deal, [template.id], { cpf: "1" });
     await templates.setArchived("a", template.id, true);
-    await expect(sut.execute(deal, template.id)).rejects.toMatchObject({
+    await expect(
+      sut.execute(deal, template.id, SYSTEM_ORIGIN),
+    ).rejects.toMatchObject({
       code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED,
     });
     await templates.setArchived("a", template.id, false);
@@ -30,7 +37,7 @@ describe("UnlinkCustomFieldTemplateUseCase", () => {
 
   it("does not find a deal of another account", async () => {
     await expect(
-      sut.execute({ ...deal, accountId: "b" }, template.id),
+      sut.execute({ ...deal, accountId: "b" }, template.id, SYSTEM_ORIGIN),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
   });
 });

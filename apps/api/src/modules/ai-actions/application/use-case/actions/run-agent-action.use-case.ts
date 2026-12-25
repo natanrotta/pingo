@@ -24,7 +24,7 @@ import {
 import {
   agentOrigin,
   type ChangeOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import { AppError, ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -208,14 +208,6 @@ export class RunAgentActionUseCase {
       // It was decided between the two reads: ask again, once.
       return this.ask(input, { ...base, code: newActionCode() });
     }
-    if (created.dealId) {
-      await this.work.recordDealEvent(accountId, created.dealId, {
-        type: "action_required",
-        payload: { kind, mode: "approval", title: created.title },
-        origin: agentOrigin(agent.id),
-        aiActionId: created.id,
-      });
-    }
     this.logger.info(
       { accountId, agentId: agent.id, actionId: created.id, kind },
       "ai action waits for approval",
@@ -251,14 +243,6 @@ export class RunAgentActionUseCase {
         event: { type: "failed", detail: { error: reason } },
       });
       if (recorded) await this.notices.notify(accountId, id, "failure");
-      if (base.dealId) {
-        await this.work.recordDealEvent(accountId, base.dealId, {
-          type: "action_failed",
-          payload: { kind, title: base.title, error: reason },
-          origin,
-          aiActionId: id,
-        });
-      }
       throw error;
     }
     await this.record({

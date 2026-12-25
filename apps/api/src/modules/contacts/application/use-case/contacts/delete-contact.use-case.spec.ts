@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -16,13 +17,14 @@ describe("DeleteContactUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
-    await expect(sut.execute("b", id)).rejects.toMatchObject({
+    await expect(sut.execute("b", id, SYSTEM_ORIGIN)).rejects.toMatchObject({
       code: ErrorCodes.CONTACT_NOT_FOUND,
     });
-    await sut.execute("a", id);
+    await sut.execute("a", id, SYSTEM_ORIGIN);
     expect(contacts.rows.get(id)?.deletedAt).toBeInstanceOf(Date);
-    await expect(sut.execute("a", id)).rejects.toMatchObject({
+    await expect(sut.execute("a", id, SYSTEM_ORIGIN)).rejects.toMatchObject({
       statusCode: 404,
     });
   });

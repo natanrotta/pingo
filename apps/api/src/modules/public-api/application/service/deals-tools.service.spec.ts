@@ -173,9 +173,8 @@ describe("DEALS_TOOLS", () => {
         accountId: "a",
         dealId: ana.id,
         contactId: ana.contactId,
-        type: "won",
+        type: "deal.won",
         origin: { actor: null, source: "system" },
-        aiActionId: null,
         payload: {},
         occurredAt: new Date(Date.UTC(2026, 11, 1, 10, index)),
       });

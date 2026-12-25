@@ -107,7 +107,8 @@
       "contact": "Contato",
       "deals": "Negócios",
       "fields": "Campos personalizados",
-      "fieldsMissing": "há campos obrigatórios em branco"
+      "fieldsMissing": "há campos obrigatórios em branco",
+      "history": "Histórico"
     }
   },
   "source": {
@@ -392,5 +393,6 @@
       "description": "Tente de novo em instantes.",
       "retry": "Tentar de novo"
     }
-  }
+  },
+  "historyEmpty": "O que acontecer com este contato e seus negócios aparece aqui."
 }

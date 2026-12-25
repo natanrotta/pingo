@@ -1,6 +1,7 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import type { PipelineWebhookProps } from "@modules/pipeline/domain/entity/pipeline-webhook.entity";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
@@ -15,7 +16,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
   const setup = async (overrides: Partial<PipelineWebhookProps> = {}) => {
     const world = await webhookWorld();
     const cipher = fakeContentCipher();
-    const recorder = fakeCrmEventRecorder();
+    const recorder = fakeDealHistory();
     const vip = world.tags.seed({ label: "VIP" });
     const hot = world.tags.seed({ label: "Quente" });
     const webhook = world.webhooks.seed({
@@ -94,15 +95,13 @@ describe("ReceivePipelineWebhookUseCase", () => {
     expect(webhooks.rows.get(webhook.id)?.lastReceivedAt).toBeInstanceOf(Date);
   });
 
-  it("writes `deal_created` in the history with no author, through the webhook", async () => {
+  it("writes `deal.created` in the history with no author, through the webhook", async () => {
     const { receive, recorder } = await setup();
     await receive(lead);
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
-        type: "deal_created",
-        actorUserId: null,
-        actorAgentId: null,
-        source: "webhook",
+        type: "deal.created",
+        origin: { actor: null, source: "webhook" },
       }),
     ]);
   });
@@ -240,7 +239,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
     expect(contact).toMatchObject({ name: "Ana Souza", tagIds: [vip.id] });
     expect(contact?.phone?.e164).toBe("+5548991023381");
     expect(deals.rows.size).toBe(1);
-    expect(recorder.jobs()).toHaveLength(1);
+    expect(recorder.events).toHaveLength(1);
   });
 
   it("gives a reused contact a new deal when the one it had is closed", async () => {
@@ -267,6 +266,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     await receive(lead);
     expect((await contacts.findById("a", made.id))?.name).toBe("Ana (cliente)");
@@ -282,6 +282,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       phone: parsePhone("+5548991023381"),
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     expect(await codeOf(receive(lead))).toBe(ErrorCodes.CONTACT_PHONE_TAKEN);
   });

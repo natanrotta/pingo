@@ -12,6 +12,7 @@ import { renderWithProviders } from "@/test/render";
 const repositories = vi.hoisted(() => ({
   contacts: {
     list: vi.fn(),
+    getHistory: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -492,6 +493,77 @@ describe("ContactModal", () => {
         await screen.findByRole("tab", { name: "Negócios" }),
       );
       expect(await screen.findByText("Nenhum negócio ainda")).toBeVisible();
+    });
+  });
+
+  describe("the history tab", () => {
+    const AT = "2026-12-01T12:00:00.000Z";
+    const event = <T extends object>(id: string, rest: T) => ({
+      id,
+      actor: { type: "user" as const, id: "u1", name: "Natan" },
+      source: "dashboard",
+      aiActionId: null,
+      pipelineName: null,
+      occurredAt: AT,
+      ...rest,
+    });
+    const lines = () =>
+      Array.from(document.querySelectorAll('[data-cy="activity-event"]')).map(
+        (line) => line.textContent,
+      );
+    const openHistory = async () => {
+      render(makeContact({ id: "c1" }));
+      const tab = await screen.findByRole("tab", { name: "Histórico" });
+      expect(contacts.getHistory).not.toHaveBeenCalled();
+      await userEvent.click(tab);
+    };
+
+    it("tells the contact, its deals and its chats, the newest first", async () => {
+      contacts.getHistory.mockResolvedValue({
+        events: [
+          event("e3", {
+            type: "deal.won",
+            pipelineName: "Inbound",
+            payload: {},
+          }),
+          event("e2", {
+            type: "contact.tagged",
+            payload: { tags: [{ id: "t1", label: "VIP" }] },
+          }),
+          event("e1", {
+            type: "contact.created",
+            actor: null,
+            source: "system",
+            payload: { source: "CHANNEL" },
+          }),
+        ],
+      });
+      await openHistory();
+      await waitFor(() => expect(lines()).toHaveLength(3));
+      expect(lines()[0]).toMatch(
+        /^.*Marcado como ganho.*Natan · Negócio em Inbound · /,
+      );
+      expect(lines()[1]).toMatch(/Etiqueta adicionada: VIP.*Natan · \d/);
+      expect(lines()[2]).toMatch(/Contato criado · Atendimento.*Pingo · \d/);
+    });
+
+    it("shows one kind at a time", async () => {
+      contacts.getHistory.mockResolvedValue({ events: [] });
+      await openHistory();
+      expect(await screen.findByText("Sem histórico ainda")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Tipo: Tudo" }));
+      await userEvent.click(
+        await screen.findByRole("menuitemradio", { name: "Negócios" }),
+      );
+      expect(
+        await screen.findByText("Nada deste tipo aconteceu ainda."),
+      ).toBeVisible();
+      expect(
+        contacts.getHistory.mock.calls.map(([id, kind]) => [id, kind]),
+      ).toEqual([
+        ["c1", null],
+        ["c1", "deal"],
+      ]);
     });
   });
 });

@@ -2,7 +2,7 @@ import type { WorkCapacity } from "@shared/provider/work-capacity";
 import { inject, injectable } from "tsyringe";
 import type { PipelineStageKind } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { ICrmEventsRepository } from "@modules/pipeline/domain/repository/crm-events-repository.interface";
+import type { IAccountEventsRepository } from "@modules/activity/domain/repository/account-events-repository.interface";
 import type {
   DealTotals,
   IDealsRepository,
@@ -89,8 +89,8 @@ export class GetPipelineReportUseCase {
     private readonly stages: IPipelineStagesRepository,
     @inject(DI_TOKENS.DealsRepository)
     private readonly deals: IDealsRepository,
-    @inject(DI_TOKENS.CrmEventsRepository)
-    private readonly events: ICrmEventsRepository,
+    @inject(DI_TOKENS.AccountEventsRepository)
+    private readonly events: IAccountEventsRepository,
   ) {}
 
   async execute(

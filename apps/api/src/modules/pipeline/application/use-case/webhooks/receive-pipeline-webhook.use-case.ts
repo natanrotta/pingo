@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { PipelineWebhookReceiptDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   contactNotFound,
   contactPhoneTaken,
@@ -157,6 +157,7 @@ export class ReceivePipelineWebhookUseCase {
         isNew,
         config.fields,
         payload,
+        WEBHOOK_ORIGIN,
       );
     if (!stage) {
       return {
@@ -254,6 +255,7 @@ export class ReceivePipelineWebhookUseCase {
         phone: read.phone,
         tagIds,
         source: "WEBHOOK",
+        origin: WEBHOOK_ORIGIN,
       });
       return { contact, created: true };
     } catch (error) {
@@ -282,12 +284,17 @@ export class ReceivePipelineWebhookUseCase {
       read.name !== null &&
       read.name !== match.name &&
       match.nameSource === "CHANNEL";
-    const updated = await this.contacts.update(accountId, match.id, {
-      ...(renamed ? { name: read.name!, nameSource: "USER" as const } : {}),
-      ...(read.email && !match.email ? { email: read.email } : {}),
-      ...(read.phone && !match.phone ? { phone: read.phone } : {}),
-      addTagIds: tagIds,
-    });
+    const updated = await this.contacts.update(
+      accountId,
+      match.id,
+      {
+        ...(renamed ? { name: read.name!, nameSource: "USER" as const } : {}),
+        ...(read.email && !match.email ? { email: read.email } : {}),
+        ...(read.phone && !match.phone ? { phone: read.phone } : {}),
+        addTagIds: tagIds,
+      },
+      WEBHOOK_ORIGIN,
+    );
     // Deleted between the read and the write.
     if (!updated) throw contactNotFound();
     return updated;

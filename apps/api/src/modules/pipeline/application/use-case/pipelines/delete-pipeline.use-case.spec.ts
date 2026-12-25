@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { pipelineWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { DeletePipelineUseCase } from "./delete-pipeline.use-case";
@@ -19,11 +20,13 @@ describe("DeletePipelineUseCase", () => {
       tagIds: [],
     }))!;
 
-    await expect(sut.execute("b", created.pipeline.id)).rejects.toMatchObject({
+    await expect(
+      sut.execute("b", created.pipeline.id, SYSTEM_ORIGIN),
+    ).rejects.toMatchObject({
       statusCode: 404,
       code: ErrorCodes.PIPELINE_NOT_FOUND,
     });
-    await sut.execute("a", created.pipeline.id);
+    await sut.execute("a", created.pipeline.id, SYSTEM_ORIGIN);
     expect(pipelines.rows.size).toBe(0);
     expect(stages.rows.size).toBe(0);
     expect(deals.rows.size).toBe(0);

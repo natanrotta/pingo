@@ -170,20 +170,21 @@ const templateChanged = () =>
   );
 
 /** The answers, once each field is still one the record shows: its version may
- *  have moved since they were checked. The caller holds the record. */
+ *  have moved since they were checked. The caller holds the record. Returns
+ *  the label of each of its fields. */
 export async function writeCustomValues(
   tx: Tx,
   record: CustomFieldRecord,
   values: CustomValue[],
-): Promise<void> {
-  if (values.length === 0) return;
+): Promise<Map<string, string>> {
+  if (values.length === 0) return new Map();
   const ids = values.map(({ fieldId }) => fieldId);
   const tables = customFieldTables(tx, record);
-  const shown = new Set(
+  const shown = new Map(
     (await tables.links()).flatMap(({ linked_version, hidden_field_ids }) =>
-      (linked_version.fields as unknown as { id: string }[])
-        .map(({ id }) => id)
-        .filter((id) => !hidden_field_ids.includes(id)),
+      (linked_version.fields as unknown as { id: string; label: string }[])
+        .filter(({ id }) => !hidden_field_ids.includes(id))
+        .map(({ id, label }) => [id, label] as const),
     ),
   );
   if (ids.some((id) => !shown.has(id))) throw templateChanged();
@@ -193,6 +194,7 @@ export async function writeCustomValues(
       value === null ? [] : [{ field_id: fieldId, value }],
     ),
   );
+  return shown;
 }
 
 /**

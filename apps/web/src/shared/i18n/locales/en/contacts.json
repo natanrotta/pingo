@@ -107,7 +107,8 @@
       "contact": "Contact",
       "deals": "Deals",
       "fields": "Custom fields",
-      "fieldsMissing": "some required fields are blank"
+      "fieldsMissing": "some required fields are blank",
+      "history": "History"
     }
   },
   "source": {
@@ -392,5 +393,6 @@
       "description": "Try again in a moment.",
       "retry": "Try again"
     }
-  }
+  },
+  "historyEmpty": "What happens to this contact and its deals shows up here."
 }

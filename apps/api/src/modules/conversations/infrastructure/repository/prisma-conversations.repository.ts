@@ -1,4 +1,10 @@
+import { isDeepStrictEqual } from "node:util";
 import { lockMember } from "@core/database/active-member";
+import {
+  appendAccountEvents,
+  assigneeTargetOf,
+} from "@core/database/append-account-event";
+import { assigneeSnapshot, releaseChats } from "@core/database/release-work";
 import { bounded } from "@core/database/bounded-read";
 import { clearRawInternal } from "./conversation-maintenance";
 import { dailyActivity, responseTimes } from "./conversation-reports";
@@ -28,7 +34,12 @@ import { pageReactions, reactionKey } from "./conversation-reactions";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import type { message as PrismaMessage } from "@generated/prisma/client";
-import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import {
+  agentOrigin,
+  type AssigneeTarget,
+  type ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
+import { assignedPayload } from "@modules/activity/domain/value-object/assignment";
 import {
   Chat,
   type ChatAssignee,
@@ -57,6 +68,16 @@ import type { ReadReceiptTarget } from "@modules/conversations/domain/provider/c
 import { readMessageError } from "@modules/conversations/domain/value-object/message-error";
 import { containsPattern, searchFold } from "@shared/util/search-terms";
 import { parseJson } from "@shared/util/parse-json";
+
+/** A live chat and who has it, read under its lock. */
+interface LockedChat {
+  id: string;
+  device_id: string;
+  type: DeviceType;
+  contact_id: string | null;
+  assignee_user_id: string | null;
+  assignee_agent_id: string | null;
+}
 
 /** The original message, which only who received it reads, and what a send
  *  sends. They can be large. */
@@ -834,35 +855,21 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     accountId: string,
     chatId: string,
     assignee: AssigneeTarget,
+    origin: ChangeOrigin,
   ): Promise<SetAssigneeResult> {
-    const userId = assignee?.type === "user" ? assignee.userId : null;
-    const agentId = assignee?.type === "agent" ? assignee.agentId : null;
     try {
-      const changed = await prisma.$transaction(async (tx) => {
-        if (userId !== null && !(await lockMember(tx, accountId, userId)))
-          return null;
-        const [chat] = await tx.$queryRaw<{ device_id: string }[]>`
-          UPDATE chat SET
-            assignee_user_id = ${userId}, assignee_agent_id = ${agentId},
-            updated_at = now()
-          WHERE id = ${chatId} AND account_id = ${accountId}
-            AND deleted_at IS NULL
-            AND (assignee_user_id IS DISTINCT FROM ${userId}
-              OR assignee_agent_id IS DISTINCT FROM ${agentId})
-          RETURNING device_id`;
-        if (!chat) return false;
-        // `chat_live` does not watch these columns: the open inbox is told here.
-        await tx.$executeRaw`
-          SELECT live_event(${accountId}, 'chat.updated', ${chat.device_id}, ${chatId}, NULL)`;
-        return true;
+      return await prisma.$transaction(async (tx) => {
+        if (
+          assignee?.type === "user" &&
+          !(await lockMember(tx, accountId, assignee.userId))
+        )
+          return "assignee_not_found";
+        const chat = await this.lockAssignee(tx, accountId, chatId);
+        if (!chat) return "chat_not_found";
+        if (!isDeepStrictEqual(assigneeTargetOf(chat), assignee))
+          await this.writeAssignee(tx, accountId, chat, assignee, origin);
+        return "set";
       });
-      if (changed === null) return "assignee_not_found";
-      if (changed) return "set";
-      // Nothing written: it was already so, or there is no such chat.
-      const chats = await prisma.chat.count({
-        where: { id: chatId, account_id: accountId, deleted_at: null },
-      });
-      return chats > 0 ? "set" : "chat_not_found";
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -875,27 +882,17 @@ export class PrismaConversationsRepository implements IConversationsRepository {
   ): Promise<ChatClaim> {
     try {
       return await prisma.$transaction(async (tx) => {
-        const [chat] = await tx.$queryRaw<
-          {
-            device_id: string;
-            assignee_user_id: string | null;
-            assignee_agent_id: string | null;
-          }[]
-        >`
-          SELECT device_id, assignee_user_id, assignee_agent_id FROM chat
-          WHERE id = ${chatId} AND account_id = ${accountId}
-            AND deleted_at IS NULL
-          FOR UPDATE`;
+        const chat = await this.lockAssignee(tx, accountId, chatId);
         if (!chat) return "chat_not_found";
         if (chat.assignee_agent_id === agentId) return "own";
-        if (chat.assignee_user_id !== null || chat.assignee_agent_id !== null) {
-          return "taken";
-        }
-        await tx.$executeRaw`
-          UPDATE chat SET assignee_agent_id = ${agentId}, updated_at = now()
-          WHERE id = ${chatId}`;
-        await tx.$executeRaw`
-          SELECT live_event(${accountId}, 'chat.updated', ${chat.device_id}, ${chatId}, NULL)`;
+        if (assigneeTargetOf(chat)) return "taken";
+        await this.writeAssignee(
+          tx,
+          accountId,
+          chat,
+          { type: "agent", agentId },
+          agentOrigin(agentId),
+        );
         return "claimed";
       });
     } catch (error) {
@@ -903,33 +900,66 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     }
   }
 
-  async reassignAgentChats(
+  /** The live chat and who has it, locked until the assignee is written. */
+  private async lockAssignee(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    chatId: string,
+  ): Promise<LockedChat | undefined> {
+    const [chat] = await tx.$queryRaw<LockedChat[]>`
+      SELECT id, device_id, type::text AS type, contact_id,
+             assignee_user_id, assignee_agent_id
+      FROM chat
+      WHERE id = ${chatId} AND account_id = ${accountId}
+        AND deleted_at IS NULL
+      FOR UPDATE`;
+    return chat;
+  }
+
+  private async writeAssignee(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    chat: LockedChat,
+    to: AssigneeTarget,
+    origin: ChangeOrigin,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE chat SET
+        assignee_user_id = ${to?.type === "user" ? to.userId : null},
+        assignee_agent_id = ${to?.type === "agent" ? to.agentId : null},
+        updated_at = now()
+      WHERE id = ${chat.id} AND account_id = ${accountId}`;
+    // `chat_live` does not watch these columns: the open inbox is told here.
+    await tx.$executeRaw`
+      SELECT live_event(${accountId}, 'chat.updated', ${chat.device_id}, ${chat.id}, NULL)`;
+    await appendAccountEvents(tx, {
+      accountId,
+      type: "chat.assigned",
+      chatId: chat.id,
+      contactId: chat.contact_id,
+      assignee: to,
+      origin,
+      payload: {
+        ...assignedPayload(
+          origin.actor,
+          await assigneeSnapshot(tx, accountId, to),
+          await assigneeSnapshot(tx, accountId, assigneeTargetOf(chat)),
+        ),
+        channel: chat.type,
+        chatId: chat.id,
+      },
+    });
+  }
+
+  async releaseAgentChats(
     accountId: string,
     agentId: string,
-    userId: string | null,
+    origin: ChangeOrigin,
   ): Promise<number> {
     try {
-      return await prisma.$transaction(async (tx) => {
-        if (userId !== null && !(await lockMember(tx, accountId, userId)))
-          return 0;
-        const moved = await tx.$queryRaw<
-          { id: string; device_id: string; deleted: boolean }[]
-        >`
-          UPDATE chat SET
-            assignee_agent_id = NULL, assignee_user_id = ${userId},
-            updated_at = now()
-          WHERE account_id = ${accountId} AND assignee_agent_id = ${agentId}
-          RETURNING id, device_id, deleted_at IS NOT NULL AS deleted`;
-        const live = moved.filter((chat) => !chat.deleted);
-        if (live.length > 0) {
-          await tx.$executeRaw`
-            SELECT live_event(${accountId}, 'chat.updated', t.device_id, t.id, NULL)
-            FROM unnest(
-              ${live.map((chat) => chat.device_id)}::text[],
-              ${live.map((chat) => chat.id)}::text[]) AS t(device_id, id)`;
-        }
-        return moved.length;
-      });
+      return await prisma.$transaction((tx) =>
+        releaseChats(tx, accountId, { type: "agent", agentId }, origin),
+      );
     } catch (error) {
       throw mapPrismaError(error);
     }

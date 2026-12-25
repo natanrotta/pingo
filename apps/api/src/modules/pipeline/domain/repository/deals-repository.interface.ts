@@ -7,7 +7,10 @@ import type {
   DealStatus,
   TagColor,
 } from "@pingo/shared-types";
-import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import type {
+  AssigneeTarget,
+  ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import type { NewRecordFields } from "@modules/custom-fields/domain/value-object/custom-field-value";
 import type { Deal } from "../entity/deal.entity";
 import type { DealPagePosition } from "../value-object/deal-cursor";
@@ -72,6 +75,13 @@ export interface DealTagRef {
   id: string;
   label: string;
   color: TagColor;
+}
+
+/** A deal after its tags were written, and what changed in them. */
+export interface DealTagsChange {
+  deal: Deal;
+  added: DealTagRef[];
+  removed: DealTagRef[];
 }
 
 /** A deal as the board shows it: with its contact and both sets of tags. */
@@ -148,6 +158,12 @@ export interface DealsReport {
  * save waits, and two deals never get the same key. The new place is always
  * the top of that stage.
  */
+/** A deal as a write found it, under its lock, and as it left it. */
+export interface DealChange {
+  before: Deal;
+  after: Deal;
+}
+
 export interface IDealsRepository {
   findById(accountId: string, id: string): Promise<Deal | null>;
   findCard(accountId: string, id: string): Promise<DealCard | null>;
@@ -198,7 +214,7 @@ export interface IDealsRepository {
     id: string,
     change: { status: DealStatus; lostReason: string | null },
     now: Date,
-  ): Promise<Deal | null>;
+  ): Promise<DealChange | null>;
   /** To `place.stageId`, after `beforeId` (else before `afterId`) as they
    *  are now; an anchor no longer in that stage is the top. A stage of
    *  another pipeline is `PIPELINE_STAGE_NOT_FOUND`; an open deal into
@@ -210,17 +226,27 @@ export interface IDealsRepository {
     id: string,
     place: DealPlace,
     now: Date,
-  ): Promise<Deal | null>;
-  /** The deal's own fields given; false when it is gone. */
-  update(accountId: string, id: string, data: UpdateDealData): Promise<boolean>;
+  ): Promise<DealChange | null>;
+  /** The deal's own fields given, and the value it had; null when it is
+   *  gone. */
+  update(
+    accountId: string,
+    id: string,
+    data: UpdateDealData,
+  ): Promise<{ deal: Deal; valueBefore: number | null } | null>;
+  /** One tag more, or one less. Null when the deal is gone. */
   changeTag(
     accountId: string,
     id: string,
     tagId: string,
     action: "tag" | "untag",
-  ): Promise<boolean>;
-  /** The deal's own tags, all of them; false when it is gone. */
-  setTags(accountId: string, id: string, tagIds: string[]): Promise<boolean>;
+  ): Promise<DealTagsChange | null>;
+  /** The deal's own tags, all of them; null when it is gone. */
+  setTags(
+    accountId: string,
+    id: string,
+    tagIds: string[],
+  ): Promise<DealTagsChange | null>;
   delete(accountId: string, id: string): Promise<boolean>;
   /** To the target, or to nobody. A user that is not a live one of the
    *  account is `USER_NOT_FOUND`; the caller checks an agent. Null when the
@@ -238,12 +264,12 @@ export interface IDealsRepository {
     id: string,
     agentId: string,
   ): Promise<{ deal: Deal; claimed: boolean } | null>;
-  /** Every deal of the agent goes to the user, a live one of the account
-   *  (else none moves), or to nobody (`null`). How many moved. No history is written. */
-  reassignAgentDeals(
+  /** Every deal of the agent is left with nobody, each with its event. How
+   *  many were. */
+  releaseAgentDeals(
     accountId: string,
     agentId: string,
-    userId: string | null,
+    origin: ChangeOrigin,
   ): Promise<number>;
   /** How many deals each agent of the account has; one with none is absent. */
   countDealsByAgent(accountId: string): Promise<Map<string, number>>;

@@ -1,3 +1,7 @@
+import {
+  SYSTEM_ORIGIN,
+  userOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
 import { randomUUID } from "node:crypto";
 import {
@@ -137,7 +141,11 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     value: CustomFieldValue | null,
   ) => {
     const [field] = template.fields;
-    return records.saveValues(record, [{ fieldId: field!.id, value }]);
+    return records.saveValues(
+      record,
+      [{ fieldId: field!.id, value }],
+      SYSTEM_ORIGIN,
+    );
   };
   const shown = async (record: RecordRef) => {
     const found = (await records.find(record))!;
@@ -281,15 +289,15 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("links with the defaults once, and keeps the answers off and on", async () => {
       const record = await newRecord(kind);
       const template = await newTemplate({}, [{ defaultValue: "padrão" }]);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       expect((await shown(record)).values).toEqual(["padrão"]);
       await answer(record, template, null);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       expect((await shown(record)).values).toEqual([]);
       await answer(record, template, "meu");
-      await records.unlink(record, template.id);
+      await records.unlink(record, template.id, SYSTEM_ORIGIN);
       expect((await shown(record)).ids).toEqual([]);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       expect(await shown(record)).toEqual({
         ids: [template.id],
         values: ["meu"],
@@ -301,7 +309,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const b = await newRecord(kind);
       const full = await newRecord(kind);
       for (let i = 0; i < 5; i++)
-        await records.link(full, (await newTemplate()).id);
+        await records.link(full, (await newTemplate()).id, SYSTEM_ORIGIN);
       const template = await newTemplate();
       const bulk = new BulkTemplateUseCase(records);
       const batch = {
@@ -310,15 +318,17 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         templateId: template.id,
         ids: [a.id, full.id, b.id],
       };
-      expect(await bulk.execute({ ...batch, action: "link" })).toEqual({
+      expect(
+        await bulk.execute({ ...batch, action: "link", origin: SYSTEM_ORIGIN }),
+      ).toEqual({
         succeeded: 2,
         failed: [{ id: full.id, code: "CUSTOM_FIELD_RECORD_LIMIT" }],
       });
       await answer(a, template, "Resposta");
-      await bulk.execute({ ...batch, action: "unlink" });
+      await bulk.execute({ ...batch, action: "unlink", origin: SYSTEM_ORIGIN });
       expect((await shown(a)).ids).toEqual([]);
       expect((await shown(b)).ids).toEqual([]);
-      await bulk.execute({ ...batch, action: "link" });
+      await bulk.execute({ ...batch, action: "link", origin: SYSTEM_ORIGIN });
       expect((await shown(a)).values).toEqual(["Resposta"]);
     });
 
@@ -326,9 +336,10 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const record = await newRecord(kind);
       const all: CustomFieldTemplate[] = [];
       for (let i = 0; i < 6; i++) all.push(await newTemplate());
-      for (const { id } of all.slice(0, 4)) await records.link(record, id);
+      for (const { id } of all.slice(0, 4))
+        await records.link(record, id, SYSTEM_ORIGIN);
       const results = await Promise.allSettled(
-        all.slice(4).map(({ id }) => records.link(record, id)),
+        all.slice(4).map(({ id }) => records.link(record, id, SYSTEM_ORIGIN)),
       );
       expect(results.map(({ status }) => status).sort()).toEqual([
         "fulfilled",
@@ -344,7 +355,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         { label: "B" },
       ]);
       const [a, b] = template.fields;
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       await answer(record, template, "x");
       const saved = await save(
         template,
@@ -372,7 +383,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         unlinkedCount: 0,
       });
 
-      await records.upgrade(record, template.id);
+      await records.upgrade(record, template.id, SYSTEM_ORIGIN);
       const { templates: linked, values } = (await records.find(record))!;
       expect(linked[0]).toMatchObject({
         name: `Depois ${kind}`,
@@ -393,17 +404,17 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const record = await newRecord(kind);
       const template = await newTemplate();
       const changed = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED };
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       const [field] = template.fields;
-      await records.hideField(record, template.id, field!.id);
+      await records.hideField(record, template.id, field!.id, SYSTEM_ORIGIN);
       await expect(answer(record, template, "x")).rejects.toMatchObject(
         changed,
       );
-      await records.unlink(record, template.id);
-      await records.link(record, template.id);
+      await records.unlink(record, template.id, SYSTEM_ORIGIN);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       await answer(record, template, "x");
       await save(template, [draft()]);
-      await records.upgrade(record, template.id);
+      await records.upgrade(record, template.id, SYSTEM_ORIGIN);
       await expect(answer(record, template, "z")).rejects.toMatchObject(
         changed,
       );
@@ -414,24 +425,24 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const template = await newTemplate({}, [{}, {}]);
       const [field] = template.fields;
       for (const each of [record, other]) {
-        await records.link(each, template.id);
+        await records.link(each, template.id, SYSTEM_ORIGIN);
         await answer(each, template, "x");
       }
-      await records.hideField(record, template.id, field!.id);
+      await records.hideField(record, template.id, field!.id, SYSTEM_ORIGIN);
       const idsOf = async (each: RecordRef) =>
         (await records.find(each))!.templates[0]!.fields.map(({ id }) => id);
       expect(await idsOf(record)).toEqual([template.fields[1]!.id]);
       expect(await idsOf(other)).toHaveLength(2);
       await expect(
-        records.hideField(record, template.id, "gone"),
+        records.hideField(record, template.id, "gone", SYSTEM_ORIGIN),
       ).rejects.toMatchObject({ code: ErrorCodes.CUSTOM_FIELD_NOT_FOUND });
-      await records.unlink(record, template.id);
+      await records.unlink(record, template.id, SYSTEM_ORIGIN);
       await expect(
-        records.hideField(record, template.id, field!.id),
+        records.hideField(record, template.id, field!.id, SYSTEM_ORIGIN),
       ).rejects.toMatchObject({
         code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
       });
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       expect(await idsOf(record)).toHaveLength(2);
       expect((await shown(record)).values).toEqual(["x"]);
     });
@@ -441,12 +452,12 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const all: RecordRef[] = [];
       for (let i = 0; i < 3; i++) {
         const record = await newRecord(kind);
-        await records.link(record, template.id);
+        await records.link(record, template.id, SYSTEM_ORIGIN);
         all.push(record);
       }
       const gone = await newRecord(kind);
-      await records.link(gone, template.id);
-      await records.unlink(gone, template.id);
+      await records.link(gone, template.id, SYSTEM_ORIGIN);
+      await records.unlink(gone, template.id, SYSTEM_ORIGIN);
       const saved = await save(template, [keep(template.fields[0]!), draft()], {
         isRollout: true,
       });
@@ -473,7 +484,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("does not take to the records, by a retry, a save made for new links only", async () => {
       const template = await newTemplate();
       const record = await newRecord(kind);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       const second = await save(template, [draft({ label: "Segunda" })], {
         isRollout: true,
       });
@@ -504,7 +515,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("goes on to the newer version, asked for while a turn was running", async () => {
       const template = await newTemplate();
       const record = await newRecord(kind);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       const second = await save(template, [draft()], { isRollout: true });
       const turn = () => templates.rolloutTurn(accountId, template.id, 500);
       let first: ReturnType<typeof turn>;
@@ -541,7 +552,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("leaves a record somebody is writing for the next turn", async () => {
       const template = await newTemplate();
       const record = await newRecord(kind);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       await save(template, [draft()], { isRollout: true });
       const turn = () => templates.rolloutTurn(accountId, template.id, 500);
       await prisma.$transaction(async (tx) => {
@@ -568,18 +579,18 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       expect((await shown(later)).ids).toEqual([]);
       const archived = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED };
       for (const each of [record, later])
-        await expect(records.link(each, template.id)).rejects.toMatchObject(
-          archived,
-        );
+        await expect(
+          records.link(each, template.id, SYSTEM_ORIGIN),
+        ).rejects.toMatchObject(archived);
       const [now] = await templates.findByIds(accountId, [template.id]);
       await expect(save(now!, [draft()])).rejects.toMatchObject(archived);
       // From a screen opened before.
-      await expect(records.unlink(record, template.id)).rejects.toMatchObject(
-        archived,
-      );
+      await expect(
+        records.unlink(record, template.id, SYSTEM_ORIGIN),
+      ).rejects.toMatchObject(archived);
       await templates.setArchived(accountId, template.id, false);
       expect(await shown(record)).toEqual(before);
-      await records.link(later, template.id);
+      await records.link(later, template.id, SYSTEM_ORIGIN);
       expect((await shown(later)).ids).toEqual([template.id]);
     });
 
@@ -591,16 +602,17 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
         const all: RecordRef[] = [];
         for (let i = 0; i < 3; i++) {
           const record = await newRecord(kind);
-          await records.link(record, template.id);
+          await records.link(record, template.id, SYSTEM_ORIGIN);
           await records.saveValues(
             record,
             template.fields.map(({ id }) => ({ fieldId: id, value: "x" })),
+            SYSTEM_ORIGIN,
           );
-          await records.link(record, other.id);
+          await records.link(record, other.id, SYSTEM_ORIGIN);
           await answer(record, other, "fica");
           all.push(record);
         }
-        await records.unlink(all[2]!, template.id);
+        await records.unlink(all[2]!, template.id, SYSTEM_ORIGIN);
         expect(await templates.usage(accountId, template.id)).toMatchObject({
           [`${kind}Count`]: 2,
           unlinkedCount: 1,
@@ -635,7 +647,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("leaves what somebody is writing for the next turn of an erasure", async () => {
       const template = await newTemplate();
       const record = await newRecord(kind);
-      await records.link(record, template.id);
+      await records.link(record, template.id, SYSTEM_ORIGIN);
       await templates.delete(accountId, template.id);
       const turn = () => templates.erasureTurn(accountId, template.id, 9);
       await prisma.$transaction(async (tx) => {
@@ -699,11 +711,17 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const template = await newTemplate();
       const foreign = { ...record, accountId: otherAccountId };
       expect(await records.find(foreign)).toBeNull();
-      expect(await records.link(foreign, template.id)).toBe(false);
-      expect(await records.unlink(foreign, template.id)).toBe(false);
-      expect(await records.saveValues(foreign, [])).toBe(false);
+      expect(await records.link(foreign, template.id, SYSTEM_ORIGIN)).toBe(
+        false,
+      );
+      expect(await records.unlink(foreign, template.id, SYSTEM_ORIGIN)).toBe(
+        false,
+      );
+      expect(await records.saveValues(foreign, [], SYSTEM_ORIGIN)).toBe(false);
       const theirs = await newTemplate({}, [{}], otherAccountId);
-      await expect(records.link(record, theirs.id)).rejects.toMatchObject({
+      await expect(
+        records.link(record, theirs.id, SYSTEM_ORIGIN),
+      ).rejects.toMatchObject({
         code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND,
       });
     });
@@ -718,7 +736,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("erases its links and answers", async () => {
       const template = await newTemplate({}, [{ defaultValue: "x" }]);
       const contact = await newContact();
-      await records.link(contact, template.id);
+      await records.link(contact, template.id, SYSTEM_ORIGIN);
       expect(await stored(contact)).toEqual([1, 1]);
       await prisma.contact.update({
         where: { id: contact.id },
@@ -731,9 +749,9 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
     it("hands them to the contact it is merged into, whose answers win", async () => {
       const [both, only] = [await newTemplate(), await newTemplate()];
       const [from, into] = [await newContact(), await newContact()];
-      await records.link(from, both.id);
-      await records.link(from, only.id);
-      await records.link(into, both.id);
+      await records.link(from, both.id, SYSTEM_ORIGIN);
+      await records.link(from, only.id, SYSTEM_ORIGIN);
+      await records.link(into, both.id, SYSTEM_ORIGIN);
       await answer(from, both, "dele");
       await answer(from, only, "único");
       await answer(into, both, "meu");
@@ -749,20 +767,24 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const template = await newTemplate({}, [{ label: "A" }, { label: "B" }]);
       const [a, b] = template.fields;
       const [from, into] = [await newContact(), await newContact()];
-      await records.link(into, template.id);
-      await records.hideField(into, template.id, a!.id);
-      await records.hideField(into, template.id, b!.id);
+      await records.link(into, template.id, SYSTEM_ORIGIN);
+      await records.hideField(into, template.id, a!.id, SYSTEM_ORIGIN);
+      await records.hideField(into, template.id, b!.id, SYSTEM_ORIGIN);
       const saved = await save(template, [
         keep(a!),
         keep(b!),
         draft({ label: "C" }),
       ]);
-      await records.link(from, template.id);
+      await records.link(from, template.id, SYSTEM_ORIGIN);
       const c = saved!.fields[2]!;
-      await records.saveValues(from, [
-        { fieldId: a!.id, value: "dele" },
-        { fieldId: c.id, value: "novo" },
-      ]);
+      await records.saveValues(
+        from,
+        [
+          { fieldId: a!.id, value: "dele" },
+          { fieldId: c.id, value: "novo" },
+        ],
+        SYSTEM_ORIGIN,
+      );
       await prisma.$executeRaw`SELECT merge_contacts(${from.id}, ${into.id}, NULL)`;
       const { values, templates: linked } = (await records.find(into))!;
       expect(linked[0]).toMatchObject({
@@ -784,15 +806,76 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       const [from, into] = [await newContact(), await newContact()];
       for (const contact of [from, into])
         for (const template of [auto, hidden])
-          await records.link(contact, template.id);
+          await records.link(contact, template.id, SYSTEM_ORIGIN);
       await answer(from, auto, "sim");
       await answer(from, hidden, "à vista");
       await answer(into, hidden, "escondido");
-      await records.unlink(into, hidden.id);
+      await records.unlink(into, hidden.id, SYSTEM_ORIGIN);
       await prisma.$executeRaw`SELECT merge_contacts(${from.id}, ${into.id}, NULL)`;
       const { values } = (await records.find(into))!;
       expect(values.get(auto.fields[0]!.id)).toBe("sim");
       expect(values.get(hidden.fields[0]!.id)).toBe("à vista");
     });
   });
+
+  it.each(["contact", "deal"] as const)(
+    "logs on a %s which template and which fields changed, never the answers",
+    async (kind) => {
+      const record = await newRecord(kind);
+      const template = await newTemplate({ name: "Imóvel" }, [
+        { label: "Quartos" },
+        { label: "Bairro" },
+      ]);
+      const [rooms, area] = template.fields;
+      const origin = { ...userOrigin("u-1"), batchId: "batch" };
+      const save_ = (...values: (string | null)[]) =>
+        records.saveValues(
+          record,
+          values.map((value, index) => ({
+            fieldId: [rooms, area][index]!.id,
+            value,
+          })),
+          origin,
+        );
+      await records.link(record, template.id, origin);
+      await records.link(record, template.id, origin);
+      await save_("3", null);
+      await save_("3", "Centro");
+      await records.upgrade(record, template.id, origin);
+      const saved = await save(template, [
+        keep(rooms!, { label: "Dormitórios" }),
+        keep(area!),
+      ]);
+      await records.upgrade(record, saved!.id, origin);
+      await records.hideField(record, template.id, area!.id, origin);
+      await records.hideField(record, template.id, area!.id, origin);
+      await records.unlink(record, template.id, origin);
+      await records.unlink(record, template.id, origin);
+
+      const about = { id: template.id, name: "Imóvel" };
+      const lines = await prisma.account_event.findMany({
+        where: { account_id: accountId },
+        orderBy: { created_at: "asc" },
+      });
+      expect(lines.map(({ payload }) => payload)).toEqual([
+        { template: { ...about, change: "linked" } },
+        { customFields: [{ id: rooms!.id, label: "Quartos" }] },
+        { customFields: [{ id: area!.id, label: "Bairro" }] },
+        { template: { ...about, change: "upgraded" } },
+        {
+          customFields: [{ id: area!.id, label: "Bairro" }],
+          template: { ...about, change: "field_removed" },
+        },
+        { template: { ...about, change: "unlinked" } },
+      ]);
+      for (const line of lines)
+        expect(line).toMatchObject({
+          type: `${kind}.updated`,
+          contact_id: expect.any(String),
+          deal_id: kind === "deal" ? record.id : null,
+          actor_user_id: "u-1",
+          batch_id: "batch",
+        });
+    },
+  );
 });

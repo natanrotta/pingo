@@ -3,6 +3,8 @@
  * once in `@pingo/shared-types`.
  */
 import type {
+  AccountEventKind,
+  AccountHistoryDTO,
   BulkContactsRequestDTO,
   BulkContactsResultDTO,
   ContactDTO,
@@ -24,6 +26,9 @@ export type {
 } from "@pingo/shared-types";
 
 export type Contact = ContactDTO;
+/** What happened to a contact, and what it is filtered by. */
+export type ContactHistory = AccountHistoryDTO;
+export type ContactHistoryKind = AccountEventKind;
 export type ContactPage = ContactPageDTO;
 export type ContactListQuery = ListContactsRequestDTO;
 export type CreateContactInput = CreateContactRequestDTO;

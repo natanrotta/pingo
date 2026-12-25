@@ -7,6 +7,7 @@ import {
   type PipelineWebhookFieldMapDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { CustomFieldTemplate } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
 import type {
@@ -151,6 +152,7 @@ export class PipelineWebhookCustomFields {
     isNew: boolean,
     lines: Lines,
     payload: Payload,
+    origin: ChangeOrigin,
   ): Promise<string[]> {
     const ids = templateIdsOf(lines, record.kind);
     if (ids.length === 0) return [];
@@ -179,6 +181,7 @@ export class PipelineWebhookCustomFields {
         record,
         linked.has(templateId) ? null : templateId,
         answers.map(({ fieldId, value }) => ({ fieldId, value })),
+        origin,
       );
       if (!isStored) skipped.push(...answers.map(({ key }) => key));
     }
@@ -190,10 +193,12 @@ export class PipelineWebhookCustomFields {
     record: RecordRef,
     toLink: string | null,
     answers: CustomValueWrite[],
+    origin: ChangeOrigin,
   ): Promise<boolean> {
     try {
-      if (toLink && !(await this.records.link(record, toLink))) return false;
-      return await this.records.saveValues(record, answers);
+      if (toLink && !(await this.records.link(record, toLink, origin)))
+        return false;
+      return await this.records.saveValues(record, answers, origin);
     } catch (error) {
       if (error instanceof AppError && error.statusCode < 500) return false;
       throw error;

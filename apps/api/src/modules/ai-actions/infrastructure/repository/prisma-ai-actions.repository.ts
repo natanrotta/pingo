@@ -8,10 +8,15 @@ import type {
   AiActionTargetType,
   AiActionVia,
 } from "@pingo/shared-types";
+import {
+  appendAccountEvents,
+  eventSubjectOf,
+} from "@core/database/append-account-event";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import type {
+  ai_action,
   ai_action_mode,
   ai_action_status,
   ai_action_via,
@@ -27,6 +32,7 @@ import type {
   CreateAiActionData,
   IAiActionsRepository,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import { actionLogFact } from "@modules/ai-actions/domain/value-object/action-log-fact";
 
 const WITH_AGENT = {
   agent: { select: { id: true, key: true, name: true, color: true } },
@@ -106,6 +112,35 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
     return rows.map((row) => this.toEntity(row, names));
   }
 
+  /** The account's log, in the transaction of the change of the action. */
+  private async log(
+    tx: Prisma.TransactionClient,
+    row: ai_action,
+    change: Parameters<typeof actionLogFact>[1],
+  ): Promise<void> {
+    const fact = actionLogFact(
+      {
+        id: row.id,
+        agentId: row.agent_id,
+        kind: row.kind as AiActionKindOrHandoff,
+        title: row.title,
+      },
+      change,
+    );
+    if (!fact) return;
+    await appendAccountEvents(tx, {
+      accountId: row.account_id,
+      contactId: row.contact_id,
+      campaignId: row.campaign_id,
+      pipelineId: row.pipeline_id,
+      ...(await eventSubjectOf(tx, row.account_id, {
+        dealId: row.deal_id,
+        chatId: row.chat_id,
+      })),
+      ...fact,
+    });
+  }
+
   async create(data: CreateAiActionData): Promise<AiAction | null> {
     try {
       const row = await prisma.$transaction(async (tx) => {
@@ -150,6 +185,7 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
             created_at: new Date(created.created_at.getTime() + index),
           })),
         });
+        await this.log(tx, created, data);
         return created;
       });
       return this.toEntity(row, new Map());
@@ -343,7 +379,7 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
     try {
       if (data.status === "approved" && !data.decidedByUserId) return null;
       const moved = await prisma.$transaction(async (tx) => {
-        const { count } = await tx.ai_action.updateMany({
+        const [row] = await tx.ai_action.updateManyAndReturn({
           where: {
             id,
             account_id: accountId,
@@ -376,7 +412,7 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
             }),
           },
         });
-        if (count === 0) return false;
+        if (!row) return false;
         await tx.ai_action_event.create({
           data: {
             account_id: accountId,
@@ -385,6 +421,7 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
             detail: json(data.event.detail),
           },
         });
+        await this.log(tx, row, data);
         return true;
       });
       return moved ? await this.findById(accountId, id) : null;

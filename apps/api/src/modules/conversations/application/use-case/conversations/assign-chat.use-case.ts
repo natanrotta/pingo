@@ -6,7 +6,7 @@ import type { IAgentsRepository } from "@modules/ai-actions/domain/repository/ag
 import type {
   AssigneeTarget,
   ChangeOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import {
   type ChatAssignee,
   toAssigneeDTO,
@@ -71,6 +71,7 @@ export class AssignChatUseCase {
       accountId,
       chatId,
       assignee,
+      origin,
     );
     if (result === "chat_not_found") throw chatNotFound();
     if (result === "assignee_not_found") {

@@ -1,4 +1,5 @@
 import { releaseMemberWork } from "@core/database/active-member";
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { addWhatsAppChat } from "@test/chats";
@@ -58,7 +59,7 @@ describe.skipIf(noTestDatabase)("PrismaScheduledMessagesRepository", () => {
       data: { assignee_user_id: userId },
     });
     await prisma.$transaction((tx) =>
-      releaseMemberWork(tx, device.accountId, userId),
+      releaseMemberWork(tx, device.accountId, userId, SYSTEM_ORIGIN),
     );
     expect(await row(saved.id)).toMatchObject({
       status: "FAILED",

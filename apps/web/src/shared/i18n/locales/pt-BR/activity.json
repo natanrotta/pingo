@@ -1,0 +1,95 @@
+{
+  "loadError": "Não foi possível carregar o histórico.",
+  "retry": "Tentar de novo",
+  "empty": {
+    "title": "Sem histórico ainda",
+    "filtered": "Nada deste tipo aconteceu ainda."
+  },
+  "viewAction": "Ver ação",
+  "actionError": "Não foi possível abrir esta ação.",
+  "dealIn": "Negócio em {{pipeline}}",
+  "filter": {
+    "label": "Tipo",
+    "all": "Tudo",
+    "contact": "Contato",
+    "deal": "Negócios",
+    "chat": "Conversas",
+    "agent": "Agentes"
+  },
+  "actor": {
+    "pingo": "Pingo",
+    "contact": "Contato",
+    "api": "API"
+  },
+  "via": {
+    "dashboard": "pelo painel",
+    "whatsapp": "pelo WhatsApp"
+  },
+  "field": {
+    "name": "nome",
+    "email": "e-mail",
+    "phone": "telefone",
+    "avatar": "foto"
+  },
+  "value": {
+    "set": "Valor definido em {{to}}",
+    "changed": "Valor alterado de {{from}} para {{to}}",
+    "cleared": "Valor removido (era {{from}})"
+  },
+  "tags": {
+    "added_one": "Etiqueta adicionada: {{tags}}",
+    "added_other": "Etiquetas adicionadas: {{tags}}",
+    "removed_one": "Etiqueta retirada: {{tags}}",
+    "removed_other": "Etiquetas retiradas: {{tags}}"
+  },
+  "fields": {
+    "changed_one": "Campo alterado: {{fields}}",
+    "changed_other": "Campos alterados: {{fields}}"
+  },
+  "template": {
+    "linked": "Modelo de campos {{name}} adicionado",
+    "unlinked": "Modelo de campos {{name}} retirado",
+    "upgraded": "Modelo de campos {{name}} atualizado",
+    "field_removed": "Campo {{fields}} retirado do modelo {{name}}"
+  },
+  "contact": {
+    "created": "Contato criado · {{source}}",
+    "merged": "Outro cadastro da mesma pessoa foi unido a este",
+    "deleted": "Contato excluído"
+  },
+  "deal": {
+    "created": "Negócio criado em {{pipeline}}, na etapa {{stage}}",
+    "taken": "{{to}} assumiu o negócio",
+    "takenFrom": "{{to}} assumiu o negócio, que estava com {{from}}",
+    "passedOn": "Passado para {{to}}",
+    "unassigned": "Ficou sem responsável",
+    "stageMoved": "Movido de {{from}} para {{to}}",
+    "won": "Marcado como ganho",
+    "lost": "Marcado como perdido",
+    "lostReason": "Marcado como perdido: {{reason}}",
+    "reopened": "Reaberto na etapa {{stage}}",
+    "removed": "Removido de {{pipeline}} (etapa {{stage}})"
+  },
+  "chat": {
+    "started": {
+      "contact": "O contato iniciou um chat · {{channel}}",
+      "user": "Chat iniciado pelo usuário · {{channel}}",
+      "agent": "Chat iniciado por um agente · {{channel}}",
+      "device": "Chat iniciado pelo dispositivo · {{channel}}"
+    },
+    "taken": "{{to}} assumiu o chat · {{channel}}",
+    "takenFrom": "{{to}} assumiu o chat, que estava com {{from}} · {{channel}}",
+    "passedOn": "Chat passado para {{to}} · {{channel}}",
+    "unassigned": "Chat ficou sem responsável · {{channel}}"
+  },
+  "action": {
+    "requested": "Pediu aprovação: {{title}}",
+    "approved": "Pedido aprovado {{via}}",
+    "refused": "Pedido recusado {{via}}",
+    "failed": "A ação falhou: {{title}}"
+  },
+  "handoff": {
+    "opened": "Passou para uma pessoa: {{title}}",
+    "assumed": "Repasse assumido {{via}}"
+  }
+}

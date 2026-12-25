@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase } from "@test/database";
@@ -147,19 +148,22 @@ describe.skipIf(noTestDatabase)("pipeline webhooks (Postgres)", () => {
   });
 
   it("goes with its pipeline, and a deleted stage only clears it", async () => {
-    const saved = await stages.save(accountId, pipelineId, [
-      { name: "Qualificação", color: "blue" },
-    ]);
+    const saved = await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Qualificação", color: "blue" }],
+      SYSTEM_ORIGIN,
+    );
     const qualify = saved!.find(({ kind }) => kind === "CUSTOM")!;
     const hook = (await webhooks.create(
       accountId,
       data({ stageId: qualify.id }),
       20,
     ))!;
-    await stages.save(accountId, pipelineId, []);
+    await stages.save(accountId, pipelineId, [], SYSTEM_ORIGIN);
     expect((await webhooks.findById(accountId, hook.id))?.stageId).toBeNull();
 
-    await pipelines.delete(accountId, pipelineId);
+    await pipelines.delete(accountId, pipelineId, SYSTEM_ORIGIN);
     expect(await webhooks.findConfigInternal(hook.publicId)).toBeNull();
     expect(
       await webhooks.recordReceiptInternal(hook.publicId, new Date()),

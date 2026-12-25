@@ -30,7 +30,7 @@ exports[`module boundaries > tracks service location in application code and raw
   "public-api/application/action/contacts.action.ts": [
     "container .resolve<IContactsRepository>(DI_TOKENS.ContactsRepository)",
     "container .resolve<ITagsRepository>(DI_TOKENS.TagsRepository)",
-    "container.resolve(CreateContactUseCase)",
+    "container .resolve(CreateContactUseCase)",
     "container .resolve(GetContactUseCase)",
     "container .resolve(UpdateContactUseCase)",
     "container .resolve(ImportContactsUseCase)",
@@ -58,6 +58,14 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve<IAgentsRepository>(DI_TOKENS.AgentsRepository)",
     "container.resolve(AssignChatUseCase)",
     "container.resolve(OpenHandoffUseCase)",
+  ],
+  "public-api/application/action/custom-fields.action.ts": [
+    "container .resolve(CreateCustomFieldTemplateUseCase)",
+    "container .resolve(GetCustomFieldTemplateUseCase)",
+    "container .resolve<IContactsRepository>(DI_TOKENS.ContactsRepository)",
+    "container.resolve(GetDealUseCase)",
+    "container.resolve<IAgentWorkGateway>(DI_TOKENS.AgentWorkGateway)",
+    "container.resolve(BulkTemplateUseCase)",
   ],
   "public-api/application/action/deals.action.ts": [
     "container.resolve(GetDealUseCase)",
@@ -126,6 +134,9 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve(ListContactDealsUseCase)",
     "container .resolve(ListContactsUseCase)",
     "container.resolve(ListTagsUseCase)",
+  ],
+  "public-api/application/service/custom-fields-tools.service.ts": [
+    "container .resolve(ListCustomFieldTemplatesUseCase)",
   ],
   "public-api/application/service/deals-tools.service.ts": [
     "container .resolve(ListPipelineGroupsUseCase)",

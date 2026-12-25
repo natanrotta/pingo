@@ -1,5 +1,5 @@
 import { availableCapacity } from "@test/work-capacity";
-import { InMemoryCrmEventsRepository } from "@modules/pipeline/test/in-memory-crm-events.repository";
+import { InMemoryAccountEventsRepository } from "@modules/activity/test/in-memory-account-events.repository";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import {
@@ -12,7 +12,7 @@ const period = { from: day(1), to: day(31) };
 
 const setup = async () => {
   const world = await boardWorld();
-  const events = new InMemoryCrmEventsRepository();
+  const events = new InMemoryAccountEventsRepository();
   let sequence = 0;
   /** A deal of the pipeline, created on `createdOn`. */
   const deal = async (
@@ -53,9 +53,8 @@ const setup = async () => {
       accountId,
       dealId,
       contactId: "c1",
-      type: "stage_moved",
+      type: "deal.stage_moved",
       origin: { actor: null, source: "dashboard" },
-      aiActionId: null,
       payload: {
         fromStageId: from.id,
         fromStageName: from.name,

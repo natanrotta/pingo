@@ -1,9 +1,19 @@
 import type { UserAvatarRef, DeviceType } from "@pingo/shared-types";
-import type { AssigneeTarget } from "@modules/ai-actions/domain/value-object/actor";
+import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
+import {
+  agentOrigin,
+  type AssigneeTarget,
+  type ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
+import {
+  assignedPayload,
+  assigneeTarget,
+} from "@modules/activity/domain/value-object/assignment";
 import {
   Chat,
   type ChatAssignee,
   type ChatProps,
+  toAssigneeDTO,
 } from "@modules/conversations/domain/entity/chat.entity";
 import {
   ChatMessage,
@@ -107,6 +117,8 @@ export class InMemoryConversationsRepository implements IConversationsRepository
   >();
   /** How many times the assignee of a chat was written, for specs. */
   assigneeWrites = 0;
+  /** What the account's log got. */
+  readonly events: NewAccountEvent[] = [];
 
   constructor(private readonly defaultAccountId = "account-1") {}
 
@@ -606,10 +618,35 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     );
   }
 
+  private assign(
+    chat: ChatRow,
+    to: ChatAssignee | null,
+    origin: ChangeOrigin,
+  ): void {
+    const from = toAssigneeDTO(chat.assignee ?? null);
+    chat.assignee = to;
+    this.assigneeWrites += 1;
+    const assignee = toAssigneeDTO(to);
+    this.events.push({
+      accountId: chat.accountId,
+      type: "chat.assigned",
+      chatId: chat.id,
+      contactId: chat.contactId ?? null,
+      assignee: assigneeTarget(assignee),
+      origin,
+      payload: {
+        ...assignedPayload(origin.actor, assignee, from),
+        channel: chat.type,
+        chatId: chat.id,
+      },
+    });
+  }
+
   async setAssignee(
     accountId: string,
     chatId: string,
     assignee: AssigneeTarget,
+    origin: ChangeOrigin,
   ): Promise<SetAssigneeResult> {
     const user =
       assignee?.type === "user" ? this.users.get(assignee.userId) : undefined;
@@ -631,8 +668,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
             };
     const current = chat.assignee ?? null;
     if (current?.type === next?.type && current?.id === next?.id) return "set";
-    chat.assignee = next;
-    this.assigneeWrites += 1;
+    this.assign(chat, next, origin);
     return "set";
   }
 
@@ -644,8 +680,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
     const chat = this.liveChat(accountId, chatId);
     if (!chat) return "chat_not_found";
     if (!chat.assignee) {
-      chat.assignee = this.agent(agentId);
-      this.assigneeWrites += 1;
+      this.assign(chat, this.agent(agentId), agentOrigin(agentId));
       return "claimed";
     }
     return chat.assignee.type === "agent" && chat.assignee.id === agentId
@@ -653,29 +688,19 @@ export class InMemoryConversationsRepository implements IConversationsRepository
       : "taken";
   }
 
-  async reassignAgentChats(
+  async releaseAgentChats(
     accountId: string,
     agentId: string,
-    userId: string | null,
+    origin: ChangeOrigin,
   ): Promise<number> {
-    const user = userId === null ? null : this.users.get(userId);
-    if (userId !== null && user?.accountId !== accountId) return 0;
     const chats = this.chats.filter(
       (row) =>
         row.accountId === accountId &&
+        !row.deletedAt &&
         row.assignee?.type === "agent" &&
         row.assignee.id === agentId,
     );
-    for (const chat of chats) {
-      chat.assignee = user
-        ? {
-            type: "user",
-            id: userId as string,
-            name: user.name,
-            avatarRef: user.avatarRef,
-          }
-        : null;
-    }
+    for (const chat of chats) this.assign(chat, null, origin);
     return chats.length;
   }
 
