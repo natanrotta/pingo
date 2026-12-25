@@ -68,7 +68,7 @@ import {
 const SUMMARY_LENGTH = 140;
 
 // By code point: cutting an emoji in half would produce invalid text.
-const clip = (text: string): string =>
+export const clip = (text: string): string =>
   [...text].slice(0, SUMMARY_LENGTH).join("");
 
 const body = (...blocks: (AiActionBlock | null)[]) => ({
@@ -81,7 +81,7 @@ const chatNotFound = (): NotFoundError =>
 
 /** The chat a key names in a device (a jid, an id, or a phone's digits), as
  *  the send finds it; null when the device has none yet. */
-const chatOf = (
+export const chatOf = (
   accountId: string,
   device: DeviceResponseDTO,
   key: string,
@@ -96,7 +96,7 @@ const chatOf = (
 
 /** What a history line and an approval say about a chat. Its name was
  *  written by somebody else: it is shown, never obeyed. */
-const aboutChat = (
+export const aboutChat = (
   chat: Chat | null,
   fallback: string,
 ): Pick<ActionDescription, "chatId" | "contactId" | "target"> => ({
@@ -108,7 +108,7 @@ const aboutChat = (
   },
 });
 
-const isGroup = (chat: Chat | null, key: string): boolean =>
+export const isGroup = (chat: Chat | null, key: string): boolean =>
   chat ? chat.toJSON().isGroup : key.endsWith("@g.us");
 
 const toMessage = (args: MessageArgs): SendRequestMessage => {

@@ -41,6 +41,10 @@ export const AGENT_EVENT_TYPES = [
   "chat.deleted",
   "chats.waiting",
   ...MESSAGE_EVENT_TYPES,
+  /** Of the messages it scheduled itself. */
+  "scheduled_message.sent",
+  "scheduled_message.failed",
+  "scheduled_message.canceled",
   "contact.created",
   "contact.updated",
   "contact.tagged",
@@ -58,9 +62,16 @@ export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
 
 export type AgentHears = Record<AgentEventType, boolean>;
 
-/** A new agent is told only what became of what it asked for. */
+const HEARD_BY_DEFAULT: readonly AgentEventType[] = [
+  "action.decided",
+  "scheduled_message.failed",
+  "scheduled_message.canceled",
+];
+
+/** A new agent is told only what became of what it asked for; that a message
+ *  went out as scheduled asks for nothing. */
 export const DEFAULT_AGENT_HEARS: AgentHears = Object.fromEntries(
-  AGENT_EVENT_TYPES.map((type) => [type, type === "action.decided"]),
+  AGENT_EVENT_TYPES.map((type) => [type, HEARD_BY_DEFAULT.includes(type)]),
 ) as AgentHears;
 
 /** Whose events wake it. Always its own; `unassigned` adds what is with

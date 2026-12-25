@@ -151,6 +151,11 @@
       "message_deleted": "Message deleted for everyone",
       "message_reacted": "Reaction to a message"
     },
+    "scheduled_message": {
+      "sent": "Scheduled message sent",
+      "failed": "Scheduled message not sent",
+      "canceled": "Scheduled message canceled"
+    },
     "chats": {
       "waiting": "Agent's chats waiting for an answer"
     },

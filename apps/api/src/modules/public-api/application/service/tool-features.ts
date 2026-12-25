@@ -43,6 +43,10 @@ allow(
   "chats_dismiss chats_handoff chats_mark_read chats_start chats_get chats_list chats_transcript chats_waiting messages_delete messages_send media_download messages_list messages_search updates_get reports_response_time reports_unanswered",
 );
 allow(
+  ["SCHEDULED_MESSAGES", ...inbox],
+  "messages_schedule scheduled_messages_cancel scheduled_messages_list scheduled_messages_update",
+);
+allow(
   ["DEVICES", ...channels],
   "devices_list devices_capabilities devices_stats",
 );

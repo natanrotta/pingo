@@ -259,6 +259,7 @@
     "edit": "Edit scheduled message",
     "reschedule": "Reschedule message",
     "cancel": "Cancel schedule",
+    "cancelsOnReply": "Canceled if the person answers first",
     "cancelTitle": "Cancel the schedule?",
     "cancelDescription": "The message will not be sent. This cannot be undone.",
     "cancelConfirm": "Cancel schedule",
@@ -267,6 +268,8 @@
       "editTitle": "Edit scheduled message",
       "description": "The message is sent in this chat at the chosen time, under the same rules as a send made right away.",
       "body": "Message",
+      "cancelOnReply": "Cancel if the person answers first",
+      "cancelOnReplyHint": "The first message that arrives in the conversation cancels it.",
       "confirm": "Schedule",
       "save": "Save"
     },

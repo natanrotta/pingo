@@ -116,6 +116,13 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve(UpdateEmailTemplateUseCase)",
     "container .resolve(DeleteEmailTemplateUseCase)",
   ],
+  "public-api/application/action/scheduled-messages.action.ts": [
+    "container .resolve<IAgentsRepository>(DI_TOKENS.AgentsRepository)",
+    "container .resolve<IScheduledMessagesRepository>( DI_TOKENS.ScheduledMessagesRepository, )",
+    "container .resolve<IConversationsRepository>(DI_TOKENS.ConversationsRepository)",
+    "container.resolve(CreateScheduledMessageUseCase)",
+    "container .resolve(UpdateScheduledMessageUseCase)",
+  ],
   "public-api/application/service/agents-tools.service.ts": [
     "container .resolve<IConversationsRepository>(DI_TOKENS.ConversationsRepository)",
     "container.resolve<IDealsRepository>(DI_TOKENS.DealsRepository)",
@@ -153,7 +160,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container.resolve<IConversationsRepository>( DI_TOKENS.ConversationsRepository, )",
     "container .resolve(GetDealUseCase)",
     "container .resolve(ListContactChatsUseCase)",
-    "container .resolve(ListMessagesUseCase)",
+    "container.resolve(ListMessagesUseCase)",
     "container .resolve(ListContactDealsUseCase)",
     "container.resolve(GetContactHistoryUseCase)",
     "container .resolve(ListContactEmailsUseCase)",
@@ -194,6 +201,12 @@ exports[`module boundaries > tracks service location in application code and raw
     "container .resolve(GetPipelineReportUseCase)",
     "container .resolve(GetEmailCampaignsReportUseCase)",
     "container .resolve(GetDeviceActivityReportUseCase)",
+  ],
+  "public-api/application/service/scheduled-messages-tools.service.ts": [
+    "container.resolve<IScheduledMessagesRepository>( DI_TOKENS.ScheduledMessagesRepository, )",
+    "container.resolve<IConversationsRepository>( DI_TOKENS.ConversationsRepository, )",
+    "container.resolve(ChannelRegistry)",
+    "container .resolve(CancelScheduledMessageUseCase)",
   ],
   "public-api/application/service/whatsapp-tools.service.ts": [
     "container.resolve(ListDevicesUseCase)",

@@ -22,6 +22,8 @@ const make = (overrides: Partial<ScheduledMessage> = {}): ScheduledMessage => ({
   id: "s1",
   chatId: "c1",
   deviceId: "d1",
+  author: { type: "user", id: "u1", name: "Bia" },
+  cancelOnReply: false,
   body: "Bom dia!",
   // 09:00 of 12/12 in São Paulo.
   scheduledAt: "2099-12-12T12:00:00.000Z",
@@ -111,8 +113,29 @@ describe("ScheduledMessagesStrip", () => {
       expect(scheduledMessages.update).toHaveBeenCalledWith("s1", {
         body: "Boa tarde!",
         scheduledAt: "2099-12-12T12:00:00.000Z",
+        cancelOnReply: false,
       }),
     );
+  });
+
+  it("shows what an agent scheduled as the agent's, to cancel and not to edit", async () => {
+    scheduledMessages.list.mockResolvedValue([
+      make({
+        author: { type: "agent", id: "g1", name: "SDR", color: 2 },
+        cancelOnReply: true,
+      }),
+    ]);
+    renderStrip();
+    await userEvent.click(await toggle());
+    const item = within(screen.getByRole("listitem"));
+    expect(item.getByText("SDR")).toBeInTheDocument();
+    expect(
+      item.getByText("Cancela se a pessoa responder antes"),
+    ).toBeInTheDocument();
+    expect(item.queryByRole("button", { name: /Editar/ })).toBeNull();
+    expect(
+      item.getByRole("button", { name: "Cancelar agendamento" }),
+    ).toBeEnabled();
   });
 
   it("cancels one only after it is confirmed", async () => {

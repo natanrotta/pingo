@@ -4,6 +4,7 @@ import {
   type ScheduledMessageDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
 import type { CreateScheduledMessageDTO } from "@modules/conversations/application/dto/scheduled-message.dto";
 import {
   failureTextIn,
@@ -19,8 +20,10 @@ import { scheduleRefusal } from "@shared/util/schedule-window";
 
 export interface CreateScheduledMessageInput {
   accountId: string;
-  /** Who schedules it: the message is sent as this person. */
-  userId: string;
+  /** Who schedules it: the message is sent as this one. */
+  author: NonNullable<AssigneeTarget>;
+  /** The agent's action it is part of. */
+  aiActionId?: string | undefined;
   chatId: string;
   language: string;
 }
@@ -42,7 +45,13 @@ export class CreateScheduledMessageUseCase {
   ) {}
 
   async execute(
-    { accountId, userId, chatId, language }: CreateScheduledMessageInput,
+    {
+      accountId,
+      author,
+      aiActionId,
+      chatId,
+      language,
+    }: CreateScheduledMessageInput,
     dto: CreateScheduledMessageDTO,
     now = new Date(),
   ): Promise<ScheduledMessageDTO> {
@@ -64,9 +73,11 @@ export class CreateScheduledMessageUseCase {
         accountId,
         chatId,
         deviceId: preview.deviceId,
-        createdByUserId: userId,
+        author,
+        aiActionId,
         body: dto.body,
         scheduledAt: dto.scheduledAt,
+        cancelOnReply: dto.cancelOnReply,
       },
       SCHEDULED_MESSAGE_LIMITS.maxPerChat,
     );
@@ -76,7 +87,7 @@ export class CreateScheduledMessageUseCase {
     } catch (error) {
       // Without its job it would wait on screen and never go: it is taken
       // back, and the user schedules again.
-      await this.scheduled.cancel(accountId, saved.id, now);
+      await this.scheduled.cancel(accountId, saved.id, now, null);
       throw error;
     }
     return saved.toJSON(failureTextIn(language));

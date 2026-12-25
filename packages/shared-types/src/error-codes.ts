@@ -169,6 +169,10 @@ export const ErrorCodes = {
   /** Never thrown: why a scheduled message is FAILED when what refused it
    *  has no code of its own. */
   SCHEDULED_MESSAGE_SEND_FAILED: "SCHEDULED_MESSAGE_SEND_FAILED",
+  /** Never thrown: at its time, a module it needs was off. */
+  SCHEDULED_MESSAGE_MODULE_OFF: "SCHEDULED_MESSAGE_MODULE_OFF",
+  /** The person answered while its approval waited. */
+  SCHEDULED_MESSAGE_REPLIED: "SCHEDULED_MESSAGE_REPLIED",
   /** The message has no media, or WhatsApp no longer has it. */
   MEDIA_UNAVAILABLE: "MEDIA_UNAVAILABLE",
   MEDIA_NOT_FOUND: "MEDIA_NOT_FOUND",

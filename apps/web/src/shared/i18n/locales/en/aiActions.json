@@ -228,6 +228,10 @@
       "label": "Reply in the chat",
       "description": "Only in chats the agent is handling."
     },
+    "schedule_message": {
+      "label": "Schedule a message",
+      "description": "It goes out at its time, in the agent's name. Only in its own chats."
+    },
     "react": {
       "label": "React to a message",
       "description": "An emoji on a message from the contact."
@@ -574,6 +578,9 @@
     "noticeFailed": "The WhatsApp notice was not delivered",
     "webhookSent": "Response webhook sent",
     "webhookFailed": "The response webhook failed",
+    "messageSent": "The scheduled message was sent",
+    "messageFailed": "The scheduled message was not sent",
+    "messageCanceled": "The schedule was canceled",
     "waitingDecision": "Waiting for a decision",
     "waitingAssume": "Waiting for someone to take over",
     "other": "Update",

@@ -11,4 +11,6 @@ export type ScheduledMessageStatus = ScheduledMessageStatusDTO;
 export interface ScheduledMessageDraft {
   body: string;
   scheduledAt: string;
+  /** Called off when the person answers before its time. */
+  cancelOnReply: boolean;
 }

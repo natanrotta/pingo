@@ -20,14 +20,17 @@ const MAX_TIMER_MS = 6 * 3600_000;
 
 const EMPTY: readonly ScheduledMessage[] = [];
 
-/** A scheduled message that is sent shows up as a new message of the chat. */
-const SENT_EVENT: LiveEventDTO["type"] = "message.created";
+/** A scheduled message that is sent shows up as a new message of the chat, and
+ *  the person's answer may call one off. */
+const MESSAGE_EVENT: LiveEventDTO["type"] = "message.created";
+/** An agent that schedules one tells it as a change of the chat. */
+const CHAT_EVENT: LiveEventDTO["type"] = "chat.updated";
 
 /**
- * The messages of a chat that wait for their time, or that failed. Nothing in
- * the live stream speaks of them, so the list is read again when one's time
- * comes (and, while one stays past its time, every 15 s), when the chat gets
- * a new message (one of them may be it), and when the page is come back to.
+ * The messages of a chat that wait for their time, or that failed. The list is
+ * read again when one's time comes (and, while one stays past its time, every
+ * 15 s), when the chat gets a new message (one of them may be it) or changes
+ * (an agent may have scheduled one), and when the page is come back to.
  */
 export function useScheduledMessages(chatId: string) {
   const queryClient = useQueryClient();
@@ -63,7 +66,11 @@ export function useScheduledMessages(chatId: string) {
   const hasItems = items.length > 0;
   useLiveEvents({
     onEvent: (event) => {
-      if (hasItems && event.chatId === chatId && event.type === SENT_EVENT) {
+      if (event.chatId !== chatId) return;
+      if (
+        event.type === CHAT_EVENT ||
+        (hasItems && event.type === MESSAGE_EVENT)
+      ) {
         refresh();
       }
     },

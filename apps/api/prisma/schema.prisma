@@ -290,7 +290,7 @@ model agent {
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
 
-  account           account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  account           account             @relation(fields: [account_id], references: [id], onDelete: Cascade)
   chats             chat[]
   deals             deal[]
   deal_notes        deal_note[]
@@ -299,6 +299,7 @@ model agent {
   oauth_grants      oauth_grant[]
   deliveries        webhook_delivery[]
   works             agent_work[]
+  scheduled         scheduled_message[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at])
@@ -876,25 +877,33 @@ enum scheduled_message_status {
 /// written, 4096 characters at most), `scheduled_message_sent_chk`,
 /// `scheduled_message_error_chk` and `scheduled_message_claim_chk`.
 model scheduled_message {
-  id                 String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id         String
-  chat_id            String
-  device_id          String
-  created_by_user_id String
-  body               String
-  scheduled_at       DateTime
-  status             scheduled_message_status @default(SCHEDULED)
-  message_id         String?
-  error              String?
-  claimed_at         DateTime?
-  created_at         DateTime                 @default(now())
-  updated_at         DateTime                 @default(now()) @updatedAt
+  id                  String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id          String
+  chat_id             String
+  device_id           String
+  /// Who scheduled it: exactly one of the two (`scheduled_message_author_chk`).
+  created_by_user_id  String?
+  created_by_agent_id String?
+  /// The agent's action it came from. No key: a direct one is written after it ran.
+  ai_action_id        String?
+  /// Called off by the first message of the person (`scheduled_message_reply`).
+  cancel_on_reply     Boolean                  @default(false)
+  body                String
+  scheduled_at        DateTime
+  status              scheduled_message_status @default(SCHEDULED)
+  message_id          String?
+  error               String?
+  claimed_at          DateTime?
+  created_at          DateTime                 @default(now())
+  updated_at          DateTime                 @default(now()) @updatedAt
 
   account    account @relation(fields: [account_id], references: [id], onDelete: Cascade)
   chat       chat    @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
-  created_by user    @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+  created_by user?   @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+  agent      agent?  @relation(fields: [created_by_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
 
   @@index([account_id])
+  @@index([account_id, created_by_agent_id])
   @@index([chat_id, device_id, account_id])
   @@index([created_by_user_id])
   @@map("scheduled_message")

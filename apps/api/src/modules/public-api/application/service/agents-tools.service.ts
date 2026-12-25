@@ -14,7 +14,11 @@ import {
 } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import { z } from "zod";
-import { AI_ACTION_STATUSES, AI_ACTION_VALID_HOURS } from "@pingo/shared-types";
+import {
+  AI_ACTION_STATUSES,
+  AI_ACTION_VALID_HOURS,
+  isFeatureActive,
+} from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import {
@@ -51,6 +55,7 @@ import { ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { plain, type ToolContent, wholeUntrusted } from "./tool-answer";
 import type { Output } from "./output-schema";
+import { waitingOf } from "./scheduled-messages-tools.service";
 import type { ToolContext, WhatsAppTool } from "./whatsapp-tools.service";
 
 /** Ties what a tool answers to what it says it answers. */
@@ -346,7 +351,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     output: myWorkOutput,
     title: "What is yours",
     description:
-      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped, and read what is around an item with context_get (its chatId, or the id of the deal).",
+      "What you hold now: the chats you are the assignee of (most recent first), your open deals (longest in their stage first), your requests that wait for the user or are running (approvals and handoffs), the messages you scheduled that still wait for their time, and how many works your queue has (work_next takes the next one). Up to 50 of each; hasMore says there are more. Start a session here to pick up where you stopped, and read what is around an item with context_get (its chatId, or the id of the deal).",
     readOnly: true,
     inputSchema: {
       type: "object",
@@ -357,8 +362,8 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       const connected = agentOf(agent);
       const { id } = connected;
       MyWorkArgsSchema.parse(raw ?? {});
-      const { accountId } = access;
-      const [queue, chats, deals, pending] = await Promise.all([
+      const { accountId, features } = access;
+      const [queue, chats, deals, pending, scheduled] = await Promise.all([
         queueOf(accountId, connected),
         chatsOf(accountId, id),
         dealsOf(accountId, id),
@@ -368,11 +373,15 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
           agentIds: [id],
           limit: MY_WORK_LIMIT,
         }),
+        !features || isFeatureActive(features, "SCHEDULED_MESSAGES")
+          ? waitingOf(accountId, id, MY_WORK_LIMIT)
+          : { items: [], hasMore: false },
       ]);
       return wholeUntrusted({
         queue,
         chats,
         deals,
+        scheduled,
         pending: {
           items: pending.items.map(forAgent),
           hasMore: pending.nextCursor !== null,

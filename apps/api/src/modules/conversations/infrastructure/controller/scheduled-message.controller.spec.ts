@@ -39,7 +39,12 @@ describe("ScheduledMessageController", () => {
     await controller.create(req, res);
 
     expect(mockExecute).toHaveBeenCalledWith(
-      { accountId: "acc-1", userId: "u-1", chatId: "c1", language: "en" },
+      {
+        accountId: "acc-1",
+        author: { type: "user", userId: "u-1" },
+        chatId: "c1",
+        language: "en",
+      },
       body,
     );
     expect(status).toHaveBeenCalledWith(201);
@@ -93,7 +98,10 @@ describe("ScheduledMessageController", () => {
 
     await controller.cancel(req, res);
 
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", "s1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "s1", {
+      actor: { type: "user", userId: "u-1" },
+      source: "dashboard",
+    });
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalledWith();
   });

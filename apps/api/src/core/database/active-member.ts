@@ -5,6 +5,7 @@ import {
   inBatch,
 } from "@modules/activity/domain/value-object/actor";
 import { releaseChats, releaseDeals } from "./release-work";
+import { tellScheduledMessages } from "./scheduled-message-events";
 
 // Keep the seat until the assignment commits. Removal waits, then unassigns
 // pending work in that account. The user's original account grants no rights.
@@ -56,15 +57,24 @@ export async function releaseMemberWork(
     where: { account_id, invited_by: user_id, status: "PENDING" },
     data: { status: "REVOKED" },
   });
-  await tx.scheduled_message.updateMany({
+  const reason = "MEMBERSHIP_REVOKED";
+  const unsent = await tx.scheduled_message.updateManyAndReturn({
     where: {
       account_id,
       created_by_user_id: user_id,
       status: "SCHEDULED",
       claimed_at: null,
     },
-    data: { status: "FAILED", error: "MEMBERSHIP_REVOKED" },
+    data: { status: "FAILED", error: reason },
+    select: { id: true },
   });
+  await tellScheduledMessages(
+    tx,
+    account_id,
+    unsent.map(({ id }) => id),
+    { type: "scheduled_message.failed", reason },
+    batch,
+  );
   const scope = { account_id, user_id };
   await tx.oauth_code.deleteMany({ where: scope });
   await tx.oauth_grant.updateMany({

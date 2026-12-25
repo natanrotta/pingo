@@ -49,6 +49,8 @@
   "SCHEDULED_MESSAGE_LIMIT_REACHED": "Esta conversa já tem o máximo de mensagens agendadas. Cancele uma ou espere o envio para agendar outra",
   "SCHEDULED_MESSAGE_NOT_EDITABLE": "Esta mensagem agendada já foi enviada ou cancelada, ou está sendo enviada agora",
   "SCHEDULED_MESSAGE_SEND_FAILED": "Não foi possível enviar a mensagem agendada",
+  "SCHEDULED_MESSAGE_MODULE_OFF": "Um módulo necessário estava desligado no horário do envio",
+  "SCHEDULED_MESSAGE_REPLIED": "A pessoa respondeu enquanto o agendamento esperava a aprovação",
   "CHAT_CHANGED": "A conversa mudou depois da última mensagem que você leu. Leia as mensagens de novo antes de responder.",
   "MEDIA_UNAVAILABLE": "Esta mídia não está mais disponível",
   "MEDIA_NOT_FOUND": "Mídia não encontrada",

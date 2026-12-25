@@ -151,6 +151,11 @@
       "message_deleted": "Mensaje eliminado para todos",
       "message_reacted": "Reacción a un mensaje"
     },
+    "scheduled_message": {
+      "sent": "Mensaje programado enviado",
+      "failed": "Mensaje programado no enviado",
+      "canceled": "Mensaje programado cancelado"
+    },
     "chats": {
       "waiting": "Conversaciones del agente esperando respuesta"
     },

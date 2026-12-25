@@ -13,6 +13,8 @@
       "send_message": "Reply in the chat",
       "send_group_message": "Send a message to the group",
       "start_chat": "Start a conversation",
+      "schedule_message": "Schedule a message",
+      "reschedule": "Change a scheduled message",
       "react": "React to a message",
       "mark_read": "Mark as read",
       "dismiss_waiting": "Dismiss from the waiting queue",
@@ -44,6 +46,13 @@
       "file": "File",
       "reaction": "Reaction",
       "template": "Template"
+    },
+    "scheduled": {
+      "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+      "when": "Sends at",
+      "onReply": "If the person answers first",
+      "cancels": "The send is canceled",
+      "keeps": "It is sent anyway"
     },
     "reactionRemoved": "Reaction removed",
     "instagram": {
@@ -342,6 +351,7 @@
     },
     "results": {
       "send_message": "The message is sent in the chat.",
+      "schedule_message": "The message is scheduled and sent at its time.",
       "react": "The reaction shows on the contact's message.",
       "send_wa_template": "The WhatsApp template is sent to the contact.",
       "delete_message": "The message is deleted for you and for the contact.",

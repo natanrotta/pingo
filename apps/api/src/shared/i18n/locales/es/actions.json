@@ -13,6 +13,8 @@
       "send_message": "Responder en el chat",
       "send_group_message": "Enviar mensaje al grupo",
       "start_chat": "Iniciar conversación",
+      "schedule_message": "Programar mensaje",
+      "reschedule": "Cambiar mensaje programado",
       "react": "Reaccionar a un mensaje",
       "mark_read": "Marcar como leída",
       "dismiss_waiting": "Quitar de la cola de espera",
@@ -44,6 +46,13 @@
       "file": "Archivo",
       "reaction": "Reacción",
       "template": "Plantilla"
+    },
+    "scheduled": {
+      "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+      "when": "Envío",
+      "onReply": "Si la persona responde antes",
+      "cancels": "Se cancela el envío",
+      "keeps": "Se envía igual"
     },
     "reactionRemoved": "Reacción eliminada",
     "instagram": {
@@ -342,6 +351,7 @@
     },
     "results": {
       "send_message": "El mensaje se envía en el chat.",
+      "schedule_message": "El mensaje queda programado y se envía a su hora.",
       "react": "La reacción aparece en el mensaje del contacto.",
       "send_wa_template": "La plantilla de WhatsApp se envía al contacto.",
       "delete_message": "El mensaje se borra para ti y para el contacto.",

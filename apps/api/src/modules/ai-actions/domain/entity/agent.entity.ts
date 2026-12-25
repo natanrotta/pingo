@@ -105,11 +105,30 @@ export class Agent {
 
   /** Every action of the catalog, with what this agent may do about it. */
   get policy(): AgentPolicy {
-    return { ...DEFAULT_AGENT_POLICY, ...this.props.policy };
+    return {
+      ...DEFAULT_AGENT_POLICY,
+      ...this.props.policy,
+      schedule_message: this.modeOf("schedule_message"),
+    };
   }
 
+  /** Until it has a choice of its own, a message sent later follows the one of
+   *  a message sent now: it is no way around it. */
   modeOf(kind: AiActionKind): AiActionMode {
-    return this.props.policy[kind] ?? DEFAULT_AGENT_POLICY[kind];
+    const chosen = this.props.policy[kind];
+    if (chosen) return chosen;
+    return kind === "schedule_message"
+      ? this.modeOf("send_message")
+      : DEFAULT_AGENT_POLICY[kind];
+  }
+
+  /** A message to a group that goes later is both things of the policy:
+   *  blocking either one stops it. */
+  maySchedule(toGroup: boolean): boolean {
+    return (
+      this.modeOf("schedule_message") !== "blocked" &&
+      (!toGroup || this.modeOf("send_group_message") !== "blocked")
+    );
   }
 
   /** A new agent did nothing yet: the numbers come from who lists it. */

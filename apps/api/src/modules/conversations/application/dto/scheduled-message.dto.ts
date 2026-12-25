@@ -9,16 +9,21 @@ const instantField = z
   .transform((value) => new Date(value));
 
 export const CreateScheduledMessageDTOSchema = z
-  .object({ body: bodyField, scheduledAt: instantField })
+  .object({
+    body: bodyField,
+    scheduledAt: instantField,
+    cancelOnReply: z.boolean().default(false),
+  })
   .strict();
 
 export const UpdateScheduledMessageDTOSchema = z
   .object({
     body: bodyField.optional(),
     scheduledAt: instantField.optional(),
+    cancelOnReply: z.boolean().optional(),
   })
   .strict()
-  .refine((body) => body.body !== undefined || body.scheduledAt !== undefined, {
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
     path: ["body"],
   });
 

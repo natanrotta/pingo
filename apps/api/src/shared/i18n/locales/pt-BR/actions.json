@@ -13,6 +13,8 @@
       "send_message": "Responder no chat",
       "send_group_message": "Enviar mensagem no grupo",
       "start_chat": "Iniciar conversa",
+      "schedule_message": "Agendar mensagem",
+      "reschedule": "Alterar mensagem agendada",
       "react": "Reagir a uma mensagem",
       "mark_read": "Marcar como lida",
       "dismiss_waiting": "Dispensar da fila de espera",
@@ -44,6 +46,13 @@
       "file": "Arquivo",
       "reaction": "Reação",
       "template": "Modelo"
+    },
+    "scheduled": {
+      "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+      "when": "Envio",
+      "onReply": "Se a pessoa responder antes",
+      "cancels": "Cancela o envio",
+      "keeps": "Envia mesmo assim"
     },
     "reactionRemoved": "Reação removida",
     "instagram": {
@@ -342,6 +351,7 @@
     },
     "results": {
       "send_message": "A mensagem é enviada no chat.",
+      "schedule_message": "A mensagem fica agendada e é enviada no horário.",
       "react": "A reação aparece na mensagem do contato.",
       "send_wa_template": "O modelo do WhatsApp é enviado ao contato.",
       "delete_message": "A mensagem é apagada para você e para o contato.",

@@ -49,6 +49,8 @@
   "SCHEDULED_MESSAGE_LIMIT_REACHED": "Esta conversación ya tiene el máximo de mensajes programados. Cancela uno o espera a que se envíe para programar otro",
   "SCHEDULED_MESSAGE_NOT_EDITABLE": "Este mensaje programado ya se envió o se canceló, o se está enviando ahora",
   "SCHEDULED_MESSAGE_SEND_FAILED": "No se pudo enviar el mensaje programado",
+  "SCHEDULED_MESSAGE_MODULE_OFF": "Un módulo necesario estaba desactivado a la hora del envío",
+  "SCHEDULED_MESSAGE_REPLIED": "La persona respondió mientras esto esperaba la aprobación",
   "CHAT_CHANGED": "La conversación cambió después del último mensaje que leíste. Lee los mensajes de nuevo antes de responder.",
   "MEDIA_UNAVAILABLE": "Este archivo multimedia ya no está disponible",
   "MEDIA_NOT_FOUND": "Archivo multimedia no encontrado",

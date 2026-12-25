@@ -1,5 +1,5 @@
 import { assignee, tag } from "./crm-outputs";
-import { device } from "./channel-outputs";
+import { device, scheduledMessage } from "./channel-outputs";
 import {
   anything,
   flag,
@@ -156,6 +156,7 @@ export const myWorkOutput = record({
     ),
     hasMore: flag,
   }),
+  scheduled: record({ items: list(scheduledMessage), hasMore: flag }),
   pending: record({ items: list(actionLine), hasMore: flag }),
 });
 export const workListOutput = agentWorks;

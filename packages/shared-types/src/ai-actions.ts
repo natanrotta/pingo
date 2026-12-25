@@ -49,12 +49,20 @@ const kind = <Key extends string>(
  */
 export const AI_ACTION_KINDS = [
   kind("send_message", "conversations", "direct", ["messages_send"]),
+  kind("schedule_message", "conversations", "direct", [
+    "messages_schedule",
+    "scheduled_messages_update",
+  ]),
   kind("react", "conversations", "direct", ["messages_send"]),
   kind("send_wa_template", "conversations", "approval", ["messages_send"]),
   kind("delete_message", "conversations", "approval", ["messages_delete"]),
   kind("chat_owner", "conversations", "direct", ["chats_handoff"]),
   kind("start_chat", "conversations", "approval", ["chats_start"]),
-  kind("send_group_message", "conversations", "direct", ["messages_send"]),
+  kind("send_group_message", "conversations", "direct", [
+    "messages_send",
+    "messages_schedule",
+    "scheduled_messages_update",
+  ]),
   kind("instagram_reply", "conversations", "direct", ["instagram_reply"]),
   kind("mark_read", "conversations", "direct", ["chats_mark_read"]),
   kind("dismiss_waiting", "conversations", "direct", ["chats_dismiss"]),
@@ -342,6 +350,10 @@ export const AI_ACTION_EVENT_TYPES = [
   /** What a person said of an interrupted one: it was done, or run it again. */
   "confirmed",
   "retried",
+  /** What became of the message it scheduled. */
+  "message_sent",
+  "message_failed",
+  "message_canceled",
 ] as const;
 
 export type AiActionEventType = (typeof AI_ACTION_EVENT_TYPES)[number];

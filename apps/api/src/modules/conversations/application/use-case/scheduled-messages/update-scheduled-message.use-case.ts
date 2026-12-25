@@ -19,6 +19,8 @@ import { scheduleRefusal } from "@shared/util/schedule-window";
 export interface UpdateScheduledMessageInput {
   accountId: string;
   id: string;
+  /** The agent that changes it; without one, a person of the account does. */
+  agentId?: string | undefined;
   language: string;
 }
 
@@ -27,6 +29,9 @@ export interface UpdateScheduledMessageInput {
  * after it failed; it waits again afterwards. A new time is 5 minutes to 90
  * days ahead, and one that failed needs a new time (its own is past). The
  * text alone can change until the send takes the message.
+ *
+ * An agent changes only what it scheduled, and a person only what a person
+ * did: a text goes out in the name of who wrote it.
  */
 @injectable()
 export class UpdateScheduledMessageUseCase {
@@ -38,13 +43,17 @@ export class UpdateScheduledMessageUseCase {
   ) {}
 
   async execute(
-    { accountId, id, language }: UpdateScheduledMessageInput,
+    { accountId, id, agentId, language }: UpdateScheduledMessageInput,
     dto: UpdateScheduledMessageDTO,
     now = new Date(),
   ): Promise<ScheduledMessageDTO> {
     const current = await this.scheduled.findById(accountId, id);
-    if (!current) throw scheduledMessageNotFound();
-    if (!current.isOpen) throw scheduledMessageNotEditable();
+    if (!current || (agentId && !current.isOfAgent(agentId))) {
+      throw scheduledMessageNotFound();
+    }
+    if (!current.isOpen || (!agentId && current.author.type === "agent")) {
+      throw scheduledMessageNotEditable();
+    }
 
     const isMoved =
       dto.scheduledAt !== undefined &&
@@ -60,7 +69,11 @@ export class UpdateScheduledMessageUseCase {
     const saved = await this.scheduled.update(
       accountId,
       id,
-      { body: dto.body, scheduledAt: dto.scheduledAt },
+      {
+        body: dto.body,
+        scheduledAt: dto.scheduledAt,
+        cancelOnReply: dto.cancelOnReply,
+      },
       SCHEDULED_MESSAGE_LIMITS.maxPerChat,
       now,
     );

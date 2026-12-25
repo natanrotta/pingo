@@ -8,6 +8,8 @@ export interface ApprovedActionCall {
   /** Exactly what the agent sent when it asked. */
   args: unknown;
   origin: ChangeOrigin;
+  /** When the agent asked: the user may answer days later. */
+  requestedAt: Date;
 }
 
 /**
