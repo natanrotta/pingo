@@ -45,6 +45,8 @@ export interface AiActionProps {
   /** When a request that nobody answers expires. */
   expiresAt: Date;
   code: string;
+  /** The work of the agent's queue it answers. */
+  workId: string | null;
   createdAt: Date;
 }
 
@@ -146,6 +148,10 @@ export class AiAction {
     return this.props.error;
   }
 
+  get workId(): string | null {
+    return this.props.workId;
+  }
+
   get result(): unknown {
     return this.props.result;
   }
@@ -204,6 +210,7 @@ export class AiAction {
       expiresAt:
         props.status === "pending" ? props.expiresAt.toISOString() : null,
       code: props.code,
+      workId: props.workId,
       createdAt: props.createdAt.toISOString(),
     };
   }

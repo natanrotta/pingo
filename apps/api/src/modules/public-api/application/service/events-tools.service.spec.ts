@@ -1,3 +1,4 @@
+import { described } from "@modules/public-api/test/described-answer";
 import {
   DEVICE_TYPES,
   HISTORY_EVENT_TYPES,
@@ -39,7 +40,7 @@ const event = (seq: number): AccountEventRecord & { seq: number } => ({
 
 describe("events_list", () => {
   const call = async (args: object, features?: PlatformFeature[]) => {
-    const [content] = await EVENTS_TOOLS[0]!.run(args, {
+    const [content] = await described(EVENTS_TOOLS[0]!).run(args, {
       access: {
         tokenId: "t",
         accountId: "a",

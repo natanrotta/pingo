@@ -186,6 +186,7 @@
       "more_other": "{{count}} eventos más",
       "attempts_one": "{{count}} intento",
       "attempts_other": "{{count}} intentos",
+      "did": "Lo que hizo: {{actions}}",
       "summary": "El agente dijo: {{summary}}",
       "when": {
         "goes": "Sale el {{date}}",
@@ -269,9 +270,17 @@
       "label": "Vincular modelo a contactos",
       "description": "Añade los campos del modelo a los contactos seleccionados."
     },
+    "fill_contact_fields": {
+      "label": "Rellenar campos del contacto",
+      "description": "Responde los campos personalizados de un contacto."
+    },
     "link_deal_template": {
       "label": "Vincular modelo a negocios",
       "description": "Añade campos a los negocios y asume los que no tienen responsable."
+    },
+    "fill_deal_fields": {
+      "label": "Rellenar campos del negocio",
+      "description": "Responde los campos personalizados de un negocio."
     },
     "create_contact": {
       "label": "Crear contacto",
@@ -514,6 +523,7 @@
   },
   "action": {
     "reason": "Motivo",
+    "work": "Qué despertó al agente",
     "error": "Qué salió mal",
     "openChat": "Abrir conversación",
     "openDeal": "Abrir negocio",

@@ -65,7 +65,8 @@ import { ClaimChatForAgentUseCase } from "@modules/conversations/application/use
 import { toTool } from "@modules/public-api/application/action/agent-action";
 import { CONVERSATIONS_ACTIONS } from "@modules/public-api/application/action/conversations.action";
 import { AccountLanguageService } from "./account-language.service";
-import { WHATSAPP_TOOLS, type ToolContent } from "./whatsapp-tools.service";
+import type { ToolContent } from "./tool-answer";
+import { WHATSAPP_TOOLS } from "./whatsapp-tools.service";
 
 /** The reads, and the writes as the MCP serves them: through the policy. */
 const TOOLS = [...WHATSAPP_TOOLS, ...CONVERSATIONS_ACTIONS.map(toTool)];

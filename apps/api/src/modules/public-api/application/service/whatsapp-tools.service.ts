@@ -1,3 +1,19 @@
+import {
+  chatsGetOutput,
+  chatsListOutput,
+  chatsTranscriptOutput,
+  chatsWaitingOutput,
+  devicesCapabilitiesOutput,
+  instagramInteractionsOutput,
+  mediaDownloadOutput,
+  messagesListOutput,
+  messagesSearchOutput,
+  updatesGetOutput,
+} from "./channel-outputs";
+import {
+  READS,
+  type ToolHints,
+} from "@modules/public-api/application/service/tool-hints";
 import type { Readable } from "node:stream";
 import { container } from "tsyringe";
 import type { z } from "zod";
@@ -51,11 +67,8 @@ import { ListWaitingChatsUseCase } from "@modules/replies/application/use-case/r
 import { ListInstagramInteractionsUseCase } from "@modules/instagram/application/use-case/interactions";
 import { BadRequestError, ForbiddenError, NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
-import { wrapUntrusted } from "./untrusted-data.builder";
-
-export type ToolContent =
-  | { type: "text"; text: string }
-  | { type: "image" | "audio"; data: string; mimeType: string };
+import type { Output } from "./output-schema";
+import { type ToolContent, untrusted } from "./tool-answer";
 
 export interface ToolContext {
   access: ApiAccess;
@@ -72,6 +85,7 @@ export interface WhatsAppTool {
   description: string;
   /** Changes nothing. A tool that writes needs the agent of the connection. */
   readOnly: boolean;
+  hints: ToolHints;
   /** What the model reads. `args` is what is enforced. */
   inputSchema: {
     type: "object";
@@ -79,6 +93,8 @@ export interface WhatsAppTool {
     required?: string[];
     additionalProperties: false;
   };
+  /** What it answers, of the ones that read. */
+  output?: Output<unknown>;
   /** Takes the raw arguments: each tool validates its own. */
   run(args: unknown, context: ToolContext): Promise<ToolContent[]>;
 }
@@ -150,14 +166,8 @@ const transcriptLine = (message: ChatMessageDTO): string => {
   return `[${message.sentAt}] ${who}: ${said.replace(/\s*\n\s*/g, " / ")}`;
 };
 
-/** A long text is cut: one message must not fill the model's context. */
-const MAX_TEXT_IN_ANSWER = 4000;
 /** Shorter when many chats come together. */
 const MAX_TEXT_IN_WAITING_CHATS = 1500;
-
-const data = (value: unknown, maxText = MAX_TEXT_IN_ANSWER): ToolContent[] => [
-  { type: "text", text: wrapUntrusted(value, maxText) },
-];
 
 const reachableDevices = ({
   accountId,
@@ -197,28 +207,30 @@ export const pickDevice = async (
   return only;
 };
 
-interface Definition<Schema extends z.ZodTypeAny> {
+interface Definition<Schema extends z.ZodTypeAny, Data> {
   name: string;
+  output: Output<Data>;
   title: string;
   description: string;
   readOnly: boolean;
+  hints: ToolHints;
   properties: Record<string, unknown>;
   required?: string[];
   args: Schema;
   run(
     args: z.output<Schema>,
     context: ToolContext & { pick: () => Promise<DeviceResponseDTO> },
-  ): Promise<ToolContent[]>;
+  ): Promise<ToolContent<NoInfer<Data>>[]>;
 }
 
 /** Ties a tool's arguments to its schema, so `run` only sees validated ones. */
-function tool<Schema extends z.ZodTypeAny>({
+function tool<Schema extends z.ZodTypeAny, Data>({
   properties,
   required,
   args: schema,
   run,
   ...rest
-}: Definition<Schema>): WhatsAppTool {
+}: Definition<Schema, Data>): WhatsAppTool {
   return {
     ...rest,
     inputSchema: {
@@ -289,6 +301,8 @@ const openMedia = async (
 export const WHATSAPP_TOOLS: WhatsAppTool[] = [
   tool({
     name: "devices_capabilities",
+    hints: READS,
+    output: devicesCapabilitiesOutput,
     title: "What each device can send",
     description:
       "For each WhatsApp number and Instagram account (or for one), what it can do (capabilities: the kinds of message it sends, and whether it reacts, quotes, marks as read or deletes for everybody). devices_list says whether each one works. With type WHATSAPP, messages can be read while a number is disconnected, and sends wait for it to come back; firstContactsPausedUntil says until when it may not write first. With type WHATSAPP_OFFICIAL (Meta's API), its chats have an id and no jid, and it sends anything but a template (text, files, location, contacts, buttons, a list, a link button, a reaction) only within 24 hours of the person's last message (windowClosesAt). Type INSTAGRAM works the same way (messages_send lists what it sends), and has comments and mentions: see instagram_interactions. They are also in the chat of who wrote them (type comment or mention); a chat that only has those cannot be sent to until the person writes in a direct message.",
@@ -299,7 +313,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     args: StatusArgsSchema,
     run: async ({ deviceId }, { access }) => {
       const devices = await reachableDevices(access);
-      return data(
+      return untrusted(
         devices
           .filter((device) => deviceId === undefined || device.id === deviceId)
           .map((device) => ({
@@ -319,6 +333,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "chats_list",
+    hints: READS,
+    output: chatsListOutput,
     title: "List chats",
     description:
       "Lists the conversations of every device of the account (or of one), most recent first, with the newest message of each and who the chat is with (assignee). filter narrows it to the unread ones, the ones waiting for an answer, or the groups; search finds a person or a group by part of the name, the phone or the username; from and to bound the time of the last message; assignee keeps the chats of one holder. Use the jid of a chat with the other tools, or its id in an official number or an Instagram account. lastInboundAt is null when the person never wrote. For more, pass nextCursor as cursor.",
@@ -381,7 +397,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
           }),
           assignee: assignee === "me" ? { agentId: agent!.id } : assignee,
         });
-      return data({
+      return untrusted({
         chats: page.chats.map(chatSummary),
         nextCursor: page.nextCursor,
       });
@@ -390,6 +406,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "chats_get",
+    hints: READS,
+    output: chatsGetOutput,
     title: "One chat",
     description:
       "One conversation by its jid (or its id): who it is with (assignee), whether somebody waits in it (waitingSince), the 24-hour window of an official number or an Instagram account (windowClosesAt and windowOpen: outside of it only a template goes), its newest message, the contact of the person (name, email, phone, tags) and the contact's deals, newest first, each with its pipeline, stage, status and assignee (deals_get has the rest).",
@@ -434,7 +452,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
               .execute({ accountId, contactId }),
           ])
         : [null, []];
-      return data({
+      return untrusted({
         chat: {
           ...summary,
           ...(summary.windowClosesAt !== null && {
@@ -449,6 +467,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "chats_transcript",
+    hints: READS,
+    output: chatsTranscriptOutput,
     title: "A chat as a transcript",
     description: `The last messages of one chat as plain text, oldest first, one line per message ("[time] who: text"): cheaper to read than messages_list when you only need what was said. Up to ${MAX_TRANSCRIPT_MESSAGES} messages, each cut at ${TRANSCRIPT_TEXT} characters; a file, a location or a card is named by its type. It has no ids: to answer, quote or react, take them from messages_list. hasOlder says the chat goes further back.`,
     readOnly: true,
@@ -468,7 +488,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
       const page = await container
         .resolve(ListMessagesUseCase)
         .execute(access.accountId, id, { ...chatKeyOf(type, chatJid), limit });
-      return data(
+      return untrusted(
         {
           messages: page.messages.length,
           hasOlder: page.nextBefore !== null,
@@ -486,6 +506,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "messages_list",
+    hints: READS,
+    output: messagesListOutput,
     title: "Read a chat",
     description:
       "Reads the messages of one chat, newest first. For older messages, pass nextBefore as before. A reaction is not a message: each message lists its reactions (one per person, the newest) in reactions.",
@@ -502,7 +524,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     args: GetMessagesArgsSchema,
     run: async ({ chatJid, before, limit }, { access, pick }) => {
       const { id, type } = await pick();
-      return data(
+      return untrusted(
         await container
           .resolve(ListMessagesUseCase)
           .execute(access.accountId, id, {
@@ -516,6 +538,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "messages_search",
+    hints: READS,
+    output: messagesSearchOutput,
     title: "Search messages",
     description:
       "Finds the messages with every word of the query (a word also matches the start of a longer one, accents ignored), in the whole history, newest first, in every chat or in one.",
@@ -533,7 +557,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     args: SearchMessagesArgsSchema,
     run: async ({ query, chatJid, limit }, { access, pick }) => {
       const { id, type } = await pick();
-      return data(
+      return untrusted(
         await container.resolve(SearchMessagesUseCase).execute(
           access.accountId,
           id,
@@ -550,6 +574,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "updates_get",
+    hints: READS,
+    output: updatesGetOutput,
     title: "Get updates",
     description:
       "Returns what happened since a cursor: received and sent messages, reactions to a message (message.reaction; an empty emoji removed it), delivery status, connection changes and alerts. Keep the returned cursor and pass it next time, so nothing is missed or repeated. Without a cursor you get the latest events. If hasMore is true, call again now. If gap is true, some events were already deleted: read the chats to catch up.",
@@ -570,7 +596,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     },
     args: GetUpdatesArgsSchema,
     run: async ({ cursor, waitSeconds, limit }, { access, pick, signal }) =>
-      data(
+      untrusted(
         await container
           .resolve(GetDeviceUpdatesUseCase)
           .execute(
@@ -584,6 +610,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "chats_waiting",
+    hints: READS,
+    output: chatsWaitingOutput,
     title: "Chats waiting for an answer",
     description: [
       "Returns the chats and groups where somebody waits for an answer, the longest wait first, each with its newest messages, oldest first. Call it when Pingo calls you with chats.waiting.",
@@ -609,7 +637,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     },
     args: WaitingChatsArgsSchema,
     run: async ({ limit, groups }, { access, pick }) =>
-      data(
+      untrusted(
         await container.resolve(ListWaitingChatsUseCase).execute(
           access.accountId,
           (await pick()).id,
@@ -625,6 +653,8 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
 
   tool({
     name: "media_download",
+    hints: { ...READS, openWorld: true },
+    output: mediaDownloadOutput,
     title: "Open a file",
     description:
       "Opens the file of a message. Images, audio and small text files come in the answer; for other files you get their description. With type WHATSAPP, the number must be connected.",
@@ -645,12 +675,12 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
         fileName: media.fileName,
         ...(media.data && { sizeBytes: media.data.length }),
       };
-      if (!media.data) return data({ ...description, inline: false });
+      if (!media.data) return untrusted({ ...description, inline: false });
       if (
         media.data.length <= MAX_INLINE_TEXT_BYTES &&
         /^(text\/[a-z0-9.+-]+|application\/json)$/.test(mimeType)
       ) {
-        return data(
+        return untrusted(
           { ...description, text: media.data.toString("utf8") },
           MAX_INLINE_TEXT_BYTES,
         );
@@ -662,7 +692,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
         )?.[1];
       if (kind && media.data.length <= MAX_INLINE_MEDIA_BYTES) {
         return [
-          ...data(description),
+          ...untrusted(description),
           {
             type: kind as "image" | "audio",
             data: media.data.toString("base64"),
@@ -670,12 +700,14 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
           },
         ];
       }
-      return data({ ...description, inline: false });
+      return untrusted({ ...description, inline: false });
     },
   }),
 
   tool({
     name: "instagram_interactions",
+    hints: READS,
+    output: instagramInteractionsOutput,
     title: "Instagram comments and mentions",
     description: [
       "Lists the comments on the account's posts, the comments of its lives and the mentions of the account, newest first, each with the chat it is in (chatId, messageId). Only for type INSTAGRAM.",
@@ -697,7 +729,7 @@ export const WHATSAPP_TOOLS: WhatsAppTool[] = [
     },
     args: InstagramInteractionsArgsSchema,
     run: async ({ kind, before, limit }, { access, pick }) =>
-      data(
+      untrusted(
         await container
           .resolve(ListInstagramInteractionsUseCase)
           .execute(

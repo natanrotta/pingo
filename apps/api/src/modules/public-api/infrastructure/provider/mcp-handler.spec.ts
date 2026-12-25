@@ -1,3 +1,4 @@
+import { READS } from "@modules/public-api/application/service/tool-hints";
 import { AI_ACTION_KINDS } from "@pingo/shared-types";
 import { z } from "zod";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
@@ -34,6 +35,7 @@ describe("runTool", () => {
     title: "Test",
     description: "",
     readOnly: true,
+    hints: READS,
     inputSchema: {
       type: "object",
       properties: {},
@@ -52,6 +54,24 @@ describe("runTool", () => {
     vi.waitFor(() => expect(i18n.hasLoadedNamespace("errors")).toBe(true)),
   );
   beforeEach(() => vi.clearAllMocks());
+
+  it("answers as text and as data, and tells them apart", async () => {
+    run.mockResolvedValue([
+      {
+        type: "text",
+        text: '{"id":"1"}',
+        structured: { notice: "Careful", data: { id: "1" } },
+      },
+      { type: "image", data: "aGk=", mimeType: "image/png" },
+    ]);
+    expect(await execute()).toEqual({
+      content: [
+        { type: "text", text: '{"id":"1"}' },
+        { type: "image", data: "aGk=", mimeType: "image/png" },
+      ],
+      structuredContent: { notice: "Careful", data: { id: "1" } },
+    });
+  });
 
   it("returns the content", async () => {
     run.mockResolvedValue([{ type: "text", text: "ok" }]);

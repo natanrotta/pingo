@@ -22,9 +22,12 @@ export class AiActionController {
 
   async get(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container
-      .resolve(GetAiActionUseCase)
-      .execute({ accountId: req.auth.accountId, actionId: id });
+    const modules = req.auth.active?.features;
+    const data = await container.resolve(GetAiActionUseCase).execute({
+      accountId: req.auth.accountId,
+      actionId: id,
+      ...(modules && { modules }),
+    });
     return res.status(200).json({ ok: true, data });
   }
 

@@ -13,6 +13,13 @@ import type {
   AiActionEvent,
 } from "@modules/ai-actions/domain/entity/ai-action.entity";
 
+/** A call that says which work of the queue it answers. */
+export interface WorkCall {
+  workId: string;
+  /** The tool and its data, as they came (`workCallOf`). */
+  call: string;
+}
+
 export interface CreateAiActionData {
   /** Given when the id was needed before the row (the history of a deal
    *  already points at it). */
@@ -28,6 +35,11 @@ export interface CreateAiActionData {
   reason?: string | null;
   args: unknown;
   dedupeHash?: string | null;
+  workId?: string | null;
+  /** Given, the same call of the work is made once. */
+  workCall?: string | null;
+  /** Of one that runs from the start: when it started to. */
+  runAt?: Date;
   chatId?: string | null;
   dealId?: string | null;
   contactId?: string | null;
@@ -112,7 +124,8 @@ export interface AgentActionStats {
 
 export interface IAiActionsRepository {
   /** Null when the agent already has a pending request for the same thing
-   *  (`dedupeHash`): read that one with `findUnsettledByDedupe`. */
+   *  (`dedupeHash`), or already made this call for the work (`workCall`): read
+   *  that one with `findUnsettledByDedupe` or `findByWorkCall`. */
   create(data: CreateAiActionData): Promise<AiAction | null>;
   findById(accountId: string, id: string): Promise<AiAction | null>;
   /** The same request, not done yet: it waits, was approved, runs, or
@@ -122,6 +135,8 @@ export interface IAiActionsRepository {
     agentId: string,
     dedupeHash: string,
   ): Promise<AiAction | null>;
+  /** The same call of the same work, when it was done or still may be. */
+  findByWorkCall(accountId: string, work: WorkCall): Promise<AiAction | null>;
   findEvents(accountId: string, actionId: string): Promise<AiActionEvent[]>;
   /** The newest first; one more than `limit` is never returned. */
   list(

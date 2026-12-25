@@ -1,3 +1,8 @@
+import {
+  REMOVES,
+  SENDS,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import {
   type AiActionBlock,
@@ -417,6 +422,7 @@ const IDEMPOTENCY_KEY = {
 
 const messagesSend = defineAction({
   name: "messages_send",
+  hints: SENDS,
   title: "Send a message",
   description: [
     "Sends a WhatsApp message that a real person receives. It cannot be undone.",
@@ -500,6 +506,7 @@ const messagesSend = defineAction({
 
 const chatsStart = defineAction({
   name: "chats_start",
+  hints: SENDS,
   title: "Start a conversation",
   description: [
     "Writes first to a phone the number never talked to. A real person receives it, and it cannot be undone.",
@@ -543,6 +550,7 @@ const chatsStart = defineAction({
 
 const chatsMarkRead = defineAction({
   name: "chats_mark_read",
+  hints: { ...SETS, openWorld: true },
   title: "Mark a chat as read",
   description:
     "Marks the messages of a chat as read. The other person sees the blue ticks. With type WHATSAPP, the number must be connected.",
@@ -570,6 +578,7 @@ const chatsMarkRead = defineAction({
 
 const chatsDismiss = defineAction({
   name: "chats_dismiss",
+  hints: SETS,
   title: "No answer needed",
   description:
     'Takes a chat off chats_waiting without answering, for example after an "ok, thanks". Nobody on WhatsApp sees it. A newer message brings the chat back.',
@@ -604,6 +613,7 @@ const chatsDismiss = defineAction({
 
 const instagramReply = defineAction({
   name: "instagram_reply",
+  hints: SENDS,
   title: "Answer a comment or a mention",
   description: [
     "Answers a comment or a mention of instagram_interactions. It cannot be undone.",
@@ -676,6 +686,7 @@ const instagramReply = defineAction({
 
 const messagesDelete = defineAction({
   name: "messages_delete",
+  hints: { ...REMOVES, openWorld: true },
   title: "Delete a sent message",
   description:
     "Deletes for everybody a message this number sent: the person no longer sees it. It cannot be undone. Only where the device can (deleteForEveryone in devices_capabilities) and while WhatsApp still lets it (if not, MESSAGE_NOT_DELETABLE). It is queued like a send: follow it with updates_get. If you are not sure a call worked, repeat it with the SAME idempotencyKey.",
@@ -755,6 +766,7 @@ const chatToPass = async (
  */
 const chatsHandoff = defineAction({
   name: "chats_handoff",
+  hints: SETS,
   title: "Pass a chat on",
   description: [
     "Passes a chat of yours on, when you should not go on with it: somebody asks for a person, you cannot solve it, or it is another agent's subject.",
@@ -815,7 +827,7 @@ const chatsHandoff = defineAction({
     });
     return { chatId: chat.id, assignee };
   },
-  unruled: async (raw, { accountId, agent, tokenId, reason, t }) => {
+  unruled: async (raw, { accountId, agent, tokenId, reason, work, t }) => {
     if ((raw as { to?: unknown } | null)?.to !== "user") return null;
     const { reason: why, ...args } = HandoffToUserArgsSchema.parse({
       ...(raw as object),
@@ -832,6 +844,7 @@ const chatsHandoff = defineAction({
       },
       reason: why,
       args: { tool: "chats_handoff", args },
+      work,
     });
     return [
       {

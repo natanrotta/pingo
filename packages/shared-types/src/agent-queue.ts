@@ -13,6 +13,7 @@ import type {
   AccountEventMessage,
   AccountWebhookPauseReason,
 } from "./account-webhooks.js";
+import type { AiActionStatus } from "./ai-actions.js";
 
 /** What an agent can be woken by. What agents ask for is not here: the agent
  *  that asked has its answer already. */
@@ -133,6 +134,8 @@ export interface AgentWorkDTO {
   error: string | null;
   /** What the agent said when it finished. */
   summary: string | null;
+  /** What it did about it, the oldest first: the calls that named this work. */
+  actions: { id: string; title: string; status: AiActionStatus }[];
   createdAt: string;
   /** When it goes, while it waits. */
   dueAt: string;

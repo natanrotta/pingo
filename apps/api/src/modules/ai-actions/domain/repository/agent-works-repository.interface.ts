@@ -58,7 +58,12 @@ export interface IAgentWorksRepository {
     queue: AgentQueueRef,
     filter: AgentWorkFilter,
   ): Promise<{ items: AgentWork[]; hasMore: boolean }>;
-  findById(queue: AgentQueueRef, id: string): Promise<AgentWork | null>;
+  /** With `modules`, only what they read of it, as in the list. */
+  findById(
+    queue: AgentQueueRef,
+    id: string,
+    modules?: readonly PlatformFeature[],
+  ): Promise<AgentWork | null>;
   count(queue: AgentQueueRef): Promise<{ waiting: number; withAgent: number }>;
   /** The first events of a work, by id. */
   eventIds(queue: AgentQueueRef, id: string): Promise<string[]>;

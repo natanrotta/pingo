@@ -4,6 +4,7 @@ import {
   type AgentQueueMessage,
   type AgentWorkStop,
   type AgentWorkSubjectType,
+  type AiActionStatus,
   normalizeSeatFeatures,
   type PlatformFeature,
 } from "@pingo/shared-types";
@@ -48,6 +49,8 @@ import { labelsOfWorks } from "./agent-work-labels";
 const DUE_LIMIT = 100;
 /** Events of a work on the screen. */
 const SHOWN_EVENTS = 5;
+/** Actions of a work on the screen. */
+const SHOWN_ACTIONS = 20;
 /** Taken and not finished this many times, it is given up. */
 export const MAX_TAKES = 8;
 const TOO_OLD_MS = 7 * 24 * 60 * 60 * 1000;
@@ -63,6 +66,11 @@ const withEvents = {
     },
     orderBy: { event: { ordinal: "asc" } },
     take: SHOWN_EVENTS,
+  },
+  actions: {
+    select: { id: true, title: true, status: true },
+    orderBy: [{ created_at: "asc" }, { id: "asc" }],
+    take: SHOWN_ACTIONS,
   },
 } satisfies Prisma.agent_workInclude;
 
@@ -157,13 +165,16 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
   findById(
     { accountId, agentId }: AgentQueueRef,
     id: string,
+    modules?: readonly PlatformFeature[],
   ): Promise<AgentWork | null> {
     return this.run(async () => {
       const row = await prisma.agent_work.findFirst({
         where: { id, account_id: accountId, agent_id: agentId },
         include: withEvents,
       });
-      const [work] = row ? await this.toEntities(accountId, [row]) : [];
+      const [work] = row
+        ? await this.toEntities(accountId, [row], modules)
+        : [];
       return work ?? null;
     });
   }
@@ -200,6 +211,10 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           attempts: row.attempts,
           error: row.error,
           summary: row.summary,
+          actions: row.actions.map(({ status, ...action }) => ({
+            ...action,
+            status: status.toLowerCase() as AiActionStatus,
+          })),
           createdAt: row.created_at,
           deliveredAt: row.delivered_at,
           finishedAt: row.finished_at,

@@ -98,6 +98,89 @@ describe.skipIf(noTestDatabase)("PrismaAiActionsRepository", () => {
       event: { type: "decided", detail: { decision: "approved", userId } },
     });
 
+  describe("a call of a work", () => {
+    const newWork = async (): Promise<string> => {
+      const { id } = await prisma.agent_work.create({
+        data: {
+          account_id: accountId,
+          agent_id: agentId,
+          subject_type: "contact",
+          subject_id: randomUUID(),
+          status: "queued",
+          event_count: 1,
+          due_at: new Date(),
+        },
+      });
+      return id;
+    };
+    const call = (workId: string, workCall: string | null = "call") =>
+      repo.create({
+        accountId,
+        agentId,
+        tokenId: null,
+        kind: "create_contact",
+        mode: "direct",
+        status: "executing",
+        title: "Criar contato",
+        args: {},
+        code: "AB23",
+        workId,
+        workCall,
+        runAt: new Date(),
+      });
+
+    it("is one row, at the same time too, until it fails", async () => {
+      const workId = await newWork();
+      const both = await Promise.all([call(workId), call(workId)]);
+      const [first] = both.filter((row) => row !== null);
+      expect(both.filter((row) => row === null)).toHaveLength(1);
+      expect(
+        (await repo.findByWorkCall(accountId, { workId, call: "call" }))?.id,
+      ).toBe(first!.id);
+      expect(
+        await repo.findByWorkCall(randomUUID(), { workId, call: "call" }),
+      ).toBeNull();
+
+      // Other data, another work, or no call to tell apart: another row.
+      expect(await call(workId, "other")).not.toBeNull();
+      expect(await call(await newWork())).not.toBeNull();
+      expect(await call(workId, null)).not.toBeNull();
+      expect(await call(workId, null)).not.toBeNull();
+
+      await repo.transition(accountId, first!.id, ["executing"], {
+        status: "failed",
+        error: "Channel is off",
+        event: { type: "failed" },
+      });
+      expect(
+        await repo.findByWorkCall(accountId, { workId, call: "call" }),
+      ).toBeNull();
+      expect(await call(workId)).not.toBeNull();
+    });
+
+    it("a handoff that was given back still holds its call", async () => {
+      const workId = await newWork();
+      const row = await call(workId);
+      await prisma.ai_action.update({
+        where: { id: row!.id },
+        data: { status: "HANDOFF_CLOSED" },
+      });
+      expect(await call(workId)).toBeNull();
+      expect(
+        (await repo.findByWorkCall(accountId, { workId, call: "call" }))?.id,
+      ).toBe(row!.id);
+    });
+
+    it("stays in the history when its work is gone", async () => {
+      const workId = await newWork();
+      const row = await call(workId);
+      await prisma.agent_work.delete({ where: { id: workId } });
+      expect(
+        (await repo.findById(accountId, row!.id))?.toJSON().workId,
+      ).toBeNull();
+    });
+  });
+
   it("two people who answer at once: one yes, one line and one event", async () => {
     const id = await request();
     const { runs, notifier } = setupActions();

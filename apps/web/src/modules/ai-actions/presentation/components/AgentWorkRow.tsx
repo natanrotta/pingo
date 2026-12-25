@@ -25,7 +25,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
   isResendDisabled,
 }: AgentWorkRowProps) {
   const { t } = useTranslation("aiActions");
-  const { subject, status, attempts, error, summary } = work;
+  const { subject, status, attempts, error, summary, actions } = work;
   const { types, more } = workEvents(work);
   const moment = workMoment(work);
   const reason = error
@@ -71,6 +71,18 @@ export const AgentWorkRow = memo(function AgentWorkRow({
             : ""}
           {reason ? ` · ${reason}` : ""}
         </Text>
+        {actions.length > 0 ? (
+          <Text fontSize="xs" color="text.secondary" lineClamp={2}>
+            {t("agent.queue.did", {
+              actions: actions
+                .map(
+                  (action) =>
+                    `${action.title} (${t(`statuses.${action.status}`)})`,
+                )
+                .join(" · "),
+            })}
+          </Text>
+        ) : null}
         {summary ? (
           <Text fontSize="xs" color="text.secondary" lineClamp={2}>
             {t("agent.queue.summary", { summary })}

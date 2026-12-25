@@ -2,6 +2,12 @@
   "pending": {
     "answer": "Waiting for the user's approval. Nothing was done yet. The request is valid for 72 hours. Do not repeat the call: read actions_get with this id or wait for action.decided, by webhook or with work_next."
   },
+  "work": {
+    "repeated": "This call was already made for this work. The result above is from the first time: nothing was done again.",
+    "running": "This call was already made for this work and is still running. Do not repeat it: read actions_get with this id.",
+    "unconfirmed": "This call was already made for this work and stopped midway: nobody knows whether it was done. A person will say. Do not repeat it: read actions_get with this id.",
+    "handoff": "This handoff was already made for this work: nothing was done again. Read actions_get with this id to see how it stands."
+  },
   "conversations": {
     "titles": {
       "send_message": "Reply in the chat",
@@ -52,7 +58,10 @@
     "contacts": "Link template to contacts",
     "deals": "Link template to deals",
     "newContacts": "Link to new contacts",
-    "newDeals": "Link to new deals"
+    "newDeals": "Link to new deals",
+    "fillContact": "Fill in contact fields",
+    "fillDeal": "Fill in deal fields",
+    "empty": "Empty"
   },
   "contacts": {
     "count_one": "{{count}} contact",
@@ -332,7 +341,9 @@
       "dismiss_waiting": "The chat leaves the waiting queue.",
       "create_field_template": "Creates a custom field template for the account.",
       "link_contact_template": "Adds the template fields to selected contacts.",
+      "fill_contact_fields": "The contact's custom fields are filled in.",
       "link_deal_template": "Adds fields to deals and claims unassigned ones.",
+      "fill_deal_fields": "The deal's custom fields are filled in.",
       "create_contact": "The contact is created.",
       "edit_contact": "The contact's details are changed.",
       "import_contacts": "The contacts in the file are added.",

@@ -5,7 +5,10 @@ import { ActionNoticeService } from "@modules/ai-actions/application/service/act
 import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import { newActionCode } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
-import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import type {
+  IAiActionsRepository,
+  WorkCall,
+} from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
 import { ConflictError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -19,6 +22,8 @@ export interface OpenHandoffInput {
   description: ActionDescription;
   reason?: string | null;
   args: unknown;
+  /** The work of its queue that made it pass this on. */
+  work?: WorkCall | null;
 }
 
 export interface OpenHandoffOutput {
@@ -84,10 +89,15 @@ export class OpenHandoffUseCase {
       targetLabel: description.target?.label ?? null,
       body: description.body ?? null,
       code: newActionCode(),
+      workId: input.work?.workId ?? null,
+      workCall: input.work?.call ?? null,
     });
     if (!created) {
       // The same call ran twice at once: the other one made the row.
-      const other = await findOpen();
+      const other =
+        (await findOpen()) ??
+        (input.work &&
+          (await this.actions.findByWorkCall(accountId, input.work)));
       if (other) return same(other);
       throw new ConflictError(
         "The handoff is already open",

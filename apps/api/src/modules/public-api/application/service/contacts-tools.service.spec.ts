@@ -93,6 +93,7 @@ describe("CONTACTS_TOOLS", () => {
         email: "ana@x.com",
         tags: [],
       }),
+      customFields: [],
       chats: [],
       deals: [],
     });

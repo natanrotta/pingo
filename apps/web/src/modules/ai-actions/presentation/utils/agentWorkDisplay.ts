@@ -18,7 +18,11 @@ export const WORK_TONES: Record<AgentWorkStatus, StatusTone> = {
 
 /** The types of what happened, each once and in order, and how many events
  *  there are past the ones the list brings. */
-export function workEvents({ events, eventTypes, eventCount }: AgentWork): {
+export function workEvents({
+  events,
+  eventTypes,
+  eventCount,
+}: Pick<AgentWork, "events" | "eventTypes" | "eventCount">): {
   types: AgentWork["eventTypes"];
   more: number;
 } {

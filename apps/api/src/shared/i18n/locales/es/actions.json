@@ -2,6 +2,12 @@
   "pending": {
     "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. La solicitud vale por 72 horas. No repitas la llamada: consulta actions_get con este id o espera action.decided, por el webhook o con work_next."
   },
+  "work": {
+    "repeated": "Esta llamada ya se hizo para este trabajo. El resultado de arriba es el de la primera vez: no se hizo nada de nuevo.",
+    "running": "Esta llamada ya se hizo para este trabajo y sigue en curso. No la repitas: consulta actions_get con este id.",
+    "unconfirmed": "Esta llamada ya se hizo para este trabajo y se detuvo a medias: no se sabe si se hizo. Una persona lo dirá. No la repitas: consulta actions_get con este id.",
+    "handoff": "Este traspaso ya se hizo para este trabajo: no se hizo nada de nuevo. Consulta actions_get con este id para ver cómo está."
+  },
   "conversations": {
     "titles": {
       "send_message": "Responder en el chat",
@@ -52,7 +58,10 @@
     "contacts": "Vincular modelo a contactos",
     "deals": "Vincular modelo a negocios",
     "newContacts": "Vincular a nuevos contactos",
-    "newDeals": "Vincular a nuevos negocios"
+    "newDeals": "Vincular a nuevos negocios",
+    "fillContact": "Rellenar campos del contacto",
+    "fillDeal": "Rellenar campos del negocio",
+    "empty": "Vacío"
   },
   "contacts": {
     "count_one": "{{count}} contacto",
@@ -332,7 +341,9 @@
       "dismiss_waiting": "El chat sale de la cola de espera.",
       "create_field_template": "Crea un modelo de campos personalizados en la cuenta.",
       "link_contact_template": "Añade los campos del modelo a los contactos seleccionados.",
+      "fill_contact_fields": "Se rellenan los campos personalizados del contacto.",
       "link_deal_template": "Añade campos a los negocios y asume los que no tienen responsable.",
+      "fill_deal_fields": "Se rellenan los campos personalizados del negocio.",
       "create_contact": "El contacto se crea en la base.",
       "edit_contact": "Se cambian los datos del contacto.",
       "import_contacts": "Los contactos del archivo entran en la base.",

@@ -129,6 +129,33 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect((await dueNow()).id).toBe(work.id);
   });
 
+  it("brings what the agent did about it, in the order it did", async () => {
+    const work = await gather(deal());
+    for (const [index, title] of ["Criar negócio", "Avisar"].entries()) {
+      await prisma.ai_action.create({
+        data: {
+          account_id: device.accountId,
+          agent_id: queue.agentId,
+          kind: "create_deal",
+          mode: "DIRECT",
+          status: "EXECUTED",
+          title,
+          code: "AB23",
+          work_id: work.id,
+          created_at: new Date(Date.UTC(2026, 11, 1, 10, index)),
+        },
+      });
+    }
+    const did = [
+      { title: "Criar negócio", status: "executed" },
+      { title: "Avisar", status: "executed" },
+    ];
+    const [listed] = (await works.list(queue, { limit: 5 })).items;
+    expect(listed?.toJSON().actions).toMatchObject(did);
+    const found = await works.findById(queue, work.id);
+    expect(found?.toJSON().actions).toMatchObject(did);
+  });
+
   it("pages the newest first, open or ended, by the names of now", async () => {
     const chat = await addWhatsAppChat(device, `${randomUUID()}@lid`, {
       name: "Bia",

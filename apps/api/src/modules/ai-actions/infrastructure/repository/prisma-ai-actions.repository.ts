@@ -37,6 +37,7 @@ import type {
   CreateAiActionData,
   IAiActionsRepository,
   StalledAiActions,
+  WorkCall,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import { actionLogFact } from "@modules/ai-actions/domain/value-object/action-log-fact";
 
@@ -76,6 +77,16 @@ const json = (
     ? Prisma.JsonNull
     : (value as Prisma.InputJsonValue);
 
+/** The call of a work that was done, or may still be: the predicate of
+ *  `ai_action_work_call_key`. */
+const WORK_CALL_STATUSES: ai_action_status[] = [
+  ...UNSETTLED_STATUSES,
+  "EXECUTED",
+  "HANDOFF_OPEN",
+  "HANDOFF_ASSUMED",
+  "HANDOFF_CLOSED",
+];
+
 @injectable()
 export class PrismaAiActionsRepository implements IAiActionsRepository {
   private toEntity(row: Row, users: Map<string, string>): AiAction {
@@ -113,6 +124,7 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
       decisionReason: row.decision_reason,
       expiresAt: row.expires_at ?? actionExpiry(row.created_at),
       code: row.code,
+      workId: row.work_id,
       createdAt: row.created_at,
     });
   }
@@ -192,6 +204,9 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
             reason: data.reason ?? null,
             args: json(data.args ?? {}),
             dedupe_hash: data.dedupeHash ?? null,
+            work_id: data.workId ?? null,
+            work_call: data.workCall ?? null,
+            run_at: data.runAt ?? null,
             chat_id: data.chatId ?? null,
             deal_id: data.dealId ?? null,
             contact_id: data.contactId ?? null,
@@ -226,9 +241,10 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
       });
       return this.toEntity(row, new Map());
     } catch (error) {
-      // One pending request per dedupe hash, one open handoff per target.
+      // One pending request per dedupe hash, one open handoff per target, one
+      // call of a work.
       if (
-        (data.dedupeHash || data.status === "handoff_open") &&
+        (data.dedupeHash || data.workCall || data.status === "handoff_open") &&
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
@@ -264,6 +280,26 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
           status: { in: UNSETTLED_STATUSES },
         },
         orderBy: { created_at: "desc" },
+        include: WITH_AGENT,
+      });
+      return row ? this.toEntity(row, new Map()) : null;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async findByWorkCall(
+    accountId: string,
+    { workId, call }: WorkCall,
+  ): Promise<AiAction | null> {
+    try {
+      const row = await prisma.ai_action.findFirst({
+        where: {
+          account_id: accountId,
+          work_id: workId,
+          work_call: call,
+          status: { in: WORK_CALL_STATUSES },
+        },
         include: WITH_AGENT,
       });
       return row ? this.toEntity(row, new Map()) : null;

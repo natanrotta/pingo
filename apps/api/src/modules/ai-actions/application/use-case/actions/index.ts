@@ -10,6 +10,7 @@ export * from "./open-handoff.use-case";
 export * from "./queue-action-webhook.use-case";
 export * from "./resolve-interrupted-action.use-case";
 export * from "./return-handoff.use-case";
+export * from "./find-work-call.use-case";
 export * from "./run-agent-action.use-case";
 export * from "./run-approved-action.use-case";
 export * from "./sweep-ai-actions.use-case";

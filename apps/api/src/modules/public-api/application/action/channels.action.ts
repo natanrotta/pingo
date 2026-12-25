@@ -1,3 +1,7 @@
+import {
+  REMOVES,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
 import {
   DEVICE_WEBHOOK_HOOKS,
@@ -67,6 +71,7 @@ export function templateSyncAction(dependencies: {
 }): AgentAction {
   return defineAction({
     name: "templates_sync",
+    hints: { ...SETS, openWorld: true },
     title: "Sync WhatsApp templates",
     description:
       "Imports the WhatsApp templates again from Meta: of the account of one official device, or of every one. Use it when templates_list misses a template that was just created or approved. Returns how the import ended (sync: status, savedTemplates, errorReason), or sync null when the account has no official device.",
@@ -105,6 +110,7 @@ export const CHANNELS_ACTIONS: readonly AgentAction[] = [
   }),
   defineAction({
     name: "devices_disconnect",
+    hints: { ...REMOVES, openWorld: true },
     title: "Disconnect a device",
     description:
       "Disconnects a WHATSAPP number (the unofficial kind): it stops receiving and sending until the user connects it again in the dashboard. The pairing is kept, so no QR code is needed then. It always waits for the user's approval. There is no tool to connect it back.",
@@ -127,6 +133,7 @@ export const CHANNELS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "devices_update_webhooks",
+    hints: REMOVES,
     title: "Change a device's webhooks",
     description: `Changes where a device's events are sent: one URL per event (${DEVICE_WEBHOOK_HOOKS.join(", ")}; a type of device has only some of them) and, for onWaiting, when it fires (waiting). Only what is sent changes; null clears a URL. It always waits for the user's approval, who sees the old and the new URL. The secrets that sign the webhooks are not set here and are never returned.`,
     properties: {

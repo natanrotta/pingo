@@ -8,7 +8,7 @@ import {
 import { GetEmailCampaignsReportUseCase } from "@modules/email-marketing/application/use-case/reports";
 import { GetPipelineReportUseCase } from "@modules/pipeline/application/use-case/reports";
 import { REPORTS_TOOLS } from "./reports-tools.service";
-import type { ToolContent } from "./whatsapp-tools.service";
+import type { ToolContent } from "./tool-answer";
 
 const useCases = vi.hoisted(() => new Map<unknown, { execute: Mock }>());
 

@@ -1,4 +1,8 @@
-import type { AccountEventType, AgentWorkDTO } from "@pingo/shared-types";
+import type {
+  AccountEventType,
+  AgentWorkDTO,
+  AiActionWorkDTO,
+} from "@pingo/shared-types";
 import type {
   AgentWorkState,
   WorkSubject,
@@ -19,6 +23,8 @@ export interface AgentWorkProps {
   attempts: number;
   error: string | null;
   summary: string | null;
+  /** What the agent did about it, the oldest first. */
+  actions: AgentWorkDTO["actions"];
   createdAt: Date;
   deliveredAt: Date | null;
   finishedAt: Date | null;
@@ -47,6 +53,12 @@ export class AgentWork {
     return this.props.createdAt;
   }
 
+  /** What an action shows of the work that made the agent do it. */
+  toOriginJSON(): AiActionWorkDTO {
+    const { id, subject, events, eventTypes, eventCount } = this.toJSON();
+    return { id, subject, events, eventTypes, eventCount };
+  }
+
   toJSON(now = new Date()): AgentWorkDTO {
     const { props } = this;
     const { state } = props;
@@ -68,6 +80,7 @@ export class AgentWork {
       attempts: props.attempts,
       error: props.error,
       summary: props.summary,
+      actions: props.actions,
       createdAt: props.createdAt.toISOString(),
       dueAt: props.dueAt.toISOString(),
       deliveredAt: props.deliveredAt?.toISOString() ?? null,

@@ -12,6 +12,7 @@ import type { AiAction } from "@/modules/ai-actions/domain/entities/AiAction";
 import { AdjustActionModal } from "@/modules/ai-actions/presentation/components/AdjustActionModal";
 import { AiActionBody } from "@/modules/ai-actions/presentation/components/AiActionBody";
 import { AiActionTimeline } from "@/modules/ai-actions/presentation/components/AiActionTimeline";
+import { AiActionWork } from "@/modules/ai-actions/presentation/components/AiActionWork";
 import { useAiActionDecisions } from "@/modules/ai-actions/presentation/hooks/useAiActionDecisions";
 import {
   type AiActionDecision,
@@ -191,6 +192,12 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
             <Text fontSize="sm" whiteSpace="pre-wrap" lineHeight="1.55">
               {action.reason}
             </Text>
+          </Section>
+        ) : null}
+
+        {detail?.work ? (
+          <Section label={t("action.work")}>
+            <AiActionWork work={detail.work} />
           </Section>
         ) : null}
 

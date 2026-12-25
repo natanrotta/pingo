@@ -33,6 +33,7 @@ const props = (overrides: Partial<AiActionProps> = {}): AiActionProps => ({
   decisionReason: null,
   expiresAt: new Date("2026-12-04T10:00:00.000Z"),
   code: "AB23",
+  workId: null,
   createdAt: new Date("2026-12-01T10:00:00.000Z"),
   ...overrides,
 });

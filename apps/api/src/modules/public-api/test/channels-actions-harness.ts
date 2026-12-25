@@ -1,3 +1,4 @@
+import { described } from "./described-answer";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -53,10 +54,8 @@ import {
   toTool,
 } from "@modules/public-api/application/action/agent-action";
 import { AccountLanguageService } from "@modules/public-api/application/service/account-language.service";
-import type {
-  ToolContent,
-  WhatsAppTool,
-} from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { ToolContent } from "@modules/public-api/application/service/tool-answer";
+import type { WhatsAppTool } from "@modules/public-api/application/service/whatsapp-tools.service";
 import { makeUser } from "@modules/user/test/user.factory";
 import type { TemplateImportService } from "@modules/whatsapp-official/application/service/template-import.service";
 import {
@@ -306,7 +305,7 @@ export async function channelsWorld(instances: Map<unknown, unknown>) {
       const found = tools.find((tool) => tool.name === name);
       if (!found) throw new Error(`No tool ${name}`);
       const tool = "plan" in found ? toTool(found) : found;
-      return tool.run(args, { access, agent, signal });
+      return described(tool).run(args, { access, agent, signal });
     },
     /** The user said yes to the pending action: it runs as the runner asks. */
     approve(actions: readonly AgentAction[], actionId: string) {

@@ -18,6 +18,7 @@ const work = (id: string) =>
     attempts: 1,
     error: null,
     summary: null,
+    actions: [],
     createdAt: NOW,
     deliveredAt: NOW,
     finishedAt: NOW,

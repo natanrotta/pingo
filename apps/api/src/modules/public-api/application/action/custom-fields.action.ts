@@ -1,3 +1,4 @@
+import { ADDS, SETS } from "@modules/public-api/application/service/tool-hints";
 import { randomUUID } from "node:crypto";
 import { container } from "tsyringe";
 import { z } from "zod";
@@ -81,6 +82,7 @@ const createArgs = z
 
 export const createFieldTemplate = defineAction({
   name: "custom_field_templates_create",
+  hints: ADDS,
   title: "Create a custom field template",
   description:
     "Create a reusable contact/deal field template. Automatic linking applies only to future records. Supply option labels for options and their defaults, integer cents for MONETARY, YYYY-MM-DD for DATE and HH:mm for HOUR.",
@@ -153,6 +155,7 @@ export const createFieldTemplate = defineAction({
 export const linkFieldTemplate = (kind: "contact" | "deal") =>
   defineAction({
     name: `${kind}s_link_template`,
+    hints: SETS,
     title: `Link a custom field template to ${kind}s`,
     description: `Link one active custom field template to up to ${MAX_BULK_RECORDS} ${kind}s by id. Existing answers are preserved. Returns a success count and failures by id. ${kind === "deal" ? "Unassigned deals are claimed by this agent." : ""}`,
     properties: {
