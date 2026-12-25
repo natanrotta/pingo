@@ -245,6 +245,11 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       ).toBeNull();
       expect(await templates.setArchived(otherAccountId, id, true)).toBe(false);
       expect(await templates.startRollout(otherAccountId, id)).toBe(false);
+      await templates.delete(accountId, id);
+      expect(await templates.erasureTurn(otherAccountId, id, 9)).toEqual({
+        erased: 0,
+        isPending: false,
+      });
       expect(await templates.rolloutsInternal()).not.toContainEqual(
         expect.objectContaining({ id }),
       );
@@ -337,7 +342,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       await answer(record, template, "y");
       expect(await templates.usage(accountId, template.id)).toMatchObject({
         outdatedCount: 1,
-        isInUse: true,
+        unlinkedCount: 0,
       });
 
       await records.upgrade(record, template.id);
@@ -521,32 +526,98 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       expect(await turn()).toEqual({ moved: 1, isPending: false });
     });
 
-    it("keeps an archived template, which no other record gets", async () => {
+    it("hides an archived template, whose answers are back with it", async () => {
       const template = await newTemplate(applies);
       const record = await newRecord(kind);
-      expect((await shown(record)).ids).toEqual([template.id]);
-      await expect(
-        templates.delete(accountId, template.id),
-      ).rejects.toMatchObject({
-        code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_IN_USE,
-      });
-      await templates.setArchived(accountId, template.id, true);
       await answer(record, template, "x");
-      expect(await shown(record)).toEqual({
-        ids: [template.id],
-        values: ["x"],
+      const before = await shown(record);
+      expect(before.ids).toEqual([template.id]);
+      await templates.setArchived(accountId, template.id, true);
+      expect((await records.find(record))!.templates).toEqual([]);
+      await expect(answer(record, template, "y")).rejects.toMatchObject({
+        code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
       });
       const later = await newRecord(kind);
       expect((await shown(later)).ids).toEqual([]);
       const archived = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED };
-      await expect(records.link(later, template.id)).rejects.toMatchObject(
-        archived,
-      );
+      for (const each of [record, later])
+        await expect(records.link(each, template.id)).rejects.toMatchObject(
+          archived,
+        );
       const [now] = await templates.findByIds(accountId, [template.id]);
       await expect(save(now!, [draft()])).rejects.toMatchObject(archived);
+      // From a screen opened before.
+      await expect(records.unlink(record, template.id)).rejects.toMatchObject(
+        archived,
+      );
       await templates.setArchived(accountId, template.id, false);
+      expect(await shown(record)).toEqual(before);
       await records.link(later, template.id);
       expect((await shown(later)).ids).toEqual([template.id]);
+    });
+
+    it.each([false, true])(
+      "loses a deleted template at once, and its answers in turns (archived: %s)",
+      async (isArchived) => {
+        const template = await newTemplate({}, [{}, {}]);
+        const other = await newTemplate();
+        const all: RecordRef[] = [];
+        for (let i = 0; i < 3; i++) {
+          const record = await newRecord(kind);
+          await records.link(record, template.id);
+          await records.saveValues(
+            record,
+            template.fields.map(({ id }) => ({ fieldId: id, value: "x" })),
+          );
+          await records.link(record, other.id);
+          await answer(record, other, "fica");
+          all.push(record);
+        }
+        await records.unlink(all[2]!, template.id);
+        expect(await templates.usage(accountId, template.id)).toMatchObject({
+          [`${kind}Count`]: 2,
+          unlinkedCount: 1,
+        });
+        await templates.setArchived(accountId, template.id, isArchived);
+        const turn = () => templates.erasureTurn(accountId, template.id, 4);
+        // Only of a deleted one.
+        expect(await turn()).toEqual({ erased: 0, isPending: false });
+        expect(await templates.delete(accountId, template.id)).toBe(true);
+        for (const record of all)
+          expect((await shown(record)).ids).toEqual([other.id]);
+        const deleted = { accountId, id: template.id };
+        expect(await templates.erasuresInternal()).toContainEqual(deleted);
+        // Four of the six answers and the three links; then the last two.
+        expect(await turn()).toEqual({ erased: 7, isPending: true });
+        expect(await turn()).toEqual({ erased: 2, isPending: false });
+        expect(await turn()).toEqual({ erased: 0, isPending: false });
+        expect(await templates.erasuresInternal()).not.toContainEqual(deleted);
+        expect(
+          await prisma.custom_field_template.count({
+            where: { id: template.id },
+          }),
+        ).toBe(0);
+        for (const record of all)
+          expect(await shown(record)).toEqual({
+            ids: [other.id],
+            values: ["fica"],
+          });
+      },
+    );
+
+    it("leaves what somebody is writing for the next turn of an erasure", async () => {
+      const template = await newTemplate();
+      const record = await newRecord(kind);
+      await records.link(record, template.id);
+      await templates.delete(accountId, template.id);
+      const turn = () => templates.erasureTurn(accountId, template.id, 9);
+      await prisma.$transaction(async (tx) => {
+        await customFieldTables(tx, record).setLink(template.id, {
+          created_at: new Date(),
+        });
+        expect(await turn()).toEqual({ erased: 0, isPending: true });
+      });
+      expect(await turn()).toEqual({ erased: 1, isPending: false });
     });
 
     it("counts no archived template in the limit of the account", async () => {
@@ -592,6 +663,7 @@ describe.skipIf(noTestDatabase)("custom fields (Postgres)", () => {
       await expect(replace([second.id, first.id])).rejects.toMatchObject({
         code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_CHANGED,
       });
+      await templates.setArchived(accountId, second.id, false);
       expect(await shown(record)).toEqual(wanted);
     });
 

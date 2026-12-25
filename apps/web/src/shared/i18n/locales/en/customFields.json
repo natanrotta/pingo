@@ -61,8 +61,7 @@
       "title": "Unlink {{name}}?",
       "description": "The fields no longer show here. Saved answers are kept and come back if you link the template again.",
       "newDescription": "This template’s fields will be removed from the form. Their answers won’t be saved when you create the record.",
-      "confirm": "Unlink",
-      "archived": "The fields no longer show here and the answers are kept. The template is archived: to link it again, it must be restored first."
+      "confirm": "Unlink"
     },
     "linkHint": {
       "contact": "Templates add custom fields to the contact.",
@@ -88,8 +87,7 @@
     "confirmHide": {
       "title": "Remove {{name}} from here?",
       "description": "The field leaves this record only. Its answer is kept, and comes back if you unlink the template and link it again.",
-      "confirm": "Remove",
-      "archived": "The field leaves this record only and its answer is kept. The template is archived: to bring the field back, it must be restored first."
+      "confirm": "Remove"
     }
   },
   "panel": {
@@ -112,12 +110,15 @@
   },
   "delete": {
     "title": "Delete {{name}}?",
-    "description": "No contact or deal has used this template. This cannot be undone.",
-    "used": "So that no answer is lost, a template that has been used cannot be deleted. You can archive it.",
-    "done": "Template deleted",
-    "usedTitle": "{{name}} has been used",
-    "usedArchived": "So that no answer is lost, a template that has been used cannot be deleted. It is already archived.",
-    "understood": "Got it"
+    "loss_one": "{{usage}} will lose its data",
+    "loss_other": "{{usage}} will lose their data",
+    "lossHint": "Everything filled in the fields of this template will be erased.",
+    "unlinked_one": "What {{count}} record it was unlinked from still keeps will be erased too.",
+    "unlinked_other": "What {{count}} records it was unlinked from still keep will be erased too.",
+    "noWayBack": "This cannot be undone.",
+    "archiveInstead": "To only hide the data, without erasing it, archive the template.",
+    "unused": "No contact or deal uses this template. This cannot be undone.",
+    "done": "Template deleted. Its data is being erased"
   },
   "editor": {
     "untitled": "Untitled template",
@@ -206,10 +207,10 @@
   },
   "archive": {
     "title": "Archive {{name}}?",
-    "description": "The template can no longer be linked, nor added to new records by itself. Records that have it keep the fields and the answers.",
+    "description": "The fields and the data of this template no longer show on contacts and deals. Nothing is erased: they are back when you restore it. While archived, it cannot be linked. If it was added to new records by itself, that is turned off, for you to turn on again later.",
     "done": "Template archived",
     "restored": "Template restored",
-    "notice": "Archived template. Records that have it keep it; restore it to change or link it."
+    "notice": "Archived template. Its data is kept, but does not show on contacts and deals. Restore it to show, change or link it."
   },
   "usage": {
     "contacts_one": "{{count}} contact",

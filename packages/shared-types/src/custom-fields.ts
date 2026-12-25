@@ -65,7 +65,8 @@ export interface CustomFieldTemplateDTO {
   /** Linked by itself to every new contact, whatever creates it. */
   appliesToContacts: boolean;
   appliesToDeals: boolean;
-  /** Out of use: linked to nothing new, unchanged where it is linked. */
+  /** Out of use: linked to nothing new, and off the screen of the records that
+   *  have it. Their answers stay stored and are back with it. */
   isArchived: boolean;
   /** In order. */
   fields: CustomFieldDTO[];
@@ -88,8 +89,9 @@ export interface CustomFieldTemplateDetailDTO extends Omit<
   dealCount: number;
   /** Of those, the ones with an earlier version of it. */
   outdatedCount: number;
-  /** Linked to a record now or before: it is archived, never deleted. */
-  isInUse: boolean;
+  /** Records it was taken out of, which keep what they answered. Deleting it
+   *  erases that too. */
+  unlinkedCount: number;
   /** Its last version on the way to the records that have an earlier one.
    *  `null` when nothing is. `FAILED` stops until it is asked for again. */
   rollout: CustomFieldRollout | null;
@@ -127,7 +129,8 @@ export interface CreateCustomFieldTemplateRequestDTO {
  *  unless `applyToLinked`: a job then takes this one to them.
  *  `POST …/:id/apply` asks for the same without a save, `POST …/:id/archive`
  *  and `POST …/:id/unarchive` take it out of use and back; the three answer
- *  the detail. */
+ *  the detail. `DELETE …/:id` answers 204 with the model gone from everywhere;
+ *  a job then erases what the records answered. */
 export interface UpdateCustomFieldTemplateRequestDTO extends CreateCustomFieldTemplateRequestDTO {
   /** As last read: 409 `CUSTOM_FIELD_TEMPLATE_CHANGED` when it is another. */
   updatedAt: string;
@@ -152,9 +155,6 @@ export interface RecordCustomTemplateDTO {
   description: string | null;
   /** The model has a later version. */
   isOutdated: boolean;
-  /** The model is out of use: taken out of here, it cannot be linked again
-   *  until it is back. */
-  isArchived: boolean;
   fields: RecordCustomFieldDTO[];
 }
 
@@ -165,7 +165,7 @@ export interface RecordCustomTemplateDTO {
  *  (`DELETE …/templates/:templateId/fields/:fieldId`) and answering
  *  (`PUT …/values`) give back. */
 export interface RecordCustomFieldsDTO {
-  /** In the order they were linked. */
+  /** In the order they were linked, without the archived ones. */
   templates: RecordCustomTemplateDTO[];
 }
 

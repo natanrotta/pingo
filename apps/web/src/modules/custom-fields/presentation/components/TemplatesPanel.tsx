@@ -267,8 +267,6 @@ export function TemplatesPanel() {
       <DeleteTemplateDialog
         template={deleting}
         onClose={() => setDeleting(null)}
-        onArchive={(id) => setArchived(id, true)}
-        isArchiving={archive.isPending}
       />
     </>
   );

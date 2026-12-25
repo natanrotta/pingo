@@ -58,7 +58,6 @@ const toRecordTemplate = ({
     name: linked_version.name,
     description: linked_version.description,
     isOutdated: linked_version.number < template.version,
-    isArchived: template.archived_at !== null,
     fields: fields.filter(({ id }) => !hidden_field_ids.includes(id)),
   };
 };
@@ -98,9 +97,9 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
         include: { fields: { where: { deleted_at: null } } },
       });
       if (!template) throw customTemplateNotFound();
+      if (template.archived_at) throw customTemplateArchived();
       const before = await tables.linkOf(templateId);
       if (before && !before.deleted_at) return;
-      if (template.archived_at) throw customTemplateArchived();
       if ((await tables.links()).length >= MAX_CUSTOM_TEMPLATES_PER_RECORD)
         throw customRecordLimit(MAX_CUSTOM_TEMPLATES_PER_RECORD);
       const link = { version: template.version, created_at: new Date() };
@@ -130,6 +129,16 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
 
   unlink(record: RecordRef, templateId: string): Promise<boolean> {
     return this.write(record, async (tx) => {
+      await this.holdTemplate(tx, record, templateId);
+      const archived = await tx.custom_field_template.count({
+        where: {
+          id: templateId,
+          account_id: record.accountId,
+          deleted_at: null,
+          archived_at: { not: null },
+        },
+      });
+      if (archived) throw customTemplateArchived();
       await customFieldTables(tx, record).setLink(templateId, {
         deleted_at: new Date(),
       });

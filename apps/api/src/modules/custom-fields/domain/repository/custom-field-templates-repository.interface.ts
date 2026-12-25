@@ -10,6 +10,13 @@ export interface RolloutTurn {
   isPending: boolean;
 }
 
+export interface ErasureTurn {
+  /** Rows gone in this turn. */
+  erased: number;
+  /** Something of the template is still stored. */
+  isPending: boolean;
+}
+
 export interface CustomFieldTemplateData {
   name: string;
   description: string | null;
@@ -50,8 +57,19 @@ export interface ICustomFieldTemplatesRepository {
     readAt: Date,
     save: TemplateSave,
   ): Promise<CustomFieldTemplate | null>;
-  /** False when there is no such one; 409 when it was ever linked. */
+  /** Gone from everywhere at once; what it holds stays stored until
+   *  `erasureTurn` takes it. False when there is no such one. */
   delete(accountId: string, id: string): Promise<boolean>;
+  /** Erases at most `limit` answers and links of each kind of record of a
+   *  deleted template, then the template itself when none is left. */
+  erasureTurn(
+    accountId: string,
+    id: string,
+    limit: number,
+  ): Promise<ErasureTurn>;
+  /** The deleted ones not erased yet, of every account, for the job that
+   *  starts them again at boot. */
+  erasuresInternal(): Promise<{ accountId: string; id: string }[]>;
   /** Out of use, or back in it. An archived one no longer applies by itself.
    *  False when there is no such one. */
   setArchived(

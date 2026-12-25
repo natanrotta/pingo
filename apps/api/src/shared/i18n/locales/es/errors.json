@@ -115,7 +115,6 @@
   "CUSTOM_FIELD_TEMPLATE_LIMIT": "La cuenta ya tiene el máximo de plantillas de campos",
   "CUSTOM_FIELD_RECORD_LIMIT": "El límite es de 5 plantillas por contacto o negocio",
   "CUSTOM_FIELD_NOT_FOUND": "Campo personalizado no encontrado",
-  "CUSTOM_FIELD_TEMPLATE_IN_USE": "Esta plantilla ya se usó. Archívala en lugar de eliminarla",
   "CUSTOM_FIELD_TEMPLATE_ARCHIVED": "Esta plantilla está archivada. Reactívala antes de usarla o cambiarla",
   "CUSTOM_FIELD_VALUE_INVALID": "Hay un valor que no corresponde al tipo del campo",
   "CUSTOM_FIELD_REQUIRED": "Completa los campos obligatorios",

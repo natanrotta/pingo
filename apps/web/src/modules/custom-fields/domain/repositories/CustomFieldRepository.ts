@@ -23,9 +23,9 @@ export interface CustomFieldRepository {
     id: string,
     input: UpdateTemplateInput,
   ): Promise<CustomFieldTemplateDetail>;
-  /** Only one no record ever had. */
+  /** For good, with everything answered to it, which goes in the background. */
   deleteTemplate(id: string): Promise<void>;
-  /** Out of use, or back in it. */
+  /** Out of use and off every record, or back with what they answered. */
   archiveTemplate(
     id: string,
     isArchived: boolean,

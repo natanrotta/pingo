@@ -37,13 +37,13 @@ describe("CustomFieldTemplate", () => {
       contactCount: 2,
       dealCount: 1,
       outdatedCount: 1,
-      isInUse: true,
+      unlinkedCount: 4,
     });
     expect(detail).toMatchObject({
       contactCount: 2,
       dealCount: 1,
       outdatedCount: 1,
-      isInUse: true,
+      unlinkedCount: 4,
       rollout: null,
     });
     expect(detail.fields[0]?.answerCount).toBe(3);

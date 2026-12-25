@@ -45,8 +45,8 @@ export interface CustomFieldTemplateUsage {
   dealCount: number;
   /** Linked with an earlier version. */
   outdatedCount: number;
-  /** Linked now or before. */
-  isInUse: boolean;
+  /** Taken out of the record, which keeps its answers. */
+  unlinkedCount: number;
 }
 
 export const UNUSED: CustomFieldTemplateUsage = {
@@ -54,7 +54,7 @@ export const UNUSED: CustomFieldTemplateUsage = {
   contactCount: 0,
   dealCount: 0,
   outdatedCount: 0,
-  isInUse: false,
+  unlinkedCount: 0,
 };
 
 export const versionFieldOf = ({
@@ -158,7 +158,7 @@ export class CustomFieldTemplate {
       contactCount: usage.contactCount,
       dealCount: usage.dealCount,
       outdatedCount: usage.outdatedCount,
-      isInUse: usage.isInUse,
+      unlinkedCount: usage.unlinkedCount,
       rollout: this.props.rollout,
     };
   }

@@ -23,13 +23,12 @@ export interface RecordTemplate {
   description: string | null;
   /** The template has a later version. */
   isOutdated: boolean;
-  isArchived: boolean;
   /** Those of the version, in order, then the others of the template. */
   fields: RecordField[];
 }
 
 export interface RecordCustomFields {
-  /** Linked now, in the order they were. */
+  /** Linked now, in the order they were, without the archived ones. */
   templates: RecordTemplate[];
   /** By field id, of those templates. */
   values: ReadonlyMap<string, CustomFieldValue>;
@@ -44,7 +43,8 @@ export interface IRecordCustomFieldsRepository {
    *  live one of the account, 409 when it is archived or past the most a
    *  record has. */
   link(record: RecordRef, templateId: string): Promise<boolean>;
-  /** The answers stay stored. */
+  /** The answers stay stored. 409 when the template is archived: it comes back
+   *  to the records as it left them. */
   unlink(record: RecordRef, templateId: string): Promise<boolean>;
   /** To the template's last version; the answers stay. 404 when it is not
    *  linked. */

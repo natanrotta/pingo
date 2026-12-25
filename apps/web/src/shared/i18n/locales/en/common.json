@@ -51,7 +51,8 @@
   },
   "confirmDialog": {
     "defaultTitle": "Confirm action",
-    "defaultDescription": "Are you sure you want to continue? This action cannot be undone."
+    "defaultDescription": "Are you sure you want to continue? This action cannot be undone.",
+    "typeToConfirm": "Type “{{text}}” to confirm"
   },
   "filter": {
     "searchPlaceholder": "Search...",

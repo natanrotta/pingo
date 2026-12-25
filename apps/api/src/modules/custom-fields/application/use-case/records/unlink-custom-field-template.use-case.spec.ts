@@ -18,6 +18,16 @@ describe("UnlinkCustomFieldTemplateUseCase", () => {
     expect((await records.find(deal))?.values.get("cpf")).toBe("1");
   });
 
+  it("leaves an archived template to come back where it was", async () => {
+    records.addRecord(deal, [template.id], { cpf: "1" });
+    await templates.setArchived("a", template.id, true);
+    await expect(sut.execute(deal, template.id)).rejects.toMatchObject({
+      code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_ARCHIVED,
+    });
+    await templates.setArchived("a", template.id, false);
+    expect((await records.find(deal))?.templates).toHaveLength(1);
+  });
+
   it("does not find a deal of another account", async () => {
     await expect(
       sut.execute({ ...deal, accountId: "b" }, template.id),

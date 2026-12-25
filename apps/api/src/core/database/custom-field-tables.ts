@@ -29,7 +29,11 @@ const IN_LINK_ORDER = [
   { template_id: "asc" },
 ] as const satisfies Prisma.contact_custom_templateOrderByWithRelationInput[];
 
-const LINKED = { deleted_at: null, template: { deleted_at: null } } as const;
+/** An archived template keeps its links and answers, off every screen. */
+const LINKED = {
+  deleted_at: null,
+  template: { deleted_at: null, archived_at: null },
+} as const;
 
 interface NewLink {
   template_id: string;

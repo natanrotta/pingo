@@ -115,7 +115,6 @@
   "CUSTOM_FIELD_TEMPLATE_LIMIT": "The account already has the most field templates it can",
   "CUSTOM_FIELD_RECORD_LIMIT": "The limit is 5 templates per contact or deal",
   "CUSTOM_FIELD_NOT_FOUND": "Custom field not found",
-  "CUSTOM_FIELD_TEMPLATE_IN_USE": "This template has been used. Archive it instead of deleting it",
   "CUSTOM_FIELD_TEMPLATE_ARCHIVED": "This template is archived. Restore it before using or changing it",
   "CUSTOM_FIELD_VALUE_INVALID": "A value does not fit the type of its field",
   "CUSTOM_FIELD_REQUIRED": "Fill in the required fields",

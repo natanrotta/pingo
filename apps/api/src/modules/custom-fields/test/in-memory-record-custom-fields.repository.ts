@@ -10,6 +10,7 @@ import type {
 } from "@modules/custom-fields/domain/repository/record-custom-fields-repository.interface";
 import {
   customFieldNotFound,
+  customTemplateArchived,
   customTemplateNotFound,
 } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 import type { CustomValueWrite } from "@modules/custom-fields/domain/value-object/custom-field-value";
@@ -57,8 +58,9 @@ export class InMemoryRecordCustomFieldsRepository implements IRecordCustomFields
     const row = this.records.get(this.key(record));
     if (!row) return null;
     return {
-      templates: row.links.map(({ template, hidden }) => {
-        const now = this.templateOf(template.id);
+      templates: row.links.flatMap(({ template, hidden }) => {
+        const now = this.templates.rows.get(template.id)?.template;
+        if (!now || now.isArchived) return [];
         const own = new Set(template.fields.map(({ id }) => id));
         const others = now.allFields.filter(({ id }) => !own.has(id));
         return {
@@ -66,7 +68,6 @@ export class InMemoryRecordCustomFieldsRepository implements IRecordCustomFields
           name: template.name,
           description: template.description,
           isOutdated: template.version < now.version,
-          isArchived: now.isArchived,
           fields: [
             ...template.fields.map((field) => ({
               ...versionFieldOf(field),
@@ -95,6 +96,8 @@ export class InMemoryRecordCustomFieldsRepository implements IRecordCustomFields
   async unlink(record: RecordRef, templateId: string): Promise<boolean> {
     const row = this.records.get(this.key(record));
     if (!row) return false;
+    if (this.templates.rows.get(templateId)?.template.isArchived)
+      throw customTemplateArchived();
     row.links = row.links.filter(({ template }) => template.id !== templateId);
     return true;
   }

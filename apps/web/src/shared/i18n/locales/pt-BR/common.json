@@ -51,7 +51,8 @@
   },
   "confirmDialog": {
     "defaultTitle": "Confirmar ação",
-    "defaultDescription": "Tem certeza que deseja continuar? Esta ação não pode ser desfeita."
+    "defaultDescription": "Tem certeza que deseja continuar? Esta ação não pode ser desfeita.",
+    "typeToConfirm": "Digite “{{text}}” para confirmar"
   },
   "filter": {
     "searchPlaceholder": "Buscar...",

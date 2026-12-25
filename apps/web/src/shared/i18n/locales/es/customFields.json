@@ -61,8 +61,7 @@
       "title": "¿Desvincular {{name}}?",
       "description": "Los campos dejan de aparecer aquí. Las respuestas guardadas se conservan y vuelven si vinculas el modelo de nuevo.",
       "newDescription": "Los campos de este modelo se quitarán del formulario. Sus respuestas no se guardarán al crear el registro.",
-      "confirm": "Desvincular",
-      "archived": "Los campos dejan de aparecer aquí y las respuestas quedan guardadas. El modelo está archivado: para vincularlo de nuevo habrá que reactivarlo."
+      "confirm": "Desvincular"
     },
     "linkHint": {
       "contact": "Los modelos agregan campos personalizados al contacto.",
@@ -88,8 +87,7 @@
     "confirmHide": {
       "title": "¿Quitar {{name}} de aquí?",
       "description": "El campo sale solo de este registro. La respuesta queda guardada y vuelve si desvinculas el modelo y lo vinculas de nuevo.",
-      "confirm": "Quitar",
-      "archived": "El campo sale solo de este registro y la respuesta queda guardada. El modelo está archivado: para recuperar el campo habrá que reactivarlo."
+      "confirm": "Quitar"
     }
   },
   "panel": {
@@ -112,12 +110,15 @@
   },
   "delete": {
     "title": "¿Eliminar {{name}}?",
-    "description": "Ningún contacto o negocio usó este modelo. Esta acción no se puede deshacer.",
-    "used": "Para no perder respuestas, un modelo que ya se usó no se puede eliminar. Puedes archivarlo.",
-    "done": "Modelo eliminado",
-    "usedTitle": "{{name}} ya se usó",
-    "usedArchived": "Para no perder respuestas, un modelo que ya se usó no se puede eliminar. Ya está archivado.",
-    "understood": "Entendido"
+    "loss_one": "{{usage}} perderá los datos",
+    "loss_other": "{{usage}} perderán los datos",
+    "lossHint": "Se borrará todo lo que se completó en los campos de este modelo.",
+    "unlinked_one": "También se borrará lo que quedó guardado en {{count}} registro ya desvinculado.",
+    "unlinked_other": "También se borrará lo que quedó guardado en {{count}} registros ya desvinculados.",
+    "noWayBack": "No se puede deshacer.",
+    "archiveInstead": "Para solo ocultar los datos, sin borrarlos, archiva el modelo.",
+    "unused": "Ningún contacto o negocio usa este modelo. No se puede deshacer.",
+    "done": "Modelo eliminado. Sus datos se están borrando"
   },
   "editor": {
     "untitled": "Modelo sin nombre",
@@ -206,10 +207,10 @@
   },
   "archive": {
     "title": "¿Archivar {{name}}?",
-    "description": "El modelo ya no se podrá vincular ni entrará solo en registros nuevos. Quienes ya lo usan conservan los campos y las respuestas.",
+    "description": "Los campos y los datos de este modelo dejan de aparecer en los contactos y negocios. No se borra nada: vuelven cuando lo reactives. Archivado, no se puede vincular. Si entraba solo en registros nuevos, eso se desactiva y lo vuelves a activar después.",
     "done": "Modelo archivado",
     "restored": "Modelo reactivado",
-    "notice": "Modelo archivado. Quienes ya lo usan lo conservan; reactívalo para cambiarlo o vincularlo."
+    "notice": "Modelo archivado. Sus datos están guardados, pero no aparecen en los contactos y negocios. Reactívalo para mostrarlo, cambiarlo o vincularlo."
   },
   "usage": {
     "contacts_one": "{{count}} contacto",

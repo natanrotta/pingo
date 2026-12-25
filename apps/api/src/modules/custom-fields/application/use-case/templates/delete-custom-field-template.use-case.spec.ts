@@ -1,25 +1,35 @@
+import { FakeCustomFieldErasureQueue } from "@modules/custom-fields/test/fake-custom-field-erasure-queue";
 import { InMemoryCustomFieldTemplatesRepository } from "@modules/custom-fields/test/in-memory-custom-field-templates.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
+import { mockLoggerProvider } from "@test/mocks/providers.mock";
 import { DeleteCustomFieldTemplateUseCase } from "./delete-custom-field-template.use-case";
 
-it("deletes a template of the account, once", async () => {
-  const templates = new InMemoryCustomFieldTemplatesRepository();
-  const { id } = templates.seed();
-  const sut = new DeleteCustomFieldTemplateUseCase(templates);
-  const notFound = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND };
-  await expect(sut.execute("b", id)).rejects.toMatchObject(notFound);
-  await sut.execute("a", id);
-  await expect(sut.execute("a", id)).rejects.toMatchObject(notFound);
-});
+describe("DeleteCustomFieldTemplateUseCase", () => {
+  const setup = () => {
+    const templates = new InMemoryCustomFieldTemplatesRepository();
+    const queue = new FakeCustomFieldErasureQueue();
+    const logger = mockLoggerProvider();
+    const sut = new DeleteCustomFieldTemplateUseCase(templates, queue, logger);
+    return { sut, queue, logger, templates, id: templates.seed().id };
+  };
 
-it("refuses one a record has, or had: it is archived instead", async () => {
-  const templates = new InMemoryCustomFieldTemplatesRepository();
-  const { id } = templates.seed();
-  templates.inUse.add(id);
-  await expect(
-    new DeleteCustomFieldTemplateUseCase(templates).execute("a", id),
-  ).rejects.toMatchObject({
-    statusCode: 409,
-    code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_IN_USE,
+  it("deletes a template of the account, once, and asks for its erasure", async () => {
+    const { sut, queue, id } = setup();
+    const notFound = { code: ErrorCodes.CUSTOM_FIELD_TEMPLATE_NOT_FOUND };
+    await expect(sut.execute("b", id)).rejects.toMatchObject(notFound);
+    expect(queue.runs).toEqual([]);
+    await sut.execute("a", id);
+    await expect(sut.execute("a", id)).rejects.toMatchObject(notFound);
+    expect(queue.runs).toEqual([{ accountId: "a", templateId: id }]);
+  });
+
+  it("is deleted even when the queue does not answer", async () => {
+    const { sut, queue, logger, templates, id } = setup();
+    vi.spyOn(queue, "run").mockRejectedValue(new Error("offline"));
+    await expect(sut.execute("a", id)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(await templates.erasuresInternal()).toEqual([
+      { accountId: "a", id },
+    ]);
   });
 });

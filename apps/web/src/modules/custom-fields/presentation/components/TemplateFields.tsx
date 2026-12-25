@@ -27,7 +27,6 @@ interface Template<F> {
   id: string;
   name: string;
   description: string | null;
-  isArchived?: boolean;
   isOutdated?: boolean;
   fields: F[];
 }
@@ -112,12 +111,7 @@ export function TemplateFields<F extends Field>({
           isLoading={isDisabled}
           title={t("record.confirmUnlink.title", { name: pending?.name ?? "" })}
           description={
-            unlinkDescription ??
-            t(
-              pending?.isArchived
-                ? "record.confirmUnlink.archived"
-                : "record.confirmUnlink.description",
-            )
+            unlinkDescription ?? t("record.confirmUnlink.description")
           }
           confirmLabel={t("record.confirmUnlink.confirm")}
         />

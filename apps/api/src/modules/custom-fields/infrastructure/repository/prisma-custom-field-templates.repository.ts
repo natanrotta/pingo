@@ -16,6 +16,7 @@ import {
 } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import type {
   CustomFieldTemplateData,
+  ErasureTurn,
   ICustomFieldTemplatesRepository,
   RolloutTurn,
   TemplateSave,
@@ -24,7 +25,6 @@ import {
   customRecordLimit,
   customTemplateArchived,
   customTemplateChanged,
-  customTemplateInUse,
   customTemplateLimit,
   customTemplateNameTaken,
 } from "@modules/custom-fields/domain/value-object/custom-field-errors";
@@ -146,6 +146,7 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
   ): Promise<CustomFieldTemplateUsage> {
     const ever = { account_id: accountId, template_id: id };
     const linked = { ...ever, deleted_at: null };
+    const unlinked = { ...ever, deleted_at: { not: null } };
     const answered = {
       by: ["field_id"] as ["field_id"],
       where: { account_id: accountId, field: { template_id: id } },
@@ -162,8 +163,8 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
         dealCount,
         oldContacts,
         oldDeals,
-        aContact,
-        aDeal,
+        unlinkedContacts,
+        unlinkedDeals,
         contacts,
         deals,
       ] = await Promise.all([
@@ -171,8 +172,8 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
         prisma.deal_custom_template.count({ where: linked }),
         prisma.contact_custom_template.count({ where: outdated }),
         prisma.deal_custom_template.count({ where: outdated }),
-        prisma.contact_custom_template.findFirst({ where: ever }),
-        prisma.deal_custom_template.findFirst({ where: ever }),
+        prisma.contact_custom_template.count({ where: unlinked }),
+        prisma.deal_custom_template.count({ where: unlinked }),
         prisma.contact_custom_value.groupBy(answered),
         prisma.deal_custom_value.groupBy(answered),
       ]);
@@ -184,7 +185,7 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
         contactCount,
         dealCount,
         outdatedCount: oldContacts + oldDeals,
-        isInUse: aContact !== null || aDeal !== null,
+        unlinkedCount: unlinkedContacts + unlinkedDeals,
       };
     } catch (error) {
       throw mapPrismaError(error);
@@ -285,28 +286,102 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
     }
   }
 
+  // Who links it holds it: after this, no link of it is on its way.
   async delete(accountId: string, id: string): Promise<boolean> {
     try {
-      return await inTransaction(async (tx) => {
-        // Who links it holds it: none is on its way after this.
-        const live = await tx.$queryRaw<unknown[]>`
-          SELECT 1 FROM custom_field_template
-          WHERE id = ${id} AND account_id = ${accountId}
-            AND deleted_at IS NULL
-          FOR NO KEY UPDATE`;
-        if (live.length === 0) return false;
-        const where = { account_id: accountId, template_id: id };
-        if (
-          (await tx.contact_custom_template.findFirst({ where })) ||
-          (await tx.deal_custom_template.findFirst({ where }))
-        )
-          throw customTemplateInUse();
-        await tx.custom_field_template.updateMany({
-          where: { id, account_id: accountId },
-          data: { deleted_at: new Date() },
-        });
-        return true;
+      const { count } = await prisma.custom_field_template.updateMany({
+        where: { id, account_id: accountId, deleted_at: null },
+        data: {
+          deleted_at: new Date(),
+          applies_to_contacts: false,
+          applies_to_deals: false,
+          rollout_version: null,
+        },
       });
+      return count > 0;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  // A row somebody else is writing is left for the next turn, as in a rollout.
+  async erasureTurn(
+    accountId: string,
+    id: string,
+    limit: number,
+  ): Promise<ErasureTurn> {
+    try {
+      const where = { id, account_id: accountId, deleted_at: { not: null } };
+      if (!(await prisma.custom_field_template.findFirst({ where })))
+        return { erased: 0, isPending: false };
+      const erased = [
+        await prisma.$executeRaw`
+          WITH turn AS MATERIALIZED (
+            SELECT answer.contact_id, answer.field_id
+            FROM contact_custom_value answer
+            JOIN custom_field field ON field.id = answer.field_id
+            WHERE field.template_id = ${id} AND answer.account_id = ${accountId}
+            LIMIT ${limit} FOR UPDATE OF answer SKIP LOCKED
+          )
+          DELETE FROM contact_custom_value answer USING turn
+          WHERE answer.contact_id = turn.contact_id
+            AND answer.field_id = turn.field_id`,
+        await prisma.$executeRaw`
+          WITH turn AS MATERIALIZED (
+            SELECT answer.deal_id, answer.field_id
+            FROM deal_custom_value answer
+            JOIN custom_field field ON field.id = answer.field_id
+            WHERE field.template_id = ${id} AND answer.account_id = ${accountId}
+            LIMIT ${limit} FOR UPDATE OF answer SKIP LOCKED
+          )
+          DELETE FROM deal_custom_value answer USING turn
+          WHERE answer.deal_id = turn.deal_id
+            AND answer.field_id = turn.field_id`,
+        await prisma.$executeRaw`
+          WITH turn AS MATERIALIZED (
+            SELECT contact_id FROM contact_custom_template
+            WHERE template_id = ${id} AND account_id = ${accountId}
+            LIMIT ${limit} FOR UPDATE SKIP LOCKED
+          )
+          DELETE FROM contact_custom_template link USING turn
+          WHERE link.contact_id = turn.contact_id AND link.template_id = ${id}`,
+        await prisma.$executeRaw`
+          WITH turn AS MATERIALIZED (
+            SELECT deal_id FROM deal_custom_template
+            WHERE template_id = ${id} AND account_id = ${accountId}
+            LIMIT ${limit} FOR UPDATE SKIP LOCKED
+          )
+          DELETE FROM deal_custom_template link USING turn
+          WHERE link.deal_id = turn.deal_id AND link.template_id = ${id}`,
+      ].reduce((sum, count) => sum + count, 0);
+      const { count } = await prisma.custom_field_template.deleteMany({
+        where: {
+          ...where,
+          contacts: { none: {} },
+          deals: { none: {} },
+          fields: {
+            none: {
+              OR: [
+                { contact_values: { some: {} } },
+                { deal_values: { some: {} } },
+              ],
+            },
+          },
+        },
+      });
+      return { erased, isPending: count === 0 };
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async erasuresInternal(): Promise<{ accountId: string; id: string }[]> {
+    try {
+      const rows = await prisma.custom_field_template.findMany({
+        where: { deleted_at: { not: null } },
+        select: { id: true, account_id: true },
+      });
+      return rows.map(({ id, account_id }) => ({ id, accountId: account_id }));
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -432,9 +507,8 @@ export class PrismaCustomFieldTemplatesRepository implements ICustomFieldTemplat
     }
   }
 
-  /** What takes the slots of the account: an archived one, which cannot be
-   *  deleted, takes none. Holds the account: two saves never pass a limit
-   *  together. */
+  /** What takes the slots of the account: an archived one takes none. Holds the
+   *  account: two saves never pass a limit together. */
   private async othersInUse(
     tx: Prisma.TransactionClient,
     accountId: string,

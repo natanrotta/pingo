@@ -1321,7 +1321,9 @@ enum custom_field_type {
 /// `version` is the last one, whose fields are the live rows of `custom_field`.
 /// `rollout_version` is the one a job is taking to the records that have an
 /// earlier one. An archived model is linked to nothing new, nor applies by itself
-/// (`custom_field_template_archived_check`, hand-written).
+/// (`custom_field_template_archived_check`, hand-written), and the records that
+/// have it do not show it. One with `deleted_at` is waiting for the job that
+/// erases its answers and links, and then its own row.
 model custom_field_template {
   id                  String    @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id          String

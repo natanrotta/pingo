@@ -6,7 +6,8 @@ import { customTemplateNotFound } from "@modules/custom-fields/domain/value-obje
 import { GetCustomFieldTemplateUseCase } from "./get-custom-field-template.use-case";
 
 /** Takes a template out of use, or back: it is linked to nothing new, and the
- *  records that have it keep it as it is. */
+ *  records that have it stop showing it. Nothing they answered is lost: it is
+ *  back with the template. */
 @injectable()
 export class ArchiveCustomFieldTemplateUseCase {
   constructor(

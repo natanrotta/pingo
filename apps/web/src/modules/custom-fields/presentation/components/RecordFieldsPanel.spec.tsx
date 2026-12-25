@@ -178,20 +178,6 @@ describe("RecordFieldsPanel", () => {
     );
   });
 
-  it("says that what leaves an archived template needs it back first", async () => {
-    const [shown] = recordWith("1").templates;
-    customFields.getRecord.mockResolvedValue({
-      templates: [{ ...shown!, isArchived: true }],
-    });
-    renderWithProviders(<Harness />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Desvincular Dados pessoais" }),
-    );
-    expect(
-      await screen.findByText(/para vincular de novo, será preciso reativar/),
-    ).toBeInTheDocument();
-  });
-
   const openLinking = async () => {
     renderWithProviders(<Harness />);
     await screen.findByLabelText(/^CPF/);

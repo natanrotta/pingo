@@ -25,7 +25,6 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
     templateId: string;
     id: string;
     label: string;
-    isArchived: boolean;
   } | null>(null);
   const { templates } = form;
 
@@ -78,7 +77,6 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
             templateId: template.id,
             id,
             label,
-            isArchived: template.isArchived ?? false,
           })
         }
         noticeOf={(template) =>
@@ -138,11 +136,7 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
         }}
         isLoading={form.isLinking}
         title={t("record.confirmHide.title", { name: hiding?.label ?? "" })}
-        description={t(
-          hiding?.isArchived
-            ? "record.confirmHide.archived"
-            : "record.confirmHide.description",
-        )}
+        description={t("record.confirmHide.description")}
         confirmLabel={t("record.confirmHide.confirm")}
       />
     </Stack>

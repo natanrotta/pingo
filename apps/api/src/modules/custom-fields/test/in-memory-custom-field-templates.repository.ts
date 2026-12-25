@@ -5,27 +5,25 @@ import {
 } from "@modules/custom-fields/domain/entity/custom-field-template.entity";
 import type {
   CustomFieldTemplateData,
+  ErasureTurn,
   ICustomFieldTemplatesRepository,
   RolloutTurn,
   TemplateSave,
 } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
-import {
-  customTemplateInUse,
-  customTemplateNameTaken,
-} from "@modules/custom-fields/domain/value-object/custom-field-errors";
+import { customTemplateNameTaken } from "@modules/custom-fields/domain/value-object/custom-field-errors";
 import type { FieldsPlan } from "@modules/custom-fields/domain/value-object/custom-field-plan";
 import { makeTemplate, type TemplateSeed } from "./custom-field.factory";
 
 /** In-memory templates for specs; `answers` says how many records answered
- *  each field, `inUse` which templates were ever linked, and `rollouts` which
- *  are on their way to the records that have an earlier version. */
+ *  each field, `rollouts` which templates are on their way to the records that
+ *  have an earlier version, and `erasures` which are deleted, not erased. */
 export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTemplatesRepository {
   readonly rows = new Map<
     string,
     { accountId: string; template: CustomFieldTemplate }
   >();
   readonly answers = new Map<string, number>();
-  readonly inUse = new Set<string>();
+  readonly erasures = new Set<string>();
   readonly rollouts = new Set<string>();
   private clock = Date.parse("2026-12-24T12:00:00.000Z");
 
@@ -63,7 +61,7 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
       contactCount: 2,
       dealCount: 1,
       outdatedCount: this.rollouts.has(id) ? 3 : 0,
-      isInUse: this.inUse.has(id),
+      unlinkedCount: 0,
     };
   }
 
@@ -121,8 +119,21 @@ export class InMemoryCustomFieldTemplatesRepository implements ICustomFieldTempl
 
   async delete(accountId: string, id: string): Promise<boolean> {
     if ((await this.findByIds(accountId, [id])).length === 0) return false;
-    if (this.inUse.has(id)) throw customTemplateInUse();
+    this.erasures.add(id);
     return this.rows.delete(id);
+  }
+
+  async erasureTurn(
+    _accountId: string,
+    id: string,
+    limit: number,
+  ): Promise<ErasureTurn> {
+    const erased = this.erasures.delete(id) ? limit : 0;
+    return { erased, isPending: false };
+  }
+
+  async erasuresInternal(): Promise<{ accountId: string; id: string }[]> {
+    return [...this.erasures].map((id) => ({ accountId: "a", id }));
   }
 
   async setArchived(

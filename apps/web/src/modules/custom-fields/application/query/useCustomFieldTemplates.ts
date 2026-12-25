@@ -4,8 +4,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { repositories } from "@/core/di/repositories";
 import { AppError } from "@/core/errors/AppError";
+import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
@@ -42,6 +42,9 @@ export function useCustomFieldTemplate(id: string | null) {
 
 const ROLLOUT_POLL_MS = 3_000;
 
+const isGone = (error: unknown) =>
+  error instanceof AppError && error.statusCode === 404;
+
 /** The template on screen, followed while its changes go to the records that
  *  have it: how many are left, and how it ends. */
 export function useTemplateProgress(
@@ -50,7 +53,7 @@ export function useTemplateProgress(
   const queryClient = useQueryClient();
   const id = template?.id ?? "";
   const isRunning = template?.rollout === "RUNNING";
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: queryKeys.customFields.progress(id),
     queryFn: async ({ signal }) => {
       const read = await repositories.customFields.getTemplate(id, signal);
@@ -63,8 +66,12 @@ export function useTemplateProgress(
     enabled: isRunning,
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      !state.data || state.data.rollout === "RUNNING" ? ROLLOUT_POLL_MS : false,
+      !isGone(state.error) && (!state.data || state.data.rollout === "RUNNING")
+        ? ROLLOUT_POLL_MS
+        : false,
   });
+  // Deleted by somebody else meanwhile: nothing is on its way anymore.
+  if (isRunning && isGone(error)) return { ...template, rollout: null };
   return isRunning && data ? data : template;
 }
 
@@ -126,7 +133,7 @@ export function useSaveCustomFieldTemplate(id: string | null) {
   });
 }
 
-/** Out of use, or back in it. */
+/** Out of use and off every record, or back. */
 export function useArchiveCustomFieldTemplate() {
   const queryClient = useQueryClient();
   const { handleError } = useErrorHandler();

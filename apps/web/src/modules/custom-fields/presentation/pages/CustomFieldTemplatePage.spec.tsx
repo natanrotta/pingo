@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
+import { AppError } from "@/core/errors/AppError";
 import { makeCustomTemplate } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
@@ -44,7 +45,7 @@ const detail = {
   contactCount: 2,
   dealCount: 1,
   outdatedCount: 0,
-  isInUse: true,
+  unlinkedCount: 0,
   rollout: null as null | "RUNNING" | "FAILED",
 };
 
@@ -272,6 +273,25 @@ describe("CustomFieldTemplatePage", () => {
     await userEvent.click(modal.getByRole("button", { name: "Salvar" }));
     await waitFor(() =>
       expect(labels()).toEqual(["CPF do titular", "Nascimento", "RG"]),
+    );
+  });
+
+  it("stops following a template that was deleted meanwhile", async () => {
+    customFields.getTemplate.mockResolvedValueOnce({
+      ...detail,
+      outdatedCount: 1,
+      rollout: "RUNNING",
+    });
+    customFields.getTemplate.mockRejectedValue(
+      new AppError("gone", "CUSTOM_FIELD_TEMPLATE_NOT_FOUND", 404),
+    );
+    open("t1");
+    await screen.findByLabelText(/^Nome do modelo/);
+    await waitFor(() =>
+      expect(customFields.getTemplate).toHaveBeenCalledTimes(2),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Atualizando quem já usa/)).toBeNull(),
     );
   });
 

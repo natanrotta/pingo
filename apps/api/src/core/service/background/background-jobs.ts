@@ -5,6 +5,7 @@ import { PgBossJobQueue } from "@core/provider/queue";
 import { startContactImportJobs } from "@modules/contacts/infrastructure/job/contact-imports.job";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
 import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
+import { startCustomFieldErasureJobs } from "@modules/custom-fields/infrastructure/job/custom-field-erasure.job";
 import { startCustomFieldRolloutJobs } from "@modules/custom-fields/infrastructure/job/custom-field-rollout.job";
 import type { HistorySyncTracker } from "@modules/devices/application/service/history-sync-tracker.service";
 import { startDeviceProfileJobs } from "@modules/devices/infrastructure/job/device-profile.job";
@@ -41,6 +42,7 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startReplyJobs(queue);
     await startContactImportJobs(queue, logger);
     await startCustomFieldRolloutJobs(queue, logger);
+    await startCustomFieldErasureJobs(queue, logger);
     await startCrmEventJobs(queue, logger);
     await startActionWebhookJobs(queue, logger);
     // Ações da IA cannot know the events' listener (it would close a cycle):
