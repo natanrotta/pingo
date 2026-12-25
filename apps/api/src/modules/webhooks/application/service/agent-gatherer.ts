@@ -30,6 +30,7 @@ const AT_ONCE: readonly AgentEventType[] = [
   "chat.assigned",
   "handoff.assumed",
   "handoff.closed",
+  "lead.received",
 ];
 /** So that what comes with it goes with it: a deal and its chat, passed on in
  *  one go. */
@@ -74,6 +75,11 @@ const subjectOf = (event: AgentEvent): WorkSubject | null => {
   const { contactId, dealId, chatId } = event.subject;
   const batchId = batchOf(event);
   if (batchId) return { type: "batch", id: batchId };
+  if (event.type === "lead.received") {
+    // A webhook that makes no deal gives a contact.
+    if (dealId) return { type: "deal", id: dealId };
+    return contactId ? { type: "contact", id: contactId } : null;
+  }
   if (event.type.startsWith("deal.")) {
     return dealId ? { type: "deal", id: dealId } : null;
   }
@@ -243,7 +249,9 @@ export class AgentGatherer {
           );
     }
     if (subject.assignee) return false;
-    if (type.startsWith("deal.")) return isIn(pipelineIds, subject.pipelineId);
+    if (type.startsWith("deal.") || type === "lead.received") {
+      return isIn(pipelineIds, subject.pipelineId);
+    }
     // Somebody has the deal of who wrote it.
     if (isMessageEvent(type) && ofContact.some(({ isFree }) => !isFree)) {
       return false;

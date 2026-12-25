@@ -1,7 +1,10 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { DealCardDTO } from "@pingo/shared-types";
-import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
+import type {
+  AssigneeTarget,
+  ChangeOrigin,
+} from "@modules/activity/domain/value-object/actor";
 import { assertAccountTags } from "@modules/contacts/application/service/contact-input";
 import { readNewRecordFields } from "@modules/custom-fields/application/service/new-record-fields";
 import type { ICustomFieldTemplatesRepository } from "@modules/custom-fields/domain/repository/custom-field-templates-repository.interface";
@@ -11,6 +14,7 @@ import type { NewAccountEvent } from "@modules/activity/domain/entity/account-ev
 import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
 import { dealCardDTO } from "@modules/pipeline/application/service/deal-card";
 import {
+  dealAssignedEvent,
   dealClosedEvent,
   dealCreatedEvent,
   stageNameOf,
@@ -29,13 +33,15 @@ export interface CreateDealInput extends CreateDealDTO {
   accountId: string;
   pipelineId: string;
   origin: ChangeOrigin;
+  /** Who it is with from the start; one not available leaves it with nobody. */
+  assignee?: AssigneeTarget;
 }
 
 /** A contact into an origin (one more deal when it has some there already),
  *  with its value, at the top of the stage picked; won or lost, at
  *  the top of Concluído, reopening in that stage. A lost one keeps the label
  *  of the account's reason picked. The history gets `deal.created` in the
- *  stage picked and, created closed, `deal.won` or `deal.lost` right after it. */
+ *  stage picked, `deal.assigned` when it is born with somebody and, created closed, `deal.won` or `deal.lost` right after it. */
 @injectable()
 export class CreateDealUseCase {
   constructor(
@@ -66,6 +72,7 @@ export class CreateDealUseCase {
     tagIds,
     valueCents,
     customFields,
+    assignee,
   }: CreateDealInput): Promise<DealCardDTO> {
     await assertAccountTags(this.tags, accountId, tagIds);
     const lostReason = await lostReasonLabel(
@@ -91,6 +98,7 @@ export class CreateDealUseCase {
         tagIds,
         valueCents,
         customFields: fields,
+        assignee: assignee ?? null,
         close: status === "OPEN" ? undefined : { status, lostReason },
       });
       if (!deal || !pipeline) throw pipelineNotFound();
@@ -110,10 +118,13 @@ export class CreateDealUseCase {
           created,
         ),
       ];
+      // A moment later each: the history sorts by time.
+      const next = () => new Date(created.getTime() + events.length);
+      if (deal.assignee) {
+        events.push(dealAssignedEvent(accountId, deal, null, origin, next()));
+      }
       if (deal.status !== "OPEN") {
-        // A moment later: the history sorts by time, and it closed after it
-        // was made.
-        const closed = new Date(created.getTime() + 1);
+        const closed = next();
         events.push(dealClosedEvent(accountId, deal, origin, closed));
       }
       await this.history.record(events);

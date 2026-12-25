@@ -33,7 +33,7 @@ const WRITES: Record<string, Record<string, number>> = {
     },
   // Who calls it logs, in the unit `IDealHistory.atomic`; two only reorder.
   "api/src/modules/pipeline/infrastructure/repository/prisma-deals.repository.ts":
-    { deal: 11 },
+    { deal: 12 },
   "api/src/modules/pipeline/infrastructure/repository/prisma-pipeline-stages.repository.ts":
     { deal: 1 },
   // Asks for the photo again: no event.

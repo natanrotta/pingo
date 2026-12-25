@@ -7,6 +7,7 @@ import { refreshRefusedTemplates } from "@/modules/custom-fields";
 import type {
   PipelineWebhook,
   SavePipelineWebhookInput,
+  WebhookAssigneeTarget,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 /** The origin's inbound webhooks; none read with no id. Submissions arrive
@@ -102,6 +103,41 @@ export function useSetPipelineWebhookActive(pipelineId: string) {
       handleError(error);
     },
     onSuccess: write,
+  });
+}
+
+/** Whom a webhook can give its leads to; read only for an ADMIN, the only one
+ *  who chooses. */
+export function useWebhookAssignees(isEnabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.pipeline.webhookAssignees(),
+    queryFn: ({ signal }) => repositories.pipeline.listWebhookAssignees(signal),
+    enabled: isEnabled,
+    staleTime: STALE_TIMES.volatile,
+  });
+}
+
+/** Refused for one that was turned off or left meanwhile, the choices are
+ *  read again. */
+export function useSetWebhookAssignee(pipelineId: string) {
+  const queryClient = useQueryClient();
+  const write = useWriteWebhook(pipelineId);
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: ({
+      id,
+      assignee,
+    }: {
+      id: string;
+      assignee: WebhookAssigneeTarget;
+    }) => repositories.pipeline.setWebhookAssignee(id, assignee),
+    onSuccess: write,
+    onError: (error) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.webhookAssignees(),
+      });
+      handleError(error);
+    },
   });
 }
 

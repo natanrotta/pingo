@@ -129,7 +129,11 @@
       "lost": "Deal lost",
       "reopened": "Deal reopened",
       "assigned": "Deal changed assignee",
-      "removed": "Deal removed"
+      "removed": "Deal removed",
+      "stalled": "Deal stalled in its stage"
+    },
+    "lead": {
+      "received": "Lead received by a webhook"
     },
     "chat": {
       "started": "Conversation started",

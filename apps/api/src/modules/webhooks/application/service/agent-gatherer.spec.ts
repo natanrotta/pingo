@@ -119,6 +119,41 @@ describe("AgentGatherer", () => {
     });
   });
 
+  it("a lead goes at once to who the webhook gives it, with its deal in one work", async () => {
+    const { gather } = setup({ id: "g1" }, { id: "g2" });
+    const mine = { dealId: "d1", contactId: "c1", assignee: agentRef("g1") };
+    const works = await gather([
+      event("deal.created", mine),
+      event("deal.assigned", mine),
+      event("lead.received", mine),
+      // Its webhook makes only the contact.
+      event("lead.received", { contactId: "c2", assignee: agentRef("g2") }),
+    ]);
+    expect(heard(works)).toEqual([
+      ["g1", "deal:d1", 3],
+      ["g2", "contact:c2", 1],
+    ]);
+    for (const work of works) expect(work.dueAt).toEqual(after(2000));
+  });
+
+  it("a lead with nobody, or a stalled deal, wakes who looks after its pipeline", async () => {
+    const { gather } = setup(
+      { id: "g1", reach: unassigned({ pipelineIds: ["p1"] }) },
+      { id: "g2", reach: unassigned({ pipelineIds: ["p2"] }) },
+      { id: "g3" },
+    );
+    const works = await gather([
+      event("lead.received", { contactId: "c1", pipelineId: "p1" }),
+      event("deal.stalled"),
+      event("deal.stalled", { dealId: "d2", assignee: agentRef("g3") }),
+    ]);
+    expect(heard(works)).toEqual([
+      ["g1", "contact:c1", 1],
+      ["g1", "deal:d1", 1],
+      ["g3", "deal:d2", 1],
+    ]);
+  });
+
   it("an agent never hears of what it did itself", async () => {
     const { gather } = setup({ id: "g1" });
     const mine = { assignee: agentRef("g1") };

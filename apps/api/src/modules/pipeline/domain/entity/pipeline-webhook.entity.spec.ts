@@ -27,14 +27,19 @@ describe("PipelineWebhook", () => {
     expect(dto).not.toHaveProperty("accountId");
   });
 
-  it("gives the receiver its config, without the name nor the counts", () => {
-    const config = makePipelineWebhook({ receivedCount: 9 }).config;
+  it("gives the receiver its config, without the counts", () => {
+    const config = makePipelineWebhook({
+      receivedCount: 9,
+      assignee: { type: "agent", id: "ag-1", name: "SDR", color: 4 },
+    }).config;
     expect(config).toMatchObject({
       accountId: "account-1",
       publicId: "wh_0123456789abcdef",
+      name: "Formulário do site",
       isActive: true,
     });
-    expect(config).not.toHaveProperty("name");
+    // Only who it is: the names are read when it is shown.
+    expect(config.assignee).toEqual({ type: "agent", agentId: "ag-1" });
     expect(config).not.toHaveProperty("receivedCount");
   });
 

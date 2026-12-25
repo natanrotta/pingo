@@ -8,6 +8,7 @@ import type { Deal } from "@modules/pipeline/domain/entity/deal.entity";
 import type {
   DealTagRef,
   DealTagsChange,
+  StalledDeal,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import type { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
@@ -117,6 +118,17 @@ export const dealRemovedEvent = (
   ...base(accountId, deal, origin, occurredAt),
   type: "deal.removed",
   payload: names,
+});
+
+/** In the same stage for as long as its pipeline allows. */
+export const dealStalledEvent = (
+  { accountId, deal, ...stay }: StalledDeal,
+  origin: ChangeOrigin,
+  occurredAt: Date,
+): NewAccountEvent => ({
+  ...base(accountId, deal, origin, occurredAt),
+  type: "deal.stalled",
+  payload: { ...stay, stageEnteredAt: stay.stageEnteredAt.toISOString() },
 });
 
 /** Its own value, when it changed. */

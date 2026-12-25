@@ -289,13 +289,14 @@ model agent {
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
 
-  account      account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  chats        chat[]
-  deals        deal[]
-  actions      ai_action[]
-  oauth_grants oauth_grant[]
-  deliveries   webhook_delivery[]
-  works        agent_work[]
+  account           account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chats             chat[]
+  deals             deal[]
+  pipeline_webhooks pipeline_webhook[]
+  actions           ai_action[]
+  oauth_grants      oauth_grant[]
+  deliveries        webhook_delivery[]
+  works             agent_work[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at])
@@ -338,14 +339,15 @@ model user {
   updated_at               DateTime             @updatedAt
   deleted_at               DateTime?
 
-  account                  account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  password_reset_tokens    password_reset_token[]
-  email_verification_pins  email_verification_pin[]
-  assigned_chats           chat[]
-  ai_notification_settings ai_notification_settings[]
-  oauth_grants             oauth_grant[]
-  assigned_deals           deal[]
-  scheduled_messages       scheduled_message[]
+  account                    account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  password_reset_tokens      password_reset_token[]
+  email_verification_pins    email_verification_pin[]
+  assigned_chats             chat[]
+  ai_notification_settings   ai_notification_settings[]
+  oauth_grants               oauth_grant[]
+  assigned_deals             deal[]
+  assigned_pipeline_webhooks pipeline_webhook[]
+  scheduled_messages         scheduled_message[]
 
   @@index([account_id])
   @@map("user")
@@ -1827,13 +1829,16 @@ model pipeline_group {
 /// modeled by Prisma: `pipeline_name_key` (one name per account, whatever its
 /// case).
 model pipeline {
-  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id String
-  group_id   String
-  name       String
-  position   Int
-  created_at DateTime @default(now())
-  updated_at DateTime @default(now()) @updatedAt
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id   String
+  group_id     String
+  name         String
+  position     Int
+  /// Days an open deal may stay in a stage before it is stalled: 1..365
+  /// (CHECK); null tells nothing.
+  stalled_days Int?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now()) @updatedAt
 
   account  account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   group    pipeline_group     @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
@@ -1880,30 +1885,33 @@ model pipeline_stage {
 /// those of a merged one to the contact it merged into.
 /// `deal_assignee_user_idx` (hand-written, partial): the deals with a person.
 model deal {
-  id                String      @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id        String
-  pipeline_id       String
-  stage_id          String
-  contact_id        String
-  status            deal_status @default(OPEN)
-  position          String
-  stage_entered_at  DateTime    @default(now())
+  id                 String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  pipeline_id        String
+  stage_id           String
+  contact_id         String
+  status             deal_status @default(OPEN)
+  position           String
+  stage_entered_at   DateTime    @default(now())
+  /// The `stage_entered_at` that `deal.stalled` was told for: another one is a
+  /// new stay, to be told again.
+  stalled_entered_at DateTime?
   /// The stage it was in when it closed, to reopen there. A single-column FK
   /// (Prisma can't SET NULL one column of a composite key): only `Deal.close`
   /// writes it, from the deal's own stage, which the composite FK keeps in the
   /// account and the pipeline.
-  reopen_stage_id   String?
+  reopen_stage_id    String?
   /// Only on LOST deals; `closed_at` only on WON and LOST ones (CHECKs).
-  lost_reason       String?
-  closed_at         DateTime?
+  lost_reason        String?
+  closed_at          DateTime?
   /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
-  value_cents       BigInt?
+  value_cents        BigInt?
   /// Who owns it: the account's user, an agent or nobody. At most one
   /// (`deal_assignee_chk`, hand-written).
-  assignee_user_id  String?
-  assignee_agent_id String?
-  created_at        DateTime    @default(now())
-  updated_at        DateTime    @default(now()) @updatedAt
+  assignee_user_id   String?
+  assignee_agent_id  String?
+  created_at         DateTime    @default(now())
+  updated_at         DateTime    @default(now()) @updatedAt
 
   assignee_agent   agent?                 @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
   assignee_user    user?                  @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
@@ -2409,39 +2417,45 @@ enum pipeline_webhook_mode {
 /// CONTACT_AND_DEAL, an open deal in `stage_id` (the entry stage when it is
 /// gone). The receiver reads it from the cache; every write drops the entry.
 model pipeline_webhook {
-  id               String                @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id       String
-  pipeline_id      String
+  id                String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id        String
+  pipeline_id       String
   /// In the URL (`wh_` + random); never reused.
-  public_id        String                @unique
-  name             String
-  mode             pipeline_webhook_mode
+  public_id         String                @unique
+  name              String
+  mode              pipeline_webhook_mode
   /// The stage a deal enters. A single-column FK so deleting the stage only
   /// clears it (Prisma can't SET NULL one column of a composite key).
-  stage_id         String?
+  stage_id          String?
   /// The JSON key (a dotted path) and the field it fills, each field at most
   /// once: `{ key, field }` for the contact's `name`, `phone` or `email`,
   /// `{ key, kind, templateId, fieldId }` for a custom field of the contact or
   /// of the deal. One deleted or archived since is skipped on arrival.
-  field_map        Json
+  field_map         Json
   /// Tags given to the contact and to the deal. Ids of tags deleted since are
   /// skipped when a submission arrives.
-  contact_tag_ids  String[]
-  deal_tag_ids     String[]
+  contact_tag_ids   String[]
+  deal_tag_ids      String[]
   /// Reuse the live contact with the same e-mail or phone instead of failing.
-  reuse_contact    Boolean               @default(true)
-  is_active        Boolean               @default(true)
+  reuse_contact     Boolean               @default(true)
+  is_active         Boolean               @default(true)
+  /// Who gets the deal of each lead: a member, an agent or nobody. At most one
+  /// (`pipeline_webhook_assignee_chk`, hand-written).
+  assignee_user_id  String?
+  assignee_agent_id String?
   /// The optional token, sealed by `SecretCipher`; null when the URL alone is
   /// enough.
-  sealed_token     String?
-  received_count   Int                   @default(0)
-  last_received_at DateTime?
-  created_at       DateTime              @default(now())
-  updated_at       DateTime              @default(now()) @updatedAt
+  sealed_token      String?
+  received_count    Int                   @default(0)
+  last_received_at  DateTime?
+  created_at        DateTime              @default(now())
+  updated_at        DateTime              @default(now()) @updatedAt
 
-  account  account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  pipeline pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
-  stage    pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+  account        account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline       pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage          pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+  assignee_user  user?           @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  assignee_agent agent?          @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
 
   @@index([account_id, pipeline_id])
   @@map("pipeline_webhook")

@@ -31,7 +31,13 @@ const { PipelineWebhooksModal } = await import("./PipelineWebhooksModal");
 const { pipeline } = repositories;
 
 const detail: PipelineDetail = {
-  pipeline: { id: "p1", groupId: "g1", name: "Inbound", position: 0 },
+  pipeline: {
+    id: "p1",
+    groupId: "g1",
+    name: "Inbound",
+    position: 0,
+    stalledDays: null,
+  },
   group: {
     id: "g1",
     name: "Geral",
@@ -101,6 +107,8 @@ const site: PipelineWebhook = {
   dealTagIds: [],
   reuseContact: true,
   isActive: true,
+  assignee: null,
+  isAssigneeAvailable: true,
   token: "whsec_4Rk9pQ2xVt7mLs8D",
   receivedCount: 38,
   lastReceivedAt: new Date(Date.now() - 42 * 60_000).toISOString(),
@@ -173,6 +181,7 @@ const render = () =>
       detail={detail}
       groups={groups}
       tags={[lead]}
+      canAssign={false}
     />,
   );
 

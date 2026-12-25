@@ -42,6 +42,7 @@ interface BoardToolbarProps {
   /** The gear at the end: the origin's stages and webhooks. */
   onEditStages?: () => void;
   onOpenWebhooks?: () => void;
+  onEditStalled?: () => void;
 }
 
 /** The dot of each status in the menu: blue open, green won, red lost. */
@@ -68,6 +69,7 @@ export const BoardToolbar = memo(function BoardToolbar({
   counts,
   onEditStages,
   onOpenWebhooks,
+  onEditStalled,
 }: BoardToolbarProps) {
   const { t } = useTranslation("pipeline");
   const { t: tc } = useTranslation("common");
@@ -167,6 +169,7 @@ export const BoardToolbar = memo(function BoardToolbar({
         <PipelineSettingsMenu
           onEditStages={onEditStages}
           onOpenWebhooks={onOpenWebhooks}
+          onEditStalled={onEditStalled}
         />
       ) : null}
     </Flex>

@@ -51,7 +51,13 @@ const SDR_ASSIGNEE = {
 } as const;
 
 const detail: PipelineDetail = {
-  pipeline: { id: "p1", groupId: "g1", name: "Inbound", position: 0 },
+  pipeline: {
+    id: "p1",
+    groupId: "g1",
+    name: "Inbound",
+    position: 0,
+    stalledDays: null,
+  },
   group: {
     id: "g1",
     name: "Geral",

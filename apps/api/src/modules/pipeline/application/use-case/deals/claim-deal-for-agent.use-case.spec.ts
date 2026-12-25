@@ -19,7 +19,12 @@ const setup = async () => {
   const recorder = fakeDealHistory();
   const sut = new ClaimDealForAgentUseCase(deals, recorder.history);
   const claim = (agentId: string, accountId = "a") =>
-    sut.execute({ accountId, dealId: deal.id, agentId });
+    sut.execute({
+      accountId,
+      dealId: deal.id,
+      agentId,
+      origin: agentOrigin(agentId),
+    });
   return { ...world, deal, recorder, claim };
 };
 

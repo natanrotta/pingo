@@ -70,6 +70,7 @@ export const DI_TOKENS = {
   /** The inbound webhooks of the pipelines; resolves to the cache decorator
    *  (the public receiver reads the config by public id from Redis). */
   PipelineWebhooksRepository: "PipelineWebhooksRepository",
+  LeadAssigneesRepository: "LeadAssigneesRepository",
 
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",

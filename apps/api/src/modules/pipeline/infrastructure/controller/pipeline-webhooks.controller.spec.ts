@@ -86,6 +86,29 @@ describe("PipelineWebhooksController", () => {
     expect(json).toHaveBeenCalledWith({ ok: true, data: webhook });
   });
 
+  it("setAssignee → 200 with the webhook, only the assignee of the body", async () => {
+    mockExecute.mockResolvedValue(webhook);
+    const { req, res, status, json } = mockReqRes({
+      body: { assignee: null, accountId: "other" },
+    });
+    await controller.setAssignee(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      id: "x-1",
+      assignee: null,
+    });
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ ok: true, data: webhook });
+  });
+
+  it("listAssignees → 200 for the session's account", async () => {
+    mockExecute.mockResolvedValue({ assignees: [] });
+    const { req, res, json } = mockReqRes();
+    await controller.listAssignees(req, res);
+    expect(mockExecute).toHaveBeenCalledWith("acc-1");
+    expect(json).toHaveBeenCalledWith({ ok: true, data: { assignees: [] } });
+  });
+
   it("delete → 204", async () => {
     mockExecute.mockResolvedValue(undefined);
     const { req, res, status, send } = mockReqRes();

@@ -58,6 +58,8 @@ interface PipelineWebhooksModalProps {
   /** Every origin, by group: a webhook can be moved to another. */
   groups: PipelineGroupWithPipelines[];
   tags: TagWithCount[];
+  /** Whether this person chooses who gets the leads (an ADMIN). */
+  canAssign: boolean;
 }
 
 /** The origin's inbound webhooks, in one modal of one size: the list, a
@@ -68,6 +70,7 @@ export function PipelineWebhooksModal({
   detail,
   groups,
   tags,
+  canAssign,
 }: PipelineWebhooksModalProps) {
   const { t } = useTranslation("pipeline");
   const { showSuccess, showError } = useNotify();
@@ -246,6 +249,7 @@ export function PipelineWebhooksModal({
           now={now}
           onBack={() => setView({ kind: "list" })}
           onToggle={toggle}
+          canAssign={canAssign}
           testResult={tested?.id === current.id ? tested.result : null}
           onDismissTest={() => setTested(null)}
         />

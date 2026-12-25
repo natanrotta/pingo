@@ -63,10 +63,17 @@ describe("CachedPipelineWebhooksRepository", () => {
     expect(cache.has(key)).toBe(false);
     expect((await sut.findConfigInternal("wh_1"))?.isActive).toBe(false);
 
+    const target = { type: "agent" as const, agentId: "ag-1" };
+    await sut.setAssignee("a", webhook.id, target);
+    expect(cache.has(key)).toBe(false);
+    expect((await sut.findConfigInternal("wh_1"))?.assignee).toEqual(target);
+    // Read back from the cache, the same.
+    expect((await sut.findConfigInternal("wh_1"))?.assignee).toEqual(target);
+
     await sut.delete("a", webhook.id);
     expect(cache.has(key)).toBe(false);
     expect(await sut.findConfigInternal("wh_1")).toBeNull();
-    expect(findConfig).toHaveBeenCalledTimes(5);
+    expect(findConfig).toHaveBeenCalledTimes(6);
   });
 
   it("evicts once more a moment after a write, so a read that raced it cannot keep the old config", async () => {
@@ -121,6 +128,13 @@ describe("CachedPipelineWebhooksRepository", () => {
   it("a corrupt entry is reloaded", async () => {
     const { sut, cache, key, webhook } = setup();
     await cache.set(key, JSON.stringify({ id: webhook.id, mode: "X" }));
+    expect(await sut.findConfigInternal("wh_1")).toEqual(webhook.config);
+  });
+
+  it("an entry of the version before the assignee is reloaded", async () => {
+    const { sut, cache, key, webhook } = setup();
+    const { assignee: _assignee, name: _name, ...old } = webhook.config;
+    await cache.set(key, JSON.stringify(old));
     expect(await sut.findConfigInternal("wh_1")).toEqual(webhook.config);
   });
 

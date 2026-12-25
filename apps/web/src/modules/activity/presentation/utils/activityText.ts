@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type {
   AccountEventDTO,
+  AccountEventPayloads,
   AssignedPayloadDTO,
   CustomFieldsChangeDTO,
   EventLabelDTO,
@@ -55,6 +56,23 @@ function assignedText(
   return from
     ? t(`${subject}.takenFrom`, { to: to.name, from: from.name, channel })
     : t(`${subject}.taken`, { to: to.name, channel });
+}
+
+/** Which webhook it came through, and what was not made new by it. */
+function leadText(
+  payload: AccountEventPayloads["lead.received"],
+  t: Translate,
+): string {
+  const { webhookName, contact, deal, assignment } = payload;
+  return [
+    t("lead.received", { webhook: webhookName }),
+    ...(deal === "reused"
+      ? [t("lead.dealReused")]
+      : contact === "reused"
+        ? [t("lead.contactReused")]
+        : []),
+    ...(assignment === "unavailable" ? [t("lead.unavailable")] : []),
+  ].join(" · ");
 }
 
 /**
@@ -119,6 +137,13 @@ export function activityText(event: AccountEventDTO, t: Translate): string {
         pipeline: event.payload.pipelineName,
         stage: event.payload.stageName,
       });
+    case "deal.stalled":
+      return t("deal.stalled", {
+        count: event.payload.stalledDays,
+        stage: event.payload.stageName,
+      });
+    case "lead.received":
+      return leadText(event.payload, t);
     case "chat.started":
       return t(`chat.started.${event.payload.by}`, {
         channel: t(`common:deviceType.${event.payload.channel}`),

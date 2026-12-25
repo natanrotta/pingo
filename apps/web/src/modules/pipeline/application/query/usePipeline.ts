@@ -115,6 +115,19 @@ export function useUpdatePipeline() {
   });
 }
 
+/** After how many days a deal still in its stage is told as stalled; null
+ *  tells nothing. */
+export function useSetStalledDays() {
+  const invalidate = useInvalidatePipeline();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: ({ id, days }: { id: string; days: number | null }) =>
+      repositories.pipeline.setStalledDays(id, days),
+    onSuccess: invalidate,
+    onError: (error) => handleError(error),
+  });
+}
+
 /** No `onError`: the editor keeps its changes and says why in a toast. The
  *  board takes the stages saved at once; the selector counts them again. */
 export function useSavePipelineStages() {

@@ -39,7 +39,7 @@ async function setup() {
   const world = await crmWorld(instances);
   const templates = new InMemoryCustomFieldTemplatesRepository();
   const records = new InMemoryRecordCustomFieldsRepository(templates);
-  const claimDeal = vi.fn().mockResolvedValue(undefined);
+  const requireDeal = vi.fn().mockResolvedValue(undefined);
   instances
     .set(
       CreateCustomFieldTemplateUseCase,
@@ -54,12 +54,12 @@ async function setup() {
       new ListCustomFieldTemplatesUseCase(templates),
     )
     .set(BulkTemplateUseCase, new BulkTemplateUseCase(records))
-    .set(DI_TOKENS.AgentWorkGateway, { claimDeal });
+    .set(DI_TOKENS.AgentWorkGateway, { requireDeal });
   const call = async <T>(name: string, args: unknown) =>
     dataOf<T>(await world.call(MCP_TOOLS, name, args));
   const create = () =>
     call<CustomFieldTemplateDetailDTO>("custom_field_templates_create", draft);
-  return { world, records, templates, call, create, claimDeal };
+  return { world, records, templates, call, create, requireDeal };
 }
 
 describe("custom field MCP tools", () => {
@@ -123,7 +123,7 @@ describe("custom field MCP tools", () => {
       expect((await records.find(ref))?.templates[0]?.id).toBe(model.id);
   });
   it("checks ownership for every deal and reports each refusal", async () => {
-    const { world, call, records, create, claimDeal } = await setup();
+    const { world, call, records, create, requireDeal } = await setup();
     world.policy({
       create_field_template: "direct",
       link_deal_template: "direct",
@@ -146,14 +146,14 @@ describe("custom field MCP tools", () => {
       records.addRecord(ref);
       refs.push(ref);
     }
-    claimDeal.mockRejectedValueOnce(new ForbiddenError());
+    requireDeal.mockRejectedValueOnce(new ForbiddenError());
     const result = await call<BulkResultDTO>("deals_link_template", {
       ids: refs.map((r) => r.id),
       templateId: model.id,
     });
     expect(result.succeeded).toBe(1);
     expect(result.failed[0]?.id).toBe(refs[0]!.id);
-    expect(claimDeal).toHaveBeenCalledTimes(2);
+    expect(requireDeal).toHaveBeenCalledTimes(2);
     expect((await records.find(refs[0]!))?.templates).toHaveLength(0);
     expect((await records.find(refs[1]!))?.templates).toHaveLength(1);
   });

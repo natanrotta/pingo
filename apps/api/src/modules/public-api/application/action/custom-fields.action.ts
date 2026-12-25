@@ -157,7 +157,7 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
     name: `${kind}s_link_template`,
     hints: SETS,
     title: `Link a custom field template to ${kind}s`,
-    description: `Link one active custom field template to up to ${MAX_BULK_RECORDS} ${kind}s by id. Existing answers are preserved. Returns a success count and failures by id. ${kind === "deal" ? "Unassigned deals are claimed by this agent." : ""}`,
+    description: `Link one active custom field template to up to ${MAX_BULK_RECORDS} ${kind}s by id. Existing answers are preserved. Returns a success count and failures by id. ${kind === "deal" ? "Only in deals that are yours: take one that is with nobody with deals_claim." : ""}`,
     properties: {
       templateId: {
         type: "string",
@@ -224,7 +224,7 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
         action: "link",
         origin,
         beforeEach: work
-          ? (id) => work.claimDeal(accountId, id, agentId)
+          ? (id) => work.requireDeal(accountId, id, agentId)
           : undefined,
       });
     },

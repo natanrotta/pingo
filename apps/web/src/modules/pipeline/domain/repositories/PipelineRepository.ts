@@ -1,5 +1,6 @@
 import type { BulkResultDTO, BulkDealActionDTO } from "@pingo/shared-types";
 import type {
+  AssigneeDTO,
   ContactDealPageDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
@@ -32,6 +33,7 @@ import type {
   PipelineWebhook,
   PipelineWebhookTestResult,
   SavePipelineWebhookInput,
+  WebhookAssigneeTarget,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export interface PipelineRepository {
@@ -53,6 +55,9 @@ export interface PipelineRepository {
   getPipeline(id: string, signal?: AbortSignal): Promise<PipelineDetail>;
   createPipeline(input: CreatePipelineInput): Promise<PipelineDetail>;
   updatePipeline(id: string, input: UpdatePipelineInput): Promise<Pipeline>;
+  /** After how many days in a stage a deal is told as stalled; null tells
+   *  nothing (ADMIN only). */
+  setStalledDays(id: string, days: number | null): Promise<Pipeline>;
   /** Every stage between Base and Concluído, in order; a deleted stage's
    *  deals go to Base. */
   savePipelineStages(
@@ -126,6 +131,13 @@ export interface PipelineRepository {
   ): Promise<PipelineWebhook>;
   /** Paused, a webhook refuses what is sent to it. */
   setWebhookActive(id: string, isActive: boolean): Promise<PipelineWebhook>;
+  /** Who gets the deal of each lead (ADMIN only). */
+  setWebhookAssignee(
+    id: string,
+    assignee: WebhookAssigneeTarget,
+  ): Promise<PipelineWebhook>;
+  /** Whom a webhook can give its leads to (ADMIN only). */
+  listWebhookAssignees(signal?: AbortSignal): Promise<AssigneeDTO[]>;
   deleteWebhook(id: string): Promise<void>;
   /** What this JSON would make, without making anything. */
   testWebhook(

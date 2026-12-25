@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import type { AssigneeDTO } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
 import {
   PipelineWebhook,
   type PipelineWebhookConfig,
@@ -42,6 +44,8 @@ export class InMemoryPipelineWebhooksRepository implements IPipelineWebhooksRepo
       dealTagIds: [],
       reuseContact: true,
       isActive: true,
+      assignee: null,
+      isAssigneeAvailable: true,
       sealedToken: null,
       receivedCount: 0,
       lastReceivedAt: null,
@@ -135,6 +139,22 @@ export class InMemoryPipelineWebhooksRepository implements IPipelineWebhooksRepo
     const row = this.own(accountId, id);
     if (!row) return null;
     Object.assign(row, { isActive, updatedAt: this.tick() });
+    return new PipelineWebhook(row);
+  }
+
+  async setAssignee(
+    accountId: string,
+    id: string,
+    target: AssigneeTarget,
+  ): Promise<PipelineWebhook | null> {
+    const row = this.own(accountId, id);
+    if (!row) return null;
+    const assignee: AssigneeDTO | null =
+      target &&
+      (target.type === "agent"
+        ? { type: "agent", id: target.agentId, name: "SDR", color: 0 }
+        : { type: "user", id: target.userId, name: "Ana" });
+    Object.assign(row, { assignee, isAssigneeAvailable: true });
     return new PipelineWebhook(row);
   }
 

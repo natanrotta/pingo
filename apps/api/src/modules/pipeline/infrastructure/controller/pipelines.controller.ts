@@ -6,6 +6,7 @@ import {
   DeletePipelineUseCase,
   GetPipelineUseCase,
   SavePipelineStagesUseCase,
+  SetPipelineStalledUseCase,
   UpdatePipelineUseCase,
 } from "@modules/pipeline/application/use-case/pipelines";
 
@@ -42,6 +43,14 @@ export class PipelinesController {
       id,
       origin: userOrigin(req.auth.userId),
     });
+    return res.status(200).json({ ok: true, data });
+  }
+
+  async setStalled(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(SetPipelineStalledUseCase)
+      .execute({ ...req.body, accountId: req.auth.accountId, id });
     return res.status(200).json({ ok: true, data });
   }
 

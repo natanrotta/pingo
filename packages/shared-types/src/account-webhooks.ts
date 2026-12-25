@@ -172,6 +172,7 @@ const ID = {
   other: "3f0c2a5e-0000-4000-8000-00000000000d",
   device: "3f0c2a5e-0000-4000-8000-00000000000e",
   message: "3f0c2a5e-0000-4000-8000-00000000000f",
+  webhook: "3f0c2a5e-0000-4000-8000-000000000010",
 } as const;
 
 const USER = { type: "user", id: ID.user } as const;
@@ -221,6 +222,19 @@ const SAMPLES: {
   "deal.reopened": { stageId: ID.stage, stageName: "Contato" },
   "deal.assigned": { to: AGENT, from: USER, taken: false },
   "deal.removed": { pipelineName: "Vendas", stageName: "Contato" },
+  "deal.stalled": {
+    stageId: ID.stage,
+    stageName: "Contato",
+    stageEnteredAt: "2026-01-01T12:00:00.000Z",
+    stalledDays: 7,
+  },
+  "lead.received": {
+    webhookId: ID.webhook,
+    webhookName: "Formulário do site",
+    contact: "created",
+    deal: "created",
+    assignment: "assigned",
+  },
   "chat.started": { ...CHAT, by: "contact" },
   "chat.assigned": { ...CHAT, to: AGENT, from: null, taken: false },
   "chat.updated": { ...CHAT, isGroup: true, fields: ["name"] },

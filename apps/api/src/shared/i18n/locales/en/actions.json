@@ -146,6 +146,9 @@
       "nobody": "Nobody",
       "handoffAnswer": "Handoff opened: the user was told. The deal stays yours until they take it; read actions_get with this id."
     },
+    "claim": {
+      "title": "Take deal"
+    },
     "update": {
       "title": "Edit deal"
     },
@@ -342,7 +345,7 @@
       "create_field_template": "Creates a custom field template for the account.",
       "link_contact_template": "Adds the template fields to selected contacts.",
       "fill_contact_fields": "The contact's custom fields are filled in.",
-      "link_deal_template": "Adds fields to deals and claims unassigned ones.",
+      "link_deal_template": "Adds the fields to the agent's deals.",
       "fill_deal_fields": "The deal's custom fields are filled in.",
       "create_contact": "The contact is created.",
       "edit_contact": "The contact's details are changed.",
@@ -351,6 +354,7 @@
       "manage_tags": "The tag changes for the whole account.",
       "delete_contacts": "The contacts are deleted, with their history.",
       "create_deal": "The deal is created in the pipeline.",
+      "claim_deal": "The deal becomes the agent's.",
       "import_deals": "The contacts enter the stage as deals.",
       "move_deal": "The deal moves to the other stage.",
       "win_deal": "The deal goes to Done as won.",

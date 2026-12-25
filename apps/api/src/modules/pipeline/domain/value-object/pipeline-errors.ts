@@ -1,5 +1,6 @@
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
@@ -76,6 +77,31 @@ export const assigneeUserNotFound = (): NotFoundError =>
 
 export const dealNotFound = (): NotFoundError =>
   new NotFoundError("Deal not found", undefined, ErrorCodes.DEAL_NOT_FOUND);
+
+/** What an agent hears when it writes in a deal that is not its own. */
+export const dealOfSomeoneElse = (): ForbiddenError =>
+  new ForbiddenError(
+    "This deal is with someone else",
+    undefined,
+    ErrorCodes.AGENT_NOT_ASSIGNEE,
+  );
+
+export const dealOfNobody = (): ForbiddenError =>
+  new ForbiddenError(
+    "This deal is with nobody: take it with deals_claim first",
+    undefined,
+    ErrorCodes.AGENT_NOT_ASSIGNEE,
+  );
+
+/** Chosen for a webhook's leads, but off or not of the account. */
+export const leadAssigneeUnavailable = (
+  type: "user" | "agent",
+): NotFoundError =>
+  new NotFoundError(
+    "This assignee is not available",
+    undefined,
+    type === "user" ? ErrorCodes.USER_NOT_FOUND : ErrorCodes.AGENT_NOT_FOUND,
+  );
 
 /** A reason that is not a live one of the account. */
 export const lostReasonNotFound = (): NotFoundError =>

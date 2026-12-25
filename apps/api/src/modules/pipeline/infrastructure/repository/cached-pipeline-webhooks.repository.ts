@@ -4,6 +4,7 @@ import {
   type PipelineWebhookMode,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
 import {
   type PipelineWebhook,
   type PipelineWebhookConfig,
@@ -40,6 +41,14 @@ export const pipelineWebhookCacheKey = (publicId: string): string =>
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
+const isTarget = (value: unknown): value is AssigneeTarget => {
+  if (value === null) return true;
+  const target = (value ?? {}) as Record<string, unknown>;
+  return target["type"] === "user"
+    ? typeof target["userId"] === "string"
+    : target["type"] === "agent" && typeof target["agentId"] === "string";
+};
+
 const configCodec: CacheCodec<PipelineWebhookConfig> = {
   serialize: (config) => config,
   deserialize: (raw) => {
@@ -49,6 +58,7 @@ const configCodec: CacheCodec<PipelineWebhookConfig> = {
       typeof config.accountId === "string" &&
       typeof config.pipelineId === "string" &&
       typeof config.publicId === "string" &&
+      typeof config.name === "string" &&
       PIPELINE_WEBHOOK_MODES.includes(config.mode as PipelineWebhookMode) &&
       (config.stageId === null || typeof config.stageId === "string") &&
       Array.isArray(config.fields) &&
@@ -57,6 +67,7 @@ const configCodec: CacheCodec<PipelineWebhookConfig> = {
       isStrings(config.dealTagIds) &&
       typeof config.reuseContact === "boolean" &&
       typeof config.isActive === "boolean" &&
+      isTarget(config.assignee) &&
       (config.sealedToken === null || typeof config.sealedToken === "string");
     if (!valid) throw new Error("Not a webhook config"); // withCache reloads it
     return config as PipelineWebhookConfig;
@@ -67,7 +78,7 @@ const configCodec: CacheCodec<PipelineWebhookConfig> = {
  * Read-aside cache over `PrismaPipelineWebhooksRepository` (BASELINE R8): the
  * public receiver reads a webhook's config by its public id from Redis, not
  * from the database on every submission. Every write of the dashboard
- * (update, a move to another pipeline included, pause, delete) evicts the
+ * (update, a move to another pipeline included, pause, assignee, delete) evicts the
  * entry, so the next submission reads the new config. A create evicts
  * nothing: an unknown public id is never cached. Counting a submission
  * evicts nothing either, unless it finds the webhook paused or gone (a
@@ -119,6 +130,16 @@ export class CachedPipelineWebhooksRepository implements IPipelineWebhooksReposi
     isActive: boolean,
   ): Promise<PipelineWebhook | null> {
     const webhook = await this.inner.setActive(accountId, id, isActive);
+    if (webhook) await this.evict(webhook.publicId);
+    return webhook;
+  }
+
+  async setAssignee(
+    accountId: string,
+    id: string,
+    assignee: AssigneeTarget,
+  ): Promise<PipelineWebhook | null> {
+    const webhook = await this.inner.setAssignee(accountId, id, assignee);
     if (webhook) await this.evict(webhook.publicId);
     return webhook;
   }

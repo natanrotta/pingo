@@ -32,6 +32,7 @@ import { CopyField } from "@/shared/components/ui/CopyField";
 import { ReceivedLine } from "./WebhookList";
 import { WebhookFieldLabel } from "./WebhookFieldLabel";
 import { GlyphTile, WebhookTagChips } from "./WebhookParts";
+import { WebhookAssigneeField } from "./WebhookAssigneeField";
 import { WebhookTestPanel } from "./WebhookTestPanel";
 
 interface WebhookDetailProps {
@@ -44,6 +45,8 @@ interface WebhookDetailProps {
   now: number;
   onBack: () => void;
   onToggle: (webhook: PipelineWebhook, isActive: boolean) => void;
+  /** Whether this person chooses who gets the leads (an ADMIN). */
+  canAssign: boolean;
   /** The last simulation of this webhook, until it is closed. */
   testResult: PipelineWebhookTestResult | null;
   onDismissTest: () => void;
@@ -59,6 +62,7 @@ export function WebhookDetail({
   now,
   onBack,
   onToggle,
+  canAssign,
   testResult,
   onDismissTest,
 }: WebhookDetailProps) {
@@ -211,6 +215,8 @@ export function WebhookDetail({
           </>
         ) : null}
       </Grid>
+
+      <WebhookAssigneeField webhook={webhook} canChoose={canAssign} />
 
       <Stack gap="2">
         <Flex align="baseline" gap="2" wrap="wrap">

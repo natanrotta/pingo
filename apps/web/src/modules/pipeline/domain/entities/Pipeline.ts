@@ -36,6 +36,7 @@ import type {
   PipelineWebhookFieldMapDTO,
   PipelineWebhookTestResultDTO,
   SavePipelineWebhookRequestDTO,
+  SetPipelineWebhookAssigneeRequestDTO,
 } from "@pingo/shared-types";
 
 export type {
@@ -54,6 +55,9 @@ export type PipelineGroup = PipelineGroupDTO;
 export type PipelineGroupWithPipelines = PipelineGroupWithPipelinesDTO;
 export type Pipeline = PipelineDTO;
 export type PipelineSummary = PipelineSummaryDTO;
+/** Whom an inbound webhook gives its leads to: an agent, a member or nobody. */
+export type WebhookAssigneeTarget =
+  SetPipelineWebhookAssigneeRequestDTO["assignee"];
 export type PipelineDetail = PipelineDetailDTO;
 export type PipelineStage = PipelineStageDTO;
 /** A stage on the board or in the editor, with how many deals it holds. */

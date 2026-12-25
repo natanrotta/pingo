@@ -1,16 +1,12 @@
 import { MAX_DEAL_TAGS } from "@pingo/shared-types";
 import { ConflictError } from "@shared/error";
-import { lockMember } from "@core/database/active-member";
+import { lockAssignee, lockMember } from "@core/database/active-member";
 import { releaseDeals } from "@core/database/release-work";
 import { bounded } from "@core/database/bounded-read";
 import { board, filterSql } from "./deal-board";
 import type { ContactDealDTO } from "@pingo/shared-types";
 import { injectable } from "tsyringe";
-import type {
-  AssigneeDTO,
-  AvatarRef,
-  UserAvatarRef,
-} from "@pingo/shared-types";
+import type { AssigneeDTO, AvatarRef } from "@pingo/shared-types";
 import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { writeDeal, dealClient } from "./deal-transaction";
@@ -36,6 +32,7 @@ import type {
   DealsReport,
   IDealsRepository,
   ImportedDeal,
+  StalledDeal,
   UpdateDealData,
 } from "@modules/pipeline/domain/repository/deals-repository.interface";
 import { sortsByPosition } from "@modules/pipeline/domain/value-object/deal-cursor";
@@ -52,6 +49,7 @@ import {
 } from "@modules/pipeline/domain/value-object/pipeline-errors";
 
 import { pipelineStageToEntity } from "./prisma-pipeline-stages.repository";
+import { userAssignee } from "./user-assignee";
 
 // The assignee by its own foreign keys. An agent is only soft-deleted, so a
 // deleted one still has its name.
@@ -91,13 +89,7 @@ const assigneeOf = (
   row.assignee_agent
     ? { type: "agent", ...row.assignee_agent }
     : row.assignee_user
-      ? {
-          type: "user",
-          id: row.assignee_user.id,
-          name: row.assignee_user.name,
-          // `user_avatar_ref_chk` keeps it in the list.
-          avatarRef: row.assignee_user.avatar_ref as UserAvatarRef,
-        }
+      ? userAssignee(row.assignee_user)
       : null;
 
 const isAssignedTo = (row: DealRow, target: AssigneeTarget): boolean =>
@@ -278,6 +270,11 @@ async function renumber(
       AND deal.stage_id = ${stageId}`;
   return keys[index] as string;
 }
+
+const assigneeColumns = (target: AssigneeTarget) => ({
+  assignee_user_id: target?.type === "user" ? target.userId : null,
+  assignee_agent_id: target?.type === "agent" ? target.agentId : null,
+});
 
 @injectable()
 export class PrismaDealsRepository implements IDealsRepository {
@@ -500,6 +497,9 @@ export class PrismaDealsRepository implements IDealsRepository {
         if (live.length === 0) throw dealContactNotFound();
         const close = data.close;
         const target = close ? Deal.exitOf(stages) : stage;
+        const assignee = data.assignee ?? null;
+        const isAvailable =
+          assignee && (await lockAssignee(tx, accountId, assignee));
         const deal = await tx.deal.create({
           data: {
             account_id: accountId,
@@ -508,6 +508,7 @@ export class PrismaDealsRepository implements IDealsRepository {
             contact_id: data.contactId,
             position: await topOf(tx, accountId, target.id),
             value_cents: centsField(data.valueCents) ?? null,
+            ...(isAvailable && assigneeColumns(assignee)),
             ...(close && {
               status: close.status,
               reopen_stage_id: stage.id,
@@ -839,10 +840,7 @@ export class PrismaDealsRepository implements IDealsRepository {
         }
         const row = await tx.deal.update({
           where: { id_account_id: { id, account_id: accountId } },
-          data: {
-            assignee_user_id: target?.type === "user" ? target.userId : null,
-            assignee_agent_id: target?.type === "agent" ? target.agentId : null,
-          },
+          data: assigneeColumns(target),
           include,
         });
         return { deal: this.toEntity(row), from, changed: true };
@@ -852,27 +850,79 @@ export class PrismaDealsRepository implements IDealsRepository {
     }
   }
 
-  async claimForAgent(
+  async claimFree(
     accountId: string,
     id: string,
-    agentId: string,
+    target: NonNullable<AssigneeTarget>,
   ): Promise<{ deal: Deal; claimed: boolean } | null> {
     try {
-      // One conditional UPDATE: of two agents asking at once, one wins.
-      const { count } = await dealClient().deal.updateMany({
-        where: {
-          id,
-          account_id: accountId,
-          assignee_user_id: null,
-          assignee_agent_id: null,
-        },
-        data: { assignee_agent_id: agentId },
+      return await writeDeal(async (tx) => {
+        const isAvailable = await lockAssignee(tx, accountId, target);
+        // One conditional UPDATE: of two asking at once, one wins.
+        const { count } = isAvailable
+          ? await tx.deal.updateMany({
+              where: {
+                id,
+                account_id: accountId,
+                assignee_user_id: null,
+                assignee_agent_id: null,
+              },
+              data: assigneeColumns(target),
+            })
+          : { count: 0 };
+        const row = await tx.deal.findFirst({
+          where: { id, account_id: accountId },
+          include,
+        });
+        return row ? { deal: this.toEntity(row), claimed: count > 0 } : null;
       });
-      const row = await dealClient().deal.findFirst({
-        where: { id, account_id: accountId },
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async markStalledInternal(now: Date, limit: number): Promise<StalledDeal[]> {
+    try {
+      const marked = await dealClient().$queryRaw<
+        { id: string; stage_name: string; stalled_days: number }[]
+      >`
+        WITH late AS (
+          SELECT d.id, s.name AS stage_name, p.stalled_days
+          FROM pipeline p
+          JOIN deal d ON d.pipeline_id = p.id AND d.status = 'OPEN'
+          JOIN pipeline_stage s ON s.id = d.stage_id
+          WHERE p.stalled_days IS NOT NULL
+            AND d.stage_entered_at
+              <= ${now}::timestamp - make_interval(days => p.stalled_days)
+            AND d.stalled_entered_at IS DISTINCT FROM d.stage_entered_at
+            AND EXISTS (SELECT 1 FROM account_feature f
+              WHERE f.account_id = p.account_id AND f.key = 'PIPELINE')
+          ORDER BY p.account_id, p.id, d.stage_entered_at, d.id
+          LIMIT ${limit}
+          FOR NO KEY UPDATE OF d SKIP LOCKED)
+        UPDATE deal d SET stalled_entered_at = d.stage_entered_at
+        FROM late WHERE d.id = late.id
+        RETURNING d.id, late.stage_name, late.stalled_days`;
+      if (marked.length === 0) return [];
+      const known = new Map(marked.map((row) => [row.id, row]));
+      const rows = await dealClient().deal.findMany({
+        where: { id: { in: marked.map(({ id }) => id) } },
+        orderBy: [
+          { account_id: "asc" },
+          { pipeline_id: "asc" },
+          { stage_entered_at: "asc" },
+          { id: "asc" },
+        ],
         include,
       });
-      return row ? { deal: this.toEntity(row), claimed: count > 0 } : null;
+      return rows.map((row) => ({
+        accountId: row.account_id,
+        deal: this.toEntity(row),
+        stageId: row.stage_id,
+        stageName: known.get(row.id)?.stage_name ?? "",
+        stageEnteredAt: row.stage_entered_at,
+        stalledDays: known.get(row.id)?.stalled_days ?? 0,
+      }));
     } catch (error) {
       throw mapPrismaError(error);
     }

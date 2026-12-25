@@ -38,6 +38,7 @@ import {
   DeleteDealUseCase,
   GetDealUseCase,
   ImportDealsUseCase,
+  isDealOf,
   MoveDealUseCase,
   SetDealTagsUseCase,
   UpdateDealStatusUseCase,
@@ -52,6 +53,7 @@ import {
 import type { ILostReasonsRepository } from "@modules/pipeline/domain/repository/lost-reasons-repository.interface";
 import type { IPipelineGroupsRepository } from "@modules/pipeline/domain/repository/pipeline-groups-repository.interface";
 import {
+  dealOfSomeoneElse,
   dealStatusStageMismatch,
   lostReasonNotFound,
   pipelineGroupNotFound,
@@ -59,6 +61,7 @@ import {
 } from "@modules/pipeline/domain/value-object/pipeline-errors";
 import {
   DealsAssignArgsSchema,
+  DealsClaimArgsSchema,
   DealsCreateArgsSchema,
   DealsDeleteArgsSchema,
   DealsImportArgsSchema,
@@ -259,14 +262,46 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
       };
     },
     execute: async (args, { accountId, agentId, origin }) => {
-      const created = await container
-        .resolve(CreateDealUseCase)
-        .execute({ ...args, accountId, origin, status: "OPEN" });
-      // Who makes a deal works it: the next write to it is the agent's too.
+      const created = await container.resolve(CreateDealUseCase).execute({
+        ...args,
+        accountId,
+        origin,
+        status: "OPEN",
+        // Who makes a deal works it.
+        assignee: { type: "agent", agentId },
+      });
+      return dealOf(accountId, created.id);
+    },
+  }),
+
+  defineAction({
+    name: "deals_claim",
+    hints: SETS,
+    title: "Take a deal",
+    description:
+      "Makes you the assignee of a deal that is with nobody (deals_list with assignee: none lists them). You write only in deals that are yours, so take one before you move, edit or close it. A deal that is with the user or with another agent is refused (AGENT_NOT_ASSIGNEE): it can only be passed to you.",
+    properties: { dealId: DEAL_ID },
+    required: ["dealId"],
+    args: DealsClaimArgsSchema,
+    plan: async ({ dealId }, { accountId, agentId, t }) => {
+      const { deal, detail } = await dealAndPipeline(accountId, dealId);
+      if (isDealOf(deal, agentId)) {
+        throw new ConflictError("This deal is already yours");
+      }
+      if (deal.assignee) throw dealOfSomeoneElse();
+      return {
+        ...about(deal),
+        kind: "claim_deal",
+        title: t("deals.claim.title"),
+        summary: `${detail.pipeline.name} › ${stageName(detail, deal.stageId)}`,
+        body: bodyOf(card(t, deal, detail)),
+      };
+    },
+    execute: async ({ dealId }, { accountId, agentId, origin }) => {
       await container
         .resolve(ClaimDealForAgentUseCase)
-        .execute({ accountId, dealId: created.id, agentId });
-      return dealOf(accountId, created.id);
+        .execute({ accountId, dealId, agentId, origin });
+      return dealOf(accountId, dealId);
     },
   }),
 
@@ -274,7 +309,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     name: "deals_import",
     hints: ADDS,
     title: "Bring contacts into a pipeline",
-    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody. Returns how many were created.`,
+    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody: take the ones you will work with deals_claim. Returns how many were created.`,
     properties: {
       pipelineId: PIPELINE_ID,
       stageId: STAGE_ID,
@@ -495,7 +530,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     hints: SETS,
     title: "Pass a deal on",
     description:
-      "Gives a deal of yours (or one with nobody) to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is woken when it hears deal.assigned (agents_list shows what each one hears).",
+      "Gives a deal of yours to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is woken when it hears deal.assigned (agents_list shows what each one hears).",
     properties: {
       dealId: DEAL_ID,
       to: { type: "string", enum: ["agent", "user", "nobody"] },

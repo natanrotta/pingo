@@ -69,6 +69,17 @@ export interface PipelineDTO {
   groupId: string;
   name: string;
   position: number;
+  /** Days an open deal may stay in a stage before it is stalled
+   *  (`deal.stalled`); null when nothing is told. */
+  stalledDays: number | null;
+}
+
+export const MAX_STALLED_DAYS = 365;
+
+/** `PUT /pipeline/pipelines/:id/stalled` body, from an ADMIN. Answers the
+ *  `PipelineDTO`. */
+export interface SetPipelineStalledRequestDTO {
+  days: number | null;
 }
 
 /** A pipeline in the selector: how many deals and stages it has. */
