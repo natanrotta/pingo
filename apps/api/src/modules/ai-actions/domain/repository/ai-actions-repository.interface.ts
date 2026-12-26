@@ -181,14 +181,6 @@ export interface IAiActionsRepository {
     after: { askAgainMs: number; interruptedMs: number },
     limit: number,
   ): Promise<StalledAiActions>;
-  /** Requests that ended between the two moments and whose agent, which hears
-   *  of it, was not told: the process died in between. Of every account: only
-   *  for the sweep. */
-  listUntoldInternal(
-    from: Date,
-    until: Date,
-    limit: number,
-  ): Promise<AiActionRef[]>;
   /** The handoffs of a chat or of a deal nobody took yet. */
   findOpenHandoffs(
     accountId: string,

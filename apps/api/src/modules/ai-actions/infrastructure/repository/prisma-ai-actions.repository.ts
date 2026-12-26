@@ -31,7 +31,6 @@ import {
 } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type {
   AgentActionStats,
-  AiActionRef,
   AiActionListFilter,
   AiActionTransition,
   CreateAiActionData,
@@ -614,35 +613,6 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
         stalled[row.stall].push({ accountId: row.account_id, id: row.id });
       }
       return stalled;
-    } catch (error) {
-      throw mapPrismaError(error);
-    }
-  }
-
-  async listUntoldInternal(
-    from: Date,
-    until: Date,
-    limit: number,
-  ): Promise<AiActionRef[]> {
-    try {
-      // The states are written out: only so is `ai_action_settled_idx` used.
-      const rows = await prisma.$queryRaw<{ id: string; account_id: string }[]>`
-        SELECT a.id, a.account_id
-        FROM ai_action a
-        JOIN agent g ON g.id = a.agent_id
-        WHERE a.mode = 'APPROVAL'
-          AND a.status IN ('EXECUTED', 'FAILED', 'REFUSED', 'EXPIRED')
-          AND a.updated_at > ${from} AND a.updated_at <= ${until}
-          AND g.active AND g.deleted_at IS NULL AND g.queue_paused_at IS NULL
-          AND g.hears_since <= a.updated_at
-          AND g.hears_since <= COALESCE(a.decided_at, a.expires_at,
-            a.created_at + make_interval(hours => ${AI_ACTION_VALID_HOURS}::int))
-          AND COALESCE(g.hears ->> 'action.decided', 'true') <> 'false'
-          AND NOT EXISTS (SELECT 1 FROM agent_work w
-            WHERE w.agent_id = a.agent_id AND w.subject_id = a.id)
-        ORDER BY a.updated_at
-        LIMIT ${limit}`;
-      return rows.map((row) => ({ accountId: row.account_id, id: row.id }));
     } catch (error) {
       throw mapPrismaError(error);
     }

@@ -316,49 +316,58 @@ describe.skipIf(noTestDatabase)("PrismaAiActionsRepository", () => {
     expect(mine("ran")).toEqual([ran]);
   });
 
-  it("finds the decisions an agent that hears them was never told of", async () => {
-    const now = new Date();
-    const ago = (ms: number) => new Date(now.getTime() - ms);
-    const find = async () =>
-      (await repo.listUntoldInternal(ago(HOUR), ago(MINUTE), 500))
-        .filter((ref) => ref.accountId === accountId)
-        .map(({ id }) => id);
+  it("commits exactly one answer with a decision, without notification or a time window", async () => {
+    const at = new Date(Date.now() - 3 * HOUR);
     await prisma.agent.update({
       where: { id: agentId },
-      data: { hears_since: ago(2 * HOUR) },
+      data: { hears_since: at },
     });
-    // Expired before the agent resumed, but processed afterwards.
-    await old("EXPIRED", { at: ago(5 * MINUTE), expires_at: ago(3 * HOUR) });
-    const lost = await old("REFUSED", { at: ago(5 * MINUTE) });
-    const told = await old("EXECUTED", { at: ago(5 * MINUTE) });
-    await prisma.agent_work.create({
-      data: {
-        account_id: accountId,
-        agent_id: agentId,
-        subject_type: "action",
-        subject_id: told,
-        status: "queued",
-        event_count: 1,
-        event_types: ["action.decided"],
-        due_at: now,
-      },
+    const id = await request();
+    const where = { agent_id: agentId, subject_type: "action", subject_id: id };
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await tx.ai_action.update({
+          where: { id },
+          data: { status: "REFUSED", decided_at: at, decided_via: "DASHBOARD" },
+        });
+        expect(await tx.agent_work.count({ where })).toBe(1);
+        throw new Error("rollback");
+      }),
+    ).rejects.toThrow("rollback");
+    expect(await prisma.agent_work.count({ where })).toBe(0);
+    await repo.transition(accountId, id, ["pending"], {
+      status: "refused",
+      decidedVia: "dashboard",
+      decidedAt: at,
+      decidedByUserId: admins[0]!,
+      event: { type: "decided" },
     });
-    // Too new, too old, and one its agent gave up itself.
-    await old("EXECUTED", { at: now });
-    await old("EXPIRED", { at: ago(2 * HOUR) });
-    await old("CANCELLED", { at: ago(5 * MINUTE) });
-    expect(await find()).toEqual([lost]);
-
+    await prisma.ai_action.update({
+      where: { id },
+      data: { status: "REFUSED", updated_at: at },
+    });
+    const rows = await prisma.agent_work.findMany({ where });
+    expect(rows).toMatchObject([
+      { status: "queued", event_types: ["action.decided"] },
+    ]);
+    const missed = await old("EXPIRED", {
+      at,
+      expires_at: new Date(at.getTime() - 1),
+    });
     await prisma.agent.update({
       where: { id: agentId },
       data: { hears: { "action.decided": false } },
     });
-    expect(await find()).toEqual([]);
+    const ignored = await old("EXPIRED", { at, expires_at: at });
+    expect(
+      await prisma.agent_work.count({
+        where: { ...where, subject_id: { in: [missed, ignored] } },
+      }),
+    ).toBe(0);
     await prisma.agent.update({
       where: { id: agentId },
-      data: { hears: {}, hears_since: now },
+      data: { hears: {}, hears_since: new Date() },
     });
-    expect(await find()).toEqual([]);
   });
 
   it("the badge counts who waits for a person, and Pendentes also lists what runs", async () => {
