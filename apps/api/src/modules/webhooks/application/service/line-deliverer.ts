@@ -98,17 +98,26 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
 
     const result = await this.sender.send({ ...destination, event });
     if (result.ok) {
-      await this.deliveries.markDelivered(delivery.id, result.statusCode);
-      await this.settled(delivery, { delivered: true });
+      if (await this.deliveries.markDelivered(delivery, result.statusCode)) {
+        await this.settled(delivery, { delivered: true });
+      }
       return;
     }
     const retryAt =
       this.mayPass(result) &&
       delivery.attempts < this.config.WEBHOOK_MAX_ATTEMPTS
-        ? new Date(Date.now() + this.retryDelay(delivery.attempts))
+        ? new Date(
+            Date.now() +
+              this.retryDelay(delivery.attempts, result.retryAfterMs),
+          )
         : null;
-    await this.fail(delivery, result.statusCode, result.error, retryAt);
-    if (!retryAt) {
+    const saved = await this.fail(
+      delivery,
+      result.statusCode,
+      result.error,
+      retryAt,
+    );
+    if (saved && !retryAt) {
       this.logger.warn(
         {
           ...delivery.work,
@@ -127,26 +136,30 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     statusCode: number | null,
     error: string,
     retryAt: Date | null,
-  ): Promise<void> {
-    await this.deliveries.markFailed(delivery.id, {
+  ): Promise<boolean> {
+    const saved = await this.deliveries.markFailed(delivery, {
       statusCode,
       error,
       retryAt,
     });
-    if (!retryAt) {
+    if (saved && !retryAt) {
       await this.settled(delivery, {
         delivered: false,
         statusCode,
         error,
       });
     }
+    return saved;
   }
 
-  private retryDelay(attempts: number): number {
+  private retryDelay(attempts: number, retryAfterMs = 0): number {
     const exponent = Math.min(attempts - 1, 20);
-    return Math.min(
+    const base = Math.min(
       this.config.WEBHOOK_RETRY_BASE_DELAY_MS * 2 ** exponent,
       MAX_RETRY_DELAY_MS,
     );
+    // Spread simultaneous failures. Bound untrusted Retry-After like our backoff.
+    const delay = Math.floor(base * (0.8 + Math.random() * 0.2));
+    return Math.min(MAX_RETRY_DELAY_MS, Math.max(1, delay, retryAfterMs));
   }
 }

@@ -66,7 +66,10 @@ describe("DeliverAccountWebhooksUseCase", () => {
       receiverSecret: "whsec_c2VjcmV0",
       event,
     });
-    expect(deliveries.markDelivered).toHaveBeenCalledWith(id, 200);
+    expect(deliveries.markDelivered).toHaveBeenCalledWith(
+      expect.objectContaining({ id }),
+      200,
+    );
     expect(webhooks.recordDelivered).toHaveBeenCalledWith(work);
   });
 
@@ -74,7 +77,7 @@ describe("DeliverAccountWebhooksUseCase", () => {
     const { run, webhooks, deliveries } = setup(failed(500, true));
     const { id } = await run();
     expect(deliveries.markFailed).toHaveBeenCalledWith(
-      id,
+      expect.objectContaining({ id }),
       expect.objectContaining({ retryAt: expect.any(Date) }),
     );
     expect(webhooks.recordDead).not.toHaveBeenCalled();
@@ -135,10 +138,13 @@ describe("DeliverAccountWebhooksUseCase", () => {
     webhooks.findById.mockResolvedValueOnce(makeAccountWebhook());
     const { id } = await run();
     expect(send).not.toHaveBeenCalled();
-    expect(deliveries.markFailed).toHaveBeenCalledWith(id, {
-      statusCode: null,
-      error: "unreadable",
-      retryAt: null,
-    });
+    expect(deliveries.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ id }),
+      {
+        statusCode: null,
+        error: "unreadable",
+        retryAt: null,
+      },
+    );
   });
 });

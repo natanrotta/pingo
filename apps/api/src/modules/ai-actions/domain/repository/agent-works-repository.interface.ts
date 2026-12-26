@@ -1,5 +1,7 @@
 import type {
   AgentQueueMessage,
+  AgentAttemptDTO,
+  AgentExecutionsDTO,
   AgentWorkStop,
   PlatformFeature,
 } from "@pingo/shared-types";
@@ -67,6 +69,32 @@ export interface IAgentWorksRepository {
   count(queue: AgentQueueRef): Promise<{ waiting: number; withAgent: number }>;
   /** The first events of a work, by id. */
   eventIds(queue: AgentQueueRef, id: string): Promise<string[]>;
+
+  eventPage(
+    queue: AgentQueueRef,
+    workId: string,
+    after: number,
+    limit: number,
+    modules?: readonly PlatformFeature[],
+  ): Promise<{
+    ids: string[];
+    nextAfter: number | null;
+    incomplete: boolean;
+    /** Number of visible rows after the cursor plus links no longer available. */
+    remaining: number;
+  } | null>;
+  executions(
+    queue: AgentQueueRef,
+    workId: string,
+    limit: number,
+    cursor?: { at: Date; id: string },
+  ): Promise<AgentExecutionsDTO["items"] | null>;
+  attempts(
+    queue: AgentQueueRef,
+    workId: string,
+    limit: number,
+    cursor?: { at: Date; id: string },
+  ): Promise<AgentAttemptDTO[] | null>;
 
   /** The answer to a request, once; false when it is there already. */
   addAnswer(queue: AgentQueueRef, actionId: string): Promise<boolean>;

@@ -70,7 +70,10 @@ describe("DeliverWebhooksUseCase", () => {
       url: "https://e.com/s",
       secret: "secret",
     });
-    expect(deliveries.markDelivered).toHaveBeenCalledWith(id, 200);
+    expect(deliveries.markDelivered).toHaveBeenCalledWith(
+      expect.objectContaining({ id }),
+      200,
+    );
   });
 
   it("delivers for an official device too", async () => {
@@ -174,11 +177,14 @@ describe("DeliverWebhooksUseCase", () => {
 
     expect(sender.sent).toEqual([]);
     for (const { id } of unreadable) {
-      expect(deliveries.markFailed).toHaveBeenCalledWith(id, {
-        statusCode: null,
-        error: "unreadable",
-        retryAt: null,
-      });
+      expect(deliveries.markFailed).toHaveBeenCalledWith(
+        expect.objectContaining({ id }),
+        {
+          statusCode: null,
+          error: "unreadable",
+          retryAt: null,
+        },
+      );
     }
   });
 
@@ -187,6 +193,20 @@ describe("DeliverWebhooksUseCase", () => {
     const leaseUntil = deliveries.claimNext.mock.calls[0]![1].getTime();
     expect(leaseUntil - now).toBeGreaterThan(
       mockAppConfig().WEBHOOK_TIMEOUT_MS * 2,
+    );
+  });
+
+  it("respects a receiver delay up to one hour", async () => {
+    sender.result = {
+      ok: false,
+      retryable: true,
+      statusCode: 429,
+      error: "http_error",
+      retryAfterMs: 7200000,
+    };
+    await deliver(1);
+    expect(deliveries.markFailed.mock.calls[0]![1].retryAt).toEqual(
+      new Date(now + 3600000),
     );
   });
 
@@ -203,11 +223,18 @@ describe("DeliverWebhooksUseCase", () => {
       error: "http_error",
     };
     const id = await deliver(attempts);
-    expect(deliveries.markFailed).toHaveBeenCalledWith(id, {
-      statusCode: 503,
-      error: "http_error",
-      retryAt: new Date(now + wait),
-    });
+    expect(deliveries.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ id }),
+      {
+        statusCode: 503,
+        error: "http_error",
+        retryAt: expect.any(Date),
+      },
+    );
+    const delay =
+      deliveries.markFailed.mock.calls[0]![1].retryAt!.getTime() - now;
+    expect(delay).toBeGreaterThanOrEqual(wait * 0.8);
+    expect(delay).toBeLessThanOrEqual(wait);
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
@@ -223,7 +250,7 @@ describe("DeliverWebhooksUseCase", () => {
     };
     const id = await deliver(attempts);
     expect(deliveries.markFailed).toHaveBeenCalledWith(
-      id,
+      expect.objectContaining({ id }),
       expect.objectContaining({ retryAt: null }),
     );
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain("e.com");
@@ -233,11 +260,14 @@ describe("DeliverWebhooksUseCase", () => {
     devices.patch(deviceId, { webhookSecret: null });
     const id = await deliver();
     expect(sender.sent).toEqual([]);
-    expect(deliveries.markFailed).toHaveBeenCalledWith(id, {
-      statusCode: null,
-      error: "no_url",
-      retryAt: null,
-    });
+    expect(deliveries.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ id }),
+      {
+        statusCode: null,
+        error: "no_url",
+        retryAt: null,
+      },
+    );
   });
 
   it("a result that cannot be saved stops the URL: the next one never goes first", async () => {

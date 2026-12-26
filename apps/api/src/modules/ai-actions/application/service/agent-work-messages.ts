@@ -1,4 +1,5 @@
 import { inject, injectable } from "tsyringe";
+import { MAX_WORK_EVENTS } from "@pingo/shared-types";
 import type {
   AccountEventMessage,
   ActionDecidedMessage,
@@ -77,12 +78,24 @@ export class AgentWorkMessages {
       const decided = action && this.decided(workId, action);
       if (decided) return decided;
     }
-    const ids = await this.works.eventIds(queue, workId);
+    // A mixed batch may start with 50 events hidden from this connection.
+    // Page the authorized projection before applying the envelope limit.
+    const page =
+      eventCount > MAX_WORK_EVENTS
+        ? await this.works.eventPage(queue, workId, 0, MAX_WORK_EVENTS, modules)
+        : null;
+    const ids = page?.ids ?? (await this.works.eventIds(queue, workId));
     const reader = new EventReader(modules);
-    const events = (await this.events.findByIds(accountId, ids))
+    const found = await this.events.findByIds(accountId, ids);
+    const events = found
       .filter((event) => reader.reads(event))
       .map((event) => toEventMessage(event, event.seq));
-    const moreEvents = Math.max(0, eventCount - ids.length);
+    // Retention can remove a linked event between the two reads. Count
+    // missing rows, but never disclose events hidden by the reader's modules.
+    const moreEvents = Math.max(
+      0,
+      (page?.remaining ?? eventCount) - found.length,
+    );
     return {
       eventId: workId,
       type: "agent.work",

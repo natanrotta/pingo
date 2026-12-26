@@ -118,13 +118,13 @@
     "urlHelp": "Copie a URL do agente e use como endereço do servidor MCP. É por ela que o Pingo sabe quem está agindo.",
     "urlAfterSave": "A URL do agente aparece aqui depois de salvar.",
     "webhook": "Webhook do agente",
-    "webhookHelp": "Opcional. Recebe o que o agente ouve e a resposta de cada pedido de aprovação; data.eventTypes diz qual evento aconteceu. Sem uma URL, ele busca a fila pelo MCP. Ao salvar uma URL nova, o segredo aparece uma vez.",
+    "webhookHelp": "Opcional. O webhook recebe os eventos selecionados em “O que ele ouve”. Consulte data.eventTypes para identificar os tipos. Sem URL, o agente busca os trabalhos pelo MCP. Ao salvar uma URL nova, o segredo aparece uma vez.",
     "active": "Agente ligado",
     "activeOn": "Pode agir e abrir pedidos.",
     "activeOff": "Tudo o que ele tentar é recusado. Os pedidos de aprovação dele são cancelados e o que esperava na fila é descartado.",
     "errors": {
       "name": "Informe um nome.",
-      "webhook": "Use uma URL que comece com https://."
+      "webhook": "Use HTTPS com a porta 443 ou uma porta a partir de 1024."
     },
     "delete": "Excluir",
     "deleteConfirm": {
@@ -155,9 +155,40 @@
       "devicesError": "Não foi possível carregar os dispositivos. Tente de novo em instantes.",
       "deletedDevice": "Um dispositivo escolhido foi excluído e não avisa mais o agente.",
       "noDevice": "Escolha pelo menos um dispositivo.",
+      "decision": "Pedido aprovado, recusado ou vencido",
+      "pull": "Sem webhook, o agente usa work_next e tem 10 minutos para chamar work_done. Se não confirmar, o trabalho volta para a fila até o limite de 8 tentativas.",
       "confirmsDone": "Só termina quando o agente confirma",
       "confirmsDoneHint": "Cada entrega fica com ele até chamar work_done. Sem resposta em 30 minutos, aparece como Sem retorno. Desligado, basta o webhook aceitar.",
       "waitingNote": "O aviso de conversas esperando só vale nos dispositivos com o \"Webhook programável\" ligado, na aba Webhooks do dispositivo. Os limites são os de lá."
+    },
+    "trace": {
+      "show": "Ver detalhes",
+      "hide": "Ocultar detalhes",
+      "events": "Eventos",
+      "executions": "Execuções",
+      "attempts": "Tentativas",
+      "error": "Não foi possível atualizar os detalhes.",
+      "incomplete": "Parte dos eventos expirou ou não foi vinculada na versão anterior.",
+      "noEvents": "Não há eventos disponíveis para este trabalho.",
+      "noAttempts": "Nenhuma tentativa registrada nos últimos 30 dias.",
+      "noActions": "Nenhuma ação vinculada a este trabalho.",
+      "openAction": "Abrir execução",
+      "openDecision": "Abrir pedido de aprovação",
+      "copyEvent": "Copiar ID do evento",
+      "copyAttempt": "Copiar ID da tentativa",
+      "accepted": "Aceito pelo webhook",
+      "confirmed": "Conclusão confirmada pelo agente em {{date}}",
+      "outcomes": {
+        "sending": "Enviando",
+        "reserved": "Reservado",
+        "accepted": "Aceito pelo webhook",
+        "confirmed": "Confirmado",
+        "retry": "Nova tentativa",
+        "failed": "Falhou",
+        "expired": "Expirou",
+        "cancelled": "Cancelado",
+        "interrupted": "Interrompido"
+      }
     },
     "queue": {
       "description": "O que espera pelo agente, o que está com ele e o que já terminou.",
@@ -183,13 +214,16 @@
         "title": "Nada na fila ainda",
         "description": "O que o agente ouve aparece aqui assim que acontecer."
       },
-      "more_one": "mais {{count}} evento",
-      "more_other": "mais {{count}} eventos",
+      "copyId": "Copiar ID do trabalho",
+      "stale": "Falha ao atualizar a fila. Os dados exibidos podem estar desatualizados.",
+      "events_one": "{{count}} evento",
+      "events_other": "{{count}} eventos",
       "attempts_one": "{{count}} tentativa",
       "attempts_other": "{{count}} tentativas",
       "did": "O que ele fez: {{actions}}",
       "summary": "O agente disse: {{summary}}",
       "when": {
+        "check": "Próxima verificação em {{date}}",
         "goes": "Sai em {{date}}",
         "waits": "Esperando a vez",
         "given": "Entregue em {{date}}",
@@ -214,6 +248,7 @@
         "discarded": "Descartado"
       },
       "stops": {
+        "expired": "o prazo de entrega expirou",
         "loop": "Muitas entregas sobre o mesmo assunto em uma hora: o Pingo segurou para evitar um ciclo entre agentes, ou com um robô do outro lado",
         "paused": "a fila estava pausada",
         "agent_off": "o agente foi desligado",

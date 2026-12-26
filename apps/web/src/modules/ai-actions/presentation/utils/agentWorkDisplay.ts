@@ -16,23 +16,6 @@ export const WORK_TONES: Record<AgentWorkStatus, StatusTone> = {
   discarded: "neutral",
 };
 
-/** The types of what happened, each once and in order, and how many events
- *  there are past the ones the list brings. */
-export function workEvents({
-  events,
-  eventTypes,
-  eventCount,
-}: Pick<AgentWork, "events" | "eventTypes" | "eventCount">): {
-  types: AgentWork["eventTypes"];
-  more: number;
-} {
-  return {
-    types: eventTypes,
-    // With none left to list (the messages of a month ago), only the types.
-    more: events.length > 0 ? eventCount - events.length : 0,
-  };
-}
-
 /** The moment that matters now: when it goes, went or ended. */
 export function workMoment(
   work: AgentWork,
@@ -47,6 +30,13 @@ export function workMoment(
       key: "agent.queue.when.given",
       params: at(work.deliveredAt ?? work.createdAt),
     };
+  }
+  if (
+    work.status === "queued" &&
+    work.attempts > 0 &&
+    new Date(work.dueAt).getTime() > now
+  ) {
+    return { key: "agent.queue.when.check", params: at(work.dueAt) };
   }
   return new Date(work.dueAt).getTime() > now
     ? { key: "agent.queue.when.goes", params: at(work.dueAt) }

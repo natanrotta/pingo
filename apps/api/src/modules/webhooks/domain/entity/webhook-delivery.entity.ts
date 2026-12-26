@@ -20,12 +20,14 @@ export interface WebhookDeliveryProps<
   Work extends AnyDeliveryWork = AnyDeliveryWork,
 > {
   id: string;
+  claimId?: string | null;
   /** The line it waits in, which says where it goes. */
   work: Work;
   eventType: string;
   /** null when it cannot be opened any more (the key was changed). */
   event: EventOf<Work> | null;
   attempts: number;
+  nextAttemptAt: Date;
   lastStatusCode: number | null;
   lastError: string | null;
   createdAt: Date;
@@ -43,6 +45,10 @@ export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
     return this.props.id;
   }
 
+  get claimId(): string | null {
+    return this.props.claimId ?? null;
+  }
+
   get work(): Work {
     return this.props.work;
   }
@@ -58,6 +64,11 @@ export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
   /** Attempts already made, the one in progress included. */
   get attempts(): number {
     return this.props.attempts;
+  }
+
+  /** On a claimed delivery this is the end of the lease. */
+  get nextAttemptAt(): Date {
+    return this.props.nextAttemptAt;
   }
 
   public toJSON(): DeliveryJSON<Work> {

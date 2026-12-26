@@ -178,7 +178,7 @@ describe.skipIf(noTestDatabase)("durable CRM operations", () => {
         source: "MCP",
       },
     });
-    const deal = (assignee_agent_id: string | null, position: number) =>
+    const deal = (assignee_agent_id: string | null, position: string) =>
       prisma.deal.create({
         data: {
           account_id: accountId,
@@ -189,7 +189,10 @@ describe.skipIf(noTestDatabase)("durable CRM operations", () => {
           assignee_agent_id,
         },
       });
-    const [mine, nobodys] = [await deal(agent.id, 1), await deal(null, 2)];
+    const [mine, nobodys] = [
+      await deal(agent.id, "a1"),
+      await deal(null, "a2"),
+    ];
     const owner = { accountId, agentId: agent.id, aiActionId: randomUUID() };
     const op = await service.submit(owner, {
       type: "template",
@@ -226,6 +229,7 @@ describe.skipIf(noTestDatabase)("durable CRM operations", () => {
         name: "Site",
         token_hash: randomUUID(),
         token_prefix: "pgo_test",
+        created_by_user_id: userId,
       },
     });
     const owner = { accountId, tokenId: token.id };

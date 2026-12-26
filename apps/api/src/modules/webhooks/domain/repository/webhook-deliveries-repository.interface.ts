@@ -8,6 +8,12 @@ import type {
   EventWork,
 } from "../value-object/delivery-work";
 
+/** Attempts reset on resend or URL rotation. Match the lease as well. */
+export type DeliveryClaim = Pick<
+  WebhookDelivery,
+  "id" | "claimId" | "attempts" | "nextAttemptAt"
+>;
+
 export interface NewDelivery {
   hook: keyof DeviceWebhooks;
   event: WebhookEvent;
@@ -90,11 +96,12 @@ export interface IWebhookDeliveriesRepository {
     limit: number,
     accountId?: string,
   ): Promise<PendingTarget<EventWork>[]>;
-  markDelivered(id: string, statusCode: number): Promise<void>;
+  /** False if another attempt or a configuration change superseded this claim. */
+  markDelivered(claim: DeliveryClaim, statusCode: number): Promise<boolean>;
   /** `retryAt: null` gives up and keeps it as dead. */
   markFailed(
-    id: string,
+    claim: DeliveryClaim,
     failure: { statusCode: number | null; error: string; retryAt: Date | null },
-  ): Promise<void>;
+  ): Promise<boolean>;
   purge(before: Date): Promise<number>;
 }

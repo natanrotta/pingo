@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import {
   AGENT_EVENT_TYPES,
@@ -20,6 +21,7 @@ import { AgentWorkMessages } from "@modules/ai-actions/application/service/agent
 import { QueueActionWebhookUseCase } from "@modules/ai-actions/application/use-case/actions";
 import {
   DispatchAgentWorksUseCase,
+  ReadAgentWorkUseCase,
   FinishAgentWorkUseCase,
   SettleAgentWorkUseCase,
   SweepAgentWorksUseCase,
@@ -316,6 +318,34 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     });
   });
 
+  it("numbers every deal copy but wakes the agent once across relay pages", async () => {
+    const agent = await addAgent("pages");
+    const batchId = randomUUID();
+    const chatId = randomUUID();
+    const contactId = randomUUID();
+    await happen(
+      ...Array.from(
+        { length: 201 },
+        () =>
+          ({
+            ...change(randomUUID(), agent, { batchId }),
+            type: "chat.started",
+            contactId,
+            chatId,
+            payload: { chatId, channel: "WHATSAPP", by: "contact" },
+          }) as NewAccountEvent,
+      ),
+    );
+    expect(
+      await prisma.account_event.count({
+        where: { account_id: accountId, batch_id: batchId, seq: { not: null } },
+      }),
+    ).toBe(201);
+    expect(await rows(agent)).toMatchObject([
+      { event_count: 1, subject_id: chatId },
+    ]);
+  });
+
   it("a hundred deals at once are one work, with the batch to read them by", async () => {
     const agent = await addAgent("a");
     const batchId = randomUUID();
@@ -336,6 +366,41 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
       moreEvents: 100 - MAX_WORK_EVENTS,
     });
     expect(message!.data.events).toHaveLength(MAX_WORK_EVENTS);
+    const reader = new ReadAgentWorkUseCase(works, feed);
+    const input = {
+      accountId,
+      agentId: agent.id,
+      workId: message!.data.workId,
+      after: 0,
+      limit: 50,
+    };
+    const first = await reader.events(input);
+    expect(first.events).toEqual(message!.data.events);
+    const last = await reader.events({ ...input, after: first.nextAfter! });
+    expect(last.nextAfter).toBeNull();
+    expect(last.incomplete).toBe(false);
+    expect(
+      new Set([...first.events, ...last.events].map((e) => e.eventId)).size,
+    ).toBe(100);
+    expect(
+      await reader.events({ ...input, modules: ["CONTACTS"] }),
+    ).toMatchObject({ events: [], nextAfter: null });
+    await expect(
+      reader.events({ ...input, agentId: randomUUID() }),
+    ).rejects.toThrow();
+    await expect(
+      reader.events({ ...input, accountId: randomUUID() }),
+    ).rejects.toThrow();
+    await expect(
+      reader.attempts({ ...input, agentId: randomUUID() }),
+    ).rejects.toThrow();
+    expect((await reader.attempts(input)).items).toMatchObject([
+      { via: "webhook", outcome: "accepted" },
+    ]);
+    await prisma.account_event.delete({
+      where: { id: first.events[0]!.eventId },
+    });
+    expect((await reader.events(input)).incomplete).toBe(true);
   });
 
   it("two agents that wake each other stop at the brake, and the ADMIN is told", async () => {
@@ -506,6 +571,155 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     expect(await rows(agent)).toMatchObject([
       { status: "done", summary: "Feito" },
     ]);
+  });
+
+  it("shows the pending retry and accepts only the new claim after URL rotation", async () => {
+    const agent = await addAgent("a");
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const line = { ...queue, subject: `deal:${dealId}` };
+    const first = (await deliveries.claimNext(
+      line,
+      new Date(Date.now() + 35000),
+    ))!;
+    const retryAt = new Date(Date.now() + 10000);
+    expect(
+      await deliveries.markFailed(first, {
+        error: "http_error",
+        statusCode: 503,
+        retryAt,
+      }),
+    ).toBe(true);
+    const list = async () =>
+      (await works.list(queue, { limit: 10 })).items[0]!.toJSON();
+    expect(await list()).toMatchObject({
+      status: "queued",
+      attempts: 1,
+      dueAt: retryAt.toISOString(),
+      error: "http_error",
+      canResend: false,
+    });
+    await agents.update(accountId, agent.id, {
+      responseWebhookUrl: "https://new.example.com/hook",
+      responseWebhookSecret: cipher.seal(
+        agentWebhookSecretContext(agent.id),
+        "new",
+      ),
+    });
+    expect(await list()).toMatchObject({ attempts: 0, error: null });
+    const current = (await deliveries.claimNext(
+      line,
+      new Date(Date.now() + 60000),
+    ))!;
+    expect(current.attempts).toBe(first.attempts);
+    expect(await deliveries.markDelivered(first, 200)).toBe(false);
+    expect(await deliveries.markDelivered(current, 202)).toBe(true);
+    const reader = new ReadAgentWorkUseCase(works, feed);
+    const input = { ...queue, workId: (await list()).id, limit: 1 };
+    const firstPage = await reader.attempts(input);
+    expect(firstPage.items).toMatchObject([
+      { attempt: 1, outcome: "accepted", httpCode: 202 },
+    ]);
+    expect(
+      (await reader.attempts({ ...input, cursor: firstPage.nextCursor! }))
+        .items,
+    ).toMatchObject([{ attempt: 1, outcome: "retry", httpCode: 503 }]);
+  });
+
+  it("retries a lost receipt against a loopback inbox without duplicating its effect", async () => {
+    const agent = await addAgent("loopback", { confirmsDone: true });
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const target = { ...queue, subject: `deal:${dealId}` };
+    const seen: string[] = [];
+    const inbox = new Set<string>();
+    const server = createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += String(part);
+      const { eventId } = JSON.parse(body) as { eventId: string };
+      seen.push(eventId);
+      inbox.add(eventId);
+      // The consumer committed its effect before the first connection dropped.
+      if (seen.length === 1) res.destroy();
+      else res.writeHead(202).end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string")
+        throw new Error("Missing local port");
+      const post = (body: object) =>
+        fetch(`http://127.0.0.1:${address.port}/inbox`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+      // Inject only the test transport. Production destinations always require HTTPS.
+      vi.spyOn(sender, "send").mockImplementation(async ({ event }) => {
+        const response = await post(event);
+        return { ok: true, statusCode: response.status };
+      });
+      const lost = await deliveries.claimNext(target, new Date(Date.now() - 1));
+      await expect(post(lost!.event!)).rejects.toThrow();
+      await deliver.execute(target);
+      const [work] = await rows(agent);
+      expect(seen).toEqual([work!.id, work!.id]);
+      expect(inbox.size).toBe(1);
+      expect(work).toMatchObject({
+        status: "delivered",
+        attempts: 2,
+        confirmed_at: null,
+      });
+      await Promise.all(
+        [1, 2].map(() =>
+          finish.execute({ ...queue, workId: work!.id, summary: "ok" }),
+        ),
+      );
+      expect((await rows(agent))[0]).toMatchObject({
+        status: "done",
+        confirmed_at: expect.any(Date),
+      });
+      expect(await deliveries.markDelivered(lost!, 200)).toBe(false);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("a pending payload ages out with a visible failure and can be rebuilt by an admin", async () => {
+    const agent = await addAgent("expired");
+    const queue = { accountId, agentId: agent.id };
+    await happen(change(randomUUID(), agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const past = new Date(Date.now() - 8 * 86400000);
+    const where = { agent_id: agent.id };
+    await prisma.agent_work.updateMany({ where, data: { sent_at: past } });
+    await prisma.webhook_delivery.updateMany({
+      where,
+      data: { created_at: past },
+    });
+    await deliveries.purge(new Date(Date.now() - 7 * 86400000));
+    await sweep.execute();
+    const [work] = await rows(agent);
+    expect(work).toMatchObject({ status: "failed", error: "expired" });
+    expect(await prisma.webhook_delivery.count({ where })).toBe(0);
+    expect(await works.resend(queue, work!.id)).toBe(true);
+    await goOut(agent);
+    expect(sentTo(agent)[0]?.eventId).toBe(work!.id);
+    const trail = await new ReadAgentWorkUseCase(works, feed).attempts({
+      ...queue,
+      workId: work!.id,
+      limit: 10,
+    });
+    expect(trail.items.map((x) => x.outcome)).toEqual(["accepted", "expired"]);
   });
 
   it("a delivery that ended and was not settled does not hold its subject", async () => {

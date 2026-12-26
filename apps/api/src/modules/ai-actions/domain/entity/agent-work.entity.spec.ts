@@ -41,6 +41,9 @@ describe("AgentWork", () => {
       deliveredAt: null,
       finishedAt: null,
       canResend: false,
+      via: null,
+      confirmedAt: null,
+      requiresConfirmation: null,
       actions: [],
     });
   });

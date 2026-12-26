@@ -61,8 +61,11 @@ export interface IAgentsRepository {
     id: string,
     data: UpdateAgentData,
   ): Promise<Agent | null>;
-  /** The sealed secret that signs what goes to its URL, or null. */
-  findWebhookSecret(accountId: string, id: string): Promise<string | null>;
+  /** A single read so a URL rotation cannot mix two destinations. */
+  findWebhookDestination(
+    accountId: string,
+    id: string,
+  ): Promise<{ url: string; sealedSecret: string } | null>;
   /** False when there was no such agent. */
   softDelete(accountId: string, id: string): Promise<boolean>;
   /** The count of works given up in a row starts over. */

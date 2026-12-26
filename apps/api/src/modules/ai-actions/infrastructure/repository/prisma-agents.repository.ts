@@ -215,7 +215,12 @@ export class PrismaAgentsRepository implements IAgentsRepository {
         if (row && data.responseWebhookSecret) {
           await tx.webhook_delivery.updateMany({
             where: { agent_id: id, status: "PENDING" },
-            data: { attempts: 0, next_attempt_at: now },
+            data: {
+              attempts: 0,
+              next_attempt_at: now,
+              last_status_code: null,
+              last_error: null,
+            },
           });
         }
         return row ? this.toEntity(row) : null;
@@ -225,16 +230,27 @@ export class PrismaAgentsRepository implements IAgentsRepository {
     }
   }
 
-  async findWebhookSecret(
+  async findWebhookDestination(
     accountId: string,
     id: string,
-  ): Promise<string | null> {
+  ): Promise<{ url: string; sealedSecret: string } | null> {
     try {
       const row = await prisma.agent.findFirst({
-        where: { id, account_id: accountId },
-        select: { response_webhook_secret: true },
+        where: {
+          id,
+          account_id: accountId,
+          deleted_at: null,
+          active: true,
+          queue_paused_at: null,
+        },
+        select: { response_webhook_url: true, response_webhook_secret: true },
       });
-      return row?.response_webhook_secret ?? null;
+      return row?.response_webhook_url && row.response_webhook_secret
+        ? {
+            url: row.response_webhook_url,
+            sealedSecret: row.response_webhook_secret,
+          }
+        : null;
     } catch (error) {
       throw mapPrismaError(error);
     }

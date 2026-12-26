@@ -56,13 +56,6 @@ describe("SweepAiActionsUseCase", () => {
     expect(actions.rows[1]?.status).toBe("handoff_open");
   });
 
-  it("tells the agent of a decision whose job was lost", async () => {
-    const { actions, id, sweepAfter, told } = await setup();
-    actions.untold = [{ accountId: ACCOUNT, id }];
-    await sweepAfter(0);
-    expect(told).toHaveBeenCalledExactlyOnceWith(ACCOUNT, id);
-  });
-
   it("goes on past an action it cannot move", async () => {
     const { actions, approve, asked, row, sweepAfter, run } = await setup();
     await approve();

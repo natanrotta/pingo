@@ -119,6 +119,29 @@ describe("AgentGatherer", () => {
     });
   });
 
+  it("caps the first quiet period at the configured maximum wait", async () => {
+    const agents = new InMemoryAgentsRepository();
+    agents.seed({ id: "g1", hears: everything });
+    const sut = new AgentGatherer(
+      agents,
+      mockAudience() as unknown as IAccountEventRelayRepository,
+      mockAppConfig({
+        AGENT_QUEUE_QUIET_MS: 30000,
+        AGENT_QUEUE_MAX_WAIT_MS: 10000,
+      }),
+    );
+    const [work] = await sut.gather(
+      ACCOUNT,
+      [event("deal.won", { assignee: agentRef("g1") })],
+      PLATFORM_FEATURES,
+      NOW,
+    );
+    expect(work).toMatchObject({
+      dueAt: after(10000),
+      gatherUntil: after(10000),
+    });
+  });
+
   it("a lead goes at once to who the webhook gives it, with its deal in one work", async () => {
     const { gather } = setup({ id: "g1" }, { id: "g2" });
     const mine = { dealId: "d1", contactId: "c1", assignee: agentRef("g1") };

@@ -135,6 +135,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container.resolve(ListAiActionsUseCase)",
     "container .resolve(TakeNextWorkUseCase)",
     "container.resolve(FinishAgentWorkUseCase)",
+    "container.resolve(ReadAgentWorkUseCase)",
     "container.resolve(ListAgentWorksUseCase)",
   ],
   "public-api/application/service/channels-tools.service.ts": [
@@ -168,6 +169,7 @@ exports[`module boundaries > tracks service location in application code and raw
     "container.resolve(ListDealNotesUseCase)",
   ],
   "public-api/application/service/custom-fields-tools.service.ts": [
+    "container .resolve(BulkOperations)",
     "container .resolve(ListCustomFieldTemplatesUseCase)",
   ],
   "public-api/application/service/deals-tools.service.ts": [

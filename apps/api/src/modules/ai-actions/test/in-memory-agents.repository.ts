@@ -121,13 +121,15 @@ export class InMemoryAgentsRepository implements IAgentsRepository {
     return new Agent(next);
   }
 
-  async findWebhookSecret(
+  async findWebhookDestination(
     accountId: string,
     id: string,
-  ): Promise<string | null> {
-    const row = this.rows.get(id);
-    if (!row || row.accountId !== accountId) return null;
-    return this.secrets.get(id) ?? null;
+  ): Promise<{ url: string; sealedSecret: string } | null> {
+    const agent = await this.findById(accountId, id);
+    const sealedSecret = this.secrets.get(id);
+    return agent?.takesWork && agent.responseWebhookUrl && sealedSecret
+      ? { url: agent.responseWebhookUrl, sealedSecret }
+      : null;
   }
 
   async softDelete(accountId: string, id: string): Promise<boolean> {

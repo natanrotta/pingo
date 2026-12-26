@@ -3,13 +3,15 @@ import { Button, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import type { AgentWork } from "@/modules/ai-actions/domain/entities/Agent";
+import { AgentWorkTrace } from "./AgentWorkTrace";
+import { AgentWorkEvents } from "@/modules/ai-actions/presentation/components/AgentWorkEvents";
 import {
   WORK_TONES,
-  workEvents,
   workMoment,
 } from "@/modules/ai-actions/presentation/utils/agentWorkDisplay";
 
 interface AgentWorkRowProps {
+  agentId: string;
   work: AgentWork;
   onResend: (workId: string) => void;
   isResending: boolean;
@@ -20,13 +22,13 @@ interface AgentWorkRowProps {
  *  it stopped, why. One line of a `ul`. */
 export const AgentWorkRow = memo(function AgentWorkRow({
   work,
+  agentId,
   onResend,
   isResending,
   isResendDisabled,
 }: AgentWorkRowProps) {
   const { t } = useTranslation("aiActions");
   const { subject, status, attempts, error, summary, actions } = work;
-  const { types, more } = workEvents(work);
   const moment = workMoment(work);
   const reason = error
     ? t(`agent.queue.stops.${error}`, {
@@ -39,6 +41,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
   return (
     <Flex
       as="li"
+      direction={{ base: "column", md: "row" }}
       align="flex-start"
       justify="space-between"
       gap="3"
@@ -48,7 +51,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
       _first={{ borderTopWidth: 0 }}
       data-cy="agent-work"
     >
-      <Stack gap="1" minW={0}>
+      <Stack gap="1" minW={0} width="full" maxW="full">
         <Flex align="center" gap="2.5" minW={0}>
           <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
             {t(`agent.queue.subjects.${subject.type}`)}
@@ -57,16 +60,17 @@ export const AgentWorkRow = memo(function AgentWorkRow({
           <StatusBadge
             flexShrink={0}
             status={WORK_TONES[status]}
-            label={t(`agent.queue.statuses.${status}`)}
+            label={
+              status === "done" && work.via === "webhook" && !work.confirmedAt
+                ? t("agent.trace.accepted")
+                : t(`agent.queue.statuses.${status}`)
+            }
           />
         </Flex>
-        <Text fontSize="xs" color="text.secondary">
-          {types.map((type) => t(`webhooks:events.${type}`)).join(" · ")}
-          {more > 0 ? ` · ${t("agent.queue.more", { count: more })}` : ""}
-        </Text>
+        <AgentWorkEvents work={work} />
         <Text fontSize="xs" color="text.muted">
           {t(moment.key, moment.params)}
-          {attempts > 1
+          {attempts > 0
             ? ` · ${t("agent.queue.attempts", { count: attempts })}`
             : ""}
           {reason ? ` · ${reason}` : ""}
@@ -88,6 +92,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
             {t("agent.queue.summary", { summary })}
           </Text>
         ) : null}
+        <AgentWorkTrace agentId={agentId} work={work} />
       </Stack>
       {work.canResend ? (
         <Button

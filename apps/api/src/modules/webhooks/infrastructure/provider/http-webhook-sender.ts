@@ -87,7 +87,12 @@ export class HttpWebhookSender implements IWebhookSender {
       await response.body?.cancel();
       return response.ok
         ? { ok: true, statusCode: response.status }
-        : failure("http_error", isRetryable(response.status), response.status);
+        : failure(
+            "http_error",
+            isRetryable(response.status),
+            response.status,
+            retryAfter(response.headers?.get("retry-after")),
+          );
     } catch (error) {
       const timedOut = error instanceof Error && error.name === "TimeoutError";
       // A host that turned private is no network blip: like the guard's
@@ -102,8 +107,23 @@ export class HttpWebhookSender implements IWebhookSender {
 const isRetryable = (status: number): boolean =>
   status === 408 || status === 429 || status >= 500;
 
+const retryAfter = (value?: string | null): number | undefined => {
+  if (!value) return undefined;
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+};
+
 const failure = (
   error: Extract<WebhookResult, { ok: false }>["error"],
   retryable: boolean,
   statusCode: number | null = null,
-): WebhookResult => ({ ok: false, error, retryable, statusCode });
+  retryAfterMs?: number,
+): WebhookResult => ({
+  ok: false,
+  error,
+  retryable,
+  statusCode,
+  ...(retryAfterMs && { retryAfterMs }),
+});

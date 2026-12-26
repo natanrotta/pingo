@@ -10,6 +10,7 @@ import {
 } from "@modules/ai-actions/application/use-case/actions";
 import {
   FinishAgentWorkUseCase,
+  ReadAgentWorkUseCase,
   ListAgentWorksUseCase,
   TakeNextWorkUseCase,
 } from "@modules/ai-actions/application/use-case/works";
@@ -72,6 +73,7 @@ describe("AGENTS_TOOLS", () => {
       ["my_work", true],
       ["work_next", false],
       ["work_done", false],
+      ["work_events", true],
       ["work_list", true],
     ]);
     for (const tool of AGENTS_TOOLS) {
@@ -212,6 +214,7 @@ describe("AGENTS_TOOLS", () => {
       ["my_work", {}],
       ["work_next", {}],
       ["work_done", { workId: WORK }],
+      ["work_events", { workId: WORK }],
       ["work_list", {}],
     ])("%s needs the agent of the connection", async (name, args) => {
       await expect(mine(name, args, null)).rejects.toMatchObject({
@@ -442,6 +445,29 @@ describe("AGENTS_TOOLS", () => {
         accountId: ACCOUNT,
         agentId: me.id,
       });
+    });
+
+    it("work_events uses the connected agent and limits the page", async () => {
+      const events = vi
+        .fn()
+        .mockResolvedValue({ events: [], nextAfter: null, incomplete: false });
+      instances.set(ReadAgentWorkUseCase, { events });
+      expect(
+        dataOf(await mine("work_events", { workId: WORK, after: 11 })),
+      ).toEqual({ events: [], nextAfter: null, incomplete: false });
+      expect(events).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workId: WORK,
+          accountId: ACCOUNT,
+          agentId: me.id,
+          after: 11,
+          limit: 50,
+        }),
+      );
+      await expect(
+        mine("work_events", { workId: WORK, limit: 101 }),
+      ).rejects.toThrow();
+      expect(events).toHaveBeenCalledOnce();
     });
 
     it("work_next gives the next work and until when, or why there is none", async () => {

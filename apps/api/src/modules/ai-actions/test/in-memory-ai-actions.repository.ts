@@ -14,7 +14,6 @@ import {
 import type {
   AgentActionStats,
   AiActionListFilter,
-  AiActionRef,
   AiActionTransition,
   CreateAiActionData,
   IAiActionsRepository,
@@ -350,12 +349,6 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
       ),
       ran: refs((row) => isOld(row) && hasRun(row)),
     };
-  }
-
-  /** Set by a spec: the queue of the agents is not in here. */
-  untold: AiActionRef[] = [];
-  async listUntoldInternal(): Promise<AiActionRef[]> {
-    return this.untold;
   }
 
   async findOpenHandoffs(

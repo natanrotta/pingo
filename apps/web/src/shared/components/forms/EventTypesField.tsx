@@ -10,6 +10,7 @@ interface EventTypesFieldProps<Type extends AccountEventType> {
   options: readonly Type[];
   value: readonly Type[];
   onChange: (value: Type[]) => void;
+  labels?: Partial<Record<Type, string>>;
   error?: string;
 }
 
@@ -19,6 +20,7 @@ export function EventTypesField<Type extends AccountEventType>({
   options,
   value,
   onChange,
+  labels,
   error,
 }: EventTypesFieldProps<Type>) {
   const { t } = useTranslation("webhooks");
@@ -54,7 +56,7 @@ export function EventTypesField<Type extends AccountEventType>({
               {types.map((type) => (
                 <CheckboxField
                   key={type}
-                  label={t(`events.${type}`)}
+                  label={labels?.[type] ?? t(`events.${type}`)}
                   checked={value.includes(type)}
                   onChange={(isOn) =>
                     onChange(

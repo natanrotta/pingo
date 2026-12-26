@@ -95,6 +95,16 @@ describe("events_list", () => {
     ]);
   });
 
+  it("includes scheduled outcomes only by name and with both modules", async () => {
+    const types = ["scheduled_message.failed"];
+    await call({});
+    await call({ types }, ["INBOX"]);
+    await call({ types }, ["INBOX", "SCHEDULED_MESSAGES"]);
+    expect(feed.list.mock.calls[0]![1].types).not.toContain(types[0]);
+    expect(feed.list.mock.calls[1]![1].types).toEqual([]);
+    expect(feed.list.mock.calls[2]![1].types).toEqual(types);
+  });
+
   it("gives the notices of waiting chats only by name", async () => {
     await call({});
     expect(feed.list.mock.calls[0]![1].types).not.toContain("chats.waiting");

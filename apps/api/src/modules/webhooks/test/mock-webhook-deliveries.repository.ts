@@ -34,9 +34,9 @@ export const mockWebhookDeliveriesRepository = () => ({
     .mockResolvedValue([]),
   markDelivered: vi
     .fn<IWebhookDeliveriesRepository["markDelivered"]>()
-    .mockResolvedValue(undefined),
+    .mockResolvedValue(true),
   markFailed: vi
     .fn<IWebhookDeliveriesRepository["markFailed"]>()
-    .mockResolvedValue(undefined),
+    .mockResolvedValue(true),
   purge: vi.fn<IWebhookDeliveriesRepository["purge"]>(),
 });

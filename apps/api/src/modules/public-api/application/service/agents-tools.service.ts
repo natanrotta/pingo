@@ -5,6 +5,7 @@ import {
   agentsListOutput,
   myWorkOutput,
   workListOutput,
+  workEventsOutput,
 } from "./agent-outputs";
 import {
   ADDS,
@@ -17,6 +18,7 @@ import { z } from "zod";
 import {
   AI_ACTION_STATUSES,
   AI_ACTION_VALID_HOURS,
+  MAX_WORK_EVENTS,
   isFeatureActive,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -29,6 +31,7 @@ import {
 import { DescribeAgentsUseCase } from "@modules/ai-actions/application/use-case/agents";
 import {
   FinishAgentWorkUseCase,
+  ReadAgentWorkUseCase,
   ListAgentWorksUseCase,
   TakeNextWorkUseCase,
 } from "@modules/ai-actions/application/use-case/works";
@@ -393,8 +396,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     name: "work_next",
     hints: ADDS,
     title: "Take the next work",
-    description:
-      "Takes the next work of your queue: a subject (a deal, a contact, a chat, the answer to a request of yours, a mass operation) and what happened to it: eventTypes and the ids of the records say it at once, events has each one, in order. It is yours until reservedUntil, 10 minutes: call work_done when you finish, or it goes back to the queue. For agents without a webhook; with one, the works are sent to it. work null means there is nothing to take now: nextAt says when the next one is due, and paused that your queue is stopped.",
+    description: `Use work_next when you have no webhook. It reserves one work for 10 minutes, until reservedUntil. Call work_done with data.workId before then or the work can be queued again. For agent.work, data.subject identifies a deal, contact, chat, batch or device. data.eventTypes lists the types. data.events includes up to ${MAX_WORK_EVENTS} events in order. If data.moreEvents is positive, use work_events with data.workId to read all available events. For action.decided, read data.actionId, decision and result instead. When work is null, check paused and nextAt.`,
     readOnly: false,
     inputSchema: {
       type: "object",
@@ -446,6 +448,44 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
       return plain({ workId, status: "done" });
     },
   },
+  answering({
+    name: "work_events",
+    hints: READS,
+    output: workEventsOutput,
+    title: "Events of one work",
+    description:
+      "Read all available events of your work by workId, in sequence order. Pass nextAfter as after until null. Incomplete means some references expired or predate full tracking. Action decisions are separate messages.",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        workId: { type: "string" },
+        after: { type: "integer", minimum: 0, maximum: 2147483647 },
+        limit: { type: "integer", minimum: 1, maximum: 100 },
+      },
+      required: ["workId"],
+      additionalProperties: false,
+    },
+    run: async (raw, { access, agent }) => {
+      const { id } = agentOf(agent);
+      const page = z
+        .object({
+          workId: z.string().uuid(),
+          after: z.number().int().min(0).max(2147483647).default(0),
+          limit: z.number().int().min(1).max(100).default(50),
+        })
+        .strict()
+        .parse(raw);
+      return wholeUntrusted(
+        await container.resolve(ReadAgentWorkUseCase).events({
+          ...page,
+          accountId: access.accountId,
+          agentId: id,
+          ...(access.features && { modules: access.features }),
+        }),
+      );
+    },
+  }),
   answering({
     name: "work_list",
     hints: READS,

@@ -118,13 +118,13 @@
     "urlHelp": "Copy the agent URL and use it as the address of the MCP server. It is how Pingo knows who is acting.",
     "urlAfterSave": "The agent URL shows up here after you save.",
     "webhook": "Agent webhook",
-    "webhookHelp": "Optional. It receives what the agent hears and the answer to each approval request; data.eventTypes says which event happened. With no URL, it takes the queue through the MCP. When you save a new URL, the secret is shown once.",
+    "webhookHelp": "Optional. The webhook receives the selected events. Check data.eventTypes for their types. Without a URL, the agent fetches work through MCP. Saving a new URL shows the secret once.",
     "active": "Agent on",
     "activeOn": "It can act and open requests.",
     "activeOff": "Everything it tries is refused. The approvals it asked for are cancelled and what waited in its queue is discarded.",
     "errors": {
       "name": "Enter a name.",
-      "webhook": "Use a URL that starts with https://."
+      "webhook": "Use HTTPS on port 443 or a port of 1024 or higher."
     },
     "delete": "Delete",
     "deleteConfirm": {
@@ -155,9 +155,40 @@
       "devicesError": "Could not load the devices. Try again in a moment.",
       "deletedDevice": "A device you chose was deleted and no longer tells the agent.",
       "noDevice": "Choose at least one device.",
+      "decision": "Request approved, refused or expired",
+      "pull": "Without a webhook, the agent uses work_next and has 10 minutes to call work_done. Unconfirmed work returns to the queue for up to 8 attempts.",
       "confirmsDone": "It ends only when the agent confirms",
       "confirmsDoneHint": "Each delivery stays with it until it calls work_done. With no answer in 30 minutes, it shows as No answer. When off, it is enough that the webhook accepts it.",
       "waitingNote": "The notice of waiting chats only works on devices whose \"Scheduled webhook\" is on, in the Webhooks tab of the device. The limits are the ones set there."
+    },
+    "trace": {
+      "show": "View details",
+      "hide": "Hide details",
+      "events": "Events",
+      "executions": "Executions",
+      "attempts": "Attempts",
+      "error": "Could not refresh details.",
+      "incomplete": "Some events expired or were not linked by the previous version.",
+      "noEvents": "No events available for this work.",
+      "noAttempts": "No attempts recorded in the last 30 days.",
+      "noActions": "No actions linked to this work.",
+      "openAction": "Open execution",
+      "openDecision": "Open approval request",
+      "copyEvent": "Copy event ID",
+      "copyAttempt": "Copy attempt ID",
+      "accepted": "Accepted by webhook",
+      "confirmed": "Agent confirmed completion on {{date}}",
+      "outcomes": {
+        "sending": "Sending",
+        "reserved": "Reserved",
+        "accepted": "Accepted by webhook",
+        "confirmed": "Confirmed",
+        "retry": "Retry",
+        "failed": "Failed",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted"
+      }
     },
     "queue": {
       "description": "What waits for the agent, what is with it and what has ended.",
@@ -183,13 +214,16 @@
         "title": "Nothing in the queue yet",
         "description": "What the agent hears shows up here as soon as it happens."
       },
-      "more_one": "{{count}} more event",
-      "more_other": "{{count}} more events",
+      "copyId": "Copy work ID",
+      "stale": "Could not refresh the queue. The data shown may be out of date.",
+      "events_one": "{{count}} event",
+      "events_other": "{{count}} events",
       "attempts_one": "{{count}} attempt",
       "attempts_other": "{{count}} attempts",
       "did": "What it did: {{actions}}",
       "summary": "The agent said: {{summary}}",
       "when": {
+        "check": "Next check at {{date}}",
         "goes": "Goes on {{date}}",
         "waits": "Waiting its turn",
         "given": "Delivered on {{date}}",
@@ -214,6 +248,7 @@
         "discarded": "Discarded"
       },
       "stops": {
+        "expired": "delivery expired",
         "loop": "Too many deliveries on the same subject in an hour: Pingo held it to avoid a loop between agents, or with a bot on the other side",
         "paused": "the queue was paused",
         "agent_off": "the agent was turned off",

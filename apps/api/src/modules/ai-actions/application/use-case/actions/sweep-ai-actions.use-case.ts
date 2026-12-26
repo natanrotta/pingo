@@ -18,15 +18,10 @@ const ASK_AGAIN_MS = 60 * 1000;
 /** Longer than any run: the queue gives up on a job after 5 minutes. */
 export const INTERRUPTED_MS = 10 * 60 * 1000;
 
-/** A decision is told right after it: past this, its job was lost. */
-const UNTOLD_MS = 60 * 1000;
-/** Older than this, it is not news any more: `actions_get` says it. */
-const TELL_WITHIN_MS = 60 * 60 * 1000;
-
 /** What only time changes in the actions: a request nobody answered, one
  *  approved whose run was lost, and one whose run ended midway. That one is
- *  not run again: nobody knows whether it was done, and a person says so. And
- *  the ones that ended and whose agent was not told. */
+ *  not run again: nobody knows whether it was done, and a person says so. Terminal
+ *  decisions enqueue their work in the transaction of the change. */
 @injectable()
 export class SweepAiActionsUseCase {
   constructor(
@@ -64,14 +59,6 @@ export class SweepAiActionsUseCase {
     );
     await this.move(ran, ["approved"], { status: "executed" }, (action) =>
       this.notifier.notify(action.accountId, action.id),
-    );
-    const untold = await this.actions.listUntoldInternal(
-      new Date(now.getTime() - TELL_WITHIN_MS),
-      new Date(now.getTime() - UNTOLD_MS),
-      LIMIT,
-    );
-    await this.each(untold, ({ accountId, id }) =>
-      this.notifier.notify(accountId, id),
     );
     if (interrupted.length > 0) {
       this.logger.warn(

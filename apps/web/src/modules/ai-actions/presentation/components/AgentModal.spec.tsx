@@ -11,6 +11,9 @@ const repositories = vi.hoisted(() => ({
     update: vi.fn(),
     remove: vi.fn(),
     listWorks: vi.fn(),
+    workEvents: vi.fn(),
+    workAttempts: vi.fn(),
+    workExecutions: vi.fn(),
     resendWork: vi.fn(),
   },
   devices: { list: vi.fn() },
@@ -51,10 +54,13 @@ beforeEach(() => {
 
 describe("AgentModal: what it hears", () => {
   it("saves the events, the origins with no owner and how a delivery ends", async () => {
-    await openTab("O que ele ouve");
+    await openTab(
+      "O que ele ouve",
+      makeAgent({ responseWebhookUrl: "https://a.example/hook" }),
+    );
     expect(
       screen.getByRole("checkbox", {
-        name: "Pedido decidido, vencido ou cancelado",
+        name: "Pedido aprovado, recusado ou vencido",
       }),
     ).toBeChecked();
     // What agents ask for never wakes one.
@@ -111,6 +117,12 @@ describe("AgentModal: the queue", () => {
 
   it("says where the notice of waiting chats is turned on", async () => {
     await openTab("O que ele ouve");
+    expect(screen.getByText(/work_next/)).toHaveTextContent("10 minutos");
+    expect(
+      screen.queryByRole("checkbox", {
+        name: "Só termina quando o agente confirma",
+      }),
+    ).not.toBeInTheDocument();
     const where = /"Webhook programável" ligado/;
     expect(screen.queryByText(where)).not.toBeInTheDocument();
     await userEvent.click(
@@ -119,6 +131,90 @@ describe("AgentModal: the queue", () => {
       }),
     );
     expect(screen.getByText(where)).toBeInTheDocument();
+  });
+
+  it("traces events, actions and paginated retries without treating HTTP acceptance as work_done", async () => {
+    agents.listWorks.mockResolvedValue({
+      items: [
+        makeAgentWork({
+          id: "w",
+          status: "done",
+          via: "webhook",
+          confirmedAt: null,
+          actions: [{ id: "act", title: "Criar negócio", status: "executed" }],
+        }),
+      ],
+      nextCursor: null,
+    });
+    agents.workEvents.mockResolvedValue({
+      events: [
+        {
+          type: "contact.created",
+          eventId: "e1",
+          seq: 100,
+          timestamp: AGENT.createdAt,
+          source: "dashboard",
+          data: {},
+        },
+      ],
+      incomplete: true,
+      nextAfter: null,
+    });
+    const attempt = {
+      id: "try2",
+      via: "webhook",
+      attempt: 2,
+      outcome: "accepted",
+      startedAt: AGENT.createdAt,
+      httpCode: 200,
+    };
+    agents.workExecutions.mockResolvedValue({
+      items: [
+        {
+          id: "act",
+          title: "Criar negócio",
+          status: "executed",
+          createdAt: AGENT.createdAt,
+        },
+      ],
+      nextCursor: null,
+    });
+    agents.workAttempts
+      .mockResolvedValueOnce({ items: [attempt], nextCursor: "page2" })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            ...attempt,
+            id: "try1",
+            attempt: 1,
+            outcome: "retry",
+            httpCode: 503,
+          },
+        ],
+        nextCursor: null,
+      });
+    await openTab("Fila");
+    expect(await screen.findByText("Aceito pelo webhook")).toBeVisible();
+    expect(agents.workAttempts).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    expect(await screen.findByText(/Parte dos eventos expirou/)).toBeVisible();
+    expect(screen.getByText(/#100/)).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Execuções" }));
+    expect(
+      await screen.findByRole("link", { name: "Criar negócio" }),
+    ).toHaveAttribute("href", "/ai-actions?tab=history&action=act");
+    await userEvent.click(screen.getByRole("tab", { name: "Tentativas" }));
+    expect(await screen.findByText("HTTP 200")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Carregar mais" }),
+    );
+    expect(await screen.findByText("HTTP 503")).toBeVisible();
+    expect(agents.workAttempts).toHaveBeenLastCalledWith(
+      "a1",
+      "w",
+      "page2",
+      expect.anything(),
+    );
   });
 
   it("shows where each item stands, and sends again what stopped", async () => {
@@ -165,12 +261,17 @@ describe("AgentModal: the queue", () => {
     ) as HTMLElement;
     expect(within(held).getByText("Segurado")).toBeInTheDocument();
     expect(held).toHaveTextContent("evitar um ciclo entre agentes");
-    expect(within(held).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(held).queryByRole("button", { name: "Reenviar" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(held).getByRole("button", { name: "Copiar ID do trabalho" }),
+    ).toBeInTheDocument();
     const failed = screen
       .getByText("Conversa · Bia")
       .closest("li") as HTMLElement;
     expect(failed).toHaveTextContent(
-      "Conversa mudou de responsável · mais 2 eventos",
+      "Conversa mudou de responsável · 3 eventos",
     );
     expect(failed).toHaveTextContent("6 tentativas · o destino demorou demais");
 
@@ -195,6 +296,27 @@ describe("AgentModal: the queue", () => {
       within(failed).getByRole("button", { name: "Reenviar" }),
     );
     expect(agents.resendWork).toHaveBeenCalledWith("a1", "w2");
+  });
+
+  it("shows the first failed attempt while the webhook waits to retry", async () => {
+    agents.listWorks.mockResolvedValue({
+      items: [
+        makeAgentWork({
+          status: "queued",
+          attempts: 1,
+          error: "timeout",
+          dueAt: new Date(Date.now() + 60000).toISOString(),
+        }),
+      ],
+      nextCursor: null,
+    });
+    await openTab("Fila");
+    expect(await screen.findByText(/Próxima verificação/)).toHaveTextContent(
+      "1 tentativa · o destino demorou demais",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Reenviar" }),
+    ).not.toBeInTheDocument();
   });
 
   it("pauses only after saying what is lost, and is back in one click", async () => {

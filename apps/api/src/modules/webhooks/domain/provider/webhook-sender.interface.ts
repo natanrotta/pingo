@@ -17,6 +17,7 @@ export type WebhookResult =
       ok: false;
       /** A later attempt may work. */
       retryable: boolean;
+      retryAfterMs?: number;
       statusCode: number | null;
       error: "timeout" | "network_error" | "blocked_url" | "http_error";
     };

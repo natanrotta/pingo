@@ -27,3 +27,11 @@ export const AgentWorkParamsSchema = z.object({
   id: z.string().uuid(),
   workId: z.string().uuid(),
 });
+
+export const WorkEventsQuery = z
+  .object({
+    after: z.coerce.number().int().min(0).max(2147483647).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export const WorkAttemptsQuery = ListAgentWorksDTOSchema.omit({ open: true });
