@@ -5,6 +5,7 @@ import { useEnterOnChange, useSlidingIndicator } from "@/shared/lib/motion";
 export interface PageTabItem {
   value: string;
   label: string;
+  icon?: ReactNode;
   /** The gray count after the label (`.tab .n`). */
   count?: number;
   /** A small red dot: something in this tab needs attention (a failing webhook). */
@@ -70,6 +71,7 @@ export const PageTabs = memo(function PageTabs({
         aria-label={ariaLabel}
         data-cy="page-tabs"
         position="relative"
+        {...(items.some((item) => item.icon) ? { gap: 1 } : {})}
         h="12"
         px={px}
         overflowX="auto"
@@ -100,9 +102,21 @@ export const PageTabs = memo(function PageTabs({
             key={item.value}
             value={item.value}
             disabled={item.disabled}
+            {...(item.icon
+              ? {
+                  fontSize: "md",
+                  px: { base: 1, md: 2.5 },
+                  gap: { base: 1, md: 2 },
+                }
+              : {})}
             h="full"
             flexShrink={0}
           >
+            {item.icon && (
+              <chakra.span display="inline-flex" fontSize="lg" aria-hidden>
+                {item.icon}
+              </chakra.span>
+            )}
             {item.label}
             {item.count !== undefined ? (
               <chakra.span

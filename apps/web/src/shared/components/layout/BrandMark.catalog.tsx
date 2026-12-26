@@ -1,5 +1,9 @@
 import { Box, Flex } from "@chakra-ui/react";
-import type { CatalogEntry } from "../catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 import { PageHeader } from "../ui/PageHeader";
 import { AppVersion } from "./AppVersion";
 import { BrandMark } from "./BrandMark";
@@ -20,7 +24,23 @@ function Identity() {
   );
 }
 
+const Header = editable(PageHeader, { title: "text", description: "text" });
+function HeadingExample({ brand = false }: { brand?: boolean }) {
+  return (
+    <Box px="6" pt="6">
+      <Header
+        title="Dispositivos"
+        description="Gerencie as conexões da sua equipe."
+        leading={brand ? <BrandMark decorative /> : undefined}
+      />
+    </Box>
+  );
+}
+
 export default {
+  preview: "block",
+  example: sample("PageHeader · props", () => <HeadingExample />),
+  variants: [sample("Com marca", () => <HeadingExample brand />)],
   id: "shell",
   title: "Marca e estrutura",
   group: "layout",

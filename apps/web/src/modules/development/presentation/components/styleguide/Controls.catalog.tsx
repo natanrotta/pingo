@@ -11,7 +11,11 @@ import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { ColorModeToggle } from "@/shared/components/ui/ColorModeToggle";
 import { LanguageSelector } from "@/shared/components/ui/LanguageSelector";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function ControlSection() {
   const languageOptions = useChangeLanguage();
@@ -63,7 +67,56 @@ function ControlSection() {
   );
 }
 
+const Save = editable(SaveButton, {
+  label: "text",
+  isDirty: true,
+  isSaving: false,
+  disabled: false,
+});
+function SaveAction({ saving = false }: { saving?: boolean }) {
+  const [saved, set] = useState(false);
+  return (
+    <Save
+      isDirty={!saved}
+      isSaving={saving}
+      onClick={() => set(true)}
+      label={saved ? "Salvo" : "Salvar"}
+    />
+  );
+}
+const Menu = editable(ActionMenu, {
+  items: { items: { label: "text", isDanger: false, isDisabled: false } },
+  triggerLabel: "text",
+  disabled: false,
+});
+function MenuExample() {
+  const [selected, set] = useState("");
+  return (
+    <Flex align="center" gap="2">
+      <Menu
+        triggerLabel="Ações"
+        items={[
+          { label: "Editar", onClick: () => set("Editando") },
+          {
+            label: "Arquivar",
+            isDanger: true,
+            onClick: () => set("Arquivado"),
+          },
+        ]}
+      />
+      {selected}
+    </Flex>
+  );
+}
+const Copy = editable(CopyButton, { value: "text", ariaLabel: "text" });
+
 export default {
+  example: sample("ActionMenu · props", () => <MenuExample />),
+  variants: [
+    sample("Botão salvar", () => <SaveAction />),
+    sample("Copiar", () => <Copy value="pingo" ariaLabel="Copiar nome" />),
+  ],
+  states: [sample("Salvando", () => <SaveAction saving />)],
   id: "controls",
   title: "Controles",
   group: "acoes",

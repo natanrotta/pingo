@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Flex, Stack, Text } from "@chakra-ui/react";
 import { EmojiPicker } from "@/shared/components/ui/EmojiPicker";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 /** The emoji button of a composer: a grid of common emojis, by keyboard
  *  too; and how it looks disabled. */
@@ -29,7 +33,31 @@ function EmojiPickers() {
   );
 }
 
+const Picker = editable(EmojiPicker, { label: "text", isDisabled: false });
+function EmojiExample({
+  disabled = false,
+  initial = "",
+}: {
+  disabled?: boolean;
+  initial?: string;
+}) {
+  const [picked, set] = useState(initial);
+  return (
+    <Flex gap="2" align="center">
+      <Picker
+        label="Emoji"
+        isDisabled={disabled}
+        onSelect={(emoji) => set(picked + emoji)}
+      />
+      <Text>{picked}</Text>
+    </Flex>
+  );
+}
+
 export default {
+  example: sample("EmojiPicker · props", () => <EmojiExample />),
+  variants: [sample("Com mensagem", () => <EmojiExample initial="Olá!" />)],
+  states: [sample("Desabilitado", () => <EmojiExample disabled />)],
   id: "emoji",
   title: "Emojis",
   group: "conversas",

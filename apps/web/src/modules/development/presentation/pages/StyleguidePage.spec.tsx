@@ -1,3 +1,8 @@
+import {
+  CatalogEditor,
+  type CatalogEditorProps,
+} from "@/shared/components/catalog/entry";
+import { catalog, firstPage } from "../hooks/useCatalog";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -9,7 +14,7 @@ vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({ user: null, updateProfile: vi.fn() }),
 }));
 
-const { StyleguidePage } = await import("./StyleguidePage");
+const { StyleguideGallery, StyleguidePage } = await import("./StyleguidePage");
 
 function section(id: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(
@@ -19,9 +24,9 @@ function section(id: string): HTMLElement {
   return element;
 }
 
-describe("StyleguidePage", () => {
+describe("StyleguideGallery", () => {
   it("demonstrates a partial failure followed by a windowed table", async () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
     const table = within(section("components")).getByRole("table", {
       name: "Dispositivos",
     });
@@ -35,7 +40,7 @@ describe("StyleguidePage", () => {
   });
 
   it("renders every section", () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
 
     for (const id of [
       "typography",
@@ -58,7 +63,7 @@ describe("StyleguidePage", () => {
   });
 
   it("lists the chat tokens with the others", () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
 
     expect(within(section("colors")).getByText("chat.out")).toBeInTheDocument();
     expect(
@@ -67,7 +72,7 @@ describe("StyleguidePage", () => {
   });
 
   it("draws the agents' pieces: avatars, the assignee menu, the banner and the menu's count", () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
     const agents = within(section("agents"));
 
     for (const name of [
@@ -96,7 +101,7 @@ describe("StyleguidePage", () => {
   });
 
   it("draws every bubble specimen in both themes", () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
 
     for (const appearance of ["light", "dark"]) {
       const wall = document.querySelector<HTMLElement>(
@@ -112,7 +117,7 @@ describe("StyleguidePage", () => {
   });
 
   it("draws the actions of a message (an Instagram comment's too), the picker and the reply chip in both themes", () => {
-    renderWithProviders(<StyleguidePage />);
+    renderWithProviders(<StyleguideGallery />);
 
     for (const appearance of ["light", "dark"]) {
       const wall = document.querySelector<HTMLElement>(
@@ -129,6 +134,55 @@ describe("StyleguidePage", () => {
       expect(
         within(wall!).getAllByRole("button", { name: "Cancelar resposta" }),
       ).toHaveLength(2);
+    }
+  });
+});
+
+describe("StyleguidePage", () => {
+  it("resets edits on a new sample and keeps the comparison examples independent", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<StyleguidePage />, { initialEntries: [firstPage] });
+    const label = () => screen.getByLabelText("children");
+    expect(label()).toHaveValue("Salvar");
+    await user.clear(label());
+    await user.type(label(), "Enviar");
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Secundário" }));
+    expect(label()).toHaveValue("Exportar");
+    await user.click(screen.getByRole("tab", { name: "Comparar" }));
+    expect(screen.queryByLabelText("children")).toBeNull();
+    expect(screen.queryByText("Enviar")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Testar Button · props" }),
+    );
+    expect(label()).toHaveValue("Salvar");
+  });
+  it("provides editable fields for every example, variation and state", () => {
+    function Probe({ fields }: CatalogEditorProps) {
+      return <output>{Object.keys(fields).join(",")}</output>;
+    }
+    const examples = catalog.flatMap((entry) =>
+      entry.group === "fundamentos"
+        ? []
+        : [entry.example, ...entry.variants, ...(entry.states ?? [])].map(
+            (item) => ({ key: entry.id + "/" + item.name, item }),
+          ),
+    );
+    expect(new Set(examples.map((e) => e.key)).size).toBe(examples.length);
+    const { container } = renderWithProviders(
+      <CatalogEditor.Provider value={{ Editor: Probe, outlet: null }}>
+        {examples.map(({ key, item }) => (
+          <section data-example={key} key={key}>
+            {item.render()}
+          </section>
+        ))}
+      </CatalogEditor.Provider>,
+    );
+    for (const section of container.querySelectorAll("section[data-example]")) {
+      expect(
+        section.querySelector("output")?.textContent,
+        section.getAttribute("data-example") ?? "",
+      ).toBeTruthy();
     }
   });
 });

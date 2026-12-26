@@ -3,7 +3,7 @@ import { waitForSettledUi } from "../../fixtures/visual";
 import type { Page } from "@playwright/test";
 
 /**
- * Visual regression for the design system. The DEV-only `/dev/styleguide`
+ * Visual regression for the design system. The DEV-only `/dev/styleguide/galeria`
  * gallery renders every shared primitive in every state; each section and each
  * overlay is compared against a versioned baseline in light and dark.
  *
@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
  * assertion is "nothing moved that was not meant to".
  */
 
-const STYLEGUIDE_PATH = "/dev/styleguide";
+const STYLEGUIDE_PATH = "/dev/styleguide/galeria";
 const SECTIONS = [
   "typography",
   "colors",
@@ -31,7 +31,9 @@ const SCHEMES = ["light", "dark"] as const;
 
 async function openStyleguide(page: Page) {
   await page.goto(STYLEGUIDE_PATH);
-  await expect(page.getByRole("heading", { level: 1, name: "Styleguide" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Styleguide" }),
+  ).toBeVisible();
   await waitForSettledUi(page);
 }
 
@@ -62,7 +64,9 @@ for (const scheme of SCHEMES) {
 
     test("the confirmation dialog matches its baseline", async ({ page }) => {
       await openStyleguide(page);
-      await page.getByRole("button", { name: "Abrir confirmação", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Abrir confirmação", exact: true })
+        .click();
       const dialog = page.getByTestId("confirm-dialog");
       await expect(dialog).toBeVisible();
       await waitForSettledUi(page);

@@ -23,7 +23,11 @@ import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { rowMenuPlacement } from "@/shared/utils/menuPlacement";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 interface DemoDevice {
   id: string;
@@ -234,7 +238,64 @@ function Tables() {
   );
 }
 
+function DeviceTable({
+  rows,
+  grouped = false,
+  volume = false,
+}: {
+  rows: number;
+  grouped?: boolean;
+  volume?: boolean;
+}) {
+  const devices = RECOVERED_DEVICES.slice(0, rows);
+  const groups = grouped
+    ? GROUPS.map((group) => ({
+        ...group,
+        rows: devices.filter((device) => device.type.startsWith(group.key)),
+      })).filter((group) => group.rows.length)
+    : undefined;
+  return (
+    <Box h="16rem">
+      <DataTable
+        columns={COLUMNS}
+        rows={devices}
+        getRowId={(row) => row.id}
+        ariaLabel="Dispositivos"
+        groups={groups}
+        virtualize={volume}
+        empty={
+          <EmptyState
+            title="Nenhum dispositivo"
+            description="Adicione um número para começar."
+            size="sm"
+          />
+        }
+      />
+    </Box>
+  );
+}
+const TableExample = editable(
+  DeviceTable,
+  {
+    rows: { min: 0, max: RECOVERED_DEVICES.length },
+    grouped: false,
+    volume: false,
+  },
+  { scenario: true },
+);
+
 export default {
+  preview: "block",
+  example: sample("DataTable · props", () => (
+    <TableExample rows={DEVICES.length} />
+  )),
+  variants: [
+    sample("Agrupada", () => <TableExample grouped rows={DEVICES.length} />),
+    sample("Lista virtual", () => (
+      <TableExample volume rows={RECOVERED_DEVICES.length} />
+    )),
+  ],
+  states: [sample("Sem dados", () => <TableExample rows={0} />)],
   id: "table",
   title: "Tabelas e painéis",
   group: "dados",

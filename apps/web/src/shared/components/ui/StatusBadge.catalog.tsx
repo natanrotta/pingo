@@ -1,5 +1,3 @@
-import { FormField } from "../forms/FormField";
-import { SwitchRow } from "../forms/SwitchRow";
 import { useState } from "react";
 import { Flex, Stack } from "@chakra-ui/react";
 import { CountBadge } from "@/shared/components/ui/CountBadge";
@@ -7,7 +5,11 @@ import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { Tag } from "@/shared/components/ui/Tag";
 import { FiCode } from "@/shared/components/icons";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function PillsAndTags() {
   const [tags, setTags] = useState(["Oficial", "QR", "Instagram"]);
@@ -42,39 +44,46 @@ function PillsAndTags() {
   );
 }
 
-function EditBadge() {
-  const [label, setLabel] = useState("Conectado");
-  const [live, setLive] = useState(true);
-  const [dot, setDot] = useState(true);
-  return (
-    <Stack gap="4">
-      <Flex justify="center" py="6">
-        <StatusBadge
-          label={label}
-          status="success"
-          isLive={live}
-          hideDot={!dot}
-        />
-      </Flex>
-      <FormField label="Rótulo" value={label} onChange={setLabel} />
-      <SwitchRow
-        isFlush
-        label="Mostrar ponto"
-        checked={dot}
-        onChange={setDot}
-      />
-      <SwitchRow
-        isFlush
-        label="Ao vivo"
-        checked={live}
-        onChange={setLive}
-        isDisabled={!dot}
-      />
-    </Stack>
-  );
-}
+const Pill = editable(StatusBadge, {
+  label: "text",
+  status: ["success", "info", "scheduled", "warning", "error", "neutral"],
+  isPending: false,
+  isLive: false,
+  hideDot: false,
+});
+const Label = editable(Tag, { children: "text" });
+const Count = editable(CountBadge, {
+  count: { min: 0, max: 999 },
+  max: { min: 1, max: 999 },
+  variant: ["solid", "subtle"],
+});
 
 export default {
+  avoid: "Não dependa apenas da cor para comunicar um estado.",
+
+  example: sample("StatusBadge · props", () => (
+    <Pill label="Conectado" status="success" />
+  )),
+  variants: [
+    sample("Com ponto", () => (
+      <>
+        <Pill status="info" label="Enviado" />
+        <Pill status="success" label="Ativo" isLive />
+      </>
+    )),
+    sample("Sem ponto", () => (
+      <Pill status="neutral" label="Rascunho" hideDot />
+    )),
+    sample("Agendado", () => <Pill status="scheduled" label="Agendada" />),
+    sample("Etiqueta", () => <Label>Oficial</Label>),
+    sample("Contador", () => <Count count={120} max={99} variant="solid" />),
+  ],
+  states: [
+    sample("Em andamento", () => (
+      <Pill status="info" label="Pareando" isPending />
+    )),
+    sample("Falha", () => <Pill status="error" label="Falhou" />),
+  ],
   id: "tags",
   title: "Status, tags e contadores",
   group: "dados",
@@ -83,5 +92,4 @@ export default {
   rule: "Use StatusBadge para um estado, Tag para uma categoria e CountBadge para quantidades.",
   order: 100,
   Preview: PillsAndTags,
-  Playground: EditBadge,
 } satisfies CatalogEntry;

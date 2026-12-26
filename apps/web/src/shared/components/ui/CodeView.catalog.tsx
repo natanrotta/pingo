@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Box, Stack } from "@chakra-ui/react";
 import { CodeView } from "@/shared/components/ui/CodeView";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function Code() {
   const [html, setHtml] = useState(
@@ -23,7 +27,37 @@ function Code() {
   );
 }
 
+const Editor = editable(
+  CodeView,
+  { value: "text", ariaLabel: "text", isInvalid: false },
+  { bind: { value: "onChange" } },
+);
+function CodeExample({
+  initial,
+  invalid = false,
+}: {
+  initial: string;
+  invalid?: boolean;
+}) {
+  const [text, set] = useState(initial);
+  return (
+    <Editor
+      value={text}
+      onChange={set}
+      ariaLabel="Código HTML"
+      minH="8rem"
+      isInvalid={invalid}
+    />
+  );
+}
+
 export default {
+  preview: "block",
+  example: sample("CodeView · props", () => (
+    <CodeExample initial="<strong>Olá!</strong>" />
+  )),
+  variants: [sample("Vazio", () => <CodeExample initial="" />)],
+  states: [sample("Inválido", () => <CodeExample initial="<span" invalid />)],
   id: "code",
   title: "Editor de código",
   group: "formularios",

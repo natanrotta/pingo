@@ -12,7 +12,11 @@ import {
   FiType,
 } from "@/shared/components/icons";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function Switches() {
   const [mode, setMode] = useState<"reply" | "comment" | "note">("reply");
@@ -114,7 +118,50 @@ function Switches() {
   );
 }
 
+const TabsExample = editable(PageTabs, {
+  items: { items: { label: "text", disabled: false } },
+});
+function Sections() {
+  const [value, set] = useState("overview");
+  return (
+    <TabsExample
+      px={0}
+      value={value}
+      onChange={set}
+      ariaLabel="Seções"
+      items={[
+        { value: "overview", label: "Visão geral" },
+        { value: "events", label: "Eventos", count: 24 },
+        { value: "config", label: "Configurações" },
+      ]}
+    />
+  );
+}
+const Segment = editable(SegmentedControl<string>, {
+  options: { items: { label: "text", disabled: false } },
+  isFitted: false,
+  variant: ["track", "grid", "card"],
+});
+function Period({ grid = false }: { grid?: boolean }) {
+  const [value, set] = useState("7");
+  return (
+    <Segment
+      value={value}
+      onChange={set}
+      variant={grid ? "grid" : "track"}
+      ariaLabel="Período"
+      options={["7", "30", "90"].map((n) => ({ label: n + " dias", value: n }))}
+    />
+  );
+}
+
 export default {
+  preview: "block",
+  example: sample("PageTabs · props", () => <Sections />),
+  variants: [
+    sample("Controle segmentado", () => <Period />),
+    sample("Grade", () => <Period grid />),
+  ],
   id: "tabs",
   title: "Abas e seleção segmentada",
   group: "navegacao",

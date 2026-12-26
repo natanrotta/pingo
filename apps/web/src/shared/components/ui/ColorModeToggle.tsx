@@ -5,13 +5,14 @@ import { FiMoon, FiSun } from "@/shared/components/icons";
 import type { IconType } from "@/shared/components/icons";
 import { useTranslation } from "react-i18next";
 import {
+  outlinedTrack,
   segmentedItem,
   segmentedTrack,
 } from "@/shared/components/ui/segmented";
 
 interface ColorModeToggleProps {
   /** `pill` on the auth screens, `rounded` inside a settings card. */
-  shape?: "pill" | "rounded";
+  shape?: "pill" | "rounded" | "labeled";
 }
 
 type Mode = "dark" | "light";
@@ -29,9 +30,11 @@ function ColorModeToggleComponent({ shape = "rounded" }: ColorModeToggleProps) {
     { mode: "light", icon: FiSun, label: t("theme.light") },
   ];
 
+  const labeled = shape === "labeled";
+  if (labeled) options.reverse();
   return (
     <Flex
-      {...segmentedTrack}
+      {...(labeled ? outlinedTrack : segmentedTrack)}
       borderRadius={shape === "pill" ? "full" : segmentedTrack.borderRadius}
     >
       {options.map(({ mode, icon: ModeIcon, label }) => {
@@ -44,15 +47,27 @@ function ColorModeToggleComponent({ shape = "rounded" }: ColorModeToggleProps) {
             aria-pressed={isActive}
             data-cy={`color-mode-${mode}`}
             onClick={() => setColorMode(mode)}
-            display="grid"
+            display={labeled ? "flex" : "grid"}
             placeItems="center"
-            w={shape === "pill" ? "38px" : "36px"}
+            gap={labeled ? "1" : undefined}
+            w={labeled ? "auto" : shape === "pill" ? "38px" : "36px"}
             {...segmentedItem(isActive)}
+            {...(labeled
+              ? {
+                  bg: isActive ? "bg.brand.subtle" : "transparent",
+                  boxShadow: "none",
+                }
+              : {})}
             borderRadius={shape === "pill" ? "full" : "7px"}
           >
             <Icon boxSize={3.5}>
               <ModeIcon />
             </Icon>
+            {labeled && (
+              <chakra.span hideBelow="md">
+                {t("settings:preferences.theme." + mode)}
+              </chakra.span>
+            )}
           </chakra.button>
         );
       })}

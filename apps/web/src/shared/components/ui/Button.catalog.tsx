@@ -1,10 +1,13 @@
-import { useState } from "react";
-import { FormField } from "../forms/FormField";
-import { SelectField } from "../forms/SelectField";
-import { SwitchRow } from "../forms/SwitchRow";
+import { FiPlus } from "../icons";
+import { useState, useEffect } from "react";
 import { Button, Code, Flex, Stack } from "@chakra-ui/react";
 import { buttonRecipe } from "@pingo/theme";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  CatalogBindings,
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 const buttonVariants = Object.keys(buttonRecipe.variants?.variant ?? {});
 const BUTTON_SIZES = ["2xs", "xs", "sm", "md", "lg"] as const;
@@ -51,54 +54,103 @@ function ButtonSection() {
   );
 }
 
-function EditButton() {
-  const [label, setLabel] = useState("Salvar");
-  const [variant, setVariant] = useState("solid");
-  const [disabled, setDisabled] = useState(false);
-  const [loading, setLoading] = useState(false);
+const ExampleButton = editable(Button, {
+  children: "text",
+  variant: buttonVariants,
+  size: BUTTON_SIZES,
+  loading: false,
+  disabled: false,
+});
+function SaveExample() {
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!saving) return;
+    const timer = window.setTimeout(() => setSaving(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [saving]);
   return (
-    <Stack gap="5">
-      <Flex align="center" justify="center" minH="120px">
-        <Button
-          variant={variant as "solid"}
-          disabled={disabled}
-          loading={loading}
-          colorPalette="brand"
+    <Flex gap="3">
+      <CatalogBindings value={{ loading: setSaving }}>
+        <ExampleButton
+          variant="solid"
+          loading={saving}
+          onClick={() => setSaving(true)}
         >
-          {label}
-        </Button>
-      </Flex>
-      <FormField label="Texto do botão" value={label} onChange={setLabel} />
-      <SelectField
-        label="Variante"
-        value={variant}
-        onChange={setVariant}
-        options={buttonVariants.map((value) => ({ value, label: value }))}
-      />
-      <SwitchRow
-        isFlush
-        label="Desabilitado"
-        checked={disabled}
-        onChange={setDisabled}
-      />
-      <SwitchRow
-        isFlush
-        label="Carregando"
-        checked={loading}
-        onChange={setLoading}
-      />
-    </Stack>
+          Salvar alterações
+        </ExampleButton>
+      </CatalogBindings>
+      <ExampleButton variant="outline" onClick={() => setSaving(false)}>
+        Cancelar
+      </ExampleButton>
+    </Flex>
   );
 }
 
 export default {
+  avoid: "Evite duas ações primárias lado a lado e rótulos genéricos como OK.",
+
+  example: sample("Button · props", () => (
+    <ExampleButton variant="solid" size="sm" colorPalette="brand">
+      Salvar
+    </ExampleButton>
+  )),
+  variants: [
+    sample(
+      "Salvar com carregamento",
+      () => <SaveExample />,
+      "Clique para ver o carregamento.",
+    ),
+    sample(
+      "Primário",
+      () => <ExampleButton variant="solid">Criar contato</ExampleButton>,
+      "Ação principal",
+    ),
+    sample(
+      "Secundário",
+      () => <ExampleButton variant="outline">Exportar</ExampleButton>,
+      "Ação de apoio",
+    ),
+    sample(
+      "Sutil",
+      () => <ExampleButton variant="subtle">Duplicar</ExampleButton>,
+      "Ação de peso médio",
+    ),
+    sample(
+      "Fantasma",
+      () => <ExampleButton variant="ghost">Cancelar</ExampleButton>,
+      "Ação de baixo peso",
+    ),
+    sample(
+      "Perigo",
+      () => (
+        <ExampleButton variant={"danger" as "solid"}>Excluir</ExampleButton>
+      ),
+      "Ação destrutiva, sempre com confirmação",
+    ),
+    sample(
+      "Com ícone",
+      () => (
+        <ExampleButton>
+          <FiPlus />
+          Adicionar
+        </ExampleButton>
+      ),
+      "Ícone antes do rótulo",
+    ),
+  ],
+  states: [
+    sample("Carregando", () => <ExampleButton loading>Salvando</ExampleButton>),
+    sample("Desabilitado", () => (
+      <ExampleButton disabled>Continuar</ExampleButton>
+    )),
+  ],
   id: "buttons",
-  title: "Botões",
+  title: "Botão",
   group: "acoes",
   components: ["Button"],
-  description: "Tamanhos, variantes e estados da receita de botões do tema.",
+  description:
+    "Dispara uma ação. Use o primário para a ação principal da tela e o secundário ou fantasma para as demais.",
   rule: "Use uma ação principal por contexto. Durante o envio, mantenha o botão em loading.",
   order: 30,
   Preview: ButtonSection,
-  Playground: EditButton,
 } satisfies CatalogEntry;

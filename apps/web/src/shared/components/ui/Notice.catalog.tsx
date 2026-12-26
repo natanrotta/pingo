@@ -4,7 +4,11 @@ import { Notice } from "@/shared/components/ui/Notice";
 import { EntityCardSkeleton } from "@/shared/components/skeletons/EntityCardSkeleton";
 import { SectionCardSkeleton } from "@/shared/components/skeletons/SectionCardSkeleton";
 import { FilterBarSkeleton } from "@/shared/components/skeletons/FilterBarSkeleton";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function StateSection() {
   return (
@@ -45,7 +49,45 @@ function StateSection() {
   );
 }
 
+const Alert = editable(Notice, {
+  title: "text",
+  children: "text",
+  tone: ["info", "warning", "error"],
+});
+const Empty = editable(EmptyState, {
+  title: "text",
+  description: "text",
+  size: ["sm", "md", "lg"],
+});
+
 export default {
+  preview: "block",
+  example: sample("Notice · props", () => (
+    <Alert tone="info" title="Importação">
+      Você pode continuar usando o painel.
+    </Alert>
+  )),
+  variants: [
+    sample("Atenção", () => (
+      <Alert tone="warning" title="Limite próximo">
+        Restam 10 envios.
+      </Alert>
+    )),
+    sample("Sem resultados", () => (
+      <Empty
+        title="Nenhum contato"
+        description="Ajuste os filtros de busca."
+        size="sm"
+      />
+    )),
+  ],
+  states: [
+    sample("Erro", () => (
+      <Alert tone="error" title="Sem conexão">
+        Tente novamente em instantes.
+      </Alert>
+    )),
+  ],
   id: "states",
   title: "Estados",
   group: "feedback",
