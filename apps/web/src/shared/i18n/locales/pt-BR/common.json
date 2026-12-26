@@ -16,6 +16,7 @@
     "copyFailed": "Não foi possível copiar"
   },
   "nav": {
+    "styleguide": "Style guide",
     "aiActions": "Ações da IA",
     "devices": "Dispositivos",
     "settings": "Configurações",

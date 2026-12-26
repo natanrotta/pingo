@@ -2,6 +2,7 @@ import { matchPath } from "react-router-dom";
 import {
   FiFileText,
   FiKanban,
+  FiLayers,
   FiMail,
   FiMessageCircle,
   FiSmartphone,
@@ -19,10 +20,12 @@ export interface NavigationItem {
     | "emailMarketing"
     | "devices"
     | "templates"
-    | "aiActions";
+    | "aiActions"
+    | "styleguide";
   labelKey: string;
   to: string;
   icon: IconType;
+  badge?: string;
   /** Wears the dot when a chat of the account has a message not read. */
   showsUnread?: boolean;
 }
@@ -78,6 +81,17 @@ export const navigationItems: NavigationItem[] = [
   },
 ];
 
+// The guide lives behind the authenticated layout, outside account modules.
+if (import.meta.env.DEV && import.meta.env.MODE !== "test") {
+  navigationItems.push({
+    id: "styleguide",
+    labelKey: "nav.styleguide",
+    to: ROUTE_PATHS.styleguide,
+    icon: FiLayers,
+    badge: "DEV",
+  });
+}
+
 /** The item of the page on screen, or -1. A prefix match: `/devices` stays
  *  active on `/devices/:id`. */
 export function activeNavigationIndex(
@@ -102,8 +116,9 @@ export function navigationFor(
   account?: import("@pingo/shared-types").AccountSeatDTO,
 ) {
   return account
-    ? navigationItems.filter((item) =>
-        account.features.includes(required[item.id]),
+    ? navigationItems.filter(
+        ({ id }) =>
+          id === "styleguide" || account.features.includes(required[id]),
       )
     : navigationItems;
 }
