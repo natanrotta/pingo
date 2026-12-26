@@ -21,6 +21,7 @@ import type {
 const repositories = vi.hoisted(() => ({
   conversations: {
     listInbox: vi.fn(),
+    listInboxAssignees: vi.fn(),
     findInboxChats: vi.fn(),
     listMessages: vi.fn(),
     startChat: vi.fn(),
@@ -88,6 +89,17 @@ const thread = () => screen.findByRole("log");
 beforeEach(() => {
   vi.resetAllMocks();
   repositories.agents.list.mockResolvedValue([]);
+  conversations.listInboxAssignees.mockResolvedValue({
+    userId: "7d1e3a52-64f2-4a2c-8d0e-0f7b6a1c2d3e",
+    assignees: [
+      {
+        type: "agent",
+        id: "0d1e3a52-64f2-4a2c-8d0e-0f7b6a1c2d3e",
+        name: "Assistente",
+        color: 1,
+      },
+    ],
+  });
   lastLocation = "";
   devices.list.mockResolvedValue([
     makeWhatsAppDevice({ id: "sales", name: "Vendas" }),
@@ -140,7 +152,7 @@ describe("InboxPage", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Todas", "Não lidas", "Aguardando", "Grupos"]);
+    ).toEqual(["Todas", "Não lidas", "Grupos"]);
 
     await userEvent.click(within(tabs).getByRole("tab", { name: "Não lidas" }));
     await waitFor(() => expect(lastFilter().tab).toBe("unread"));
@@ -165,16 +177,81 @@ describe("InboxPage", () => {
     expect(lastLocation).toBe("");
   });
 
+  it("filters chats and individual choices by owner type, separately from unassigned chats", async () => {
+    renderInbox("/inbox?assignee=none");
+    await row("Vendas");
+    const click = async (name: RegExp) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+    await click(/^Filtros/);
+    await click(/^Responsável/);
+    await click(/^Usuários$/);
+    await waitFor(() => expect(lastFilter().assignee).toBe("user"));
+    expect(
+      await screen.findByRole("button", { name: "Você" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Assistente" })).toBeNull();
+    await click(/^Agentes$/);
+    await waitFor(() => expect(lastFilter().assignee).toBe("agent"));
+    expect(screen.queryByRole("button", { name: "Você" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Assistente" }),
+    ).toBeInTheDocument();
+    await click(/^Ambos$/);
+    await waitFor(() => expect(lastFilter().assignee).toBe("both"));
+    expect(lastLocation).toBe("?assignee=both");
+    expect(screen.getByRole("button", { name: "Você" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Assistente" }),
+    ).toBeInTheDocument();
+    await click(/^Todos$/);
+    await waitFor(() => expect(lastFilter().assignee).toBeUndefined());
+  });
+
+  it("applies the reply, window and owner together and removes them independently", async () => {
+    renderInbox();
+    await row("Vendas");
+    const click = async (name: RegExp) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+    await click(/^Filtros/);
+    await click(/^A responder$/);
+    await click(/^Dentro da janela$/);
+    await waitFor(() =>
+      expect(lastFilter()).toMatchObject({ reply: "waiting", window: "open" }),
+    );
+    await click(/^Enviei por último$/);
+    await click(/^Fora da janela$/);
+    await click(/^Responsável/);
+    await click(/^Assistente$/);
+    await waitFor(() =>
+      expect(lastFilter()).toMatchObject({
+        reply: "sent",
+        window: "closed",
+        assignee: { agentId: "0d1e3a52-64f2-4a2c-8d0e-0f7b6a1c2d3e" },
+      }),
+    );
+    await click(/^Concluir$/);
+    await click(/^Remover Assistente$/);
+    await waitFor(() => expect(lastFilter().assignee).toBeUndefined());
+    expect(lastFilter().reply).toBe("sent");
+    expect(lastFilter().window).toBe("closed");
+  });
+
   it("filters by channel and device from the menu, and says that a filter is on", async () => {
     renderInbox();
     await row("Vendas");
     await userEvent.click(screen.getByRole("button", { name: "Filtros" }));
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Instagram" }),
+      await screen.findByRole("button", { name: /^Canal/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Instagram" }),
     );
     await waitFor(() => expect(lastFilter().channel).toBe("INSTAGRAM"));
     await userEvent.click(
-      await screen.findByRole("menuitemcheckbox", { name: "Vendas" }),
+      await screen.findByRole("button", { name: /^Dispositivo/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Vendas" }),
     );
     await waitFor(() => expect(lastFilter().deviceIds).toEqual(["sales"]));
     expect(lastLocation).toBe("?device=sales");
@@ -191,6 +268,12 @@ describe("InboxPage", () => {
     renderInbox();
     await row("Vendas");
     await userEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(
+      document.querySelector('[data-cy="inbox-period-calendar"]'),
+    ).toBeNull();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Período/ }),
+    );
     const calendar = await waitFor(() => {
       const found = document.querySelector<HTMLElement>(
         '[data-cy="inbox-period-calendar"]',
@@ -198,10 +281,9 @@ describe("InboxPage", () => {
       if (!found) throw new Error("no calendar");
       return found;
     });
-    // No shortcuts: the period is only the calendar.
     expect(
-      screen.queryByRole("menuitemradio", { name: "Últimos 7 dias" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Últimos 7 dias" }),
+    ).toBeInTheDocument();
     const dayCell = (day: number) =>
       within(calendar)
         .getAllByText(String(day))
@@ -236,6 +318,9 @@ describe("InboxPage", () => {
       new Date(new Date(2026, 10, 16).getTime() - 1).toISOString(),
     );
     await userEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Período/ }),
+    );
     expect(
       (await screen.findAllByText("novembro de 2026")).length,
     ).toBeGreaterThan(0);

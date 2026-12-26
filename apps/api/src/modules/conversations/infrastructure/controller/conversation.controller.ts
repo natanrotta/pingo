@@ -19,6 +19,7 @@ import {
 } from "@modules/conversations/application/use-case/conversations";
 import {
   GetInboxSummaryUseCase,
+  ListInboxAssigneesUseCase,
   ListInboxUseCase,
   SearchInboxMessagesUseCase,
 } from "@modules/conversations/application/use-case/inbox";
@@ -47,6 +48,14 @@ function inboxFilter(req: Request) {
   };
 }
 export class ConversationController {
+  async assignees(req: Request, res: Response): Promise<Response> {
+    const { accountId, userId, deviceIds } = req.auth;
+    const data = await container
+      .resolve(ListInboxAssigneesUseCase)
+      .execute(accountId, userId, deviceIds);
+    return res.json({ ok: true, data });
+  }
+
   async listChats(req: Request, res: Response): Promise<Response> {
     const useCase = container.resolve(ListInboxUseCase);
     const data = await useCase.execute(req.auth.accountId, inboxFilter(req));

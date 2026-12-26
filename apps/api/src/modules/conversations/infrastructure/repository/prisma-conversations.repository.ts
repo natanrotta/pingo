@@ -11,7 +11,6 @@ import { dailyActivity, responseTimes } from "./conversation-reports";
 import { injectable } from "tsyringe";
 import {
   type AgentRefDTO,
-  type AssigneeFilter,
   type UserAvatarRef,
   type DeviceType,
   type MediaStatus,
@@ -129,15 +128,24 @@ interface StoredLastMessage {
   deletedScope?: "EVERYONE" | "ME" | null;
 }
 
-/** Only the chats (`c`) with a member, with nobody, or with this agent. */
-const isWith = (assignee: AssigneeFilter | undefined): Prisma.Sql =>
-  assignee === undefined
-    ? Prisma.empty
-    : assignee === "user"
-      ? Prisma.sql`AND c.assignee_user_id IS NOT NULL`
-      : assignee === "none"
-        ? Prisma.sql`AND c.assignee_user_id IS NULL AND c.assignee_agent_id IS NULL`
+const isWith = (assignee: InboxFilter["assignee"]): Prisma.Sql => {
+  switch (assignee) {
+    case undefined:
+      return Prisma.empty;
+    case "user":
+      return Prisma.sql`AND c.assignee_user_id IS NOT NULL`;
+    case "agent":
+      return Prisma.sql`AND c.assignee_agent_id IS NOT NULL`;
+    case "both":
+      return Prisma.sql`AND (c.assignee_user_id IS NOT NULL OR c.assignee_agent_id IS NOT NULL)`;
+    case "none":
+      return Prisma.sql`AND c.assignee_user_id IS NULL AND c.assignee_agent_id IS NULL`;
+    default:
+      return "userId" in assignee
+        ? Prisma.sql`AND c.assignee_user_id = ${assignee.userId}`
         : Prisma.sql`AND c.assignee_agent_id = ${assignee.agentId}`;
+  }
+};
 
 const assigneeOf = ({
   assignee_user: user,
@@ -495,6 +503,44 @@ export class PrismaConversationsRepository implements IConversationsRepository {
     }
   }
 
+  async listInboxAssignees(
+    accountId: string,
+    deviceIds?: string[],
+  ): Promise<ChatAssignee[]> {
+    try {
+      const visible = {
+        account_id: accountId,
+        deleted_at: null,
+        last_message_at: { not: null },
+        device: { is_notifier: false },
+        ...(deviceIds ? { device_id: { in: deviceIds } } : {}),
+      };
+      const [users, agents] = await Promise.all([
+        prisma.user.findMany({
+          where: { assigned_chats: { some: visible } },
+          select: { id: true, name: true, avatar_ref: true },
+          orderBy: { name: "asc" },
+        }),
+        prisma.agent.findMany({
+          where: { account_id: accountId, chats: { some: visible } },
+          select: { id: true, name: true, key: true, color: true },
+          orderBy: { name: "asc" },
+        }),
+      ]);
+      return [
+        ...users.map(({ id, name, avatar_ref }) => ({
+          type: "user" as const,
+          id,
+          name,
+          avatarRef: avatar_ref as UserAvatarRef,
+        })),
+        ...agents.map((agent) => ({ type: "agent" as const, ...agent })),
+      ];
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async listInbox(
     accountId: string,
     {
@@ -506,12 +552,32 @@ export class PrismaConversationsRepository implements IConversationsRepository {
       to,
       chatIds,
       assignee,
+      reply,
+      window,
       after,
       limit,
     }: InboxFilter,
   ): Promise<InboxPage> {
     try {
       const term = search?.trim();
+      // Use the same activity as the wait indicator. A reaction or a
+      // system notice changes the preview but does not answer a chat.
+      const replyFilter =
+        reply === "waiting"
+          ? TAB_FILTER.waiting
+          : reply === "sent"
+            ? Prisma.sql`AND c.answered_at IS NOT NULL AND c.waiting_since IS NULL`
+            : Prisma.empty;
+      // QR chats and Instagram posts without a Direct have no window.
+      // An official number with no inbound message yet requires a template.
+      const now = new Date();
+      const windowFilter =
+        window === "open"
+          ? Prisma.sql`AND c.type IN ('WHATSAPP_OFFICIAL', 'INSTAGRAM') AND c.close_window_at > ${now}`
+          : window === "closed"
+            ? Prisma.sql`AND (c.type = 'WHATSAPP_OFFICIAL' OR (c.type = 'INSTAGRAM' AND c.close_window_at IS NOT NULL))
+              AND (c.close_window_at IS NULL OR c.close_window_at <= ${now})`
+            : Prisma.empty;
       const matches = term ? chatSearch(accountId, term) : Prisma.empty;
       // One more row tells whether there is another page.
       const rows = await bounded(
@@ -531,6 +597,8 @@ export class PrismaConversationsRepository implements IConversationsRepository {
           ${types ? Prisma.sql`AND c.type::text = ANY(${types}::text[])` : Prisma.empty}
           ${chatIds ? Prisma.sql`AND c.id = ANY(${chatIds}::text[])` : Prisma.empty}
           ${TAB_FILTER[tab]}
+          ${replyFilter}
+          ${windowFilter}
           ${isWith(assignee)}
           ${from ? Prisma.sql`AND c.last_message_at >= ${from}` : Prisma.empty}
           ${to ? Prisma.sql`AND c.last_message_at <= ${to}` : Prisma.empty}

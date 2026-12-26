@@ -49,6 +49,7 @@ import {
   languagesOf,
   metaManagerUrl,
   NO_FILTERS,
+  STATUS_TONES,
   TEMPLATE_CATEGORIES,
   TEMPLATE_STATUS_FILTERS,
   type TemplateStatusFilter,
@@ -177,6 +178,7 @@ export function TemplatesPage() {
       TEMPLATE_STATUS_FILTERS.map((value) => ({
         value,
         label: t(`filter.status.${value}`),
+        tone: value === ALL ? undefined : STATUS_TONES[value],
       })),
     [t],
   );

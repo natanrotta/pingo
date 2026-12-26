@@ -10,6 +10,7 @@ import type {
   ChatMessagesPageDTO,
   DeviceType,
   InboxPageDTO,
+  InboxQueryDTO,
   InboxSummaryDTO,
   InboxTab,
   MarkChatReadResponseDTO,
@@ -45,7 +46,10 @@ export type DeleteScope = MessageDeletedScope;
 export type QueuedAction = SentMessageResponseDTO;
 
 /** What the inbox shows: the same for every page of it. */
-export interface InboxFilter {
+export interface InboxFilter extends Pick<
+  InboxQueryDTO,
+  "assignee" | "reply" | "window"
+> {
   tab: InboxTab;
   /** Every device when empty. */
   deviceIds: readonly string[];

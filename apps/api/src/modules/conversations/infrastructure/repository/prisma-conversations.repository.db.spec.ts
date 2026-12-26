@@ -3,7 +3,11 @@ import {
   userOrigin,
 } from "@modules/activity/domain/value-object/actor";
 import { randomUUID } from "node:crypto";
-import { metaErrorReason, metaErrorRule } from "@pingo/shared-types";
+import {
+  metaErrorReason,
+  metaErrorRule,
+  type InboxAssigneeFilter,
+} from "@pingo/shared-types";
 import {
   mergeChatActivity,
   recordChatActivity,
@@ -277,7 +281,7 @@ describe.skipIf(noTestDatabase)(
           SYSTEM_ORIGIN,
         );
         const inbox = async (
-          assignee: "user" | "none" | { agentId: string },
+          assignee: InboxAssigneeFilter,
           accountId = device.accountId,
         ) =>
           (
@@ -285,6 +289,17 @@ describe.skipIf(noTestDatabase)(
           ).chats.map(({ id }) => id);
 
         expect(await inbox("user")).toEqual([withUser.id]);
+        expect(await inbox("agent")).toEqual([withAgent.id]);
+        expect(await inbox("both")).toEqual([withAgent.id, withUser.id]);
+        expect(await inbox("both", other.accountId)).toEqual([]);
+        expect(await inbox({ userId: user.id })).toEqual([withUser.id]);
+        expect(await inbox({ userId: randomUUID() })).toEqual([]);
+        const owners = await sut.listInboxAssignees(device.accountId, [
+          device.deviceId,
+        ]);
+        expect(owners.map(({ id }) => id)).toEqual([user.id, agent.id]);
+        expect(await sut.listInboxAssignees(device.accountId, [])).toEqual([]);
+        expect(await sut.listInboxAssignees(other.accountId)).toEqual([]);
         expect(await inbox({ agentId: agent.id })).toEqual([withAgent.id]);
         expect(await inbox("none")).toEqual([withNobody.id]);
         // Never another account's, even by the id of its agent.
@@ -1425,6 +1440,74 @@ describe.skipIf(noTestDatabase)(
           limit: 50,
         }),
       ).toHaveLength(5);
+    });
+
+    it("combines the reply and window filters, including targeted live reads", async () => {
+      const official = await seedOfficialDevice();
+      try {
+        const open = await addPersonChat(
+          official.deviceId,
+          { phone: "5511999990000" },
+          {
+            last_message_at: at(3),
+            close_window_at: new Date(Date.now() + 60_000),
+          },
+        );
+        const closed = await addPersonChat(
+          official.deviceId,
+          { phone: "5511999990001" },
+          {
+            last_message_at: at(2),
+            close_window_at: new Date(Date.now() - 60_000),
+          },
+        );
+        const never = await addPersonChat(
+          official.deviceId,
+          { phone: "5511999990002" },
+          {
+            last_message_at: at(1),
+          },
+        );
+        await add(open, "oi", 1, { read_at: at(2) });
+        await add(closed, "olá", 2, { type: "OUTBOUND" });
+        await add(never, "aviso", 1, { content_type: "system" });
+        const find = async (
+          window: "open" | "closed",
+          reply?: "waiting" | "sent",
+          chatIds?: string[],
+        ) =>
+          (
+            await sut.listInbox(official.accountId, {
+              tab: "all",
+              window,
+              reply,
+              chatIds,
+              limit: 50,
+            })
+          ).chats.map((chat) => chat.id);
+        expect(await find("open", "waiting")).toEqual([open.id]);
+        expect(await find("closed")).toEqual([closed.id, never.id]);
+        expect(await find("closed", "sent")).toEqual([closed.id]);
+        await add(open, "resposta", 2, { type: "OUTBOUND" });
+        expect(await find("open", "sent", [open.id, closed.id])).toEqual([
+          open.id,
+        ]);
+        await add(open, "outra", 3);
+        expect(await find("open", "sent")).toEqual([]);
+        expect(await find("open", "waiting")).toEqual([open.id]);
+        await addChat(device, "qr@lid");
+        expect(
+          (
+            await sut.listInbox(device.accountId, {
+              tab: "all",
+              window: "closed",
+              limit: 50,
+            })
+          ).chats,
+        ).toEqual([]);
+      } finally {
+        await official.remove();
+      }
     });
 
     it("the inbox has a tab for each state, and goes page by page", async () => {

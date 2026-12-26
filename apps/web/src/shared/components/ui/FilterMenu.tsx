@@ -7,12 +7,14 @@ import {
   MenuRoot,
   MenuTrigger,
 } from "@/components/ui/menu";
+import { StatusDot, type StatusTone } from "./StatusBadge";
 import { FiChevronDown, type IconType } from "@/shared/components/icons";
 
 export interface FilterMenuOption<T extends string> {
   value: T;
   label: string;
-  /** A 16px logo or a status dot before the label. */
+  /** Omit for the unfiltered option. */
+  tone?: StatusTone;
   icon?: ReactNode;
 }
 
@@ -90,7 +92,9 @@ function FilterMenuComponent<T extends string>({
               borderRadius="lg"
               fontSize="sm"
             >
-              {option.icon ? (
+              {option.tone ? (
+                <StatusDot tone={option.tone} />
+              ) : option.icon ? (
                 <chakra.span display="inline-flex" flexShrink={0} aria-hidden>
                   {option.icon}
                 </chakra.span>

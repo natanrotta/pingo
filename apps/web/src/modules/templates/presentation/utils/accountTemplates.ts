@@ -40,7 +40,7 @@ export const statusGroupOf = (
   status: string,
 ): Exclude<TemplateStatusFilter, "all"> | null => STATUS_GROUPS[status] ?? null;
 
-const STATUS_TONES: Record<Exclude<TemplateStatusFilter, "all">, StatusTone> = {
+export const STATUS_TONES: Record<Exclude<TemplateStatusFilter, "all">, StatusTone> = {
   approved: "success",
   // Violet: the project has no yellow.
   pending: "warning",

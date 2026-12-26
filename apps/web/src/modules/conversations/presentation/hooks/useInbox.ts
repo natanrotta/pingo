@@ -67,7 +67,7 @@ function namesLine(event: LiveEventDTO, loaded: Chat | undefined): boolean {
 
 /**
  * The inbox under a filter, a page at a time, the most recent first. It is
- * not polled: the live stream patches it (`refreshInboxChats`), and a
+ * kept current by the live stream (`refreshInboxChats`), and a
  * reconnection reads its first page again (`refreshInboxHeads`). When the list
  * leaves the screen it keeps only its first page, marked old.
  */
@@ -75,6 +75,9 @@ export function useInboxChats(filter: InboxFilter, enabled = true) {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     ...inboxQueryOptions(filter),
+    // A window can close without a live event, even for a currently empty
+    // "closed" list. Only refresh while filtering by window and in foreground.
+    refetchInterval: filter.window ? 60_000 : false,
     enabled,
     // A new tab, filter or search keeps the old list on screen, dimmed, until
     // its own arrives.

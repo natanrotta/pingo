@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { AI_ACTION_TARGET_TYPES } from "@pingo/shared-types";
+import { STATUS_TONES } from "../utils/aiActionDisplay";
 import { FiBot, FiCalendar, FiCircleDot, FiShapes } from "@/shared/components/icons";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import {
@@ -70,6 +71,7 @@ export function AiActionFilterBar({
       ...HISTORY_STATUSES.map((status) => ({
         value: status,
         label: t(`statuses.${status}`),
+        tone: STATUS_TONES[status],
       })),
     ],
     [t],

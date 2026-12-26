@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { DEVICE_TYPES, INBOX_TABS } from "@pingo/shared-types";
+import {
+  DEVICE_TYPES,
+  INBOX_ASSIGNEE_TYPES,
+  INBOX_TABS,
+} from "@pingo/shared-types";
 
 /** A person (`@lid`, `@s.whatsapp.net`) or a group (`@g.us`). */
 export const chatJidField = z
@@ -48,6 +52,16 @@ const devicesField = z
 export const ListChatPreviewsDTOSchema = z
   .object({
     tab: z.enum(INBOX_TABS).default("all"),
+    assignee: z
+      .union([
+        z.enum(INBOX_ASSIGNEE_TYPES),
+        z.literal("none"),
+        z.object({ userId: z.string().uuid() }).strict(),
+        z.object({ agentId: z.string().uuid() }).strict(),
+      ])
+      .optional(),
+    reply: z.enum(["waiting", "sent"]).optional(),
+    window: z.enum(["open", "closed"]).optional(),
     deviceIds: devicesField,
     types: z
       .array(z.enum(DEVICE_TYPES))

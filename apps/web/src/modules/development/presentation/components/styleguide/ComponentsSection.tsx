@@ -190,8 +190,8 @@ function HeaderFilters() {
           onChange={setStatus}
           options={[
             { value: "all", label: "Todos" },
-            { value: "on", label: "Conectados" },
-            { value: "off", label: "Desconectados" },
+            { value: "on", tone: "success", label: "Conectados" },
+            { value: "off", tone: "error", label: "Desconectados" },
           ]}
         />
         <DayRangeFilterMenu

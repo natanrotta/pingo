@@ -6,7 +6,7 @@ import {
   DEAL_STATUSES,
   type AgentRefDTO,
 } from "@pingo/shared-types";
-import { TagDot, TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
+import { TagsFilterMenu, type TagWithCount } from "@/modules/contacts";
 import type {
   DealSort,
   PipelineBoard,
@@ -46,7 +46,7 @@ interface BoardToolbarProps {
 }
 
 /** The dot of each status in the menu: blue open, green won, red lost. */
-const STATUS_DOT = { OPEN: "blue", WON: "green", LOST: "red" } as const;
+const STATUS_TONES = { OPEN: "info", WON: "success", LOST: "error" } as const;
 
 /** Above the board: the search, the tags, the status, the assignee, the
  *  order and, at the end, how many deals match, open, won and lost, and the
@@ -110,7 +110,7 @@ export const BoardToolbar = memo(function BoardToolbar({
       ...DEAL_STATUSES.map((value) => ({
         value,
         label: t(`deals.status.menu.${value}`),
-        icon: <TagDot color={STATUS_DOT[value]} />,
+        tone: STATUS_TONES[value],
       })),
     ],
     [t],

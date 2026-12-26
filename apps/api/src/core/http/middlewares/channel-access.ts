@@ -90,7 +90,7 @@ export const channelAccess: RequestHandler = async (req, _res, next) => {
         ? third
         : root === "chats" &&
             id &&
-            !["list", "summary", "messages"].includes(id)
+            !["list", "summary", "messages", "assignees"].includes(id)
           ? id
           : undefined;
     if (

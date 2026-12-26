@@ -29,7 +29,7 @@ export interface InboxListPage extends InboxPage {
 }
 
 /** The list of a filter. Its filter rides in `meta`, so whoever patches the
- *  cache can read the same list again. No polling: the live stream keeps it
+ *  cache can read the same list again. The live stream keeps it
  *  current (see `refreshInboxChats`). */
 export const inboxQueryOptions = (filter: InboxFilter) =>
   infiniteQueryOptions({

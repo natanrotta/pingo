@@ -35,6 +35,7 @@ import {
 import { useEmailTemplates } from "@/modules/email-marketing/presentation/hooks/useEmailTemplates";
 import {
   CAMPAIGN_RING_TONES,
+  CAMPAIGN_TONES,
   filterCampaigns,
   sentAtOf,
   sentCount,
@@ -163,6 +164,7 @@ export function EmailCampaignsPanel({
       ...EMAIL_CAMPAIGN_STATUSES.map((value) => ({
         value: value as Status | typeof ALL,
         label: t(`campaigns.status.${value}`),
+        tone: CAMPAIGN_TONES[value],
       })),
     ],
     [t],

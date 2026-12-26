@@ -1,10 +1,17 @@
-import type { AssigneeFilter, DeviceType, InboxTab } from "@pingo/shared-types";
+import type {
+  InboxAssigneeFilter,
+  InboxReply,
+  InboxWindow,
+  AssigneeFilter,
+  DeviceType,
+  InboxTab,
+} from "@pingo/shared-types";
 import type {
   AssigneeTarget,
   ChangeOrigin,
 } from "@modules/activity/domain/value-object/actor";
 import type { ReadReceiptTarget } from "../provider/channel.interface";
-import { Chat } from "../entity/chat.entity";
+import { Chat, type ChatAssignee } from "../entity/chat.entity";
 import { ChatMessage } from "../entity/chat-message.entity";
 import { ChatPreview } from "../entity/chat-preview.entity";
 import type { PagePosition } from "@shared/util/page-cursor";
@@ -104,8 +111,9 @@ export interface InboxFilter {
    *  id, a chat with no message yet ("Nova conversa") is found too; no list
    *  has it until its first message. */
   chatIds?: string[] | undefined;
-  /** Only the chats of the user, of one agent, or with nobody. */
-  assignee?: AssigneeFilter | undefined;
+  assignee?: InboxAssigneeFilter | undefined;
+  reply?: InboxReply | undefined;
+  window?: InboxWindow | undefined;
   /** Only chats after this one in the list. */
   after?: PagePosition | undefined;
   limit: number;
@@ -186,6 +194,11 @@ export interface IConversationsRepository {
     deviceId: string,
     filter: ListChatsFilter,
   ): Promise<Chat[]>;
+  /** Distinct owners across the visible inbox, independent of pagination. */
+  listInboxAssignees(
+    accountId: string,
+    deviceIds?: string[],
+  ): Promise<ChatAssignee[]>;
   /** The chats of the account, with the newest message of each. It never
    *  reads the messages: each chat has a copy. */
   listInbox(accountId: string, filter: InboxFilter): Promise<InboxPage>;

@@ -5,8 +5,24 @@ import type {
   EmailCampaignStatus,
   EmailQuota,
   EmailRecipientStatus,
+  EmailRecipientEventType,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import { formatSchedule } from "@/shared/utils/scheduleInput";
+
+export const RECIPIENT_TONES: Record<EmailRecipientStatus | EmailRecipientEventType, StatusTone> = {
+  QUEUED: "neutral",
+  SENDING: "info",
+  OPENED: "success",
+  CLICKED: "success",
+  UNSUBSCRIBED: "warning",
+  SENT: "info",
+  DELIVERED: "success",
+  BOUNCED: "error",
+  COMPLAINED: "error",
+  FAILED: "error",
+  SUPPRESSED: "warning",
+  SKIPPED: "neutral",
+};
 
 /** Statuses of a recipient whose e-mail left. */
 const SENT: EmailRecipientStatus[] = ["SENT", "DELIVERED", "BOUNCED", "COMPLAINED"];

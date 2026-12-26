@@ -324,10 +324,29 @@ export interface ChatPreviewDTO extends ChatDTO {
 export const INBOX_TABS = ["all", "unread", "waiting", "groups"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
+/** "both" means any assigned chat. Omit the filter to include unassigned chats too. */
+export const INBOX_ASSIGNEE_TYPES = ["user", "agent", "both"] as const;
+export type InboxAssigneeFilter =
+  | (typeof INBOX_ASSIGNEE_TYPES)[number]
+  | "none"
+  | { userId: string }
+  | { agentId: string };
+export type InboxReply = "waiting" | "sent";
+export type InboxWindow = "open" | "closed";
+
+/** The signed-in member and the other owners of visible chats. */
+export interface InboxAssigneesDTO {
+  userId: string;
+  assignees: AssigneeDTO[];
+}
+
 /** `POST /chats/list` body. Every field is optional: the default is the "all"
  *  tab of every device, 50 chats. */
 export interface InboxQueryDTO {
   tab?: InboxTab;
+  assignee?: InboxAssigneeFilter;
+  reply?: InboxReply;
+  window?: InboxWindow;
   deviceIds?: string[];
   types?: DeviceType[];
   /** A piece of the name, the number or the username. */

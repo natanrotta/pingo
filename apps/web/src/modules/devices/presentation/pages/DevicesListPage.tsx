@@ -174,8 +174,8 @@ export function DevicesListPage() {
   const statusOptions = useMemo(
     () => [
       { value: "all" as const, label: t("list.filter.all") },
-      { value: "connected" as const, label: t("list.filter.connected") },
-      { value: "disconnected" as const, label: t("list.filter.disconnected") },
+      { value: "connected" as const, tone: "success" as const, label: t("list.filter.connected") },
+      { value: "disconnected" as const, tone: "error" as const, label: t("list.filter.disconnected") },
     ],
     [t],
   );

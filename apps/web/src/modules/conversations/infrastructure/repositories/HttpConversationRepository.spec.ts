@@ -91,6 +91,21 @@ describe("HttpConversationRepository", () => {
     serverTime: "2026-01-01T12:00:00.000Z",
   });
 
+  it("keeps the same filters for pagination and live reads", async () => {
+    http.post.mockResolvedValue(page([]));
+    const filters = {
+      reply: "sent",
+      window: "closed",
+      assignee: { agentId: "a" },
+    } as const;
+    await repository.listInbox({ ...ALL, ...filters }, "next");
+    await repository.findInboxChats({ ...ALL, ...filters }, ["c1"]);
+    expect(http.post.mock.calls.map(([, body]) => body)).toEqual([
+      { ...filters, tab: "all", cursor: "next", limit: 50 },
+      { ...filters, tab: "all", chatIds: ["c1"], limit: 1 },
+    ]);
+  });
+
   it("lists the inbox with only the filters that narrow it", async () => {
     http.post.mockResolvedValue(page([]));
     await repository.listInbox(ALL, null);

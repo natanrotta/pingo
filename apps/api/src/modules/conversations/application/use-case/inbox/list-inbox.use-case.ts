@@ -1,5 +1,5 @@
 import { inject, injectable } from "tsyringe";
-import type { AssigneeFilter, InboxPageDTO } from "@pingo/shared-types";
+import type { InboxPageDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ListChatPreviewsDTO } from "@modules/conversations/application/dto/conversation.dto";
 import { accountDevices } from "@modules/conversations/application/service/account-devices";
@@ -32,10 +32,9 @@ export class ListInboxUseCase {
       cursor,
       limit,
       assignee,
-    }: ListChatPreviewsDTO & {
-      /** Only the chats of the user, of one agent, or with nobody. */
-      assignee?: AssigneeFilter | undefined;
-    },
+      reply,
+      window,
+    }: ListChatPreviewsDTO,
   ): Promise<InboxPageDTO> {
     const { chats, next } = await this.conversations.listInbox(accountId, {
       deviceIds: await accountDevices(
@@ -50,6 +49,8 @@ export class ListInboxUseCase {
       to,
       chatIds,
       assignee,
+      reply,
+      window,
       after: cursor === undefined ? undefined : decodeCursor(cursor),
       limit,
     });
