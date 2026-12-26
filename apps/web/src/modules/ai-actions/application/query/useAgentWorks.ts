@@ -49,6 +49,22 @@ export function useWorkEvents(agentId: string, workId: string) {
     refetchInterval: STALE_TIMES.subscription,
   });
 }
+export function useWorkExecutions(agentId: string, workId: string) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.aiActions.works(agentId), workId, "executions"],
+    queryFn: ({ pageParam, signal }) =>
+      repositories.agents.workExecutions(
+        agentId,
+        workId,
+        pageParam ?? undefined,
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchOnMount: "always",
+    refetchInterval: STALE_TIMES.subscription,
+  });
+}
 export function useWorkAttempts(agentId: string, workId: string) {
   return useInfiniteQuery({
     queryKey: [...queryKeys.aiActions.works(agentId), workId, "attempts"],

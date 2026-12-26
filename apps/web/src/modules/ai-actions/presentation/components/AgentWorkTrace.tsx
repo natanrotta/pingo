@@ -16,6 +16,7 @@ import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatDateTime } from "@/shared/utils/date";
 import {
   useWorkAttempts,
+  useWorkExecutions,
   useWorkEvents,
 } from "@/modules/ai-actions/application/query/useAgentWorks";
 import type { AgentWork } from "@/modules/ai-actions/domain/entities/Agent";
@@ -44,7 +45,10 @@ function ActionLink({ id, title }: { id: string; title: string }) {
 function PageControls({
   query,
 }: {
-  query: ReturnType<typeof useWorkEvents> | ReturnType<typeof useWorkAttempts>;
+  query:
+    | ReturnType<typeof useWorkEvents>
+    | ReturnType<typeof useWorkAttempts>
+    | ReturnType<typeof useWorkExecutions>;
 }) {
   const { t } = useTranslation("aiActions");
   if (query.isPending) return <Skeleton h="10" />;
@@ -128,6 +132,35 @@ function Events({ agentId, work }: TraceProps) {
   );
 }
 
+function Executions({ agentId, work }: TraceProps) {
+  const { t } = useTranslation("aiActions");
+  const query = useWorkExecutions(agentId, work.id);
+  const items = query.data?.pages.flatMap((page) => page.items);
+  return (
+    <Stack gap="2">
+      {work.subject.type === "action" ? (
+        <ActionLink
+          id={work.subject.id}
+          title={t("agent.trace.openDecision")}
+        />
+      ) : null}
+      {items?.length === 0 && work.subject.type !== "action" ? (
+        <Text>{t("agent.trace.noActions")}</Text>
+      ) : null}
+      {items?.map((action) => (
+        <Box key={action.id}>
+          <ActionLink id={action.id} title={action.title} />
+          <Text fontSize="xs" color="text.secondary">
+            {formatDateTime(action.createdAt)} ·{" "}
+            {t(`statuses.${action.status}`)}
+          </Text>
+        </Box>
+      ))}
+      <PageControls query={query} />
+    </Stack>
+  );
+}
+
 function Attempts({ agentId, work }: TraceProps) {
   const { t } = useTranslation("aiActions");
   const query = useWorkAttempts(agentId, work.id);
@@ -201,12 +234,7 @@ export function AgentWorkTrace({ agentId, work }: TraceProps) {
     work.subject.type === "action" ? "executions" : "events",
   );
   const id = useId();
-  const actions = work.actions ?? [];
-  const tabs = [
-    "events",
-    ...(work.actions || work.subject.type === "action" ? ["executions"] : []),
-    "attempts",
-  ];
+  const tabs = ["events", "executions", "attempts"];
   return (
     <Box minW={0} maxW="full" fontSize="sm">
       <Button
@@ -243,28 +271,7 @@ export function AgentWorkTrace({ agentId, work }: TraceProps) {
               ) : tab === "attempts" ? (
                 <Attempts agentId={agentId} work={work} />
               ) : (
-                <>
-                  {work.subject.type === "action" ? (
-                    <ActionLink
-                      id={work.subject.id}
-                      title={t("agent.trace.openDecision")}
-                    />
-                  ) : null}
-                  {!actions.length && work.subject.type !== "action" ? (
-                    <Text>{t("agent.trace.noActions")}</Text>
-                  ) : null}
-                  {actions.map((action) => (
-                    <Box key={action.id}>
-                      <ActionLink id={action.id} title={action.title} />
-                      <Text fontSize="xs" color="text.secondary">
-                        {t(`statuses.${action.status}`)}
-                      </Text>
-                    </Box>
-                  ))}
-                  {actions.length >= 20 ? (
-                    <Text fontSize="xs">{t("agent.trace.preview")}</Text>
-                  ) : null}
-                </>
+                <Executions agentId={agentId} work={work} />
               )}
             </Stack>
           </PageTabs>

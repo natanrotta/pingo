@@ -1,6 +1,7 @@
 import type {
   AgentQueueMessage,
   AgentAttemptDTO,
+  AgentExecutionsDTO,
   AgentWorkStop,
   PlatformFeature,
 } from "@pingo/shared-types";
@@ -80,6 +81,12 @@ export interface IAgentWorksRepository {
     nextAfter: number | null;
     incomplete: boolean;
   } | null>;
+  executions(
+    queue: AgentQueueRef,
+    workId: string,
+    limit: number,
+    cursor?: { at: Date; id: string },
+  ): Promise<AgentExecutionsDTO["items"] | null>;
   attempts(
     queue: AgentQueueRef,
     workId: string,

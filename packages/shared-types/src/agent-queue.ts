@@ -269,3 +269,8 @@ export interface AgentAttemptsDTO {
   items: AgentAttemptDTO[];
   nextCursor: string | null;
 }
+
+export interface AgentExecutionsDTO {
+  items: (AgentWorkDTO["actions"][number] & { createdAt: string })[];
+  nextCursor: string | null;
+}

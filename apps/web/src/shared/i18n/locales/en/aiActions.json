@@ -178,7 +178,6 @@
       "copyAttempt": "Copy attempt ID",
       "accepted": "Accepted by webhook",
       "confirmed": "Agent confirmed completion on {{date}}",
-      "preview": "Showing the first 20 actions.",
       "outcomes": {
         "sending": "Sending",
         "reserved": "Reserved",

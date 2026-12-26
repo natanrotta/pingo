@@ -364,6 +364,49 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     });
   }
 
+  executions(
+    { accountId, agentId }: AgentQueueRef,
+    workId: string,
+    limit: number,
+    cursor?: { at: Date; id: string },
+  ) {
+    return this.run(async () => {
+      const work = await prisma.agent_work.findFirst({
+        where: {
+          id: workId,
+          account_id: accountId,
+          agent_id: agentId,
+          agent: { deleted_at: null },
+        },
+        select: {
+          actions: {
+            where: {
+              account_id: accountId,
+              agent_id: agentId,
+              ...(cursor && {
+                OR: [
+                  { created_at: { gt: cursor.at } },
+                  { created_at: cursor.at, id: { gt: cursor.id } },
+                ],
+              }),
+            },
+            select: { id: true, title: true, status: true, created_at: true },
+            orderBy: [{ created_at: "asc" }, { id: "asc" }],
+            take: limit,
+          },
+        },
+      });
+      return (
+        work?.actions.map((row) => ({
+          id: row.id,
+          title: row.title,
+          status: row.status.toLowerCase() as AiActionStatus,
+          createdAt: row.created_at.toISOString(),
+        })) ?? null
+      );
+    });
+  }
+
   attempts(
     { accountId, agentId }: AgentQueueRef,
     workId: string,

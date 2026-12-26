@@ -178,7 +178,6 @@
       "copyAttempt": "Copiar ID da tentativa",
       "accepted": "Aceito pelo webhook",
       "confirmed": "Conclusão confirmada pelo agente em {{date}}",
-      "preview": "Exibindo as primeiras 20 ações.",
       "outcomes": {
         "sending": "Enviando",
         "reserved": "Reservado",

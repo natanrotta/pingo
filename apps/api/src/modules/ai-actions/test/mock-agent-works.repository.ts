@@ -22,6 +22,9 @@ export const mockAgentWorksRepository = () => ({
   eventPage: vi
     .fn<IAgentWorksRepository["eventPage"]>()
     .mockResolvedValue(null),
+  executions: vi
+    .fn<IAgentWorksRepository["executions"]>()
+    .mockResolvedValue(null),
   attempts: vi.fn<IAgentWorksRepository["attempts"]>().mockResolvedValue(null),
   addAnswer: vi
     .fn<IAgentWorksRepository["addAnswer"]>()

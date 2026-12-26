@@ -4,6 +4,7 @@ import type {
   Agent,
   AgentWorksPage,
   AgentAttemptsDTO,
+  AgentExecutionsDTO,
   AgentWorkEventsDTO,
   CreateAgentInput,
   SavedAgent,
@@ -44,6 +45,18 @@ export class HttpAgentRepository implements AgentRepository {
       { params: { after }, signal },
     );
   }
+  workExecutions(
+    id: string,
+    workId: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ) {
+    return httpClient.get<never, AgentExecutionsDTO>(
+      `/ai/agents/${id}/works/${workId}/executions`,
+      { params: { cursor }, signal },
+    );
+  }
+
   workAttempts(
     id: string,
     workId: string,

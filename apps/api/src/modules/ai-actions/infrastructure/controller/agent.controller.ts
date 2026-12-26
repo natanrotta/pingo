@@ -79,6 +79,17 @@ export class AgentController {
     return res.status(200).json({ ok: true, data });
   }
 
+  async executions(req: Request, res: Response): Promise<Response> {
+    const { id, workId } = req.params as { id: string; workId: string };
+    const data = await container.resolve(ReadAgentWorkUseCase).executions({
+      ...WorkAttemptsQuery.parse(req.query),
+      accountId: req.auth.accountId,
+      agentId: id,
+      workId,
+    });
+    return res.status(200).json({ ok: true, data });
+  }
+
   async attempts(req: Request, res: Response): Promise<Response> {
     const { id, workId } = req.params as { id: string; workId: string };
     const data = await container.resolve(ReadAgentWorkUseCase).attempts({

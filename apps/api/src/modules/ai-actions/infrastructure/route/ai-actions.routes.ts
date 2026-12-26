@@ -71,6 +71,11 @@ aiActionsRoutes.get(
   asyncHandler(agentController.events.bind(agentController)),
 );
 aiActionsRoutes.get(
+  "/agents/:id/works/:workId/executions",
+  validateRequest({ params: AgentWorkParamsSchema, query: WorkAttemptsQuery }),
+  asyncHandler(agentController.executions.bind(agentController)),
+);
+aiActionsRoutes.get(
   "/agents/:id/works/:workId/attempts",
   validateRequest({ params: AgentWorkParamsSchema, query: WorkAttemptsQuery }),
   asyncHandler(agentController.attempts.bind(agentController)),

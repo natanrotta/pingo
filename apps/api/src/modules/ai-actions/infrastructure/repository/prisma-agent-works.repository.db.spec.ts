@@ -154,6 +154,16 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect(listed?.toJSON().actions).toMatchObject(did);
     const found = await works.findById(queue, work.id);
     expect(found?.toJSON().actions).toMatchObject(did);
+    const [first] = (await works.executions(queue, work.id, 1))!;
+    expect(first).toMatchObject(did[0]!);
+    const rest = await works.executions(queue, work.id, 1, {
+      at: new Date(first!.createdAt),
+      id: first!.id,
+    });
+    expect(rest).toMatchObject([did[1]]);
+    expect(
+      await works.executions({ ...queue, agentId: randomUUID() }, work.id, 1),
+    ).toBeNull();
   });
 
   it("pages the newest first, open or ended, by the names of now", async () => {

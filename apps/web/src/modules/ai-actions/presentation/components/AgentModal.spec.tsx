@@ -13,6 +13,7 @@ const repositories = vi.hoisted(() => ({
     listWorks: vi.fn(),
     workEvents: vi.fn(),
     workAttempts: vi.fn(),
+    workExecutions: vi.fn(),
     resendWork: vi.fn(),
   },
   devices: { list: vi.fn() },
@@ -167,6 +168,17 @@ describe("AgentModal: the queue", () => {
       startedAt: AGENT.createdAt,
       httpCode: 200,
     };
+    agents.workExecutions.mockResolvedValue({
+      items: [
+        {
+          id: "act",
+          title: "Criar negócio",
+          status: "executed",
+          createdAt: AGENT.createdAt,
+        },
+      ],
+      nextCursor: null,
+    });
     agents.workAttempts
       .mockResolvedValueOnce({ items: [attempt], nextCursor: "page2" })
       .mockResolvedValueOnce({
@@ -188,10 +200,9 @@ describe("AgentModal: the queue", () => {
     expect(await screen.findByText(/Parte dos eventos expirou/)).toBeVisible();
     expect(screen.getByText(/#100/)).toBeVisible();
     await userEvent.click(screen.getByRole("tab", { name: "Execuções" }));
-    expect(screen.getByRole("link", { name: "Criar negócio" })).toHaveAttribute(
-      "href",
-      "/ai-actions?tab=history&action=act",
-    );
+    expect(
+      await screen.findByRole("link", { name: "Criar negócio" }),
+    ).toHaveAttribute("href", "/ai-actions?tab=history&action=act");
     await userEvent.click(screen.getByRole("tab", { name: "Tentativas" }));
     expect(await screen.findByText("HTTP 200")).toBeVisible();
     await userEvent.click(

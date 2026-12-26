@@ -2,6 +2,7 @@ import type {
   Agent,
   AgentWorksPage,
   AgentAttemptsDTO,
+  AgentExecutionsDTO,
   AgentWorkEventsDTO,
   CreateAgentInput,
   SavedAgent,
@@ -27,6 +28,12 @@ export interface AgentRepository {
     after: number,
     signal?: AbortSignal,
   ): Promise<AgentWorkEventsDTO>;
+  workExecutions(
+    id: string,
+    workId: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<AgentExecutionsDTO>;
   workAttempts(
     id: string,
     workId: string,

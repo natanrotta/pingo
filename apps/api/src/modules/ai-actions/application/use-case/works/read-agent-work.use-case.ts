@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type {
   AgentAttemptsDTO,
+  AgentExecutionsDTO,
   AgentWorkEventsDTO,
   PlatformFeature,
 } from "@pingo/shared-types";
@@ -44,6 +45,27 @@ export class ReadAgentWorkUseCase {
       events: rows.map((e) => toEventMessage(e, e.seq)),
       nextAfter: page.nextAfter,
       incomplete: page.incomplete || rows.length !== page.ids.length,
+    };
+  }
+
+  async executions(
+    input: WorkPage & { cursor?: string | undefined },
+  ): Promise<AgentExecutionsDTO> {
+    const rows = await this.works.executions(
+      input,
+      input.workId,
+      input.limit + 1,
+      input.cursor ? decodeCursor(input.cursor) : undefined,
+    );
+    if (!rows) throw agentWorkNotFound();
+    const items = rows.slice(0, input.limit);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor:
+        rows.length > input.limit && last
+          ? encodeCursor({ at: new Date(last.createdAt), id: last.id })
+          : null,
     };
   }
 
