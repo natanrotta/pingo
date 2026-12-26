@@ -103,7 +103,7 @@ describe("PipelinePage", () => {
     expect(
       await screen.findByRole("button", { name: "Origem: Marketing › Eventos" }),
     ).toBeInTheDocument();
-    const stages = allCy("pipeline-stage");
+    const stages = await findAllCy("pipeline-stage");
     expect(stages.map((stage) => stage.getAttribute("aria-label"))).toEqual(["Base", "Concluído"]);
   });
 

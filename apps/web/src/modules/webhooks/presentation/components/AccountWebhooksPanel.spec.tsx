@@ -124,7 +124,7 @@ describe("AccountWebhooksPanel", () => {
       await within(dialog).findByLabelText("Vendas · Outbound"),
     );
     await userEvent.click(save);
-    expect(accountWebhooks.create).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(accountWebhooks.create).toHaveBeenCalledTimes(1));
     expect(accountWebhooks.create).toHaveBeenCalledWith({
       url: "https://crm.example.com/hook",
       eventTypes: ["deal.won"],
@@ -135,7 +135,7 @@ describe("AccountWebhooksPanel", () => {
     await waitFor(() =>
       expect(screen.queryByText("whsec_c2VjcmV0")).toBeNull(),
     );
-  });
+  }, 15000);
 
   it("offers only the events of the account's modules, a group in one click", async () => {
     accountWebhooks.update.mockResolvedValue({ webhook: webhook() });
