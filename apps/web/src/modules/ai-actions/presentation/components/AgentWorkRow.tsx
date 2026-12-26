@@ -3,9 +3,9 @@ import { Button, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import type { AgentWork } from "@/modules/ai-actions/domain/entities/Agent";
+import { AgentWorkEvents } from "@/modules/ai-actions/presentation/components/AgentWorkEvents";
 import {
   WORK_TONES,
-  workEvents,
   workMoment,
 } from "@/modules/ai-actions/presentation/utils/agentWorkDisplay";
 
@@ -26,7 +26,6 @@ export const AgentWorkRow = memo(function AgentWorkRow({
 }: AgentWorkRowProps) {
   const { t } = useTranslation("aiActions");
   const { subject, status, attempts, error, summary, actions } = work;
-  const { types, more } = workEvents(work);
   const moment = workMoment(work);
   const reason = error
     ? t(`agent.queue.stops.${error}`, {
@@ -39,6 +38,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
   return (
     <Flex
       as="li"
+      direction={{ base: "column", md: "row" }}
       align="flex-start"
       justify="space-between"
       gap="3"
@@ -48,7 +48,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
       _first={{ borderTopWidth: 0 }}
       data-cy="agent-work"
     >
-      <Stack gap="1" minW={0}>
+      <Stack gap="1" minW={0} maxW="full">
         <Flex align="center" gap="2.5" minW={0}>
           <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
             {t(`agent.queue.subjects.${subject.type}`)}
@@ -60,13 +60,10 @@ export const AgentWorkRow = memo(function AgentWorkRow({
             label={t(`agent.queue.statuses.${status}`)}
           />
         </Flex>
-        <Text fontSize="xs" color="text.secondary">
-          {types.map((type) => t(`webhooks:events.${type}`)).join(" · ")}
-          {more > 0 ? ` · ${t("agent.queue.more", { count: more })}` : ""}
-        </Text>
+        <AgentWorkEvents work={work} />
         <Text fontSize="xs" color="text.muted">
           {t(moment.key, moment.params)}
-          {attempts > 1
+          {attempts > 0
             ? ` · ${t("agent.queue.attempts", { count: attempts })}`
             : ""}
           {reason ? ` · ${reason}` : ""}

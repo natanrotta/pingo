@@ -106,7 +106,7 @@ describe("AiActionsPage: the action of the link", () => {
     ).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Conversa · Bia");
     expect(dialog).toHaveTextContent(
-      "Conversa mudou de responsável · mais 2 eventos",
+      "Conversa mudou de responsável · 3 eventos",
     );
   });
 

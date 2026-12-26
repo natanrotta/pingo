@@ -35,7 +35,7 @@ export function AgentQueueTab({ agent }: AgentQueueTabProps) {
   const { t } = useTranslation("aiActions");
   const { showSuccess } = useNotify();
   // The modal holds the agent it opened with; Pingo can pause it meanwhile.
-  const { data: agents } = useAgentsList();
+  const { data: agents } = useAgentsList({ watchQueue: true });
   const { active, queuePaused } =
     agents?.find(({ id }) => id === agent.id) ?? agent;
   const works = useAgentWorks(agent.id);
@@ -112,6 +112,10 @@ export function AgentQueueTab({ agent }: AgentQueueTabProps) {
           </Button>
         </Flex>
       )}
+
+      {works.isError && works.data ? (
+        <Notice tone="warning">{t("agent.queue.stale")}</Notice>
+      ) : null}
 
       {works.isPending ? (
         <Stack gap="3" aria-hidden>

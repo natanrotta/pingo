@@ -6,6 +6,7 @@ import {
   DEFAULT_AGENT_POLICY,
   type AiActionKindDefinition,
 } from "@pingo/shared-types";
+import { toWebhookUrl, validateWebhookUrl } from "@/shared/utils/webhookUrl";
 import type { Scope } from "@/shared/components/forms/ScopeField";
 import type { ValidationSchema } from "@/shared/hooks/useFormState";
 import type {
@@ -76,18 +77,9 @@ export function agentToForm(agent: Agent): AgentForm {
   };
 }
 
-const isHttpsUrl = (value: string): boolean => {
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-};
-
 export const agentValidators: ValidationSchema<AgentForm> = {
   name: (value) => (value.trim() ? null : "required"),
-  responseWebhookUrl: (value) =>
-    !value.trim() || isHttpsUrl(value.trim()) ? null : "invalid",
+  responseWebhookUrl: (value) => validateWebhookUrl(value),
   pipelineIds: (value, form) =>
     form.unassigned && form.pipelineScope === "selected" && value.length === 0
       ? "required"
@@ -99,7 +91,7 @@ export const agentValidators: ValidationSchema<AgentForm> = {
 };
 
 const webhookOf = (form: AgentForm): string | null =>
-  form.responseWebhookUrl.trim() || null;
+  toWebhookUrl(form.responseWebhookUrl);
 
 const reachOf = (form: AgentForm): Agent["reach"] => ({
   unassigned: form.unassigned,
