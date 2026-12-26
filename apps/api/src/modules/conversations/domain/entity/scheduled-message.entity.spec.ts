@@ -19,12 +19,23 @@ describe("ScheduledMessage", () => {
       chatId: "c1",
       deviceId: "d1",
       body: "Bom dia!",
+      author: { type: "user", id: "user-1", name: "Bia" },
+      cancelOnReply: false,
       scheduledAt: "2026-12-12T12:00:00.000Z",
       status: "SCHEDULED",
       messageId: null,
       error: null,
       createdAt: "2026-12-08T10:00:00.000Z",
     });
+  });
+
+  it("knows which agent scheduled it", () => {
+    const author = { type: "agent", id: "g1", name: "SDR", color: 3 } as const;
+    const message = makeScheduledMessage({ author, cancelOnReply: true });
+    expect(message.isOfAgent("g1")).toBe(true);
+    expect(message.isOfAgent("g2")).toBe(false);
+    expect(makeScheduledMessage().isOfAgent("user-1")).toBe(false);
+    expect(message.toJSON(text)).toMatchObject({ author, cancelOnReply: true });
   });
 
   it("words the code of a failure for who reads it", () => {
@@ -38,10 +49,10 @@ describe("ScheduledMessage", () => {
     });
   });
 
-  it("never serializes who scheduled it, its account or its lease", () => {
+  it("never serializes its account or its lease", () => {
     const json = makeScheduledMessage({ claimedAt: NOW }).toJSON(text);
     expect(Object.keys(json)).not.toEqual(
-      expect.arrayContaining(["accountId", "createdByUserId", "claimedAt"]),
+      expect.arrayContaining(["accountId", "claimedAt"]),
     );
   });
 

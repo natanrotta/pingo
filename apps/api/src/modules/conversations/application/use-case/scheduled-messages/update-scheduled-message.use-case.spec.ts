@@ -142,4 +142,45 @@ describe("UpdateScheduledMessageUseCase", () => {
     }
     expect(scheduled.read(id)?.body).toBe("Bom dia!");
   });
+
+  describe("whose it is", () => {
+    const author = {
+      type: "agent",
+      id: "agent-1",
+      name: "SDR",
+      color: 0,
+    } as const;
+
+    it("an agent changes its own, the cancel on a reply too", async () => {
+      const { id } = scheduled.add({ scheduledAt: IN_AN_HOUR, author });
+      await expect(
+        sut.execute(
+          { ...who(id), agentId: "agent-1" },
+          { cancelOnReply: true },
+          NOW,
+        ),
+      ).resolves.toMatchObject({ cancelOnReply: true, body: "Bom dia!" });
+    });
+
+    it("an agent does not find what somebody else scheduled (404)", async () => {
+      const ofMember = scheduled.add({ scheduledAt: IN_AN_HOUR });
+      const ofOther = scheduled.add({
+        scheduledAt: IN_AN_HOUR,
+        author: { ...author, id: "agent-2" },
+      });
+      for (const { id } of [ofMember, ofOther]) {
+        await expect(
+          sut.execute({ ...who(id), agentId: "agent-1" }, { body: "x" }, NOW),
+        ).rejects.toMatchObject({ code: "SCHEDULED_MESSAGE_NOT_FOUND" });
+      }
+    });
+
+    it("a person does not write in an agent's name (409)", async () => {
+      const { id } = scheduled.add({ scheduledAt: IN_AN_HOUR, author });
+      await expect(
+        sut.execute(who(id), { body: "x" }, NOW),
+      ).rejects.toMatchObject({ code: "SCHEDULED_MESSAGE_NOT_EDITABLE" });
+      expect(scheduled.read(id)).toMatchObject({ body: "Bom dia!" });
+    });
+  });
 });

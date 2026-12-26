@@ -17,6 +17,7 @@ import {
 } from "@modules/contacts/application/dto/tag.dto";
 import {
   CreateDealDTOSchema,
+  CreateDealNoteDTOSchema,
   DealFilterDTOSchema,
   ListDealsDTOSchema,
   UpdateDealDTOSchema,
@@ -167,6 +168,8 @@ export const DealsSetStatusArgsSchema = z
     path: ["lostReasonId"],
   });
 
+export const DealsClaimArgsSchema = z.object({ dealId: id }).strict();
+
 export const DealsDeleteArgsSchema = z.object({ dealId: id }).strict();
 
 /** To another agent (by the key of its URL), to the account's user, or to
@@ -193,6 +196,10 @@ export const DealsUpdateArgsSchema = UpdateDealDTOSchema.partial()
   .refine(({ dealId: _dealId, ...changes }) => sent(changes), {
     ...NOTHING_TO_CHANGE,
   });
+
+export const DealsNotesAddArgsSchema = CreateDealNoteDTOSchema.extend({
+  dealId: id,
+}).strict();
 
 /** `expectedStageIds` are the stages the agent read (the two fixed ones may
  *  be among them): when sent, a pipeline whose stages are no longer those is

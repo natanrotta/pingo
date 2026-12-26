@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { RecordCustomFieldsController } from "./record-custom-fields.controller";
 
 const mockExecute = vi.fn();
@@ -19,8 +20,9 @@ describe.each(["contact", "deal"] as const)(
     const req = {
       params: { id: "r1", templateId: "t1", fieldId: "f1" },
       body,
-      auth: { accountId: "acc-1" },
+      auth: { accountId: "acc-1", userId: "u-1" },
     } as unknown as Request;
+    const byUser = userOrigin("u-1");
     const record = { kind, accountId: "acc-1", id: "r1" };
 
     beforeEach(() => {
@@ -31,11 +33,11 @@ describe.each(["contact", "deal"] as const)(
 
     it.each([
       ["get", [record]],
-      ["link", [record, "t1"]],
-      ["unlink", [record, "t1"]],
-      ["upgrade", [record, "t1"]],
-      ["hideField", [record, "t1", "f1"]],
-      ["saveValues", [record, body]],
+      ["link", [record, "t1", byUser]],
+      ["unlink", [record, "t1", byUser]],
+      ["upgrade", [record, "t1", byUser]],
+      ["hideField", [record, "t1", "f1", byUser]],
+      ["saveValues", [record, body, byUser]],
     ] as const)("%s → 200", async (method, args) => {
       await controller[method](req, res);
       expect(mockExecute).toHaveBeenCalledWith(...args);

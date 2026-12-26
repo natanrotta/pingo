@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assigneeField } from "./mcp-tool.dto";
 
 // The arguments of the MCP tools that report. A period is two ISO 8601
 // instants with their offset: `from` counts, `to` does not.
@@ -72,6 +73,7 @@ export const ReportsUnansweredArgsSchema = z
     from: instant.optional(),
     to: instant.optional(),
     deviceId: id.optional(),
+    assignee: assigneeField.optional(),
     includeGroups: z.boolean().default(false),
     limit: z.number().int().min(1).max(MAX_UNANSWERED_CHATS).default(20),
   })

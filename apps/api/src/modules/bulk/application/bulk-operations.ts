@@ -80,12 +80,18 @@ export function describe(
   }
 }
 
+/** A sample of what was refused: `count` records from `id` on. */
+export interface BulkFailure {
+  id: string;
+  code: string;
+  count: number;
+}
 export interface BulkStore {
   submit(owner: Owner, command: Command): Promise<BulkOperationDTO>;
   get(
     owner: Owner,
     id: string,
-  ): Promise<BulkOperationDTO & { failures: unknown; report?: unknown }>;
+  ): Promise<BulkOperationDTO & { failures: BulkFailure[]; report?: unknown }>;
 }
 @injectable()
 export class BulkOperations {

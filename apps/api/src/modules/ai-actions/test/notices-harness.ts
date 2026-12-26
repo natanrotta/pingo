@@ -1,6 +1,3 @@
-import { vi } from "vitest";
-import type { ActionDecidedNotifier } from "@modules/ai-actions/application/service/action-decided-notifier";
-import { DecideAiActionUseCase } from "@modules/ai-actions/application/use-case/actions";
 import {
   ConfirmNoticeCodeUseCase,
   ConnectNotifierUseCase,
@@ -52,18 +49,6 @@ export const setupNotices = async () => {
   const cipher = fakeContentCipher();
   const logger = mockLoggerProvider();
   const storage = mockStorageProvider();
-  const runApproved = vi.fn(async () => ({ ok: true }) as unknown);
-  const decide = new DecideAiActionUseCase(
-    base.actions,
-    base.work,
-    { runApproved },
-    logger,
-    {
-      notify: vi.fn(async () => undefined),
-    } as unknown as ActionDecidedNotifier,
-    base.notices,
-    base.agents,
-  );
   const read = new GetNoticeSettingsUseCase(
     settings,
     devices,
@@ -90,13 +75,16 @@ export const setupNotices = async () => {
     });
   /** An agent asks to lose a deal, which waits for the user. */
   const ask = async (title = "Marcar Odonto Prime como perdido") => {
+    const agent = makeAgent({ policy: { lose_deal: "approval" } });
+    const dealId = `deal-${title}`;
+    base.work.deals.set(dealId, { type: "agent", agentId: agent.id });
     const { actionId } = await base.run.execute(
       agentCall({
-        agent: makeAgent({ policy: { lose_deal: "approval" } }),
+        agent,
         kind: "lose_deal",
-        args: { deal_id: `deal-${title}` },
+        args: { deal_id: dealId },
         reason: "Fechou com outro fornecedor",
-        describe: async () => ({ title, dealId: `deal-${title}` }),
+        describe: async () => ({ title, dealId }),
       }),
     );
     const action = await base.actions.findById(ACCOUNT, actionId);
@@ -113,8 +101,6 @@ export const setupNotices = async () => {
     cipher,
     logger,
     storage,
-    runApproved,
-    decide,
     read,
     pairNotifier,
     verifyPhone,
@@ -159,7 +145,7 @@ export const setupNotices = async () => {
       base.actions,
       base.channel,
       base.builder,
-      decide,
+      base.decide,
       logger,
     ),
   };

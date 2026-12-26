@@ -50,6 +50,7 @@ const SENDING: EmailCampaignDetail = {
   metrics: makeEmailMetrics({ sent: 40 }),
   estimatedDays: 1,
   sharingWith: 0,
+  missingVariables: [],
 };
 
 const render = (campaignId: string | null = "c1") => {
@@ -81,6 +82,28 @@ beforeEach(() => {
 });
 
 describe("EmailCampaignModal", () => {
+  it("says, before it is sent, who has nothing for a variable", async () => {
+    emailCampaigns.getById.mockResolvedValue({
+      ...SENDING,
+      status: "DRAFT",
+      missingVariables: [
+        { variable: "contato.primeiro_nome", count: 12, hasFallback: true },
+        { variable: "contato.telefone", count: 1, hasFallback: false },
+      ],
+    });
+    render();
+    expect(
+      await screen.findByText(
+        "Primeiro nome: 12 contatos não têm e recebem o texto alternativo.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Telefone: 1 contato não tem e recebe o e-mail com esse espaço em branco.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows the campaign with its state and pauses it from the header", async () => {
     render();
     expect(await screen.findByText("Black Friday")).toBeInTheDocument();
@@ -125,6 +148,49 @@ describe("EmailCampaignModal", () => {
         expect.anything(),
       ),
     );
+  });
+
+  it("shows who clicked, how many times and when", async () => {
+    emailCampaigns.recipients.mockResolvedValue({
+      recipients: [
+        {
+          id: "r1",
+          contactId: "k1",
+          name: "Ana",
+          email: "ana@x.com",
+          status: "DELIVERED",
+          error: null,
+          sentAt: "2026-12-01T12:00:00.000Z",
+          deliveredAt: null,
+          openedAt: null,
+          clickedAt: "2026-12-01T13:00:00.000Z",
+          event: {
+            type: "CLICKED",
+            count: 4,
+            firstAt: "2026-12-01T13:00:00.000Z",
+            lastAt: "2026-12-03T13:00:00.000Z",
+          },
+        },
+      ],
+      nextCursor: null,
+    });
+    render();
+    await userEvent.click(await screen.findByRole("tab", { name: "Contatos" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Filtrar destinatários/ }),
+    );
+    await userEvent.click(await screen.findByText("Clicaram"));
+    await waitFor(() =>
+      expect(emailCampaigns.recipients).toHaveBeenLastCalledWith(
+        "c1",
+        { limit: 50, event: "CLICKED" },
+        expect.anything(),
+      ),
+    );
+    expect(await screen.findByText("Vezes")).toBeInTheDocument();
+    expect(screen.getByText("Primeira vez")).toBeInTheDocument();
+    expect(screen.getByText("Última vez")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
   });
 
   it("keeps the campaign on screen while it closes", async () => {

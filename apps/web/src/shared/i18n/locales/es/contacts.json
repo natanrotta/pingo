@@ -124,8 +124,10 @@
       "label": "Contacto y negocios",
       "contact": "Contacto",
       "deals": "Negocios",
+      "emails": "Correos",
       "fields": "Campos personalizados",
-      "fieldsMissing": "hay campos obligatorios en blanco"
+      "fieldsMissing": "hay campos obligatorios en blanco",
+      "history": "Historial"
     }
   },
   "source": {
@@ -410,5 +412,28 @@
       "description": "Inténtalo de nuevo en un momento.",
       "retry": "Reintentar"
     }
-  }
+  },
+  "emails": {
+    "events": {
+      "SENT": "Enviado el {{date}}",
+      "DELIVERED": "Entregado el {{date}}",
+      "OPENED_one": "Abrió el {{date}}",
+      "OPENED_other": "Abrió {{count}} veces, la última el {{date}}",
+      "CLICKED_one": "Hizo clic el {{date}}",
+      "CLICKED_other": "Hizo clic {{count}} veces, la última el {{date}}",
+      "BOUNCED": "Rechazado el {{date}}",
+      "COMPLAINED": "Marcó como spam el {{date}}",
+      "UNSUBSCRIBED": "Se dio de baja el {{date}}"
+    },
+    "empty": {
+      "title": "Ningún correo todavía",
+      "description": "Los correos de campañas enviados a este contacto aparecen aquí."
+    },
+    "error": {
+      "title": "No se pudieron cargar los correos",
+      "description": "Inténtalo de nuevo en unos instantes.",
+      "retry": "Intentar de nuevo"
+    }
+  },
+  "historyEmpty": "Lo que pase con este contacto y sus negocios aparece aquí."
 }

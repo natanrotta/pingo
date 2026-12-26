@@ -1,5 +1,6 @@
 import { consumeBudget } from "@core/database/request-budget";
 import { releaseMemberWork } from "@core/database/active-member";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import {
   BadRequestError,
@@ -200,7 +201,9 @@ export class TeamRepository {
   ) {
     await prisma.$transaction(async (tx) => {
       const account_id = actor.accountId;
-      await tx.$queryRaw`SELECT id FROM account WHERE id=${account_id} FOR UPDATE`;
+      // Not FOR UPDATE: the event of every message refers to its account, with
+      // the chat locked, and this goes on to the chats of who leaves.
+      await tx.$queryRaw`SELECT id FROM account WHERE id=${account_id} FOR NO KEY UPDATE`;
       const sender = await admin(tx, actor);
       const member = await tx.account_membership.findFirst({
         where: {
@@ -251,7 +254,12 @@ export class TeamRepository {
           data: features.map((key) => ({ account_id, membership_id: id, key })),
         });
       if (action === "REMOVE") {
-        await releaseMemberWork(tx, account_id, member.user_id);
+        await releaseMemberWork(
+          tx,
+          account_id,
+          member.user_id,
+          userOrigin(actor.userId),
+        );
         await tx.auth_session.updateMany({
           where: { user_id: member.user_id, account_id },
           data: { account_id: null },
@@ -284,7 +292,7 @@ export class TeamRepository {
       const { account_id, role } = invite;
       const locked = await tx.$queryRaw<
         { id: string }[]
-      >`SELECT id FROM account WHERE id=${account_id} AND deleted_at IS NULL FOR UPDATE`;
+      >`SELECT id FROM account WHERE id=${account_id} AND deleted_at IS NULL FOR NO KEY UPDATE`;
       if (!locked.length) throw new ConflictError("Invitation unavailable");
       const claimed = await tx.account_invite.updateMany({
         where: {

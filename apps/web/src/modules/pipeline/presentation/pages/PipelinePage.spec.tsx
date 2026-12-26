@@ -7,9 +7,10 @@ import type { PipelineGroup } from "@/modules/pipeline/domain/entities/Pipeline"
 import { STORAGE_KEYS } from "@/shared/constants/storageKeys";
 import { renderWithProviders } from "@/test/render";
 
+const session = vi.hoisted(() => ({ role: "ADMIN" }));
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({
   useAuth: () => ({
-    user: { active: { role: "ADMIN", features: ["PIPELINE"] } },
+    user: { active: { role: session.role, features: ["PIPELINE"] } },
   }),
 }));
 const repositories = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const repositories = vi.hoisted(() => ({
     getBoard: vi.fn(),
     listDeals: vi.fn(),
     listWebhooks: vi.fn(),
+    setStalledDays: vi.fn(),
   },
   tags: { list: vi.fn() },
 }));
@@ -34,10 +36,10 @@ const { pipeline, tags } = repositories;
 const geral: PipelineGroup = { id: "g1", name: "Geral", color: "gray", emoji: "🚀", isDefault: true, position: 0 };
 const marketing: PipelineGroup = { id: "g2", name: "Marketing", color: "pink", emoji: "📣", isDefault: false, position: 1 };
 const summary = (id: string, name: string, groupId: string, dealCount = 0) => ({
-  id, name, groupId, position: 0, dealCount, stageCount: 2,
+  id, name, groupId, position: 0, stalledDays: null, dealCount, stageCount: 2,
 });
 const detailOf = (id: string, name: string, group = geral) => ({
-  pipeline: { id, groupId: group.id, name, position: 0 },
+  pipeline: { id, groupId: group.id, name, position: 0, stalledDays: null },
   group,
   stages: [
     { id: `${id}-s0`, pipelineId: id, name: "Base", color: "gray", kind: "ENTRY", position: 0, dealCount: 0 },
@@ -77,6 +79,7 @@ const findAllCy = (id: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  session.role = "ADMIN";
   repositories.customFields.listTemplates.mockResolvedValue([]);
   localStorage.clear();
   pipeline.listGroups.mockResolvedValue([
@@ -195,5 +198,23 @@ describe("PipelinePage", () => {
     expect(dialog).toHaveTextContent("As origens dele vão para o grupo padrão.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Excluir grupo" }));
     await waitFor(() => expect(pipeline.deleteGroup).toHaveBeenCalledWith("g2"));
+  });
+
+  it("lets an ADMIN say after how many days a deal is stalled", async () => {
+    pipeline.setStalledDays.mockResolvedValue({});
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-settings"));
+    await userEvent.click(await findCy("pipeline-settings-stalled"));
+    expect(
+      await screen.findByRole("dialog", { name: "Negócios parados" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a member no setting of the stalled deals", async () => {
+    session.role = "MEMBER";
+    render("/pipeline/p1");
+    await userEvent.click(await findCy("pipeline-settings"));
+    await findCy("pipeline-settings-stages");
+    expect(allCy("pipeline-settings-stalled")).toHaveLength(0);
   });
 });

@@ -13,6 +13,10 @@ import {
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
+import {
   emailField,
   MAX_CONTACT_NAME,
 } from "@modules/contacts/application/dto/contact.dto";
@@ -35,6 +39,7 @@ export interface ImportContactsInput {
   accountId: string;
   rows: ImportContactRowDTO[];
   source: "MCP" | "API" | "IMPORT";
+  origin: ChangeOrigin;
 }
 
 /** A tag an import names and the account does not have yet. */
@@ -203,6 +208,7 @@ export class ImportContactsUseCase {
     accountId,
     rows,
     source,
+    origin,
   }: ImportContactsInput): Promise<ImportContactsResultDTO> {
     if (rows.length > MAX_CONTACTS_PER_BATCH) {
       throw new ValidationError(
@@ -211,6 +217,7 @@ export class ImportContactsUseCase {
     }
 
     const { items, rejected, labels } = planImport(rows);
+    const by = { accountId, source, origin: inBatch(origin, items.size) };
     const tagIdOf = await this.tagIdsByLabel(accountId, labels);
     const ignoredTags = labels.filter(
       (label) => !tagIdOf.has(label.toLowerCase()),
@@ -227,7 +234,7 @@ export class ImportContactsUseCase {
         (label) => tagIdOf.get(label.toLowerCase()) ?? [],
       );
       try {
-        const fields = await this.upsert(accountId, source, item, tagIds);
+        const fields = await this.upsert(by, item, tagIds);
         if (fields === null) {
           created += 1;
           report(item, []);
@@ -255,10 +262,9 @@ export class ImportContactsUseCase {
     };
   }
 
-  /** By lower-case label; a label left out by the cap is missing. */
+  /** One contact of a queued import, written on its own. */
   async writeGroup(
-    accountId: string,
-    source: "MCP" | "API",
+    by: Omit<ImportContactsInput, "rows">,
     group: ContactPlan["groups"][number],
     tags: Map<string, string>,
   ) {
@@ -266,11 +272,12 @@ export class ImportContactsUseCase {
     const tagIds = item.labels.flatMap(
       (label) => tags.get(label.toLowerCase()) ?? [],
     );
-    return this.capacity.run(accountId, "imports", () =>
-      this.upsert(accountId, source, item, tagIds),
+    return this.capacity.run(by.accountId, "imports", () =>
+      this.upsert(by, item, tagIds),
     );
   }
 
+  /** By lower-case label; a label left out by the cap is missing. */
   async tagIdsByLabel(
     accountId: string,
     labels: string[],
@@ -287,16 +294,15 @@ export class ImportContactsUseCase {
 
   /** null when it created the contact; else the fields the contact kept. */
   private async upsert(
-    accountId: string,
-    source: ImportContactsInput["source"],
+    by: Omit<ImportContactsInput, "rows">,
     item: ImportItem,
     tagIds: string[],
   ): Promise<ImportContactKeptField[] | null> {
-    const match = await this.find(accountId, item);
-    if (match) return this.fill(accountId, match, item, tagIds);
+    const match = await this.find(by.accountId, item);
+    if (match) return this.fill(by, match, item, tagIds);
     try {
       await this.contacts.create({
-        accountId,
+        ...by,
         // A name made up of the e-mail or the number is a placeholder: the
         // channel may still give the real one.
         name: item.name ?? placeholderName(item),
@@ -304,16 +310,15 @@ export class ImportContactsUseCase {
         email: item.email,
         phone: item.phone,
         tagIds,
-        source,
       });
       return null;
     } catch (error) {
       // Only a unique conflict means another import created it meanwhile;
       // then this line updates it instead. Anything else is the import's.
       if (!isTaken(error)) throw error;
-      const raced = await this.find(accountId, item);
+      const raced = await this.find(by.accountId, item);
       if (!raced) throw error;
-      return this.fill(accountId, raced, item, tagIds);
+      return this.fill(by, raced, item, tagIds);
     }
   }
 
@@ -326,7 +331,7 @@ export class ImportContactsUseCase {
   }
 
   private async fill(
-    accountId: string,
+    { accountId, origin }: Omit<ImportContactsInput, "rows">,
     match: Contact,
     item: ImportItem,
     tagIds: string[],
@@ -339,12 +344,17 @@ export class ImportContactsUseCase {
       item.name !== undefined &&
       item.name !== match.name &&
       match.nameSource === "CHANNEL";
-    const updated = await this.contacts.update(accountId, match.id, {
-      ...(renamed ? { name: item.name, nameSource: "USER" as const } : {}),
-      ...(item.email && !match.email ? { email: item.email } : {}),
-      ...(item.phone && !match.phone ? { phone: item.phone } : {}),
-      addTagIds: tagIds,
-    });
+    const updated = await this.contacts.update(
+      accountId,
+      match.id,
+      {
+        ...(renamed ? { name: item.name, nameSource: "USER" as const } : {}),
+        ...(item.email && !match.email ? { email: item.email } : {}),
+        ...(item.phone && !match.phone ? { phone: item.phone } : {}),
+        addTagIds: tagIds,
+      },
+      origin,
+    );
     // Deleted between the read and the write.
     if (!updated) throw contactNotFound();
 

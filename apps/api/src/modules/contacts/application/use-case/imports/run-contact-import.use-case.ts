@@ -68,6 +68,8 @@ export class RunContactImportUseCase {
         accountId,
         rows: batch.map((cells) => toImportRow(headers, cells, found.mapping)),
         source: "IMPORT",
+        // Every batch of the file is one mass operation.
+        origin: { actor: null, source: "import", batchId: id },
       });
       const recorded = await this.imports.recordBatch(accountId, id, {
         from,

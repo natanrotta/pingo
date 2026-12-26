@@ -11,6 +11,8 @@ const make = (overrides: Partial<ScheduledMessage> = {}): ScheduledMessage => ({
   id: "s1",
   chatId: "c1",
   deviceId: "d1",
+  author: { type: "user", id: "u1", name: "Bia" },
+  cancelOnReply: false,
   body: "Bom dia!",
   scheduledAt: "2026-12-12T13:00:00.000Z",
   status: "SCHEDULED",

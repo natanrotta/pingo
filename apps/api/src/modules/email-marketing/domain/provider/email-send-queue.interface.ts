@@ -1,3 +1,10 @@
+/** One click on an e-mail, by MillionSend's id of it. */
+export interface EmailClick {
+  accountId: string;
+  emailId: string;
+  at: Date;
+}
+
 /**
  * Asks for the sends of the campaigns: nothing looks at the tables from time
  * to time, so every change that lets an account send (a campaign started or
@@ -11,4 +18,6 @@ export interface IEmailSendQueue {
   /** The campaign starts at its scheduled time. A job of an older date finds
    *  it moved (or unscheduled, or canceled) and does nothing. */
   startAt(campaignId: string, scheduledAt: Date): Promise<void>;
+  /** A click is told at `runAt`, if it still is one by then. */
+  tellClickAt(click: EmailClick, runAt: Date): Promise<void>;
 }

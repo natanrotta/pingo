@@ -8,6 +8,7 @@ import {
   describe,
   type Command,
   type Owner,
+  type BulkFailure,
   type BulkStore,
 } from "../application/bulk-operations";
 import type { IJobQueue } from "@shared/provider";
@@ -109,6 +110,10 @@ export class PrismaBulkStore implements BulkStore {
       row.finished_at && row.action === "import" && row.kind === "contact"
         ? (row.payload as Prisma.JsonObject)["report"]
         : undefined;
-    return { ...summary(row), failures: row.failures, report };
+    return {
+      ...summary(row),
+      failures: row.failures as unknown as BulkFailure[],
+      report,
+    };
   }
 }

@@ -4,6 +4,8 @@ import type {
   BulkContactsInput,
   BulkContactsResult,
   Contact,
+  ContactHistory,
+  ContactHistoryKind,
   ContactListQuery,
   ContactPage,
   CreateContactInput,
@@ -22,6 +24,17 @@ export class HttpContactRepository implements ContactRepository {
 
   get(id: string, signal?: AbortSignal): Promise<Contact> {
     return httpClient.get<never, Contact>(`/contacts/${id}`, { signal });
+  }
+
+  getHistory(
+    id: string,
+    kind: ContactHistoryKind | null,
+    signal?: AbortSignal,
+  ): Promise<ContactHistory> {
+    return httpClient.get<never, ContactHistory>(`/contacts/${id}/history`, {
+      params: kind ? { kind } : undefined,
+      signal,
+    });
   }
 
   create(input: CreateContactInput): Promise<Contact> {

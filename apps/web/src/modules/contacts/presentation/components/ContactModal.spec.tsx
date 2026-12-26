@@ -5,13 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError } from "@/core/errors/AppError";
-import type { Contact } from "@/modules/contacts/domain/entities/Contact";
+import { PLATFORM_FEATURES, type PlatformFeature } from "@pingo/shared-types";
+import { FeatureContext } from "@/core/access/FeatureContext";
+import type {
+  Contact,
+  TagWithCount,
+} from "@/modules/contacts/domain/entities/Contact";
 import { makeContact, makeCustomTemplate, makeTag } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 
 const repositories = vi.hoisted(() => ({
   contacts: {
     list: vi.fn(),
+    getHistory: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -19,6 +25,7 @@ const repositories = vi.hoisted(() => ({
   },
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   pipeline: { listContactDeals: vi.fn() },
+  emailCampaigns: { listByContact: vi.fn() },
   customFields: {
     listTemplates: vi.fn(),
     getRecord: vi.fn(),
@@ -40,17 +47,27 @@ const LEADS = makeTag({ id: "t2", label: "Leads", color: "blue" });
 
 const render = (
   contact: Contact | null = null,
-  { tags = [VIP, LEADS], areTagsLoaded = true } = {},
+  {
+    tags = [VIP, LEADS],
+    areTagsLoaded = true,
+    features = PLATFORM_FEATURES,
+  }: {
+    tags?: TagWithCount[];
+    areTagsLoaded?: boolean;
+    features?: readonly PlatformFeature[];
+  } = {},
 ) => {
   const onClose = vi.fn();
   renderWithProviders(
-    <ContactModal
-      isOpen
-      onClose={onClose}
-      contact={contact}
-      tags={tags}
-      areTagsLoaded={areTagsLoaded}
-    />,
+    <FeatureContext.Provider value={features}>
+      <ContactModal
+        isOpen
+        onClose={onClose}
+        contact={contact}
+        tags={tags}
+        areTagsLoaded={areTagsLoaded}
+      />
+    </FeatureContext.Provider>,
   );
   return { onClose };
 };
@@ -444,6 +461,7 @@ describe("ContactModal", () => {
       stageId: "s1",
       stageName: "Qualificação",
       stageColor: "blue" as const,
+      valueCents: null,
       status: "OPEN" as const,
       stageEnteredAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
       assignee: {
@@ -492,6 +510,130 @@ describe("ContactModal", () => {
         await screen.findByRole("tab", { name: "Negócios" }),
       );
       expect(await screen.findByText("Nenhum negócio ainda")).toBeVisible();
+    });
+  });
+
+  describe("the e-mails tab", () => {
+    const openTab = async () =>
+      userEvent.click(await screen.findByRole("tab", { name: "E-mails" }));
+
+    it("is only for who has the contacts and the e-mail marketing", async () => {
+      render(makeContact({ id: "c1" }), { features: ["EMAIL_MARKETING"] });
+      await screen.findByRole("tab", { name: "Histórico" });
+      expect(screen.queryByRole("tab", { name: "E-mails" })).toBeNull();
+    });
+
+    it("lists what it was sent, how many times it opened and what it clicked", async () => {
+      const at = "2026-12-02T12:00:00.000Z";
+      repositories.emailCampaigns.listByContact.mockResolvedValue([
+        {
+          id: "r1",
+          campaignId: "k1",
+          campaignName: "Dezembro",
+          subject: "Oferta",
+          email: "ana@x.com",
+          status: "DELIVERED",
+          error: null,
+          sentAt: at,
+          events: [
+            { type: "SENT", count: 1, firstAt: at, lastAt: at },
+            { type: "OPENED", count: 3, firstAt: at, lastAt: at },
+            { type: "CLICKED", count: 1, firstAt: at, lastAt: at },
+          ],
+          links: ["https://loja.com/oferta"],
+        },
+      ]);
+      render(makeContact({ id: "c1" }));
+      await openTab();
+      const row = await screen.findByRole("listitem");
+      expect(row).toHaveTextContent("Dezembro");
+      expect(row).toHaveTextContent("Oferta");
+      expect(row).toHaveTextContent(
+        /Enviado em .+ · Abriu 3 vezes, a última em .+ · Clicou em .+/,
+      );
+      expect(row).toHaveTextContent("https://loja.com/oferta");
+      expect(repositories.emailCampaigns.listByContact).toHaveBeenCalledWith(
+        "c1",
+        expect.anything(),
+      );
+    });
+
+    it("says when it was sent none", async () => {
+      repositories.emailCampaigns.listByContact.mockResolvedValue([]);
+      render(makeContact({ id: "c1" }));
+      await openTab();
+      expect(await screen.findByText("Nenhum e-mail ainda")).toBeVisible();
+    });
+  });
+
+  describe("the history tab", () => {
+    const AT = "2026-12-01T12:00:00.000Z";
+    const event = <T extends object>(id: string, rest: T) => ({
+      id,
+      actor: { type: "user" as const, id: "u1", name: "Natan" },
+      source: "dashboard",
+      aiActionId: null,
+      pipelineName: null,
+      occurredAt: AT,
+      ...rest,
+    });
+    const lines = () =>
+      Array.from(document.querySelectorAll('[data-cy="activity-event"]')).map(
+        (line) => line.textContent,
+      );
+    const openHistory = async () => {
+      render(makeContact({ id: "c1" }));
+      const tab = await screen.findByRole("tab", { name: "Histórico" });
+      expect(contacts.getHistory).not.toHaveBeenCalled();
+      await userEvent.click(tab);
+    };
+
+    it("tells the contact, its deals and its chats, the newest first", async () => {
+      contacts.getHistory.mockResolvedValue({
+        events: [
+          event("e3", {
+            type: "deal.won",
+            pipelineName: "Inbound",
+            payload: {},
+          }),
+          event("e2", {
+            type: "contact.tagged",
+            payload: { tags: [{ id: "t1", label: "VIP" }] },
+          }),
+          event("e1", {
+            type: "contact.created",
+            actor: null,
+            source: "system",
+            payload: { source: "CHANNEL" },
+          }),
+        ],
+      });
+      await openHistory();
+      await waitFor(() => expect(lines()).toHaveLength(3));
+      expect(lines()[0]).toMatch(
+        /^.*Marcado como ganho.*Natan · Negócio em Inbound · /,
+      );
+      expect(lines()[1]).toMatch(/Etiqueta adicionada: VIP.*Natan · \d/);
+      expect(lines()[2]).toMatch(/Contato criado · Atendimento.*Pingo · \d/);
+    });
+
+    it("shows one kind at a time", async () => {
+      contacts.getHistory.mockResolvedValue({ events: [] });
+      await openHistory();
+      expect(await screen.findByText("Sem histórico ainda")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Tipo: Tudo" }));
+      await userEvent.click(
+        await screen.findByRole("menuitemradio", { name: "Negócios" }),
+      );
+      expect(
+        await screen.findByText("Nada deste tipo aconteceu ainda."),
+      ).toBeVisible();
+      expect(
+        contacts.getHistory.mock.calls.map(([id, kind]) => [id, kind]),
+      ).toEqual([
+        ["c1", null],
+        ["c1", "deal"],
+      ]);
     });
   });
 });

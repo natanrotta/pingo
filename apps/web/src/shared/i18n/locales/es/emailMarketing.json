@@ -178,6 +178,10 @@
         "too_deep": "El HTML anida demasiados elementos.",
         "too_many_elements": "El HTML tiene demasiados elementos.",
         "other": "El HTML no se puede guardar."
+      },
+      "variables": {
+        "unknown": "Variable desconocida: {{variables}}. Usa el botón Insertar variable.",
+        "blank_subject": "El asunto queda vacío para quien no tiene ese dato ({{variables}}). Escribe algún texto o una alternativa."
       }
     },
     "sanitized": "Se quitaron partes del HTML que ejecutan código. La vista previa muestra lo que se enviará.",
@@ -189,6 +193,28 @@
     "format": "Formatear",
     "moreActions": "Más acciones de la plantilla",
     "view": "Ver como"
+  },
+  "variables": {
+    "insert": "Insertar variable",
+    "insertSubject": "Insertar variable en el asunto",
+    "insertHtml": "Insertar variable en el HTML",
+    "fallbackWord": "cliente",
+    "names": {
+      "name": "Nombre",
+      "firstName": "Primer nombre",
+      "email": "Correo",
+      "phone": "Teléfono"
+    },
+    "me": "Tú",
+    "previewWith": "Datos de: {{name}}",
+    "previewContact": "Contacto de la vista previa",
+    "noContacts": "No se encontró ningún contacto con correo.",
+    "missing": {
+      "fallback_one": "{{name}}: {{count}} contacto no lo tiene y recibe el texto alternativo.",
+      "fallback_other": "{{name}}: {{count}} contactos no lo tienen y reciben el texto alternativo.",
+      "blank_one": "{{name}}: {{count}} contacto no lo tiene y recibe el correo con ese espacio en blanco.",
+      "blank_other": "{{name}}: {{count}} contactos no lo tienen y reciben el correo con ese espacio en blanco."
+    }
   },
   "quota": {
     "resets": "vuelve a las {{time}}",
@@ -348,9 +374,14 @@
       "ineligible": "No apto para envío",
       "recipient_suppressed": "En la lista de bloqueo de MillionSend"
     },
-    "engaged": {
-      "opened": "Abrieron",
-      "clicked": "Hicieron clic"
+    "events": {
+      "SENT": "Enviados",
+      "DELIVERED": "Entregados",
+      "OPENED": "Abrieron",
+      "CLICKED": "Hicieron clic",
+      "BOUNCED": "Rechazados",
+      "COMPLAINED": "Marcaron como spam",
+      "UNSUBSCRIBED": "Dados de baja"
     },
     "engagement": "Interacción",
     "openedOn": "Abrió {{date}}",
@@ -362,6 +393,10 @@
     "next": "Página siguiente",
     "opened": "Abrió",
     "clicked": "Hizo clic",
+    "times": "Veces",
+    "firstAt": "Primera vez",
+    "lastAt": "Última vez",
+    "at": "Cuándo",
     "noneDescription": "Ningún destinatario con este estado."
   },
   "newCampaign": {

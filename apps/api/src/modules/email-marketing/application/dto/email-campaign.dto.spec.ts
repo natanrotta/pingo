@@ -51,18 +51,29 @@ describe("EmailAudienceSchema", () => {
     expect(
       EmailAudienceSchema.parse({
         kind: "filter",
-        campaigns: { participated: [ID, ID], notParticipated: [OTHER] },
+        campaigns: {
+          participated: [ID, ID],
+          notParticipated: [OTHER],
+          opened: [ID],
+          clicked: [ID, ID],
+        },
       }),
     ).toEqual({
       kind: "filter",
       tagMatch: "any",
-      campaigns: { participated: [ID], notParticipated: [OTHER] },
+      campaigns: {
+        participated: [ID],
+        notParticipated: [OTHER],
+        opened: [ID],
+        clicked: [ID],
+      },
     });
     for (const campaigns of [
       { participated: [] },
       { participated: ["x"] },
       { notParticipated: Array.from({ length: 21 }, () => ID) },
-      { opened: [ID] },
+      { opened: ["x"] },
+      { delivered: [ID] },
     ]) {
       expect(
         EmailAudienceSchema.safeParse({ kind: "filter", campaigns }).success,
@@ -197,9 +208,10 @@ describe("the other campaign schemas", () => {
         limit: "20",
       }),
     ).toEqual({ status: "SKIPPED", cursor: ID, limit: 20 });
-    expect(
-      ListEmailRecipientsQuerySchema.parse({ engaged: "clicked" }),
-    ).toEqual({ engaged: "clicked", limit: 50 });
+    expect(ListEmailRecipientsQuerySchema.parse({ event: "CLICKED" })).toEqual({
+      event: "CLICKED",
+      limit: 50,
+    });
     expect(
       ListEmailRecipientsQuerySchema.parse({
         search: "  Ana ",
@@ -214,8 +226,7 @@ describe("the other campaign schemas", () => {
         .success,
     ).toBe(false);
     expect(
-      ListEmailRecipientsQuerySchema.safeParse({ engaged: "unsubscribed" })
-        .success,
+      ListEmailRecipientsQuerySchema.safeParse({ event: "clicked" }).success,
     ).toBe(false);
     expect(
       ListEmailRecipientsQuerySchema.safeParse({ limit: "101" }).success,

@@ -1,3 +1,4 @@
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { Request, Response } from "express";
 import { PipelinesController } from "./pipelines.controller";
 
@@ -60,10 +61,23 @@ describe("PipelinesController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
+  it("setStalled → 200 with the pipeline, for the session's account", async () => {
+    const { req, res, status } = mockReqRes({
+      body: { days: 7, accountId: "x" },
+    });
+    await controller.setStalled(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      days: 7,
+      accountId: "acc-1",
+      id: "p1",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+  });
+
   it("delete → 204", async () => {
     const { req, res, status, send } = mockReqRes();
     await controller.delete(req, res);
-    expect(mockExecute).toHaveBeenCalledWith("acc-1", "p1");
+    expect(mockExecute).toHaveBeenCalledWith("acc-1", "p1", userOrigin("u-1"));
     expect(status).toHaveBeenCalledWith(204);
     expect(send).toHaveBeenCalled();
   });
@@ -78,6 +92,7 @@ describe("PipelinesController", () => {
       stages,
       accountId: "acc-1",
       id: "p1",
+      origin: userOrigin("u-1"),
     });
     expect(status).toHaveBeenCalledWith(200);
   });

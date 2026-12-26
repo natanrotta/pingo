@@ -424,11 +424,27 @@ export function useSetDealAssignee(pipelineId: string) {
   });
 }
 
-/** What happened to a deal, the newest first; read when its tab opens. */
+/** What happened to a deal, the newest first. Read again each time its tab
+ *  opens: the custom fields and the tags of the deal write in it too. */
 export function useDealHistory(pipelineId: string, id: string) {
   return useQuery({
     queryKey: queryKeys.pipeline.dealHistory(pipelineId, id),
     queryFn: ({ signal }) => repositories.pipeline.getDealHistory(id, signal),
+    staleTime: 0,
+  });
+}
+
+/** Writes a note in the deal: its history, open then, shows it. */
+export function useAddDealNote(pipelineId: string, id: string) {
+  const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
+  return useMutation({
+    mutationFn: (text: string) => repositories.pipeline.addDealNote(id, text),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.pipeline.dealHistory(pipelineId, id),
+      }),
+    onError: (error) => handleError(error),
   });
 }
 

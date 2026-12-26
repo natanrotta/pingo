@@ -2,6 +2,7 @@ import type {
   PipelineWebhookFieldMapDTO,
   PipelineWebhookMode,
 } from "@pingo/shared-types";
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
 import type {
   PipelineWebhook,
   PipelineWebhookConfig,
@@ -60,6 +61,12 @@ export interface IPipelineWebhooksRepository {
     accountId: string,
     id: string,
     isActive: boolean,
+  ): Promise<PipelineWebhook | null>;
+  /** Who gets its leads, already checked. */
+  setAssignee(
+    accountId: string,
+    id: string,
+    assignee: AssigneeTarget,
   ): Promise<PipelineWebhook | null>;
   /** The webhook deleted, or null when it is not the account's. */
   delete(accountId: string, id: string): Promise<PipelineWebhook | null>;

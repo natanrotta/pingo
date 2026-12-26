@@ -4,6 +4,7 @@ import type {
   BulkOperationDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
 import {
   CreateCustomFieldTemplateUseCase,
@@ -39,7 +40,7 @@ async function setup() {
   const world = await crmWorld(instances);
   const templates = new InMemoryCustomFieldTemplatesRepository();
   const records = new InMemoryRecordCustomFieldsRepository(templates);
-  const claimDeal = vi.fn().mockResolvedValue(undefined);
+  const requireDeal = vi.fn().mockResolvedValue(undefined);
   instances
     .set(
       CreateCustomFieldTemplateUseCase,
@@ -54,12 +55,12 @@ async function setup() {
       new ListCustomFieldTemplatesUseCase(templates),
     )
     .set(BulkTemplateUseCase, new BulkTemplateUseCase(records))
-    .set(DI_TOKENS.AgentWorkGateway, { claimDeal });
+    .set(DI_TOKENS.AgentWorkGateway, { requireDeal });
   const call = async <T>(name: string, args: unknown) =>
     dataOf<T>(await world.call(MCP_TOOLS, name, args));
   const create = () =>
     call<CustomFieldTemplateDetailDTO>("custom_field_templates_create", draft);
-  return { world, records, templates, call, create, claimDeal };
+  return { world, records, templates, call, create, requireDeal };
 }
 
 describe("custom field MCP tools", () => {
@@ -133,12 +134,13 @@ describe("custom field MCP tools", () => {
       accountId: world.access.accountId,
       action: "link",
       templateId: model.id,
+      origin: SYSTEM_ORIGIN,
     });
     for (const ref of refs)
       expect((await records.find(ref))?.templates[0]?.id).toBe(model.id);
   });
   it("checks ownership for every deal and reports each refusal", async () => {
-    const { world, call, records, create, claimDeal } = await setup();
+    const { world, call, records, create, requireDeal } = await setup();
     world.policy({
       create_field_template: "direct",
       link_deal_template: "direct",
@@ -161,13 +163,13 @@ describe("custom field MCP tools", () => {
       records.addRecord(ref);
       refs.push(ref);
     }
-    claimDeal.mockRejectedValueOnce(new ForbiddenError());
+    requireDeal.mockRejectedValueOnce(new ForbiddenError());
     const queued = await call<BulkOperationDTO>("deals_link_template", {
       ids: refs.map((r) => r.id),
       templateId: model.id,
     });
     expect(queued).toMatchObject({ status: "queued", total: 2 });
-    expect(claimDeal).not.toHaveBeenCalled();
+    expect(requireDeal).not.toHaveBeenCalled();
     expect(world.pending[0]).toMatchObject({
       type: "template",
       kind: "deal",
@@ -179,11 +181,12 @@ describe("custom field MCP tools", () => {
       accountId: world.access.accountId,
       action: "link",
       templateId: model.id,
-      beforeEach: claimDeal,
+      origin: SYSTEM_ORIGIN,
+      beforeEach: requireDeal,
     });
     expect(result.succeeded).toBe(1);
     expect(result.failed[0]?.id).toBe(refs[0]!.id);
-    expect(claimDeal).toHaveBeenCalledTimes(2);
+    expect(requireDeal).toHaveBeenCalledTimes(2);
     expect((await records.find(refs[0]!))?.templates).toHaveLength(0);
     expect((await records.find(refs[1]!))?.templates).toHaveLength(1);
   });

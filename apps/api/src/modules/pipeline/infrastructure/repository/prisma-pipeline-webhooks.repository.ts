@@ -1,11 +1,15 @@
 import { injectable } from "tsyringe";
-import type { PipelineWebhookFieldMapDTO } from "@pingo/shared-types";
+import type {
+  AssigneeDTO,
+  PipelineWebhookFieldMapDTO,
+} from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import type {
   Prisma,
   pipeline_webhook as PrismaPipelineWebhook,
 } from "@generated/prisma/client";
+import type { AssigneeTarget } from "@modules/activity/domain/value-object/actor";
 import {
   PipelineWebhook,
   type PipelineWebhookConfig,
@@ -18,6 +22,7 @@ import type {
   PipelineWebhookReceipt,
 } from "@modules/pipeline/domain/repository/pipeline-webhooks-repository.interface";
 import { pipelineWebhookLimit } from "@modules/pipeline/domain/value-object/pipeline-errors";
+import { userAssignee } from "./user-assignee";
 
 /** `field_map` as written by `toColumns`; a line of another shape is
  *  skipped rather than trusted. */
@@ -26,11 +31,19 @@ const fieldsOf = (value: Prisma.JsonValue): PipelineWebhookFieldMapDTO[] =>
     ? value.flatMap((line) => webhookLineOf(line) ?? [])
     : [];
 
+const targetOf = (row: PrismaPipelineWebhook): AssigneeTarget =>
+  row.assignee_agent_id
+    ? { type: "agent", agentId: row.assignee_agent_id }
+    : row.assignee_user_id
+      ? { type: "user", userId: row.assignee_user_id }
+      : null;
+
 const configOf = (row: PrismaPipelineWebhook): PipelineWebhookConfig => ({
   id: row.id,
   accountId: row.account_id,
   pipelineId: row.pipeline_id,
   publicId: row.public_id,
+  name: row.name,
   mode: row.mode,
   stageId: row.stage_id,
   fields: fieldsOf(row.field_map),
@@ -38,18 +51,74 @@ const configOf = (row: PrismaPipelineWebhook): PipelineWebhookConfig => ({
   dealTagIds: row.deal_tag_ids,
   reuseContact: row.reuse_contact,
   isActive: row.is_active,
+  assignee: targetOf(row),
   sealedToken: row.sealed_token,
 });
 
-const toEntity = (row: PrismaPipelineWebhook): PipelineWebhook =>
-  new PipelineWebhook({
+/** With who gets its leads, and whether it still can. */
+const include = (accountId: string) =>
+  ({
+    assignee_agent: {
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        active: true,
+        deleted_at: true,
+      },
+    },
+    assignee_user: {
+      select: {
+        id: true,
+        name: true,
+        avatar_ref: true,
+        status: true,
+        deleted_at: true,
+        memberships: {
+          where: { account_id: accountId, deleted_at: null },
+          select: { id: true },
+        },
+      },
+    },
+  }) satisfies Prisma.pipeline_webhookInclude;
+
+type WebhookRow = Prisma.pipeline_webhookGetPayload<{
+  include: ReturnType<typeof include>;
+}>;
+
+const assigneeOf = ({
+  assignee_agent: agent,
+  assignee_user: user,
+}: WebhookRow): { assignee: AssigneeDTO | null; isAvailable: boolean } => {
+  if (agent) {
+    const { id, name, color, active, deleted_at } = agent;
+    return {
+      assignee: { type: "agent", id, name, color },
+      isAvailable: active && deleted_at === null,
+    };
+  }
+  if (!user) return { assignee: null, isAvailable: true };
+  return {
+    assignee: userAssignee(user),
+    isAvailable:
+      user.status === "ACTIVE" &&
+      user.deleted_at === null &&
+      user.memberships.length > 0,
+  };
+};
+
+const toEntity = (row: WebhookRow): PipelineWebhook => {
+  const { assignee, isAvailable } = assigneeOf(row);
+  return new PipelineWebhook({
     ...configOf(row),
-    name: row.name,
+    assignee,
+    isAssigneeAvailable: isAvailable,
     receivedCount: row.received_count,
     lastReceivedAt: row.last_received_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
+};
 
 const toColumns = (data: PipelineWebhookData) => ({
   pipeline_id: data.pipelineId,
@@ -99,6 +168,7 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
       const rows = await prisma.pipeline_webhook.findMany({
         where: { account_id: accountId, pipeline_id: pipelineId },
         orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        include: include(accountId),
       });
       return rows.map(toEntity);
     } catch (error) {
@@ -113,6 +183,7 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
     try {
       const row = await prisma.pipeline_webhook.findFirst({
         where: { id, account_id: accountId },
+        include: include(accountId),
       });
       return row ? toEntity(row) : null;
     } catch (error) {
@@ -136,6 +207,7 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
             account_id: accountId,
             public_id: data.publicId,
           },
+          include: include(accountId),
         });
         return toEntity(row);
       });
@@ -170,6 +242,7 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
         if (count === 0) return null;
         const row = await tx.pipeline_webhook.findFirst({
           where: { id, account_id: accountId },
+          include: include(accountId),
         });
         return row ? toEntity(row) : null;
       });
@@ -195,10 +268,33 @@ export class PrismaPipelineWebhooksRepository implements IPipelineWebhooksReposi
     }
   }
 
+  async setAssignee(
+    accountId: string,
+    id: string,
+    assignee: AssigneeTarget,
+  ): Promise<PipelineWebhook | null> {
+    try {
+      const { count } = await prisma.pipeline_webhook.updateMany({
+        where: { id, account_id: accountId },
+        data: {
+          assignee_user_id: assignee?.type === "user" ? assignee.userId : null,
+          assignee_agent_id:
+            assignee?.type === "agent" ? assignee.agentId : null,
+        },
+      });
+      return count === 0 ? null : await this.findById(accountId, id);
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
   async delete(accountId: string, id: string): Promise<PipelineWebhook | null> {
     try {
       const where = { id, account_id: accountId };
-      const row = await prisma.pipeline_webhook.findFirst({ where });
+      const row = await prisma.pipeline_webhook.findFirst({
+        where,
+        include: include(accountId),
+      });
       if (!row) return null;
       const { count } = await prisma.pipeline_webhook.deleteMany({ where });
       return count > 0 ? toEntity(row) : null;

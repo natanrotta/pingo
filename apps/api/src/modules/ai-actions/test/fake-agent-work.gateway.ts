@@ -1,11 +1,8 @@
-import type {
-  ActionDealEvent,
-  IAgentWorkGateway,
-} from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
+import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import type {
   AssigneeTarget,
   ChangeOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import { ForbiddenError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 
@@ -13,7 +10,6 @@ import { ErrorCodes } from "@shared/error/error-codes";
 export class FakeAgentWorkGateway implements IAgentWorkGateway {
   readonly chats = new Map<string, AssigneeTarget>();
   readonly deals = new Map<string, AssigneeTarget>();
-  readonly dealEvents: { dealId: string; event: ActionDealEvent }[] = [];
   readonly released: string[] = [];
   readonly assignments: { id: string; origin: ChangeOrigin }[] = [];
 
@@ -35,8 +31,14 @@ export class FakeAgentWorkGateway implements IAgentWorkGateway {
     this.claim(this.chats, chatId, agentId);
   }
 
-  async claimDeal(_accountId: string, dealId: string, agentId: string) {
-    this.claim(this.deals, dealId, agentId);
+  async requireDeal(_accountId: string, dealId: string, agentId: string) {
+    const owner = this.deals.get(dealId) ?? null;
+    if (owner?.type === "agent" && owner.agentId === agentId) return;
+    throw new ForbiddenError(
+      owner ? "It is with someone else" : "It is with nobody",
+      undefined,
+      ErrorCodes.AGENT_NOT_ASSIGNEE,
+    );
   }
 
   async assignChat(
@@ -70,13 +72,5 @@ export class FakeAgentWorkGateway implements IAgentWorkGateway {
       counts.set(assignee.agentId, (counts.get(assignee.agentId) ?? 0) + 1);
     }
     return counts;
-  }
-
-  async recordDealEvent(
-    _accountId: string,
-    dealId: string,
-    event: ActionDealEvent,
-  ) {
-    this.dealEvents.push({ dealId, event });
   }
 }

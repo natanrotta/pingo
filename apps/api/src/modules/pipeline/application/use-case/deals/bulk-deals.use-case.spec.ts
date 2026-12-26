@@ -1,5 +1,5 @@
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { InMemoryLostReasonsRepository } from "@modules/pipeline/test/in-memory-lost-reasons.repository";
 import { webhookWorld } from "@modules/pipeline/test/pipeline-world";
 import { BulkDealsUseCase } from "./bulk-deals.use-case";
@@ -7,10 +7,10 @@ import { MoveDealUseCase } from "./move-deal.use-case";
 import { DeleteDealUseCase } from "./delete-deal.use-case";
 import { UpdateDealStatusUseCase } from "./update-deal-status.use-case";
 
-it("keeps other tags, scopes changes to a pipeline and records transitions per deal", async () => {
+it("keeps other tags, scopes changes to a pipeline and records each change per deal", async () => {
   const { deals, stages, tags, pipelines, pipelineId, base, qualify } =
     await webhookWorld();
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const { history } = recorder;
   const bulk = new BulkDealsUseCase(
     deals,
@@ -23,6 +23,7 @@ it("keeps other tags, scopes changes to a pipeline and records transitions per d
       history,
     ),
     new DeleteDealUseCase(deals, pipelines, stages, history),
+    history,
   );
   const old = tags.seed({ label: "Anterior" }),
     tag = tags.seed({ label: "VIP" });
@@ -69,12 +70,19 @@ it("keeps other tags, scopes changes to a pipeline and records transitions per d
     ids,
   });
   expect(await deals.listByStage("a", qualify.id)).toHaveLength(2);
-  expect(recorder.jobs().map((job) => job.type)).toEqual([
-    "won",
-    "won",
-    "reopened",
-    "reopened",
-  ]);
+  const lines = () =>
+    recorder.events.map(({ type, origin: { batchId } }) => [type, batchId]);
+  const batches = [...new Set(lines().map(([, batchId]) => batchId))];
+  // Each request is one mass operation, with a line per deal it changed.
+  expect(batches).toHaveLength(4);
+  expect(lines()).toEqual(
+    ["deal.tagged", "deal.untagged", "deal.won", "deal.reopened"].flatMap(
+      (type, index) => [
+        [type, batches[index]],
+        [type, batches[index]],
+      ],
+    ),
+  );
   expect(
     (await bulk.execute("a", pipelineId, origin, { action: "delete", ids }))
       .succeeded,

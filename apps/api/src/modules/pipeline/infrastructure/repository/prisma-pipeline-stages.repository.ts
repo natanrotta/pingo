@@ -1,8 +1,16 @@
 import { injectable } from "tsyringe";
+import {
+  appendAccountEvents,
+  assigneeTargetOf,
+} from "@core/database/append-account-event";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
 import type { pipeline_stage as PrismaPipelineStage } from "@generated/prisma/client";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
 import { PipelineStage } from "@modules/pipeline/domain/entity/pipeline-stage.entity";
 import type { IPipelineStagesRepository } from "@modules/pipeline/domain/repository/pipeline-stages-repository.interface";
 import { positionsBetween } from "@modules/pipeline/domain/value-object/deal-position";
@@ -61,6 +69,7 @@ export class PrismaPipelineStagesRepository implements IPipelineStagesRepository
     accountId: string,
     pipelineId: string,
     wanted: WantedStage[],
+    origin: ChangeOrigin,
   ): Promise<PipelineStage[] | null> {
     try {
       return await inTransaction(async (tx) => {
@@ -81,7 +90,14 @@ export class PrismaPipelineStagesRepository implements IPipelineStagesRepository
           const moving = (
             await tx.deal.findMany({
               where: { account_id: accountId, stage_id: { in: plan.removed } },
-              select: { id: true, stage_id: true, position: true },
+              select: {
+                id: true,
+                stage_id: true,
+                position: true,
+                contact_id: true,
+                assignee_user_id: true,
+                assignee_agent_id: true,
+              },
             })
           ).sort(
             (a, b) =>
@@ -108,6 +124,26 @@ export class PrismaPipelineStagesRepository implements IPipelineStagesRepository
               FROM unnest(${moving.map((deal) => deal.id)}::text[], ${keys}::text[])
                 AS moved(id, position)
               WHERE deal.id = moved.id AND deal.account_id = ${accountId}`;
+            const nameOf = new Map(current.map(({ id, name }) => [id, name]));
+            const batch = inBatch(origin);
+            await appendAccountEvents(
+              tx,
+              moving.map((deal) => ({
+                accountId,
+                type: "deal.stage_moved",
+                dealId: deal.id,
+                pipelineId,
+                contactId: deal.contact_id,
+                assignee: assigneeTargetOf(deal),
+                origin: batch,
+                payload: {
+                  fromStageId: deal.stage_id,
+                  fromStageName: nameOf.get(deal.stage_id) ?? "",
+                  toStageId: plan.entryId,
+                  toStageName: nameOf.get(plan.entryId) ?? "",
+                },
+              })),
+            );
           }
           await tx.pipeline_stage.deleteMany({
             where: { account_id: accountId, id: { in: plan.removed } },

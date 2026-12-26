@@ -25,6 +25,7 @@ import { emailMarketingRoutes } from "@modules/email-marketing/infrastructure/ro
 import { deviceRoutes } from "@modules/devices/infrastructure/route/device.routes";
 import { historySyncRoutes } from "@modules/devices/infrastructure/route/history-sync.routes";
 import { conversationRoutes } from "@modules/conversations/infrastructure/route/conversation.routes";
+import { accountWebhookRoutes } from "@modules/webhooks/infrastructure/route/account-webhook.routes";
 import { webhookDeliveryRoutes } from "@modules/webhooks/infrastructure/route/webhook-delivery.routes";
 import { officialRoutes } from "@modules/whatsapp-official/infrastructure/route/official.routes";
 import { instagramRoutes } from "@modules/instagram/infrastructure/route/instagram.routes";
@@ -98,6 +99,11 @@ router.use("/pipeline/webhooks", requireFeature("PIPELINE_WEBHOOKS"));
 
 // Account settings (API-token generation) — auth-guarded inside account.routes.
 router.use("/account", requireFeature("PUBLIC_API", true), accountRoutes);
+router.use(
+  "/account-webhooks",
+  requireFeature("DEVICE_WEBHOOKS", true),
+  accountWebhookRoutes,
+);
 router.use("/ai", requireFeature("AI_ACTIONS"), aiActionsRoutes);
 // The reference of the MCP server, for the "API e MCP" page.
 router.use("/developer", requireFeature("PUBLIC_API"), developerRoutes);

@@ -14,6 +14,8 @@ import emailMarketing from "./emailMarketing.json";
 import customFields from "./customFields.json";
 import pipeline from "./pipeline.json";
 import aiActions from "./aiActions.json";
+import activity from "./activity.json";
+import webhooks from "./webhooks.json";
 
 export default {
   common: common,
@@ -30,4 +32,6 @@ export default {
   customFields: customFields,
   pipeline: pipeline,
   aiActions: aiActions,
+  activity: activity,
+  webhooks: webhooks,
 } as const;

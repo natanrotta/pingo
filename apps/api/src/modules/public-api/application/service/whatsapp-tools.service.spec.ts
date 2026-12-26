@@ -65,7 +65,8 @@ import { ClaimChatForAgentUseCase } from "@modules/conversations/application/use
 import { toTool } from "@modules/public-api/application/action/agent-action";
 import { CONVERSATIONS_ACTIONS } from "@modules/public-api/application/action/conversations.action";
 import { AccountLanguageService } from "./account-language.service";
-import { WHATSAPP_TOOLS, type ToolContent } from "./whatsapp-tools.service";
+import type { ToolContent } from "./tool-answer";
+import { WHATSAPP_TOOLS } from "./whatsapp-tools.service";
 
 /** The reads, and the writes as the MCP serves them: through the policy. */
 const TOOLS = [...WHATSAPP_TOOLS, ...CONVERSATIONS_ACTIONS.map(toTool)];
@@ -837,7 +838,18 @@ describe("WHATSAPP_TOOLS", () => {
       "a",
       D1,
       { limit: 10 },
-      { canSend: true, allowedRecipients: [] },
+      { canSend: true, allowedRecipients: [], agentId: "agent-1" },
+    );
+  });
+
+  it("a connection with no agent sees every chat that waits", async () => {
+    const tool = WHATSAPP_TOOLS.find(({ name }) => name === "chats_waiting")!;
+    await tool.run({}, { access, agent: null, signal });
+    expect(execute).toHaveBeenLastCalledWith(
+      "a",
+      D1,
+      { limit: 10 },
+      { canSend: true, allowedRecipients: [], agentId: null },
     );
   });
 
@@ -847,7 +859,7 @@ describe("WHATSAPP_TOOLS", () => {
       "a",
       D1,
       { limit: 3, groups: "only" },
-      { canSend: true, allowedRecipients: [] },
+      { canSend: true, allowedRecipients: [], agentId: "agent-1" },
     );
     await expect(call("chats_waiting", { groups: "all" })).rejects.toThrow();
   });

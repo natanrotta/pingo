@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { PipelineWebhookReceiptDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   contactNotFound,
   contactPhoneTaken,
@@ -35,6 +35,7 @@ import { AppError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { IContentCipher } from "@shared/provider/content-cipher.interface";
 import { CreateDealUseCase } from "../deals/create-deal.use-case";
+import { LeadArrivalService } from "@modules/pipeline/application/service/lead-arrival.service";
 import { openDealOf, webhookDealStage } from "./pipeline-webhook-form";
 
 export interface ReceivePipelineWebhookInput {
@@ -82,7 +83,9 @@ const sameToken = (given: string, expected: string): boolean =>
  * Tags deleted since the webhook was saved are skipped. Custom fields come
  * after the contact and after the deal (`PipelineWebhookCustomFields`), the
  * ones of a deal kept included; the ones not taken only show in
- * `skippedKeys`. Nothing of the body is logged.
+ * `skippedKeys`. The deal goes to who the webhook gives its leads to, and
+ * every submission taken leaves a `lead.received` (`LeadArrivalService`), even
+ * one that made nothing new. Nothing of the body is logged.
  */
 @injectable()
 export class ReceivePipelineWebhookUseCase {
@@ -103,6 +106,8 @@ export class ReceivePipelineWebhookUseCase {
     private readonly createDeal: CreateDealUseCase,
     @inject(PipelineWebhookCustomFields)
     private readonly customFields: PipelineWebhookCustomFields,
+    @inject(LeadArrivalService)
+    private readonly arrivals: LeadArrivalService,
   ) {}
 
   async execute({
@@ -157,13 +162,19 @@ export class ReceivePipelineWebhookUseCase {
         isNew,
         config.fields,
         payload,
+        WEBHOOK_ORIGIN,
       );
+    const assignee = await this.arrivals.assigneeFor(config);
     if (!stage) {
-      return {
+      const lead = {
         contactId: contact.id,
         contactCreated: created,
         dealId: null,
         dealCreated: false,
+      };
+      await this.arrivals.record(config, lead, assignee, WEBHOOK_ORIGIN);
+      return {
+        ...lead,
         skippedKeys: await fill("contact", contact.id, created),
       };
     }
@@ -181,22 +192,24 @@ export class ReceivePipelineWebhookUseCase {
           contactId: contact.id,
           stageId: stage.id,
           status: "OPEN",
+          assignee,
           tagIds: config.dealTagIds.filter((id) => live.has(id)),
         })
       ).id;
+    const lead = {
+      contactId: contact.id,
+      contactCreated: created,
+      dealId,
+      dealCreated: !open,
+    };
+    await this.arrivals.record(config, lead, assignee, WEBHOOK_ORIGIN);
     // Last, so that a failure here never costs the deal: sent again, it finds
     // both and goes on.
     const skippedKeys = new Set([
       ...(await fill("contact", contact.id, created)),
       ...(await fill("deal", dealId, !open)),
     ]);
-    return {
-      contactId: contact.id,
-      contactCreated: created,
-      dealId,
-      dealCreated: !open,
-      skippedKeys: [...skippedKeys],
-    };
+    return { ...lead, skippedKeys: [...skippedKeys] };
   }
 
   /** A webhook with a token takes only that one; a sealed token that no
@@ -254,6 +267,7 @@ export class ReceivePipelineWebhookUseCase {
         phone: read.phone,
         tagIds,
         source: "WEBHOOK",
+        origin: WEBHOOK_ORIGIN,
       });
       return { contact, created: true };
     } catch (error) {
@@ -282,12 +296,17 @@ export class ReceivePipelineWebhookUseCase {
       read.name !== null &&
       read.name !== match.name &&
       match.nameSource === "CHANNEL";
-    const updated = await this.contacts.update(accountId, match.id, {
-      ...(renamed ? { name: read.name!, nameSource: "USER" as const } : {}),
-      ...(read.email && !match.email ? { email: read.email } : {}),
-      ...(read.phone && !match.phone ? { phone: read.phone } : {}),
-      addTagIds: tagIds,
-    });
+    const updated = await this.contacts.update(
+      accountId,
+      match.id,
+      {
+        ...(renamed ? { name: read.name!, nameSource: "USER" as const } : {}),
+        ...(read.email && !match.email ? { email: read.email } : {}),
+        ...(read.phone && !match.phone ? { phone: read.phone } : {}),
+        addTagIds: tagIds,
+      },
+      WEBHOOK_ORIGIN,
+    );
     // Deleted between the read and the write.
     if (!updated) throw contactNotFound();
     return updated;

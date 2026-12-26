@@ -15,7 +15,7 @@ const { ImportContactsModal } = await import("./ImportContactsModal");
 const { pipeline, contacts } = repositories;
 
 const detail: PipelineDetail = {
-  pipeline: { id: "p1", groupId: "g1", name: "Inbound", position: 0 },
+  pipeline: { id: "p1", groupId: "g1", name: "Inbound", position: 0, stalledDays: null },
   group: { id: "g1", name: "Geral", color: "gray", emoji: "🚀", isDefault: true, position: 0 },
   stages: [
     { id: "s0", pipelineId: "p1", name: "Base", color: "gray", kind: "ENTRY", position: 0, dealCount: 0 },

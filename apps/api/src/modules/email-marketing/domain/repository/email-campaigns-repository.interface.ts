@@ -1,13 +1,15 @@
 import type {
   EmailCampaignPauseReason,
   EmailCampaignStatus,
-  EmailRecipientEngagement,
+  ContactEmailDTO,
+  EmailRecipientEventType,
   EmailRecipientStatus,
 } from "@pingo/shared-types";
 import type {
   EmailCampaign,
   EmailCampaignCopy,
 } from "../entity/email-campaign.entity";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { EmailRecipient } from "../entity/email-recipient.entity";
 
 /** A contact saved as a recipient, with the e-mail it had then. */
@@ -24,6 +26,8 @@ export interface CreateEmailCampaignData {
   scheduledAt: Date | null;
   startedAt: Date | null;
   recipients: RecipientData[];
+  /** Who created it: told when it starts at once. */
+  origin?: ChangeOrigin;
 }
 
 /** What is absent stays. */
@@ -45,12 +49,14 @@ export interface EmailCampaignTransition {
   startedAt?: Date;
   completedAt?: Date;
   pausedReason?: EmailCampaignPauseReason | null;
+  /** Who did it (default: Pingo): told when it starts, or pauses. */
+  origin?: ChangeOrigin;
 }
 
 export interface RecipientPageQuery {
   status?: EmailRecipientStatus;
-  /** Only the recipients with this date set. */
-  engaged?: EmailRecipientEngagement;
+  /** Only the recipients this happened to. */
+  event?: EmailRecipientEventType;
   /** A piece of the recipient's e-mail or of its live contact's name, case
    *  ignored. */
   search?: string;
@@ -109,11 +115,21 @@ export interface IEmailCampaignsRepository {
     campaignId: string,
     query: RecipientPageQuery,
   ): Promise<{ recipients: EmailRecipient[]; next: string | null }>;
+  /** Every contact of the campaign, of the recipients still to be sent. */
+  recipientContactIds(accountId: string, campaignId: string): Promise<string[]>;
+  /** The e-mails a contact, or one merged into it, was sent, the newest
+   *  first. */
+  listByContact(
+    accountId: string,
+    contactId: string,
+    limit: number,
+  ): Promise<ContactEmailDTO[]>;
   /** The campaigns in `from` become PAUSED with `reason`. */
   pauseAll(
     accountId: string,
     from: EmailCampaignStatus[],
     reason: EmailCampaignPauseReason,
+    origin?: ChangeOrigin,
   ): Promise<number>;
   /** E-mails the account's campaigns sent since `since`, the ones in flight
    *  included. */

@@ -5,10 +5,13 @@ import {
   type ImportDealsResultDTO,
   MAX_CONTACTS_PER_BATCH,
 } from "@pingo/shared-types";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { ImportDealsDTO } from "@modules/pipeline/application/dto/deal.dto";
-import type { CrmEventRecorder } from "@modules/pipeline/application/service/crm-event-recorder";
+import type { IDealHistory } from "@modules/pipeline/domain/provider/deal-history.interface";
 import {
   dealCreatedEvent,
   stageNameOf,
@@ -28,7 +31,7 @@ export type ImportDealsInput = ImportDealsDTO & {
 /** Contacts of the base into an origin, a new open deal each at the top of
  *  the stage: the ones picked, or the oldest `MAX_CONTACTS_PER_BATCH` a
  *  filter matches. One call, one transaction. The history gets one
- *  `deal_created` per deal. */
+ *  `deal.created` per deal. */
 @injectable()
 export class ImportDealsUseCase {
   constructor(
@@ -41,8 +44,8 @@ export class ImportDealsUseCase {
     private readonly pipelines: IPipelinesRepository,
     @inject(DI_TOKENS.PipelineStagesRepository)
     private readonly stages: IPipelineStagesRepository,
-    @inject(DI_TOKENS.CrmEventRecorder)
-    private readonly history: CrmEventRecorder,
+    @inject(DI_TOKENS.DealHistory)
+    private readonly history: IDealHistory,
   ) {}
 
   async execute(input: ImportDealsInput): Promise<ImportDealsResultDTO> {
@@ -91,9 +94,16 @@ export class ImportDealsUseCase {
         stageName: stageNameOf(stages, stageId),
       };
       const now = new Date();
+      const batch = inBatch(origin, created.length);
       await this.history.record(
         created.map((deal) =>
-          dealCreatedEvent(accountId, deal, place, origin, now),
+          dealCreatedEvent(
+            accountId,
+            { ...deal, pipelineId, assignee: null },
+            place,
+            batch,
+            now,
+          ),
         ),
       );
       return { created: created.length };

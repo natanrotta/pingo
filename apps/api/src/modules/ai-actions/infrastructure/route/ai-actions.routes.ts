@@ -8,7 +8,14 @@ import {
   CreateAgentDTOSchema,
   UpdateAgentDTOSchema,
 } from "@modules/ai-actions/application/dto/agent.dto";
-import { ListAiActionsDTOSchema } from "@modules/ai-actions/application/dto/ai-action.dto";
+import {
+  AgentWorkParamsSchema,
+  ListAgentWorksDTOSchema,
+} from "@modules/ai-actions/application/dto/agent-work.dto";
+import {
+  AdjustAiActionDTOSchema,
+  ListAiActionsDTOSchema,
+} from "@modules/ai-actions/application/dto/ai-action.dto";
 import {
   ConfirmNoticeCodeDTOSchema,
   PreviewNoticeDTOSchema,
@@ -52,6 +59,17 @@ aiActionsRoutes.delete(
 );
 
 aiActionsRoutes.get(
+  "/agents/:id/works",
+  validateRequest({ params: UuidParamSchema, query: ListAgentWorksDTOSchema }),
+  asyncHandler(agentController.works.bind(agentController)),
+);
+aiActionsRoutes.post(
+  "/agents/:id/works/:workId/resend",
+  validateRequest({ params: AgentWorkParamsSchema }),
+  asyncHandler(agentController.resendWork.bind(agentController)),
+);
+
+aiActionsRoutes.get(
   "/summary",
   asyncHandler(actionController.summary.bind(actionController)),
 );
@@ -80,6 +98,26 @@ aiActionsRoutes.post(
   "/actions/:id/refuse",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(actionController.refuse.bind(actionController)),
+);
+aiActionsRoutes.post(
+  "/actions/:id/adjust",
+  validateRequest({ params: UuidParamSchema, body: AdjustAiActionDTOSchema }),
+  asyncHandler(actionController.adjust.bind(actionController)),
+);
+aiActionsRoutes.post(
+  "/actions/:id/close",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(actionController.close.bind(actionController)),
+);
+aiActionsRoutes.post(
+  "/actions/:id/confirm",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(actionController.confirm.bind(actionController)),
+);
+aiActionsRoutes.post(
+  "/actions/:id/retry",
+  validateRequest({ params: UuidParamSchema }),
+  asyncHandler(actionController.retry.bind(actionController)),
 );
 
 aiActionsRoutes.get(

@@ -7,10 +7,13 @@ import type { EmailTemplate } from "@/modules/email-marketing/domain/entities/Em
 
 const repositories = vi.hoisted(() => ({
   emailTemplates: { list: vi.fn() },
-  emailCampaigns: { list: vi.fn(), create: vi.fn() },
+  emailCampaigns: { list: vi.fn(), create: vi.fn(), preview: vi.fn() },
   emailConnection: { get: vi.fn() },
   contacts: { list: vi.fn() },
   tags: { list: vi.fn() },
+}));
+vi.mock("@/modules/auth", () => ({
+  useAuth: () => ({ user: { name: "Natan Rocha", email: "natan@x.com" } }),
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
 
@@ -86,6 +89,29 @@ describe("EmailCampaignCreateModal", () => {
       }),
     );
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "new" }));
+  });
+
+  it("reviews the e-mail with the member's data and who has none", async () => {
+    repositories.emailTemplates.list.mockResolvedValue([
+      { ...TEMPLATE, subject: "Oi, {{contato.primeiro_nome | 'cliente'}}" },
+    ]);
+    repositories.emailCampaigns.preview.mockResolvedValue({
+      missingVariables: [{ variable: "contato.primeiro_nome", count: 2, hasFallback: true }],
+    });
+    render();
+    await fillConfig();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ana" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText("Oi, Natan")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Primeiro nome: 2 contatos não têm e recebem o texto alternativo.",
+      ),
+    ).toBeInTheDocument();
+    expect(repositories.emailCampaigns.preview).toHaveBeenCalledWith(
+      { audience: { kind: "contacts", contactIds: ["ana"] }, templateId: "t1" },
+      expect.anything(),
+    );
   });
 
   it("sends every contact of the filter on select all, as a draft", async () => {

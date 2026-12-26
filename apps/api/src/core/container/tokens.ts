@@ -36,7 +36,12 @@ export const DI_TOKENS = {
   AiActionsRepository: "AiActionsRepository",
   AgentWorkGateway: "AgentWorkGateway",
   AgentActionCatalog: "AgentActionCatalog",
-  ActionWebhookSender: "ActionWebhookSender",
+  /** What each agent has to work on. */
+  AgentWorksRepository: "AgentWorksRepository",
+  /** Asks for the queue of an agent to be looked at. */
+  AgentQueueJobs: "AgentQueueJobs",
+  /** The deliveries to an agent's own URL. */
+  AgentWorkLine: "AgentWorkLine",
   NoticeSettingsRepository: "NoticeSettingsRepository",
   NoticeChannel: "NoticeChannel",
 
@@ -51,19 +56,23 @@ export const DI_TOKENS = {
   /** Asks the queue for the next turn of an import of contacts. */
   ContactImportQueue: "ContactImportQueue",
 
+  // Activity
+  AccountEventsRepository: "AccountEventsRepository",
+  AccountEventFeedRepository: "AccountEventFeedRepository",
+
   // Pipeline
   PipelineGroupsRepository: "PipelineGroupsRepository",
   PipelinesRepository: "PipelinesRepository",
   PipelineStagesRepository: "PipelineStagesRepository",
   DealsRepository: "DealsRepository",
-  CrmEventsRepository: "CrmEventsRepository",
-  /** Writes the history of the deals: one `crm-event` job per event. */
-  DealTransaction: "DealTransaction",
-  CrmEventRecorder: "CrmEventRecorder",
+  /** Writes a deal and its events in one transaction. */
+  DealHistory: "DealHistory",
+  DealNotesRepository: "DealNotesRepository",
   LostReasonsRepository: "LostReasonsRepository",
   /** The inbound webhooks of the pipelines; resolves to the cache decorator
    *  (the public receiver reads the config by public id from Redis). */
   PipelineWebhooksRepository: "PipelineWebhooksRepository",
+  LeadAssigneesRepository: "LeadAssigneesRepository",
 
   // E-mail marketing
   EmailConnectionsRepository: "EmailConnectionsRepository",
@@ -93,6 +102,8 @@ export const DI_TOKENS = {
   DeviceEventsRepository: "DeviceEventsRepository",
   OutboxRepository: "OutboxRepository",
   WebhookDeliveriesRepository: "WebhookDeliveriesRepository",
+  AccountWebhooksRepository: "AccountWebhooksRepository",
+  AccountEventRelayRepository: "AccountEventRelayRepository",
   RepliesRepository: "RepliesRepository",
 
   // WhatsApp Official
@@ -142,6 +153,8 @@ export const DI_TOKENS = {
   EmailSendQueue: "EmailSendQueue",
   /** Asks the queue for a device's relay and a URL's deliveries. */
   WebhookQueue: "WebhookQueue",
+  /** Asks the queue for an account's relay and a line's deliveries. */
+  EventDeliveryQueue: "EventDeliveryQueue",
   /** Asks the queue for a refresh of a device's profile. */
   DeviceProfileQueue: "DeviceProfileQueue",
   /** Meta's Cloud API. */
@@ -153,6 +166,8 @@ export const DI_TOKENS = {
   WhatsAppGateway: "WhatsAppGateway",
   /** Tells at once that a device has new events. */
   DeviceEventsListener: "DeviceEventsListener",
+  /** Tells at once that an account has new events in its log. */
+  AccountEventsListener: "AccountEventsListener",
   /** Tells the dashboard's live streams what changed, by account. */
   LiveEventsListener: "LiveEventsListener",
   /** Signs and POSTs one webhook. */

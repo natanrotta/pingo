@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { container } from "tsyringe";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   GetRecordCustomFieldsUseCase,
   HideCustomFieldUseCase,
@@ -26,7 +27,7 @@ export class RecordCustomFieldsController {
     const { templateId } = req.params as { templateId: string };
     const data = await container
       .resolve(LinkCustomFieldTemplateUseCase)
-      .execute(this.recordOf(req), templateId);
+      .execute(this.recordOf(req), templateId, userOrigin(req.auth.userId));
     return res.status(200).json({ ok: true, data });
   }
 
@@ -34,7 +35,7 @@ export class RecordCustomFieldsController {
     const { templateId } = req.params as { templateId: string };
     const data = await container
       .resolve(UnlinkCustomFieldTemplateUseCase)
-      .execute(this.recordOf(req), templateId);
+      .execute(this.recordOf(req), templateId, userOrigin(req.auth.userId));
     return res.status(200).json({ ok: true, data });
   }
 
@@ -42,7 +43,7 @@ export class RecordCustomFieldsController {
     const { templateId } = req.params as { templateId: string };
     const data = await container
       .resolve(UpgradeCustomFieldTemplateUseCase)
-      .execute(this.recordOf(req), templateId);
+      .execute(this.recordOf(req), templateId, userOrigin(req.auth.userId));
     return res.status(200).json({ ok: true, data });
   }
 
@@ -53,14 +54,19 @@ export class RecordCustomFieldsController {
     };
     const data = await container
       .resolve(HideCustomFieldUseCase)
-      .execute(this.recordOf(req), templateId, fieldId);
+      .execute(
+        this.recordOf(req),
+        templateId,
+        fieldId,
+        userOrigin(req.auth.userId),
+      );
     return res.status(200).json({ ok: true, data });
   }
 
   async saveValues(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(SaveCustomFieldValuesUseCase)
-      .execute(this.recordOf(req), req.body);
+      .execute(this.recordOf(req), req.body, userOrigin(req.auth.userId));
     return res.status(200).json({ ok: true, data });
   }
 

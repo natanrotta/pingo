@@ -3,6 +3,7 @@ import {
   AI_ACTION_STATUSES,
   INBOX_TABS,
   MAX_REPLY_BUTTONS,
+  SCHEDULED_MESSAGE_LIMITS,
 } from "@pingo/shared-types";
 import {
   MAX_PAGE_SIZE,
@@ -35,9 +36,19 @@ const deviceId = z.string().uuid().optional();
 
 export const StatusArgsSchema = z.object({ deviceId }).strict();
 const instant = z.string().datetime({ offset: true });
+const scheduledInstant = instant.transform((value) => new Date(value));
+const scheduledText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SCHEDULED_MESSAGE_LIMITS.body);
 
-/** `chats_list`: the inbox of the account, as its tabs and filters read it.
- *  `me` is the agent of the connection. */
+/** Who has a chat. `me` is the agent of the connection. */
+export const assigneeField = z.union([
+  z.enum(["me", "user", "none"]),
+  z.object({ agentId: z.string().uuid() }).strict(),
+]);
+/** `chats_list`: the inbox of the account, as its tabs and filters read it. */
 export const ListChatsArgsSchema = z
   .object({
     deviceId,
@@ -45,12 +56,7 @@ export const ListChatsArgsSchema = z
     search: z.string().trim().min(1).max(100).optional(),
     from: instant.optional(),
     to: instant.optional(),
-    assignee: z
-      .union([
-        z.enum(["me", "user", "none"]),
-        z.object({ agentId: z.string().uuid() }).strict(),
-      ])
-      .optional(),
+    assignee: assigneeField.optional(),
     cursor: z.string().min(1).max(100).optional(),
     limit: z.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
   })
@@ -90,6 +96,39 @@ export const DownloadMediaArgsSchema = z
   .strict();
 export const MarkReadArgsSchema = z
   .object({ deviceId, chatJid: chatRefField })
+  .strict();
+
+/** What an agent schedules: called off when the person answers, unless it
+ *  says otherwise. */
+export const ScheduleMessageArgsSchema = z
+  .object({
+    deviceId,
+    chatJid: chatRefField,
+    text: scheduledText,
+    scheduledAt: scheduledInstant,
+    cancelOnReply: z.boolean().default(true),
+  })
+  .strict();
+export const UpdateScheduledMessageArgsSchema = z
+  .object({
+    scheduledMessageId: z.string().uuid(),
+    text: scheduledText.optional(),
+    scheduledAt: scheduledInstant.optional(),
+    cancelOnReply: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    ({ text, scheduledAt, cancelOnReply }) =>
+      text !== undefined ||
+      scheduledAt !== undefined ||
+      cancelOnReply !== undefined,
+    { path: ["text"], message: "Pass what changes" },
+  );
+export const CancelScheduledMessageArgsSchema = z
+  .object({ scheduledMessageId: z.string().uuid() })
+  .strict();
+export const ListScheduledMessagesArgsSchema = z
+  .object({ deviceId, chatJid: chatRefField.optional() })
   .strict();
 
 export const InstagramInteractionsArgsSchema =
@@ -345,18 +384,40 @@ export const GetActionArgsSchema = z
   .strict();
 
 export const MAX_ACTIONS_PAGE = 50;
+export const MAX_WORK_SUMMARY = 500;
 
 export const ListActionsArgsSchema = z
   .object({
     /** What still waits for the user, instead of what is settled. */
     open: z.boolean().default(false),
-    statuses: z.array(z.enum(AI_ACTION_STATUSES)).min(1).max(8).optional(),
+    statuses: z
+      .array(z.enum(AI_ACTION_STATUSES))
+      .min(1)
+      .max(AI_ACTION_STATUSES.length)
+      .optional(),
     cursor: z.string().min(1).max(200).optional(),
     limit: z.number().int().min(1).max(MAX_ACTIONS_PAGE).default(20),
   })
   .strict();
 
 export const MyWorkArgsSchema = z.object({}).strict();
+export const NextWorkArgsSchema = z.object({}).strict();
+
+export const DoneWorkArgsSchema = z
+  .object({
+    workId: z.string().uuid(),
+    summary: z.string().trim().min(1).max(MAX_WORK_SUMMARY).optional(),
+  })
+  .strict();
+
+export const ListWorksArgsSchema = z
+  .object({
+    /** What ended, instead of what waits or is with the agent. */
+    finished: z.boolean().default(false),
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(MAX_ACTIONS_PAGE).default(20),
+  })
+  .strict();
 
 /** The buttons, list or link button of `args`, as their schema reads them.
  *  Only for args that passed `SendArgsSchema` with this type. */

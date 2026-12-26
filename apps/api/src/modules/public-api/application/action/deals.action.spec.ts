@@ -1,4 +1,8 @@
-import { AI_ACTION_KINDS, type DealCardDTO } from "@pingo/shared-types";
+import {
+  AI_ACTION_KINDS,
+  type DealCardDTO,
+  type DealNoteDTO,
+} from "@pingo/shared-types";
 import {
   type CrmWorld,
   crmWorld,
@@ -38,7 +42,7 @@ describe("DEALS_ACTIONS", () => {
         ...extra,
       }),
     );
-  const types = () => world.recorder.jobs().map(({ type }) => type);
+  const types = () => world.recorder.events.map(({ type }) => type);
 
   beforeEach(async () => {
     world = await crmWorld(instances);
@@ -99,6 +103,7 @@ describe("DEALS_ACTIONS", () => {
       ["deals_assign", { dealId: deal.id, to: "agent", agentKey: "closer" }],
       ["deals_assign", { dealId: deal.id, to: "nobody" }],
       ["deals_update", { dealId: deal.id, valueCents: 5000, tagIds: [] }],
+      ["deals_notes_add", { dealId: deal.id, text: "Quer proposta" }],
       [
         "pipelines_save_stages",
         {
@@ -134,6 +139,7 @@ describe("DEALS_ACTIONS", () => {
       "deal_owner",
       "deal_owner",
       "edit_deal",
+      "deal_note",
       "edit_stages",
       "create_pipe",
       "create_pipe",
@@ -181,13 +187,15 @@ describe("DEALS_ACTIONS", () => {
       },
     });
     // The history line of the deal opens the action.
-    expect(world.recorder.jobs()[0]).toMatchObject({
-      type: "deal_created",
-      actorAgentId: world.agent.id,
-      source: "mcp",
-      aiActionId: row?.id,
+    expect(world.recorder.events[0]).toMatchObject({
+      type: "deal.created",
+      origin: {
+        actor: { type: "agent", agentId: world.agent.id },
+        source: "mcp",
+        aiActionId: row?.id,
+      },
     });
-    expect(types()).toEqual(["deal_created", "assigned"]);
+    expect(types()).toEqual(["deal.created", "deal.assigned"]);
   });
 
   it("refuses a deal for nobody, in no stage, or born in the last stage", async () => {
@@ -291,9 +299,8 @@ describe("DEALS_ACTIONS", () => {
     expect(world.pending).toHaveLength(1);
   });
 
-  it("moves a deal of the agent, and claims one that is with nobody", async () => {
+  it("moves a deal of the agent", async () => {
     const deal = await create();
-    world.ai.work.deals.clear();
     const moved = dataOf<DealCardDTO>(
       await call("deals_move", {
         dealId: deal.id,
@@ -302,10 +309,6 @@ describe("DEALS_ACTIONS", () => {
       }),
     );
     expect(moved.stageId).toBe(stage.id);
-    expect(world.ai.work.deals.get(deal.id)).toEqual({
-      type: "agent",
-      agentId: world.agent.id,
-    });
     expect(world.lastAction()).toMatchObject({
       kind: "move_deal",
       status: "executed",
@@ -317,7 +320,7 @@ describe("DEALS_ACTIONS", () => {
       targetType: "deal",
       targetLabel: "Ana",
     });
-    expect(types()).toContain("stage_moved");
+    expect(types()).toContain("deal.stage_moved");
   });
 
   it("refuses a move that is not what the agent saw", async () => {
@@ -345,7 +348,8 @@ describe("DEALS_ACTIONS", () => {
 
   it("refuses and records a write to a deal that is with someone else", async () => {
     const deal = await create();
-    world.ai.work.deals.set(deal.id, { type: "user", userId: "u-1" });
+    world.deals.users.set("u-1", { accountId: "a", name: "Natan" });
+    await world.deals.assign("a", deal.id, { type: "user", userId: "u-1" });
     await expect(
       call("deals_move", { dealId: deal.id, stageId: stage.id }),
     ).rejects.toMatchObject({ code: ErrorCodes.AGENT_NOT_ASSIGNEE });
@@ -355,6 +359,60 @@ describe("DEALS_ACTIONS", () => {
       dealId: deal.id,
     });
     expect(world.deals.rows.get(deal.id)?.stageId).toBe(world.base.id);
+  });
+
+  it("writes in no deal that is with nobody until it takes it", async () => {
+    const deal = await create();
+    await world.deals.assign("a", deal.id, null);
+    const move = () =>
+      call("deals_move", { dealId: deal.id, stageId: stage.id });
+    await expect(move()).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+      message: expect.stringContaining("deals_claim"),
+    });
+    expect(world.deals.rows.get(deal.id)?.assignee).toBeNull();
+
+    expect(
+      dataOf<DealCardDTO>(await call("deals_claim", { dealId: deal.id })),
+    ).toMatchObject({ assignee: { type: "agent", id: world.agent.id } });
+    const row = world.lastAction();
+    expect(row).toMatchObject({
+      kind: "claim_deal",
+      status: "executed",
+      title: "Assumir negócio",
+      summary: "Inbound › Base",
+      dealId: deal.id,
+    });
+    expect(world.recorder.events.at(-1)).toMatchObject({
+      type: "deal.assigned",
+      payload: { from: null, taken: true },
+      origin: { aiActionId: row?.id },
+    });
+    await move();
+    expect(world.deals.rows.get(deal.id)?.stageId).toBe(stage.id);
+  });
+
+  it("takes no deal that is its own or somebody else's, even with an approval", async () => {
+    const deal = await create();
+    const claim = () => call("deals_claim", { dealId: deal.id });
+    await expect(claim()).rejects.toMatchObject({
+      message: "This deal is already yours",
+    });
+    world.policy({ claim_deal: "approval" });
+    await world.deals.assign("a", deal.id, null);
+    const { actionId } = dataOf<Pending>(await claim());
+    const closer = world.seedAgent("closer");
+    const withCloser = { type: "agent" as const, agentId: closer.id };
+    await world.deals.assign("a", deal.id, withCloser);
+    await expect(claim()).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+    });
+    await expect(world.approve(DEALS_ACTIONS, actionId)).rejects.toMatchObject({
+      code: ErrorCodes.AGENT_NOT_ASSIGNEE,
+    });
+    expect(world.deals.rows.get(deal.id)?.assignee).toMatchObject({
+      id: closer.id,
+    });
   });
 
   it("refuses and records what the policy blocks", async () => {
@@ -382,9 +440,9 @@ describe("DEALS_ACTIONS", () => {
       fromStageId: world.base.id,
     });
     expect(world.deals.rows.get(deal.id)?.stageId).toBe(world.base.id);
-    expect(world.ai.work.dealEvents.map(({ event }) => event.type)).toEqual([
-      "action_required",
-      "action_required",
+    expect(world.ai.actions.logged.map(({ type }) => type)).toEqual([
+      "action.requested",
+      "action.requested",
     ]);
 
     // The user drags it to the stage the first request asked for.
@@ -497,7 +555,7 @@ describe("DEALS_ACTIONS", () => {
       lostReason: "Preço",
     });
     expect(types()).toEqual(
-      expect.arrayContaining(["won", "reopened", "lost"]),
+      expect.arrayContaining(["deal.won", "deal.reopened", "deal.lost"]),
     );
   });
 
@@ -538,7 +596,7 @@ describe("DEALS_ACTIONS", () => {
       deleted: true,
     });
     expect(world.deals.rows.has(deal.id)).toBe(false);
-    expect(types()).toContain("removed");
+    expect(types()).toContain("deal.removed");
     await expect(
       world.approve(DEALS_ACTIONS, pending.actionId),
     ).rejects.toMatchObject({ code: ErrorCodes.DEAL_NOT_FOUND });
@@ -573,7 +631,7 @@ describe("DEALS_ACTIONS", () => {
         ],
       },
     });
-    expect(types()).toContain("passed_on");
+    expect(types().at(-1)).toBe("deal.assigned");
 
     await world.deals.assign("a", deal.id, {
       type: "agent",
@@ -833,5 +891,50 @@ describe("DEALS_ACTIONS", () => {
     await expect(
       call("pipelines_create", { name: "Outro", groupId: NOBODY }),
     ).rejects.toMatchObject({ code: ErrorCodes.PIPELINE_GROUP_NOT_FOUND });
+  });
+
+  it("writes a note in a deal of its own, at once, and in no other", async () => {
+    const deal = await create();
+    const note = dataOf<DealNoteDTO>(
+      await call("deals_notes_add", {
+        dealId: deal.id,
+        text: "  Quer proposta na segunda ",
+      }),
+    );
+    expect(note).toMatchObject({
+      dealId: deal.id,
+      text: "Quer proposta na segunda",
+    });
+    expect(world.lastAction()).toMatchObject({
+      kind: "deal_note",
+      status: "executed",
+      title: "Escrever nota no negócio",
+      dealId: deal.id,
+    });
+    expect(world.recorder.events.at(-1)).toMatchObject({
+      type: "deal.note_added",
+      payload: { noteId: note.id },
+      origin: { actor: { type: "agent", agentId: world.agent.id } },
+    });
+
+    const theirs = (await world.deals.create("a", {
+      pipelineId: world.pipelineId,
+      stageId: stage.id,
+      contactId: ana.id,
+      tagIds: [],
+    }))!;
+    const write = vi.spyOn(world.notes, "create");
+    await expect(
+      call("deals_notes_add", { dealId: theirs.id, text: "x" }),
+    ).rejects.toThrow();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("has no tool that edits or deletes a note", () => {
+    expect(
+      DEALS_ACTIONS.map(({ name }) => name).filter((name) =>
+        name.includes("note"),
+      ),
+    ).toEqual(["deals_notes_add"]);
   });
 });

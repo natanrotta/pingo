@@ -334,13 +334,18 @@ export class PrismaInstagramInteractionsRepository implements IInstagramInteract
     try {
       await inTransaction(async (tx) => {
         if (!(await lockChatOf(tx, deviceId, id))) return;
-        await tx.message.updateMany({
+        const reason = errorReason ?? "unknown_error";
+        const [failed] = await tx.message.updateManyAndReturn({
           where: { id, device_id: deviceId, status: "PENDING" },
-          data: {
-            status: "FAILED",
-            failed_at: now,
-            error_reason: errorReason ?? "unknown_error",
-          },
+          data: { status: "FAILED", failed_at: now, error_reason: reason },
+          select: { content_type: true },
+        });
+        // As `completeReply`: one in public is not of the conversation.
+        if (failed?.content_type !== "text") return;
+        await appendDeviceEvent(tx, deviceId, "message.status", {
+          outboxId: id,
+          status: "FAILED",
+          reason,
         });
       });
     } catch (error) {

@@ -7,6 +7,7 @@ import type {
   EmailDomainNotVerifiedDetails,
   EmailProviderRejectedDetails,
   EmailScheduleInvalidDetails,
+  EmailTemplateVariableRefusedDetails,
 } from "@pingo/shared-types";
 import {
   ConflictError,
@@ -75,11 +76,29 @@ export const emailDailyLimitAbovePlan = (max: number): ValidationError =>
     ErrorCodes.EMAIL_DAILY_LIMIT_ABOVE_PLAN,
   );
 
+export const emailContactNotFound = (): NotFoundError =>
+  new NotFoundError(
+    "Contact not found",
+    undefined,
+    ErrorCodes.CONTACT_NOT_FOUND,
+  );
+
 export const emailTemplateNotFound = (): NotFoundError =>
   new NotFoundError(
     "E-mail template not found",
     undefined,
     ErrorCodes.EMAIL_TEMPLATE_NOT_FOUND,
+  );
+
+export const emailTemplateVariableRefused = (
+  details: EmailTemplateVariableRefusedDetails,
+): ValidationError =>
+  new ValidationError(
+    details.reason === "unknown"
+      ? `The ${details.field} has a variable Pingo does not know: ${details.variables.join(", ")}`
+      : "The subject is only variables with no fallback: it would be blank for some contacts",
+    details,
+    ErrorCodes.EMAIL_TEMPLATE_VARIABLE_REFUSED,
   );
 
 export const emailCampaignNotFound = (): NotFoundError =>

@@ -1,4 +1,9 @@
 import { randomUUID } from "node:crypto";
+import type {
+  AccountEventFact,
+  NewAccountEvent,
+} from "@modules/activity/domain/entity/account-event.entity";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   contactEmailTaken,
   contactPhoneTaken,
@@ -17,6 +22,7 @@ import type {
   CreateContactData,
   IContactsRepository,
 } from "@modules/contacts/domain/repository/contacts-repository.interface";
+import { contactChangeFacts } from "@modules/contacts/domain/value-object/contact-facts";
 import type { InMemoryTagsRepository } from "./in-memory-tags.repository";
 
 type Row = Omit<ContactProps, "tags"> & { tagIds: string[] };
@@ -35,7 +41,11 @@ export class InMemoryContactsRepository implements IContactsRepository {
     campaignId: string;
     contactId: string;
     skipped: boolean;
+    opened?: boolean;
+    clicked?: boolean;
   }[] = [];
+  /** What the account's log got. */
+  readonly events: NewAccountEvent[] = [];
   private clock = Date.UTC(2026, 0, 1);
 
   constructor(private readonly tags: InMemoryTagsRepository) {
@@ -51,6 +61,17 @@ export class InMemoryContactsRepository implements IContactsRepository {
       .map(({ id, label, color }) => ({ id, label, color }))
       .sort((a, b) => a.label.localeCompare(b.label));
     return new Contact({ ...row, tags });
+  }
+
+  private log(row: Row, origin: ChangeOrigin, facts: AccountEventFact[]): void {
+    this.events.push(
+      ...facts.map((fact) => ({
+        accountId: row.accountId,
+        contactId: row.id,
+        origin,
+        ...fact,
+      })),
+    );
   }
 
   private live(accountId: string): Row[] {
@@ -106,7 +127,12 @@ export class InMemoryContactsRepository implements IContactsRepository {
           a.id.localeCompare(b.id),
       )
       .slice(0, limit)
-      .map(({ id, name, email }) => ({ id, name, email }));
+      .map(({ id, name, email, phone }) => ({
+        id,
+        name,
+        email,
+        phone: phone?.e164 ?? null,
+      }));
   }
 
   private matching(accountId: string, filter: ContactFilter): Row[] {
@@ -136,17 +162,26 @@ export class InMemoryContactsRepository implements IContactsRepository {
       )
       .filter((row) => !filter.createdTo || row.createdAt <= filter.createdTo)
       .filter((row) => {
-        const tookPart = (campaignId: string) =>
-          this.campaignRecipients.some(
+        const recipientOf = (campaignId: string) =>
+          this.campaignRecipients.find(
             (r) =>
               r.accountId === accountId &&
               r.campaignId === campaignId &&
               r.contactId === row.id &&
               !r.skipped,
           );
-        const { participated = [], notParticipated = [] } =
-          filter.campaigns ?? {};
-        return participated.every(tookPart) && !notParticipated.some(tookPart);
+        const {
+          participated = [],
+          notParticipated = [],
+          opened = [],
+          clicked = [],
+        } = filter.campaigns ?? {};
+        return (
+          participated.every((id) => recipientOf(id)) &&
+          !notParticipated.some((id) => recipientOf(id)) &&
+          opened.every((id) => recipientOf(id)?.opened) &&
+          clicked.every((id) => recipientOf(id)?.clicked)
+        );
       })
       .sort(
         (a, b) =>
@@ -218,6 +253,9 @@ export class InMemoryContactsRepository implements IContactsRepository {
     this.assertFree(row);
     this.releasePhone(row);
     this.rows.set(row.id, row);
+    this.log(row, data.origin, [
+      { type: "contact.created", payload: { source: data.source } },
+    ]);
     return this.toEntity(row);
   }
 
@@ -225,6 +263,7 @@ export class InMemoryContactsRepository implements IContactsRepository {
     accountId: string,
     id: string,
     changes: ContactChanges,
+    origin: ChangeOrigin,
   ): Promise<Contact | null> {
     const current = this.rows.get(id);
     if (!current || current.accountId !== accountId || current.deletedAt) {
@@ -247,16 +286,29 @@ export class InMemoryContactsRepository implements IContactsRepository {
     this.assertFree(next);
     this.releasePhone(next);
     this.rows.set(id, next);
-    return this.toEntity(next);
+    const after = this.toEntity(next);
+    this.log(next, origin, contactChangeFacts(this.toEntity(current), after));
+    return after;
   }
 
-  async softDelete(accountId: string, id: string): Promise<boolean> {
-    return (await this.bulkDelete(accountId, [id])) > 0;
+  async softDelete(
+    accountId: string,
+    id: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return (await this.bulkDelete(accountId, [id], origin)) > 0;
   }
 
-  async bulkDelete(accountId: string, ids: string[]): Promise<number> {
+  async bulkDelete(
+    accountId: string,
+    ids: string[],
+    origin: ChangeOrigin,
+  ): Promise<number> {
     const hit = this.live(accountId).filter((row) => ids.includes(row.id));
-    for (const row of hit) row.deletedAt = new Date();
+    for (const row of hit) {
+      row.deletedAt = new Date();
+      this.log(row, origin, [{ type: "contact.deleted", payload: {} }]);
+    }
     return hit.length;
   }
 
@@ -265,18 +317,23 @@ export class InMemoryContactsRepository implements IContactsRepository {
     ids: string[],
     action: ContactBulkTagAction,
     tagId: string,
+    origin: ChangeOrigin,
   ): Promise<number> {
     const hit = this.live(accountId).filter((row) => ids.includes(row.id));
-    if (action === "addTag") {
-      for (const row of hit) {
-        if (!row.tagIds.includes(tagId)) row.tagIds.push(tagId);
-      }
-      return hit.length;
+    const adds = action === "addTag";
+    const changed = hit.filter((row) => row.tagIds.includes(tagId) !== adds);
+    for (const row of changed) {
+      row.tagIds = adds
+        ? [...row.tagIds, tagId]
+        : row.tagIds.filter((other) => other !== tagId);
+      const label = this.tags.rows.get(tagId)?.label ?? tagId;
+      this.log(row, origin, [
+        {
+          type: adds ? "contact.tagged" : "contact.untagged",
+          payload: { tags: [{ id: tagId, label }] },
+        },
+      ]);
     }
-    const tagged = hit.filter((row) => row.tagIds.includes(tagId));
-    for (const row of tagged) {
-      row.tagIds = row.tagIds.filter((other) => other !== tagId);
-    }
-    return tagged.length;
+    return adds ? hit.length : changed.length;
   }
 }

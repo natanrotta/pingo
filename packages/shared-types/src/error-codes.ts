@@ -169,6 +169,10 @@ export const ErrorCodes = {
   /** Never thrown: why a scheduled message is FAILED when what refused it
    *  has no code of its own. */
   SCHEDULED_MESSAGE_SEND_FAILED: "SCHEDULED_MESSAGE_SEND_FAILED",
+  /** Never thrown: at its time, a module it needs was off. */
+  SCHEDULED_MESSAGE_MODULE_OFF: "SCHEDULED_MESSAGE_MODULE_OFF",
+  /** The person answered while its approval waited. */
+  SCHEDULED_MESSAGE_REPLIED: "SCHEDULED_MESSAGE_REPLIED",
   /** The message has no media, or WhatsApp no longer has it. */
   MEDIA_UNAVAILABLE: "MEDIA_UNAVAILABLE",
   MEDIA_NOT_FOUND: "MEDIA_NOT_FOUND",
@@ -193,6 +197,9 @@ export const ErrorCodes = {
   WEBHOOK_NOT_AVAILABLE: "WEBHOOK_NOT_AVAILABLE",
   /** A webhook test for a hook with no saved URL. */
   WEBHOOK_URL_MISSING: "WEBHOOK_URL_MISSING",
+  ACCOUNT_WEBHOOK_NOT_FOUND: "ACCOUNT_WEBHOOK_NOT_FOUND",
+  /** The account has `MAX_ACCOUNT_WEBHOOKS` already. */
+  ACCOUNT_WEBHOOK_LIMIT: "ACCOUNT_WEBHOOK_LIMIT",
 
   // WhatsApp Gateway — API tokens (Authorization: Bearer pgo_…)
   /** No `Authorization: Bearer` API token on `/api/v1` or `/api/mcp`. */
@@ -220,12 +227,19 @@ export const ErrorCodes = {
   AGENT_POLICY_DIRECT_NOT_ALLOWED: "AGENT_POLICY_DIRECT_NOT_ALLOWED",
   /** The chat or the deal is with the user or with another agent. */
   AGENT_NOT_ASSIGNEE: "AGENT_NOT_ASSIGNEE",
+  /** No such work in the queue of the agent. */
+  AGENT_WORK_NOT_FOUND: "AGENT_WORK_NOT_FOUND",
+  /** The agent is off, or its queue is paused: it takes no work. */
+  AGENT_QUEUE_PAUSED: "AGENT_QUEUE_PAUSED",
+  /** The agent finishes only what it was given. */
+  AGENT_WORK_NOT_GIVEN: "AGENT_WORK_NOT_GIVEN",
   /** The agent's policy does not allow the action. */
   AGENT_ACTION_BLOCKED: "AGENT_ACTION_BLOCKED",
   /** No such action in the account. */
   AI_ACTION_NOT_FOUND: "AI_ACTION_NOT_FOUND",
   /** The action was already decided. */
   AI_ACTION_NOT_PENDING: "AI_ACTION_NOT_PENDING",
+  AI_ACTION_EXPIRED: "AI_ACTION_EXPIRED",
   /** The WhatsApp of notices is not connected: nothing can be sent from it. */
   AI_NOTIFIER_NOT_CONNECTED: "AI_NOTIFIER_NOT_CONNECTED",
   /** The number typed is the notifier's own. */
@@ -350,6 +364,8 @@ export const ErrorCodes = {
   /** 422: the template's HTML cannot be saved; `details.reason` says why
    *  (`EmailTemplateHtmlRefusal`). */
   EMAIL_TEMPLATE_HTML_REFUSED: "EMAIL_TEMPLATE_HTML_REFUSED",
+  /** Its subject or HTML has a variable Pingo does not know. */
+  EMAIL_TEMPLATE_VARIABLE_REFUSED: "EMAIL_TEMPLATE_VARIABLE_REFUSED",
   /** 503: the saved MillionSend key could not be read here (the API's own
    *  cipher), not a key MillionSend refused. */
   EMAIL_CONNECTION_KEY_UNREADABLE: "EMAIL_CONNECTION_KEY_UNREADABLE",

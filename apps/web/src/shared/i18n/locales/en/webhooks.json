@@ -1,0 +1,189 @@
+{
+  "panel": {
+    "title": "Destinations",
+    "description": "A signed POST for each event.",
+    "full": "You already use the account's {{max}} webhooks. Delete one to create another.",
+    "new": "New webhook",
+    "catalogue": "See events"
+  },
+  "empty": {
+    "title": "No webhooks yet",
+    "description": "Enter a URL and choose what it receives: contacts, deals, conversations, e-mails and what agents ask for."
+  },
+  "loadError": {
+    "title": "Could not load the webhooks",
+    "description": "Deliveries go on. Try again in a moment.",
+    "retry": "Try again"
+  },
+  "row": {
+    "active": "Active",
+    "paused": "Paused",
+    "events_one": "{{count}} event",
+    "events_other": "{{count}} events",
+    "pipelines_one": "{{count}} origin",
+    "pipelines_other": "{{count}} origins",
+    "failed_one": "{{count}} failure",
+    "failed_other": "{{count}} failures",
+    "actions": "Actions for {{address}}",
+    "edit": "Edit",
+    "delete": "Delete",
+    "pause": "Pause",
+    "resume": "Resume",
+    "resumeLabel": "Resume {{address}}",
+    "stopped": "Webhook paused. What happens now will not be delivered.",
+    "resumed": "Webhook is back. It receives what happens from now on.",
+    "reason": {
+      "failures": "Paused by Pingo: too many deliveries in a row failed. Fix the destination and resume.",
+      "gone": "Paused by Pingo: the destination answered that it no longer exists (HTTP 410)."
+    }
+  },
+  "form": {
+    "newTitle": "New webhook",
+    "editTitle": "Edit webhook",
+    "create": "Create webhook",
+    "saved": "Webhook saved",
+    "url": "URL",
+    "urlChanged": "A new URL gets a new secret when you save.",
+    "events": "Events",
+    "all": "Select all",
+    "clear": "Clear",
+    "allOfGroup": "Select all of {{group}}",
+    "clearGroup": "Clear {{group}}",
+    "pipelines": "Deals of which origins",
+    "scope": {
+      "all": "All origins",
+      "selected": "Only the chosen ones"
+    },
+    "deletedPipeline": "An origin you chose was deleted and sends no more events.",
+    "pipelinesError": "Could not load the origins. Try again in a moment.",
+    "errors": {
+      "url": "Enter an https URL.",
+      "events": "Choose at least one event.",
+      "pipelines": "Choose at least one origin."
+    }
+  },
+  "secret": {
+    "title": "Webhook created",
+    "newTitle": "New secret",
+    "warning": "This secret signs every delivery and is shown only now: copy it and keep it safe.",
+    "label": "Secret",
+    "copy": "Copy secret",
+    "done": "Done"
+  },
+  "test": {
+    "action": "Test",
+    "delivered": "Test delivered · {{event}} · HTTP {{status}} · {{latency}} ms",
+    "failed": "Test failed · {{event}} · {{reason}}"
+  },
+  "errors": {
+    "timeout": "the destination took too long",
+    "network_error": "destination unreachable",
+    "blocked_url": "address not allowed",
+    "no_url": "the URL was removed",
+    "http_error": "the destination refused it",
+    "unreadable": "the content or the key could not be opened"
+  },
+  "failed": {
+    "title": "Failed deliveries",
+    "description": "The attempts ran out. Fix the destination and resend: each failure stays here for 7 days.",
+    "summary_one": "{{date}} · {{count}} attempt",
+    "summary_other": "{{date}} · {{count}} attempts",
+    "resend": "Resend",
+    "all": "Resend all",
+    "resent_one": "{{count}} delivery back in the queue.",
+    "resent_other": "{{count}} deliveries back in the queue.",
+    "paused": "The webhook is paused. Resume it to resend.",
+    "error": "Could not load the failures. Try again in a moment.",
+    "empty": {
+      "title": "No failures",
+      "description": "Everything that went out was delivered."
+    }
+  },
+  "delete": {
+    "title": "Delete webhook",
+    "description": "{{url}} stops receiving events at once, and what was in the queue does not go out.",
+    "done": "Webhook deleted"
+  },
+  "kinds": {
+    "contact": "Contacts",
+    "deal": "Deals",
+    "chat": "Conversations",
+    "agent": "Agents",
+    "email": "E-mails"
+  },
+  "events": {
+    "contact": {
+      "created": "Contact created",
+      "updated": "Contact changed",
+      "tagged": "Contact tagged",
+      "untagged": "Contact untagged",
+      "merged": "Records merged",
+      "deleted": "Contact deleted"
+    },
+    "deal": {
+      "created": "Deal created",
+      "updated": "Deal changed",
+      "tagged": "Deal tagged",
+      "untagged": "Deal untagged",
+      "stage_moved": "Deal changed stage",
+      "won": "Deal won",
+      "lost": "Deal lost",
+      "reopened": "Deal reopened",
+      "assigned": "Deal changed assignee",
+      "removed": "Deal removed",
+      "stalled": "Deal stalled in its stage",
+      "note_added": "Note added to the deal"
+    },
+    "lead": {
+      "received": "Lead received by a webhook"
+    },
+    "chat": {
+      "started": "Conversation started",
+      "assigned": "Conversation changed assignee",
+      "updated": "Group changed its name or picture",
+      "deleted": "Conversation deleted",
+      "message_received": "Message received",
+      "message_sent": "Message sent",
+      "message_delivered": "Message delivered",
+      "message_read": "Message read",
+      "message_failed": "Message not sent",
+      "message_edited": "Message edited",
+      "message_deleted": "Message deleted for everyone",
+      "message_reacted": "Reaction to a message"
+    },
+    "scheduled_message": {
+      "sent": "Scheduled message sent",
+      "failed": "Scheduled message not sent",
+      "canceled": "Scheduled message canceled"
+    },
+    "chats": {
+      "waiting": "Agent's chats waiting for an answer"
+    },
+    "email": {
+      "delivered": "E-mail delivered",
+      "opened": "E-mail opened",
+      "clicked": "E-mail link clicked",
+      "bounced": "E-mail bounced",
+      "complained": "E-mail marked as spam",
+      "unsubscribed": "Contact unsubscribed from e-mails"
+    },
+    "email_campaign": {
+      "started": "E-mail campaign started or resumed",
+      "paused": "E-mail campaign paused",
+      "completed": "E-mail campaign completed"
+    },
+    "action": {
+      "requested": "Agent asked for approval",
+      "decided": "Request decided, expired or cancelled",
+      "failed": "An agent's action failed"
+    },
+    "handoff": {
+      "opened": "Agent handed over to a person",
+      "assumed": "Person took the handoff",
+      "closed": "Handoff closed with nobody taking it"
+    },
+    "batch": {
+      "completed": "Mass operation"
+    }
+  }
+}

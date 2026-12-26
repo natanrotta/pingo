@@ -2,6 +2,7 @@ import { httpClient } from "@/core/http/httpClient";
 import type { AgentRepository } from "@/modules/ai-actions/domain/repositories/AgentRepository";
 import type {
   Agent,
+  AgentWorksPage,
   CreateAgentInput,
   SavedAgent,
   UpdateAgentInput,
@@ -22,5 +23,20 @@ export class HttpAgentRepository implements AgentRepository {
 
   async remove(id: string): Promise<void> {
     await httpClient.delete(`/ai/agents/${id}`);
+  }
+
+  listWorks(
+    id: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<AgentWorksPage> {
+    return httpClient.get<never, AgentWorksPage>(`/ai/agents/${id}/works`, {
+      params: { cursor },
+      signal,
+    });
+  }
+
+  async resendWork(id: string, workId: string): Promise<void> {
+    await httpClient.post(`/ai/agents/${id}/works/${workId}/resend`);
   }
 }

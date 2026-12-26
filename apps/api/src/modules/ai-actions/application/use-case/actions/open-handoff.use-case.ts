@@ -5,9 +5,11 @@ import { ActionNoticeService } from "@modules/ai-actions/application/service/act
 import type { Agent } from "@modules/ai-actions/domain/entity/agent.entity";
 import { newActionCode } from "@modules/ai-actions/domain/entity/ai-action.entity";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
-import type { IAiActionsRepository } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import type {
+  IAiActionsRepository,
+  WorkCall,
+} from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
 import type { ActionDescription } from "@modules/ai-actions/domain/value-object/action-description";
-import { agentOrigin } from "@modules/ai-actions/domain/value-object/actor";
 import { ConflictError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
@@ -20,6 +22,8 @@ export interface OpenHandoffInput {
   description: ActionDescription;
   reason?: string | null;
   args: unknown;
+  /** The work of its queue that made it pass this on. */
+  work?: WorkCall | null;
 }
 
 export interface OpenHandoffOutput {
@@ -51,7 +55,7 @@ export class OpenHandoffUseCase {
     const { chatId, dealId } = description;
     // Only its own work can be passed on.
     if (chatId) await this.work.claimChat(accountId, chatId, agent.id);
-    if (dealId) await this.work.claimDeal(accountId, dealId, agent.id);
+    if (dealId) await this.work.requireDeal(accountId, dealId, agent.id);
 
     const target = chatId ? { chatId } : { dealId: dealId as string };
     const findOpen = async () =>
@@ -85,10 +89,15 @@ export class OpenHandoffUseCase {
       targetLabel: description.target?.label ?? null,
       body: description.body ?? null,
       code: newActionCode(),
+      workId: input.work?.workId ?? null,
+      workCall: input.work?.call ?? null,
     });
     if (!created) {
       // The same call ran twice at once: the other one made the row.
-      const other = await findOpen();
+      const other =
+        (await findOpen()) ??
+        (input.work &&
+          (await this.actions.findByWorkCall(accountId, input.work)));
       if (other) return same(other);
       throw new ConflictError(
         "The handoff is already open",
@@ -97,18 +106,6 @@ export class OpenHandoffUseCase {
       );
     }
     const action = created;
-    if (dealId) {
-      await this.work.recordDealEvent(accountId, dealId, {
-        type: "action_required",
-        payload: {
-          kind: AI_ACTION_HANDOFF_KIND,
-          mode: "handoff",
-          title: action.title,
-        },
-        origin: agentOrigin(agent.id),
-        aiActionId: action.id,
-      });
-    }
     this.logger.info(
       { accountId, agentId: agent.id, actionId: action.id, chatId, dealId },
       "agent handoff opened",

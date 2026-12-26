@@ -1,7 +1,9 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { noTestDatabase } from "@test/database";
 import type { NewPipelineWebhookData } from "@modules/pipeline/domain/repository/pipeline-webhooks-repository.interface";
+import { PrismaLeadAssigneesRepository } from "./prisma-lead-assignees.repository";
 import { PrismaPipelineGroupsRepository } from "./prisma-pipeline-groups.repository";
 import { PrismaPipelineStagesRepository } from "./prisma-pipeline-stages.repository";
 import { PrismaPipelinesRepository } from "./prisma-pipelines.repository";
@@ -147,19 +149,22 @@ describe.skipIf(noTestDatabase)("pipeline webhooks (Postgres)", () => {
   });
 
   it("goes with its pipeline, and a deleted stage only clears it", async () => {
-    const saved = await stages.save(accountId, pipelineId, [
-      { name: "Qualificação", color: "blue" },
-    ]);
+    const saved = await stages.save(
+      accountId,
+      pipelineId,
+      [{ name: "Qualificação", color: "blue" }],
+      SYSTEM_ORIGIN,
+    );
     const qualify = saved!.find(({ kind }) => kind === "CUSTOM")!;
     const hook = (await webhooks.create(
       accountId,
       data({ stageId: qualify.id }),
       20,
     ))!;
-    await stages.save(accountId, pipelineId, []);
+    await stages.save(accountId, pipelineId, [], SYSTEM_ORIGIN);
     expect((await webhooks.findById(accountId, hook.id))?.stageId).toBeNull();
 
-    await pipelines.delete(accountId, pipelineId);
+    await pipelines.delete(accountId, pipelineId, SYSTEM_ORIGIN);
     expect(await webhooks.findConfigInternal(hook.publicId)).toBeNull();
     expect(
       await webhooks.recordReceiptInternal(hook.publicId, new Date()),
@@ -173,5 +178,101 @@ describe.skipIf(noTestDatabase)("pipeline webhooks (Postgres)", () => {
       hook.publicId,
     );
     expect(await webhooks.findById(accountId, hook.id)).toBeNull();
+  });
+
+  describe("who gets the leads", () => {
+    const assignees = new PrismaLeadAssigneesRepository();
+    const newAgent = (name: string, active = true, account = accountId) =>
+      prisma.agent.create({
+        data: {
+          account_id: account,
+          name,
+          key: name.toLowerCase(),
+          active,
+          source: "DASHBOARD",
+        },
+      });
+    const newMember = (name: string, account = accountId) =>
+      prisma.user.create({
+        data: {
+          memberships: { create: { account_id: account, role: "USER" } },
+          account_id: account,
+          name,
+          email: `${crypto.randomUUID()}@db.spec`,
+        },
+      });
+
+    it("lists the agents that are on, then the members, only of the account", async () => {
+      const sdr = await newAgent("SDR");
+      await newAgent("Desligado", false);
+      await newAgent("Alheio", true, otherAccountId);
+      const [bia, ana] = [await newMember("Bia"), await newMember("Ana")];
+      const gone = await newMember("Caio");
+      await prisma.account_membership.updateMany({
+        where: { user_id: gone.id },
+        data: { deleted_at: new Date() },
+      });
+      const stranger = await newMember("Davi", otherAccountId);
+
+      expect((await assignees.list(accountId)).map(({ id }) => id)).toEqual([
+        sdr.id,
+        ana.id,
+        bia.id,
+      ]);
+      const isAvailable = (userId: string) =>
+        assignees.isAvailable(accountId, { type: "user", userId });
+      expect(await isAvailable(ana.id)).toBe(true);
+      expect(await isAvailable(gone.id)).toBe(false);
+      expect(await isAvailable(stranger.id)).toBe(false);
+    });
+
+    it("keeps one, by name, and says when it is not available any more", async () => {
+      const hook = (await webhooks.create(accountId, data(), 20))!;
+      const agent = await newAgent("SDR");
+      const target = { type: "agent" as const, agentId: agent.id };
+      expect(
+        await webhooks.setAssignee(otherAccountId, hook.id, target),
+      ).toBeNull();
+      const given = await webhooks.setAssignee(accountId, hook.id, target);
+      expect(given?.toJSON(null)).toMatchObject({
+        assignee: { type: "agent", id: agent.id, name: "SDR" },
+        isAssigneeAvailable: true,
+      });
+      expect(
+        (await webhooks.findConfigInternal(hook.publicId))?.assignee,
+      ).toEqual(target);
+
+      // Off, then deleted: still shown by name, and the save keeps it.
+      await prisma.agent.update({
+        where: { id: agent.id },
+        data: { active: false, deleted_at: new Date() },
+      });
+      expect(await assignees.isAvailable(accountId, target)).toBe(false);
+      const saved = await webhooks.update(accountId, hook.id, data(), 20);
+      expect(saved?.toJSON(null)).toMatchObject({
+        assignee: { name: "SDR" },
+        isAssigneeAvailable: false,
+      });
+
+      const ana = await newMember("Ana");
+      const withAna = await webhooks.setAssignee(accountId, hook.id, {
+        type: "user",
+        userId: ana.id,
+      });
+      expect(withAna?.toJSON(null)).toMatchObject({
+        assignee: { type: "user", id: ana.id },
+        isAssigneeAvailable: true,
+      });
+      await prisma.account_membership.updateMany({
+        where: { user_id: ana.id },
+        data: { deleted_at: new Date() },
+      });
+      expect(
+        (await webhooks.findById(accountId, hook.id))?.toJSON(null),
+      ).toMatchObject({ isAssigneeAvailable: false });
+      expect(
+        (await webhooks.setAssignee(accountId, hook.id, null))?.config.assignee,
+      ).toBeNull();
+    });
   });
 });

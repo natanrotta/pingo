@@ -1,10 +1,17 @@
 import { BulkOperations } from "@modules/bulk/application/bulk-operations";
+import {
+  ADDS,
+  REMOVES,
+  SETS,
+} from "@modules/public-api/application/service/tool-hints";
+import { setCustomFields } from "./custom-field-values.action";
 import { linkFieldTemplate } from "./custom-fields.action";
 import { container } from "tsyringe";
 import {
   DEAL_STATUSES,
   MAX_CONTACTS_PER_BATCH,
   MAX_CUSTOM_STAGES,
+  MAX_DEAL_NOTE_LENGTH,
   PIPELINE_EMOJIS,
   TAG_COLORS,
   TAG_MATCHES,
@@ -27,11 +34,13 @@ import { GetContactUseCase } from "@modules/contacts/application/use-case/contac
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import type { ITagsRepository } from "@modules/contacts/domain/repository/tags-repository.interface";
 import {
+  AddDealNoteUseCase,
   AssignDealUseCase,
   ClaimDealForAgentUseCase,
   CreateDealUseCase,
   DeleteDealUseCase,
   GetDealUseCase,
+  isDealOf,
   MoveDealUseCase,
   SetDealTagsUseCase,
   UpdateDealStatusUseCase,
@@ -46,6 +55,7 @@ import {
 import type { ILostReasonsRepository } from "@modules/pipeline/domain/repository/lost-reasons-repository.interface";
 import type { IPipelineGroupsRepository } from "@modules/pipeline/domain/repository/pipeline-groups-repository.interface";
 import {
+  dealOfSomeoneElse,
   dealStatusStageMismatch,
   lostReasonNotFound,
   pipelineGroupNotFound,
@@ -53,10 +63,12 @@ import {
 } from "@modules/pipeline/domain/value-object/pipeline-errors";
 import {
   DealsAssignArgsSchema,
+  DealsClaimArgsSchema,
   DealsCreateArgsSchema,
   DealsDeleteArgsSchema,
   DealsImportArgsSchema,
   DealsMoveArgsSchema,
+  DealsNotesAddArgsSchema,
   DealsSetStatusArgsSchema,
   DealsUpdateArgsSchema,
   PipelineGroupsCreateArgsSchema,
@@ -211,8 +223,10 @@ async function assignPlan(
 /** Deals, pipelines and their stages. */
 export const DEALS_ACTIONS: readonly AgentAction[] = [
   linkFieldTemplate("deal"),
+  setCustomFields("deal"),
   defineAction({
     name: "deals_create",
+    hints: ADDS,
     title: "Create a deal",
     description:
       "Puts a contact into a pipeline as a new open deal, at the top of the stage picked (any stage but the last one, where only won and lost deals are). A contact may have more than one deal in a pipeline: check deals_list first. The deal is yours: you become its assignee.",
@@ -251,21 +265,54 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
       };
     },
     execute: async (args, { accountId, agentId, origin }) => {
-      const created = await container
-        .resolve(CreateDealUseCase)
-        .execute({ ...args, accountId, origin, status: "OPEN" });
-      // Who makes a deal works it: the next write to it is the agent's too.
-      await container
-        .resolve(ClaimDealForAgentUseCase)
-        .execute({ accountId, dealId: created.id, agentId });
+      const created = await container.resolve(CreateDealUseCase).execute({
+        ...args,
+        accountId,
+        origin,
+        status: "OPEN",
+        // Who makes a deal works it.
+        assignee: { type: "agent", agentId },
+      });
       return dealOf(accountId, created.id);
     },
   }),
 
   defineAction({
+    name: "deals_claim",
+    hints: SETS,
+    title: "Take a deal",
+    description:
+      "Makes you the assignee of a deal that is with nobody (deals_list with assignee: none lists them). You write only in deals that are yours, so take one before you move, edit or close it. A deal that is with the user or with another agent is refused (AGENT_NOT_ASSIGNEE): it can only be passed to you.",
+    properties: { dealId: DEAL_ID },
+    required: ["dealId"],
+    args: DealsClaimArgsSchema,
+    plan: async ({ dealId }, { accountId, agentId, t }) => {
+      const { deal, detail } = await dealAndPipeline(accountId, dealId);
+      if (isDealOf(deal, agentId)) {
+        throw new ConflictError("This deal is already yours");
+      }
+      if (deal.assignee) throw dealOfSomeoneElse();
+      return {
+        ...about(deal),
+        kind: "claim_deal",
+        title: t("deals.claim.title"),
+        summary: `${detail.pipeline.name} › ${stageName(detail, deal.stageId)}`,
+        body: bodyOf(card(t, deal, detail)),
+      };
+    },
+    execute: async ({ dealId }, { accountId, agentId, origin }) => {
+      await container
+        .resolve(ClaimDealForAgentUseCase)
+        .execute({ accountId, dealId, agentId, origin });
+      return dealOf(accountId, dealId);
+    },
+  }),
+
+  defineAction({
     name: "deals_import",
+    hints: ADDS,
     title: "Bring contacts into a pipeline",
-    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody. Returns an operation id for bulk_operations_get.`,
+    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody: take the ones you will work with deals_claim. Returns an operation id for bulk_operations_get.`,
     properties: {
       pipelineId: PIPELINE_ID,
       stageId: STAGE_ID,
@@ -356,6 +403,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_move",
+    hints: SETS,
     title: "Move a deal to another stage",
     description:
       "Moves an open deal to the top of another stage of its pipeline (not the last one: won and lost are deals_set_status). Send fromStageId, the stage you saw it in, so that a deal someone moved meanwhile is left where it is.",
@@ -403,6 +451,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_set_status",
+    hints: SETS,
     title: "Win, lose or reopen a deal",
     description:
       "WON or LOST closes an open deal (it goes to the last stage); OPEN reopens a closed one in the stage it closed from. A lost deal takes one of the account's reasons: lostReasonId, from deals_lost_reasons. To turn a won deal into a lost one, reopen it first.",
@@ -457,6 +506,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_delete",
+    hints: REMOVES,
     title: "Remove a deal from its pipeline",
     description:
       "Takes a deal out of its pipeline for good. The contact and its chats stay.",
@@ -483,9 +533,10 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_assign",
+    hints: SETS,
     title: "Pass a deal on",
     description:
-      "Gives a deal of yours (or one with nobody) to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is not told.",
+      "Gives a deal of yours to another agent (to: agent, with agentKey from agents_list), to the account's user (to: user) or to nobody (to: nobody). To the user it is a handoff: the deal stays with you until the user takes it, and waits in their pending list. The other agent is woken when it hears deal.assigned (agents_list shows what each one hears).",
     properties: {
       dealId: DEAL_ID,
       to: { type: "string", enum: ["agent", "user", "nobody"] },
@@ -535,6 +586,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         description,
         reason: call.reason,
         args: { tool: "deals_assign", args },
+        work: call.work,
       });
       return [
         {
@@ -551,6 +603,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "deals_update",
+    hints: SETS,
     title: "Edit a deal",
     description:
       "Updates the value or tags of a deal. Omitted fields stay unchanged. Set valueCents to null to clear it. tagIds is the whole set of the deal's tags (the contact's tags are not touched).",
@@ -601,23 +654,54 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: async ({ dealId, valueCents, tagIds }, { accountId }) => {
+    execute: async ({ dealId, valueCents, tagIds }, { accountId, origin }) => {
       if (valueCents !== undefined) {
         await container
           .resolve(UpdateDealUseCase)
-          .execute({ accountId, id: dealId, valueCents });
+          .execute({ accountId, id: dealId, origin, valueCents });
       }
       if (tagIds !== undefined) {
         await container
           .resolve(SetDealTagsUseCase)
-          .execute({ accountId, id: dealId, tagIds });
+          .execute({ accountId, id: dealId, origin, tagIds });
       }
       return dealOf(accountId, dealId);
     },
   }),
 
   defineAction({
+    name: "deals_notes_add",
+    hints: ADDS,
+    title: "Write a note in a deal",
+    description: `Writes a note in a deal of yours, in plain text (at most ${MAX_DEAL_NOTE_LENGTH} characters), for the members and the other agents to read: what the person wants, what was agreed, what comes next. It is shown in the deal's history with your name and is never edited nor deleted: to correct one, write another. The person of the deal does not see it.`,
+    properties: {
+      dealId: DEAL_ID,
+      text: { type: "string", maxLength: MAX_DEAL_NOTE_LENGTH },
+    },
+    required: ["dealId", "text"],
+    args: DealsNotesAddArgsSchema,
+    plan: async ({ dealId, text }, { accountId, t }) => {
+      const { deal, detail } = await dealAndPipeline(accountId, dealId);
+      return {
+        ...about(deal),
+        kind: "deal_note",
+        title: t("deals.note.title"),
+        summary: `${detail.pipeline.name} › ${stageName(detail, deal.stageId)}`,
+        body: bodyOf(
+          card(t, deal, detail),
+          fields([t("deals.field.note"), text]),
+        ),
+      };
+    },
+    execute: ({ dealId, text }, { accountId, origin }) =>
+      container
+        .resolve(AddDealNoteUseCase)
+        .execute({ accountId, dealId, text, origin }),
+  }),
+
+  defineAction({
     name: "pipelines_save_stages",
+    hints: REMOVES,
     title: "Edit a pipeline's stages",
     description: `Saves every stage between the first and the last one of a pipeline, in the order sent (at most ${MAX_CUSTOM_STAGES}): a stage with its id is kept (renamed, recolored, reordered), one without id is created, and one left out is DELETED, its deals going back to the first stage. Read pipelines_list right before, send every stage you want to keep, and send expectedStageIds (recommended): the ids of the stages you read, so that a stage someone created meanwhile is not deleted by your save.`,
     properties: {
@@ -706,14 +790,15 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ pipelineId, stages }, { accountId }) =>
+    execute: ({ pipelineId, stages }, { accountId, origin }) =>
       container
         .resolve(SavePipelineStagesUseCase)
-        .execute({ accountId, id: pipelineId, stages }),
+        .execute({ accountId, id: pipelineId, origin, stages }),
   }),
 
   defineAction({
     name: "pipelines_create",
+    hints: ADDS,
     title: "Create a pipeline",
     description:
       "Creates a pipeline (an origin of deals), born with its first and last stages; add the ones between with pipelines_save_stages. Without groupId it goes to the default group.",
@@ -754,6 +839,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
 
   defineAction({
     name: "pipeline_groups_create",
+    hints: ADDS,
     title: "Create a group of pipelines",
     description:
       "Creates a group that pipelines are filed under, with a color and an emoji.",

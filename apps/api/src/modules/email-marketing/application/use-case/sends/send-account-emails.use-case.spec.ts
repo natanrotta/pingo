@@ -112,12 +112,27 @@ describe("SendAccountEmailsUseCase", () => {
     expect(statusOf(sending.id)).toBe("COMPLETED");
   });
 
-  it("never puts a contact's data in the e-mail (no variables)", async () => {
-    const { at, campaign, audience, provider } = setup();
-    audience.add(1, { name: "<script>x</script>" });
-    await campaign({ action: "start" });
+  it("puts each contact's data in its own e-mail, as text", async () => {
+    const { at, campaign, audience, provider, templates } = setup();
+    audience.add(1, { name: "Ana Souza" });
+    audience.add(1, { name: "<b>Bia</b> Lima" });
+    audience.add(1, { name: "" });
+    const template = templates.seed({
+      accountId: ACCOUNT,
+      subject: 'Oi, {{contato.primeiro_nome | "cliente"}}!',
+      html: '<p>{{contato.nome}}</p><a href="https://x.com?e={{contato.email}}">Ir</a>',
+    });
+    await campaign({ action: "start", templateId: template.id });
     await at(NOW);
-    expect(provider.sent[0]?.email.html).not.toContain("<script>");
+    const sent = provider.sent.map(({ email }) => email);
+    expect(sent.map(({ subject }) => subject).sort()).toEqual([
+      "Oi, <b>Bia</b>!",
+      "Oi, Ana!",
+      "Oi, cliente!",
+    ]);
+    const bia = sent.find(({ subject }) => subject.includes("Bia"))?.html;
+    expect(bia).toContain("<p>&lt;b&gt;Bia&lt;/b&gt; Lima</p>");
+    expect(bia).toContain('href="https://x.com?e=p2%40x.com"');
   });
 
   it("sends ≤ the daily limit per UTC day: 250 at 100/day end on the 3rd day (AC-2)", async () => {

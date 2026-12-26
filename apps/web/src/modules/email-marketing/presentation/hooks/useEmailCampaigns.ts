@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { EMAIL_RECIPIENT_ENGAGEMENTS } from "@pingo/shared-types";
+import { EMAIL_RECIPIENT_EVENT_TYPES } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
@@ -17,7 +17,7 @@ import type { EmailCampaignCommand } from "@/modules/email-marketing/domain/repo
 import type {
   CreateEmailCampaignInput,
   EmailAudiencePreviewInput,
-  EmailRecipientEngagement,
+  EmailRecipientEventType,
   EmailRecipientPage,
   EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
@@ -140,16 +140,19 @@ export function refreshRecipients(queryClient: QueryClient, id: string) {
   void queryClient.invalidateQueries({ queryKey, type: "active" });
 }
 
-/** What the recipients are filtered by: a status, or who opened / clicked. */
-export type EmailRecipientFilter = EmailRecipientStatus | EmailRecipientEngagement;
+/** What the recipients are filtered by: what happened to the e-mail, or the
+ *  status of one that did not leave. */
+export type EmailRecipientFilter =
+  | EmailRecipientEventType
+  | Exclude<EmailRecipientStatus, EmailRecipientEventType>;
 
-const isEngagement = (
+export const isRecipientEvent = (
   filter: EmailRecipientFilter,
-): filter is EmailRecipientEngagement =>
-  (EMAIL_RECIPIENT_ENGAGEMENTS as readonly string[]).includes(filter);
+): filter is EmailRecipientEventType =>
+  (EMAIL_RECIPIENT_EVENT_TYPES as readonly string[]).includes(filter);
 
 /** A campaign's recipients, a page at a time (by id), by status or
- *  engagement and found by name or e-mail on the API. */
+ *  event and found by name or e-mail on the API. */
 export function useEmailRecipients(
   id: string,
   filter: EmailRecipientFilter | null,
@@ -163,8 +166,8 @@ export function useEmailRecipients(
         {
           limit: RECIPIENTS_PAGE,
           ...(filter
-            ? isEngagement(filter)
-              ? { engaged: filter }
+            ? isRecipientEvent(filter)
+              ? { event: filter }
               : { status: filter }
             : {}),
           ...(search ? { search } : {}),

@@ -120,11 +120,11 @@ Optional, each only when its trigger happens:
 |---|---|---|
 | `domain/schemas.ts` | the module validates a form with Zod | `auth` |
 | `presentation/context/` | a provider shares session or UI state; the definition and the provider live together (`F-H27`) | `auth`, `conversations` (the inbox's pending sends) |
-| `presentation/utils/` | a pure helper has a business name | `account`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates` |
+| `presentation/utils/` | a pure helper has a business name | `account`, `activity`, `auth`, `contacts`, `conversations`, `devices`, `email-marketing`, `instagram`, `messaging`, `official`, `pipeline`, `templates`, `webhooks` |
 
 A module may have **only `presentation/`** when it owns no data and has no repository: `settings`
 (the Configurações screen, over the session that `auth` owns and the WhatsApp notices that
-`ai-actions` owns). If it starts to own data, it gets `domain/`
+`ai-actions` owns) and `activity` (the timeline of a contact and of a deal: their modules read it). If it starts to own data, it gets `domain/`
 and `infrastructure/` first.
 
 Folders are plural, as above. No module `routes.tsx` (routes live in `app/router/AppRouter.tsx`), no
@@ -134,7 +134,7 @@ specs live in `apps/web/e2e/` (`e2e.md`).
 ### 2.3 Names
 
 A module takes the name of the API module when it is the same area: `auth`, `account`, `devices`,
-`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `custom-fields` (the templates of custom fields and the answers of a contact or a deal; its one page is the editor of a template, `/settings/custom-fields/:templateId`, opened from the list Configurações draws), `ai-actions` (the AI agents and their policies, what they did and what waits for the user). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
+`conversations`, `messaging`, `instagram`, `contacts` (its contacts and their tags), `email-marketing` (the MillionSend connection, the e-mail templates and the campaigns), `pipeline` (the groups of origins, their stages and the deals), `custom-fields` (the templates of custom fields and the answers of a contact or a deal; its one page is the editor of a template, `/settings/custom-fields/:templateId`, opened from the list Configurações draws), `ai-actions` (the AI agents and their policies, what they did and what waits for the user), `activity` (the text of every event of the account's log and its timeline). `official`, `templates`, `settings` and `development` exist only in the web. The URL does not follow the module
 name (`/templates` is `templates`, `/email-marketing` is `email-marketing`, `/pipeline` is `pipeline`, `/inbox` is `conversations`, `/api` and `/oauth/consent` are `account`: the tokens and the OAuth authorizations are the two ways a system connects, `/ai-actions` is `ai-actions`, `/settings` is `settings`); `ROUTE_PATHS` is the
 authority.
 
@@ -179,12 +179,15 @@ quick login of the sign-in page. Three rules keep it out of production:
   `conversations` (each one may use any of the ones before it), and `account` → `ai-actions` (a token chooses its agents with `useAgentsList`).
 - **`conversations` → `ai-actions`** and **`pipeline` → `ai-actions`**: a chat and a deal are handed to
   one of the account's agents, read with `useAgentsList` (the chat's header; the board's filter and the
-  deal modal), and a line of a deal's history opens the agent's action it came from (`useAiAction`,
-  `AiActionModal`). `ai-actions` imports no module.
+  deal modal). `ai-actions` imports only `devices`.
+- **`contacts` and `pipeline` → `activity` → `ai-actions`**: each reads its own history and hands the
+  query to `ActivityTimeline`, which writes the text of every event (`activityText`, namespace
+  `activity`) and opens the agent's action a line came from (`useAiAction`, `AiActionModal`). A new
+  type of event gets its text there, in the three languages; its spec fails without one.
 - **An action has a link**: `/ai-actions?action=<id>` opens its modal over the tab of the URL
   (`AiActionsPage` puts the id there when a line opens it and takes it out when the modal closes; an
   id that cannot be read is said in a toast and leaves the URL). A screen that already draws
-  `AiActionModal` over itself (the deal's history) keeps doing so; one that cannot links there.
+  `AiActionModal` over itself (a history) keeps doing so; one that cannot links there.
 - **`settings` → `ai-actions` → `devices`**: the Aprovações tab of Configurações (`ApprovalsPanel`) is
   drawn by `settings` over the notices' hooks of the `ai-actions` barrel (`useAiNoticeSettings` and
   its mutations, `useAiNotifierPairing`, `useAiNoticePreview`): the data is of `/ai/notifications`, so
@@ -192,6 +195,11 @@ quick login of the sign-in page. Three rules keep it out of production:
   like one: `ai-actions` gives its own connect and QR routes to the devices' `useQrPairingSession`
   (a `QrPairingSource`), and `settings` draws the devices' `QrPairingStep`. Neither `devices` nor
   `ai-actions` imports `settings`, and `devices` never imports `ai-actions`.
+- **`settings` → `webhooks` → `pipeline`**: the Webhooks tab of Configurações draws the panel of
+  `webhooks` (the account's URLs, `/account-webhooks`), whose form lists the origins with
+  `usePipelineGroups`. The names of the events are the namespace `webhooks` (`events.<type>`): the
+  catalogue of `/api/reference?surface=events` (`account`) and what an agent hears (`ai-actions`) read
+  them too, both forms through `EventTypesField` (`shared/components/forms`). A new type gets its name there.
 - **`contacts`, `pipeline` and `settings` → `custom-fields`**: the contact and deal forms show the
   fields of their linked templates, and Settings holds the template editor; `custom-fields` imports
   none of them.

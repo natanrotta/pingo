@@ -10,6 +10,7 @@ const setup = () => {
     world.campaigns,
     world.connections,
     world.audience,
+    world.templates,
   );
   return { ...world, sut };
 };
@@ -30,6 +31,7 @@ describe("PreviewEmailAudienceUseCase", () => {
       unsubscribed: 3,
       recipients: 150,
       estimatedDays: 2,
+      missingVariables: [],
     });
   });
 
@@ -56,6 +58,30 @@ describe("PreviewEmailAudienceUseCase", () => {
     ).toBe(1);
     expect(await reached({ notParticipated: ["c1"] })).toBe(1);
     expect(c).toBeDefined();
+  });
+
+  it("says who of them has nothing for a variable of the template", async () => {
+    const { sut, audience, templates } = setup();
+    audience.add(1, { name: "Ana Souza", phone: "+5511999990000" });
+    audience.add(2, { name: "" });
+    // Left out of the campaign, so out of the count.
+    audience.add(1, { name: "", email: null });
+    audience.add(1, { name: "", emailUnsubscribed: true });
+    const template = templates.seed({
+      accountId: ACCOUNT,
+      subject: 'Oi, {{contato.primeiro_nome | "cliente"}}',
+      html: "<p>{{contato.email}} {{contato.telefone}}</p>",
+    });
+    const preview = (accountId: string) =>
+      sut.execute(accountId, {
+        audience: { kind: "filter", tagMatch: "any" },
+        templateId: template.id,
+      });
+    expect((await preview(ACCOUNT)).missingVariables).toEqual([
+      { variable: "contato.primeiro_nome", count: 2, hasFallback: true },
+      { variable: "contato.telefone", count: 2, hasFallback: false },
+    ]);
+    await expect(preview("other")).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("has no estimate without a connection", async () => {

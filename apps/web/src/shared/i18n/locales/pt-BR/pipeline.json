@@ -303,50 +303,12 @@
       }
     },
     "history": {
-      "loadError": "Não foi possível carregar o histórico.",
-      "empty": {
-        "title": "Sem histórico ainda",
-        "description": "O que acontecer com este negócio aparece aqui."
-      },
-      "viewAction": "Ver ação",
-      "actionError": "Não foi possível abrir esta ação.",
-      "actor": {
-        "pingo": "Pingo",
-        "contact": "Contato"
-      },
-      "nobody": "ninguém",
-      "via": {
-        "dashboard": "pelo painel",
-        "whatsapp": "pelo WhatsApp"
-      },
-      "events": {
-        "deal_created": "Negócio criado em {{pipeline}}, na etapa {{stage}}",
-        "assigned": "{{to}} assumiu o negócio",
-        "assignedFrom": "{{to}} assumiu o negócio, que estava com {{from}}",
-        "passed_on": "Passado para {{to}}",
-        "passed_on_none": "Ficou sem responsável",
-        "chat_started": {
-          "contact": "O contato iniciou um chat · {{channel}}",
-          "user": "Chat iniciado pelo usuário · {{channel}}",
-          "agent": "Chat iniciado por um agente · {{channel}}",
-          "device": "Chat iniciado pelo dispositivo · {{channel}}"
-        },
-        "stage_moved": "Movido de {{from}} para {{to}}",
-        "won": "Marcado como ganho",
-        "lost": "Marcado como perdido",
-        "lostReason": "Marcado como perdido: {{reason}}",
-        "reopened": "Reaberto na etapa {{stage}}",
-        "action_required": {
-          "approval": "Pediu aprovação: {{title}}",
-          "handoff": "Passou para uma pessoa: {{title}}"
-        },
-        "action_resolved": {
-          "approved": "Pedido aprovado {{via}}",
-          "refused": "Pedido recusado {{via}}",
-          "assumed": "Repasse assumido {{via}}"
-        },
-        "action_failed": "A ação falhou: {{title}}",
-        "removed": "Removido de {{pipeline}} (etapa {{stage}})"
+      "emptyDescription": "O que acontecer com este negócio aparece aqui.",
+      "note": {
+        "label": "Nova nota",
+        "placeholder": "O que a equipe e os agentes precisam saber deste negócio",
+        "help": "O contato não vê. Depois de adicionada, a nota não é editada nem apagada.",
+        "add": "Adicionar nota"
       }
     },
     "card": {
@@ -359,7 +321,9 @@
     "stages": "Editar etapas",
     "stagesHint": "Nomes, cores e ordem das colunas",
     "webhooks": "Webhooks",
-    "webhooksHint": "Entrada automática de contatos"
+    "webhooksHint": "Entrada automática de contatos",
+    "stalled": "Negócios parados",
+    "stalledHint": "Avisa quando um negócio não anda"
   },
   "webhooks": {
     "title": "Webhooks de entrada",
@@ -527,6 +491,26 @@
     "records": {
       "contact": "Contato",
       "deal": "Negócio"
+    },
+    "assignee": {
+      "label": "Responsável pelo lead",
+      "nobody": "Ninguém",
+      "hint": "O negócio novo já nasce com esse responsável. Um negócio aberto que já tem alguém não muda.",
+      "unavailable": "Este responsável foi desligado ou saiu da conta. Os leads estão entrando sem responsável.",
+      "saved": "Responsável atualizado.",
+      "failed": "Não foi possível carregar os responsáveis.",
+      "contactHint": "Fica como responsável no registro de cada lead. Se for um agente, ele é avisado."
     }
+  },
+  "stalled": {
+    "title": "Negócios parados",
+    "description": "Quando um negócio fica tempo demais na mesma etapa, isso entra no histórico e vai para o agente responsável.",
+    "days": "Dias na mesma etapa",
+    "placeholder": "Sem aviso",
+    "hint": "Deixe vazio para não avisar. O aviso sai uma vez por etapa.",
+    "range": "Use de 1 a {{max}} dias.",
+    "save": "Salvar",
+    "saved": "Aviso de negócio parado salvo.",
+    "off": "Aviso de negócio parado desligado."
   }
 }

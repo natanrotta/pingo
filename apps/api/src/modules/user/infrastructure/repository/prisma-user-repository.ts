@@ -1,4 +1,5 @@
 import { releaseMemberWork } from "@core/database/active-member";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { ConflictError } from "@shared/error";
 import { injectable } from "tsyringe";
 import type { UserAvatarRef } from "@pingo/shared-types";
@@ -139,7 +140,8 @@ export class PrismaUserRepository implements IUserRepository {
     try {
       await prisma.$transaction(async (tx) => {
         // Serialize ownership changes and invitation acceptance with account closure.
-        await tx.$queryRaw`SELECT id FROM account WHERE id IN (SELECT account_id FROM account_membership WHERE user_id=${id} AND deleted_at IS NULL) ORDER BY id FOR UPDATE`;
+        // Not FOR UPDATE: see `TeamRepository`.
+        await tx.$queryRaw`SELECT id FROM account WHERE id IN (SELECT account_id FROM account_membership WHERE user_id=${id} AND deleted_at IS NULL) ORDER BY id FOR NO KEY UPDATE`;
         const owned = await tx.account_membership.findMany({
           where: { user_id: id, is_owner: true, deleted_at: null },
           select: { account_id: true },
@@ -177,7 +179,7 @@ export class PrismaUserRepository implements IUserRepository {
           data: { deleted_at, version: { increment: 1 } },
         });
         for (const seat of memberships)
-          await releaseMemberWork(tx, seat.account_id, id);
+          await releaseMemberWork(tx, seat.account_id, id, userOrigin(id));
         await tx.auth_session.deleteMany({ where: { user_id: id } });
         await tx.user.update({
           where: { id },

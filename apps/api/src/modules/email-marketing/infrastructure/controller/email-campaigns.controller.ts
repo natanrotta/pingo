@@ -3,12 +3,14 @@ import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import type { EmailCampaignStatus } from "@pingo/shared-types";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import type { ListEmailRecipientsQuery } from "@modules/email-marketing/application/dto/email-campaign.dto";
 import {
   CancelEmailCampaignUseCase,
   CreateEmailCampaignUseCase,
   GetEmailCampaignUseCase,
   GetEmailQuotaUseCase,
+  ListContactEmailsUseCase,
   ListEmailCampaignRecipientsUseCase,
   ListEmailCampaignsUseCase,
   PauseEmailCampaignUseCase,
@@ -57,7 +59,7 @@ export class EmailCampaignsController {
   async create(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(CreateEmailCampaignUseCase)
-      .execute(req.auth.accountId, req.body);
+      .execute(req.auth.accountId, req.body, userOrigin(req.auth.userId));
     return res.status(201).json({ ok: true, data });
   }
 
@@ -96,11 +98,19 @@ export class EmailCampaignsController {
     return res.status(200).json({ ok: true, data });
   }
 
+  async contactEmails(req: Request, res: Response): Promise<Response> {
+    const { id } = req.params as { id: string };
+    const data = await container
+      .resolve(ListContactEmailsUseCase)
+      .execute(req.auth.accountId, id);
+    return res.status(200).json({ ok: true, data });
+  }
+
   async start(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(StartEmailCampaignUseCase)
-      .execute(req.auth.accountId, id);
+      .execute(req.auth.accountId, id, userOrigin(req.auth.userId));
     logAction(req, id, "start");
     return res.status(200).json({ ok: true, data });
   }
@@ -128,7 +138,7 @@ export class EmailCampaignsController {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(PauseEmailCampaignUseCase)
-      .execute(req.auth.accountId, id);
+      .execute(req.auth.accountId, id, userOrigin(req.auth.userId));
     logAction(req, id, "pause");
     return res.status(200).json({ ok: true, data });
   }
@@ -137,7 +147,7 @@ export class EmailCampaignsController {
     const { id } = req.params as { id: string };
     const data = await container
       .resolve(ResumeEmailCampaignUseCase)
-      .execute(req.auth.accountId, id);
+      .execute(req.auth.accountId, id, userOrigin(req.auth.userId));
     logAction(req, id, "resume");
     return res.status(200).json({ ok: true, data });
   }

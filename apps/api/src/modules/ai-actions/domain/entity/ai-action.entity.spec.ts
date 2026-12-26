@@ -1,4 +1,5 @@
 import {
+  actionExpiry,
   AiAction,
   type AiActionProps,
   newActionCode,
@@ -29,7 +30,10 @@ const props = (overrides: Partial<AiActionProps> = {}): AiActionProps => ({
   decidedVia: null,
   decidedBy: null,
   decidedAt: null,
+  decisionReason: null,
+  expiresAt: new Date("2026-12-04T10:00:00.000Z"),
   code: "AB23",
+  workId: null,
   createdAt: new Date("2026-12-01T10:00:00.000Z"),
   ...overrides,
 });
@@ -59,6 +63,7 @@ describe("AiAction", () => {
         id: "e1",
         type: "requested",
         detail: null,
+        by: null,
         createdAt: new Date("2026-12-01T10:00:00.000Z"),
       },
     ]);
@@ -70,6 +75,7 @@ describe("AiAction", () => {
         id: "e1",
         type: "requested",
         detail: null,
+        by: null,
         createdAt: "2026-12-01T10:00:00.000Z",
       },
     ]);
@@ -87,14 +93,30 @@ describe("AiAction", () => {
     ).toBeNull();
   });
 
-  it.each([
-    ["pending", true],
-    ["handoff_open", true],
-    ["executed", false],
-    ["handoff_assumed", false],
-  ] as const)("%s waits for the user: %s", (status, open) => {
-    expect(new AiAction(props({ status })).isOpen).toBe(open);
+  it("tells until when it waits only while it does", () => {
+    expect(new AiAction(props({ status: "pending" })).toJSON().expiresAt).toBe(
+      "2026-12-04T10:00:00.000Z",
+    );
+    expect(new AiAction(props()).toJSON().expiresAt).toBeNull();
   });
+
+  it.each([
+    ["pending", "2026-12-04T09:59:59.999Z", false],
+    ["pending", "2026-12-04T10:00:00.000Z", true],
+    ["expired", "2026-12-01T10:00:00.000Z", true],
+    ["approved", "2026-12-05T10:00:00.000Z", false],
+    ["handoff_open", "2026-12-05T10:00:00.000Z", false],
+  ] as const)("%s at %s, expired: %s", (status, at, expired) => {
+    expect(new AiAction(props({ status })).isExpired(new Date(at))).toBe(
+      expired,
+    );
+  });
+});
+
+it("a request is valid for 72 hours", () => {
+  expect(actionExpiry(new Date("2026-12-01T10:00:00.000Z"))).toEqual(
+    new Date("2026-12-04T10:00:00.000Z"),
+  );
 });
 
 describe("newActionCode", () => {

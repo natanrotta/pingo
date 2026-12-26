@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { RecordCustomFieldsDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import {
   readRecordFields,
   recordCustomFieldsDTO,
@@ -23,8 +24,9 @@ export class HideCustomFieldUseCase {
     record: RecordRef,
     templateId: string,
     fieldId: string,
+    origin: ChangeOrigin,
   ): Promise<RecordCustomFieldsDTO> {
-    if (!(await this.records.hideField(record, templateId, fieldId)))
+    if (!(await this.records.hideField(record, templateId, fieldId, origin)))
       throw recordNotFound(record.kind);
     return recordCustomFieldsDTO(await readRecordFields(this.records, record));
   }

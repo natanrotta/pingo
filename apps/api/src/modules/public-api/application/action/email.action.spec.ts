@@ -192,6 +192,25 @@ describe("EMAIL_ACTIONS", () => {
     expect(await statusOf(campaignId)).toBe("SENDING");
   });
 
+  it("tells who approves how many get the e-mail without a variable", async () => {
+    const { id: templateId } = world.email.templates.seed({
+      accountId: ACCOUNT,
+      subject: 'Oi, {{contato.telefone | "você"}}',
+      html: "<p>{{contato.telefone}}</p>",
+    });
+    await call("email_campaigns_create", {
+      name: "Natal",
+      templateId,
+      audience: EVERYONE,
+    });
+    const missing = "contato.telefone vazia para 3";
+    expect(JSON.stringify(world.lastAction()?.body)).toContain(missing);
+
+    const { id: campaignId } = await world.email.campaign({ templateId });
+    await call("email_campaigns_start", { campaignId });
+    expect(JSON.stringify(world.lastAction()?.body)).toContain(missing);
+  });
+
   it("fails the approved send of a campaign that changed status meanwhile", async () => {
     const campaignId = await draft();
     const asked = dataOf<Pending>(

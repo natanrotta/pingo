@@ -1,0 +1,110 @@
+{
+  "loadError": "The history could not be loaded.",
+  "retry": "Try again",
+  "empty": {
+    "title": "No history yet",
+    "filtered": "Nothing of this kind has happened yet."
+  },
+  "viewAction": "View action",
+  "actionError": "This action could not be opened.",
+  "dealIn": "Deal in {{pipeline}}",
+  "filter": {
+    "label": "Kind",
+    "all": "Everything",
+    "contact": "Contact",
+    "deal": "Deals",
+    "chat": "Conversations",
+    "agent": "Agents"
+  },
+  "actor": {
+    "pingo": "Pingo",
+    "contact": "Contact",
+    "api": "API"
+  },
+  "via": {
+    "dashboard": "in the dashboard",
+    "whatsapp": "on WhatsApp"
+  },
+  "field": {
+    "name": "name",
+    "email": "e-mail",
+    "phone": "phone",
+    "avatar": "picture"
+  },
+  "value": {
+    "set": "Value set to {{to}}",
+    "changed": "Value changed from {{from}} to {{to}}",
+    "cleared": "Value removed (it was {{from}})"
+  },
+  "tags": {
+    "added_one": "Tag added: {{tags}}",
+    "added_other": "Tags added: {{tags}}",
+    "removed_one": "Tag removed: {{tags}}",
+    "removed_other": "Tags removed: {{tags}}"
+  },
+  "fields": {
+    "changed_one": "Field changed: {{fields}}",
+    "changed_other": "Fields changed: {{fields}}"
+  },
+  "template": {
+    "linked": "Field template {{name}} added",
+    "unlinked": "Field template {{name}} removed",
+    "upgraded": "Field template {{name}} updated",
+    "field_removed": "Field {{fields}} removed from the {{name}} template"
+  },
+  "contact": {
+    "created": "Contact created · {{source}}",
+    "merged": "Another record of the same person was merged into this one",
+    "deleted": "Contact deleted"
+  },
+  "deal": {
+    "created": "Deal created in {{pipeline}}, in the {{stage}} stage",
+    "taken": "{{to}} took the deal",
+    "takenFrom": "{{to}} took the deal, which was with {{from}}",
+    "passedOn": "Passed on to {{to}}",
+    "unassigned": "Left with no assignee",
+    "stageMoved": "Moved from {{from}} to {{to}}",
+    "won": "Marked as won",
+    "lost": "Marked as lost",
+    "lostReason": "Marked as lost: {{reason}}",
+    "reopened": "Reopened in the {{stage}} stage",
+    "removed": "Removed from {{pipeline}} ({{stage}} stage)",
+    "stalled_one": "Stalled in {{stage}} for more than {{count}} day",
+    "stalled_other": "Stalled in {{stage}} for more than {{count}} days",
+    "noteAdded": "Note added"
+  },
+  "lead": {
+    "received": "Lead received by {{webhook}}",
+    "dealReused": "there was an open deal already",
+    "contactReused": "the contact already existed",
+    "unavailable": "the webhook's assignee is not available, left with nobody"
+  },
+  "chat": {
+    "started": {
+      "contact": "The contact started a chat · {{channel}}",
+      "user": "Chat started by the user · {{channel}}",
+      "agent": "Chat started by an agent · {{channel}}",
+      "device": "Chat started by the device · {{channel}}"
+    },
+    "taken": "{{to}} took the chat · {{channel}}",
+    "takenFrom": "{{to}} took the chat, which was with {{from}} · {{channel}}",
+    "passedOn": "Chat passed on to {{to}} · {{channel}}",
+    "unassigned": "Chat left with no assignee · {{channel}}",
+    "updated": "The group changed: {{fields}} · {{channel}}",
+    "deleted": "Chat deleted · {{channel}}"
+  },
+  "action": {
+    "requested": "Asked for approval: {{title}}",
+    "approved": "Request approved {{via}}",
+    "refused": "Request refused {{via}}",
+    "failed": "The action failed: {{title}}",
+    "adjust": "Asked for a change in the request",
+    "expired": "The request expired with no answer",
+    "cancelled": "Request cancelled"
+  },
+  "handoff": {
+    "opened": "Handed off to a person: {{title}}",
+    "assumed": "Handoff taken {{via}}",
+    "closed": "Handoff closed: {{title}}"
+  }
+}

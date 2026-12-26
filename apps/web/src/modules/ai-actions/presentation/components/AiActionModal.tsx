@@ -1,5 +1,5 @@
 import { useAuth } from "@/modules/auth";
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Button, Flex, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -9,16 +9,22 @@ import { AppModal } from "@/shared/components/ui/AppModal";
 import { Notice } from "@/shared/components/ui/Notice";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import type { AiAction } from "@/modules/ai-actions/domain/entities/AiAction";
+import { AdjustActionModal } from "@/modules/ai-actions/presentation/components/AdjustActionModal";
 import { AiActionBody } from "@/modules/ai-actions/presentation/components/AiActionBody";
 import { AiActionTimeline } from "@/modules/ai-actions/presentation/components/AiActionTimeline";
+import { AiActionWork } from "@/modules/ai-actions/presentation/components/AiActionWork";
 import { useAiActionDecisions } from "@/modules/ai-actions/presentation/hooks/useAiActionDecisions";
-import { useAiAction } from "@/modules/ai-actions/presentation/hooks/useAiActions";
+import {
+  type AiActionDecision,
+  useAiAction,
+} from "@/modules/ai-actions/presentation/hooks/useAiActions";
 import {
   chatPathOf,
   dealPathOf,
-  handedOver,
   isApprovalRequest,
   isOpenHandoff,
+  isUnconfirmed,
+  refuseLabel,
   STATUS_TONES,
 } from "@/modules/ai-actions/presentation/utils/aiActionDisplay";
 
@@ -28,6 +34,9 @@ const MODE_TONES = {
   handoff: "info",
 } as const;
 
+/** The answers of the footer's first button. */
+const NO_ANSWERS: readonly AiActionDecision[] = ["refuse", "close", "retry"];
+
 interface AiActionModalProps {
   /** The line that was clicked: the header shows it while the rest loads. */
   action: AiAction | null;
@@ -36,15 +45,22 @@ interface AiActionModalProps {
 
 /**
  * An action of an agent: who asked, why, the body the agent wrote, what
- * happened to it, and the answer when it still waits for one. The layout and
- * the three answers are fixed; only the body is the agent's.
+ * happened to it, and the answers when it still waits for one. The layout and
+ * the answers are fixed; only the body is the agent's.
  */
 export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
   const { t } = useTranslation("aiActions");
   const { t: tCommon } = useTranslation("common");
   const detailQuery = useAiAction(line?.id ?? null);
   const admin = useAuth().user?.active?.role === "ADMIN";
-  const { approve, refuse, assume, busy } = useAiActionDecisions(onClose);
+  // The modal stays mounted from one action to the next: closing clears it.
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
+  const close = useCallback(() => {
+    setAdjustingId(null);
+    onClose();
+  }, [onClose]);
+  const { approve, refuse, adjust, assume, giveBack, confirm, retry, busy } =
+    useAiActionDecisions(close);
   const detail = detailQuery.data;
   // The detail is the newer of the two: the line may be a poll behind.
   const action = detail ?? line;
@@ -53,7 +69,7 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
 
   const isApproval = isApprovalRequest(action);
   const isHandoff = isOpenHandoff(action);
-  const handed = handedOver(action);
+
   const chatPath = chatPathOf(action);
   const dealPath = dealPathOf(action);
   const kindLabel =
@@ -61,18 +77,32 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
       ? t("types.handoff")
       : t(`kinds.${action.kind}.label`);
 
-  const hint = isApproval
-    ? handed
-      ? t(`action.refuseHint.${handed}`)
-      : null
+  // The two answers of what waits; an action that is over only closes.
+  const answers = isApproval
+    ? {
+        no: { label: t(refuseLabel(action)), run: () => refuse(action) },
+        yes: admin && {
+          label: t("pending.approve"),
+          run: () => approve(action),
+        },
+      }
     : isHandoff
-      ? t("action.assumeHint")
-      : null;
+      ? {
+          no: { label: t("pending.giveBack"), run: () => giveBack(action) },
+          yes: { label: t("pending.assume"), run: () => assume(action) },
+        }
+      : admin && isUnconfirmed(action)
+        ? {
+            no: { label: t("pending.retry"), run: () => retry(action) },
+            yes: { label: t("pending.confirm"), run: () => confirm(action) },
+          }
+        : null;
+  const isSayingNo = busy !== null && NO_ANSWERS.includes(busy.decision);
 
   return (
     <AppModal
       isOpen
-      onClose={onClose}
+      onClose={close}
       size="lg"
       scrollBehavior="inside"
       title={action.title}
@@ -99,24 +129,24 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
       }
       isLocked={busy !== null}
       footerLeft={
-        hint ? (
+        isApproval ? (
+          <Button
+            variant="ghost"
+            onClick={() => setAdjustingId(action.id)}
+            disabled={busy !== null}
+          >
+            {t("adjust.title")}
+          </Button>
+        ) : isHandoff ? (
           <Text fontSize="xs" color="text.muted" alignSelf="center">
-            {hint}
+            {t("action.assumeHint")}
           </Text>
         ) : undefined
       }
-      cancelActionLabel={
-        isApproval ? t("pending.refuse") : tCommon("actions.close")
-      }
-      onCancelAction={isApproval ? () => refuse(action) : undefined}
-      isCancelLoading={busy?.decision === "refuse"}
-      primaryActionLabel={
-        admin && isApproval
-          ? t("pending.approve")
-          : isHandoff
-            ? t("pending.assume")
-            : undefined
-      }
+      cancelActionLabel={answers?.no.label ?? tCommon("actions.close")}
+      onCancelAction={answers?.no.run}
+      isCancelLoading={isSayingNo}
+      primaryActionLabel={(answers?.yes || undefined)?.label}
       primaryActionIcon={
         admin && isApproval ? (
           <Icon boxSize={3.5}>
@@ -124,17 +154,11 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
           </Icon>
         ) : undefined
       }
-      onPrimaryAction={
-        admin && isApproval
-          ? () => approve(action)
-          : isHandoff
-            ? () => assume(action)
-            : undefined
-      }
+      onPrimaryAction={(answers?.yes || undefined)?.run}
       isPrimaryLoading={
-        busy?.decision === "approve" || busy?.decision === "assume"
+        busy !== null && !isSayingNo && busy.decision !== "adjust"
       }
-      isPrimaryDisabled={busy?.decision === "refuse"}
+      isPrimaryDisabled={busy !== null}
     >
       <Stack gap="5" data-cy="ai-action-modal">
         {action.summary ? (
@@ -149,11 +173,31 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
           </Notice>
         ) : null}
 
+        {isUnconfirmed(action) ? (
+          <Notice title={t("action.unconfirmed.title")}>
+            {t(`action.unconfirmed.${admin ? "description" : "adminOnly"}`)}
+          </Notice>
+        ) : null}
+
+        {action.decisionReason ? (
+          <Section label={t("action.decisionReason")}>
+            <Text fontSize="sm" whiteSpace="pre-wrap" lineHeight="1.55">
+              {action.decisionReason}
+            </Text>
+          </Section>
+        ) : null}
+
         {action.reason ? (
           <Section label={t("action.reason")}>
             <Text fontSize="sm" whiteSpace="pre-wrap" lineHeight="1.55">
               {action.reason}
             </Text>
+          </Section>
+        ) : null}
+
+        {detail?.work ? (
+          <Section label={t("action.work")}>
+            <AiActionWork work={detail.work} />
           </Section>
         ) : null}
 
@@ -216,6 +260,14 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
           </Stack>
         )}
       </Stack>
+      {isApproval && adjustingId === action.id ? (
+        <AdjustActionModal
+          action={action}
+          isSending={busy?.decision === "adjust"}
+          onClose={() => setAdjustingId(null)}
+          onSubmit={(reason) => adjust(action, reason)}
+        />
+      ) : null}
     </AppModal>
   );
 }

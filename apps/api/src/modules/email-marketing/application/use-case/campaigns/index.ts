@@ -2,6 +2,7 @@ export { CancelEmailCampaignUseCase } from "./cancel-email-campaign.use-case";
 export { CreateEmailCampaignUseCase } from "./create-email-campaign.use-case";
 export { GetEmailCampaignUseCase } from "./get-email-campaign.use-case";
 export { GetEmailQuotaUseCase } from "./get-email-quota.use-case";
+export { ListContactEmailsUseCase } from "./list-contact-emails.use-case";
 export { ListEmailCampaignRecipientsUseCase } from "./list-email-campaign-recipients.use-case";
 export { ListEmailCampaignsUseCase } from "./list-email-campaigns.use-case";
 export { PauseEmailCampaignUseCase } from "./pause-email-campaign.use-case";

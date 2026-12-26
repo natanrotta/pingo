@@ -65,6 +65,37 @@ describe("AgentController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
+  it("works → 200, for the session's account and the agent of the path", async () => {
+    const page = { items: [], nextCursor: null };
+    mockExecute.mockResolvedValue(page);
+    const { req, res, json } = mockReqRes({
+      query: { open: true, limit: 30, accountId: "other", agentId: "other" },
+    } as unknown as Partial<Request>);
+    await controller.works(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      open: true,
+      limit: 30,
+      accountId: "acc-1",
+      agentId: "g1",
+    });
+    expect(json).toHaveBeenCalledWith({ ok: true, data: page });
+  });
+
+  it("resendWork → 200, with the ids of the path", async () => {
+    mockExecute.mockResolvedValue({ id: "w1" });
+    const { req, res, status } = mockReqRes({
+      params: { id: "g1", workId: "w1" },
+    });
+    await controller.resendWork(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      userId: "u-1",
+      agentId: "g1",
+      workId: "w1",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+  });
+
   it("remove → 204", async () => {
     mockExecute.mockResolvedValue(undefined);
     const { req, res, status, send } = mockReqRes();

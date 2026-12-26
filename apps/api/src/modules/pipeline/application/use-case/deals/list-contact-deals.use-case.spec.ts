@@ -51,6 +51,7 @@ describe("ListContactDealsUseCase", () => {
         stageName: other.stages[0]!.name,
         stageColor: other.stages[0]!.color,
         status: "OPEN",
+        valueCents: null,
         stageEnteredAt: expect.any(String),
         assignee: null,
         createdAt: "2099-06-01T12:00:00.000Z",
@@ -64,6 +65,7 @@ describe("ListContactDealsUseCase", () => {
         stageName: base.name,
         stageColor: base.color,
         status: "OPEN",
+        valueCents: null,
         stageEnteredAt: expect.any(String),
         assignee: {
           type: "user",
@@ -109,6 +111,31 @@ describe("ListContactDealsUseCase", () => {
       );
     },
   );
+
+  it("puts the deal asked for first, however old, then the open ones", async () => {
+    const { sut, deals, first } = await setup();
+    const row = deals.rows.get(first.id)!;
+    deals.rows.clear();
+    // The newest first: 000 is the oldest of them.
+    const ids = Array.from(
+      { length: 120 },
+      (_, index) => `deal-${String(index).padStart(3, "0")}`,
+    );
+    for (const id of ids) deals.rows.set(id, { ...row, id, status: "LOST" });
+    deals.rows.set("deal-100", { ...row, id: "deal-100", status: "OPEN" });
+    const around = async (dealId?: string, contactId = "c1") =>
+      (await sut.around({ accountId: "a", contactId }, dealId, 3)).map(
+        ({ id }) => id,
+      );
+    expect(await around("deal-000")).toEqual([
+      "deal-000",
+      "deal-100",
+      "deal-119",
+    ]);
+    expect(await around()).toEqual(["deal-100", "deal-119", "deal-118"]);
+    expect(await around("gone")).toEqual(["deal-100", "deal-119", "deal-118"]);
+    expect(await around(undefined, "nobody")).toEqual([]);
+  });
 
   it("rejects a cursor from another contact", async () => {
     const { sut } = await setup();

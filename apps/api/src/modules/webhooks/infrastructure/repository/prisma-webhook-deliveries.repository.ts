@@ -1,37 +1,72 @@
 import {
-  canDeliverWebhook,
   activeDevice,
+  canDeliverToAccount,
+  canDeliverToAgent,
+  canDeliverWebhook,
 } from "@core/database/account-features";
 import { injectable } from "tsyringe";
 import type { DeviceWebhooks } from "@pingo/shared-types";
 import { deleteInBatches } from "@core/database/delete-in-batches";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
-import type { webhook_delivery as PrismaDelivery } from "@generated/prisma/client";
-import { WebhookDelivery } from "@modules/webhooks/domain/entity/webhook-delivery.entity";
-import type { WebhookEvent } from "@modules/webhooks/domain/entity/webhook-event";
+import {
+  Prisma,
+  type webhook_delivery as PrismaDelivery,
+} from "@generated/prisma/client";
+import {
+  type EventOf,
+  WebhookDelivery,
+} from "@modules/webhooks/domain/entity/webhook-delivery.entity";
 import type {
   FanOut,
   IWebhookDeliveriesRepository,
   PendingTarget,
 } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
-import type { DeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
+import type {
+  AccountWebhookWork,
+  AnyDeliveryWork,
+  DeliveryWork,
+  EventWork,
+} from "@modules/webhooks/domain/value-object/delivery-work";
 import { parseJson } from "@shared/util/parse-json";
 
-const toWork = (row: { device_id: string; hook: string }): DeliveryWork => ({
-  deviceId: row.device_id,
+/** A device's row has both (`webhook_delivery_destination_chk`). */
+const toWork = (row: {
+  device_id: string | null;
+  hook: string | null;
+}): DeliveryWork => ({
+  deviceId: row.device_id!,
   hook: row.hook as keyof DeviceWebhooks,
 });
 
+/** The rows of a line, and whether its destination takes anything now. */
+const lineOf = (work: AnyDeliveryWork): { is: Prisma.Sql; open: Prisma.Sql } =>
+  "deviceId" in work
+    ? {
+        is: Prisma.sql`device_id = ${work.deviceId} AND hook = ${work.hook}`,
+        open: canDeliverWebhook,
+      }
+    : "webhookId" in work
+      ? {
+          is: Prisma.sql`account_webhook_id = ${work.webhookId}`,
+          open: canDeliverToAccount,
+        }
+      : {
+          is: Prisma.sql`agent_id = ${work.agentId} AND hook = ${work.subject}`,
+          open: canDeliverToAgent,
+        };
+
 @injectable()
 export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepository {
-  private toEntity(row: PrismaDelivery): WebhookDelivery {
+  private toEntity<Work extends AnyDeliveryWork>(
+    row: PrismaDelivery,
+    work: Work,
+  ): WebhookDelivery<Work> {
     return new WebhookDelivery({
       id: row.id,
-      deviceId: row.device_id,
-      hook: row.hook as keyof DeviceWebhooks,
+      work,
       eventType: row.event_type,
-      event: parseJson<WebhookEvent>(row.payload),
+      event: parseJson<EventOf<Work>>(row.payload),
       attempts: row.attempts,
       lastStatusCode: row.last_status_code,
       lastError: row.last_error,
@@ -43,7 +78,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
     accountId: string,
     deviceId: string,
     limit: number,
-  ): Promise<WebhookDelivery[]> {
+  ): Promise<WebhookDelivery<DeliveryWork>[]> {
     try {
       const rows = await prisma.webhook_delivery.findMany({
         where: {
@@ -54,10 +89,52 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
         orderBy: { created_at: "desc" },
         take: limit,
       });
-      return rows.map((row) => this.toEntity(row));
+      return rows.map((row) => this.toEntity(row, toWork(row)));
     } catch (error) {
       throw mapPrismaError(error);
     }
+  }
+
+  async listDeadOfWebhook(
+    work: AccountWebhookWork,
+    limit: number,
+  ): Promise<WebhookDelivery<AccountWebhookWork>[]> {
+    try {
+      const rows = await prisma.webhook_delivery.findMany({
+        where: this.deadOf(work),
+        orderBy: { event_seq: "desc" },
+        take: limit,
+      });
+      return rows.map((row) => this.toEntity(row, work));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async resendOfWebhook(
+    work: AccountWebhookWork,
+    id?: string,
+  ): Promise<number> {
+    try {
+      const { count } = await prisma.webhook_delivery.updateMany({
+        where: { ...this.deadOf(work), ...(id !== undefined && { id }) },
+        data: { status: "PENDING", attempts: 0, next_attempt_at: new Date() },
+      });
+      return count;
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  private deadOf({
+    accountId,
+    webhookId,
+  }: AccountWebhookWork): Prisma.webhook_deliveryWhereInput {
+    return {
+      account_webhook_id: webhookId,
+      status: "DEAD",
+      account_webhook: { account_id: accountId },
+    };
   }
 
   async resend(
@@ -149,11 +226,12 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
     }
   }
 
-  async claimNext(
-    { deviceId, hook }: DeliveryWork,
+  async claimNext<Work extends AnyDeliveryWork>(
+    target: Work,
     leaseUntil: Date,
-  ): Promise<WebhookDelivery | null> {
+  ): Promise<WebhookDelivery<Work> | null> {
     try {
+      const line = lineOf(target);
       // Only the oldest one, even while it waits for its next attempt: that is
       // what keeps the order. Who comes second waits for the row, and then finds
       // it leased. Times are parameters, never now(): the columns hold UTC, and
@@ -166,25 +244,34 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
           updated_at = ${now}
         WHERE id = (
             SELECT id FROM webhook_delivery
-            WHERE device_id = ${deviceId} AND hook = ${hook}
-              AND status = 'PENDING'
+            WHERE ${line.is} AND status = 'PENDING'
             ORDER BY event_seq
             LIMIT 1)
           AND status = 'PENDING'
-          AND ${canDeliverWebhook} AND next_attempt_at <= ${now}
+          AND ${line.open} AND next_attempt_at <= ${now}
         RETURNING id`;
       if (!claimed) return null;
       const row = await prisma.webhook_delivery.findUnique({
         where: { id: claimed.id },
       });
-      return row && this.toEntity(row);
+      return row && this.toEntity(row, target);
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async nextAttemptAt({ deviceId, hook }: DeliveryWork): Promise<Date | null> {
+  async nextAttemptAt(target: AnyDeliveryWork): Promise<Date | null> {
     try {
+      if (!("deviceId" in target)) {
+        const line = lineOf(target);
+        const [next] = await prisma.$queryRaw<{ next_attempt_at: Date }[]>`
+          SELECT next_attempt_at FROM webhook_delivery
+          WHERE ${line.is} AND status = 'PENDING' AND ${line.open}
+          ORDER BY event_seq
+          LIMIT 1`;
+        return next?.next_attempt_at ?? null;
+      }
+      const { deviceId, hook } = target;
       const row = await prisma.webhook_delivery.findFirst({
         where: {
           device_id: deviceId,
@@ -217,6 +304,52 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
         LIMIT ${limit}`;
       return rows.map((row) => ({
         target: toWork(row),
+        dueAt: row.next_attempt_at,
+      }));
+    } catch (error) {
+      throw mapPrismaError(error);
+    }
+  }
+
+  async pendingLines(
+    limit: number,
+    accountId?: string,
+  ): Promise<PendingTarget<EventWork>[]> {
+    try {
+      const rows = await prisma.$queryRaw<
+        {
+          account_id: string;
+          webhook_id: string | null;
+          agent_id: string | null;
+          subject: string | null;
+          next_attempt_at: Date;
+        }[]
+      >`
+        SELECT * FROM (
+          SELECT DISTINCT ON (w.id) w.account_id, w.id AS webhook_id,
+            NULL AS agent_id, NULL AS subject, next_attempt_at
+          FROM webhook_delivery
+          JOIN account_webhook w ON w.id = webhook_delivery.account_webhook_id
+          WHERE status = 'PENDING' AND ${canDeliverToAccount}
+            AND (${accountId ?? null}::text IS NULL OR w.account_id = ${accountId ?? null})
+          ORDER BY w.id, event_seq) AS webhooks
+        UNION ALL
+        SELECT * FROM (
+          SELECT DISTINCT ON (g.id, hook) g.account_id, NULL, g.id, hook, next_attempt_at
+          FROM webhook_delivery
+          JOIN agent g ON g.id = webhook_delivery.agent_id
+          WHERE status = 'PENDING' AND ${canDeliverToAgent}
+            AND (${accountId ?? null}::text IS NULL OR g.account_id = ${accountId ?? null})
+          ORDER BY g.id, hook, event_seq) AS agents
+        LIMIT ${limit}`;
+      return rows.map((row) => ({
+        target: row.webhook_id
+          ? { accountId: row.account_id, webhookId: row.webhook_id }
+          : {
+              accountId: row.account_id,
+              agentId: row.agent_id!,
+              subject: row.subject!,
+            },
         dueAt: row.next_attempt_at,
       }));
     } catch (error) {

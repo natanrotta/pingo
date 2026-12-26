@@ -15,6 +15,10 @@ const repositories = vi.hoisted(() => ({
     assume: vi.fn(),
     approve: vi.fn(),
     refuse: vi.fn(),
+    adjust: vi.fn(),
+    close: vi.fn(),
+    confirm: vi.fn(),
+    retry: vi.fn(),
   },
 }));
 vi.mock("@/core/di/repositories", () => ({ repositories }));
@@ -72,6 +76,38 @@ describe("AiActionsPage: the action of the link", () => {
     expect(
       screen.getByRole("tab", { name: "Histórico", hidden: true }),
     ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says what woke the agent, when it acted for a work of its queue", async () => {
+    aiActions.getById.mockResolvedValue(
+      makeAiActionDetail({
+        ...APPROVAL,
+        workId: "w1",
+        work: {
+          id: "w1",
+          subject: { type: "chat", id: "c1", label: "Bia" },
+          events: [
+            {
+              id: "e1",
+              type: "chat.assigned",
+              occurredAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+          eventTypes: ["chat.assigned"],
+          eventCount: 3,
+        },
+      }),
+    );
+    renderAt("/ai-actions?action=ac1");
+    const dialog = await screen.findByRole("dialog", { name: APPROVAL.title });
+
+    expect(
+      await within(dialog).findByText("O que acordou o agente"),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Conversa · Bia");
+    expect(dialog).toHaveTextContent(
+      "Conversa mudou de responsável · mais 2 eventos",
+    );
   });
 
   it("puts the action in the URL when a line opens it, and takes it out when it closes", async () => {

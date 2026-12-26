@@ -175,7 +175,7 @@ describe("EMAIL_TOOLS", () => {
     world.email.templates.seed({
       accountId: ACCOUNT,
       name: "Convite",
-      subject: "Venha",
+      subject: "Venha, {{contato.primeiro_nome | 'você'}}",
       html: "<p>segredo-do-html</p>",
     });
     world.email.templates.seed({ accountId: "other", name: "De outra conta" });
@@ -187,7 +187,8 @@ describe("EMAIL_TOOLS", () => {
       {
         id: expect.any(String),
         name: "Convite",
-        subject: "Venha",
+        subject: "Venha, {{contato.primeiro_nome | 'você'}}",
+        variables: ["contato.primeiro_nome"],
         campaignCount: 0,
         updatedAt: expect.any(String),
       },

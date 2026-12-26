@@ -1,12 +1,20 @@
 {
   "pending": {
-    "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. No repitas la llamada: consulta actions_get con este id o espera el webhook action.decided."
+    "answer": "Esperando la aprobación del usuario. Todavía no se hizo nada. La solicitud vale por 72 horas. No repitas la llamada: consulta actions_get con este id o espera action.decided, por el webhook o con work_next."
+  },
+  "work": {
+    "repeated": "Esta llamada ya se hizo para este trabajo. El resultado de arriba es el de la primera vez: no se hizo nada de nuevo.",
+    "running": "Esta llamada ya se hizo para este trabajo y sigue en curso. No la repitas: consulta actions_get con este id.",
+    "unconfirmed": "Esta llamada ya se hizo para este trabajo y se detuvo a medias: no se sabe si se hizo. Una persona lo dirá. No la repitas: consulta actions_get con este id.",
+    "handoff": "Este traspaso ya se hizo para este trabajo: no se hizo nada de nuevo. Consulta actions_get con este id para ver cómo está."
   },
   "conversations": {
     "titles": {
       "send_message": "Responder en el chat",
       "send_group_message": "Enviar mensaje al grupo",
       "start_chat": "Iniciar conversación",
+      "schedule_message": "Programar mensaje",
+      "reschedule": "Cambiar mensaje programado",
       "react": "Reaccionar a un mensaje",
       "mark_read": "Marcar como leída",
       "dismiss_waiting": "Quitar de la cola de espera",
@@ -39,6 +47,13 @@
       "reaction": "Reacción",
       "template": "Plantilla"
     },
+    "scheduled": {
+      "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+      "when": "Envío",
+      "onReply": "Si la persona responde antes",
+      "cancels": "Se cancela el envío",
+      "keeps": "Se envía igual"
+    },
     "reactionRemoved": "Reacción eliminada",
     "instagram": {
       "PUBLIC": "Respuesta pública en el comentario",
@@ -52,7 +67,10 @@
     "contacts": "Vincular modelo a contactos",
     "deals": "Vincular modelo a negocios",
     "newContacts": "Vincular a nuevos contactos",
-    "newDeals": "Vincular a nuevos negocios"
+    "newDeals": "Vincular a nuevos negocios",
+    "fillContact": "Rellenar campos del contacto",
+    "fillDeal": "Rellenar campos del negocio",
+    "empty": "Vacío"
   },
   "contacts": {
     "count_one": "{{count}} contacto",
@@ -137,8 +155,14 @@
       "nobody": "Nadie",
       "handoffAnswer": "Traspaso abierto: se avisó al usuario. El negocio sigue siendo tuyo hasta que lo asuma; lee actions_get con este id."
     },
+    "claim": {
+      "title": "Asumir negocio"
+    },
     "update": {
       "title": "Editar negocio"
+    },
+    "note": {
+      "title": "Escribir nota en el negocio"
     },
     "stages": {
       "title": "Editar etapas",
@@ -171,7 +195,8 @@
       "group": "Grupo",
       "color": "Color",
       "emoji": "Emoji",
-      "search": "Búsqueda"
+      "search": "Búsqueda",
+      "note": "Nota"
     }
   },
   "email": {
@@ -199,6 +224,7 @@
       "recipients": "Destinatarios",
       "audience": "Público",
       "leftOut": "Quedan fuera",
+      "missing": "Sin valor",
       "when": "Cuándo",
       "estimate": "Tiempo de envío",
       "sent": "Ya enviados",
@@ -234,6 +260,10 @@
       "everyone": "Todos los contactos"
     },
     "leftOut": "{{withoutEmail}} sin e-mail, {{unsubscribed}} dados de baja",
+    "missing": {
+      "blank": "{{variable}} vacía para {{count}}",
+      "fallback": "{{variable}} con el valor alternativo para {{count}}"
+    },
     "testNote": "La prueba va solo al e-mail del usuario de la cuenta.",
     "contentReplaced": "Se reemplaza el e-mail entero"
   },
@@ -278,16 +308,19 @@
     "failure": {
       "body": "Una acción de *{agente}* falló\n\n{contexto}\n\n*Qué salió mal*\n{resultado}\n\nMírala en {link}"
     },
+    "unconfirmed": {
+      "body": "Una acción de *{agente}* se interrumpió a mitad\n\n{contexto}\n\nNo hay forma de saber si se completó. Revísala y responde en {link} si ya se hizo o si hay que intentarlo de nuevo."
+    },
     "noReason": "El agente no indicó el motivo.",
     "unknownError": "Error no indicado.",
-    "reference": "Solicitud {{code}}",
+    "reference": "Solicitud {{code}} · vale por {{hours}} horas",
     "handoffResult": "Pasas a ser el responsable y el agente deja de actuar ahí.",
     "code": "Tu código de Pingo es {{code}}. Vale por 10 minutos. No compartas este código con nadie.",
     "reply": {
       "approved": "Aprobado: {{title}}",
-      "approvedFailed": "Aprobado, pero la acción falló: {{title}}",
       "refused": "Rechazado: {{title}}",
-      "alreadyDecided": "Esta solicitud ya se decidió en el panel: {{title}}",
+      "alreadyDecided": "Esta solicitud ya no espera respuesta: {{title}}",
+      "expired": "Esta solicitud venció y ya no vale: {{title}}",
       "nonePending": "No hay ninguna solicitud esperando tu respuesta.",
       "notFound": "No encontré una solicitud en espera con el código {{code}}.",
       "which": "Hay {{count}} solicitudes en espera. Responde con el código de la solicitud:",
@@ -318,6 +351,7 @@
     },
     "results": {
       "send_message": "El mensaje se envía en el chat.",
+      "schedule_message": "El mensaje queda programado y se envía a su hora.",
       "react": "La reacción aparece en el mensaje del contacto.",
       "send_wa_template": "La plantilla de WhatsApp se envía al contacto.",
       "delete_message": "El mensaje se borra para ti y para el contacto.",
@@ -329,7 +363,9 @@
       "dismiss_waiting": "El chat sale de la cola de espera.",
       "create_field_template": "Crea un modelo de campos personalizados en la cuenta.",
       "link_contact_template": "Añade los campos del modelo a los contactos seleccionados.",
-      "link_deal_template": "Añade campos a los negocios y asume los que no tienen responsable.",
+      "fill_contact_fields": "Se rellenan los campos personalizados del contacto.",
+      "link_deal_template": "Añade los campos a los negocios del agente.",
+      "fill_deal_fields": "Se rellenan los campos personalizados del negocio.",
       "create_contact": "El contacto se crea en la base.",
       "edit_contact": "Se cambian los datos del contacto.",
       "import_contacts": "Los contactos del archivo entran en la base.",
@@ -337,6 +373,7 @@
       "manage_tags": "La etiqueta cambia para toda la cuenta.",
       "delete_contacts": "Los contactos se eliminan de la base, con su historial.",
       "create_deal": "El negocio se crea en el origen.",
+      "claim_deal": "El negocio pasa a ser del agente.",
       "import_deals": "Los contactos entran en la etapa como negocios.",
       "move_deal": "El negocio cambia de etapa.",
       "win_deal": "El negocio va a Concluido como ganado.",
@@ -345,6 +382,7 @@
       "remove_deal": "El negocio sale del pipeline; el contacto sigue en la base.",
       "deal_owner": "El negocio pasa al nuevo responsable.",
       "edit_deal": "Se cambian los datos del negocio.",
+      "deal_note": "La nota se escribe en el historial del negocio.",
       "edit_stages": "Se cambian las etapas del origen.",
       "create_pipe": "El origen o el grupo se crea para toda la cuenta.",
       "create_campaign": "La campaña se crea como borrador.",

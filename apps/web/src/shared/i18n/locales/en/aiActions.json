@@ -72,7 +72,12 @@
       "description": "They keep working. Try again in a moment."
     },
     "viewHistory": "View history",
-    "noMatchDescription": "Try another name or ID."
+    "noMatchDescription": "Try another name or ID.",
+    "queuePaused": "Queue paused",
+    "turnOffConfirm": {
+      "title": "Turn off {{name}}?",
+      "description": "The approvals it asked for are cancelled and what waited in its queue is discarded. Its handoffs keep waiting for you."
+    }
   },
   "agent": {
     "newTitle": "New agent",
@@ -86,7 +91,9 @@
     "tabs": {
       "label": "Agent sections",
       "data": "Details",
-      "policy": "Approval"
+      "policy": "Approval",
+      "hears": "What it hears",
+      "queue": "Queue"
     },
     "origin": {
       "mcp": "Created by the MCP on {{date}}",
@@ -110,11 +117,11 @@
     "copyUrl": "Copy the agent URL",
     "urlHelp": "Copy the agent URL and use it as the address of the MCP server. It is how Pingo knows who is acting.",
     "urlAfterSave": "The agent URL shows up here after you save.",
-    "webhook": "Response webhook",
-    "webhookHelp": "Optional. It receives the decision of each approval request of this agent. When you save a new URL, the secret is shown once.",
+    "webhook": "Agent webhook",
+    "webhookHelp": "Optional. It receives what the agent hears and the answer to each approval request; data.eventTypes says which event happened. With no URL, it takes the queue through the MCP. When you save a new URL, the secret is shown once.",
     "active": "Agent on",
     "activeOn": "It can act and open requests.",
-    "activeOff": "Everything it tries is refused. Its chats go to you.",
+    "activeOff": "Everything it tries is refused. The approvals it asked for are cancelled and what waited in its queue is discarded.",
     "errors": {
       "name": "Enter a name.",
       "webhook": "Use a URL that starts with https://."
@@ -122,21 +129,108 @@
     "delete": "Delete",
     "deleteConfirm": {
       "title": "Delete agent",
-      "description": "{{name}} stops working at once. Its chats and deals go to you and the history stays.",
+      "description": "{{name}} stops working right away and the approvals it asked for are cancelled. Its chats and deals go to you, and the history stays.",
       "confirm": "Delete agent"
     },
     "secret": {
       "title": "Webhook secret",
-      "description": "Copy it now. For safety, it is not shown again. Use it to check the signature of each response.",
+      "description": "Copy it now. For safety, it is not shown again. Use it to check the signature of each delivery.",
       "label": "Secret",
       "copy": "Copy secret",
       "done": "Done"
+    },
+    "hears": {
+      "description": "The agent is told what happens to its own deals, chats and contacts. Changes close together arrive as one, and what it did itself does not come back to it.",
+      "unassigned": "Also hear what has no owner",
+      "unassignedHint": "For an agent that takes what comes in and is not anyone's yet. Groups are left out: they only reach the agent that has them.",
+      "pipelines": "Deals with no owner of which origins",
+      "allPipelines": "All origins",
+      "selected": "Only the chosen ones",
+      "pipelinesError": "Could not load the origins. Try again in a moment.",
+      "deletedPipeline": "An origin you chose was deleted and no longer tells the agent.",
+      "noPipeline": "Choose at least one origin.",
+      "devices": "Chats with no owner of which devices",
+      "allDevices": "All devices",
+      "selectedDevices": "Only the chosen ones",
+      "devicesError": "Could not load the devices. Try again in a moment.",
+      "deletedDevice": "A device you chose was deleted and no longer tells the agent.",
+      "noDevice": "Choose at least one device.",
+      "confirmsDone": "It ends only when the agent confirms",
+      "confirmsDoneHint": "Each delivery stays with it until it calls work_done. With no answer in 30 minutes, it shows as No answer. When off, it is enough that the webhook accepts it.",
+      "waitingNote": "The notice of waiting chats only works on devices whose \"Scheduled webhook\" is on, in the Webhooks tab of the device. The limits are the ones set there."
+    },
+    "queue": {
+      "description": "What waits for the agent, what is with it and what has ended.",
+      "pause": "Pause queue",
+      "resume": "Resume",
+      "paused": "Queue paused",
+      "stopped": "Queue paused. What happens now does not reach the agent.",
+      "resumed": "Queue back. The agent gets what happens from now on.",
+      "agentOff": "The agent is off: nothing enters the queue until it is back.",
+      "reasons": {
+        "manual": "What happens now does not reach the agent, not even later.",
+        "failures": "Paused by Pingo: too many deliveries in a row failed. Fix the webhook and resume.",
+        "gone": "Paused by Pingo: the webhook answered that it is gone (HTTP 410). Change the URL and resume."
+      },
+      "pauseConfirm": {
+        "title": "Pause the queue?",
+        "description": "What is waiting is discarded, and what happens during the pause does not arrive later."
+      },
+      "resend": "Resend",
+      "resent": "Back in the queue.",
+      "error": "Could not load the queue. Try again in a moment.",
+      "empty": {
+        "title": "Nothing in the queue yet",
+        "description": "What the agent hears shows up here as soon as it happens."
+      },
+      "more_one": "{{count}} more event",
+      "more_other": "{{count}} more events",
+      "attempts_one": "{{count}} attempt",
+      "attempts_other": "{{count}} attempts",
+      "did": "What it did: {{actions}}",
+      "summary": "The agent said: {{summary}}",
+      "when": {
+        "goes": "Goes on {{date}}",
+        "waits": "Waiting its turn",
+        "given": "Delivered on {{date}}",
+        "ended": "Ended on {{date}}"
+      },
+      "subjects": {
+        "deal": "Deal",
+        "contact": "Contact",
+        "chat": "Chat",
+        "action": "Request",
+        "batch": "Mass operation",
+        "device": "Device"
+      },
+      "statuses": {
+        "gathering": "Gathering",
+        "held": "On hold",
+        "queued": "In the queue",
+        "delivered": "With the agent",
+        "done": "Done",
+        "no_answer": "No answer",
+        "failed": "Failed",
+        "discarded": "Discarded"
+      },
+      "stops": {
+        "loop": "Too many deliveries on the same subject in an hour: Pingo held it to avoid a loop between agents, or with a bot on the other side",
+        "paused": "the queue was paused",
+        "agent_off": "the agent was turned off",
+        "module_off": "the AI module or the MCP was turned off",
+        "too_old": "it waited for a week",
+        "never_finished": "the agent took it several times and did not finish"
+      }
     }
   },
   "kinds": {
     "send_message": {
       "label": "Reply in the chat",
       "description": "Only in chats the agent is handling."
+    },
+    "schedule_message": {
+      "label": "Schedule a message",
+      "description": "It goes out at its time, in the agent's name. Only in its own chats."
     },
     "react": {
       "label": "React to a message",
@@ -182,9 +276,17 @@
       "label": "Link template to contacts",
       "description": "Adds the template fields to selected contacts."
     },
+    "fill_contact_fields": {
+      "label": "Fill in contact fields",
+      "description": "Answers the custom fields of a contact."
+    },
     "link_deal_template": {
       "label": "Link template to deals",
-      "description": "Adds fields to deals and claims unassigned ones."
+      "description": "Adds the fields to the agent's deals."
+    },
+    "fill_deal_fields": {
+      "label": "Fill in deal fields",
+      "description": "Answers the custom fields of a deal."
     },
     "create_contact": {
       "label": "Create a contact",
@@ -213,6 +315,10 @@
     "create_deal": {
       "label": "Create a deal",
       "description": "A contact of the base in an origin."
+    },
+    "claim_deal": {
+      "label": "Take an unassigned deal",
+      "description": "The agent only writes in deals that are its own."
     },
     "import_deals": {
       "label": "Bring contacts from the base",
@@ -245,6 +351,10 @@
     "edit_deal": {
       "label": "Edit a deal",
       "description": "The deal's value and details."
+    },
+    "deal_note": {
+      "label": "Write a note in the deal",
+      "description": "It stays in the history, with the agent's name."
     },
     "edit_stages": {
       "label": "Edit stages",
@@ -330,7 +440,12 @@
     "refused": "Refused",
     "failed": "Failed",
     "blocked": "Not allowed",
-    "handoff_assumed": "Taken over"
+    "handoff_assumed": "Taken over",
+    "executing": "Running",
+    "unconfirmed": "Unconfirmed",
+    "expired": "Expired",
+    "cancelled": "Cancelled",
+    "handoff_closed": "Given back"
   },
   "types": {
     "direct": "Direct",
@@ -350,10 +465,13 @@
     "policy": "Policy",
     "direct": "Direct",
     "waiting": "Waiting for you",
-    "none": "No decision"
+    "none": "No decision",
+    "expired": "Nobody answered"
   },
   "time": {
-    "now": "now"
+    "now": "now",
+    "expiresIn": "Expires {{when}}",
+    "expired": "Expired"
   },
   "list": {
     "loadMore": "Load more"
@@ -373,7 +491,9 @@
     },
     "groups": {
       "approvals": "Approvals",
-      "handoffs": "Handoffs"
+      "handoffs": "Handoffs",
+      "unconfirmed": "Unconfirmed",
+      "running": "Running"
     },
     "approve": "Approve",
     "refuse": "Refuse",
@@ -389,7 +509,12 @@
     "error": {
       "title": "Could not load the requests",
       "description": "They are still waiting. Try again in a moment."
-    }
+    },
+    "refuseAndTake": "Refuse and take over",
+    "giveBack": "Give back to the agent",
+    "check": "Check",
+    "confirm": "It was done",
+    "retry": "Try again"
   },
   "history": {
     "title": "History",
@@ -412,20 +537,23 @@
   },
   "action": {
     "reason": "Reason",
+    "work": "What woke the agent",
     "error": "What went wrong",
     "openChat": "Open conversation",
     "openDeal": "Open deal",
     "timeline": "Progress",
-    "refuseHint": {
-      "chat": "If you refuse, the chat goes to you.",
-      "deal": "If you refuse, the deal goes to you."
-    },
     "assumeHint": "When you take over, you become the owner and the agent stops acting here.",
     "loadError": {
       "title": "Could not open the action",
       "description": "Close it and try again in a moment."
     },
-    "approvalEffect": "If you approve"
+    "approvalEffect": "If you approve",
+    "decisionReason": "Change asked for",
+    "unconfirmed": {
+      "title": "This action stopped midway",
+      "description": "Pingo does not know whether it happened. Check before you answer: trying again may repeat what was already done.",
+      "adminOnly": "Pingo does not know whether it happened. An administrator has to check and answer."
+    }
   },
   "timeline": {
     "requested": "Request from {{agent}}",
@@ -450,18 +578,61 @@
     "noticeFailed": "The WhatsApp notice was not delivered",
     "webhookSent": "Response webhook sent",
     "webhookFailed": "The response webhook failed",
+    "messageSent": "The scheduled message was sent",
+    "messageFailed": "The scheduled message was not sent",
+    "messageCanceled": "The schedule was canceled",
     "waitingDecision": "Waiting for a decision",
     "waitingAssume": "Waiting for someone to take over",
-    "other": "Update"
+    "other": "Update",
+    "adjust": {
+      "dashboard": "Change asked for by {{name}} on the dashboard",
+      "whatsapp": "Change asked for by {{name}} on WhatsApp",
+      "anonymous": "Change asked for"
+    },
+    "expired": "Expired with no answer",
+    "interrupted": "Stopped midway",
+    "cancelled": {
+      "agent": "Cancelled by the agent",
+      "agentOff": "Cancelled: the agent was turned off or deleted"
+    },
+    "closed": {
+      "by": "Given back to the agent by {{name}}",
+      "anonymous": "Given back to the agent"
+    },
+    "confirmed": {
+      "by": "{{name}} confirmed it was done",
+      "anonymous": "Confirmed as done"
+    },
+    "retried": {
+      "by": "{{name}} asked to try again",
+      "anonymous": "New try asked for"
+    },
+    "waitingCheck": "Waiting for someone to check",
+    "running": "Running",
+    "until": "Expires on {{date}}"
   },
   "toasts": {
-    "approved": "Approved. {{agent}} goes on with the action.",
-    "approvedFailed": "Approved, but the action failed to execute.",
     "refused": {
       "chat": "Refused. The chat went to you.",
       "deal": "Refused. The deal went to you.",
       "none": "Refused."
     },
-    "assumed": "You took over. {{agent}} stopped acting here."
+    "assumed": "You took over. {{agent}} stopped acting here.",
+    "approve": "Approved. Running now.",
+    "retry": "Trying again now.",
+    "confirmed": "Marked as done.",
+    "givenBack": "Given back. {{agent}} keeps the work.",
+    "adjust": "Change asked for. {{agent}} keeps the work.",
+    "run": {
+      "failed": "The approved action failed: {{title}}",
+      "unconfirmed": "The action stopped midway and needs you: {{title}}"
+    }
+  },
+  "adjust": {
+    "title": "Ask for a change",
+    "reason": "What has to change",
+    "placeholder": "E.g. offer a 10% discount, not 20%.",
+    "hint": "{{agent}} keeps the work, reads what you write and can ask again.",
+    "send": "Send to the agent"
   }
 }

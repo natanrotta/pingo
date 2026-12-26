@@ -62,11 +62,14 @@ export const MAX_CONTACT_CAMPAIGN_FILTERS = 20;
 /** Contacts by the e-mail campaigns of the account they were in. A contact
  *  "participated" in a campaign when it is one of its recipients and was not
  *  skipped (no e-mail, unsubscribed, deleted, canceled before the send). Every
- *  id of `participated` must hold, and none of `notParticipated`; an id that
- *  is not a campaign of the account matches no contact. */
+ *  id of `participated` must hold, and none of `notParticipated`; every one of
+ *  `opened` and of `clicked` is a campaign whose e-mail it opened or clicked.
+ *  An id that is not a campaign of the account matches no contact. */
 export interface ContactCampaignFilterDTO {
   participated?: string[];
   notParticipated?: string[];
+  opened?: string[];
+  clicked?: string[];
 }
 
 export interface TagDTO {
@@ -142,7 +145,7 @@ export interface ListContactsRequestDTO {
   createdFrom?: string;
   createdTo?: string;
   /** Up to `MAX_CONTACT_CAMPAIGN_FILTERS` ids in each list. */
-  includeTotal?:boolean;
+  includeTotal?: boolean;
   campaigns?: ContactCampaignFilterDTO;
   /** `nextCursor` of the previous page. */
   cursor?: string;

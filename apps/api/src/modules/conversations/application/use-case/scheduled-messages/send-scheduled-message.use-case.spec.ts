@@ -1,4 +1,5 @@
 import { mockLoggerProvider } from "@test/mocks";
+import { InMemoryAgentsRepository } from "@modules/ai-actions/test/in-memory-agents.repository";
 import type { SendChannelMessageUseCase } from "@modules/conversations/application/use-case/channel-messages/send-channel-message.use-case";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
@@ -14,6 +15,7 @@ const CHAT = chatIdOf("ana@lid");
 describe("SendScheduledMessageUseCase", () => {
   let scheduled: InMemoryScheduledMessagesRepository;
   let conversations: InMemoryConversationsRepository;
+  let agents: InMemoryAgentsRepository;
   let send: ReturnType<typeof vi.fn>;
   let logger: ReturnType<typeof mockLoggerProvider>;
   let sut: SendScheduledMessageUseCase;
@@ -25,7 +27,7 @@ describe("SendScheduledMessageUseCase", () => {
       id: "s1",
       chatId: CHAT,
       deviceId: "device-9",
-      createdByUserId: "user-7",
+      author: { type: "user", id: "user-7", name: "Bia" },
       scheduledAt: AT,
       ...overrides,
     });
@@ -34,11 +36,13 @@ describe("SendScheduledMessageUseCase", () => {
     scheduled = new InMemoryScheduledMessagesRepository();
     conversations = new InMemoryConversationsRepository();
     conversations.addChat({ deviceId: "device-9", jid: "ana@lid" });
+    agents = new InMemoryAgentsRepository();
     send = vi.fn().mockResolvedValue({ messageId: "m1", status: "PENDING" });
     logger = mockLoggerProvider();
     sut = new SendScheduledMessageUseCase(
       scheduled,
       conversations,
+      agents,
       { execute: send } as unknown as SendChannelMessageUseCase,
       logger,
     );
@@ -74,7 +78,7 @@ describe("SendScheduledMessageUseCase", () => {
         status: "SCHEDULED",
         claimedAt: NOW,
       });
-      expect(await scheduled.cancel("account-1", "s1", NOW)).toBe(false);
+      expect(await scheduled.cancel("account-1", "s1", NOW, null)).toBe(false);
       return { messageId: "m1", status: "PENDING" };
     });
     await sut.execute("s1", AT, NOW);
@@ -189,5 +193,94 @@ describe("SendScheduledMessageUseCase", () => {
       { accountId: "account-1", scheduledMessageId: "s1", outcome: "SENT" },
       expect.any(String),
     );
+  });
+
+  it("ends one the database refused at its time, and sends nothing", async () => {
+    add();
+    scheduled.refused = "SCHEDULED_MESSAGE_MODULE_OFF";
+    await expect(sut.execute("s1", AT, NOW)).resolves.toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        scheduledMessageId: "s1",
+        outcome: "FAILED",
+        errorCode: "SCHEDULED_MESSAGE_MODULE_OFF",
+      },
+      expect.any(String),
+    );
+  });
+
+  describe("of an agent", () => {
+    const sdr = { type: "agent", id: "sdr", name: "SDR", color: 0 } as const;
+    const givenAgent = (
+      props: Parameters<InMemoryAgentsRepository["seed"]>[0] = {},
+    ) => agents.seed({ id: "sdr", accountId: "account-1", ...props });
+    const givenChat = (
+      agentId: string | null = "sdr",
+      chat: Partial<Parameters<typeof conversations.addChat>[0]> = {},
+    ) =>
+      conversations.addChat({
+        deviceId: "device-9",
+        jid: "leo@lid",
+        assignee: agentId ? { ...sdr, id: agentId, key: agentId } : null,
+        ...chat,
+      });
+    const own = (jid = "leo@lid") =>
+      add({ author: sdr, chatId: chatIdOf(jid) });
+
+    it("goes out as the agent's, through the MCP's own send", async () => {
+      givenAgent();
+      givenChat();
+      own();
+      await sut.execute("s1", AT, NOW);
+      const sent = send.mock.calls[0]![0] as Record<string, unknown>;
+      expect(sent).toMatchObject({ source: "mcp", sentByAgentId: "sdr" });
+      expect(sent).not.toHaveProperty("userId");
+      expect(scheduled.read("s1")).toMatchObject({ status: "SENT" });
+    });
+
+    it.each([
+      ["AGENT_NOT_FOUND", null, "sdr"],
+      ["AGENT_INACTIVE", { active: false }, "sdr"],
+      [
+        "AGENT_ACTION_BLOCKED",
+        { policy: { schedule_message: "blocked" } },
+        "sdr",
+      ],
+      ["AGENT_ACTION_BLOCKED", { policy: { send_message: "blocked" } }, "sdr"],
+      ["AGENT_NOT_ASSIGNEE", {}, "other"],
+      ["AGENT_NOT_ASSIGNEE", {}, null],
+    ] as const)(
+      "fails with %s for %j, its chat with %s",
+      async (error, agent, holder) => {
+        if (agent) givenAgent(agent);
+        givenChat(holder);
+        own();
+        await sut.execute("s1", AT, NOW);
+        expect(send).not.toHaveBeenCalled();
+        expect(scheduled.read("s1")).toMatchObject({ status: "FAILED", error });
+      },
+    );
+
+    it("goes while the action asks for approval: it was approved", async () => {
+      givenAgent({ policy: { schedule_message: "approval" } });
+      givenChat();
+      own();
+      await sut.execute("s1", AT, NOW);
+      expect(scheduled.read("s1")).toMatchObject({ status: "SENT" });
+    });
+
+    it.each([
+      { send_group_message: "blocked" },
+      { schedule_message: "blocked" },
+    ] as const)("does not go to a group with %j", async (policy) => {
+      givenAgent({ policy });
+      givenChat("sdr", { jid: "1@g.us", isGroup: true });
+      own("1@g.us");
+      await sut.execute("s1", AT, NOW);
+      expect(scheduled.read("s1")).toMatchObject({
+        error: "AGENT_ACTION_BLOCKED",
+      });
+    });
   });
 });

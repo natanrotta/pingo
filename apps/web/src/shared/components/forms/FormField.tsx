@@ -1,8 +1,10 @@
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, type Ref } from "react";
 import { Input, InputGroup, type InputProps } from "@chakra-ui/react";
 import { Field } from "@/components/ui/field";
 
 interface FormFieldProps extends Omit<InputProps, "onChange"> {
+  /** The input itself. */
+  ref?: Ref<HTMLInputElement>;
   label?: string;
   error?: string;
   /** Optional helper copy rendered under the input when no error is present. */

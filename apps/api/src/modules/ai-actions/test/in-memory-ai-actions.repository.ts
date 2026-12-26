@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { AiActionEventType, AiActionStatus } from "@pingo/shared-types";
 import {
+  AI_ACTION_OPEN_STATUSES,
+  AI_ACTION_PENDING_STATUSES,
+  type AiActionEventType,
+  type AiActionStatus,
+} from "@pingo/shared-types";
+import {
+  actionExpiry,
   AiAction,
   type AiActionEvent,
   type AiActionProps,
@@ -8,31 +14,45 @@ import {
 import type {
   AgentActionStats,
   AiActionListFilter,
+  AiActionRef,
   AiActionTransition,
   CreateAiActionData,
   IAiActionsRepository,
+  StalledAiActions,
+  WorkCall,
 } from "@modules/ai-actions/domain/repository/ai-actions-repository.interface";
+import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
+import { actionLogFact } from "@modules/ai-actions/domain/value-object/action-log-fact";
 
-const OPEN: AiActionStatus[] = ["pending", "handoff_open"];
+const PENDING: readonly AiActionStatus[] = AI_ACTION_PENDING_STATUSES;
 
 export interface Row extends AiActionProps {
   dedupeHash: string | null;
+  workCall: string | null;
+  runAt: Date | null;
+  updatedAt: Date;
 }
 
 /** In-memory actions for specs: the same rules the database enforces. */
 export class InMemoryAiActionsRepository implements IAiActionsRepository {
+  /** What the account's log got. */
+  readonly logged: NewAccountEvent[] = [];
   readonly rows: Row[] = [];
   readonly events = new Map<string, AiActionEvent[]>();
   /** Message of the notifier → action. */
   readonly notices = new Map<string, string>();
+  /** Who may approve; null: whoever asks. */
+  admins: string[] | null = null;
   private clock = Date.UTC(2026, 11, 1, 10);
 
   private push(actionId: string, type: AiActionEventType, detail?: object) {
     const list = this.events.get(actionId) ?? [];
+    const { userId } = (detail ?? {}) as { userId?: string };
     list.push({
       id: randomUUID(),
       type,
       detail: (detail as Record<string, unknown>) ?? null,
+      by: userId ? { id: userId, name: "User" } : null,
       createdAt: new Date((this.clock += 1000)),
     });
     this.events.set(actionId, list);
@@ -50,6 +70,17 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     ) {
       return null;
     }
+    if (
+      data.workId &&
+      data.workCall &&
+      this.doneFor(data.accountId, {
+        workId: data.workId,
+        call: data.workCall,
+      })
+    ) {
+      return null;
+    }
+    const createdAt = new Date((this.clock += 1000));
     const row: Row = {
       id: data.id ?? randomUUID(),
       accountId: data.accountId,
@@ -75,14 +106,32 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
       decidedVia: null,
       decidedBy: null,
       decidedAt: null,
+      decisionReason: null,
+      expiresAt: actionExpiry(new Date()),
       code: data.code,
-      createdAt: new Date((this.clock += 1000)),
+      createdAt,
       dedupeHash: data.dedupeHash ?? null,
+      workId: data.workId ?? null,
+      workCall: data.workCall ?? null,
+      runAt: data.runAt ?? null,
+      updatedAt: new Date(),
     };
     this.rows.push(row);
     this.push(row.id, "requested");
     if (data.event) this.push(row.id, data.event.type, data.event.detail);
+    this.log(row, data);
     return new AiAction(row);
+  }
+
+  private log(row: Row, change: Parameters<typeof actionLogFact>[1]): void {
+    const fact = actionLogFact({ ...row, agentId: row.agent.id }, change);
+    if (!fact) return;
+    const { accountId, dealId, chatId, contactId, campaignId, pipelineId } =
+      row;
+    this.logged.push({
+      ...{ accountId, dealId, chatId, contactId, campaignId, pipelineId },
+      ...fact,
+    });
   }
 
   private of(accountId: string): Row[] {
@@ -94,18 +143,51 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     return row ? new AiAction(row) : null;
   }
 
-  async findPendingByDedupe(
+  async findUnsettledByDedupe(
     accountId: string,
     agentId: string,
     dedupeHash: string,
   ): Promise<AiAction | null> {
     const row = this.of(accountId).find(
       (item) =>
-        item.status === "pending" &&
+        ["pending", "approved", "executing", "unconfirmed"].includes(
+          item.status,
+        ) &&
         item.agent.id === agentId &&
         item.dedupeHash === dedupeHash,
     );
     return row ? new AiAction(row) : null;
+  }
+
+  async findByWorkCall(
+    accountId: string,
+    work: WorkCall,
+  ): Promise<AiAction | null> {
+    const row = this.doneFor(accountId, work);
+    return row ? new AiAction(row) : null;
+  }
+
+  /** What the unique index holds: read with no wait, so two calls at the same
+   *  time see each other as they do in the database. */
+  private doneFor(
+    accountId: string,
+    { workId, call }: WorkCall,
+  ): Row | undefined {
+    return this.of(accountId).find(
+      (item) =>
+        item.workId === workId &&
+        item.workCall === call &&
+        [
+          "pending",
+          "approved",
+          "executing",
+          "unconfirmed",
+          "executed",
+          "handoff_open",
+          "handoff_assumed",
+          "handoff_closed",
+        ].includes(item.status),
+    );
   }
 
   async findEvents(_accountId: string, id: string): Promise<AiActionEvent[]> {
@@ -119,7 +201,9 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     const search = filter.search?.toLowerCase();
     const { cursor } = filter;
     const rows = this.of(accountId)
-      .filter((row) => OPEN.includes(row.status) === filter.open)
+      .filter(
+        (row) => AI_ACTION_OPEN_STATUSES.includes(row.status) === filter.open,
+      )
       .filter(
         (row) =>
           !filter.statuses?.length || filter.statuses.includes(row.status),
@@ -158,8 +242,9 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     };
   }
 
-  async countOpen(accountId: string): Promise<number> {
-    return this.of(accountId).filter((row) => OPEN.includes(row.status)).length;
+  async countPending(accountId: string): Promise<number> {
+    return this.of(accountId).filter((row) => PENDING.includes(row.status))
+      .length;
   }
 
   async statsByAgent(
@@ -169,7 +254,7 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
     for (const row of this.of(accountId)) {
       const entry = stats.get(row.agent.id) ?? { actions: 0, pending: 0 };
       entry.actions += 1;
-      if (OPEN.includes(row.status)) entry.pending += 1;
+      if (PENDING.includes(row.status)) entry.pending += 1;
       stats.set(row.agent.id, entry);
     }
     return stats;
@@ -183,7 +268,18 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
   ): Promise<AiAction | null> {
     const row = this.of(accountId).find((item) => item.id === id);
     if (!row || !from.includes(row.status)) return null;
+    if (data.status === "approved" && !data.asAdmin) return null;
+    if (data.asAdmin && this.admins && !this.admins.includes(data.asAdmin)) {
+      return null;
+    }
+    if (data.status === "executing" && !row.runAt) return null;
+    if (data.ofRun && row.runAt?.getTime() !== data.ofRun.getTime()) {
+      return null;
+    }
     row.status = data.status;
+    row.updatedAt = new Date();
+    if (data.runAt) row.runAt = data.runAt;
+    if (data.decisionReason) row.decisionReason = data.decisionReason;
     if (data.result !== undefined) row.result = data.result;
     if (data.error !== undefined) row.error = data.error;
     if (data.decidedVia) {
@@ -193,7 +289,8 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
         : null;
       row.decidedAt = data.decidedAt ?? new Date(this.clock);
     }
-    this.push(id, data.event.type, data.event.detail);
+    if (data.event) this.push(id, data.event.type, data.event.detail);
+    this.log(row, data);
     return new AiAction(row);
   }
 
@@ -222,6 +319,43 @@ export class InMemoryAiActionsRepository implements IAiActionsRepository {
   ): Promise<AiAction | null> {
     const id = this.notices.get(messageId);
     return id ? this.findById(accountId, id) : null;
+  }
+
+  async listStalledInternal(
+    now: Date,
+    {
+      askAgainMs,
+      interruptedMs,
+    }: { askAgainMs: number; interruptedMs: number },
+  ): Promise<StalledAiActions> {
+    const isPast = (at: Date | null, ms: number): boolean =>
+      at !== null && at.getTime() <= now.getTime() - ms;
+    const refs = (which: (row: Row) => boolean) =>
+      this.rows.filter(which).map(({ accountId, id }) => ({ accountId, id }));
+    const isOld = (row: Row) =>
+      row.status === "approved" &&
+      !row.runAt &&
+      isPast(row.updatedAt, interruptedMs);
+    const hasRun = (row: Row) =>
+      (this.events.get(row.id) ?? []).some(({ type }) => type === "executed");
+    return {
+      expired: refs((row) => row.status === "pending" && row.expiresAt <= now),
+      notRun: refs(
+        (row) => row.status === "approved" && isPast(row.runAt, askAgainMs),
+      ),
+      interrupted: refs(
+        (row) =>
+          (row.status === "executing" && isPast(row.runAt, interruptedMs)) ||
+          (isOld(row) && !hasRun(row)),
+      ),
+      ran: refs((row) => isOld(row) && hasRun(row)),
+    };
+  }
+
+  /** Set by a spec: the queue of the agents is not in here. */
+  untold: AiActionRef[] = [];
+  async listUntoldInternal(): Promise<AiActionRef[]> {
+    return this.untold;
   }
 
   async findOpenHandoffs(

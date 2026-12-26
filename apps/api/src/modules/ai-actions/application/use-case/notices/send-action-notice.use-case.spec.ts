@@ -39,7 +39,9 @@ describe("SendActionNoticeUseCase", () => {
       },
     ]);
     expect(channel.texts[0]).toContain("Fechou com outro fornecedor");
-    expect(channel.texts[0]).toContain(`_Pedido ${action.code}_`);
+    expect(channel.texts[0]).toContain(
+      `_Pedido ${action.code} · vale por 72 horas_`,
+    );
     expect(eventsOf(action.id)).toContain("notice_sent");
     // An answer that quotes the notice finds its request.
     expect(
@@ -144,6 +146,52 @@ describe("SendActionNoticeUseCase", () => {
     expect(await sendNotice.execute(job)).toBe("sent");
     expect(channel.texts[0]).toContain("passou um atendimento para você");
     expect(channel.texts[0]).toContain("Pediu um humano");
+  });
+
+  it("tells who said yes by WhatsApp that it failed, even with those notices off", async () => {
+    const { sendNotice, ask, decide, execute, runApproved, channel, settings } =
+      await ready();
+    settings.seed(ACCOUNT, { approvalsOn: false });
+    runApproved.mockRejectedValue(new Error("the deal is gone"));
+    const fail = async (title: string, via: "dashboard" | "whatsapp") => {
+      const { id } = await ask(title);
+      await decide.execute({
+        accountId: ACCOUNT,
+        userId: "user-1",
+        actionId: id,
+        decision: "approved",
+        via,
+      });
+      await execute.execute({ accountId: ACCOUNT, id });
+      return sendNotice.execute({
+        accountId: ACCOUNT,
+        actionId: id,
+        type: "failure",
+      });
+    };
+
+    expect(await fail("Perder Um", "dashboard")).toBe("skipped");
+    expect(await fail("Perder Dois", "whatsapp")).toBe("sent");
+    expect(channel.texts).toEqual([
+      expect.stringContaining("the deal is gone"),
+    ]);
+  });
+
+  it("says that nobody knows whether one that stopped midway was done", async () => {
+    const { sendNotice, ask, channel, actions } = await ready();
+    const { id } = await ask();
+    actions.rows[0]!.status = "unconfirmed";
+    expect(
+      await sendNotice.execute({
+        accountId: ACCOUNT,
+        actionId: id,
+        type: "failure",
+      }),
+    ).toBe("sent");
+    expect(channel.texts[0]).toContain("foi interrompida no meio");
+    // Answered in Pendentes, where the link goes.
+    expect(channel.texts[0]).toContain(`/ai-actions?action=${id}`);
+    expect(channel.sent[0]?.key).toBe(`ai-notice:${id}:unconfirmed`);
   });
 
   it("says nothing of a request that was decided meanwhile, or of another account", async () => {

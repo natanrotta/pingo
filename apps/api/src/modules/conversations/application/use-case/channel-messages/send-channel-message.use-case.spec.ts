@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { noHandoffs } from "@modules/ai-actions/test/no-handoffs";
 import { createHash } from "node:crypto";
 import {
@@ -140,10 +141,15 @@ describe("SendChannelMessageUseCase", () => {
         avatarRef: "user-01",
       });
 
-      await conversations.setAssignee("account-1", chatId, {
-        type: "agent",
-        agentId: "agent-1",
-      });
+      await conversations.setAssignee(
+        "account-1",
+        chatId,
+        {
+          type: "agent",
+          agentId: "agent-1",
+        },
+        SYSTEM_ORIGIN,
+      );
       await fromDashboard({ idempotencyKey: "another-1" });
       expect(conversations.assigneeOf(chatId)).toMatchObject({ type: "user" });
     });

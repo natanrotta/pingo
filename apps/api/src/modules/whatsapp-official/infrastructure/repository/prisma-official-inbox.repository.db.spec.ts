@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@core/database/prisma/prisma-client";
 import { storedAt } from "@core/database/stored-at";
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { PrismaRepliesRepository } from "@modules/replies/infrastructure/repository/prisma-replies.repository";
 import type {
   InboundReaction,
@@ -795,7 +796,11 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
       const [old] = await chats();
       expect(
-        await contacts.bulkDelete(device.accountId, [old!.contact_id!]),
+        await contacts.bulkDelete(
+          device.accountId,
+          [old!.contact_id!],
+          SYSTEM_ORIGIN,
+        ),
       ).toBe(1);
       const imported = await contacts.create({
         accountId: device.accountId,
@@ -805,6 +810,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
         phone: parsePhone("+5511988887777"),
         tagIds: [],
         source: "MANUAL",
+        origin: SYSTEM_ORIGIN,
       });
 
       await sut.saveInbound(device, inbound(identity("BR.1", "5511988887777")));
@@ -992,6 +998,7 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
           since: new Date(Date.now() - 60 * 60_000),
           now: new Date(),
         },
+        [],
         ({ chats, waitingSince }) => ({
           reason: "chat_limit",
           chats,
@@ -1130,6 +1137,19 @@ describe.skipIf(noTestDatabase)("PrismaOfficialInboxRepository", () => {
       ).toEqual([
         { outboxId: id, status: "DELIVERY_ACK" },
         { outboxId: id, status: "READ" },
+      ]);
+      // And the account hears the same.
+      expect(
+        (
+          await prisma.account_event.findMany({
+            where: { payload: { path: ["messageId"], equals: id } },
+            orderBy: { ordinal: "asc" },
+          })
+        ).map(({ type }) => type),
+      ).toEqual([
+        "chat.message_sent",
+        "chat.message_delivered",
+        "chat.message_read",
       ]);
     });
 

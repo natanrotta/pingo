@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import type { ScheduledMessage } from "@/modules/conversations/domain/entities/ScheduledMessage";
 
@@ -23,6 +24,8 @@ const scheduled: ScheduledMessage = {
   id: "s1",
   chatId: "c1",
   deviceId: "d1",
+  author: { type: "user", id: "u1", name: "Bia" },
+  cancelOnReply: false,
   body: "Bom dia!",
   scheduledAt: "2026-12-13T12:00:00.000Z",
   status: "SCHEDULED",
@@ -84,10 +87,28 @@ describe("ScheduleMessageModal", () => {
     expect(scheduledMessages.create).toHaveBeenCalledWith("c1", {
       body: "oi",
       scheduledAt: "2026-12-15T12:30:00.000Z",
+      cancelOnReply: false,
     });
     expect(onScheduled).toHaveBeenCalledOnce();
     expect(toaster.create).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Mensagem agendada" }),
+    );
+  });
+
+  it("schedules one that the person's answer calls off", async () => {
+    scheduledMessages.create.mockResolvedValue(scheduled);
+    renderModal({ initialBody: "oi" });
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Cancelar se a pessoa responder antes",
+      }),
+    );
+    press("Agendar");
+    await waitFor(() =>
+      expect(scheduledMessages.create).toHaveBeenCalledWith(
+        "c1",
+        expect.objectContaining({ cancelOnReply: true }),
+      ),
     );
   });
 
@@ -138,6 +159,7 @@ describe("ScheduleMessageModal", () => {
     expect(scheduledMessages.update).toHaveBeenCalledWith("s1", {
       body: "Boa tarde!",
       scheduledAt: "2026-12-13T12:00:00.000Z",
+      cancelOnReply: false,
     });
     expect(onScheduled).not.toHaveBeenCalled();
   });
@@ -152,6 +174,7 @@ describe("ScheduleMessageModal", () => {
     expect(scheduledMessages.update).toHaveBeenCalledWith("s1", {
       body: "Última versão",
       scheduledAt: "2026-12-12T12:02:00.000Z",
+      cancelOnReply: false,
     });
   });
 

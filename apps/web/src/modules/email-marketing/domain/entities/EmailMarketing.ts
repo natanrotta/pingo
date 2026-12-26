@@ -18,7 +18,7 @@ import type {
   EmailTemplateDTO,
   EmailTestSendDTO,
   EmailTrackingDTO,
-  EmailRecipientEngagement as EmailRecipientEngagementDTO,
+  EmailRecipientEventType as EmailRecipientEventTypeDTO,
   EmailCampaignMetricsDTO,
   EmailWebhookStatusDTO,
   EmailDeliverabilityAlertDTO,
@@ -52,7 +52,7 @@ export type {
   EmailCampaignPauseReason,
   EmailCampaignStatus,
   EmailRecipientStatus,
-  EmailRecipientEngagement,
+  EmailRecipientEventType,
   EmailRate,
 } from "@pingo/shared-types";
 
@@ -70,12 +70,12 @@ export type EmailAudiencePreview = EmailAudiencePreviewDTO;
 /** The page and the filter of a campaign's recipients. */
 export interface EmailRecipientQuery {
   status?: EmailRecipientStatusFilter;
-  /** Only who opened, or who clicked. */
-  engaged?: EmailRecipientEngagementFilter;
+  /** Only who this happened to. */
+  event?: EmailRecipientEventFilter;
   /** A piece of the e-mail or of the contact's name. */
   search?: string;
   cursor?: string;
   limit?: number;
 }
 type EmailRecipientStatusFilter = EmailRecipientDTO["status"];
-type EmailRecipientEngagementFilter = EmailRecipientEngagementDTO;
+type EmailRecipientEventFilter = EmailRecipientEventTypeDTO;

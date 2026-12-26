@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { TextAreaField } from "@/shared/components/forms/TextAreaField";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { useNotify } from "@/shared/hooks/useNotify";
@@ -57,6 +58,9 @@ export function ScheduleMessageModal({
       ? fromScheduledAt(editing.scheduledAt)
       : defaultSchedule(),
   );
+  const [cancelOnReply, setCancelOnReply] = useState(
+    editing?.cancelOnReply ?? false,
+  );
   const [touched, setTouched] = useState(false);
 
   const text = body.trim();
@@ -75,7 +79,7 @@ export function ScheduleMessageModal({
   const submit = () => {
     setTouched(true);
     if (bodyError || problem || !at) return;
-    const draft = { body: text, scheduledAt: at };
+    const draft = { body: text, scheduledAt: at, cancelOnReply };
     if (editing) {
       update.mutate(
         { id: editing.id, ...draft },
@@ -132,6 +136,13 @@ export function ScheduleMessageModal({
               : undefined
           }
           dataCy="schedule-message"
+        />
+        <SwitchRow
+          isFlush
+          label={t("scheduled.modal.cancelOnReply")}
+          hint={t("scheduled.modal.cancelOnReplyHint")}
+          checked={cancelOnReply}
+          onChange={setCancelOnReply}
         />
       </Stack>
     </AppModal>

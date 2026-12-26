@@ -12,6 +12,7 @@ import {
   FiSettings,
   FiSparkles,
   FiUser,
+  FiWebhook,
 } from "@/shared/components/icons";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import {
@@ -37,6 +38,12 @@ const ApiPanel = lazyWithRetry(() =>
   })),
 );
 
+const WebhooksPanel = lazyWithRetry(() =>
+  import("@/modules/webhooks").then((m) => ({
+    default: m.AccountWebhooksPanel,
+  })),
+);
+
 const SECTIONS = [
   "profile",
   "preferences",
@@ -44,6 +51,7 @@ const SECTIONS = [
   "approvals",
   "team",
   "api",
+  "webhooks",
 ] as const;
 type SettingsSectionKey = (typeof SECTIONS)[number];
 
@@ -54,6 +62,7 @@ const ICONS = {
   preferences: FiSettings,
   "custom-fields": FiListOrdered,
   approvals: FiSparkles,
+  webhooks: FiWebhook,
 } as const;
 
 /**
@@ -72,6 +81,8 @@ export function SettingsPage() {
   const approvals =
     canManage && !!user?.active?.features.includes("AI_ACTIONS");
   const api = user?.active?.features.includes("PUBLIC_API");
+  const webhooks =
+    canManage && !!user?.active?.features.includes("DEVICE_WEBHOOKS");
   const customFields = useCanManageTemplates();
 
   const items = useMemo<SettingsNavItem<SettingsSectionKey>[]>(
@@ -81,14 +92,15 @@ export function SettingsPage() {
           (value !== "team" || canManage) &&
           (value !== "approvals" || approvals) &&
           (value !== "custom-fields" || customFields) &&
-          (value !== "api" || api),
+          (value !== "api" || api) &&
+          (value !== "webhooks" || webhooks),
       ).map((value) => ({
         value,
         icon: ICONS[value],
         label: t(`page.nav.${value}.label`),
         hint: t(`page.nav.${value}.hint`),
       })),
-    [t, canManage, approvals, customFields, api],
+    [t, canManage, approvals, customFields, api, webhooks],
   );
   const section =
     items.find(({ value }) => value === requested)?.value ?? "profile";
@@ -193,6 +205,8 @@ export function SettingsPage() {
             <CustomFieldTemplatePage />
           ) : section === "api" ? (
             <ApiPanel heading={heading} key={user.active?.id} />
+          ) : section === "webhooks" ? (
+            <WebhooksPanel key={user.active?.id} />
           ) : section === "team" && user.active ? (
             <TeamPanel
               heading={heading}

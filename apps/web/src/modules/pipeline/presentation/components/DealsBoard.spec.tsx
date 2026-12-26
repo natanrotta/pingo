@@ -27,6 +27,7 @@ const repositories = vi.hoisted(() => ({
     listLostReasons: vi.fn(),
     setDealAssignee: vi.fn(),
     getDealHistory: vi.fn(),
+    addDealNote: vi.fn(),
   },
   agents: { list: vi.fn() },
   aiActions: { getById: vi.fn() },
@@ -51,7 +52,13 @@ const SDR_ASSIGNEE = {
 } as const;
 
 const detail: PipelineDetail = {
-  pipeline: { id: "p1", groupId: "g1", name: "Inbound", position: 0 },
+  pipeline: {
+    id: "p1",
+    groupId: "g1",
+    name: "Inbound",
+    position: 0,
+    stalledDays: null,
+  },
   group: {
     id: "g1",
     name: "Geral",
@@ -836,6 +843,7 @@ describe("DealsBoard", () => {
       actor: null,
       source: "dashboard",
       aiActionId: null,
+      pipelineName: "Inbound",
       occurredAt: AT,
       ...rest,
     });
@@ -852,18 +860,14 @@ describe("DealsBoard", () => {
       pipeline.getDealHistory.mockResolvedValue({
         events: [
           event("e3", {
-            type: "action_required",
+            type: "action.requested",
             actor: SDR_ASSIGNEE,
             source: "mcp",
             aiActionId: "ac1",
-            payload: {
-              kind: "lose_deal",
-              mode: "approval",
-              title: "Marcar como perdido",
-            },
+            payload: { kind: "lose_deal", title: "Marcar como perdido" },
           }),
           event("e2", {
-            type: "stage_moved",
+            type: "deal.stage_moved",
             actor: { type: "user", id: "u1", name: "Natan" },
             payload: {
               fromStageId: "s0",
@@ -873,7 +877,7 @@ describe("DealsBoard", () => {
             },
           }),
           event("e1", {
-            type: "deal_created",
+            type: "deal.created",
             source: "import",
             payload: {
               pipelineId: "p1",
@@ -892,7 +896,7 @@ describe("DealsBoard", () => {
       );
       const lines = await waitFor(() => {
         const found = Array.from(
-          dialog.querySelectorAll('[data-cy="pipeline-deal-event"]'),
+          dialog.querySelectorAll('[data-cy="activity-event"]'),
         );
         if (found.length === 0) throw new Error("loading");
         return found;
@@ -903,7 +907,8 @@ describe("DealsBoard", () => {
       );
       expect(lines[0]).toHaveTextContent("SDR Bot ·");
       expect(lines[1]).toHaveTextContent("Movido de Base para Proposta");
-      expect(lines[1]).toHaveTextContent("Natan ·");
+      // Its deal is the one open: the line does not name it.
+      expect(lines[1]).toHaveTextContent(/Natan · \d/);
       expect(lines[2]).toHaveTextContent(
         "Negócio criado em Inbound, na etapa Base",
       );
@@ -913,6 +918,104 @@ describe("DealsBoard", () => {
       expect(
         within(dialog).getAllByRole("button", { name: "Ver ação" }),
       ).toHaveLength(1);
+    });
+
+    it("writes a note in the deal, on its own, and shows it with who wrote it", async () => {
+      const user = { type: "user", id: "u1", name: "Natan" } as const;
+      pipeline.getDealHistory.mockResolvedValueOnce({ events: [] });
+      pipeline.getDealHistory.mockResolvedValue({
+        events: [
+          event("e2", {
+            type: "deal.note_added",
+            actor: SDR_ASSIGNEE,
+            source: "mcp",
+            payload: { noteId: "n2" },
+          }),
+          event("e1", {
+            type: "deal.note_added",
+            actor: user,
+            payload: { noteId: "n1" },
+          }),
+        ],
+        notes: { n1: "Quer proposta\nna segunda", n2: "Agendei a visita" },
+      });
+      pipeline.addDealNote.mockResolvedValue({
+        id: "n1",
+        dealId: "d1",
+        text: "Quer proposta\nna segunda",
+        author: user,
+        createdAt: AT,
+      });
+      render();
+      const dialog = await openHistory();
+      const add = within(dialog).getByRole("button", {
+        name: "Adicionar nota",
+      });
+      expect(add).toBeDisabled();
+      const field = within(dialog).getByRole("textbox", { name: "Nova nota" });
+      await userEvent.type(field, " Quer proposta{enter}na segunda ");
+      await userEvent.click(add);
+      expect(pipeline.addDealNote).toHaveBeenCalledWith(
+        "d1",
+        "Quer proposta\nna segunda",
+      );
+      expect(
+        await within(dialog).findByText("Agendei a visita"),
+      ).toBeInTheDocument();
+      const lines = dialog.querySelectorAll('[data-cy="activity-event"]');
+      expect(lines[0]).toHaveTextContent("SDR Bot ·");
+      expect(lines[1]).toHaveTextContent(
+        /Quer proposta\s+na segunda.*Natan ·/s,
+      );
+      expect(field).toHaveValue("");
+      expect(pipeline.updateDeal).not.toHaveBeenCalled();
+    });
+
+    it("keeps what was typed when the note was not saved", async () => {
+      pipeline.addDealNote.mockRejectedValue(new Error("offline"));
+      render();
+      const dialog = await openHistory();
+      const field = within(dialog).getByRole("textbox", { name: "Nova nota" });
+      await userEvent.type(field, "Quer proposta");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Adicionar nota" }),
+      );
+      await waitFor(() => expect(field).toBeEnabled());
+      expect(field).toHaveValue("Quer proposta");
+    });
+
+    it("keeps the note being written on another tab, and saves it with the deal", async () => {
+      pipeline.addDealNote.mockResolvedValue({
+        id: "n1",
+        dealId: "d1",
+        text: "Quer proposta",
+        author: null,
+        createdAt: AT,
+      });
+      render();
+      const dialog = await openHistory();
+      await userEvent.type(
+        within(dialog).getByRole("textbox", { name: "Nova nota" }),
+        "Quer proposta",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("tab", { name: "Contato" }),
+      );
+      await userEvent.click(
+        within(dialog).getByRole("tab", { name: "Histórico" }),
+      );
+      expect(
+        within(dialog).getByRole("textbox", { name: "Nova nota" }),
+      ).toHaveValue("Quer proposta");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Salvar" }),
+      );
+      await waitFor(() =>
+        expect(pipeline.addDealNote).toHaveBeenCalledWith(
+          "d1",
+          "Quer proposta",
+        ),
+      );
     });
 
     it("reads the history only when its tab opens, and says when there is none", async () => {
@@ -948,14 +1051,13 @@ describe("DealsBoard", () => {
       pipeline.getDealHistory.mockResolvedValue({
         events: [
           event("e1", {
-            type: "action_failed",
+            type: "action.failed",
             actor: SDR_ASSIGNEE,
             source: "mcp",
             aiActionId: "ac1",
             payload: {
               kind: "lose_deal",
               title: "Marcar como perdido",
-              error: null,
             },
           }),
         ],

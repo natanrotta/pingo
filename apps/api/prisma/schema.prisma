@@ -164,6 +164,11 @@ model account {
   devices                  device[]
   api_tokens               api_token[]
   agents                   agent[]
+  account_events           account_event[]
+  account_event_stream     account_event_stream?
+  account_event_batches    account_event_batch[]
+  account_webhooks         account_webhook[]
+  agent_works              agent_work[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -186,6 +191,7 @@ model account {
   pipeline_webhooks        pipeline_webhook[]
   pipeline_stages          pipeline_stage[]
   deals                    deal[]
+  deal_notes               deal_note[]
   deal_tags                deal_tag[]
   deal_lost_reasons        deal_lost_reason[]
   custom_field_templates   custom_field_template[]
@@ -259,17 +265,42 @@ model agent {
   active                  Boolean      @default(true)
   source                  agent_source
   policy                  Json         @default("{}")
+  /// Where its works go. With none, it takes them (`work_next`).
   response_webhook_url    String?
   response_webhook_secret String?
+  /// What wakes it: `AgentEventType`s, only the ones that differ from
+  /// `DEFAULT_AGENT_HEARS`.
+  hears                   Json         @default("{}")
+  /// Also of what is with nobody, of these pipelines and devices; empty is all.
+  hears_unassigned        Boolean      @default(false)
+  hears_pipeline_ids      String[]     @default([])
+  hears_device_ids        String[]     @default([])
+  /// What happened before it (its creation, or when it was last turned on or
+  /// taken off a pause) does not wake it.
+  hears_since             DateTime     @default(now())
+  /// A work ends with `work_done`, not when it is accepted.
+  confirms_done           Boolean      @default(false)
+  /// While paused nothing is gathered (`agent_queue_pause_chk`: both or none).
+  queue_paused_at         DateTime?
+  queue_pause_reason      String?
+  /// Works given up since the last one accepted.
+  dead_in_a_row           Int          @default(0)
+  /// When the ADMINs were last told of a loop.
+  brake_told_at           DateTime?
   created_at              DateTime     @default(now())
   updated_at              DateTime     @default(now()) @updatedAt
   deleted_at              DateTime?
 
-  account      account       @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  chats        chat[]
-  deals        deal[]
-  actions      ai_action[]
-  oauth_grants oauth_grant[]
+  account           account             @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  chats             chat[]
+  deals             deal[]
+  deal_notes        deal_note[]
+  pipeline_webhooks pipeline_webhook[]
+  actions           ai_action[]
+  oauth_grants      oauth_grant[]
+  deliveries        webhook_delivery[]
+  works             agent_work[]
+  scheduled         scheduled_message[]
 
   @@unique([id, account_id])
   @@index([account_id, created_at])
@@ -312,14 +343,16 @@ model user {
   updated_at               DateTime             @updatedAt
   deleted_at               DateTime?
 
-  account                  account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  password_reset_tokens    password_reset_token[]
-  email_verification_pins  email_verification_pin[]
-  assigned_chats           chat[]
-  ai_notification_settings ai_notification_settings[]
-  oauth_grants             oauth_grant[]
-  assigned_deals           deal[]
-  scheduled_messages       scheduled_message[]
+  account                    account                    @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  password_reset_tokens      password_reset_token[]
+  email_verification_pins    email_verification_pin[]
+  assigned_chats             chat[]
+  ai_notification_settings   ai_notification_settings[]
+  oauth_grants               oauth_grant[]
+  assigned_deals             deal[]
+  deal_notes                 deal_note[]
+  assigned_pipeline_webhooks pipeline_webhook[]
+  scheduled_messages         scheduled_message[]
 
   @@index([account_id])
   @@map("user")
@@ -845,25 +878,33 @@ enum scheduled_message_status {
 /// written, 4096 characters at most), `scheduled_message_sent_chk`,
 /// `scheduled_message_error_chk` and `scheduled_message_claim_chk`.
 model scheduled_message {
-  id                 String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id         String
-  chat_id            String
-  device_id          String
-  created_by_user_id String
-  body               String
-  scheduled_at       DateTime
-  status             scheduled_message_status @default(SCHEDULED)
-  message_id         String?
-  error              String?
-  claimed_at         DateTime?
-  created_at         DateTime                 @default(now())
-  updated_at         DateTime                 @default(now()) @updatedAt
+  id                  String                   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id          String
+  chat_id             String
+  device_id           String
+  /// Who scheduled it: exactly one of the two (`scheduled_message_author_chk`).
+  created_by_user_id  String?
+  created_by_agent_id String?
+  /// The agent's action it came from. No key: a direct one is written after it ran.
+  ai_action_id        String?
+  /// Called off by the first message of the person (`scheduled_message_reply`).
+  cancel_on_reply     Boolean                  @default(false)
+  body                String
+  scheduled_at        DateTime
+  status              scheduled_message_status @default(SCHEDULED)
+  message_id          String?
+  error               String?
+  claimed_at          DateTime?
+  created_at          DateTime                 @default(now())
+  updated_at          DateTime                 @default(now()) @updatedAt
 
   account    account @relation(fields: [account_id], references: [id], onDelete: Cascade)
   chat       chat    @relation(fields: [chat_id, device_id, account_id], references: [id, device_id, account_id], onDelete: Cascade)
-  created_by user    @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+  created_by user?   @relation(fields: [created_by_user_id], references: [id], onDelete: Cascade)
+  agent      agent?  @relation(fields: [created_by_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
 
   @@index([account_id])
+  @@index([account_id, created_by_agent_id])
   @@index([chat_id, device_id, account_id])
   @@index([created_by_user_id])
   @@map("scheduled_message")
@@ -881,30 +922,76 @@ model scheduled_message {
 /// `device_event_stream.relayed_seq`, so an event is fanned out exactly once.
 /// The URL and the secret are read from the device at delivery time.
 model webhook_delivery {
-  id               String                  @id @default(uuid())
-  device_id        String
-  event_seq        Int
-  event_type       String
-  /// Which URL column of the device it goes to (`onReceive`, …).
-  hook             String
-  /// The event to sign, as JSON. It can quote a message.
-  payload          String
-  status           webhook_delivery_status @default(PENDING)
-  attempts         Int                     @default(0)
-  next_attempt_at  DateTime                @default(now())
-  last_status_code Int?
-  last_error       String?
-  created_at       DateTime                @default(now())
-  updated_at       DateTime                @updatedAt
+  id                 String                  @id @default(uuid())
+  /// Where it goes, exactly one of the three (`webhook_delivery_destination_chk`).
+  device_id          String?
+  account_webhook_id String?
+  agent_id           String?
+  /// Its place in the line of its destination.
+  event_seq          Int
+  event_type         String
+  /// The line it waits in: the URL column of the device (`onReceive`, …), or
+  /// what the agent is told about (`action:<id>`). A webhook of the account
+  /// has one line.
+  hook               String?
+  /// The `eventId` it carries, so nothing is queued twice. A device's event has
+  /// its `event_seq` for that.
+  event_id           String?
+  /// The event to sign, as JSON. A device's can quote a message.
+  payload            String
+  status             webhook_delivery_status @default(PENDING)
+  attempts           Int                     @default(0)
+  next_attempt_at    DateTime                @default(now())
+  last_status_code   Int?
+  last_error         String?
+  created_at         DateTime                @default(now())
+  updated_at         DateTime                @updatedAt
 
-  device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
+  device          device?          @relation(fields: [device_id], references: [id], onDelete: Cascade)
+  account_webhook account_webhook? @relation(fields: [account_webhook_id], references: [id], onDelete: Cascade)
+  agent           agent?           @relation(fields: [agent_id], references: [id], onDelete: Cascade)
 
   @@unique([device_id, event_seq, hook])
-  // The oldest pending one of a URL.
+  @@unique([account_webhook_id, event_id])
+  @@unique([agent_id, event_id])
+  // The oldest pending one of a line.
   @@index([status, device_id, hook, event_seq])
+  @@index([account_webhook_id, status, event_seq])
+  @@index([agent_id, status, hook, event_seq])
   @@index([device_id, status, created_at])
   @@index([created_at])
   @@map("webhook_delivery")
+}
+
+/// A URL of the account that hears what happens in its CRM. Only an admin sets
+/// it, in the dashboard.
+model account_webhook {
+  id            String    @id @default(uuid())
+  account_id    String
+  url           String
+  /// What signs its deliveries, sealed with the content key.
+  sealed_secret String
+  /// `AccountEventType`s it hears.
+  event_types   String[]
+  /// Only the deals of these pipelines; empty is all of them.
+  pipeline_ids  String[]
+  /// What happened before it (its creation, or the end of its last pause) is
+  /// not delivered.
+  listens_since DateTime
+  /// While paused, nothing new is queued and what waits stays.
+  paused_at     DateTime?
+  /// `AccountWebhookPauseReason` (`account_webhook_pause_chk`: with `paused_at`).
+  pause_reason  String?
+  /// Deliveries given up since the last one accepted.
+  dead_in_a_row Int       @default(0)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  account    account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  deliveries webhook_delivery[]
+
+  @@index([account_id, created_at])
+  @@map("account_webhook")
 }
 
 // ============================================================
@@ -1147,7 +1234,9 @@ model contact {
   avatar_ref        String              @default(dbgenerated("('avatar-'::text || lpad((((floor((random() * (32)::double precision)) + (1)::double precision))::integer)::text, 2, '0'::text))"))
   source            contact_source
   /// Set with `deleted_at` when a channel showed it is the same person as
-  /// another contact (`merge_contacts`, SQL). No FK guards it.
+  /// another contact (`merge_contacts`, SQL). No FK guards it. Indexed where
+  /// it is set (`contact_merged_into_idx`, hand-written): the history of a
+  /// contact is also that of the ones merged into it.
   merged_into_id    String?
   /// For good: nothing brings a deleted contact back. It keeps its identities
   /// (what the person sends is dropped: `inbound_dropped`) until a live
@@ -1693,8 +1782,9 @@ model email_campaign_recipient {
   created_at         DateTime               @default(now())
   updated_at         DateTime               @default(now()) @updatedAt
 
-  campaign email_campaign @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
-  contact  contact        @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  campaign email_campaign          @relation(fields: [campaign_id, account_id], references: [id, account_id], onDelete: Cascade)
+  contact  contact                 @relation(fields: [contact_id, account_id], references: [id, account_id], onDelete: Cascade)
+  events   email_recipient_event[]
 
   @@unique([campaign_id, contact_id])
   /// MillionSend's events find the recipient by its id of the e-mail.
@@ -1704,6 +1794,36 @@ model email_campaign_recipient {
   @@index([contact_id])
   @@index([account_id, sent_at])
   @@map("email_campaign_recipient")
+}
+
+/// What a recipient did with its e-mail, one row per event; the dates of
+/// `email_campaign_recipient` are the first of each. A click a machine made
+/// is taken out. Not modeled by Prisma: the CHECK
+/// `email_recipient_event_type_chk` and `email_recipient_event_once_key`, a
+/// partial unique (one of each kind but OPENED and CLICKED).
+model email_recipient_event {
+  id           String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id   String
+  campaign_id  String
+  recipient_id String
+  contact_id   String
+  /// `EmailRecipientEventType`.
+  type         String
+  /// Of a click: the address, without its query.
+  link         String?
+  /// Of a bounce: its kind.
+  reason       String?
+  /// An open only a click tells of. It counts when there is no other.
+  implied      Boolean   @default(false)
+  occurred_at  DateTime
+  /// When the account's log got it. A click waits: a machine's is taken back.
+  told_at      DateTime?
+  created_at   DateTime  @default(now())
+
+  recipient email_campaign_recipient @relation(fields: [recipient_id], references: [id], onDelete: Cascade)
+
+  @@unique([recipient_id, type, occurred_at])
+  @@map("email_recipient_event")
 }
 
 // ============================================================
@@ -1753,13 +1873,16 @@ model pipeline_group {
 /// modeled by Prisma: `pipeline_name_key` (one name per account, whatever its
 /// case).
 model pipeline {
-  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id String
-  group_id   String
-  name       String
-  position   Int
-  created_at DateTime @default(now())
-  updated_at DateTime @default(now()) @updatedAt
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id   String
+  group_id     String
+  name         String
+  position     Int
+  /// Days an open deal may stay in a stage before it is stalled: 1..365
+  /// (CHECK); null tells nothing.
+  stalled_days Int?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now()) @updatedAt
 
   account  account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   group    pipeline_group     @relation(fields: [group_id, account_id], references: [id, account_id], onDelete: NoAction)
@@ -1806,30 +1929,33 @@ model pipeline_stage {
 /// those of a merged one to the contact it merged into.
 /// `deal_assignee_user_idx` (hand-written, partial): the deals with a person.
 model deal {
-  id                String      @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id        String
-  pipeline_id       String
-  stage_id          String
-  contact_id        String
-  status            deal_status @default(OPEN)
-  position          String
-  stage_entered_at  DateTime    @default(now())
+  id                 String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id         String
+  pipeline_id        String
+  stage_id           String
+  contact_id         String
+  status             deal_status @default(OPEN)
+  position           String
+  stage_entered_at   DateTime    @default(now())
+  /// The `stage_entered_at` that `deal.stalled` was told for: another one is a
+  /// new stay, to be told again.
+  stalled_entered_at DateTime?
   /// The stage it was in when it closed, to reopen there. A single-column FK
   /// (Prisma can't SET NULL one column of a composite key): only `Deal.close`
   /// writes it, from the deal's own stage, which the composite FK keeps in the
   /// account and the pipeline.
-  reopen_stage_id   String?
+  reopen_stage_id    String?
   /// Only on LOST deals; `closed_at` only on WON and LOST ones (CHECKs).
-  lost_reason       String?
-  closed_at         DateTime?
+  lost_reason        String?
+  closed_at          DateTime?
   /// What the deal is worth, in cents: 0..9999999999999 (CHECK).
-  value_cents       BigInt?
+  value_cents        BigInt?
   /// Who owns it: the account's user, an agent or nobody. At most one
   /// (`deal_assignee_chk`, hand-written).
-  assignee_user_id  String?
-  assignee_agent_id String?
-  created_at        DateTime    @default(now())
-  updated_at        DateTime    @default(now()) @updatedAt
+  assignee_user_id   String?
+  assignee_agent_id  String?
+  created_at         DateTime    @default(now())
+  updated_at         DateTime    @default(now()) @updatedAt
 
   assignee_agent   agent?                 @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
   assignee_user    user?                  @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
@@ -1841,6 +1967,7 @@ model deal {
   tags             deal_tag[]
   custom_templates deal_custom_template[]
   custom_values    deal_custom_value[]
+  notes            deal_note[]
 
   @@unique([id, account_id])
   @@unique([stage_id, position])
@@ -1850,6 +1977,28 @@ model deal {
   @@index([reopen_stage_id])
   @@index([account_id, assignee_agent_id])
   @@map("deal")
+}
+
+/// What a member or an agent wrote about a deal. Only ever inserted.
+model deal_note {
+  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  deal_id         String
+  /// At most one (`deal_note_author_chk`): none when the member is gone.
+  author_user_id  String?
+  author_agent_id String?
+  text            String   @db.VarChar(2000)
+  created_at      DateTime @default(now())
+
+  account      account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  deal         deal    @relation(fields: [deal_id, account_id], references: [id, account_id], onDelete: Cascade)
+  author_user  user?   @relation(fields: [author_user_id], references: [id], onDelete: SetNull)
+  author_agent agent?  @relation(fields: [author_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+
+  @@index([deal_id, created_at(sort: Desc), id])
+  @@index([account_id, author_agent_id])
+  @@index([author_user_id])
+  @@map("deal_note")
 }
 
 /// A reason a deal was lost: an option of the account, picked from a list. The
@@ -1887,6 +2036,7 @@ model deal_tag {
   @@map("deal_tag")
 }
 
+/// Only for the version before `account_event`: see the model below.
 enum crm_event_type {
   DEAL_CREATED
   ASSIGNED
@@ -1902,17 +2052,11 @@ enum crm_event_type {
   REMOVED
 }
 
-/// The history of a deal: insert only. The `id` is given by who records the
-/// event and is also the key of its job, so a retry never duplicates it. The
-/// payload carries the names of the moment (stage, origin, reason); nothing is
-/// read back to draw a line. `deal_id` and `contact_id` have no foreign key:
-/// the last event of a deal is its removal. At most one author
-/// (`crm_event_actor_chk`, hand-written); none is Pingo or the contact.
-/// The trigger `message_chat_started` (hand-written) records CHAT_STARTED on
-/// the open deals of the contact when the first message of a person's chat is
-/// inserted, whoever wrote it.
-/// `crm_event_stage_moved_idx` (hand-written, partial): the stage moves of an
-/// account by date, for the pipeline report.
+/// The history of the deals before `account_event`, which copied it. Nothing
+/// here reads or writes it: it is kept for the previous version, which runs
+/// until it is replaced, and again after a rollback. What that one writes is
+/// copied to `account_event` by a trigger (`crm_event_to_account_event`). To
+/// be dropped by a later release, with its enum.
 model crm_event {
   id             String         @id
   account_id     String
@@ -1921,7 +2065,6 @@ model crm_event {
   type           crm_event_type
   actor_user_id  String?
   actor_agent_id String?
-  /// dashboard, mcp, api, import or system.
   source         String
   ai_action_id   String?
   payload        Json           @default("{}")
@@ -1932,6 +2075,147 @@ model crm_event {
 
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@map("crm_event")
+}
+
+/// The log of the account: what happens to a contact, a deal, the assignee of
+/// a chat or an agent's request, one row each, in the transaction of the
+/// change (`core/database/append-account-event.ts`; in SQL, the functions
+/// `message_chat_started`, `resolve_chat_contact` and `merge_contacts`).
+/// Insert only, for the life of the account: it is the history of a deal and
+/// of a contact. The payload (`AccountEventPayloads`) carries the names of the
+/// moment, never who the contact is. The ids of what it is about have no
+/// foreign key: the last event of a deal is its removal. At most one author
+/// (`account_event_actor_chk`, hand-written); none is Pingo or the contact.
+/// `account_event_stage_moved_idx` (hand-written, partial): the stage moves of
+/// an account by date, for the pipeline report.
+model account_event {
+  id                String   @id
+  account_id        String
+  /// The order it was written in. None on the rows older than the column.
+  ordinal           BigInt?  @default(autoincrement())
+  /// Its position in the account. Empty until the relay gives it, after the
+  /// commit, so no write waits for another.
+  seq               Int?
+  /// `AccountEventType`.
+  type              String
+  deal_id           String?
+  pipeline_id       String?
+  contact_id        String?
+  chat_id           String?
+  campaign_id       String?
+  actor_user_id     String?
+  actor_agent_id    String?
+  /// `AccountEventSource` (`account_event_source_chk`).
+  source            String
+  ai_action_id      String?
+  /// The mass operation it is part of.
+  batch_id          String?
+  /// Who had the deal or the chat right after it (`account_event_assignee_chk`:
+  /// one at most).
+  assignee_user_id  String?
+  assignee_agent_id String?
+  payload           Json     @default("{}")
+  occurred_at       DateTime
+  created_at        DateTime @default(now())
+
+  account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  works   agent_work_event[]
+
+  // `account_event_unnumbered_idx`, `account_event_batch_idx`,
+  // `account_event_message_idx` and `account_event_email_idx` (partial).
+  @@unique([account_id, seq])
+  @@index([account_id, deal_id, occurred_at(sort: Desc), id])
+  @@index([account_id, contact_id, occurred_at(sort: Desc), id])
+  @@map("account_event")
+}
+
+/// An item of an agent's queue: one subject and what happened to it, gathered.
+/// Kept for good (it holds only ids): it links what woke an agent to what the
+/// agent did.
+model agent_work {
+  id           String    @id @default(uuid())
+  account_id   String
+  agent_id     String
+  /// `AgentWorkSubjectType` (`agent_work_subject_chk`).
+  subject_type String
+  subject_id   String
+  /// `gathering`, `held` (the brake), `queued` (waits its turn, takes no more
+  /// events), `sending` (its delivery is in the line of the webhook),
+  /// `delivered` (the agent has it until `expires_at`), `done`, `no_answer`,
+  /// `failed`, `discarded` (`agent_work_status_chk`).
+  status       String
+  /// Every event; only the first `MAX_WORK_EVENTS` are linked.
+  event_count  Int
+  /// The type of every event, each once, in order.
+  event_types  String[]  @default([])
+  /// It goes from here on; a new event puts it off, up to `gather_until`.
+  due_at       DateTime
+  gather_until DateTime?
+  attempts     Int       @default(0)
+  /// `webhook` or `pull` (`work_next`): how it was last given.
+  via          String?
+  sent_at      DateTime?
+  expires_at   DateTime?
+  delivered_at DateTime?
+  finished_at  DateTime?
+  error        String?
+  /// What the agent wrote when it finished.
+  summary      String?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  agent   agent              @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: Cascade)
+  events  agent_work_event[]
+  actions ai_action[]
+
+  // Not modeled, partial: `agent_work_gathering_key` and `agent_work_out_key`
+  // (one work of a subject in each state), `agent_work_action_key`,
+  // `agent_work_open_idx`, `agent_work_expiring_idx`.
+  @@index([agent_id, created_at(sort: Desc), id(sort: Desc)])
+  @@index([agent_id, sent_at])
+  @@index([account_id])
+  @@map("agent_work")
+}
+
+model agent_work_event {
+  work_id  String
+  event_id String
+
+  work  agent_work    @relation(fields: [work_id], references: [id], onDelete: Cascade)
+  event account_event @relation(fields: [event_id], references: [id], onDelete: Cascade)
+
+  @@id([work_id, event_id])
+  @@index([event_id])
+  @@map("agent_work_event")
+}
+
+/// How far the events of an account were numbered and handed to who listens.
+/// One relay at a time moves it.
+model account_event_stream {
+  account_id String @id
+  last_seq   Int    @default(0)
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@map("account_event_stream")
+}
+
+/// A mass operation that somebody listens to. When nothing new comes until
+/// `due_at`, it is told as one `batch.completed` and the row goes.
+model account_event_batch {
+  account_id String
+  batch_id   String
+  /// What it already covers: the events of the batch between the two.
+  from_seq   Int
+  last_seq   Int
+  due_at     DateTime
+
+  account account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@id([account_id, batch_id])
+  @@index([due_at])
+  @@map("account_event_batch")
 }
 
 enum ai_action_mode {
@@ -1949,6 +2233,11 @@ enum ai_action_status {
   BLOCKED
   HANDOFF_OPEN
   HANDOFF_ASSUMED
+  EXECUTING
+  UNCONFIRMED
+  EXPIRED
+  CANCELLED
+  HANDOFF_CLOSED
 }
 
 enum ai_action_via {
@@ -1963,8 +2252,9 @@ enum ai_action_via {
 /// `ai_action_pending_dedupe` (unique, partial: one PENDING row per agent and
 /// `dedupe_hash`), `ai_action_open_handoff_chat` and
 /// `ai_action_open_handoff_deal` (unique, partial: one HANDOFF_OPEN row per
-/// agent and chat, or deal) and `ai_action_decided_chk` (a decision has its
-/// channel and its time together).
+/// agent and chat, or deal), `ai_action_moving_idx` (what time changes, for
+/// the sweep) and `ai_action_decided_chk` (a decision has its channel and its
+/// time together).
 model ai_action {
   id                 String           @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id         String
@@ -1991,19 +2281,33 @@ model ai_action {
   decided_via        ai_action_via?
   decided_by_user_id String?
   decided_at         DateTime?
+  /// Of a refusal that asks the agent to change it, and leaves it the work.
+  decision_reason    String?
+  /// A request nobody answered by then expires.
+  expires_at         DateTime?
+  /// When it was last put in line to run or, while it runs, started to. An
+  /// APPROVED row without it is of the version that ran in the request.
+  run_at             DateTime?
   code               String           @db.Char(4)
   /// The message that asked for the approval by WhatsApp: an answer that quotes
   /// it decides this request. Not modeled: the partial index `ai_action_notice_idx`.
   notice_message_id  String?
+  /// The work of the agent's queue it answers, when the call named one.
+  work_id            String?
+  /// The tool and its data, as they came: the same call of a work runs once
+  /// (`ai_action_work_call_key`, partial, not modeled).
+  work_call          String?
   created_at         DateTime         @default(now())
   updated_at         DateTime         @default(now()) @updatedAt
 
   account account           @relation(fields: [account_id], references: [id], onDelete: Cascade)
   // An agent is only soft-deleted: its history keeps its name and avatar.
   agent   agent             @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: NoAction)
+  work    agent_work?       @relation(fields: [work_id], references: [id], onDelete: SetNull)
   events  ai_action_event[]
 
   @@unique([id, account_id])
+  @@index([work_id])
   @@index([account_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([account_id, status])
   @@index([account_id, agent_id])
@@ -2012,9 +2316,7 @@ model ai_action {
   @@map("ai_action")
 }
 
-/// What happened to an action, in order: requested, notice_sent,
-/// notice_failed, decided, executed, failed, webhook_sent, webhook_failed,
-/// assumed.
+/// What happened to an action, in order (`AI_ACTION_EVENT_TYPES`).
 /// The WhatsApp notices of an account (Configurações › Aprovações): the user's
 /// number, verified by a code the notifier sends, what is sent and how the
 /// approval message reads. The notifier itself is the `device` with
@@ -2182,39 +2484,45 @@ enum pipeline_webhook_mode {
 /// CONTACT_AND_DEAL, an open deal in `stage_id` (the entry stage when it is
 /// gone). The receiver reads it from the cache; every write drops the entry.
 model pipeline_webhook {
-  id               String                @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id       String
-  pipeline_id      String
+  id                String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id        String
+  pipeline_id       String
   /// In the URL (`wh_` + random); never reused.
-  public_id        String                @unique
-  name             String
-  mode             pipeline_webhook_mode
+  public_id         String                @unique
+  name              String
+  mode              pipeline_webhook_mode
   /// The stage a deal enters. A single-column FK so deleting the stage only
   /// clears it (Prisma can't SET NULL one column of a composite key).
-  stage_id         String?
+  stage_id          String?
   /// The JSON key (a dotted path) and the field it fills, each field at most
   /// once: `{ key, field }` for the contact's `name`, `phone` or `email`,
   /// `{ key, kind, templateId, fieldId }` for a custom field of the contact or
   /// of the deal. One deleted or archived since is skipped on arrival.
-  field_map        Json
+  field_map         Json
   /// Tags given to the contact and to the deal. Ids of tags deleted since are
   /// skipped when a submission arrives.
-  contact_tag_ids  String[]
-  deal_tag_ids     String[]
+  contact_tag_ids   String[]
+  deal_tag_ids      String[]
   /// Reuse the live contact with the same e-mail or phone instead of failing.
-  reuse_contact    Boolean               @default(true)
-  is_active        Boolean               @default(true)
+  reuse_contact     Boolean               @default(true)
+  is_active         Boolean               @default(true)
+  /// Who gets the deal of each lead: a member, an agent or nobody. At most one
+  /// (`pipeline_webhook_assignee_chk`, hand-written).
+  assignee_user_id  String?
+  assignee_agent_id String?
   /// The optional token, sealed by `SecretCipher`; null when the URL alone is
   /// enough.
-  sealed_token     String?
-  received_count   Int                   @default(0)
-  last_received_at DateTime?
-  created_at       DateTime              @default(now())
-  updated_at       DateTime              @default(now()) @updatedAt
+  sealed_token      String?
+  received_count    Int                   @default(0)
+  last_received_at  DateTime?
+  created_at        DateTime              @default(now())
+  updated_at        DateTime              @default(now()) @updatedAt
 
-  account  account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  pipeline pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
-  stage    pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+  account        account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  pipeline       pipeline        @relation(fields: [pipeline_id, account_id], references: [id, account_id], onDelete: Cascade)
+  stage          pipeline_stage? @relation(fields: [stage_id], references: [id], onDelete: SetNull)
+  assignee_user  user?           @relation(fields: [assignee_user_id], references: [id], onDelete: SetNull)
+  assignee_agent agent?          @relation(fields: [assignee_agent_id, account_id], references: [id, account_id], onDelete: NoAction)
 
   @@index([account_id, pipeline_id])
   @@map("pipeline_webhook")
@@ -2339,9 +2647,9 @@ model auth_session {
 }
 
 model media_deletion {
-  key       String   @id
-  attempts  Int      @default(0)
-  next_at   DateTime @default(now())
+  key        String   @id
+  attempts   Int      @default(0)
+  next_at    DateTime @default(now())
   created_at DateTime @default(now())
 
   @@index([next_at, key])
@@ -2349,19 +2657,19 @@ model media_deletion {
 
 /// Provisioned out of band. Account administration never grants this role.
 model platform_operator {
-  user_id String @id
+  user_id    String   @id
   created_at DateTime @default(now())
 }
 
 model account_feature_change {
-  account_id String
-  version Int
+  account_id  String
+  version     Int
   operator_id String
-  previous String[]
-  selected String[]
-  created_at DateTime @default(now())
+  previous    String[]
+  selected    String[]
+  created_at  DateTime @default(now())
 
-  @@id([account_id,version])
+  @@id([account_id, version])
 }
 
 /// Fixed windows shared across replicas. Never stores a raw address.

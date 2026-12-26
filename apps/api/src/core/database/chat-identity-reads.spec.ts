@@ -24,7 +24,8 @@ function sources(dir: string): string[] {
 }
 
 describe("the identity columns chat lost", () => {
-  it("are named nowhere", () => {
+  // It parses every source file, which takes seconds on a slow machine.
+  it("are named nowhere", { timeout: 30_000 }, () => {
     const found = sources(SRC).flatMap((path) =>
       findChatIdentityUses(readFileSync(path, "utf8"))
         // A read of every column reads none of them now.

@@ -1,5 +1,6 @@
 import type { MessageSource } from "@pingo/shared-types";
 import type { CloseHandoffsUseCase } from "@modules/ai-actions/application/use-case/actions";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import type { ChannelSendResult } from "@modules/conversations/domain/provider/channel.interface";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 
@@ -21,10 +22,12 @@ export async function takeChatOnDashboardSend(
   sent: ChannelSendResult,
 ): Promise<void> {
   if (by.source !== "dashboard" || !by.userId || !sent.chatId) return;
-  await conversations.setAssignee(by.accountId, sent.chatId, {
-    type: "user",
-    userId: by.userId,
-  });
+  await conversations.setAssignee(
+    by.accountId,
+    sent.chatId,
+    { type: "user", userId: by.userId },
+    userOrigin(by.userId),
+  );
   await handoffs.execute({
     accountId: by.accountId,
     target: { chatId: sent.chatId },

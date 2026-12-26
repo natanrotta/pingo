@@ -178,6 +178,10 @@
         "too_deep": "The HTML nests too many elements.",
         "too_many_elements": "The HTML has too many elements.",
         "other": "The HTML cannot be saved."
+      },
+      "variables": {
+        "unknown": "Unknown variable: {{variables}}. Use the Insert variable button.",
+        "blank_subject": "The subject is empty for whoever does not have this ({{variables}}). Write some text or an alternative."
       }
     },
     "sanitized": "Parts of the HTML that run code were removed. The preview shows what will be sent.",
@@ -189,6 +193,28 @@
     "format": "Format",
     "moreActions": "More template actions",
     "view": "View as"
+  },
+  "variables": {
+    "insert": "Insert variable",
+    "insertSubject": "Insert variable in the subject",
+    "insertHtml": "Insert variable in the HTML",
+    "fallbackWord": "customer",
+    "names": {
+      "name": "Name",
+      "firstName": "First name",
+      "email": "E-mail",
+      "phone": "Phone"
+    },
+    "me": "You",
+    "previewWith": "Data of: {{name}}",
+    "previewContact": "Preview contact",
+    "noContacts": "No contact with an e-mail found.",
+    "missing": {
+      "fallback_one": "{{name}}: {{count}} contact has none and gets the alternative text.",
+      "fallback_other": "{{name}}: {{count}} contacts have none and get the alternative text.",
+      "blank_one": "{{name}}: {{count}} contact has none and gets the e-mail with a blank in its place.",
+      "blank_other": "{{name}}: {{count}} contacts have none and get the e-mail with a blank in its place."
+    }
   },
   "quota": {
     "resets": "resets at {{time}}",
@@ -348,9 +374,14 @@
       "ineligible": "Not eligible to send",
       "recipient_suppressed": "On MillionSend's suppression list"
     },
-    "engaged": {
-      "opened": "Opened",
-      "clicked": "Clicked"
+    "events": {
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "OPENED": "Opened",
+      "CLICKED": "Clicked",
+      "BOUNCED": "Bounced",
+      "COMPLAINED": "Marked as spam",
+      "UNSUBSCRIBED": "Unsubscribed"
     },
     "engagement": "Engagement",
     "openedOn": "Opened {{date}}",
@@ -362,6 +393,10 @@
     "next": "Next page",
     "opened": "Opened",
     "clicked": "Clicked",
+    "times": "Times",
+    "firstAt": "First time",
+    "lastAt": "Last time",
+    "at": "When",
     "noneDescription": "No recipient with this status."
   },
   "newCampaign": {

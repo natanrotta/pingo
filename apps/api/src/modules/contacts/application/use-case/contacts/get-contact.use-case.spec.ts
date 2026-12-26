@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -16,6 +17,7 @@ describe("GetContactUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     await expect(sut.execute("a", id)).resolves.toMatchObject({ id });
     await expect(sut.execute("b", id)).rejects.toMatchObject({

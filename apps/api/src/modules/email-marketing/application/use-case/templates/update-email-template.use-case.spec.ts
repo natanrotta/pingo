@@ -21,6 +21,21 @@ describe("UpdateEmailTemplateUseCase", () => {
     });
   });
 
+  it("refuses a new text with a variable Pingo does not know, and only that", async () => {
+    await expect(
+      sut.execute({ accountId: "a", id: template.id, html: "{{nome}}" }),
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: ErrorCodes.EMAIL_TEMPLATE_VARIABLE_REFUSED,
+      details: { field: "html", reason: "unknown", variables: ["nome"] },
+    });
+    // One saved before the variables may still be renamed.
+    const old = templates.seed({ accountId: "a", subject: "Oi {{nome}}" });
+    await expect(
+      sut.execute({ accountId: "a", id: old.id, name: "Outro" }),
+    ).resolves.toMatchObject({ name: "Outro", subject: "Oi {{nome}}" });
+  });
+
   it("is 404 for another account's template", async () => {
     await expect(
       sut.execute({ accountId: "b", id: template.id, name: "x" }),

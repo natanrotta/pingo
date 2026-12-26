@@ -2,15 +2,19 @@ import type { BulkOperationDTO, BulkDealActionDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type { PipelineRepository } from "@/modules/pipeline/domain/repositories/PipelineRepository";
 import type {
+  AssigneeDTO,
   AssigneeResponseDTO,
   ContactDealPageDTO,
   CreateLostReasonRequestDTO,
   ListLostReasonsQueryDTO,
   LostReasonDTO,
   LostReasonPageDTO,
+  PipelineWebhookAssigneesDTO,
   PipelineWebhookListDTO,
   SetAssigneeRequestDTO,
+  SetPipelineStalledRequestDTO,
   SetPipelineWebhookActiveRequestDTO,
+  SetPipelineWebhookAssigneeRequestDTO,
   TestPipelineWebhookRequestDTO,
 } from "@pingo/shared-types";
 import type {
@@ -23,6 +27,7 @@ import type {
   DealCard,
   DealFilter,
   DealHistory,
+  DealNote,
   DealPage,
   ListDealsInput,
   Pipeline,
@@ -40,6 +45,7 @@ import type {
   PipelineWebhook,
   PipelineWebhookTestResult,
   SavePipelineWebhookInput,
+  WebhookAssigneeTarget,
 } from "@/modules/pipeline/domain/entities/Pipeline";
 
 export class HttpPipelineRepository implements PipelineRepository {
@@ -100,6 +106,13 @@ export class HttpPipelineRepository implements PipelineRepository {
     return httpClient.patch<UpdatePipelineInput, Pipeline>(
       `/pipeline/pipelines/${id}`,
       input,
+    );
+  }
+
+  setStalledDays(id: string, days: number | null): Promise<Pipeline> {
+    return httpClient.put<SetPipelineStalledRequestDTO, Pipeline>(
+      `/pipeline/pipelines/${id}/stalled`,
+      { days },
     );
   }
 
@@ -223,6 +236,12 @@ export class HttpPipelineRepository implements PipelineRepository {
     });
   }
 
+  addDealNote(id: string, text: string): Promise<DealNote> {
+    return httpClient.post<never, DealNote>(`/pipeline/deals/${id}/notes`, {
+      text,
+    });
+  }
+
   deleteDeal(id: string): Promise<void> {
     return httpClient.delete<never, void>(`/pipeline/deals/${id}`);
   }
@@ -282,6 +301,24 @@ export class HttpPipelineRepository implements PipelineRepository {
       SetPipelineWebhookActiveRequestDTO,
       PipelineWebhook
     >(`/pipeline/webhooks/${id}/active`, { isActive });
+  }
+
+  setWebhookAssignee(
+    id: string,
+    assignee: WebhookAssigneeTarget,
+  ): Promise<PipelineWebhook> {
+    return httpClient.put<
+      SetPipelineWebhookAssigneeRequestDTO,
+      PipelineWebhook
+    >(`/pipeline/webhooks/${id}/assignee`, { assignee });
+  }
+
+  async listWebhookAssignees(signal?: AbortSignal): Promise<AssigneeDTO[]> {
+    const answer = await httpClient.get<never, PipelineWebhookAssigneesDTO>(
+      "/pipeline/webhooks/assignees",
+      { signal },
+    );
+    return answer.assignees;
   }
 
   deleteWebhook(id: string): Promise<void> {

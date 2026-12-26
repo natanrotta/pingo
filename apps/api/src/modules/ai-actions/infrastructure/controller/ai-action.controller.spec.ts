@@ -54,6 +54,20 @@ describe("AiActionController", () => {
     expect(status).toHaveBeenCalledWith(200);
   });
 
+  it("get → with the modules of the session, which its work is read with", async () => {
+    mockExecute.mockResolvedValue({ id: "action-1" });
+    const { req, res } = mockReqRes({
+      auth: {
+        accountId: "acc-1",
+        active: { features: ["AI_ACTIONS", "PIPELINE"] },
+      } as unknown as Request["auth"],
+    });
+    await controller.get(req, res);
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({ modules: ["AI_ACTIONS", "PIPELINE"] }),
+    );
+  });
+
   it("assume → 200, by the session's user", async () => {
     mockExecute.mockResolvedValue({ id: "action-1" });
     const { req, res, status } = mockReqRes();
@@ -84,6 +98,37 @@ describe("AiActionController", () => {
       expect(status).toHaveBeenCalledWith(200);
     },
   );
+
+  it("adjust → 200, a no with what to change", async () => {
+    mockExecute.mockResolvedValue({ id: "action-1" });
+    const { req, res, status } = mockReqRes({ body: { reason: "Menos" } });
+    await controller.adjust(req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      userId: "u-1",
+      actionId: "action-1",
+      decision: "refused",
+      adjustReason: "Menos",
+    });
+    expect(status).toHaveBeenCalledWith(200);
+  });
+
+  it.each([
+    ["close", {}],
+    ["confirm", { answer: "done" }],
+    ["retry", { answer: "again" }],
+  ] as const)("%s → 200, by the session's user", async (method, answer) => {
+    mockExecute.mockResolvedValue({ id: "action-1" });
+    const { req, res, status } = mockReqRes({ body: { userId: "other" } });
+    await controller[method](req, res);
+    expect(mockExecute).toHaveBeenCalledWith({
+      accountId: "acc-1",
+      userId: "u-1",
+      actionId: "action-1",
+      ...answer,
+    });
+    expect(status).toHaveBeenCalledWith(200);
+  });
 
   it("summary → 200", async () => {
     mockExecute.mockResolvedValue({ pending: 2 });

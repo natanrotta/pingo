@@ -2,6 +2,7 @@
 // creates a contact (or reuses the one with that e-mail or phone) and, in
 // `CONTACT_AND_DEAL`, an open deal in the stage picked.
 
+import type { AssigneeDTO } from "./assignee.js";
 import type { CustomFieldValue } from "./custom-fields.js";
 
 /** What each submission creates. */
@@ -66,6 +67,11 @@ export interface PipelineWebhookDTO {
   dealTagIds: string[];
   reuseContact: boolean;
   isActive: boolean;
+  /** Who gets the deal of each lead; null leaves it with nobody. */
+  assignee: AssigneeDTO | null;
+  /** False when the assignee is off, or left the account: leads arrive with
+   *  nobody until another one is chosen. */
+  isAssigneeAvailable: boolean;
   /** The token the sender must give (header `Authorization: Bearer <token>`
    *  or `?token=<token>`); null when the URL alone is enough. */
   token: string | null;
@@ -103,6 +109,21 @@ export interface SavePipelineWebhookRequestDTO {
 /** `PATCH /pipeline/webhooks/:id/active` body. Answers the webhook. */
 export interface SetPipelineWebhookActiveRequestDTO {
   isActive: boolean;
+}
+
+/** `PUT /pipeline/webhooks/:id/assignee` body, from an ADMIN. Answers the
+ *  webhook. */
+export interface SetPipelineWebhookAssigneeRequestDTO {
+  assignee:
+    | { type: "user"; userId: string }
+    | { type: "agent"; agentId: string }
+    | null;
+}
+
+/** `GET /pipeline/webhooks/assignees` 200, for an ADMIN: whom a webhook can
+ *  give its leads to. The active agents, then the members. */
+export interface PipelineWebhookAssigneesDTO {
+  assignees: AssigneeDTO[];
 }
 
 /** `POST /pipeline/webhooks/:id/test` body: a JSON object to simulate. */

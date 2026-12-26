@@ -1,36 +1,57 @@
-import type { DeviceWebhooks, WebhookDeliveryDTO } from "@pingo/shared-types";
+import type {
+  AccountWebhookDeliveryDTO,
+  WebhookDeliveryDTO,
+} from "@pingo/shared-types";
+import type {
+  AnyDeliveryWork,
+  DeliveryWork,
+} from "../value-object/delivery-work";
 import type { WebhookEvent } from "./webhook-event";
 
-export interface WebhookDeliveryProps {
+/** What is signed and sent: a device's event, or another body with an id. */
+export type DeliveredEvent =
+  WebhookEvent | ({ eventId: string } & Record<string, unknown>);
+
+export type EventOf<Work> = Work extends DeliveryWork
+  ? WebhookEvent
+  : DeliveredEvent;
+
+export interface WebhookDeliveryProps<
+  Work extends AnyDeliveryWork = AnyDeliveryWork,
+> {
   id: string;
-  deviceId: string;
-  hook: keyof DeviceWebhooks;
+  /** The line it waits in, which says where it goes. */
+  work: Work;
   eventType: string;
   /** null when it cannot be opened any more (the key was changed). */
-  event: WebhookEvent | null;
+  event: EventOf<Work> | null;
   attempts: number;
   lastStatusCode: number | null;
   lastError: string | null;
   createdAt: Date;
 }
 
+type DeliveryJSON<Work> = Work extends DeliveryWork
+  ? WebhookDeliveryDTO
+  : AccountWebhookDeliveryDTO;
+
 /** One event owed to one URL of the customer. */
-export class WebhookDelivery {
-  constructor(private readonly props: WebhookDeliveryProps) {}
+export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
+  constructor(private readonly props: WebhookDeliveryProps<Work>) {}
 
   get id(): string {
     return this.props.id;
   }
 
-  get deviceId(): string {
-    return this.props.deviceId;
+  get work(): Work {
+    return this.props.work;
   }
 
-  get hook(): keyof DeviceWebhooks {
-    return this.props.hook;
+  get eventType(): string {
+    return this.props.eventType;
   }
 
-  get event(): WebhookEvent | null {
+  get event(): EventOf<Work> | null {
     return this.props.event;
   }
 
@@ -39,15 +60,16 @@ export class WebhookDelivery {
     return this.props.attempts;
   }
 
-  public toJSON(): WebhookDeliveryDTO {
+  public toJSON(): DeliveryJSON<Work> {
+    const { work } = this.props;
     return {
       id: this.id,
       eventType: this.props.eventType,
-      hook: this.hook,
+      ...("hook" in work && { hook: work.hook }),
       attempts: this.attempts,
       lastStatusCode: this.props.lastStatusCode,
       lastError: this.props.lastError,
       createdAt: this.props.createdAt.toISOString(),
-    };
+    } as DeliveryJSON<Work>;
   }
 }

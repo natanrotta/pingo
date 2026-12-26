@@ -1,3 +1,5 @@
+import { FindWorkCallUseCase } from "@modules/ai-actions/application/use-case/actions";
+import { givenWork } from "@modules/ai-actions/test/mock-agent-works.repository";
 import { CHANNEL_CAPABILITIES, type DeviceType } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
@@ -31,7 +33,7 @@ import {
   ReplyInstagramInteractionUseCase,
 } from "@modules/instagram/application/use-case/interactions";
 import { AccountLanguageService } from "@modules/public-api/application/service/account-language.service";
-import type { ToolContent } from "@modules/public-api/application/service/whatsapp-tools.service";
+import type { ToolContent } from "@modules/public-api/application/service/tool-answer";
 import { ListAccountTemplatesUseCase } from "@modules/whatsapp-official/application/use-case/templates";
 import { DismissWaitingChatUseCase } from "@modules/replies/application/use-case/replies";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -125,6 +127,7 @@ describe("CONVERSATIONS_ACTIONS", () => {
           params ? `${name} ${JSON.stringify(params)}` : name,
       })
       .set(RunAgentActionUseCase, harness.run)
+      .set(FindWorkCallUseCase, harness.findWorkCall)
       .set(OpenHandoffUseCase, harness.handoff)
       .set(SendChannelMessageUseCase, { execute: send })
       .set(MarkChannelChatReadUseCase, { execute: markRead })
@@ -170,6 +173,48 @@ describe("CONVERSATIONS_ACTIONS", () => {
       ).rejects.toMatchObject({ code: ErrorCodes.AGENT_REQUIRED });
     }
     expect(history()).toEqual([]);
+  });
+
+  describe("for a work of the queue", () => {
+    const workId = "0b0f1c1e-6f0a-4c55-9d3e-3f1a1e6f7a11";
+    beforeEach(() => {
+      harness.works.findById.mockResolvedValue(givenWork(workId));
+      conversations.addChat({
+        deviceId: D1,
+        jid: "ana@lid",
+        name: "Ana",
+        id: chatIdOf("ana@lid"),
+      });
+    });
+
+    it("sends the same message once, whatever the key of each try", async () => {
+      const message = { to: "ana@lid", text: "Olá", workId };
+      await call("messages_send", { ...message, idempotencyKey: "first-try" });
+      await call("messages_send", { ...message, idempotencyKey: "second-try" });
+      expect(send).toHaveBeenCalledTimes(1);
+      await call("messages_send", { ...message, ...key, text: "Tudo bem?" });
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it("passes the chat on once, even after the user gave it back", async () => {
+      const handoff = {
+        chatJid: "ana@lid",
+        to: "user",
+        reason: "Pediu um humano",
+        workId,
+      };
+      const first = await call("chats_handoff", handoff);
+      expect(last()).toMatchObject({ workId, status: "handoff_open" });
+      harness.actions.rows[0]!.status = "handoff_closed";
+
+      expect(await call("chats_handoff", handoff)).toEqual({
+        status: "handoff_closed",
+        actionId: first["actionId"],
+        message: "work.handoff",
+      });
+      expect(history()).toHaveLength(1);
+      expect(harness.noticed).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("messages_send", () => {

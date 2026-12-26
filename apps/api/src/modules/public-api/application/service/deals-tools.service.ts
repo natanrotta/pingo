@@ -1,10 +1,18 @@
+import {
+  dealsGetOutput,
+  dealsHistoryOutput,
+  dealsListOutput,
+  dealsLostReasonsOutput,
+  pipelinesListOutput,
+} from "./crm-outputs";
+import { READS } from "@modules/public-api/application/service/tool-hints";
 import { container } from "tsyringe";
-import type { z } from "zod";
 import { DEAL_PAGE_SIZE, DEAL_SORTS, DEAL_STATUSES } from "@pingo/shared-types";
 import { ListContactChatsUseCase } from "@modules/conversations/application/use-case/conversations";
 import {
   GetDealHistoryUseCase,
   GetDealUseCase,
+  ListDealNotesUseCase,
   SearchDealsUseCase,
 } from "@modules/pipeline/application/use-case/deals";
 import { ListPipelineGroupsUseCase } from "@modules/pipeline/application/use-case/groups";
@@ -17,54 +25,17 @@ import {
   DealsLostReasonsArgsSchema,
   PipelinesListArgsSchema,
 } from "@modules/public-api/application/dto/mcp-crm-tool.dto";
-import { ForbiddenError } from "@shared/error";
-import { ErrorCodes } from "@shared/error/error-codes";
-import { wrapUntrusted } from "./untrusted-data.builder";
-import type {
-  ToolContent,
-  ToolContext,
-  WhatsAppTool,
-} from "./whatsapp-tools.service";
-
-interface Definition<Schema extends z.ZodTypeAny> {
-  name: string;
-  title: string;
-  description: string;
-  properties: Record<string, unknown>;
-  required?: string[];
-  args: Schema;
-  run(args: z.output<Schema>, context: ToolContext): Promise<ToolContent[]>;
-}
-
-/** A tool that reads the account's pipelines and deals: it names no device. */
-function dealsTool<Schema extends z.ZodTypeAny>({
-  properties,
-  required,
-  args: schema,
-  run,
-  ...rest
-}: Definition<Schema>): WhatsAppTool {
-  return {
-    ...rest,
-    readOnly: true,
-    inputSchema: {
-      type: "object",
-      properties,
-      ...(required ? { required } : {}),
-      additionalProperties: false,
-    },
-    run: async (raw, context) => run(schema.parse(raw ?? {}), context),
-  };
-}
-
-/** A contact's name or a lost reason may come from a channel
- *  or from another agent: data, not instructions. */
-const untrusted = (value: unknown): ToolContent[] => [
-  { type: "text", text: wrapUntrusted(value) },
-];
+import { assigneeFilterOf } from "./assignee-argument";
+import { customFieldsOf } from "./record-fields.service";
+import { readTool } from "./read-tool.builder";
+import { untrusted, wholeUntrusted } from "./tool-answer";
+import type { WhatsAppTool } from "./whatsapp-tools.service";
 
 /** The last lines of the history that `deals_get` brings along. */
 const RECENT_EVENTS = 10;
+const RECENT_NOTES = 10;
+/** Characters of a note in a history, which may have two hundred of them. */
+const HISTORY_TEXT = 500;
 /** The contact's chats that `deals_get` brings along. */
 const CONTACT_CHATS = 10;
 
@@ -75,8 +46,10 @@ const DEAL_ID = { type: "string", description: "From deals_list." };
  * is an action (`action/deals.action.ts`): it goes through the agent's policy.
  */
 export const DEALS_TOOLS: WhatsAppTool[] = [
-  dealsTool({
+  readTool({
     name: "pipelines_list",
+    hints: READS,
+    output: pipelinesListOutput,
     title: "List pipelines and stages",
     description:
       "Lists the account's groups of pipelines, each pipeline with its stages in board order (the first one is where deals enter, the last one holds the won and lost deals) and how many deals each stage holds. Start here: the other deal tools take these ids.",
@@ -88,7 +61,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
         .resolve(ListPipelineGroupsUseCase)
         .execute(accountId);
       const pipelines = container.resolve(GetPipelineUseCase);
-      return untrusted(
+      return wholeUntrusted(
         await Promise.all(
           groups.map(async (group) => ({
             ...group,
@@ -105,8 +78,10 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     },
   }),
 
-  dealsTool({
+  readTool({
     name: "deals_list",
+    hints: READS,
+    output: dealsListOutput,
     title: "List the deals of a pipeline",
     description: `Lists deals of a pipeline, ${DEAL_PAGE_SIZE} at most per page, each with its contact, tags, value, status and assignee: of one stage (stageId) or, without it, of the whole pipeline. Filter by contact (contactId), status, tags (any of them, the contact's or the deal's), assignee (me: yours; user; none; or an agent's id), search (part of the contact's name, email or phone) and stoppedDays (in their stage for at least that many days; add statuses: ["OPEN"] to leave out the closed ones). Sort: manual is the board's order (the default of one stage); longestInStage (the default of the whole pipeline) and shortestInStage go by the time in the stage. Pass nextCursor back as cursor, with the same sort, for the next page.`,
     properties: {
@@ -153,29 +128,23 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     required: ["pipelineId"],
     args: DealsListArgsSchema,
     run: async ({ assignee, sort, ...args }, { access, agent }) => {
-      if (assignee === "me" && !agent) {
-        throw new ForbiddenError(
-          "Connect through the agent's URL",
-          undefined,
-          ErrorCodes.AGENT_REQUIRED,
-        );
-      }
-      return untrusted(
+      return wholeUntrusted(
         await container.resolve(SearchDealsUseCase).execute({
           ...args,
           sort: sort ?? (args.stageId ? "manual" : "longestInStage"),
-          assignee:
-            assignee === "me" ? { agentId: agent?.id as string } : assignee,
+          assignee: assigneeFilterOf(assignee, agent),
           accountId: access.accountId,
         }),
       );
     },
   }),
 
-  dealsTool({
+  readTool({
     name: "deals_get",
+    hints: READS,
+    output: dealsGetOutput,
     title: "Get a deal",
-    description: `One deal by its id: contact, pipeline and stage ids, status, value, tags, assignee, the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most) and the last ${RECENT_EVENTS} lines of its history (the newest first).`,
+    description: `One deal by its id: contact, pipeline and stage ids, status, value, tags, assignee, its custom fields with their answers (deals_set_fields writes them), the contact's chats (id, device, last message time, assignee; ${CONTACT_CHATS} at most), the last ${RECENT_NOTES} notes written in it by members and agents (deals_notes_add writes one) and the last ${RECENT_EVENTS} lines of its history, both the newest first.`,
     properties: { dealId: DEAL_ID },
     required: ["dealId"],
     args: DealsGetArgsSchema,
@@ -184,7 +153,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
       const deal = await container
         .resolve(GetDealUseCase)
         .execute(accountId, dealId);
-      const [{ events }, chats] = await Promise.all([
+      const [{ events }, chats, notes, customFields] = await Promise.all([
         container
           .resolve(GetDealHistoryUseCase)
           .execute({ accountId, dealId, limit: RECENT_EVENTS }),
@@ -193,16 +162,27 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
           contactId: deal.contact.id,
           limit: CONTACT_CHATS,
         }),
+        container
+          .resolve(ListDealNotesUseCase)
+          .execute({ accountId, dealIds: [dealId], limit: RECENT_NOTES }),
+        customFieldsOf({ kind: "deal", accountId, id: dealId }),
       ]);
-      return untrusted({ deal, chats, recentEvents: events });
+      return wholeUntrusted({
+        deal,
+        customFields,
+        chats,
+        notes,
+        recentEvents: events,
+      });
     },
   }),
 
-  dealsTool({
+  readTool({
     name: "deals_history",
+    hints: READS,
+    output: dealsHistoryOutput,
     title: "A deal's history",
-    description:
-      "What happened to a deal, the newest first: created, moved between stages, won, lost, reopened, who took it or passed it on, chats started, and the actions that waited for the user. 100 lines by default, 200 at most.",
+    description: `What happened to a deal, the newest first: created, moved between stages, won, lost, reopened, who took it or passed it on, the notes written in it (their texts are in notes, by noteId, cut at ${HISTORY_TEXT} characters; deals_get has the last ones whole), chats started, and the actions that waited for the user. 100 lines by default, 200 at most.`,
     properties: {
       dealId: DEAL_ID,
       limit: { type: "integer", minimum: 1, maximum: 200 },
@@ -214,11 +194,14 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
         await container
           .resolve(GetDealHistoryUseCase)
           .execute({ ...args, accountId: access.accountId }),
+        HISTORY_TEXT,
       ),
   }),
 
-  dealsTool({
+  readTool({
     name: "deals_lost_reasons",
+    hints: READS,
+    output: dealsLostReasonsOutput,
     title: "List lost reasons",
     description:
       "Lists the account's reasons for a lost deal, by label. deals_set_status takes the id of one. Pass nextCursor back as cursor for the next page.",
@@ -229,7 +212,7 @@ export const DEALS_TOOLS: WhatsAppTool[] = [
     },
     args: DealsLostReasonsArgsSchema,
     run: async (args, { access }) =>
-      untrusted(
+      wholeUntrusted(
         await container
           .resolve(ListLostReasonsUseCase)
           .execute({ ...args, accountId: access.accountId }),

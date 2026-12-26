@@ -12,8 +12,9 @@ import type { JobWorkers } from "@core/provider/queue";
 import type { bulk_operation, Prisma } from "@generated/prisma/client";
 import {
   agentOrigin,
+  type ChangeOrigin,
   userOrigin,
-} from "@modules/ai-actions/domain/value-object/actor";
+} from "@modules/activity/domain/value-object/actor";
 import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import {
   BulkContactsUseCase,
@@ -114,7 +115,28 @@ function target(command: Command, index: number) {
   }
 }
 
-// A refusal must roll back any preliminary changes too (e.g. an agent claim).
+/** Who the events of a record say did it. The records go one by one, so the
+ *  operation's id is what tells them as one mass operation. */
+function originOf(row: bulk_operation): ChangeOrigin {
+  const batch = row.total > 1 ? { batchId: row.id } : {};
+  if (row.agent_id)
+    return {
+      ...agentOrigin(row.agent_id),
+      ...(row.ai_action_id ? { aiActionId: row.ai_action_id } : {}),
+      ...batch,
+    };
+  // A token of the API is the account's, not of one of its users.
+  if (!row.user_id) return { actor: null, source: "api", ...batch };
+  return {
+    ...userOrigin(
+      row.user_id,
+      row.action === "import" ? "import" : "dashboard",
+    ),
+    ...batch,
+  };
+}
+
+// A refusal must roll back any preliminary changes too.
 async function applyRecord(
   row: bulk_operation,
   command: Command,
@@ -122,17 +144,12 @@ async function applyRecord(
   tx: Prisma.TransactionClient,
 ) {
   const { account_id: accountId, agent_id: agentId } = row;
-  const origin = agentId
-    ? { ...agentOrigin(agentId), aiActionId: row.ai_action_id ?? undefined }
-    : userOrigin(
-        row.user_id!,
-        row.action === "import" ? "import" : "dashboard",
-      );
+  const origin = originOf(row);
   switch (command.type) {
     case "contacts": {
       const { affected } = await container
         .resolve(BulkContactsUseCase)
-        .execute({ ...command.input, accountId, contactIds: [id] });
+        .execute({ ...command.input, accountId, contactIds: [id], origin });
       if (!affected && command.input.action !== "removeTag")
         throw new Rejected("CONTACT_NOT_FOUND");
       return;
@@ -158,10 +175,10 @@ async function applyRecord(
       if (agentId && kind === "deal")
         await container
           .resolve<IAgentWorkGateway>(DI_TOKENS.AgentWorkGateway)
-          .claimDeal(accountId, id, agentId);
+          .requireDeal(accountId, id, agentId);
       const result = await container
         .resolve(BulkTemplateUseCase)
-        .execute({ accountId, kind, templateId, action, ids: [id] });
+        .execute({ accountId, kind, templateId, action, ids: [id], origin });
       if (result.failed[0]) throw new Rejected(result.failed[0].code);
       return;
     }
@@ -186,8 +203,7 @@ async function applyRecord(
       const kept = await container
         .resolve(ImportContactsUseCase)
         .writeGroup(
-          accountId,
-          agentId ? "MCP" : "API",
+          { accountId, source: agentId ? "MCP" : "API", origin },
           group,
           new Map(command.tags),
         );

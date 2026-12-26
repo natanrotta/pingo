@@ -1,3 +1,4 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
 import { parsePhone } from "@modules/contacts/domain/value-object/phone";
@@ -24,6 +25,7 @@ describe("ListContactsUseCase", () => {
         phone: parsePhone(`4899102338${i}`),
         tagIds: [],
         source: "MANUAL",
+        origin: SYSTEM_ORIGIN,
       });
     }
     await contacts.create({
@@ -34,6 +36,7 @@ describe("ListContactsUseCase", () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
   });
 
@@ -100,12 +103,15 @@ describe("ListContactsUseCase", () => {
         campaignId: "c1",
         contactId: id("Contato 1"),
         skipped: false,
+        opened: true,
+        clicked: true,
       },
       {
         accountId: "a",
         campaignId: "c2",
         contactId: id("Contato 1"),
         skipped: false,
+        opened: true,
       },
       {
         accountId: "a",
@@ -130,6 +136,8 @@ describe("ListContactsUseCase", () => {
     const names = async (campaigns: {
       participated?: string[];
       notParticipated?: string[];
+      opened?: string[];
+      clicked?: string[];
     }) =>
       (await sut.execute({ ...all, campaigns })).contacts.map((c) => c.name);
 
@@ -149,6 +157,9 @@ describe("ListContactsUseCase", () => {
       await names({ participated: ["c1"], notParticipated: ["c2"] }),
     ).toEqual(["Contato 3"]);
     expect(await names({ participated: ["unknown"] })).toEqual([]);
+    expect(await names({ opened: ["c1", "c2"] })).toEqual(["Contato 1"]);
+    expect(await names({ clicked: ["c1"] })).toEqual(["Contato 1"]);
+    expect(await names({ clicked: ["c1", "c2"] })).toEqual([]);
   });
 
   it("refuses a cursor it did not make", async () => {

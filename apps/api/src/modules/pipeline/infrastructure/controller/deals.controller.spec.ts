@@ -100,6 +100,7 @@ describe("DealsController", () => {
       valueCents: 1000,
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     expect(status).toHaveBeenLastCalledWith(200);
     expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "d1" } });
@@ -124,6 +125,7 @@ describe("DealsController", () => {
       tagIds: ["t1"],
       accountId: "acc-1",
       id: "x1",
+      origin: byUser,
     });
     await controller.move(
       { ...req, body: { stageId: "s1", beforeId: "x2" } } as unknown as Request,
@@ -205,5 +207,21 @@ describe("DealsController", () => {
     });
     expect(status).toHaveBeenLastCalledWith(200);
     expect(json).toHaveBeenLastCalledWith({ ok: true, data: { events: [] } });
+  });
+
+  it("addNote → 201 with the note, written by the session's member", async () => {
+    mockExecute.mockResolvedValue({ id: "n1" });
+    const { req, res, status, json } = mockReqRes({
+      body: { text: "Quer proposta" },
+    });
+    await controller.addNote(req, res);
+    expect(mockExecute).toHaveBeenLastCalledWith({
+      accountId: "acc-1",
+      dealId: "x1",
+      text: "Quer proposta",
+      origin: byUser,
+    });
+    expect(status).toHaveBeenLastCalledWith(201);
+    expect(json).toHaveBeenLastCalledWith({ ok: true, data: { id: "n1" } });
   });
 });

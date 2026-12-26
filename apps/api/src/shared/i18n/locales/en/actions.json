@@ -1,12 +1,20 @@
 {
   "pending": {
-    "answer": "Waiting for the user's approval. Nothing was done yet. Do not repeat the call: read actions_get with this id or wait for the action.decided webhook."
+    "answer": "Waiting for the user's approval. Nothing was done yet. The request is valid for 72 hours. Do not repeat the call: read actions_get with this id or wait for action.decided, by webhook or with work_next."
+  },
+  "work": {
+    "repeated": "This call was already made for this work. The result above is from the first time: nothing was done again.",
+    "running": "This call was already made for this work and is still running. Do not repeat it: read actions_get with this id.",
+    "unconfirmed": "This call was already made for this work and stopped midway: nobody knows whether it was done. A person will say. Do not repeat it: read actions_get with this id.",
+    "handoff": "This handoff was already made for this work: nothing was done again. Read actions_get with this id to see how it stands."
   },
   "conversations": {
     "titles": {
       "send_message": "Reply in the chat",
       "send_group_message": "Send a message to the group",
       "start_chat": "Start a conversation",
+      "schedule_message": "Schedule a message",
+      "reschedule": "Change a scheduled message",
       "react": "React to a message",
       "mark_read": "Mark as read",
       "dismiss_waiting": "Dismiss from the waiting queue",
@@ -39,6 +47,13 @@
       "reaction": "Reaction",
       "template": "Template"
     },
+    "scheduled": {
+      "at": "{{when, datetime(dateStyle: short; timeStyle: short; timeZone: UTC)}} (UTC)",
+      "when": "Sends at",
+      "onReply": "If the person answers first",
+      "cancels": "The send is canceled",
+      "keeps": "It is sent anyway"
+    },
     "reactionRemoved": "Reaction removed",
     "instagram": {
       "PUBLIC": "Public reply under the comment",
@@ -52,7 +67,10 @@
     "contacts": "Link template to contacts",
     "deals": "Link template to deals",
     "newContacts": "Link to new contacts",
-    "newDeals": "Link to new deals"
+    "newDeals": "Link to new deals",
+    "fillContact": "Fill in contact fields",
+    "fillDeal": "Fill in deal fields",
+    "empty": "Empty"
   },
   "contacts": {
     "count_one": "{{count}} contact",
@@ -137,8 +155,14 @@
       "nobody": "Nobody",
       "handoffAnswer": "Handoff opened: the user was told. The deal stays yours until they take it; read actions_get with this id."
     },
+    "claim": {
+      "title": "Take deal"
+    },
     "update": {
       "title": "Edit deal"
+    },
+    "note": {
+      "title": "Write a note in the deal"
     },
     "stages": {
       "title": "Edit stages",
@@ -171,7 +195,8 @@
       "group": "Group",
       "color": "Color",
       "emoji": "Emoji",
-      "search": "Search"
+      "search": "Search",
+      "note": "Note"
     }
   },
   "email": {
@@ -199,6 +224,7 @@
       "recipients": "Recipients",
       "audience": "Audience",
       "leftOut": "Left out",
+      "missing": "Without a value",
       "when": "When",
       "estimate": "Sending time",
       "sent": "Already sent",
@@ -234,6 +260,10 @@
       "everyone": "Every contact"
     },
     "leftOut": "{{withoutEmail}} without an e-mail, {{unsubscribed}} unsubscribed",
+    "missing": {
+      "blank": "{{variable}} blank for {{count}}",
+      "fallback": "{{variable}} with the fallback for {{count}}"
+    },
     "testNote": "The test goes only to the e-mail of the account's user.",
     "contentReplaced": "The whole e-mail is replaced"
   },
@@ -278,16 +308,19 @@
     "failure": {
       "body": "An action of *{agente}* failed\n\n{contexto}\n\n*What went wrong*\n{resultado}\n\nSee it at {link}"
     },
+    "unconfirmed": {
+      "body": "An action of *{agente}* was interrupted midway\n\n{contexto}\n\nThere is no way to know whether it was completed. Check it and answer at {link} whether it is already done or should be tried again."
+    },
     "noReason": "The agent gave no reason.",
     "unknownError": "No error was given.",
-    "reference": "Request {{code}}",
+    "reference": "Request {{code}} · valid for {{hours}} hours",
     "handoffResult": "You become the assignee and the agent stops acting there.",
     "code": "Your Pingo code is {{code}}. It is valid for 10 minutes. Do not share this code with anyone.",
     "reply": {
       "approved": "Approved: {{title}}",
-      "approvedFailed": "Approved, but the action failed: {{title}}",
       "refused": "Refused: {{title}}",
-      "alreadyDecided": "This request was already decided in the dashboard: {{title}}",
+      "alreadyDecided": "This request is not waiting for an answer any more: {{title}}",
+      "expired": "This request expired and is no longer valid: {{title}}",
       "nonePending": "No request is waiting for your answer.",
       "notFound": "I found no waiting request with the code {{code}}.",
       "which": "{{count}} requests are waiting. Answer with the code of the request:",
@@ -318,6 +351,7 @@
     },
     "results": {
       "send_message": "The message is sent in the chat.",
+      "schedule_message": "The message is scheduled and sent at its time.",
       "react": "The reaction shows on the contact's message.",
       "send_wa_template": "The WhatsApp template is sent to the contact.",
       "delete_message": "The message is deleted for you and for the contact.",
@@ -329,7 +363,9 @@
       "dismiss_waiting": "The chat leaves the waiting queue.",
       "create_field_template": "Creates a custom field template for the account.",
       "link_contact_template": "Adds the template fields to selected contacts.",
-      "link_deal_template": "Adds fields to deals and claims unassigned ones.",
+      "fill_contact_fields": "The contact's custom fields are filled in.",
+      "link_deal_template": "Adds the fields to the agent's deals.",
+      "fill_deal_fields": "The deal's custom fields are filled in.",
       "create_contact": "The contact is created.",
       "edit_contact": "The contact's details are changed.",
       "import_contacts": "The contacts in the file are added.",
@@ -337,6 +373,7 @@
       "manage_tags": "The tag changes for the whole account.",
       "delete_contacts": "The contacts are deleted, with their history.",
       "create_deal": "The deal is created in the pipeline.",
+      "claim_deal": "The deal becomes the agent's.",
       "import_deals": "The contacts enter the stage as deals.",
       "move_deal": "The deal moves to the other stage.",
       "win_deal": "The deal goes to Done as won.",
@@ -345,6 +382,7 @@
       "remove_deal": "The deal leaves the pipeline; the contact stays.",
       "deal_owner": "The deal goes to the new assignee.",
       "edit_deal": "The deal's details are changed.",
+      "deal_note": "The note is written in the deal's history.",
       "edit_stages": "The stages of the pipeline are changed.",
       "create_pipe": "The pipeline or group is created for the whole account.",
       "create_campaign": "The campaign is created as a draft.",

@@ -1,4 +1,5 @@
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { agentOrigin } from "@modules/activity/domain/value-object/actor";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { ClaimDealForAgentUseCase } from "./claim-deal-for-agent.use-case";
@@ -15,10 +16,15 @@ const setup = async () => {
     contactId: "c1",
     tagIds: [],
   }))!;
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const sut = new ClaimDealForAgentUseCase(deals, recorder.history);
   const claim = (agentId: string, accountId = "a") =>
-    sut.execute({ accountId, dealId: deal.id, agentId });
+    sut.execute({
+      accountId,
+      dealId: deal.id,
+      agentId,
+      origin: agentOrigin(agentId),
+    });
   return { ...world, deal, recorder, claim };
 };
 
@@ -28,16 +34,14 @@ describe("ClaimDealForAgentUseCase", () => {
     expect(await claim("ag-1")).toEqual({ claimed: true });
     const sdr = { type: "agent", id: "ag-1", name: "SDR", color: 4 };
     expect((await deals.findById("a", deal.id))?.assignee).toEqual(sdr);
-    expect(recorder.jobs()).toEqual([
+    expect(recorder.events).toEqual([
       expect.objectContaining({
         accountId: "a",
         dealId: deal.id,
         contactId: "c1",
-        type: "assigned",
-        actorAgentId: "ag-1",
-        actorUserId: null,
-        source: "mcp",
-        payload: { to: sdr, from: null },
+        type: "deal.assigned",
+        origin: agentOrigin("ag-1"),
+        payload: { to: sdr, from: null, taken: true },
       }),
     ]);
   });
@@ -46,7 +50,7 @@ describe("ClaimDealForAgentUseCase", () => {
     const { claim, recorder } = await setup();
     await claim("ag-1");
     expect(await claim("ag-1")).toEqual({ claimed: false });
-    expect(recorder.jobs()).toHaveLength(1);
+    expect(recorder.events).toHaveLength(1);
   });
 
   it("refuses a deal that is with another agent or with the user, changing nothing", async () => {
@@ -63,7 +67,7 @@ describe("ClaimDealForAgentUseCase", () => {
     expect((await deals.findById("a", deal.id))?.assignee).toMatchObject({
       type: "user",
     });
-    expect(recorder.jobs()).toHaveLength(1);
+    expect(recorder.events).toHaveLength(1);
   });
 
   it("is 404 for another account's deal", async () => {
@@ -71,6 +75,6 @@ describe("ClaimDealForAgentUseCase", () => {
     await expect(claim("ag-1", "b")).rejects.toMatchObject({
       code: ErrorCodes.DEAL_NOT_FOUND,
     });
-    expect(recorder.jobs()).toEqual([]);
+    expect(recorder.events).toEqual([]);
   });
 });

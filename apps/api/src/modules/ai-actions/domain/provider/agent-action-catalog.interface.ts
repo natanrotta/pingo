@@ -1,5 +1,5 @@
 import type { AiActionKind } from "@pingo/shared-types";
-import type { ChangeOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 
 export interface ApprovedActionCall {
   accountId: string;
@@ -8,6 +8,8 @@ export interface ApprovedActionCall {
   /** Exactly what the agent sent when it asked. */
   args: unknown;
   origin: ChangeOrigin;
+  /** When the agent asked: the user may answer days later. */
+  requestedAt: Date;
 }
 
 /**

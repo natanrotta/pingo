@@ -1,5 +1,6 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { IConversationsRepository } from "@modules/conversations/domain/repository/conversations-repository.interface";
 import { NotFoundError } from "@shared/error";
 import { ErrorCodes } from "@shared/error/error-codes";
@@ -20,9 +21,11 @@ export class DeleteChatUseCase {
   async execute(
     accountId: string,
     chatId: string,
+    origin: ChangeOrigin,
     now = new Date(),
   ): Promise<void> {
-    if (await this.conversations.deleteChat(accountId, chatId, now)) return;
+    if (await this.conversations.deleteChat(accountId, chatId, now, origin))
+      return;
     throw new NotFoundError(
       "Chat not found",
       undefined,

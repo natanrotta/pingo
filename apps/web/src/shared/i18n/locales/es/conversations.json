@@ -259,6 +259,7 @@
     "edit": "Editar mensaje programado",
     "reschedule": "Reprogramar mensaje",
     "cancel": "Cancelar programación",
+    "cancelsOnReply": "Se cancela si la persona responde antes",
     "cancelTitle": "¿Cancelar la programación?",
     "cancelDescription": "El mensaje no se enviará. No se puede deshacer.",
     "cancelConfirm": "Cancelar programación",
@@ -267,6 +268,8 @@
       "editTitle": "Editar mensaje programado",
       "description": "El mensaje se envía en esta conversación a la hora elegida, con las mismas reglas de un envío hecho al momento.",
       "body": "Mensaje",
+      "cancelOnReply": "Cancelar si la persona responde antes",
+      "cancelOnReplyHint": "El primer mensaje que llegue a la conversación cancela el envío.",
       "confirm": "Programar",
       "save": "Guardar"
     },

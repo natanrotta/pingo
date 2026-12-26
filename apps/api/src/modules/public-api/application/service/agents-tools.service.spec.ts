@@ -4,9 +4,16 @@ import { DescribeAgentsUseCase } from "@modules/ai-actions/application/use-case/
 import { makeAgent } from "@modules/ai-actions/test/agent.factory";
 import { DI_TOKENS } from "@core/container/tokens";
 import {
+  CancelAiActionUseCase,
   GetAiActionUseCase,
   ListAiActionsUseCase,
 } from "@modules/ai-actions/application/use-case/actions";
+import {
+  FinishAgentWorkUseCase,
+  ListAgentWorksUseCase,
+  TakeNextWorkUseCase,
+} from "@modules/ai-actions/application/use-case/works";
+import { mockAgentWorksRepository } from "@modules/ai-actions/test/mock-agent-works.repository";
 import {
   ACCOUNT,
   agentCall,
@@ -14,10 +21,11 @@ import {
   setupActions,
 } from "@modules/ai-actions/test/actions-harness";
 import { InMemoryConversationsRepository } from "@modules/conversations/test/in-memory-conversations.repository";
+import { InMemoryScheduledMessagesRepository } from "@modules/conversations/test/in-memory-scheduled-messages.repository";
 import { chatIdOf } from "@modules/conversations/test/chat.factory";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { AGENTS_TOOLS } from "./agents-tools.service";
-import type { ToolContent } from "./whatsapp-tools.service";
+import type { ToolContent } from "./tool-answer";
 
 const describeAgents = vi.hoisted(() => ({ execute: vi.fn(), one: vi.fn() }));
 const instances = vi.hoisted(() => new Map<unknown, unknown>());
@@ -54,13 +62,17 @@ describe("AGENTS_TOOLS", () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it("are five tools that only read", () => {
+  it("only read, but for what gives a request up and moves the queue", () => {
     expect(AGENTS_TOOLS.map(({ name, readOnly }) => [name, readOnly])).toEqual([
       ["agents_list", true],
       ["agents_get", true],
       ["actions_get", true],
       ["actions_list", true],
+      ["actions_cancel", false],
       ["my_work", true],
+      ["work_next", false],
+      ["work_done", false],
+      ["work_list", true],
     ]);
     for (const tool of AGENTS_TOOLS) {
       expect(tool.inputSchema.additionalProperties).toBe(false);
@@ -163,17 +175,31 @@ describe("AGENTS_TOOLS", () => {
     };
     let harness: ReturnType<typeof setupActions>;
     let conversations: InMemoryConversationsRepository;
+    let scheduled: InMemoryScheduledMessagesRepository;
     const pipelines = { listSummaries: vi.fn() };
     const deals = { board: vi.fn(), listColumn: vi.fn() };
+    const next = { execute: vi.fn() };
+    const finish = { execute: vi.fn() };
+    const listWorks = { execute: vi.fn() };
+    let works: ReturnType<typeof mockAgentWorksRepository>;
+    const WORK = "3f1c2f0e-0000-4000-8000-000000000009";
 
     beforeEach(() => {
       harness = setupActions();
       conversations = new InMemoryConversationsRepository(ACCOUNT);
+      scheduled = new InMemoryScheduledMessagesRepository();
       pipelines.listSummaries.mockResolvedValue([]);
+      works = mockAgentWorksRepository();
       instances
+        .set(TakeNextWorkUseCase, next)
+        .set(FinishAgentWorkUseCase, finish)
+        .set(ListAgentWorksUseCase, listWorks)
+        .set(DI_TOKENS.AgentWorksRepository, works)
         .set(GetAiActionUseCase, harness.get)
         .set(ListAiActionsUseCase, harness.list)
+        .set(CancelAiActionUseCase, harness.cancel)
         .set(DI_TOKENS.ConversationsRepository, conversations)
+        .set(DI_TOKENS.ScheduledMessagesRepository, scheduled)
         .set(DI_TOKENS.PipelinesRepository, pipelines)
         .set(DI_TOKENS.DealsRepository, deals);
     });
@@ -182,7 +208,11 @@ describe("AGENTS_TOOLS", () => {
     it.each([
       ["actions_get", { actionId: "3f1c2f0e-0000-4000-8000-000000000001" }],
       ["actions_list", {}],
+      ["actions_cancel", { actionId: "3f1c2f0e-0000-4000-8000-000000000001" }],
       ["my_work", {}],
+      ["work_next", {}],
+      ["work_done", { workId: WORK }],
+      ["work_list", {}],
     ])("%s needs the agent of the connection", async (name, args) => {
       await expect(mine(name, args, null)).rejects.toMatchObject({
         code: ErrorCodes.AGENT_REQUIRED,
@@ -214,6 +244,25 @@ describe("AGENTS_TOOLS", () => {
       await expect(
         mine("actions_get", { actionId: "not-an-id" }),
       ).rejects.toMatchObject({ name: "ZodError" });
+    });
+
+    it("actions_cancel calls off a request of the agent, and never another agent's", async () => {
+      const { actionId } = await harness.run.execute(
+        agentCall({
+          agent: makeAgent({ policy: { send_message: "approval" } }),
+        }),
+      );
+      await expect(
+        mine("actions_cancel", { actionId }, other),
+      ).rejects.toMatchObject({ code: ErrorCodes.AI_ACTION_NOT_FOUND });
+
+      expect(jsonOf(await mine("actions_cancel", { actionId }))).toEqual({
+        actionId,
+        status: "cancelled",
+      });
+      await expect(mine("actions_cancel", { actionId })).rejects.toMatchObject({
+        code: ErrorCodes.AI_ACTION_NOT_PENDING,
+      });
     });
 
     it("actions_list lists the agent's own actions: settled by default, or what waits", async () => {
@@ -314,7 +363,18 @@ describe("AGENTS_TOOLS", () => {
       });
       await harness.handoff.execute(agentHandoff({ agent: me }));
 
+      const waiting = scheduled.add({
+        accountId: ACCOUNT,
+        author: { type: "agent", id: me.id, name: "SDR Bot", color: 0 },
+      });
+      scheduled.add({ accountId: ACCOUNT });
+
       const work = dataOf(await mine("my_work", {}));
+
+      expect(work["scheduled"]).toEqual({
+        items: [expect.objectContaining({ id: waiting.id, text: "Bom dia!" })],
+        hasMore: false,
+      });
 
       expect(work["chats"]).toEqual({
         items: [
@@ -360,9 +420,117 @@ describe("AGENTS_TOOLS", () => {
 
     it("my_work is empty for an agent that holds nothing", async () => {
       expect(dataOf(await mine("my_work", undefined))).toEqual({
+        queue: { waiting: 0, withYou: 0, paused: false },
         chats: { items: [], hasMore: false },
         deals: { items: [], hasMore: false },
+        scheduled: { items: [], hasMore: false },
         pending: { items: [], hasMore: false },
+      });
+    });
+
+    it("my_work tells how many works the queue has, and that it is paused", async () => {
+      works.count.mockResolvedValue({ waiting: 4, withAgent: 1 });
+      const paused = makeAgent({
+        queuePaused: { at: new Date(), reason: "manual" },
+      });
+      expect(dataOf(await mine("my_work", {}, paused))["queue"]).toEqual({
+        waiting: 4,
+        withYou: 1,
+        paused: true,
+      });
+      expect(works.count).toHaveBeenCalledExactlyOnceWith({
+        accountId: ACCOUNT,
+        agentId: me.id,
+      });
+    });
+
+    it("work_next gives the next work and until when, or why there is none", async () => {
+      const until = new Date("2026-12-25T12:10:00.000Z");
+      next.execute.mockResolvedValueOnce({
+        work: { eventId: WORK, type: "agent.work" },
+        reservedUntil: until,
+      });
+      expect(dataOf(await mine("work_next", {}))).toEqual({
+        work: { eventId: WORK, type: "agent.work" },
+        reservedUntil: until.toISOString(),
+      });
+      expect(next.execute).toHaveBeenCalledExactlyOnceWith(me, undefined);
+
+      next.execute.mockResolvedValueOnce({
+        work: null,
+        isPaused: true,
+        nextAt: null,
+      });
+      expect(dataOf(await mine("work_next", undefined))).toEqual({
+        work: null,
+        paused: true,
+        nextAt: null,
+      });
+    });
+
+    it("the queue is read with the modules of the connection", async () => {
+      const seat = { ...own, features: ["MCP", "AI_ACTIONS"] as const };
+      const read = (name: string, args: object = {}) =>
+        AGENTS_TOOLS.find((tool) => tool.name === name)!.run(args, {
+          access: { ...seat, features: [...seat.features] },
+          agent: me,
+          signal,
+        });
+      next.execute.mockResolvedValueOnce({
+        work: null,
+        isPaused: false,
+        nextAt: null,
+      });
+      await read("work_next");
+      expect(next.execute).toHaveBeenLastCalledWith(me, seat.features);
+      listWorks.execute.mockResolvedValue({ items: [], nextCursor: null });
+      await read("work_list");
+      expect(listWorks.execute).toHaveBeenLastCalledWith(
+        expect.objectContaining({ modules: seat.features }),
+      );
+      // What woke it for an action is a work too.
+      const { actionId } = await harness.run.execute(
+        agentCall({ work: { workId: WORK, call: "call" } }),
+      );
+      await read("actions_get", { actionId });
+      expect(harness.works.findById).toHaveBeenLastCalledWith(
+        expect.objectContaining({ agentId: me.id }),
+        WORK,
+        seat.features,
+      );
+    });
+
+    it("work_done ends a work of the agent, with what it did", async () => {
+      await mine("work_done", { workId: WORK, summary: " Respondi " });
+      expect(finish.execute).toHaveBeenCalledExactlyOnceWith({
+        accountId: ACCOUNT,
+        agentId: me.id,
+        workId: WORK,
+        summary: "Respondi",
+      });
+      await expect(
+        mine("work_done", { workId: WORK, summary: "a".repeat(501) }),
+      ).rejects.toMatchObject({ name: "ZodError" });
+    });
+
+    it("work_list reads the agent's queue: what is open, or what ended", async () => {
+      listWorks.execute.mockResolvedValue({ items: [], nextCursor: null });
+      expect(dataOf(await mine("work_list", {}))).toEqual({
+        items: [],
+        nextCursor: null,
+      });
+      const queue = { accountId: ACCOUNT, agentId: me.id };
+      expect(listWorks.execute).toHaveBeenLastCalledWith({
+        ...queue,
+        open: true,
+        limit: 20,
+      });
+      await mine("work_list", { finished: true, limit: 5, cursor: "c" });
+      expect(listWorks.execute).toHaveBeenLastCalledWith({
+        ...queue,
+        open: false,
+        limit: 5,
+        cursor: "c",
       });
     });
   });

@@ -6,7 +6,7 @@ import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   EMAIL_CAMPAIGN_LIMITS,
-  EMAIL_RECIPIENT_ENGAGEMENTS,
+  EMAIL_RECIPIENT_EVENT_TYPES,
   EMAIL_RECIPIENT_STATUSES,
 } from "@pingo/shared-types";
 import {
@@ -16,49 +16,33 @@ import {
   FiSearch,
 } from "@/shared/components/icons";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
-import {
-  DataTable,
-  type DataTableColumn,
-} from "@/shared/components/ui/DataTable";
+import { DataTable } from "@/shared/components/ui/DataTable";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
-import {
-  StatusBadge,
-  type StatusTone,
-} from "@/shared/components/ui/StatusBadge";
-import { formatTime } from "@/shared/utils/date";
 import type {
   EmailCampaign,
   EmailRecipient,
-  EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
 import {
+  isRecipientEvent,
   useEmailRecipients,
   type EmailRecipientFilter,
 } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
-import { shortDayTime } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
+import { useRecipientColumns } from "@/modules/email-marketing/presentation/hooks/useRecipientColumns";
 import { pageOf } from "@/modules/email-marketing/presentation/utils/recipientsPage";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 
 const ALL = "all";
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
-const TONES: Record<EmailRecipientStatus, StatusTone> = {
-  QUEUED: "neutral",
-  SENDING: "info",
-  SENT: "info",
-  DELIVERED: "success",
-  BOUNCED: "error",
-  COMPLAINED: "error",
-  FAILED: "error",
-  SUPPRESSED: "warning",
-  SKIPPED: "neutral",
-};
+/** The statuses of an e-mail that did not leave; the rest are events. */
+const UNSENT = EMAIL_RECIPIENT_STATUSES.filter(
+  (status) => !isRecipientEvent(status),
+);
 const getRowId = (recipient: EmailRecipient) => recipient.id;
 
 /** Contatos of a campaign: searched by name or e-mail (on the API), by
- *  status or by who opened / clicked, a page of ten at a time. */
+ *  what happened to the e-mail or by status, a page of ten at a time. */
 export function EmailRecipientsTable({
   campaign,
 }: {
@@ -107,89 +91,8 @@ export function EmailRecipientsTable({
         : undefined,
     );
 
-  const columns = useMemo<DataTableColumn<EmailRecipient>[]>(
-    () => [
-      {
-        key: "contact",
-        header: t("recipients.contact"),
-        width: "minmax(220px, 2.2fr)",
-        render: (recipient) => (
-          <Flex align="center" gap="3" minW={0}>
-            <ChatAvatar name={recipient.name ?? recipient.email} size="md" />
-            <Flex direction="column" minW={0} lineHeight="1.35">
-              <Text fontSize="sm" fontWeight="500" truncate>
-                {recipient.name ?? t("recipients.deleted")}
-              </Text>
-              <Text fontSize="xs" color="text.muted" truncate>
-                {recipient.email}
-              </Text>
-            </Flex>
-          </Flex>
-        ),
-      },
-      {
-        key: "status",
-        header: t("recipients.status"),
-        width: "minmax(130px, 1fr)",
-        render: (recipient) => (
-          <StatusBadge
-            status={TONES[recipient.status]}
-            label={t(`recipients.statuses.${recipient.status}`)}
-            title={
-              recipient.error
-                ? t(`recipients.errors.${recipient.error}`, {
-                    defaultValue: recipient.error,
-                  })
-                : undefined
-            }
-          />
-        ),
-      },
-      {
-        key: "opened",
-        header: t("recipients.opened"),
-        width: "80px",
-        render: (recipient) => (
-          <Text
-            fontSize="sm"
-            color="text.secondary"
-            fontVariantNumeric="tabular-nums"
-          >
-            {recipient.openedAt ? formatTime(recipient.openedAt) : "—"}
-          </Text>
-        ),
-      },
-      {
-        key: "clicked",
-        header: t("recipients.clicked"),
-        width: "80px",
-        render: (recipient) => (
-          <Text
-            fontSize="sm"
-            color={recipient.clickedAt ? "tag.pink" : "text.secondary"}
-            fontVariantNumeric="tabular-nums"
-          >
-            {recipient.clickedAt ? formatTime(recipient.clickedAt) : "—"}
-          </Text>
-        ),
-      },
-      {
-        key: "sentAt",
-        header: t("recipients.sentAt"),
-        width: "120px",
-        align: "end",
-        render: (recipient) => (
-          <Text
-            fontSize="sm"
-            color="text.secondary"
-            fontVariantNumeric="tabular-nums"
-          >
-            {recipient.sentAt ? shortDayTime(recipient.sentAt) : "—"}
-          </Text>
-        ),
-      },
-    ],
-    [t],
+  const columns = useRecipientColumns(
+    filter !== ALL && isRecipientEvent(filter) ? filter : null,
   );
 
   // The list scrolls between the filters and the pages, which stay at the
@@ -219,11 +122,11 @@ export function EmailRecipientsTable({
             portalled={false}
             options={[
               { value: ALL, label: t("recipients.all") },
-              ...EMAIL_RECIPIENT_ENGAGEMENTS.map((value) => ({
+              ...EMAIL_RECIPIENT_EVENT_TYPES.map((value) => ({
                 value,
-                label: t(`recipients.engaged.${value}`),
+                label: t(`recipients.events.${value}`),
               })),
-              ...EMAIL_RECIPIENT_STATUSES.map((value) => ({
+              ...UNSENT.map((value) => ({
                 value,
                 label: t(`recipients.statuses.${value}`),
               })),

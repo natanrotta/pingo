@@ -11,12 +11,14 @@ import {
 } from "@modules/pipeline/application/dto/pipeline-group.dto";
 import {
   CreatePipelineDTOSchema,
+  SetPipelineStalledDTOSchema,
   UpdatePipelineDTOSchema,
 } from "@modules/pipeline/application/dto/pipeline.dto";
 import { SavePipelineStagesDTOSchema } from "@modules/pipeline/application/dto/pipeline-stages.dto";
 import {
   BulkDealsDTOSchema,
   CreateDealDTOSchema,
+  CreateDealNoteDTOSchema,
   ContactDealsQuery,
   DealFilterDTOSchema,
   ImportDealsDTOSchema,
@@ -31,6 +33,7 @@ import { CreateLostReasonDTOSchema } from "@modules/pipeline/application/dto/los
 import {
   SavePipelineWebhookDTOSchema,
   SetPipelineWebhookActiveDTOSchema,
+  SetPipelineWebhookAssigneeDTOSchema,
   TestPipelineWebhookDTOSchema,
 } from "@modules/pipeline/application/dto/pipeline-webhook.dto";
 import { PickerPageQuerySchema, UuidParamSchema } from "@shared/dto/common.dto";
@@ -83,6 +86,14 @@ pipelineRoutes.patch(
   "/pipelines/:id",
   validateRequest({ params: UuidParamSchema, body: UpdatePipelineDTOSchema }),
   asyncHandler(pipelines.update.bind(pipelines)),
+);
+pipelineRoutes.put(
+  "/pipelines/:id/stalled",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SetPipelineStalledDTOSchema,
+  }),
+  asyncHandler(pipelines.setStalled.bind(pipelines)),
 );
 pipelineRoutes.put(
   "/pipelines/:id/stages",
@@ -153,6 +164,18 @@ pipelineRoutes.patch(
   }),
   asyncHandler(webhooks.setActive.bind(webhooks)),
 );
+pipelineRoutes.get(
+  "/webhooks/assignees",
+  asyncHandler(webhooks.listAssignees.bind(webhooks)),
+);
+pipelineRoutes.put(
+  "/webhooks/:id/assignee",
+  validateRequest({
+    params: UuidParamSchema,
+    body: SetPipelineWebhookAssigneeDTOSchema,
+  }),
+  asyncHandler(webhooks.setAssignee.bind(webhooks)),
+);
 pipelineRoutes.post(
   "/webhooks/:id/test",
   validateRequest({
@@ -215,6 +238,11 @@ pipelineRoutes.get(
   "/deals/:id/history",
   validateRequest({ params: UuidParamSchema }),
   asyncHandler(deals.history.bind(deals)),
+);
+pipelineRoutes.post(
+  "/deals/:id/notes",
+  validateRequest({ params: UuidParamSchema, body: CreateDealNoteDTOSchema }),
+  asyncHandler(deals.addNote.bind(deals)),
 );
 pipelineRoutes.delete(
   "/deals/:id",

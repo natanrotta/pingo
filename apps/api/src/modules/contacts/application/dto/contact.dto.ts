@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  HISTORY_EVENT_KINDS,
   AVATAR_REFS,
   CONTACT_BULK_ACTIONS,
   CONTACT_EMAIL_FILTERS,
@@ -8,6 +9,7 @@ import {
   MAX_BULK_SELECTION,
   TAG_MATCHES,
 } from "@pingo/shared-types";
+import { HISTORY_MAX_LIMIT } from "@modules/activity/domain/value-object/history-limit";
 import { NewRecordCustomFieldsDTOSchema } from "@modules/custom-fields/application/dto/custom-field.dto";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
@@ -46,6 +48,8 @@ export const ContactCampaignFilterSchema = z
   .object({
     participated: campaignIdsField.optional(),
     notParticipated: campaignIdsField.optional(),
+    opened: campaignIdsField.optional(),
+    clicked: campaignIdsField.optional(),
   })
   .strict();
 
@@ -95,6 +99,15 @@ export const UpdateContactDTOSchema = z
   .strict();
 
 export type UpdateContactDTO = z.infer<typeof UpdateContactDTOSchema>;
+
+export const ContactHistoryQuerySchema = z
+  .object({
+    kind: z.enum(HISTORY_EVENT_KINDS).optional(),
+    limit: z.coerce.number().int().min(1).max(HISTORY_MAX_LIMIT).optional(),
+  })
+  .strict();
+
+export type ContactHistoryQuery = z.infer<typeof ContactHistoryQuerySchema>;
 
 export const BulkContactsDTOSchema = z
   .object({

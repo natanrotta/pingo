@@ -1,6 +1,8 @@
 import { performance } from "node:perf_hooks";
 import { inject, injectable } from "tsyringe";
 import {
+  renderEmailHtml,
+  renderEmailSubject,
   withUnsubscribeFooter,
   type EmailCampaignPauseReason,
   type EmailSkipReason,
@@ -10,7 +12,10 @@ import {
   sendFailureOf,
   type SendFailure,
 } from "@modules/email-marketing/application/service/send-failure.service";
-import type { IEmailAudience } from "@modules/email-marketing/domain/provider/email-audience.interface";
+import type {
+  AudienceContact,
+  IEmailAudience,
+} from "@modules/email-marketing/domain/provider/email-audience.interface";
 import type { IEmailCampaignProvider } from "@modules/email-marketing/domain/provider/email-campaign-provider.interface";
 import type { IEmailUnsubscribeLinks } from "@modules/email-marketing/domain/provider/email-unsubscribe-links.interface";
 import type { IEmailConnectionsRepository } from "@modules/email-marketing/domain/repository/email-connections-repository.interface";
@@ -186,7 +191,7 @@ export class SendAccountEmailsUseCase {
         connection,
         campaign,
         recipient,
-        contact.email,
+        { ...contact, email: contact.email },
       );
       if (outcome === "sent") continue;
       const stop = await this.onFailure(accountId, outcome, recipient.id);
@@ -202,18 +207,22 @@ export class SendAccountEmailsUseCase {
     connection: { fromName: string; fromEmail: string; replyTo: string | null },
     campaign: SendingCampaign,
     recipient: SendCandidate,
-    email: string,
+    contact: AudienceContact & { email: string },
   ): Promise<"sent" | SendFailure> {
     const unsubscribeUrl = this.links.urlFor(recipient.id);
-    // The template's copy, as it is, with the person's unsubscribe footer.
-    const html = withUnsubscribeFooter(campaign.copy.html, unsubscribeUrl);
+    // The template's copy with the contact's data, as it is now, and the
+    // person's unsubscribe footer.
+    const html = withUnsubscribeFooter(
+      renderEmailHtml(campaign.copy.html, contact),
+      unsubscribeUrl,
+    );
     try {
       const { id } = await this.provider.send(apiKey, {
         fromName: connection.fromName,
         fromEmail: connection.fromEmail,
-        to: email,
+        to: contact.email,
         replyTo: connection.replyTo,
-        subject: campaign.copy.subject,
+        subject: renderEmailSubject(campaign.copy.subject, contact),
         html,
         tags: { pingo_campaign: campaign.id, pingo_recipient: recipient.id },
         idempotencyKey: recipient.id,
@@ -222,7 +231,7 @@ export class SendAccountEmailsUseCase {
       await this.sends.settleInternal(accountId, recipient.id, {
         status: "SENT",
         providerEmailId: id,
-        email,
+        email: contact.email,
         at: new Date(),
       });
       return "sent";

@@ -2,6 +2,8 @@ import { memo, useId, useState, type ReactNode } from "react";
 import { Badge, Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
+  AccountEventMessage,
+  BatchCompletedMessage,
   McpPromptReferenceDTO,
   McpToolReferenceDTO,
 } from "@pingo/shared-types";
@@ -390,6 +392,47 @@ export const McpPromptItem = memo(function McpPromptItem({
             </Badge>
           ))}
         </Flex>
+      </Box>
+    </Disclosure>
+  );
+});
+
+/** One event of the account: its type and what it means; open, the body a
+ *  webhook gets. */
+export const EventItem = memo(function EventItem({
+  sample,
+  label,
+  hint,
+}: {
+  sample: AccountEventMessage | BatchCompletedMessage;
+  label: string;
+  hint?: string;
+}) {
+  const { t } = useTranslation("settings");
+  return (
+    <Disclosure
+      id={`event-${sample.type}`}
+      dataCy={`api-reference-event-${sample.type}`}
+      header={
+        <Flex align="center" gap="3" flex="1" minW={0} wrap="wrap">
+          <Text textStyle="mono" fontSize="sm" color="text.primary">
+            {sample.type}
+          </Text>
+          <Text fontSize="sm" color="text.muted">
+            {label}
+          </Text>
+        </Flex>
+      }
+    >
+      {hint ? <Prose text={hint} /> : null}
+      <Box>
+        <Label>{t("apiReference.eventBody")}</Label>
+        <Box mt="2">
+          <CodeSnippet
+            value={JSON.stringify(sample, null, 2)}
+            copyLabel={t("apiReference.copy")}
+          />
+        </Box>
       </Box>
     </Disclosure>
   );

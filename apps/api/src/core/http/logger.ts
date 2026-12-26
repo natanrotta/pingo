@@ -42,9 +42,10 @@ const SENSITIVE_BODY_FIELDS = [
   "token",
   "onReceiveSecret",
   "onWaitingSecret",
-  // The customer's URLs, every hook of a device: they identify them and can
-  // carry a token.
+  // The customer's URLs, every hook of a device and the account's webhooks:
+  // they identify them and can carry a token.
   ...DEVICE_WEBHOOK_HOOKS,
+  "url",
   "refreshToken",
   // The token endpoint of OAuth (`/oauth/token`), in the protocol's own names.
   "refresh_token",

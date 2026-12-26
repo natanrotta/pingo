@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { ErrorCodes } from "@pingo/shared-types";
 import { AppError } from "@/core/errors/AppError";
+import { useAuth } from "@/modules/auth";
 import { useTags } from "@/modules/contacts";
 import type {
   Pipeline,
@@ -17,6 +18,7 @@ import { OriginSwitcher } from "@/modules/pipeline/presentation/components/Origi
 import { DealsBoard } from "@/modules/pipeline/presentation/components/DealsBoard";
 import { PipelineBoardSkeleton } from "@/modules/pipeline/presentation/components/PipelineBoard";
 import { PipelineWebhooksModal } from "@/modules/pipeline/presentation/components/PipelineWebhooksModal";
+import { StalledDealsModal } from "@/modules/pipeline/presentation/components/StalledDealsModal";
 import { StagesEditorModal } from "@/modules/pipeline/presentation/components/StagesEditorModal";
 import {
   useDeletePipeline,
@@ -50,6 +52,7 @@ type Opening =
   | { kind: "origin"; origin: Pipeline | null; groupId?: string }
   | { kind: "stages" }
   | { kind: "webhooks" }
+  | { kind: "stalled" }
   | { kind: "deal"; stageId?: string }
   | { kind: "import" };
 type Opened = Opening & { opening: number };
@@ -68,6 +71,7 @@ const isPipelineMissing = (error: unknown): boolean =>
 export function PipelinePage() {
   const { t } = useTranslation("pipeline");
   const { showSuccess } = useNotify();
+  const isAdmin = useAuth().user?.active?.role === "ADMIN";
   const navigate = useNavigate();
   const invalidateGroups = useInvalidatePipelineGroups();
   const { pipelineId } = useParams<{ pipelineId?: string }>();
@@ -176,6 +180,7 @@ export function PipelinePage() {
         onCreate={(stageId) => open({ kind: "deal", stageId })}
         onEditStages={() => open({ kind: "stages" })}
         onOpenWebhooks={() => open({ kind: "webhooks" })}
+        onEditStalled={isAdmin ? () => open({ kind: "stalled" }) : undefined}
       />
     );
   };
@@ -305,6 +310,15 @@ export function PipelinePage() {
           detail={detail}
           groups={groups ?? []}
           tags={tagsQuery.data ?? []}
+          canAssign={isAdmin}
+        />
+      ) : null}
+      {opened?.kind === "stalled" && detail ? (
+        <StalledDealsModal
+          key={opened.opening}
+          isOpen
+          onClose={() => setOpened(null)}
+          pipeline={detail.pipeline}
         />
       ) : null}
       <ConfirmDialog

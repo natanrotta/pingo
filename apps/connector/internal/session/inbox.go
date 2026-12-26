@@ -174,6 +174,21 @@ func (s *Session) onPicture(client *whatsmeow.Client, e *events.Picture) bool {
 	return true
 }
 
+// onGroupInfo keeps the new name of a group. The rest of what changes there is
+// not kept. A failure loses nothing for long: the next message asks for it.
+func (s *Session) onGroupInfo(e *events.GroupInfo) bool {
+	if e.Name == nil || e.Name.Name == "" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	if err := s.deps.db.SetChatName(ctx, s.id, e.JID.String(), e.Name.Name); err != nil {
+		s.groupNames.Delete(e.JID)
+		s.log.Warn("could not save the new name of a group", "error", err)
+	}
+	return true
+}
+
 // saveReaction follows the rules of a received message: saved first,
 // acknowledged after.
 func (s *Session) saveReaction(ctx context.Context, reaction db.Reaction) bool {

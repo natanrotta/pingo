@@ -80,8 +80,9 @@ export class PgBossJobQueue implements IJobQueue {
       retryBackoff: true,
       retryDelayMax: 300,
     });
-    // A job with no time is due now: the one waiting is due no later.
-    if (id) this.logger.info(enqueueFields(queue, id, data), "job enqueued");
+    // With no time, the one waiting stays as it is, even when it is due later:
+    // who needs it sooner says so (`runAt`).
+    if (id) this.logger.info(enqueueFields(queue, id), "job enqueued");
     if (id || !runAt) return;
     // One already waits for this key: it runs at the earlier of the two.
     const [waiting] = await boss.findJobs<object>(queue, {

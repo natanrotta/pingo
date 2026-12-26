@@ -24,6 +24,8 @@ export interface WaitingChatsCaller {
   canSend: boolean;
   /** Chats it may not answer would only be in the way. Empty means anyone. */
   allowedRecipients: string[];
+  /** Who asks: it gets its own chats and the ones with nobody. Null: all. */
+  agentId: string | null;
 }
 
 /** What an agent has to answer, with enough context to do it. */
@@ -42,7 +44,7 @@ export class ListWaitingChatsUseCase {
     accountId: string,
     deviceId: string,
     { limit, groups }: ListWaitingChatsDTO,
-    { canSend, allowedRecipients }: WaitingChatsCaller,
+    { canSend, allowedRecipients, agentId }: WaitingChatsCaller,
   ): Promise<WaitingChatsDTO> {
     const device = await this.devicesRepository.findAny(accountId, deviceId);
     if (!device) {
@@ -61,6 +63,7 @@ export class ListWaitingChatsUseCase {
       since,
       now,
       allowedRecipients,
+      agentId: agentId ?? undefined,
       groups,
       limit,
       messagesPerChat: device.waiting.messagesPerChat,

@@ -1,4 +1,10 @@
-import type { AgentPolicy, AgentSource } from "@pingo/shared-types";
+import type {
+  AgentHears,
+  AgentPolicy,
+  AgentReachDTO,
+  AgentSource,
+  PlatformFeature,
+} from "@pingo/shared-types";
 import type { Agent } from "../entity/agent.entity";
 
 export interface CreateAgentData {
@@ -10,6 +16,16 @@ export interface CreateAgentData {
   source: AgentSource;
   policy: Partial<AgentPolicy>;
   responseWebhookUrl: string | null;
+  hears?: Partial<AgentHears> | undefined;
+  reach?: AgentReachDTO | undefined;
+  confirmsDone?: boolean | undefined;
+}
+
+/** Who is told when something of an agent stops. */
+export interface AccountAdmin {
+  name: string;
+  email: string;
+  language: string;
 }
 
 export interface UpdateAgentData {
@@ -18,8 +34,14 @@ export interface UpdateAgentData {
   active?: boolean;
   policy?: Partial<AgentPolicy>;
   responseWebhookUrl?: string | null;
-  /** Sealed. `null` clears it. */
+  /** Sealed. `null` clears it. With a new one, what waits for a new attempt
+   *  goes at once. */
   responseWebhookSecret?: string | null;
+  hears?: Partial<AgentHears>;
+  reach?: AgentReachDTO;
+  /** Resumed, like turned on, it hears only what happens from now on. */
+  queuePaused?: boolean;
+  confirmsDone?: boolean;
 }
 
 /** Every method is scoped by the account (R1) and, unless it says otherwise,
@@ -39,8 +61,26 @@ export interface IAgentsRepository {
     id: string,
     data: UpdateAgentData,
   ): Promise<Agent | null>;
-  /** The sealed secret that signs `action.decided`, or null. */
+  /** The sealed secret that signs what goes to its URL, or null. */
   findWebhookSecret(accountId: string, id: string): Promise<string | null>;
   /** False when there was no such agent. */
   softDelete(accountId: string, id: string): Promise<boolean>;
+  /** The count of works given up in a row starts over. */
+  recordAccepted(accountId: string, id: string): Promise<void>;
+  /** Why it paused the queue now; null when it did not. */
+  recordDead(
+    accountId: string,
+    id: string,
+    stop: { gone: boolean; max: number },
+  ): Promise<"failures" | "gone" | null>;
+  listAdmins(accountId: string): Promise<AccountAdmin[]>;
+  /** System-triggered. The agents of these accounts whose queue takes works,
+   *  where all of these modules are on. */
+  listTakingWorkInternal(
+    accountIds: string[],
+    modules: readonly PlatformFeature[],
+  ): Promise<Agent[]>;
+  /** System-triggered. The agents with something the brake stopped, of which
+   *  nobody was told since `before`: each goes to one caller. */
+  claimLoopNotices(before: Date): Promise<Agent[]>;
 }

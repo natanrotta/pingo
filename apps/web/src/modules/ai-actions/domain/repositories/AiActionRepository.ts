@@ -16,4 +16,12 @@ export interface AiActionRepository {
   approve(id: string): Promise<AiActionDetail>;
   /** Its chat or deal goes to the user. */
   refuse(id: string): Promise<AiActionDetail>;
+  /** The no that leaves the work with the agent, which reads the reason. */
+  adjust(id: string, reason: string): Promise<AiActionDetail>;
+  /** A handoff nobody takes: it goes back to the agent. */
+  close(id: string): Promise<AiActionDetail>;
+  /** An action that stopped midway: it was done. */
+  confirm(id: string): Promise<AiActionDetail>;
+  /** An action that stopped midway: it was not done, so it runs again. */
+  retry(id: string): Promise<AiActionDetail>;
 }

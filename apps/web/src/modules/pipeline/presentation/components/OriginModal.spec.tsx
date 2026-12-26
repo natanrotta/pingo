@@ -50,7 +50,7 @@ describe("OriginModal", () => {
         isOpen
         onClose={onClose}
         groups={groups}
-        origin={{ id: "p1", groupId: "g2", name: "Inbound", position: 0 }}
+        origin={{ id: "p1", groupId: "g2", name: "Inbound", position: 0, stalledDays: null }}
       />,
     );
     const dialog = await screen.findByRole("dialog", { name: "Editar origem" });

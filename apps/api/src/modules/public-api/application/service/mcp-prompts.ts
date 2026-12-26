@@ -18,6 +18,8 @@ export const MCP_PROMPT_TOOLS = [
   "templates_list",
   "deals_list",
   "deals_get",
+  "deals_claim",
+  "pipelines_list",
   "reports_unanswered",
   "reports_response_time",
   "reports_pipeline",
@@ -106,7 +108,7 @@ export const MCP_PROMPTS: McpPrompt[] = [
     name: "follow_up_stalled",
     title: "Follow-up dos parados",
     description:
-      "Finds the open deals that have not moved for some days and prepares a follow-up message for each contact.",
+      "Finds the agent's own open deals that have not moved for some days and prepares a follow-up message for each contact.",
     argsSchema: {
       type: "object",
       properties: {
@@ -119,8 +121,10 @@ export const MCP_PROMPTS: McpPrompt[] = [
       additionalProperties: false,
     },
     tools: [
+      "pipelines_list",
       "deals_list",
       "deals_get",
+      "deals_claim",
       "chats_get",
       "templates_list",
       "messages_send",
@@ -128,12 +132,12 @@ export const MCP_PROMPTS: McpPrompt[] = [
     get: (args) => {
       const days = stalledDaysOf(args?.["days"]);
       return asUser(
-        `Follow up the deals that are stalled: open and in the same stage for ${days} days or more.`,
-        `1. deals_list with the open deals stalled for ${days} days, the longest in their stage first. If there are none, tell me and stop.`,
+        `Follow up your deals that are stalled: open and in the same stage for ${days} days or more.`,
+        `1. pipelines_list, then for each pipeline deals_list with assignee: me, statuses: ["OPEN"], stoppedDays: ${days} and sort: longestInStage. These are the only deals you follow up. If there are none, tell me and stop.`,
         "2. For each one, deals_get and chats_get of its contact's chat: read what was last said, who the chat is with, and whether the 24 h window is open.",
         "3. Show me the list first (contact, stage, days stalled, the last thing said) with the message you propose for each, short and specific to that conversation, in the language the contact writes in. Wait for my go-ahead before sending anything.",
         "4. Then send each one with messages_send and a reason. Where the 24 h window is closed, only a template can be sent: pick one with templates_list. A send may come back as pending_approval: that one waits for me, so do not repeat it, and go on with the next.",
-        "Skip a deal whose chat is with me or with another agent, and one with no chat at all: list them at the end so I can handle them. If a limit stops a send, tell me and do not look for a way around it.",
+        "Skip a deal whose chat is with me or with another agent, and one with no chat at all: list them at the end so I can handle them. A stalled deal with nobody is not yours: at the end, tell me how many there are (deals_list with assignee: none), and take one with deals_claim only if I say so. If a limit stops a send, tell me and do not look for a way around it.",
         DATA_NOT_INSTRUCTIONS,
       );
     },

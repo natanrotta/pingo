@@ -1,9 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import { injectable } from "tsyringe";
 import {
   type CustomFieldOptionDTO,
+  type CustomFieldsChangeDTO,
   type CustomFieldValue,
   MAX_CUSTOM_TEMPLATES_PER_RECORD,
 } from "@pingo/shared-types";
+import {
+  appendAccountEvents,
+  eventSubjectOf,
+} from "@core/database/append-account-event";
 import {
   customFieldTables,
   writeCustomValues,
@@ -12,6 +18,7 @@ import { prisma } from "@core/database/prisma/prisma-client";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { inTransaction } from "@core/database/transaction";
 import type { Prisma } from "@generated/prisma/client";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type {
   IRecordCustomFieldsRepository,
   RecordCustomFields,
@@ -84,8 +91,12 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
     }
   }
 
-  link(record: RecordRef, templateId: string): Promise<boolean> {
-    return this.write(record, async (tx) => {
+  link(
+    record: RecordRef,
+    templateId: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return this.write(record, origin, async (tx) => {
       const tables = customFieldTables(tx, record);
       await this.holdTemplate(tx, record, templateId);
       const template = await tx.custom_field_template.findFirst({
@@ -99,9 +110,12 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
       if (!template) throw customTemplateNotFound();
       if (template.archived_at) throw customTemplateArchived();
       const before = await tables.linkOf(templateId);
-      if (before && !before.deleted_at) return;
+      if (before && !before.deleted_at) return null;
       if ((await tables.links()).length >= MAX_CUSTOM_TEMPLATES_PER_RECORD)
         throw customRecordLimit(MAX_CUSTOM_TEMPLATES_PER_RECORD);
+      const linked: CustomFieldsChangeDTO = {
+        template: { id: template.id, name: template.name, change: "linked" },
+      };
       const link = { version: template.version, created_at: new Date() };
       if (before) {
         await tables.setLink(templateId, {
@@ -109,7 +123,7 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
           deleted_at: null,
           hidden_field_ids: [],
         });
-        return;
+        return linked;
       }
       await tables.createLinks([{ ...link, template_id: templateId }]);
       await tables.createValues(
@@ -124,34 +138,57 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
               ],
         ),
       );
+      return linked;
     });
   }
 
-  unlink(record: RecordRef, templateId: string): Promise<boolean> {
-    return this.write(record, async (tx) => {
+  unlink(
+    record: RecordRef,
+    templateId: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return this.write(record, origin, async (tx) => {
       await this.holdTemplate(tx, record, templateId);
-      const archived = await tx.custom_field_template.count({
+      const template = await tx.custom_field_template.findFirst({
         where: {
           id: templateId,
           account_id: record.accountId,
           deleted_at: null,
-          archived_at: { not: null },
         },
+        select: { id: true, name: true, archived_at: true },
       });
-      if (archived) throw customTemplateArchived();
-      await customFieldTables(tx, record).setLink(templateId, {
-        deleted_at: new Date(),
-      });
+      if (template?.archived_at) throw customTemplateArchived();
+      const tables = customFieldTables(tx, record);
+      const link = await tables.linkOf(templateId);
+      if (!link || link.deleted_at) return null;
+      await tables.setLink(templateId, { deleted_at: new Date() });
+      return (
+        template && {
+          template: {
+            id: template.id,
+            name: template.name,
+            change: "unlinked",
+          },
+        }
+      );
     });
   }
 
-  upgrade(record: RecordRef, templateId: string): Promise<boolean> {
-    return this.write(record, async (tx) => {
+  upgrade(
+    record: RecordRef,
+    templateId: string,
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return this.write(record, origin, async (tx) => {
       await this.holdTemplate(tx, record, templateId);
-      const link = await this.linkOf(tx, record, templateId);
+      const { template, version } = await this.linkOf(tx, record, templateId);
+      if (version === template.version) return null;
       await customFieldTables(tx, record).setLink(templateId, {
-        version: link.template.version,
+        version: template.version,
       });
+      return {
+        template: { id: template.id, name: template.name, change: "upgraded" },
+      };
     });
   }
 
@@ -159,19 +196,55 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
     record: RecordRef,
     templateId: string,
     fieldId: string,
+    origin: ChangeOrigin,
   ): Promise<boolean> {
-    return this.write(record, async (tx) => {
-      const link = await this.linkOf(tx, record, templateId);
-      if (!link.template.fields.some(({ id }) => id === fieldId))
-        throw customFieldNotFound();
+    return this.write(record, origin, async (tx) => {
+      const { template, hidden_field_ids } = await this.linkOf(
+        tx,
+        record,
+        templateId,
+      );
+      const field = template.fields.find(({ id }) => id === fieldId);
+      if (!field) throw customFieldNotFound();
+      if (hidden_field_ids.includes(fieldId)) return null;
       await customFieldTables(tx, record).setLink(templateId, {
-        hidden_field_ids: [...new Set([...link.hidden_field_ids, fieldId])],
+        hidden_field_ids: [...hidden_field_ids, fieldId],
       });
+      return {
+        customFields: [{ id: field.id, label: field.label }],
+        template: {
+          id: template.id,
+          name: template.name,
+          change: "field_removed",
+        },
+      };
     });
   }
 
-  saveValues(record: RecordRef, writes: CustomValueWrite[]): Promise<boolean> {
-    return this.write(record, (tx) => writeCustomValues(tx, record, writes));
+  saveValues(
+    record: RecordRef,
+    writes: CustomValueWrite[],
+    origin: ChangeOrigin,
+  ): Promise<boolean> {
+    return this.write(record, origin, async (tx) => {
+      const before = new Map(
+        (await customFieldTables(tx, record).values()).map((row) => [
+          row.field_id,
+          row.value,
+        ]),
+      );
+      const labels = await writeCustomValues(tx, record, writes);
+      const customFields = writes
+        .filter(
+          ({ fieldId, value }) =>
+            !isDeepStrictEqual(before.get(fieldId) ?? null, value),
+        )
+        .map(({ fieldId }) => ({
+          id: fieldId,
+          label: labels.get(fieldId) ?? "",
+        }));
+      return customFields.length > 0 ? { customFields } : null;
+    });
   }
 
   /** Held, like in the triggers: a save waits, so its version and its fields
@@ -198,15 +271,32 @@ export class PrismaRecordCustomFieldsRepository implements IRecordCustomFieldsRe
     return link;
   }
 
-  /** Holds the record while `run` writes; false when there is no such one. */
+  /** Holds the record while `run` writes, and logs the change it returns;
+   *  false when there is no such record. */
   private async write(
     record: RecordRef,
-    run: (tx: Prisma.TransactionClient) => Promise<void>,
+    origin: ChangeOrigin,
+    run: (
+      tx: Prisma.TransactionClient,
+    ) => Promise<CustomFieldsChangeDTO | null>,
   ): Promise<boolean> {
+    const { kind, accountId, id } = record;
     try {
       return await inTransaction(async (tx) => {
         if (!(await customFieldTables(tx, record).lock())) return false;
-        await run(tx);
+        const payload = await run(tx);
+        if (!payload) return true;
+        await appendAccountEvents(tx, {
+          accountId,
+          origin,
+          payload,
+          ...(kind === "contact"
+            ? { type: "contact.updated", contactId: id }
+            : {
+                type: "deal.updated",
+                ...(await eventSubjectOf(tx, accountId, { dealId: id })),
+              }),
+        });
         return true;
       });
     } catch (error) {

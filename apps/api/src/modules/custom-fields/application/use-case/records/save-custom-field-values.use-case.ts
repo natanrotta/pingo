@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import type { RecordCustomFieldsDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
+import type { ChangeOrigin } from "@modules/activity/domain/value-object/actor";
 import type { SaveCustomFieldValuesDTO } from "@modules/custom-fields/application/dto/custom-field.dto";
 import {
   readRecordFields,
@@ -25,6 +26,7 @@ export class SaveCustomFieldValuesUseCase {
   async execute(
     record: RecordRef,
     { values }: SaveCustomFieldValuesDTO,
+    origin: ChangeOrigin,
   ): Promise<RecordCustomFieldsDTO> {
     const current = await readRecordFields(this.records, record);
     const writes = planAnswers(
@@ -32,7 +34,7 @@ export class SaveCustomFieldValuesUseCase {
       values,
       current.values,
     );
-    if (!(await this.records.saveValues(record, writes)))
+    if (!(await this.records.saveValues(record, writes, origin)))
       throw recordNotFound(record.kind);
     return recordCustomFieldsDTO(await readRecordFields(this.records, record));
   }

@@ -49,6 +49,12 @@ export const queryKeys = {
     details: () => [...queryKeys.contacts.all, "detail"] as const,
     /** One contact, as a chat's header shows it. */
     detail: (id: string) => [...queryKeys.contacts.details(), id] as const,
+    /** What happened to it: under it, so a save reads it again. */
+    history: (id: string, kind: string | null) =>
+      [...queryKeys.contacts.detail(id), "history", kind ?? "all"] as const,
+    /** The campaign e-mails it was sent (`contacts` owns this read). */
+    emails: (id: string) =>
+      [...queryKeys.contacts.detail(id), "emails"] as const,
     /** One list, a page at a time. The tags are sorted by the caller, so the
      *  same choice is the same list. */
     list: (filter: {
@@ -150,6 +156,9 @@ export const queryKeys = {
     /** An origin's inbound webhooks. */
     webhooks: (pipelineId: string) =>
       [...queryKeys.pipeline.all, "webhooks", pipelineId] as const,
+    /** Whom an inbound webhook can give its leads to. */
+    webhookAssignees: () =>
+      [...queryKeys.pipeline.all, "webhook-assignees"] as const,
     /** The lost reasons a picker shows, by its search. */
     lostReasonPage: (search: string) =>
       [...queryKeys.pipeline.lostReasons(), "page", search] as const,
@@ -195,10 +204,20 @@ export const queryKeys = {
     oauthConsent: (request: string) =>
       [...queryKeys.account.all, "oauth-consent", request] as const,
   },
+  accountWebhooks: {
+    all: ["account-webhooks"] as const,
+    list: () => [...queryKeys.accountWebhooks.all, "list"] as const,
+    /** What one of them never took. */
+    failed: (id: string) =>
+      [...queryKeys.accountWebhooks.all, "failed", id] as const,
+  },
   aiActions: {
     all: ["ai-actions"] as const,
     /** The account's agents, with their policies. */
     agents: () => [...queryKeys.aiActions.all, "agents"] as const,
+    /** The queue of an agent, a page at a time. */
+    works: (agentId: string) =>
+      [...queryKeys.aiActions.all, "works", agentId] as const,
     /** Every list of actions, whatever its tab and its filter. */
     actionLists: () => [...queryKeys.aiActions.all, "actions"] as const,
     /** One list (Pendentes or Histórico), a page at a time. */

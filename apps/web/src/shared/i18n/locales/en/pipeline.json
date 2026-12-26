@@ -303,50 +303,12 @@
       }
     },
     "history": {
-      "loadError": "The history could not be loaded.",
-      "empty": {
-        "title": "No history yet",
-        "description": "What happens to this deal shows up here."
-      },
-      "viewAction": "View action",
-      "actionError": "This action could not be opened.",
-      "actor": {
-        "pingo": "Pingo",
-        "contact": "Contact"
-      },
-      "nobody": "nobody",
-      "via": {
-        "dashboard": "in the dashboard",
-        "whatsapp": "on WhatsApp"
-      },
-      "events": {
-        "deal_created": "Deal created in {{pipeline}}, in the {{stage}} stage",
-        "assigned": "{{to}} took the deal",
-        "assignedFrom": "{{to}} took the deal, which was with {{from}}",
-        "passed_on": "Passed on to {{to}}",
-        "passed_on_none": "Left with no assignee",
-        "chat_started": {
-          "contact": "The contact started a chat · {{channel}}",
-          "user": "Chat started by the user · {{channel}}",
-          "agent": "Chat started by an agent · {{channel}}",
-          "device": "Chat started by the device · {{channel}}"
-        },
-        "stage_moved": "Moved from {{from}} to {{to}}",
-        "won": "Marked as won",
-        "lost": "Marked as lost",
-        "lostReason": "Marked as lost: {{reason}}",
-        "reopened": "Reopened in the {{stage}} stage",
-        "action_required": {
-          "approval": "Asked for approval: {{title}}",
-          "handoff": "Handed off to a person: {{title}}"
-        },
-        "action_resolved": {
-          "approved": "Request approved {{via}}",
-          "refused": "Request refused {{via}}",
-          "assumed": "Handoff taken {{via}}"
-        },
-        "action_failed": "The action failed: {{title}}",
-        "removed": "Removed from {{pipeline}} ({{stage}} stage)"
+      "emptyDescription": "What happens to this deal shows up here.",
+      "note": {
+        "label": "New note",
+        "placeholder": "What the team and the agents need to know about this deal",
+        "help": "The contact does not see it. Once added, a note is not edited or deleted.",
+        "add": "Add note"
       }
     },
     "card": {
@@ -359,7 +321,9 @@
     "stages": "Edit stages",
     "stagesHint": "Column names, colors and order",
     "webhooks": "Webhooks",
-    "webhooksHint": "Contacts coming in on their own"
+    "webhooksHint": "Contacts coming in on their own",
+    "stalled": "Stalled deals",
+    "stalledHint": "Tells you when a deal is not moving"
   },
   "webhooks": {
     "title": "Inbound webhooks",
@@ -527,6 +491,26 @@
     "records": {
       "contact": "Contact",
       "deal": "Deal"
+    },
+    "assignee": {
+      "label": "Who gets the lead",
+      "nobody": "Nobody",
+      "hint": "A new deal starts with this person or agent. An open deal that already has someone does not change.",
+      "unavailable": "This assignee was turned off or left the account. Leads are arriving with nobody.",
+      "saved": "Assignee updated.",
+      "failed": "Could not load the assignees.",
+      "contactHint": "Recorded as who each lead is with. If it is an agent, it is told of each one."
     }
+  },
+  "stalled": {
+    "title": "Stalled deals",
+    "description": "When a deal stays too long in the same stage, it goes into the history and to the agent it is with.",
+    "days": "Days in the same stage",
+    "placeholder": "No warning",
+    "hint": "Leave it empty for no warning. It is sent once per stage.",
+    "range": "Use 1 to {{max}} days.",
+    "save": "Save",
+    "saved": "Stalled deal warning saved.",
+    "off": "Stalled deal warning turned off."
   }
 }

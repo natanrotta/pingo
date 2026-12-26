@@ -35,7 +35,7 @@ import {
   isTestable,
   toWebhookUrl,
   validateWebhookUrl,
-} from "@/modules/devices/presentation/utils/webhookUrl";
+} from "@/shared/utils/webhookUrl";
 import type { Device } from "@/modules/devices/domain/entities/Device";
 
 type WaitingForm = Record<keyof WaitingSettings, number> & { url: string };
@@ -255,6 +255,9 @@ export function WaitingChatsPanel({ device }: WaitingChatsPanelProps) {
               </Stack>
             </Grid>
 
+            <Text fontSize="sm" color="text.secondary" maxW="720px">
+              {t("waiting.whom")}
+            </Text>
             <Box>
               <Button
                 variant="ghost"

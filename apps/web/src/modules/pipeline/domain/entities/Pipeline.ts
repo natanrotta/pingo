@@ -3,10 +3,9 @@
  * contract is declared once in `@pingo/shared-types`.
  */
 import type {
+  AccountHistoryDTO,
   AssigneeDTO,
   AssigneeFilter,
-  DealEventDTO,
-  DealHistoryDTO,
   LostReasonDTO,
   SetAssigneeRequestDTO,
   CreateDealRequestDTO,
@@ -14,6 +13,7 @@ import type {
   CreatePipelineRequestDTO,
   DealCardDTO,
   DealFilterDTO,
+  DealNoteDTO,
   DealPageDTO,
   ImportDealsRequestDTO,
   BulkOperationDTO,
@@ -37,6 +37,7 @@ import type {
   PipelineWebhookFieldMapDTO,
   PipelineWebhookTestResultDTO,
   SavePipelineWebhookRequestDTO,
+  SetPipelineWebhookAssigneeRequestDTO,
 } from "@pingo/shared-types";
 
 export type {
@@ -55,6 +56,9 @@ export type PipelineGroup = PipelineGroupDTO;
 export type PipelineGroupWithPipelines = PipelineGroupWithPipelinesDTO;
 export type Pipeline = PipelineDTO;
 export type PipelineSummary = PipelineSummaryDTO;
+/** Whom an inbound webhook gives its leads to: an agent, a member or nobody. */
+export type WebhookAssigneeTarget =
+  SetPipelineWebhookAssigneeRequestDTO["assignee"];
 export type PipelineDetail = PipelineDetailDTO;
 export type PipelineStage = PipelineStageDTO;
 /** A stage on the board or in the editor, with how many deals it holds. */
@@ -87,9 +91,10 @@ export type DealAssignee = AssigneeDTO;
 export type DealAssigneeTarget = SetAssigneeRequestDTO["assignee"];
 /** The board's filter by assignee: the user's, nobody's, or one agent's. */
 export type DealAssigneeFilter = AssigneeFilter;
-/** One line of a deal's history. */
-export type DealEvent = DealEventDTO;
-export type DealHistory = DealHistoryDTO;
+/** What somebody wrote about a deal. */
+export type DealNote = DealNoteDTO;
+/** What happened to a deal. */
+export type DealHistory = AccountHistoryDTO;
 /** An inbound webhook of an origin: each JSON sent to its URL makes a
  *  contact, or a contact and a deal. */
 export type PipelineWebhook = PipelineWebhookDTO;

@@ -1,8 +1,9 @@
+import { SYSTEM_ORIGIN } from "@modules/activity/domain/value-object/actor";
 import { availableCapacity } from "@test/work-capacity";
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import { InMemoryContactsRepository } from "@modules/contacts/test/in-memory-contacts.repository";
 import { InMemoryTagsRepository } from "@modules/contacts/test/in-memory-tags.repository";
-import { fakeCrmEventRecorder } from "@modules/pipeline/test/fake-crm-event-recorder";
+import { fakeDealHistory } from "@modules/pipeline/test/fake-deal-history";
 import { boardWorld } from "@modules/pipeline/test/pipeline-world";
 import { ErrorCodes } from "@shared/error/error-codes";
 import { ImportDealsUseCase } from "./import-deals.use-case";
@@ -11,7 +12,7 @@ const origin = userOrigin("u-1", "import");
 
 const setup = async () => {
   const world = await boardWorld();
-  const recorder = fakeCrmEventRecorder();
+  const recorder = fakeDealHistory();
   const contacts = new InMemoryContactsRepository(new InMemoryTagsRepository());
   /** In the base and on the deals' cards alike. */
   const person = async (name: string, accountId = "a") => {
@@ -23,6 +24,7 @@ const setup = async () => {
       phone: null,
       tagIds: [],
       source: "MANUAL",
+      origin: SYSTEM_ORIGIN,
     });
     world.deals.addContact({ id: contact.id, accountId, name });
     return contact.id;
@@ -109,15 +111,20 @@ describe("ImportDealsUseCase", () => {
       stageId: base.id,
       contactIds: [ana, bia],
     });
-    const jobs = recorder.jobs();
-    expect(jobs.map((job) => job.contactId)).toEqual([ana, bia]);
-    expect(new Set(recorder.calls().map(([, , { key }]) => key)).size).toBe(2);
-    for (const job of jobs) {
-      expect(deals.rows.get(job.dealId)?.contactId).toBe(job.contactId);
-      expect(job).toMatchObject({
-        type: "deal_created",
-        source: "import",
-        actorUserId: "u-1",
+    const { events } = recorder;
+    expect(events.map((event) => event.contactId)).toEqual([ana, bia]);
+    // One mass operation: every deal has its line, all of the same batch.
+    const [batch] = events.map((event) => event.origin.batchId);
+    expect(batch).toEqual(expect.any(String));
+    for (const event of events) {
+      expect(deals.rows.get(event.dealId!)?.contactId).toBe(event.contactId);
+      expect(event).toMatchObject({
+        type: "deal.created",
+        origin: {
+          actor: { type: "user", userId: "u-1" },
+          source: "import",
+          batchId: batch,
+        },
         payload: {
           pipelineId,
           pipelineName: "Inbound",

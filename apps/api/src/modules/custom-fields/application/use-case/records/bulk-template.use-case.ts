@@ -1,5 +1,9 @@
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
+import {
+  type ChangeOrigin,
+  inBatch,
+} from "@modules/activity/domain/value-object/actor";
 import type {
   IRecordCustomFieldsRepository,
   RecordRef,
@@ -20,16 +24,20 @@ export class BulkTemplateUseCase {
     ids,
     templateId,
     action,
+    origin,
     beforeEach,
   }: Omit<RecordRef, "id"> & {
     ids: string[];
     templateId: string;
     action: "link" | "unlink";
+    origin: ChangeOrigin;
     beforeEach?: (id: string) => Promise<void>;
   }) {
+    const batch = inBatch(origin, ids.length);
     return runBulk(ids, async (id) => {
       await beforeEach?.(id);
-      if (!(await this.records[action]({ accountId, kind, id }, templateId)))
+      const record = { accountId, kind, id };
+      if (!(await this.records[action](record, templateId, batch)))
         throw recordNotFound(kind);
     });
   }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import type { AssigneeResponseDTO } from "@pingo/shared-types";
-import { userOrigin } from "@modules/ai-actions/domain/value-object/actor";
+import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import type { SetChatAssigneeDTO } from "@modules/conversations/application/dto/conversation.dto";
 import {
   DeleteMessageUseCase,
@@ -64,7 +64,10 @@ export class ConversationController {
   /** "Apagar conversa": out of the inbox, in Pingo only. */
   async deleteChat(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    await container.resolve(DeleteChatUseCase).execute(req.auth.accountId, id);
+    const { accountId, userId } = req.auth;
+    await container
+      .resolve(DeleteChatUseCase)
+      .execute(accountId, id, userOrigin(userId));
     return res.status(204).send();
   }
 
