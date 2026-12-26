@@ -17,6 +17,7 @@ import { z } from "zod";
 import {
   AI_ACTION_STATUSES,
   AI_ACTION_VALID_HOURS,
+  MAX_WORK_EVENTS,
   isFeatureActive,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -393,8 +394,7 @@ export const AGENTS_TOOLS: WhatsAppTool[] = [
     name: "work_next",
     hints: ADDS,
     title: "Take the next work",
-    description:
-      "Takes the next work of your queue: a subject (a deal, a contact, a chat, the answer to a request of yours, a mass operation) and what happened to it: eventTypes and the ids of the records say it at once, events has each one, in order. It is yours until reservedUntil, 10 minutes: call work_done when you finish, or it goes back to the queue. For agents without a webhook; with one, the works are sent to it. work null means there is nothing to take now: nextAt says when the next one is due, and paused that your queue is stopped.",
+    description: `Use work_next when you have no webhook. It reserves one work for 10 minutes, until reservedUntil. Call work_done with data.workId before then or the work can be queued again. For agent.work, data.subject identifies a deal, contact, chat, batch or device. data.eventTypes lists the types. data.events includes up to ${MAX_WORK_EVENTS} events in order. Check data.moreEvents and use events_list with batchId for a batch. For action.decided, read data.actionId, decision and result instead. When work is null, check paused and nextAt.`,
     readOnly: false,
     inputSchema: {
       type: "object",

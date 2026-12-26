@@ -38,7 +38,7 @@ export const EVENTS_TOOLS: WhatsAppTool[] = [
         type: "array",
         items: { type: "string", enum: [...ACCOUNT_EVENT_TYPES] },
         description:
-          "Absent: every type but the ones of a message (chat.message_*), of an e-mail (email.*, email_campaign.*) and chats.waiting, which you ask for by name.",
+          "By default, only history events are returned. Request chat.message_*, scheduled_message.*, email.*, email_campaign.* and chats.waiting by their exact names.",
       },
       contactId: { type: "string", description: "From contacts_list." },
       dealId: { type: "string", description: "From deals_list." },

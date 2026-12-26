@@ -18,6 +18,7 @@ import {
   WebhookDelivery,
 } from "@modules/webhooks/domain/entity/webhook-delivery.entity";
 import type {
+  DeliveryClaim,
   FanOut,
   IWebhookDeliveriesRepository,
   PendingTarget,
@@ -68,6 +69,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
       eventType: row.event_type,
       event: parseJson<EventOf<Work>>(row.payload),
       attempts: row.attempts,
+      nextAttemptAt: row.next_attempt_at,
       lastStatusCode: row.last_status_code,
       lastError: row.last_error,
       createdAt: row.created_at,
@@ -237,7 +239,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
       // it leased. Times are parameters, never now(): the columns hold UTC, and
       // now() would be converted to the time zone of the database session.
       const now = new Date();
-      const [claimed] = await prisma.$queryRaw<{ id: string }[]>`
+      const [claimed] = await prisma.$queryRaw<PrismaDelivery[]>`
         UPDATE webhook_delivery SET
           attempts = attempts + 1,
           next_attempt_at = ${leaseUntil},
@@ -249,12 +251,8 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
             LIMIT 1)
           AND status = 'PENDING'
           AND ${line.open} AND next_attempt_at <= ${now}
-        RETURNING id`;
-      if (!claimed) return null;
-      const row = await prisma.webhook_delivery.findUnique({
-        where: { id: claimed.id },
-      });
-      return row && this.toEntity(row, target);
+        RETURNING *`;
+      return claimed ? this.toEntity(claimed, target) : null;
     } catch (error) {
       throw mapPrismaError(error);
     }
@@ -296,11 +294,13 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
       const rows = await prisma.$queryRaw<
         { device_id: string; hook: string; next_attempt_at: Date }[]
       >`
-        SELECT DISTINCT ON (device_id, hook) device_id, hook, next_attempt_at
-        FROM webhook_delivery
-        WHERE status = 'PENDING' AND ${canDeliverWebhook}
-          AND (${deviceId ?? null}::text IS NULL OR device_id = ${deviceId ?? null})
-        ORDER BY device_id, hook, event_seq
+        SELECT * FROM (
+          SELECT DISTINCT ON (device_id, hook) device_id, hook, next_attempt_at
+          FROM webhook_delivery
+          WHERE status = 'PENDING' AND ${canDeliverWebhook}
+            AND (${deviceId ?? null}::text IS NULL OR device_id = ${deviceId ?? null})
+          ORDER BY device_id, hook, event_seq) AS heads
+        ORDER BY next_attempt_at, device_id, hook
         LIMIT ${limit}`;
       return rows.map((row) => ({
         target: toWork(row),
@@ -341,6 +341,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
           WHERE status = 'PENDING' AND ${canDeliverToAgent}
             AND (${accountId ?? null}::text IS NULL OR g.account_id = ${accountId ?? null})
           ORDER BY g.id, hook, event_seq) AS agents
+        ORDER BY next_attempt_at, account_id, webhook_id, agent_id, subject
         LIMIT ${limit}`;
       return rows.map((row) => ({
         target: row.webhook_id
@@ -357,28 +358,40 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
     }
   }
 
-  async markDelivered(id: string, statusCode: number): Promise<void> {
+  private currentClaim({
+    id,
+    attempts,
+    nextAttemptAt,
+  }: DeliveryClaim): Prisma.webhook_deliveryWhereInput {
+    return { id, status: "PENDING", attempts, next_attempt_at: nextAttemptAt };
+  }
+
+  async markDelivered(
+    claim: DeliveryClaim,
+    statusCode: number,
+  ): Promise<boolean> {
     try {
-      await prisma.webhook_delivery.updateMany({
-        where: { id },
+      const { count } = await prisma.webhook_delivery.updateMany({
+        where: this.currentClaim(claim),
         data: {
           status: "DELIVERED",
           last_status_code: statusCode,
           last_error: null,
         },
       });
+      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
   async markFailed(
-    id: string,
+    claim: DeliveryClaim,
     failure: { statusCode: number | null; error: string; retryAt: Date | null },
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
-      await prisma.webhook_delivery.updateMany({
-        where: { id },
+      const { count } = await prisma.webhook_delivery.updateMany({
+        where: this.currentClaim(claim),
         data: {
           last_status_code: failure.statusCode,
           last_error: failure.error,
@@ -387,6 +400,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
             : { status: "DEAD" }),
         },
       });
+      return count > 0;
     } catch (error) {
       throw mapPrismaError(error);
     }

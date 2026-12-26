@@ -197,6 +197,17 @@ describe.skipIf(noTestDatabase)("an account's events (Postgres)", () => {
     expect(await deliveries.listDeadOfWebhook(work, 50)).toEqual([]);
   });
 
+  it("sweeps due lines before future retries, even with a small limit", async () => {
+    const lines = [await listen(), await listen()].sort((a, b) =>
+      a.webhookId.localeCompare(b.webhookId),
+    );
+    await append();
+    await relay.execute(accountId);
+    await deliveries.claimNext(lines[0]!, new Date(Date.now() + 60_000));
+    const [first] = await deliveries.pendingLines(1, accountId);
+    expect(first?.target).toEqual(lines[1]);
+  });
+
   it("a delivery whose process died goes out again when its lease ends", async () => {
     const work = await listen();
     await append();

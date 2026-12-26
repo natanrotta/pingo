@@ -327,6 +327,8 @@ describe.skipIf(noTestDatabase)("PrismaAiActionsRepository", () => {
       where: { id: agentId },
       data: { hears_since: ago(2 * HOUR) },
     });
+    // Expired before the agent resumed, but processed afterwards.
+    await old("EXPIRED", { at: ago(5 * MINUTE), expires_at: ago(3 * HOUR) });
     const lost = await old("REFUSED", { at: ago(5 * MINUTE) });
     const told = await old("EXECUTED", { at: ago(5 * MINUTE) });
     await prisma.agent_work.create({

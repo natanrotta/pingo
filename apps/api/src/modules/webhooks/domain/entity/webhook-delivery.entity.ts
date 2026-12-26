@@ -26,6 +26,7 @@ export interface WebhookDeliveryProps<
   /** null when it cannot be opened any more (the key was changed). */
   event: EventOf<Work> | null;
   attempts: number;
+  nextAttemptAt: Date;
   lastStatusCode: number | null;
   lastError: string | null;
   createdAt: Date;
@@ -58,6 +59,11 @@ export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
   /** Attempts already made, the one in progress included. */
   get attempts(): number {
     return this.props.attempts;
+  }
+
+  /** On a claimed delivery this is the end of the lease. */
+  get nextAttemptAt(): Date {
+    return this.props.nextAttemptAt;
   }
 
   public toJSON(): DeliveryJSON<Work> {

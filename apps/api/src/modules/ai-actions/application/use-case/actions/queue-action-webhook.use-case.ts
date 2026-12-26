@@ -32,7 +32,12 @@ export class QueueActionWebhookUseCase {
     if (!action || !decisionOf(action)) return;
     const { agentId } = action;
     const agent = await this.agents.findById(accountId, agentId);
-    if (!agent?.isWokenBy("action.decided", new Date())) return;
+    // A delayed job may run after the queue was resumed. Use the same
+    // instant as the message, so a pause never replays a past decision.
+    if (
+      !agent?.isWokenBy("action.decided", action.decidedAt ?? action.expiresAt)
+    )
+      return;
     const queue = { accountId, agentId };
     await this.works.addAnswer(queue, actionId);
     await this.jobs.dispatch(queue);

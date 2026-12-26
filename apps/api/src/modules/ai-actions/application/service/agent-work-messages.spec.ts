@@ -155,6 +155,26 @@ describe("AgentWorkMessages", () => {
     });
   });
 
+  it("does not infer a common contact when an event expired during assembly", async () => {
+    const { sut, works, findByIds } = await setup();
+    works.eventIds.mockResolvedValue(["e1", "e2"]);
+    findByIds.mockResolvedValue([event("e2", 2)]);
+    const { data } = await sut.of(
+      queue,
+      waitingWork("w1", {
+        subject: { type: "batch", id: "b1" },
+        eventCount: 2,
+      }),
+      PLATFORM_FEATURES,
+    );
+    expect(data).toMatchObject({
+      events: [{ eventId: "e2" }],
+      moreEvents: 1,
+      contactId: null,
+      dealId: null,
+    });
+  });
+
   it("leaves out what the modules of the reader do not show", async () => {
     const { sut, works, findByIds } = await setup();
     works.eventIds.mockResolvedValue(["e1", "e2"]);

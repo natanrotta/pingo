@@ -152,15 +152,15 @@ export interface AgentWorkDTO {
   eventCount: number;
   /** Times it was sent, or taken with `work_next`. */
   attempts: number;
-  /** Why it failed, was discarded or is held: an `AgentWorkStop`, or what a
-   *  failed delivery says. */
+  /** Why it failed, was discarded or is held. While queued, the last
+   *  delivery error if the webhook is being retried. */
   error: string | null;
   /** What the agent said when it finished. */
   summary: string | null;
   /** What it did about it, the oldest first: the calls that named this work. */
   actions: { id: string; title: string; status: AiActionStatus }[];
   createdAt: string;
-  /** When it goes, while it waits. */
+  /** When it is due. During delivery this is the next retry or lease expiry. */
   dueAt: string;
   deliveredAt: string | null;
   finishedAt: string | null;

@@ -379,6 +379,22 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     });
   });
 
+  it("expiring one work leaves another delivery of the same subject intact", async () => {
+    const subject = deal();
+    const current = await gather(subject, { dueAt: new Date() });
+    await works.send(queue, await dueNow(), {
+      ...message,
+      eventId: current.id,
+    });
+    const waiting = await gather(subject);
+    await works.discardStale(new Date());
+    expect((await works.findById(queue, waiting.id))?.state).toBe("discarded");
+    const where = { agent_id: queue.agentId, event_id: current.id };
+    expect(await prisma.webhook_delivery.count({ where })).toBe(1);
+    await works.discardStale(new Date(Date.now() + 8 * 86400000));
+    expect(await prisma.webhook_delivery.count({ where })).toBe(0);
+  });
+
   it("puts away what nobody will take, and says why", async () => {
     const now = new Date();
     const off = await addAgent();

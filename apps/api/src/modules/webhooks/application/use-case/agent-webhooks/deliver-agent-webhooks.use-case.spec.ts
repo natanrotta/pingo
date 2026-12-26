@@ -55,7 +55,7 @@ const setup = ({
     await sut.execute(work);
     return delivery;
   };
-  return { run, send, addEvent, settle, agents, agent };
+  return { run, send, addEvent, settle, agents, agent, deliveries };
 };
 
 describe("DeliverAgentWebhooksUseCase", () => {
@@ -80,6 +80,25 @@ describe("DeliverAgentWebhooksUseCase", () => {
       attempts: 1,
       failure: null,
     });
+  });
+
+  it("ignores late acceptance and refusal for the work and action history", async () => {
+    const accepted = setup();
+    accepted.deliveries.markDelivered.mockResolvedValueOnce(false);
+    const gone = setup({
+      answer: {
+        ok: false,
+        retryable: false,
+        statusCode: 410,
+        error: "http_error",
+      },
+    });
+    gone.deliveries.markFailed.mockResolvedValueOnce(false);
+    for (const { run, settle, addEvent } of [accepted, gone]) {
+      await run();
+      expect(settle).not.toHaveBeenCalled();
+      expect(addEvent).not.toHaveBeenCalled();
+    }
   });
 
   it("writes in the action only the attempt that gives up", async () => {

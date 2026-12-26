@@ -69,6 +69,19 @@ describe("QueueActionWebhookUseCase", () => {
     expect(late.works.addAnswer).toHaveBeenCalledOnce();
   });
 
+  it("does not replay a decision from before the queue resumed", async () => {
+    const { actions, actionId, answerIt, works, jobs, run } = await setup({
+      hearsSince: new Date("2026-12-24T12:00:00Z"),
+    });
+    await answerIt("refused");
+    actions.rows.find(({ id }) => id === actionId)!.decidedAt = new Date(
+      "2026-12-24T11:59:59Z",
+    );
+    await run();
+    expect(works.addAnswer).not.toHaveBeenCalled();
+    expect(jobs.dispatch).not.toHaveBeenCalled();
+  });
+
   it("tells nothing before an answer", async () => {
     const { run, works } = await setup();
     await run();

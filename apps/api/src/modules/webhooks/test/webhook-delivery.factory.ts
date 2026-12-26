@@ -46,6 +46,7 @@ export function makeDelivery<Work extends AnyDeliveryWork>(
     eventType: "message.status",
     event: { eventId: `evt_${sequence}` } as unknown as EventOf<Work>,
     attempts: 1,
+    nextAttemptAt: new Date("2025-01-01T00:01:00Z"),
     lastStatusCode: null,
     lastError: null,
     createdAt: new Date("2025-01-01"),

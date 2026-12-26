@@ -635,6 +635,8 @@ export class PrismaAiActionsRepository implements IAiActionsRepository {
           AND a.updated_at > ${from} AND a.updated_at <= ${until}
           AND g.active AND g.deleted_at IS NULL AND g.queue_paused_at IS NULL
           AND g.hears_since <= a.updated_at
+          AND g.hears_since <= COALESCE(a.decided_at, a.expires_at,
+            a.created_at + make_interval(hours => ${AI_ACTION_VALID_HOURS}::int))
           AND COALESCE(g.hears ->> 'action.decided', 'true') <> 'false'
           AND NOT EXISTS (SELECT 1 FROM agent_work w
             WHERE w.agent_id = a.agent_id AND w.subject_id = a.id)

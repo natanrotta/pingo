@@ -79,10 +79,13 @@ export class AgentWorkMessages {
     }
     const ids = await this.works.eventIds(queue, workId);
     const reader = new EventReader(modules);
-    const events = (await this.events.findByIds(accountId, ids))
+    const found = await this.events.findByIds(accountId, ids);
+    const events = found
       .filter((event) => reader.reads(event))
       .map((event) => toEventMessage(event, event.seq));
-    const moreEvents = Math.max(0, eventCount - ids.length);
+    // Retention can remove a linked event between the two reads. Count
+    // missing rows, but never disclose events hidden by the reader's modules.
+    const moreEvents = Math.max(0, eventCount - found.length);
     return {
       eventId: workId,
       type: "agent.work",

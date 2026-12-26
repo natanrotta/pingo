@@ -22,6 +22,8 @@ export async function queueAgentDelivery(
     payload: JSON.stringify(body),
     status: "PENDING" as const,
     attempts: 0,
+    last_status_code: null,
+    last_error: null,
     next_attempt_at: now,
     created_at: now,
   };

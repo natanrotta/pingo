@@ -64,7 +64,7 @@ const withEvents = {
         select: { id: true, type: true, payload: true, occurred_at: true },
       },
     },
-    orderBy: { event: { ordinal: "asc" } },
+    orderBy: [{ event: { seq: "asc" } }, { event: { ordinal: "asc" } }],
     take: SHOWN_EVENTS,
   },
   actions: {
@@ -75,6 +75,9 @@ const withEvents = {
 } satisfies Prisma.agent_workInclude;
 
 type WorkRow = Prisma.agent_workGetPayload<{ include: typeof withEvents }>;
+
+const deliveryEventId = (row: WorkRow): string =>
+  row.subject_type === "action" ? `${row.subject_id}:decided` : row.id;
 
 /** A work is of who reads something of what it tells. The answer to a request
  *  is its agent's. */
@@ -197,47 +200,73 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     });
   }
 
+  /** During retries the current attempt lives on the delivery. Read just
+   *  those counters for this page, never the body or the destination. */
+  private async pendingAttempts(accountId: string, rows: WorkRow[]) {
+    const sending = rows.filter((row) => row.status === "sending");
+    if (!sending.length) return null;
+    const deliveries = await prisma.webhook_delivery.findMany({
+      where: {
+        agent: { account_id: accountId },
+        agent_id: sending[0]!.agent_id,
+        event_id: { in: sending.map(deliveryEventId) },
+        status: "PENDING",
+      },
+      select: {
+        event_id: true,
+        attempts: true,
+        next_attempt_at: true,
+        last_error: true,
+      },
+    });
+    return new Map(
+      deliveries.map((delivery) => [delivery.event_id!, delivery]),
+    );
+  }
+
   private async toEntities(
     accountId: string,
     rows: WorkRow[],
     modules?: readonly PlatformFeature[],
   ): Promise<AgentWork[]> {
-    const labels = await labelsOfWorks(accountId, rows.map(subjectOf), modules);
+    const [labels, pending] = await Promise.all([
+      labelsOfWorks(accountId, rows.map(subjectOf), modules),
+      this.pendingAttempts(accountId, rows),
+    ]);
     const reader = modules && new EventReader(modules);
-    return rows.map(
-      (row) =>
-        new AgentWork({
-          id: row.id,
-          subject: subjectOf(row),
-          label: labels.get(row.subject_id) ?? null,
-          state: row.status as AgentWorkState,
-          events: row.events
-            .map(({ event }) => ({
-              id: event.id,
-              type: event.type as AccountEventType,
-              payload:
-                event.payload as unknown as AccountEventRecord["payload"],
-              occurredAt: event.occurred_at,
-            }))
-            .filter((event) => !reader || reader.reads(event))
-            .map(({ payload: _, ...event }) => event),
-          eventTypes: (row.event_types as AccountEventType[]).filter(
-            (type) => !reader || reader.types.includes(type),
-          ),
-          eventCount: row.event_count,
-          dueAt: row.due_at,
-          attempts: row.attempts,
-          error: row.error,
-          summary: row.summary,
-          actions: row.actions.map(({ status, ...action }) => ({
-            ...action,
-            status: status.toLowerCase() as AiActionStatus,
-          })),
-          createdAt: row.created_at,
-          deliveredAt: row.delivered_at,
-          finishedAt: row.finished_at,
-        }),
-    );
+    return rows.map((row) => {
+      const attempt = pending?.get(deliveryEventId(row));
+      return new AgentWork({
+        id: row.id,
+        subject: subjectOf(row),
+        label: labels.get(row.subject_id) ?? null,
+        state: row.status as AgentWorkState,
+        events: row.events
+          .map(({ event }) => ({
+            id: event.id,
+            type: event.type as AccountEventType,
+            payload: event.payload as unknown as AccountEventRecord["payload"],
+            occurredAt: event.occurred_at,
+          }))
+          .filter((event) => !reader || reader.reads(event))
+          .map(({ payload: _, ...event }) => event),
+        eventTypes: (row.event_types as AccountEventType[]).filter(
+          (type) => !reader || reader.types.includes(type),
+        ),
+        eventCount: row.event_count,
+        dueAt: attempt?.next_attempt_at ?? row.due_at,
+        attempts: attempt?.attempts ?? row.attempts,
+        error: attempt?.attempts ? attempt.last_error : row.error,
+        summary: row.summary,
+        actions: row.actions.map(({ status, ...action }) => ({
+          ...action,
+          status: status.toLowerCase() as AiActionStatus,
+        })),
+        createdAt: row.created_at,
+        deliveredAt: row.delivered_at,
+        finishedAt: row.finished_at,
+      });
+    });
   }
 
   count({
@@ -654,11 +683,12 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
               OR g.queue_paused_at IS NOT NULL OR on_now.modules < 2
               OR w.due_at <= ${old})
           RETURNING w.agent_id, w.subject_type, w.subject_id,
-            w.subject_type || ':' || w.subject_id AS line),
+            CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided'
+                 ELSE w.id END AS event_id),
         untold AS (${untellWaiting(Prisma.sql`
           SELECT agent_id, subject_id FROM gone WHERE subject_type = 'device'`)})
         DELETE FROM webhook_delivery d USING gone
-        WHERE d.agent_id = gone.agent_id AND d.hook = gone.line
+        WHERE d.agent_id = gone.agent_id AND d.event_id = gone.event_id
           AND d.status = 'PENDING'`,
     );
   }
@@ -682,7 +712,7 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         LEFT JOIN LATERAL (
           SELECT * FROM webhook_delivery
           WHERE agent_id = w.agent_id
-            AND event_id IN (w.id, w.subject_id || ':decided')
+            AND event_id = CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided' ELSE w.id END
           ORDER BY updated_at DESC LIMIT 1) d ON true
         WHERE w.status = 'sending' AND w.sent_at <= ${before}
           AND (d.id IS NULL

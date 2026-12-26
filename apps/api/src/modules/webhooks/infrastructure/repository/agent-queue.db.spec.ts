@@ -508,6 +508,52 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     ]);
   });
 
+  it("shows the pending retry and accepts only the new claim after URL rotation", async () => {
+    const agent = await addAgent("a");
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const line = { ...queue, subject: `deal:${dealId}` };
+    const first = (await deliveries.claimNext(
+      line,
+      new Date(Date.now() + 35000),
+    ))!;
+    const retryAt = new Date(Date.now() + 10000);
+    expect(
+      await deliveries.markFailed(first, {
+        error: "http_error",
+        statusCode: 503,
+        retryAt,
+      }),
+    ).toBe(true);
+    const list = async () =>
+      (await works.list(queue, { limit: 10 })).items[0]!.toJSON();
+    expect(await list()).toMatchObject({
+      status: "queued",
+      attempts: 1,
+      dueAt: retryAt.toISOString(),
+      error: "http_error",
+      canResend: false,
+    });
+    await agents.update(accountId, agent.id, {
+      responseWebhookUrl: "https://new.example.com/hook",
+      responseWebhookSecret: cipher.seal(
+        agentWebhookSecretContext(agent.id),
+        "new",
+      ),
+    });
+    expect(await list()).toMatchObject({ attempts: 0, error: null });
+    const current = (await deliveries.claimNext(
+      line,
+      new Date(Date.now() + 60000),
+    ))!;
+    expect(current.attempts).toBe(first.attempts);
+    expect(await deliveries.markDelivered(first, 200)).toBe(false);
+    expect(await deliveries.markDelivered(current, 202)).toBe(true);
+  });
+
   it("a delivery that ended and was not settled does not hold its subject", async () => {
     const agent = await addAgent("a");
     const queue = { accountId, agentId: agent.id };
