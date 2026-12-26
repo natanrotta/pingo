@@ -64,6 +64,15 @@ shell (or `make VAR=…`) wins over it. A target whose host is unset fails befor
 
    They have to be **build** variables: Vite reads them during the build, so a change needs a new build. The production
    branch is `main`. Node comes from `.nvmrc`, and Yarn from `packageManager` in `package.json`.
+   On pull requests, the GitHub Actions job packages both the version and the deployment
+   with Wrangler in dry-run mode. This does not publish a preview. If the separate
+   **Workers Builds: pingo** check fails, open its build log using the Cloudflare
+   account that owns the Worker. Check the commit and distinguish dependency
+   installation, `yarn build:web`, and the preview command. If branch builds are
+   enabled, review the preview command, the build token and the Worker name in
+   **Settings → Builds**. Keep the production deploy command on `main` only.
+   Do not change the production domain or publish a preview URL just to test the bundle.
+
    Then add the custom domain in the Worker's settings: `WEB_URL`, which can be the domain itself or a subdomain such
    as `app.<domain>`. The login only works there: its cookies belong to `.<domain>`, so `*.workers.dev` cannot sign in.
 
