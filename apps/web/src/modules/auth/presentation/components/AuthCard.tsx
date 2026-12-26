@@ -1,3 +1,4 @@
+import { SectionCard } from "@/shared/components/ui/SectionCard";
 import { useRef, type PropsWithChildren } from "react";
 import { Box, Heading, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -42,14 +43,7 @@ export function AuthCard({
   return (
     // A panel on the canvas, like every card of the app.
     <Box ref={rootRef} w="full">
-      <Box
-        bg="bg.surface"
-        borderWidth="1px"
-        borderColor="border.subtle"
-        borderRadius="2xl"
-        boxShadow="shadow.card"
-        p={{ base: 6, md: 8 }}
-      >
+      <SectionCard animateOnMount={false} p={{ base: 6, md: 8 }}>
         <Stack gap={isSplit ? 1.5 : 2} mb={isSplit ? 7 : 6}>
           {!isSplit && (
             <Text textStyle="label" color="text.brand">
@@ -64,7 +58,7 @@ export function AuthCard({
           </Text>
         </Stack>
         {children}
-      </Box>
+      </SectionCard>
     </Box>
   );
 }

@@ -1,14 +1,6 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { memo, useEffect, useId, useRef, type Ref } from "react";
-import {
-  Box,
-  Button,
-  chakra,
-  Flex,
-  Icon,
-  Spinner,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   FACEBOOK_BLUE,
@@ -85,7 +77,7 @@ export function MetaSignupSection({
             py={8}
             textAlign="center"
           >
-            <Spinner size="sm" color="text.muted" aria-hidden />
+            <LoadingIndicator size="sm" muted decorative />
             <Text fontSize="sm" color="text.secondary">
               {t(
                 state.phase === "login"

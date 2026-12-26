@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Box, chakra, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
 import { gsap } from "@/shared/lib/motion/gsapRuntime";
@@ -427,9 +428,9 @@ function EditableStage({ stage, index, total, isNew, onChange, onMove, onRemove 
           />
         </Flex>
         {isEmpty ? (
-          <Text fontSize="xs" color="status.error.fg" role="alert">
+          <FieldError>
             {t("errors.nameRequired")}
-          </Text>
+          </FieldError>
         ) : null}
       </Stack>
       <Preview count={stage.dealCount} />

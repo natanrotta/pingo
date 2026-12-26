@@ -1,14 +1,7 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { LoadMoreFooter } from "./LoadMoreFooter";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
-import {
-  Box,
-  chakra,
-  Flex,
-  Icon,
-  Spinner,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { Box, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { FIELD_HEIGHT, fieldBase } from "@pingo/theme";
 import { useTranslation } from "react-i18next";
 import {
@@ -252,7 +245,7 @@ export function SearchSelect<T>({
           >
             {isLoading ? (
               <Flex justify="center" align="center" flex="1" minH="16">
-                <Spinner size="sm" color="text.muted" />
+                <LoadingIndicator size="sm" muted />
               </Flex>
             ) : items.length === 0 ? (
               <Flex justify="center" align="center" flex="1" minH="16" px="3">
@@ -333,7 +326,7 @@ export function SearchSelect<T>({
                     outline="none"
                     _placeholder={{ color: "text.muted" }}
                   />
-                  {isCreating ? <Spinner size="xs" color="text.muted" /> : null}
+                  {isCreating ? <LoadingIndicator size="xs" muted /> : null}
                   <chakra.button
                     type="button"
                     fontSize="xs"
@@ -371,7 +364,11 @@ export function SearchSelect<T>({
                   }
                   data-cy="search-select-create"
                 >
-                  {isCreating ? <Spinner size="xs" /> : <FiPlus aria-hidden />}
+                  {isCreating ? (
+                    <LoadingIndicator size="xs" />
+                  ) : (
+                    <FiPlus aria-hidden />
+                  )}
                   <Text as="span" truncate>
                     {offersTyped
                       ? t("searchSelect.createNamed", { label: typed })

@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { Button, Flex, Stack, Text, useDisclosure } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -49,11 +50,7 @@ export function SandboxTemplateField({
           fileName={value.headerMedia?.fileName}
         />
       )}
-      {error && (
-        <Text role="alert" fontSize="xs" color="status.error.fg">
-          {error}
-        </Text>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <TemplatePicker
         deviceId={deviceId}
         isOpen={picker.open}

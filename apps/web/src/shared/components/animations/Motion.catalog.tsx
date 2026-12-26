@@ -4,8 +4,8 @@ import { FiGrid, FiInbox } from "@/shared/components/icons";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { useCascade } from "@/shared/lib/motion";
-import { StyleguideLabel } from "./StyleguideLabel";
-import { StyleguideSection } from "./StyleguideSection";
+import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
+import type { CatalogEntry } from "@/shared/components/catalog/entry";
 
 const CASCADE_ITEMS = ["Primeiro", "Segundo", "Terceiro", "Quarto"];
 
@@ -15,13 +15,13 @@ const CASCADE_ITEMS = ["Primeiro", "Segundo", "Terceiro", "Quarto"];
  * picture in both sizes. The sliding indicators live with their components
  * (tabs, segmented control). All of it stands still under reduced motion.
  */
-export function MotionSection() {
+function MotionSection() {
   const [round, setRound] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   useCascade(listRef, round, (root) => root.children);
 
   return (
-    <StyleguideSection id="motion" title="Movimento">
+    <>
       <Stack gap={6}>
         <Flex gap={6} align="flex-start" wrap="wrap">
           <Stack gap={2}>
@@ -74,6 +74,17 @@ export function MotionSection() {
           />
         </SimpleGrid>
       </Stack>
-    </StyleguideSection>
+    </>
   );
 }
+
+export default {
+  id: "motion",
+  title: "Movimento",
+  group: "fundamentos",
+  components: ["PageTransition"],
+  description: "Entrada das páginas, cascata da lista e estados vazios.",
+  rule: "Respeite a preferência por movimento reduzido. Use os tempos do tema.",
+  order: 90,
+  Preview: MotionSection,
+} satisfies CatalogEntry;

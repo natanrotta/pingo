@@ -13,8 +13,8 @@ import {
   AssigneeMenu,
   type AssigneeTarget,
 } from "@/shared/components/ui/AssigneeMenu";
-import { StyleguideLabel } from "./StyleguideLabel";
-import { StyleguideSection } from "./StyleguideSection";
+import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
+import type { CatalogEntry } from "@/shared/components/catalog/entry";
 
 const AGENTS: AgentRefDTO[] = [
   { id: "a1", name: "SDR Bot", color: 0 },
@@ -197,15 +197,32 @@ function NavCounts() {
   );
 }
 
-export function AgentsSection() {
+function AgentsSection() {
   return (
-    <StyleguideSection id="agents" title="Agentes e responsável">
+    <>
       <Stack gap={8}>
         <Avatars />
         <AssigneeMenus />
         <Banners />
         <NavCounts />
       </Stack>
-    </StyleguideSection>
+    </>
   );
 }
+
+export default {
+  id: "agents",
+  title: "Agentes e responsável",
+  group: "dados",
+  components: [
+    "AgentAvatar",
+    "AssigneeAvatar",
+    "AssigneeMenu",
+    "AgentBanner",
+    "NavCount",
+  ],
+  description: "Agentes, responsáveis e contadores de pendências.",
+  rule: "Distinga a pessoa conectada, um agente e a ausência de responsável.",
+  order: 120,
+  Preview: AgentsSection,
+} satisfies CatalogEntry;

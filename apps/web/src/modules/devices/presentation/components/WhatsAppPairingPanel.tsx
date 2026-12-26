@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -5,7 +6,6 @@ import {
   Icon,
   Image,
   Skeleton,
-  Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
@@ -141,7 +141,7 @@ export function WhatsAppPairingPanel({
                 {t("qr.useCode")}
               </Button>
               <Flex align="center" gap="1.5" color="text.muted" fontSize="xs">
-                <Spinner size="xs" aria-hidden />
+                <LoadingIndicator size="xs" decorative />
                 <Text>{t("detail.pairing.renews")}</Text>
               </Flex>
             </Flex>

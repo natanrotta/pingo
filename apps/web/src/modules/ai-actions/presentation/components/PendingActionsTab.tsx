@@ -3,7 +3,7 @@ import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { retryDeadline } from "@/core/errors/AppError";
 import { useCallback, useMemo, useState } from "react";
 import { isAiActionRunning } from "@pingo/shared-types";
-import { Button, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiGrid, FiList, FiSearch } from "@/shared/components/icons";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
@@ -13,7 +13,8 @@ import {
   type DataTableGroup,
 } from "@/shared/components/ui/DataTable";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import { Notice } from "@/shared/components/ui/Notice";
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
+import { LoadMoreButton } from "@/shared/components/ui/LoadMoreButton";
 import { Panel } from "@/shared/components/ui/Panel";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
@@ -203,19 +204,15 @@ export function PendingActionsTab({
         {query.isPending ? (
           <TableSkeleton rows={4} columns={4} />
         ) : query.isError && !query.data ? (
-          <Flex p="4" direction="column" gap="2" align="start">
-            <Notice tone="error" title={t("pending.error.title")}>
-              {t("pending.error.description")}
-            </Notice>
-            <Button
-              size="xs"
-              variant="outline"
+          <Box p="4">
+            <RetryNotice
+              title={t("pending.error.title")}
+              description={t("pending.error.description")}
+              retryLabel={t("common:actions.retry")}
               disabled={blocked || query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              {t("common:actions.retry")}
-            </Button>
-          </Flex>
+              onRetry={() => void query.refetch()}
+            />
+          </Box>
         ) : rows.length === 0 ? (
           isFiltered ? (
             <EmptyState
@@ -246,19 +243,15 @@ export function PendingActionsTab({
             footer={
               query.hasNextPage ? (
                 <Flex justify="center" px="4" py="3">
-                  <Button
-                    size="xs"
-                    variant="outline"
+                  <LoadMoreButton
                     disabled={
                       blocked || query.isFetching || query.isPlaceholderData
                     }
-                    onClick={() => void query.fetchNextPage()}
+                    onLoadMore={() => void query.fetchNextPage()}
                     loading={query.isFetchingNextPage}
-                  >
-                    {query.isFetchNextPageError
-                      ? t("common:actions.retry")
-                      : t("list.loadMore")}
-                  </Button>
+                    failed={query.isFetchNextPageError}
+                    label={t("list.loadMore")}
+                  />
                 </Flex>
               ) : undefined
             }

@@ -1,4 +1,5 @@
-import { Button, Flex, Text } from "@chakra-ui/react";
+import { FieldError } from "@/shared/components/forms/FieldError";
+import { Button, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiKey } from "@/shared/components/icons";
 import { Panel } from "@/shared/components/ui/Panel";
@@ -86,9 +87,9 @@ export function DeviceCredentialsPanel({
       }
     >
       {reconnect.problem ? (
-        <Text px="4" py="3" fontSize="sm" color="status.error.fg" role="alert">
+        <FieldError px="4" py="3" fontSize="sm">
           {reconnect.problem}
-        </Text>
+        </FieldError>
       ) : null}
     </Panel>
   );

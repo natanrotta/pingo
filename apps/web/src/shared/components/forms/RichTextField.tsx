@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { type ComponentType, useEffect, useId, useRef } from "react";
 import { Box, chakra, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -270,9 +271,7 @@ export function RichTextField({
         </Box>
       </Box>
       {isTooLong || error ? (
-        <Text fontSize="xs" color="status.error.fg" role="alert">
-          {isTooLong ? t("richText.tooLong") : error}
-        </Text>
+        <FieldError>{isTooLong ? t("richText.tooLong") : error}</FieldError>
       ) : null}
     </Stack>
   );

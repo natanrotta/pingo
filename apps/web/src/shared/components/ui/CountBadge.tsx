@@ -7,12 +7,24 @@ interface CountBadgeProps {
   max?: number;
   /** `solid` (`.badge`): blue, for what waits for the user (unread). `subtle`:
    *  the gray count beside a tab or a title. */
-  variant?: "solid" | "subtle";
+  variant?: "solid" | "subtle" | "navigation";
   /** The accessible text, when the number alone says too little ("3 não lidas"). */
   ariaLabel?: string;
 }
 
 const VARIANTS = {
+  navigation: {
+    position: "absolute",
+    top: "2px",
+    right: "2px",
+    minW: "16px",
+    h: "16px",
+    px: "4px",
+    bg: "bg.nav-dot",
+    color: "bg.backdrop",
+    fontWeight: "600",
+    boxShadow: "shadow.navDot",
+  },
   solid: { bg: "bg.brand.solid", color: "text.onBrand", fontWeight: "600" },
   subtle: { bg: "bg.hover", color: "text.muted", fontWeight: "500" },
 } as const;
@@ -28,7 +40,8 @@ export const CountBadge = memo(function CountBadge({
   const text = count > max ? `${max}+` : String(count);
   return (
     <chakra.span
-      data-cy="count-badge"
+      data-cy={variant === "navigation" ? "nav-count" : "count-badge"}
+      aria-hidden={variant === "navigation" || undefined}
       aria-label={ariaLabel}
       display="inline-flex"
       alignItems="center"

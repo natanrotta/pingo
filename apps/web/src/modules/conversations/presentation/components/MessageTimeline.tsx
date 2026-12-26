@@ -1,3 +1,4 @@
+import { LoadMoreButton } from "@/shared/components/ui/LoadMoreButton";
 import {
   forwardRef,
   useCallback,
@@ -38,21 +39,13 @@ interface EdgeContext {
 /** Above the oldest line: the older page loading, or why it did not. */
 function Header({ context }: { context?: EdgeContext }) {
   const { t } = useTranslation("conversations");
-  const { t: tc } = useTranslation("common");
   if (context?.isOlderError) {
     return (
       <Flex direction="column" align="center" gap="1.5" pt="3" pb="1">
         <chakra.span fontSize="xs" color="text.muted">
           {t("timeline.olderError")}
         </chakra.span>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={context.retryBlocked || context.isLoadingOlder}
-          onClick={context.onLoadOlder}
-        >
-          {tc("actions.retry")}
-        </Button>
+        <LoadMoreButton failed disabled={context.retryBlocked || context.isLoadingOlder} onLoadMore={context.onLoadOlder} />
       </Flex>
     );
   }

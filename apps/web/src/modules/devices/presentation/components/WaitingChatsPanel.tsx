@@ -1,3 +1,4 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { useState } from "react";
 import {
   Box,
@@ -77,7 +78,6 @@ interface WaitingChatsPanelProps {
  */
 export function WaitingChatsPanel({ device }: WaitingChatsPanelProps) {
   const { t } = useTranslation("devices");
-  const { t: tc } = useTranslation("common");
   const { showSuccess } = useNotify();
   const { hasMessagingWindow, hasTemplates } = DEVICE_CAPABILITIES[device.type];
   const form = useFormState<WaitingForm>(formOf(device), validators);
@@ -142,14 +142,12 @@ export function WaitingChatsPanel({ device }: WaitingChatsPanelProps) {
       actions={
         <>
           {canSave ? (
-            <Button
-              size="sm"
-              loading={update.isPending}
+            <SaveButton
+              isDirty={canSave}
               disabled={!form.formData.url.trim()}
+              isSaving={update.isPending}
               onClick={handleSave}
-            >
-              {tc("actions.save")}
-            </Button>
+            />
           ) : null}
           <Switch
             checked={isOpen}

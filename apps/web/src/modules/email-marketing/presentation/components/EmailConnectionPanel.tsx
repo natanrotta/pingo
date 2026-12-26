@@ -1,3 +1,4 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { useState, type FormEvent } from "react";
 import { Box, Button, chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -292,7 +293,6 @@ function QuotaToday() {
 /** "Limite por dia": the sends a day Pingo makes, 1 to the plan's quota. */
 function DailyLimitField({ connection }: { connection: EmailConnection }) {
   const { t } = useTranslation("emailMarketing");
-  const { t: tc } = useTranslation("common");
   const { showSuccess, showError } = useNotify();
   const update = useUpdateEmailSender();
   const [value, setValue] = useState(String(connection.dailyLimit));
@@ -342,15 +342,13 @@ function DailyLimitField({ connection }: { connection: EmailConnection }) {
           />
         </Box>
         {isDirty ? (
-          <Button
+          <SaveButton
             type="submit"
-            size="sm"
             mb="6"
-            loading={update.isPending}
+            isSaving={update.isPending}
+            isDirty={isDirty}
             data-cy="email-daily-limit-save"
-          >
-            {tc("actions.save")}
-          </Button>
+          />
         ) : null}
       </Flex>
     </chakra.form>

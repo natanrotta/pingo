@@ -3,6 +3,8 @@ import { Box, type BoxProps } from "@chakra-ui/react";
 import { MOTION, useEnterOnMount } from "@/shared/lib/motion";
 
 interface SectionCardProps extends Omit<BoxProps, "ref"> {
+  /** Disable when a parent handles the entrance, or for a placeholder. */
+  animateOnMount?: boolean;
   isInteractive?: boolean;
   accentColor?: string;
   variant?: "default" | "sunken";
@@ -25,6 +27,7 @@ const variantStyles = {
 
 function SectionCardComponent({
   children,
+  animateOnMount = true,
   isInteractive = false,
   accentColor,
   variant = "default",
@@ -37,7 +40,7 @@ function SectionCardComponent({
 
   return (
     <Box
-      ref={rootRef}
+      ref={animateOnMount ? rootRef : undefined}
       {...styles}
       borderRadius="2xl"
       p={{ base: 4, md: 5 }}

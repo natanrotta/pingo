@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useRef, useState } from "react";
 import {
   Box,
@@ -207,9 +208,7 @@ export function FieldOptionsEditor({
         </Flex>
       </Box>
       {feedback ? (
-        <Text fontSize="xs" color="status.error.fg" role="alert">
-          {feedback}
-        </Text>
+        <FieldError>{feedback}</FieldError>
       ) : (
         <Text fontSize="xs" color="text.muted">
           {t("field.optionsHint")}

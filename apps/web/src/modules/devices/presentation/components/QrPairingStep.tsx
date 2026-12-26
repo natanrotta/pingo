@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import {
   Box,
   Button,
@@ -6,7 +7,6 @@ import {
   Icon,
   Image,
   Skeleton,
-  Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
@@ -150,7 +150,7 @@ export function QrPairingStep({
                 </Text>
               ) : null}
               <Flex align="center" gap="2" color="text.muted" fontSize="xs">
-                <Spinner size="xs" aria-hidden />
+                <LoadingIndicator size="xs" decorative />
                 <Text>
                   {t(qrDataUrl ? "qr.pair.waiting" : "qr.pair.starting")}
                 </Text>

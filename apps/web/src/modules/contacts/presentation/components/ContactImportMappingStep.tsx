@@ -1,10 +1,7 @@
 import { useMemo } from "react";
 import { Badge, Box, Flex, HStack, Table, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  NativeSelectField,
-  NativeSelectRoot,
-} from "@/components/ui/native-select";
+import { SelectField } from "@/shared/components/forms/SelectField";
 import {
   CONTACT_IMPORT_FIELDS,
   type ContactImportField,
@@ -50,9 +47,7 @@ export function ContactImportMappingStep({
     () =>
       CONTACT_IMPORT_FIELDS.flatMap((field) => {
         const header = headers.find((column) => mapping[column] === field);
-        return header
-          ? [{ field, sourceIndex: headers.indexOf(header) }]
-          : [];
+        return header ? [{ field, sourceIndex: headers.indexOf(header) }] : [];
       }),
     [headers, mapping],
   );
@@ -105,7 +100,11 @@ export function ContactImportMappingStep({
                   {header}
                 </Text>
                 {field && isIdentifierField(field) ? (
-                  <Badge bg="bg.brand.subtle" color="text.brand" fontWeight="500">
+                  <Badge
+                    bg="bg.brand.subtle"
+                    color="text.brand"
+                    fontWeight="500"
+                  >
                     {t("import.mapping.identifierHint")}
                   </Badge>
                 ) : null}
@@ -122,22 +121,21 @@ export function ContactImportMappingStep({
                 ) : null}
               </HStack>
               <Box flex="1">
-                <NativeSelectRoot size="sm">
-                  <NativeSelectField
-                    aria-label={t("import.mapping.fieldFor", { column: header })}
-                    value={field ?? ""}
-                    items={options}
-                    onChange={(event) =>
-                      onChange(
-                        setColumnField(
-                          mapping,
-                          header,
-                          event.currentTarget.value as ContactImportField | "",
-                        ),
-                      )
-                    }
-                  />
-                </NativeSelectRoot>
+                <SelectField
+                  controlSize="sm"
+                  aria-label={t("import.mapping.fieldFor", { column: header })}
+                  value={field ?? ""}
+                  options={options}
+                  onChange={(value) =>
+                    onChange(
+                      setColumnField(
+                        mapping,
+                        header,
+                        value as ContactImportField | "",
+                      ),
+                    )
+                  }
+                />
               </Box>
             </Flex>
           );

@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useState } from "react";
 import { Box, Button, chakra, Flex, SimpleGrid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -165,15 +166,9 @@ export function TemplateFieldsPanel({
             </SimpleGrid>
           </Box>
           {errors.fields ? (
-            <Text
-              pb="6"
-              fontSize="sm"
-              color="status.error.fg"
-              textAlign="center"
-              role="alert"
-            >
+            <FieldError pb="6" fontSize="sm" textAlign="center">
               {t(errors.fields)}
-            </Text>
+            </FieldError>
           ) : null}
         </>
       ) : (

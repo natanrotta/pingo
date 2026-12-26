@@ -1,3 +1,5 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
+import { GroupTile } from "./GroupTile";
 import { useMemo, useState } from "react";
 import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -145,9 +147,9 @@ export function DealCreateModal({
             isInvalid={showRequired}
           />
           {showRequired ? (
-            <Text fontSize="xs" color="status.error.fg" role="alert">
+            <FieldError>
               {t("deals.create.contactRequired")}
-            </Text>
+            </FieldError>
           ) : null}
         </Stack>
         <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="4">
@@ -158,7 +160,7 @@ export function DealCreateModal({
             value={
               originGroup ? (
                 <>
-                  <GroupTile emoji={originGroup.emoji} color={originGroup.color} />
+                  <GroupTile group={originGroup} size="lg" />
                   <Flex minW={0} align="center" gap="2">
                     <Text fontSize="sm" fontWeight="semibold" color="text.primary" truncate>
                       {originName}
@@ -293,26 +295,6 @@ export function DealCreateModal({
         <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>
-  );
-}
-
-function GroupTile({ emoji, color }: { emoji: string; color: string }) {
-  return (
-    <Flex
-      aria-hidden
-      align="center"
-      justify="center"
-      flexShrink={0}
-      boxSize="8"
-      borderRadius="lg"
-      bg={tagTint(color)}
-      borderWidth="1px"
-      borderColor="border.subtle"
-      fontSize="sm"
-      lineHeight="1"
-    >
-      {emoji}
-    </Flex>
   );
 }
 

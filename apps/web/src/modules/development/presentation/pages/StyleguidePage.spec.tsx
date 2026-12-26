@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
-import { BUBBLE_SAMPLES } from "../components/styleguide/bubbleSamples";
+import { BUBBLE_SAMPLES } from "@/shared/components/chat/bubbleSamples";
 
 // The language switch saves the choice on the signed-in user.
 vi.mock("@/modules/auth/presentation/context/useAuth", () => ({

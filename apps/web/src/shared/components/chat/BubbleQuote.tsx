@@ -1,6 +1,6 @@
-import { chakra, Icon } from "@chakra-ui/react";
+import { ReplyLabel } from "./ReplyLabel";
+import { chakra } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { FiCornerUpLeft } from "@/shared/components/icons";
 
 export interface BubbleQuoteData {
   /** Who wrote the quoted message; ours shows as "Você". Unknown: no name. */
@@ -70,18 +70,7 @@ export function BubbleQuote({
         maxW="full"
       >
         {who ? (
-          <chakra.span
-            display="inline-flex"
-            alignItems="center"
-            gap="1"
-            fontSize="2xs"
-            color="chat.meta"
-          >
-            <Icon boxSize="3" aria-hidden>
-              <FiCornerUpLeft />
-            </Icon>
-            {who}
-          </chakra.span>
+          <ReplyLabel>{who}</ReplyLabel>
         ) : null}
         {onOpen ? (
           <chakra.button

@@ -1,7 +1,9 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
+import { RoundCheck } from "@/shared/components/ui/RoundCheck";
 import { retryDeadline } from "@/core/errors/AppError";
 import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
-import { memo, useMemo } from "react";
-import { Box, chakra, Flex, Icon, Text } from "@chakra-ui/react";
+import { useMemo } from "react";
+import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   canHaveRecipients,
@@ -20,7 +22,6 @@ import {
   type AudienceFilter,
   type AudienceSelection,
 } from "@/modules/email-marketing/presentation/utils/newCampaign";
-import { FiCheck } from "@/shared/components/icons";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
 
 interface CampaignAudiencePickerProps {
@@ -32,31 +33,6 @@ interface CampaignAudiencePickerProps {
   }) => void;
   error?: string;
 }
-
-/** A round tick: the choice of a row. */
-const RoundCheck = memo(function RoundCheck({ checked }: { checked: boolean }) {
-  return (
-    <Flex
-      as="span"
-      align="center"
-      justify="center"
-      boxSize="5"
-      flexShrink={0}
-      borderRadius="full"
-      borderWidth="1.5px"
-      borderColor={checked ? "border.brand" : "border.default"}
-      bg={checked ? "bg.brand.solid" : "bg.surface"}
-      color="text.onBrand"
-      aria-hidden
-    >
-      {checked ? (
-        <Icon boxSize="3">
-          <FiCheck />
-        </Icon>
-      ) : null}
-    </Flex>
-  );
-});
 
 /**
  * Step 2 of a new campaign: the contacts with an e-mail, found by name, tags
@@ -312,11 +288,7 @@ export function CampaignAudiencePicker({
           {t("newCampaign.onlyWithEmail")}
         </Text>
       )}
-      {error ? (
-        <Text fontSize="sm" color="status.error.fg" role="alert">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError fontSize="sm">{error}</FieldError> : null}
     </Flex>
   );
 }

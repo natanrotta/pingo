@@ -1,3 +1,4 @@
+import { AuthSubmitButton } from "../components/AuthSubmitButton";
 import { Button, Link, Stack, Text } from "@chakra-ui/react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -91,15 +92,12 @@ export function ResetPasswordPage() {
                   />
                 )}
               />
-              <Button
-                type="submit"
-                size="lg"
+              <AuthSubmitButton
                 loading={isSubmitting}
                 loadingText={t("resetPassword.submitting")}
-                mt={2}
               >
                 {t("resetPassword.submit")}
-              </Button>
+              </AuthSubmitButton>
               <Text color="text.secondary" fontSize="sm" textAlign="center">
                 <Link asChild color="text.brand" fontWeight="600">
                   <RouterLink to={ROUTE_PATHS.signIn}>

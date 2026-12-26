@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useCallback, useMemo, useState } from "react";
 import { Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -175,9 +176,9 @@ export function CreateApiTokenModal({
               ))
             )}
             {errors.agentIds && agents.length > 0 && (
-              <Text role="alert" fontSize="xs" color="status.error.fg">
+              <FieldError>
                 {t("apiToken.create.errors.agentRequired")}
-              </Text>
+              </FieldError>
             )}
           </Stack>
         )}

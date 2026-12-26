@@ -1,7 +1,8 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { memo, useEffect, useRef } from "react";
-import { Button, Flex, Spinner } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { Flex } from "@chakra-ui/react";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 interface LoadMoreFooterProps {
   isLoading: boolean;
@@ -21,7 +22,6 @@ export const LoadMoreFooter = memo(function LoadMoreFooter({
   retryAt = 0,
   onLoadMore,
 }: LoadMoreFooterProps) {
-  const { t } = useTranslation("common");
   const blocked = useRetryBlocked(failed ? retryAt : 0);
   const ref = useRef<HTMLDivElement>(null);
   const load = useRef(onLoadMore);
@@ -66,21 +66,14 @@ export const LoadMoreFooter = memo(function LoadMoreFooter({
   return (
     <Flex ref={ref} justify="center" py="3" data-cy="contacts-load-more">
       {isLoading ? (
-        <Spinner
-          size="sm"
-          color="text.muted"
-          aria-label={t("searchSelect.loading")}
-        />
+        <LoadingIndicator size="sm" muted />
       ) : (
-        <Button
-          disabled={blocked}
-          type="button"
-          size="xs"
+        <LoadMoreButton
           variant="ghost"
-          onClick={onLoadMore}
-        >
-          {failed ? t("actions.retry") : t("searchSelect.loadMore")}
-        </Button>
+          failed={failed}
+          disabled={blocked}
+          onLoadMore={onLoadMore}
+        />
       )}
     </Flex>
   );

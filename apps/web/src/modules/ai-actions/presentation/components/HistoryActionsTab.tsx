@@ -1,7 +1,7 @@
 import { useRetryBlocked } from "@/shared/hooks/useRetryBlocked";
 import { retryDeadline } from "@/core/errors/AppError";
 import { useMemo } from "react";
-import { Button, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import {
@@ -10,7 +10,8 @@ import {
 } from "@/shared/components/ui/DataTable";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FiSearch } from "@/shared/components/icons";
-import { Notice } from "@/shared/components/ui/Notice";
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
+import { LoadMoreButton } from "@/shared/components/ui/LoadMoreButton";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { dayOf } from "@/shared/utils/dayRange";
@@ -134,19 +135,15 @@ export function HistoryActionsTab({
         {query.isPending ? (
           <TableSkeleton rows={6} columns={4} />
         ) : query.isError && !query.data ? (
-          <Flex p="4" direction="column" gap="2" align="start">
-            <Notice tone="error" title={t("history.error.title")}>
-              {t("history.error.description")}
-            </Notice>
-            <Button
-              size="xs"
-              variant="outline"
+          <Box p="4">
+            <RetryNotice
+              title={t("history.error.title")}
+              description={t("history.error.description")}
+              retryLabel={t("common:actions.retry")}
               disabled={blocked || query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              {t("common:actions.retry")}
-            </Button>
-          </Flex>
+              onRetry={() => void query.refetch()}
+            />
+          </Box>
         ) : (
           <DataTable
             ariaLabel={t("history.title")}
@@ -181,19 +178,15 @@ export function HistoryActionsTab({
                   {t("history.count", { count: rows.length })}
                 </Text>
                 {query.hasNextPage ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
+                  <LoadMoreButton
                     disabled={
                       blocked || query.isFetching || query.isPlaceholderData
                     }
-                    onClick={() => void query.fetchNextPage()}
+                    onLoadMore={() => void query.fetchNextPage()}
                     loading={query.isFetchingNextPage}
-                  >
-                    {query.isFetchNextPageError
-                      ? t("common:actions.retry")
-                      : t("list.loadMore")}
-                  </Button>
+                    failed={query.isFetchNextPageError}
+                    label={t("list.loadMore")}
+                  />
                 ) : null}
               </Flex>
             }

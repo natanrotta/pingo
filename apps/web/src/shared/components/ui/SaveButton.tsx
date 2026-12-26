@@ -1,19 +1,23 @@
 import { memo } from "react";
-import { Button } from "@chakra-ui/react";
+import { Button, type ButtonProps } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-interface SaveButtonProps {
+type SaveButtonProps = Pick<ButtonProps, "mt" | "mb" | "flexShrink"> & {
+  "data-cy"?: string;
   isDirty: boolean;
   isSaving: boolean;
-  onClick: () => void;
   label?: string;
-}
+  disabled?: boolean;
+} & (
+    { type?: "button"; onClick: () => void } | { type: "submit"; form?: string }
+  );
 
 function SaveButtonComponent({
   isDirty,
   isSaving,
-  onClick,
+  disabled,
   label,
+  ...props
 }: SaveButtonProps) {
   const { t } = useTranslation("common");
   const resolvedLabel = label ?? t("actions.save");
@@ -23,8 +27,8 @@ function SaveButtonComponent({
       size="sm"
       colorPalette="brand"
       loading={isSaving}
-      onClick={onClick}
-      disabled={!isDirty}
+      disabled={!isDirty || disabled}
+      {...props}
     >
       {resolvedLabel}
     </Button>

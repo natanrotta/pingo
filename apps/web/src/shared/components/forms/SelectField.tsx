@@ -17,6 +17,7 @@ interface SelectFieldProps extends Omit<
 > {
   label?: ReactNode;
   options: SelectOption[];
+  controlSize?: NativeSelect.RootProps["size"];
   value: string;
   error?: string;
   onChange: (value: string) => void;
@@ -27,6 +28,7 @@ interface SelectFieldProps extends Omit<
 function SelectFieldComponent({
   label,
   options,
+  controlSize,
   value,
   error,
   onChange,
@@ -43,7 +45,7 @@ function SelectFieldComponent({
       required={required}
       errorText={error}
     >
-      <NativeSelectRoot disabled={isDisabled}>
+      <NativeSelectRoot disabled={isDisabled} size={controlSize}>
         <NativeSelectField
           value={value}
           onChange={(event) => onChange(event.target.value)}

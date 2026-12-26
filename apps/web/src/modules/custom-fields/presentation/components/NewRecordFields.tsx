@@ -1,9 +1,9 @@
-import { Button, Stack } from "@chakra-ui/react";
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
+import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { LinkTemplateButton } from "@/modules/custom-fields/presentation/components/LinkTemplateButton";
 import { TemplateFields } from "@/modules/custom-fields/presentation/components/TemplateFields";
 import type { NewRecordFieldsState } from "@/modules/custom-fields/presentation/hooks/useNewRecordFields";
-import { Notice } from "@/shared/components/ui/Notice";
 
 interface NewRecordFieldsProps {
   form: NewRecordFieldsState;
@@ -15,22 +15,12 @@ export function NewRecordFields({ form }: NewRecordFieldsProps) {
   const { t } = useTranslation("customFields");
   if (form.isError)
     return (
-      <Notice
-        tone="error"
+      <RetryNotice
         title={t("loadError.title")}
-        action={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={form.refetch}
-          >
-            {t("loadError.retry")}
-          </Button>
-        }
-      >
-        {t("loadError.description")}
-      </Notice>
+        description={t("loadError.description")}
+        retryLabel={t("loadError.retry")}
+        onRetry={form.refetch}
+      />
     );
   if (!form.isReady) return null;
   return (

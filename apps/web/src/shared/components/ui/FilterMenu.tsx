@@ -1,20 +1,9 @@
-import { memo, type ReactNode } from "react";
-import { Button, chakra, Icon } from "@chakra-ui/react";
-import {
-  MenuContent,
-  MenuRadioItem,
-  MenuRadioItemGroup,
-  MenuRoot,
-  MenuTrigger,
-} from "@/components/ui/menu";
+import { memo } from "react";
+import { Button, Icon } from "@chakra-ui/react";
+import { InlineSelect, type InlineSelectOption } from "./InlineSelect";
 import { FiChevronDown, type IconType } from "@/shared/components/icons";
 
-export interface FilterMenuOption<T extends string> {
-  value: T;
-  label: string;
-  /** A 16px logo or a status dot before the label. */
-  icon?: ReactNode;
-}
+export type { InlineSelectOption as FilterMenuOption } from "./InlineSelect";
 
 interface FilterMenuProps<T extends string> {
   /** What it filters ("Canal"): the button's text while nothing is chosen. */
@@ -24,7 +13,7 @@ interface FilterMenuProps<T extends string> {
   value: T;
   /** The option that filters nothing out ("Todos"). */
   allValue: T;
-  options: FilterMenuOption<T>[];
+  options: InlineSelectOption<T>[];
   onChange: (value: T) => void;
   dataCy?: string;
   /** `false` inside a modal: the list renders in the dialog, not over it. */
@@ -50,8 +39,14 @@ function FilterMenuComponent<T extends string>({
   const isActive = value !== allValue && selected !== undefined;
 
   return (
-    <MenuRoot positioning={{ placement: "bottom-end" }}>
-      <MenuTrigger asChild>
+    <InlineSelect
+      variant="menu"
+      ariaLabel={label}
+      value={value}
+      options={options}
+      onChange={onChange}
+      portalled={portalled}
+      trigger={
         <Button
           variant="outline"
           data-cy={dataCy}
@@ -73,34 +68,8 @@ function FilterMenuComponent<T extends string>({
             <FiChevronDown />
           </Icon>
         </Button>
-      </MenuTrigger>
-      <MenuContent minW="220px" p="1.5" borderRadius="xl" portalled={portalled}>
-        <MenuRadioItemGroup
-          value={value}
-          // Only offered values reach here.
-          onValueChange={(details) => onChange(details.value as T)}
-        >
-          {options.map((option) => (
-            <MenuRadioItem
-              key={option.value}
-              value={option.value}
-              minH="9"
-              px="2.5"
-              gap="2.5"
-              borderRadius="lg"
-              fontSize="sm"
-            >
-              {option.icon ? (
-                <chakra.span display="inline-flex" flexShrink={0} aria-hidden>
-                  {option.icon}
-                </chakra.span>
-              ) : null}
-              <chakra.span truncate>{option.label}</chakra.span>
-            </MenuRadioItem>
-          ))}
-        </MenuRadioItemGroup>
-      </MenuContent>
-    </MenuRoot>
+      }
+    />
   );
 }
 

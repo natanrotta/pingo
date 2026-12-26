@@ -1,3 +1,4 @@
+import { CalendarContent } from "@/components/ui/calendar";
 import { memo, useMemo } from "react";
 import { Box, DatePicker, parseDate } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -58,26 +59,7 @@ export const DayRangeCalendar = memo(function DayRangeCalendar({
         }
         aria-label={ariaLabel}
       >
-        <DatePicker.Content
-          unstyled
-          w="full"
-          display="flex"
-          flexDirection="column"
-          gap="1"
-        >
-          <DatePicker.View view="day">
-            <DatePicker.Header />
-            <DatePicker.DayTable />
-          </DatePicker.View>
-          <DatePicker.View view="month">
-            <DatePicker.Header />
-            <DatePicker.MonthTable />
-          </DatePicker.View>
-          <DatePicker.View view="year">
-            <DatePicker.Header />
-            <DatePicker.YearTable />
-          </DatePicker.View>
-        </DatePicker.Content>
+        <CalendarContent gap="1" />
       </DatePicker.Root>
     </Box>
   );

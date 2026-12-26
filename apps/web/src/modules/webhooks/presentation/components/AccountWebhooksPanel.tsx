@@ -1,3 +1,4 @@
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
 import { useCallback, useState } from "react";
 import { Box, Button, Flex, Icon, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,6 @@ import { FiBookOpen, FiPlus, FiWebhook } from "@/shared/components/icons";
 import { DelayedSkeleton } from "@/shared/components/skeletons/DelayedSkeleton";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { ToneTile } from "@/shared/components/ui/ToneTile";
 import { useNotify } from "@/shared/hooks/useNotify";
@@ -99,21 +99,12 @@ export function AccountWebhooksPanel() {
           </DelayedSkeleton>
         ) : query.isError ? (
           <Box p="4">
-            <Notice
-              tone="error"
+            <RetryNotice
               title={t("loadError.title")}
-              action={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void query.refetch()}
-                >
-                  {t("loadError.retry")}
-                </Button>
-              }
-            >
-              {t("loadError.description")}
-            </Notice>
+              description={t("loadError.description")}
+              retryLabel={t("loadError.retry")}
+              onRetry={() => void query.refetch()}
+            />
           </Box>
         ) : webhooks.length === 0 ? (
           <EmptyState

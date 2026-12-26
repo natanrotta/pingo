@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { Button, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiPaperclip } from "@/shared/components/icons";
@@ -55,9 +56,7 @@ export function MediaUploadField({
       )}
       <MediaUploadStatus {...upload} />
       {error && !upload.error && !upload.media ? (
-        <Text role="alert" fontSize="xs" color="status.error.fg">
-          {upload.file ? t("file.wait") : error}
-        </Text>
+        <FieldError>{upload.file ? t("file.wait") : error}</FieldError>
       ) : (
         <Text textStyle="caption" color="text.muted">
           {t(`file.limits.${type}`, { max: maxMegabytes(type) })}

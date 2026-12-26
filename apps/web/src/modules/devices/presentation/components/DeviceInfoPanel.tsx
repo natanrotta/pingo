@@ -1,3 +1,4 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Box, Button, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -137,7 +138,6 @@ function DeviceImageRow({ device }: DeviceInfoPanelProps) {
 
 function DeviceNameForm({ device }: DeviceInfoPanelProps) {
   const { t } = useTranslation("devices");
-  const { t: tc } = useTranslation("common");
   const { showSuccess } = useNotify();
   const rename = useRenameDevice(device.id);
   // `null` while untouched: then the field follows the saved name.
@@ -184,15 +184,13 @@ function DeviceNameForm({ device }: DeviceInfoPanelProps) {
           />
         </Box>
         {/* Lined up with the input, under the label. */}
-        <Button
+        <SaveButton
           type="submit"
           mt="26px"
           flexShrink={0}
-          disabled={!canSave}
-          loading={rename.isPending}
-        >
-          {tc("actions.save")}
-        </Button>
+          isDirty={canSave}
+          isSaving={rename.isPending}
+        />
       </Flex>
     </chakra.form>
   );

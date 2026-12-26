@@ -206,10 +206,15 @@ function ShellWithInbox({ children }: PropsWithChildren) {
 
 // Settings keeps its shell while the template editor swaps a new draft's URL
 // for the saved template's.
-const pageOf = (pathname: string): string =>
-  matchPath(ROUTE_PATHS.customFieldTemplate, pathname)
+const pageOf = (pathname: string): string => {
+  // Keep the catalog search and navigation position between entries.
+  if (import.meta.env.DEV && matchPath(`${ROUTE_PATHS.styleguide}/*`, pathname)) {
+    return ROUTE_PATHS.styleguide;
+  }
+  return matchPath(ROUTE_PATHS.customFieldTemplate, pathname)
     ? ROUTE_PATHS.settings
     : pathname;
+};
 
 // Single layout route for all protected pages. AppShell + rail stay mounted
 // across navigations — only the content inside PageTransition swaps, with a
@@ -323,7 +328,10 @@ export function AppRouter() {
         <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
         {StyleguidePage ? (
-          <Route path={ROUTE_PATHS.styleguide} element={<StyleguidePage />} />
+          <Route
+            path={`${ROUTE_PATHS.styleguide}/*`}
+            element={<StyleguidePage />}
+          />
         ) : null}
 
         <Route path={ROUTE_PATHS.notFound} element={<NotFoundPage />} />

@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { type FormEvent, useMemo, useState } from "react";
 import { Box, chakra, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import {
   PIPELINE_WEBHOOK_LIMITS,
   PIPELINE_WEBHOOK_MODES,
 } from "@pingo/shared-types";
-import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { TagDot, TagPicker, type TagWithCount } from "@/modules/contacts";
 import type {
   PipelineDetail,
@@ -313,9 +314,7 @@ export function WebhookForm({
                 </Stack>
               </PickerField>
               {showErrors && problems.stage ? (
-                <Text fontSize="xs" color="status.error.fg" role="alert">
-                  {t(problems.stage)}
-                </Text>
+                <FieldError>{t(problems.stage)}</FieldError>
               ) : null}
             </Stack>
           </Grid>
@@ -356,14 +355,18 @@ export function WebhookForm({
 
         <Stack gap="2">
           <SwitchRow
-            title={t("webhooks.form.reuse")}
+            variant="card"
+            size="sm"
+            label={t("webhooks.form.reuse")}
             hint={t("webhooks.form.reuseHint")}
             checked={draft.reuseContact}
             onChange={(checked) => set("reuseContact", checked)}
             dataCy="pipeline-webhook-reuse"
           />
           <SwitchRow
-            title={t("webhooks.form.token")}
+            variant="card"
+            size="sm"
+            label={t("webhooks.form.token")}
             hint={t("webhooks.form.tokenHint")}
             checked={draft.requireToken}
             onChange={(checked) => set("requireToken", checked)}
@@ -454,44 +457,5 @@ function ModeCard({
         bg="bg.surface"
       />
     </chakra.button>
-  );
-}
-
-interface SwitchRowProps {
-  title: string;
-  hint: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  dataCy: string;
-}
-
-function SwitchRow({ title, hint, checked, onChange, dataCy }: SwitchRowProps) {
-  return (
-    <Flex
-      align="center"
-      gap="4"
-      px="3.5"
-      py="3"
-      borderRadius="lg"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      bg="bg.subtle"
-    >
-      <Stack gap="0.5" flex="1" minW={0}>
-        <Text fontSize="sm" fontWeight="semibold" color="text.primary">
-          {title}
-        </Text>
-        <Text fontSize="xs" color="text.muted">
-          {hint}
-        </Text>
-      </Stack>
-      <Switch
-        size="sm"
-        checked={checked}
-        onCheckedChange={({ checked: next }) => onChange(next)}
-        inputProps={{ "aria-label": title }}
-        data-cy={dataCy}
-      />
-    </Flex>
   );
 }

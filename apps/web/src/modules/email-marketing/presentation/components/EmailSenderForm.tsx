@@ -1,3 +1,4 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { useState, type FormEvent } from "react";
 import { Button, chakra, Flex, SimpleGrid } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -104,16 +105,13 @@ export function EmailSenderForm({ connection }: EmailSenderFormProps) {
               {tc("actions.cancel")}
             </Button>
           ) : null}
-          <Button
+          <SaveButton
             type="submit"
             form={FORM_ID}
-            size="sm"
-            loading={update.isPending}
-            disabled={!isDirty}
+            isSaving={update.isPending}
+            isDirty={isDirty}
             data-cy="email-sender-save"
-          >
-            {tc("actions.save")}
-          </Button>
+          />
         </Flex>
       }
     >

@@ -1,3 +1,4 @@
+import { AuthSubmitButton } from "../components/AuthSubmitButton";
 import type { LoginChallengeDTO } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { Suspense, useState, useEffect } from "react";
@@ -252,15 +253,12 @@ export function SignInPage() {
               </Link>
             </Flex>
 
-            <Button
-              type="submit"
-              size="lg"
+            <AuthSubmitButton
               loading={isSubmitting || busy}
               loadingText={t("signIn.loading")}
-              mt={2}
             >
               {t("signIn.button")}
-            </Button>
+            </AuthSubmitButton>
           </form>
         </Stack>
 

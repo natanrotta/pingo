@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { memo } from "react";
 import { Box, Flex, Icon, IconButton, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -34,11 +35,7 @@ export const MediaUploadStatus = memo(function MediaUploadStatus({
   const { t } = useTranslation("official");
 
   if (!file) {
-    return error ? (
-      <Text role="alert" fontSize="xs" color="status.error.fg">
-        {error}
-      </Text>
-    ) : null;
+    return error ? <FieldError>{error}</FieldError> : null;
   }
 
   const TypeIcon = ICONS[file.type];

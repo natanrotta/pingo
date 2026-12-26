@@ -5,8 +5,8 @@ import { ChatDaySeparator } from "@/shared/components/chat/ChatDaySeparator";
 import { MessageActionBar } from "@/shared/components/chat/MessageActionBar";
 import { ReactionPicker } from "@/shared/components/chat/ReactionPicker";
 import { ReplyChip } from "@/shared/components/chat/ReplyChip";
-import { StyleguideSection } from "./StyleguideSection";
 import { BUBBLE_SAMPLES } from "./bubbleSamples";
+import type { CatalogEntry } from "@/shared/components/catalog/entry";
 
 /** One conversation wall with every specimen, in one appearance. */
 function BubbleWall({ appearance }: { appearance: "light" | "dark" }) {
@@ -190,15 +190,49 @@ function ActionsWall({ appearance }: { appearance: "light" | "dark" }) {
  * Every kind of message bubble (`shared/components/chat`), side by side in
  * both themes, so the two can be judged together without switching.
  */
-export function BubblesSection() {
+function BubblesSection() {
   return (
-    <StyleguideSection id="bubbles" title="Balões de mensagem">
+    <>
       <SimpleGrid columns={{ base: 1, lg: 2 }} gap={4}>
         <BubbleWall appearance="light" />
         <BubbleWall appearance="dark" />
         <ActionsWall appearance="light" />
         <ActionsWall appearance="dark" />
       </SimpleGrid>
-    </StyleguideSection>
+    </>
   );
 }
+
+export default {
+  id: "bubbles",
+  title: "Balões de mensagem",
+  group: "conversas",
+  components: [
+    "ChatBubble",
+    "ChatDaySeparator",
+    "MessageActionBar",
+    "ReactionPicker",
+    "ReplyChip",
+    "ReplyLabel",
+    "BubbleActions",
+    "BubbleAudio",
+    "BubbleBody",
+    "BubbleContacts",
+    "BubbleDocument",
+    "BubbleFailure",
+    "BubbleLocation",
+    "BubbleMedia",
+    "BubbleMediaState",
+    "MediaStateAnnouncer",
+    "BubbleMeta",
+    "BubbleQuote",
+    "BubbleReactions",
+    "BubbleSticker",
+    "InstagramContextCard",
+    "MediaViewer",
+  ],
+  description: "Mensagens, mídias, ações, reações e respostas nos dois temas.",
+  rule: "Passe os dados da mensagem a ChatBubble. A bolha seleciona o conteúdo de acordo com o canal e a mídia.",
+  order: 140,
+  Preview: BubblesSection,
+} satisfies CatalogEntry;

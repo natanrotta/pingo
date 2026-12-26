@@ -1,14 +1,7 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { useState, type FormEvent } from "react";
-import {
-  Box,
-  Button,
-  chakra,
-  Flex,
-  Icon,
-  Spinner,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { Box, Button, chakra, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FormField } from "@/shared/components/forms/FormField";
 import { FiEdit2, FiLock } from "@/shared/components/icons";
@@ -38,7 +31,6 @@ interface ProfilePanelProps {
  */
 export function ProfilePanel({ user }: ProfilePanelProps) {
   const { t } = useTranslation("settings");
-  const { t: tc } = useTranslation("common");
   const save = useSaveName();
   const saveAvatar = useSaveAvatar();
   const link = usePasswordLink();
@@ -108,7 +100,7 @@ export function ProfilePanel({ user }: ProfilePanelProps) {
             data-cy="profile-avatar-change"
           >
             {isAvatarBusy ? (
-              <Spinner size="xs" />
+              <LoadingIndicator size="xs" />
             ) : (
               <Icon boxSize="3.5" aria-hidden>
                 <FiEdit2 />
@@ -141,14 +133,12 @@ export function ProfilePanel({ user }: ProfilePanelProps) {
                 data-cy="profile-name"
               />
             </Box>
-            <Button
+            <SaveButton
               type="submit"
-              disabled={!canSave}
-              loading={save.isPending}
+              isDirty={canSave}
+              isSaving={save.isPending}
               data-cy="profile-save"
-            >
-              {tc("actions.save")}
-            </Button>
+            />
           </chakra.form>
         </SettingsSection>
         <SettingsSection
