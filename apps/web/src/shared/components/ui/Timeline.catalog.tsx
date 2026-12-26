@@ -2,7 +2,11 @@ import { Box, HStack, Stack, Text } from "@chakra-ui/react";
 import { LanguageFlag } from "@/shared/components/ui/LanguageFlag";
 import { Timeline } from "@/shared/components/ui/Timeline";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 /** Fixed days around now, so "Hoje" and "Ontem" always show. */
 const NOW = Date.now();
@@ -47,7 +51,18 @@ function TimelineAndFlags() {
   );
 }
 
+const History = editable(Timeline, {
+  items: { items: { content: "text", meta: "text" } },
+});
+
 export default {
+  preview: "block",
+  example: sample("Timeline · props", () => <History items={TIMELINE_ITEMS} />),
+  variants: [
+    sample("Evento único", () => (
+      <History items={TIMELINE_ITEMS.slice(0, 1)} />
+    )),
+  ],
   id: "timeline",
   title: "Histórico e idiomas",
   group: "dados",

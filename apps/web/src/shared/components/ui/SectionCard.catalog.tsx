@@ -3,7 +3,11 @@ import { SectionCard } from "@/shared/components/ui/SectionCard";
 import { InfoRow } from "@/shared/components/ui/InfoRow";
 import { CopyButton } from "@/shared/components/ui/CopyButton";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function CardSection() {
   return (
@@ -36,7 +40,36 @@ function CardSection() {
   );
 }
 
+const Card = editable(SectionCard, {
+  variant: ["default", "sunken"],
+  isInteractive: false,
+  animateOnMount: true,
+});
+const Row = editable(InfoRow, { label: "text", value: "text" });
+
 export default {
+  preview: "block",
+  example: sample("SectionCard · props", () => (
+    <Card variant="default" p={4}>
+      <Row label="Nome" value="Ana Souza" />
+    </Card>
+  )),
+  variants: [
+    sample("Rebaixado", () => (
+      <Card variant="sunken" p={4}>
+        <Row label="Número" value="+55 11 99999 0000" />
+      </Card>
+    )),
+    sample("Com ação", () => (
+      <Row
+        label="Identificador"
+        value="contato_123"
+        action={
+          <CopyButton value="contato_123" ariaLabel="Copiar identificador" />
+        }
+      />
+    )),
+  ],
   id: "cards",
   title: "Cards",
   group: "layout",

@@ -3,7 +3,11 @@ import { FiPlus, FiX } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { useNotify } from "@/shared/hooks/useNotify";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function OverlaySection() {
   const modal = useDisclosure();
@@ -85,7 +89,66 @@ function OverlaySection() {
   );
 }
 
+const DialogExample = editable(AppModal, {
+  title: "text",
+  description: "text",
+  size: ["xs", "sm", "md", "lg", "xl"],
+  hideFooter: false,
+});
+const ConfirmExample = editable(ConfirmDialog, {
+  title: "text",
+  description: "text",
+  confirmLabel: "text",
+  isDanger: false,
+  isLoading: false,
+});
+function OpenDialog({
+  confirm = false,
+  danger = false,
+}: {
+  confirm?: boolean;
+  danger?: boolean;
+}) {
+  const modal = useDisclosure();
+  return (
+    <>
+      <Button onClick={modal.onOpen}>
+        {confirm ? "Abrir confirmação" : "Abrir modal"}
+      </Button>
+      {confirm ? (
+        <ConfirmExample
+          isOpen={modal.open}
+          onClose={modal.onClose}
+          onConfirm={modal.onClose}
+          isDanger={danger}
+          title={danger ? "Excluir contato?" : "Confirmar alteração?"}
+          description="Confira os dados antes de continuar."
+          confirmLabel={danger ? "Excluir" : "Confirmar"}
+        />
+      ) : (
+        <DialogExample
+          isOpen={modal.open}
+          onClose={modal.onClose}
+          title="Detalhes do contato"
+          description="Informações de contato"
+          size="md"
+          hideFooter
+        >
+          <Text>Ana Souza</Text>
+        </DialogExample>
+      )}
+    </>
+  );
+}
+
 export default {
+  avoid:
+    "Evite pedir confirmação para ações que podem ser desfeitas imediatamente.",
+  example: sample("AppModal · props", () => <OpenDialog />),
+  variants: [
+    sample("Confirmação", () => <OpenDialog confirm />),
+    sample("Ação destrutiva", () => <OpenDialog confirm danger />),
+  ],
   id: "overlays",
   title: "Sobreposições",
   group: "sobreposicoes",

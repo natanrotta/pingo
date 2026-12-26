@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import {
+  outlinedTrack,
   segmentedCard,
   segmentedCardGrid,
   segmentedGrid,
@@ -36,7 +37,7 @@ interface SegmentedControlProps<T extends string> {
    *  row, for many choices with an icon each (`.tyg`). `card`: option cards,
    *  three a row (two when that is all), with a description or a preview and a radio dot (`.ocard`),
    *  for a preference whose choices need showing. */
-  variant?: "track" | "grid" | "card";
+  variant?: "track" | "outline" | "grid" | "card";
 }
 
 /**
@@ -52,6 +53,7 @@ export function SegmentedControl<T extends string>({
   isFitted = false,
   variant = "track",
 }: SegmentedControlProps<T>) {
+  const outlined = variant === "outline";
   const isGrid = variant === "grid";
   const isCard = variant === "card";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -94,7 +96,10 @@ export function SegmentedControl<T extends string>({
         ? segmentedCardGrid(options.length)
         : isGrid
           ? segmentedGrid
-          : segmentedTrack)}
+          : outlined
+            ? outlinedTrack
+            : segmentedTrack)}
+      {...(outlined ? { h: { base: "34px", md: "40px" } } : {})}
       display={
         isGrid || isCard ? "grid" : isFitted ? "flex" : segmentedTrack.display
       }
@@ -110,8 +115,8 @@ export function SegmentedControl<T extends string>({
           bottom="2px"
           left={0}
           borderRadius="7px"
-          bg="bg.surface"
-          boxShadow="shadow.segment"
+          bg={outlined ? "bg.brand.subtle" : "bg.surface"}
+          boxShadow={outlined ? "none" : "shadow.segment"}
           pointerEvents="none"
         />
       ) : null}
@@ -203,6 +208,12 @@ export function SegmentedControl<T extends string>({
             {...(isGrid
               ? segmentedTile(isActive)
               : segmentedItem(isActive, true))}
+            {...(outlined
+              ? {
+                  fontSize: { base: "xs", md: "md" },
+                  px: { base: 2, md: 3 },
+                }
+              : {})}
           >
             {option.icon ? (
               <chakra.span

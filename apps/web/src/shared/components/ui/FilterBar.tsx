@@ -1,9 +1,17 @@
-import { memo, type ReactNode } from "react";
+import {
+  memo,
+  type ReactNode,
+  type Ref,
+  type KeyboardEventHandler,
+} from "react";
 import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
 import { FiSearch, FiX } from "@/shared/components/icons";
 import { useTranslation } from "react-i18next";
 
 interface FilterBarProps {
+  inputRef?: Ref<HTMLInputElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  shortcut?: ReactNode;
   searchPlaceholder?: string;
   /** The input's accessible name, when the placeholder is only a hint
    *  ("Buscar nome ou número" vs "Buscar dispositivo"). */
@@ -24,6 +32,9 @@ interface FilterBarProps {
  * no label or error, and it has to sit flush inside the bar's own border.
  */
 function FilterBarComponent({
+  inputRef,
+  onKeyDown,
+  shortcut,
   searchPlaceholder,
   searchLabel,
   searchValue,
@@ -60,6 +71,8 @@ function FilterBarComponent({
           <FiSearch />
         </Icon>
         <chakra.input
+          ref={inputRef}
+          onKeyDown={onKeyDown}
           data-search-input=""
           data-cy="filter-bar-search"
           type="text"
@@ -76,6 +89,7 @@ function FilterBarComponent({
           fontSize={{ base: "16px", md: "sm" }}
           _placeholder={{ color: "text.placeholder" }}
         />
+        {!searchValue && shortcut}
         {searchValue && (
           <chakra.button
             type="button"

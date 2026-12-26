@@ -7,7 +7,11 @@ import { UserAvatarGalleryModal } from "@/shared/components/ui/UserAvatarGallery
 import { Panel } from "@/shared/components/ui/Panel";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 /** Who a conversation is with: initials, a group, no name, both sizes, the
  *  channel's seal; and the list's skeleton. */
@@ -87,7 +91,26 @@ function AvatarGalleryPreview() {
   );
 }
 
+const Avatar = editable(ChatAvatar, {
+  name: "text",
+  size: ["sm", "md", "lg"],
+  channel: ["WHATSAPP", "WHATSAPP_OFFICIAL", "INSTAGRAM"],
+  isGroup: false,
+});
+
 export default {
+  example: sample("ChatAvatar · props", () => (
+    <Avatar name="Ana Souza" size="md" channel="WHATSAPP" />
+  )),
+  variants: [
+    sample("Grupo", () => (
+      <Avatar name="Equipe" isGroup groupSeed="Equipe" size="lg" />
+    )),
+    sample("Instagram", () => (
+      <Avatar name="Bruno Lima" channel="INSTAGRAM" size="sm" />
+    )),
+  ],
+  states: [sample("Sem nome", () => <Avatar name={null} />)],
   id: "avatars",
   title: "Avatares e galerias",
   group: "dados",

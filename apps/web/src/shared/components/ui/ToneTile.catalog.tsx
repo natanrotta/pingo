@@ -5,7 +5,11 @@ import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { ToneTile } from "@/shared/components/ui/ToneTile";
 import { PageIconTile } from "@/shared/components/ui/PageIconTile";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 const STATUSES = ["success", "info", "warning", "error", "neutral"] as const;
 
@@ -37,11 +41,27 @@ function BadgeSection() {
   );
 }
 
+const Tile = editable(ToneTile, { tone: STATUSES });
+const Channel = editable(DeviceTypeIcon, {
+  type: DEVICE_TYPES,
+  showLabel: false,
+  boxSize: { min: 3, max: 12 },
+});
+
 export default {
+  example: sample("ToneTile · props", () => <Tile icon={FiGrid} tone="info" />),
+  variants: [
+    sample("Canal", () => <Channel type="WHATSAPP" showLabel />),
+    sample("Sucesso", () => <Tile icon={FiGrid} tone="success" />),
+  ],
+  states: [
+    sample("Atenção", () => <Tile icon={FiGrid} tone="warning" />),
+    sample("Erro", () => <Tile icon={FiGrid} tone="error" />),
+  ],
   id: "badges",
-  title: "Status",
+  title: "Ícones de status",
   group: "dados",
-  components: ["DeviceTypeIcon", "ToneTile", "PageIconTile"],
+  components: ["ToneTile", "DeviceTypeIcon", "PageIconTile"],
   description: "Ícones para canais, estados e títulos de página.",
   rule: "Combine a cor com um texto que identifique o estado.",
   order: 40,

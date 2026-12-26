@@ -159,6 +159,14 @@ const StyleguidePage = import.meta.env.DEV
     )
   : null;
 
+const StyleguideGallery = import.meta.env.DEV
+  ? lazyWithRetry(() =>
+      import("@/modules/development/presentation/pages/StyleguidePage").then(
+        (m) => ({ default: m.StyleguideGallery }),
+      ),
+    )
+  : null;
+
 // Layout route for the public (auth) screens. They render outside the shell,
 // so without this boundary a render error there would take down the whole app
 // through GlobalErrorBoundary.
@@ -207,10 +215,6 @@ function ShellWithInbox({ children }: PropsWithChildren) {
 // Settings keeps its shell while the template editor swaps a new draft's URL
 // for the saved template's.
 const pageOf = (pathname: string): string => {
-  // Keep the catalog search and navigation position between entries.
-  if (import.meta.env.DEV && matchPath(`${ROUTE_PATHS.styleguide}/*`, pathname)) {
-    return ROUTE_PATHS.styleguide;
-  }
   return matchPath(ROUTE_PATHS.customFieldTemplate, pathname)
     ? ROUTE_PATHS.settings
     : pathname;
@@ -244,6 +248,16 @@ export function AppRouter() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
+        {StyleguidePage && (
+          <Route
+            path={`${ROUTE_PATHS.styleguide}/*`}
+            element={
+              <ProtectedRoute>
+                <StyleguidePage />
+              </ProtectedRoute>
+            }
+          />
+        )}
         <Route
           path={ROUTE_PATHS.signIn}
           element={
@@ -327,10 +341,10 @@ export function AppRouter() {
         />
         <Route path={ROUTE_PATHS.apiReference} element={<ApiReferencePage />} />
 
-        {StyleguidePage ? (
+        {StyleguideGallery ? (
           <Route
-            path={`${ROUTE_PATHS.styleguide}/*`}
-            element={<StyleguidePage />}
+            path={`${ROUTE_PATHS.styleguide}/galeria`}
+            element={<StyleguideGallery />}
           />
         ) : null}
 

@@ -14,7 +14,11 @@ import {
   type AssigneeTarget,
 } from "@/shared/components/ui/AssigneeMenu";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 const AGENTS: AgentRefDTO[] = [
   { id: "a1", name: "SDR Bot", color: 0 },
@@ -210,7 +214,40 @@ function AgentsSection() {
   );
 }
 
+const Face = editable(AgentAvatar, {
+  name: "text",
+  color: { min: 0, max: AGENT_COLOR_COUNT - 1 },
+  size: { min: 16, max: 72 },
+});
+const Banner = editable(AgentBanner, {
+  title: "text",
+  actionLabel: "text",
+  variant: ["bar", "card"],
+  isBusy: false,
+});
+function Ownership() {
+  const [mine, setMine] = useState(false);
+  return (
+    <Banner
+      title={
+        mine ? "Você assumiu esta conversa" : "SDR Bot cuida desta conversa"
+      }
+      actionLabel={mine ? "Devolver ao agente" : "Assumir agora"}
+      agent={AGENTS[0]}
+      onAction={() => setMine(!mine)}
+      variant="card"
+    />
+  );
+}
+
 export default {
+  example: sample("AgentAvatar · props", () => (
+    <Face name="SDR Bot" color={0} size={36} />
+  )),
+  variants: [
+    sample("Responsável", () => <Ownership />),
+    sample("Compacto", () => <Face color={3} size={16} name="Follow-up" />),
+  ],
   id: "agents",
   title: "Agentes e responsável",
   group: "dados",

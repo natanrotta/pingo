@@ -7,7 +7,11 @@ import { PhoneInput } from "@/shared/components/forms/PhoneInput";
 import { ScheduleFields } from "@/shared/components/forms/ScheduleFields";
 import { defaultSchedule } from "@/shared/utils/scheduleInput";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function FieldsAndValues() {
   const [secret, setSecret] = useState("whsec_9f2c41aa07d3");
@@ -72,11 +76,52 @@ function FieldsAndValues() {
   );
 }
 
+const Secret = editable(
+  SecretField,
+  {
+    label: "text",
+    value: "text",
+    helperText: "text",
+    isReadOnly: false,
+    disabled: false,
+  },
+  { bind: { value: "onChange" } },
+);
+function KeyExample({
+  readOnly = false,
+  disabled = false,
+}: {
+  readOnly?: boolean;
+  disabled?: boolean;
+}) {
+  const [key, setKey] = useState("pgo_exemplo");
+  return (
+    <Secret
+      label="Chave de teste"
+      value={key}
+      onChange={setKey}
+      isReadOnly={readOnly}
+      disabled={disabled}
+    />
+  );
+}
+const Copy = editable(CopyField, { label: "text", value: "text" });
+
 export default {
+  preview: "block",
+  avoid: "Nunca cole credenciais reais nos exemplos do catálogo.",
+  example: sample("SecretField · props", () => <KeyExample />),
+  variants: [
+    sample("Somente leitura", () => <KeyExample readOnly />),
+    sample("Copiar valor", () => (
+      <Copy label="Identificador" value="contato_123" />
+    )),
+  ],
+  states: [sample("Desabilitado", () => <KeyExample disabled />)],
   id: "values",
   title: "Valores e agendamento",
   group: "formularios",
-  components: ["CopyField", "SecretField", "PhoneInput", "ScheduleFields"],
+  components: ["SecretField", "CopyField", "PhoneInput", "ScheduleFields"],
   description: "Cópia, segredos, telefone internacional e data com hora.",
   rule: "Oculte segredos e exiba a orientação do fuso ao agendar.",
   order: 104,

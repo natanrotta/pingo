@@ -6,7 +6,11 @@ import { MessageActionBar } from "@/shared/components/chat/MessageActionBar";
 import { ReactionPicker } from "@/shared/components/chat/ReactionPicker";
 import { ReplyChip } from "@/shared/components/chat/ReplyChip";
 import { BUBBLE_SAMPLES } from "./bubbleSamples";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 /** One conversation wall with every specimen, in one appearance. */
 function BubbleWall({ appearance }: { appearance: "light" | "dark" }) {
@@ -55,7 +59,7 @@ function BubbleWall({ appearance }: { appearance: "light" | "dark" }) {
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const noop = () => {};
 
-const sample = (id: string) => {
+const bubbleMessage = (id: string) => {
   const found = BUBBLE_SAMPLES.find((one) => one.id === id);
   if (!found) throw new Error(`No bubble sample ${id}`);
   return found.message;
@@ -84,7 +88,7 @@ function ActionsWall({ appearance }: { appearance: "light" | "dark" }) {
         css={{ "& [data-cy=message-actions]": { opacity: 1 } }}
       >
         <ChatBubble
-          message={sample("text-in")}
+          message={bubbleMessage("text-in")}
           isFirst
           toolbar={
             <MessageActionBar
@@ -100,7 +104,7 @@ function ActionsWall({ appearance }: { appearance: "light" | "dark" }) {
           }
         />
         <ChatBubble
-          message={sample("ig-comment")}
+          message={bubbleMessage("ig-comment")}
           channel="INSTAGRAM"
           toolbar={
             <MessageActionBar
@@ -134,7 +138,7 @@ function ActionsWall({ appearance }: { appearance: "light" | "dark" }) {
           }
         />
         <ChatBubble
-          message={sample("text-out-read")}
+          message={bubbleMessage("text-out-read")}
           isFirst
           toolbar={
             <MessageActionBar
@@ -203,7 +207,33 @@ function BubblesSection() {
   );
 }
 
+const Bubble = editable(ChatBubble, {
+  compact: false,
+  isFirst: true,
+  showAuthor: false,
+  channel: ["WHATSAPP", "WHATSAPP_OFFICIAL", "INSTAGRAM"],
+});
+const messages = BUBBLE_SAMPLES.map(({ id, caption, canRetry, ...props }) => ({
+  id,
+  ...sample(caption, () => (
+    <Flex bg="chat.bg" borderRadius="xl" direction="column" p="5">
+      <Bubble {...props} onRetry={canRetry ? () => {} : undefined} />
+    </Flex>
+  )),
+}));
+const deliveryStates = new Set([
+  "pending",
+  "failed",
+  "edited",
+  "sent",
+  "delivered",
+]);
+
 export default {
+  preview: "block",
+  example: messages[0],
+  variants: messages.slice(1).filter((item) => !deliveryStates.has(item.id)),
+  states: messages.filter((item) => deliveryStates.has(item.id)),
   id: "bubbles",
   title: "Balões de mensagem",
   group: "conversas",

@@ -30,8 +30,14 @@ export const catalog = Object.entries(entries)
       [
         entry.id,
         entry.title,
+        entry.id === "buttons" ? "botões" : "",
         groups[entry.group],
         entry.description,
+        ...(entry.group === "fundamentos"
+          ? []
+          : [...entry.variants, ...(entry.states ?? [])].map(
+              (item) => item.name,
+            )),
         ...entry.components,
       ].join(" "),
     ),
@@ -39,19 +45,27 @@ export const catalog = Object.entries(entries)
   .sort((a, b) => a.order - b.order);
 
 // The overview retains its historical sequence. Previous/next follow the sidebar.
-const sections = Object.entries(groups).map(([group, label]) => ({
+export const sections = Object.entries(groups).map(([group, label]) => ({
+  group,
   label,
-  items: catalog.filter((item) => item.group === group),
+  items: catalog
+    .filter((item) => item.group === group)
+    .sort((a, b) => a.title.localeCompare(b.title, "pt-BR")),
 }));
 export const pages = sections.flatMap((section) => section.items);
 
+export const firstPage = catalog.find((entry) => entry.id === "buttons")!.to;
+export const componentCount = catalog
+  .filter((entry) => entry.group !== "fundamentos")
+  .reduce((total, item) => total + item.components.length, 0);
 export type GuideEntry = (typeof catalog)[number];
 
 export function useCatalog(search: string) {
   return useMemo(() => {
     const terms = normalize(search.trim()).split(/\s+/);
     return sections
-      .map(({ label, items }) => ({
+      .map(({ group, label, items }) => ({
+        group,
         label,
         items: items.filter((item) =>
           terms.every((term) => item.keywords.includes(term)),

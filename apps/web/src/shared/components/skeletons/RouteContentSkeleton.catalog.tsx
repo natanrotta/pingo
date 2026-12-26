@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Stack } from "@chakra-ui/react";
-import type { CatalogEntry } from "../catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 import { DetailPageGuard } from "../ui/DetailPageGuard";
 import { GlobalErrorBoundary } from "../ui/GlobalErrorBoundary";
 import { RouteErrorBoundary } from "../ui/RouteErrorBoundary";
@@ -41,7 +45,35 @@ function Loading() {
   );
 }
 
+function RouteState({ state }: { state: string }) {
+  return state === "loading" ? (
+    <RouteContentSkeleton />
+  ) : (
+    <DetailPageGuard
+      isLoading={state === "detail"}
+      error={state === "error"}
+      entity={null}
+    >
+      {null}
+    </DetailPageGuard>
+  );
+}
+const PageExample = editable(
+  RouteState,
+  { state: ["loading", "detail", "missing", "error"] },
+  { scenario: true },
+);
+
 export default {
+  preview: "block",
+  example: sample("Carregamento da rota", () => (
+    <PageExample state="loading" />
+  )),
+  variants: [sample("Detalhe", () => <PageExample state="detail" />)],
+  states: [
+    sample("Ausente", () => <PageExample state="missing" />),
+    sample("Falha", () => <PageExample state="error" />),
+  ],
   id: "skeletons",
   title: "Estados da página",
   group: "feedback",

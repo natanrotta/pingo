@@ -1,220 +1,247 @@
-import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { PageTabs } from "@/shared/components/ui/PageTabs";
+import { CopyButton } from "@/shared/components/ui/CopyButton";
+import { useCallback, useState } from "react";
 import {
+  Theme,
+  Heading,
   Box,
   Button,
   Code,
   Flex,
-  Heading,
-  Link,
-  Stack,
+  SimpleGrid,
   Text,
-  Theme,
 } from "@chakra-ui/react";
-import { PageTabs } from "@/shared/components/ui/PageTabs";
-import { CopyButton } from "@/shared/components/ui/CopyButton";
+
+import {
+  FiBookOpen,
+  FiCode,
+  FiGrid,
+  FiMousePointer,
+} from "@/shared/components/icons";
 import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
-import { RetryNotice } from "@/shared/components/ui/RetryNotice";
-import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
-import { Link as RouterLink } from "react-router-dom";
-import { pages, type GuideEntry } from "../../hooks/useCatalog";
+import type { GuideEntry } from "../../hooks/useCatalog";
+import { useGuideText } from "../../hooks/useGuideText";
+import { loadUsage, useGuideResource } from "../../hooks/useGuideResource";
+import { DocHeader } from "./DocHeader";
+import { DocSection } from "./DocSection";
+import { PreviewCanvas } from "./PreviewCanvas";
+import { RulesAside } from "./RulesAside";
+import { SampleCard } from "./SampleCard";
 
-const loadUsage = async () =>
-  (await import("virtual:pingo-guide-usage")).default;
-
-function Resource<T>({
-  load,
-  children,
-}: {
-  load: () => Promise<T>;
-  children: (data: T) => React.ReactNode;
-}) {
-  const [data, setData] = useState<T>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    load().then(
-      (value) => {
-        if (current) setData(value);
-      },
-      () => {
-        if (current) setFailed(true);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [load, attempt]);
-  if (failed)
-    return (
-      <RetryNotice
-        title="Não foi possível carregar"
-        description="Verifique a conexão com o servidor local."
-        retryLabel="Tentar novamente"
-        onRetry={() => {
-          setFailed(false);
-          setAttempt((n) => n + 1);
-        }}
-      />
-    );
-  return data === undefined ? <LoadingIndicator muted /> : children(data);
+function Usage({ entry }: { entry: GuideEntry }) {
+  const t = useGuideText();
+  const { data, failed, retry } = useGuideResource(loadUsage);
+  return (
+    <SimpleGrid columns={{ base: 1, lg: 2 }} gap={5}>
+      <RulesAside entry={entry} />
+      <Box
+        p={5}
+        borderWidth="1px"
+        borderColor="border.default"
+        borderRadius="xl"
+      >
+        <Text textStyle="label" mb={4}>
+          {t("modules")}
+        </Text>
+        {failed ? (
+          <Button variant="outline" onClick={retry}>
+            {t("error")} · {t("retry")}
+          </Button>
+        ) : !data ? (
+          <LoadingIndicator size="xs" muted />
+        ) : (
+          entry.components.map((name) => (
+            <Box key={name} mb={3}>
+              <Code>{name}</Code>
+              <Text
+                mt={1}
+                fontSize="sm"
+                color="text.secondary"
+                overflowWrap="anywhere"
+              >
+                {data[name]?.join(", ") || t("unused")}
+              </Text>
+            </Box>
+          ))
+        )}
+      </Box>
+    </SimpleGrid>
+  );
 }
 
-const tabs = [
-  { value: "test", label: "Testar" },
-  { value: "compare", label: "Comparar" },
-  { value: "usage", label: "Uso" },
-  { value: "source", label: "Código" },
-];
+function Source({ entry }: { entry: GuideEntry }) {
+  const t = useGuideText();
+  const { data, failed, retry } = useGuideResource(entry.loadSource);
 
-export function ComponentDoc({ entry }: { entry: GuideEntry }) {
-  const [tab, setTab] = useState("test");
-  const [width, setWidth] = useState("full");
-  const [revision, setRevision] = useState(0);
-  const index = pages.indexOf(entry);
-  const previous = pages[index - 1];
-  const next = pages[index + 1];
-  const Example = entry.Playground ?? entry.Preview;
+  if (failed)
+    return (
+      <Button variant="outline" onClick={retry}>
+        {t("error")} · {t("retry")}
+      </Button>
+    );
+  if (!data) return <LoadingIndicator />;
   return (
-    <Stack gap="5" minW={0}>
-      <Heading as="h1" textStyle="title" fontSize="2xl">
-        {entry.title}
-      </Heading>
-      <Text color="text.secondary">{entry.description}</Text>
-      <Flex gap="2" wrap="wrap">
-        {entry.components.map((name) => (
-          <Code key={name}>{name}</Code>
-        ))}
+    <Box
+      borderWidth="1px"
+      borderColor="border.default"
+      borderRadius="xl"
+      overflow="hidden"
+    >
+      <Flex
+        justify="space-between"
+        align="center"
+        px={5}
+        py={3}
+        borderBottomWidth="1px"
+        borderColor="border.default"
+      >
+        <Text textStyle="label">{t("codeTitle")}</Text>
+        <CopyButton ariaLabel={t("copy")} value={data} />
       </Flex>
+      <Box
+        as="pre"
+        p={5}
+        fontSize="md"
+        overflow="auto"
+        bg="bg.subtle"
+        maxH="65dvh"
+        tabIndex={0}
+      >
+        <code>{data}</code>
+      </Box>
+    </Box>
+  );
+}
+
+type InteractiveEntry = Extract<GuideEntry, { example: object }>;
+export function ComponentDoc({ entry }: { entry: GuideEntry }) {
+  const t = useGuideText();
+  const [tab, setTab] = useState("playground");
+  const { hash } = useLocation();
+  const [sample, setSample] = useState(() =>
+    entry.group === "fundamentos"
+      ? undefined
+      : ([entry.example, ...entry.variants, ...(entry.states ?? [])].find(
+          (v) => v.id && v.id === hash.slice(1),
+        ) ?? entry.example),
+  );
+  const onChoose = useCallback((item: InteractiveEntry["example"]) => {
+    setSample(item);
+    setTab("playground");
+  }, []);
+  const mode =
+    entry.group === "fundamentos" ? "block" : (entry.preview ?? "inline");
+  const tabs = [
+    { id: "playground", icon: FiMousePointer },
+    { id: "compare", icon: FiGrid },
+    { id: "usage", icon: FiBookOpen },
+    { id: "source", icon: FiCode },
+  ];
+  return (
+    <>
+      <DocHeader
+        title={entry.title}
+        description={entry.description}
+        meta={
+          <Code color="text.muted" size="sm" variant="subtle">
+            {entry.components[0]}
+          </Code>
+        }
+      />
       <PageTabs
         px={0}
-        ariaLabel="Documentação"
-        items={tabs}
+        ariaLabel={entry.title}
+        items={tabs.map((item) => ({
+          value: item.id,
+          icon: <item.icon />,
+          label: t(item.id),
+        }))}
         value={tab}
         onChange={setTab}
       >
-        <Stack pt="5" gap="4" minW={0}>
-          {tab === "test" && (
-            <>
-              <Flex justify="space-between" align="center" gap="2" wrap="wrap">
-                <SegmentedControl
-                  ariaLabel="Largura do exemplo"
-                  value={width}
-                  onChange={setWidth}
-                  options={[
-                    { value: "full", label: "Livre" },
-                    { value: "375px", label: "375 px" },
-                  ]}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRevision((n) => n + 1)}
-                >
-                  Reiniciar
-                </Button>
-              </Flex>
-              <Box
-                key={revision}
-                mx="auto"
-                w={width}
-                maxW="full"
-                overflowX="auto"
-                p="4"
-                borderWidth="1px"
-                borderColor="border.subtle"
-                borderRadius="xl"
-                bg="bg.surface"
-              >
-                <Example />
-              </Box>
-            </>
+        <Box pt={tab === "compare" ? 0 : 6}>
+          {tab === "playground" &&
+            (entry.group === "fundamentos" ? (
+              entry.Doc ? (
+                <entry.Doc />
+              ) : (
+                <entry.Preview />
+              )
+            ) : (
+              <PreviewCanvas
+                entry={entry}
+                sample={sample ?? entry.example}
+                onSelect={setSample}
+              />
+            ))}
+          {tab === "compare" &&
+            entry.group !== "fundamentos" &&
+            [
+              {
+                name: t("variants"),
+                items: [entry.example, ...entry.variants],
+              },
+              { name: t("states"), items: entry.states ?? [] },
+            ].map((group) =>
+              group.items.length ? (
+                <DocSection key={group.name} id={group.name} title={group.name}>
+                  <SimpleGrid
+                    columns={
+                      mode === "block"
+                        ? { base: 1, "2xl": 2 }
+                        : { base: 1, md: 2, xl: 3 }
+                    }
+                    gap={4}
+                  >
+                    {group.items.map((item, index) => (
+                      <SampleCard
+                        key={index}
+                        sample={item}
+                        mode={mode}
+                        onChoose={onChoose}
+                      />
+                    ))}
+                  </SimpleGrid>
+                </DocSection>
+              ) : null,
+            )}
+          {tab === "compare" && (
+            <DocSection id="themes" title={t("themes")}>
+              <SimpleGrid columns={{ base: 1, lg: 2 }} gap={4}>
+                {(["light", "dark"] as const).map((mode) => (
+                  <Theme
+                    key={mode}
+                    appearance={mode}
+                    bg="bg.surface"
+                    color="text.primary"
+                    borderRadius="xl"
+                    borderWidth="1px"
+                    borderColor="border.default"
+                    p={5}
+                    minW={0}
+                    overflow="auto"
+                  >
+                    <Heading as="h3" size="sm" mb={4}>
+                      {mode === "light" ? "Claro" : "Escuro"}
+                    </Heading>
+                    {sample ? sample.render() : <entry.Preview />}
+                  </Theme>
+                ))}
+              </SimpleGrid>
+            </DocSection>
           )}
           {tab === "compare" &&
-            (["light", "dark"] as const).map((mode) => (
-              <Theme
-                key={mode}
-                appearance={mode}
-                color="text.primary"
-                bg="bg.surface"
-                borderWidth="1px"
-                borderColor="border.subtle"
-                borderRadius="xl"
-                p="4"
-                overflowX="auto"
-              >
-                <Heading as="h2" size="sm" mb="4">
-                  {mode === "light" ? "Claro" : "Escuro"}
-                </Heading>
+            entry.group !== "fundamentos" &&
+            entry.components.length > 1 && (
+              <DocSection id="components" title={t("components")}>
                 <entry.Preview />
-              </Theme>
-            ))}
-          {tab === "usage" && (
-            <>
-              <Text>{entry.rule}</Text>
-              <Heading as="h2" size="sm">
-                Imports diretos por módulo
-              </Heading>
-              <Resource load={loadUsage}>
-                {(usage) =>
-                  entry.components.map((name) => (
-                    <Flex key={name} wrap="wrap" align="center" gap="2">
-                      <Code>{name}</Code>
-                      <Text fontSize="sm">
-                        {usage[name]?.join(", ") ??
-                          "Sem import direto nas telas"}
-                      </Text>
-                    </Flex>
-                  ))
-                }
-              </Resource>
-            </>
-          )}
-          {tab === "source" && (
-            <Resource load={entry.loadSource}>
-              {(code) => (
-                <Box borderRadius="lg" bg="bg.subtle" p="4">
-                  <Flex align="center" justify="space-between">
-                    <Text textStyle="label">Exemplo completo</Text>
-                    <CopyButton value={code} ariaLabel="Copiar código" />
-                  </Flex>
-                  <Box
-                    as="pre"
-                    tabIndex={0}
-                    overflow="auto"
-                    maxH="65dvh"
-                    textStyle="mono"
-                    mt="3"
-                  >
-                    <code>{code}</code>
-                  </Box>
-                </Box>
-              )}
-            </Resource>
-          )}
-        </Stack>
+              </DocSection>
+            )}
+          {tab === "usage" && <Usage entry={entry} />}
+          {tab === "source" && <Source entry={entry} />}
+        </Box>
       </PageTabs>
-      <Flex
-        as="nav"
-        aria-label="Outros exemplos"
-        justify="space-between"
-        gap="4"
-        borderTopWidth="1px"
-        borderColor="border.subtle"
-        pt="4"
-        fontSize="sm"
-      >
-        {previous && (
-          <Link asChild color="text.brand">
-            <RouterLink to={previous.to}>← {previous.title}</RouterLink>
-          </Link>
-        )}
-        {next && (
-          <Link asChild color="text.brand" ms="auto" textAlign="end">
-            <RouterLink to={next.to}>{next.title} →</RouterLink>
-          </Link>
-        )}
-      </Flex>
-    </Stack>
+    </>
   );
 }

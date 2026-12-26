@@ -21,6 +21,17 @@ export const segmentedTrack = {
  * thumb slides under the active option (`SegmentedControl`) and the option
  * sits over it.
  */
+/** Outlined track for toolbars on a plain surface. */
+export const outlinedTrack = {
+  ...segmentedTrack,
+  bg: "bg.surface",
+  borderWidth: "1px",
+  borderColor: "border.default",
+  boxShadow: "shadow.control",
+  p: "3px",
+  h: "34px",
+} as const;
+
 export function segmentedItem(isActive: boolean, hasThumb = false) {
   const chip = isActive && !hasThumb;
   return {

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Flex, Stack } from "@chakra-ui/react";
-import type { CatalogEntry } from "../catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 import { SwitchRow } from "../forms/SwitchRow";
 import { RoundCheck } from "./RoundCheck";
 import { SearchSelect } from "./SearchSelect";
@@ -18,7 +22,7 @@ function Choices() {
         checked={locked}
         onChange={setLocked}
       />
-      <SearchSelect
+      <City
         label="Cidade"
         placeholder="Escolha uma cidade"
         searchPlaceholder="Buscar cidade"
@@ -44,7 +48,44 @@ function Choices() {
   );
 }
 
+const Toggle = editable(
+  SwitchRow,
+  {
+    label: "text",
+    hint: "text",
+    size: ["sm", "md"],
+    variant: ["plain", "card"],
+    checked: false,
+    isDisabled: false,
+  },
+  { bind: { checked: "onChange" } },
+);
+function ToggleExample({ disabled = false }: { disabled?: boolean }) {
+  const [checked, set] = useState(false);
+  return (
+    <Toggle
+      checked={checked}
+      onChange={set}
+      label="Notificações"
+      hint="Receber avisos de novas conversas"
+      variant="card"
+      size="sm"
+      isDisabled={disabled}
+    />
+  );
+}
+const City = editable(SearchSelect<string>, {
+  label: "text",
+  placeholder: "text",
+  searchPlaceholder: "text",
+  isDisabled: false,
+});
+
 export default {
+  preview: "block",
+  example: sample("SearchSelect · props", () => <Choices />),
+  variants: [sample("Interruptor", () => <ToggleExample />)],
+  states: [sample("Desabilitado", () => <ToggleExample disabled />)],
   id: "choices",
   title: "Seleção com busca",
   group: "formularios",

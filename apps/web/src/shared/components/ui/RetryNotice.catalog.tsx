@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Stack, Text } from "@chakra-ui/react";
-import type { CatalogEntry } from "../catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 import { FailedDeliveryRow } from "./FailedDeliveryRow";
 import { LoadingIndicator } from "./LoadingIndicator";
 import { RetryNotice } from "./RetryNotice";
@@ -39,7 +43,36 @@ function Recovery() {
   );
 }
 
+const Retry = editable(RetryNotice, {
+  title: "text",
+  description: "text",
+  retryLabel: "text",
+  disabled: false,
+});
+function RetryExample({ blocked = false }: { blocked?: boolean }) {
+  const [retried, setRetried] = useState(false);
+  return retried ? (
+    <Text role="status">Dados atualizados.</Text>
+  ) : (
+    <Retry
+      title="Falha ao carregar"
+      description="Confira sua conexão."
+      retryLabel="Tentar novamente"
+      disabled={blocked}
+      onRetry={() => setRetried(true)}
+    />
+  );
+}
+const Loading = editable(LoadingIndicator, {
+  size: ["xs", "sm", "md", "lg"],
+  muted: false,
+});
+
 export default {
+  preview: "block",
+  example: sample("RetryNotice · props", () => <RetryExample />),
+  variants: [sample("Indicador", () => <Loading size="sm" muted />)],
+  states: [sample("Aguardando nova tentativa", () => <RetryExample blocked />)],
   id: "retry",
   title: "Carregamento e recuperação",
   group: "feedback",

@@ -20,6 +20,15 @@ import {
   Hash,
   UserRound,
   Shapes,
+  ArrowUpRight,
+  Compass,
+  Database,
+  Package,
+  MousePointer,
+  Menu,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
   Layers,
   LayoutTemplate,
   Languages,
@@ -162,6 +171,15 @@ function lucide(Base: IconType, displayName: string): IconType {
 export const FiActivity = lucide(Activity, "FiActivity");
 export const FiUserRound = lucide(UserRound, "FiUserRound");
 export const FiShapes = lucide(Shapes, "FiShapes");
+export const FiArrowUpRight = lucide(ArrowUpRight, "FiArrowUpRight");
+export const FiCompass = lucide(Compass, "FiCompass");
+export const FiDatabase = lucide(Database, "FiDatabase");
+export const FiPackage = lucide(Package, "FiPackage");
+export const FiMousePointer = lucide(MousePointer, "FiMousePointer");
+export const FiMenu = lucide(Menu, "FiMenu");
+export const FiMaximize2 = lucide(Maximize2, "FiMaximize2");
+export const FiMinimize2 = lucide(Minimize2, "FiMinimize2");
+export const FiRotateCcw = lucide(RotateCcw, "FiRotateCcw");
 export const FiLayers = lucide(Layers, "FiLayers");
 export const FiLayoutTemplate = lucide(LayoutTemplate, "FiLayoutTemplate");
 export const FiLanguages = lucide(Languages, "FiLanguages");

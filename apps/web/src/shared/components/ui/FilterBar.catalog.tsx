@@ -7,7 +7,11 @@ import { FilterBar } from "@/shared/components/ui/FilterBar";
 import { FilterMenu } from "@/shared/components/ui/FilterMenu";
 import { FiCircleDot, FiMessageCircle } from "@/shared/components/icons";
 import { StyleguideLabel } from "@/shared/components/catalog/StyleguideLabel";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 /** The filters of a page header (`.srch` + `.fbtn`): a short search and a
  *  menu per facet, which names the choice in force. */
@@ -96,7 +100,51 @@ function HeaderFilters() {
   );
 }
 
+const Search = editable(
+  FilterBar,
+  { searchPlaceholder: "text", searchValue: "text", size: ["sm", "md"] },
+  { bind: { searchValue: "onSearchChange" } },
+);
+function SearchExample({ compact = false }: { compact?: boolean }) {
+  const [query, setQuery] = useState("");
+  return (
+    <Search
+      size={compact ? "sm" : "md"}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="Buscar contatos"
+    />
+  );
+}
+const Status = editable(FilterMenu<string>, {
+  label: "text",
+  options: { items: { label: "text" } },
+});
+function FilterExample() {
+  const [value, setValue] = useState("all");
+  return (
+    <Status
+      label="Status"
+      icon={FiCircleDot}
+      value={value}
+      allValue="all"
+      onChange={setValue}
+      options={[
+        { value: "all", label: "Todos" },
+        { value: "on", tone: "success", label: "Conectados" },
+        { value: "off", tone: "error", label: "Desconectados" },
+      ]}
+    />
+  );
+}
+
 export default {
+  preview: "block",
+  example: sample("FilterBar · props", () => <SearchExample />),
+  variants: [
+    sample("Compacto", () => <SearchExample compact />),
+    sample("Filtro por status", () => <FilterExample />),
+  ],
   id: "filters",
   title: "Busca e filtros",
   group: "navegacao",

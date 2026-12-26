@@ -12,7 +12,11 @@ import { SelectField } from "@/shared/components/forms/SelectField";
 import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { NumberField } from "@/shared/components/forms/NumberField";
 import { TextAreaField } from "@/shared/components/forms/TextAreaField";
-import type { CatalogEntry } from "@/shared/components/catalog/entry";
+import {
+  editable,
+  sample,
+  type CatalogEntry,
+} from "@/shared/components/catalog/entry";
 
 function FieldSection() {
   const [isChecked, setIsChecked] = useState(true);
@@ -118,7 +122,83 @@ function FieldSection() {
   );
 }
 
+const Field = editable(
+  FormField,
+  {
+    label: "text",
+    value: "text",
+    placeholder: "text",
+    helperText: "text",
+    error: "text",
+    size: ["xs", "sm", "md", "lg"],
+    required: false,
+    disabled: false,
+  },
+  { bind: { value: "onChange" } },
+);
+function InputExample({
+  error,
+  disabled,
+  required,
+}: {
+  error?: string;
+  disabled?: boolean;
+  required?: boolean;
+}) {
+  const [text, setText] = useState("");
+  return (
+    <Field
+      label="Nome"
+      value={text}
+      onChange={setText}
+      placeholder="Nome do contato"
+      size="sm"
+      error={error}
+      disabled={disabled}
+      required={required}
+    />
+  );
+}
+const Check = editable(
+  CheckboxField,
+  { label: "text", checked: false },
+  { bind: { checked: "onChange" } },
+);
+function CheckExample() {
+  const [checked, setChecked] = useState(false);
+  return (
+    <Check label="Receber avisos" checked={checked} onChange={setChecked} />
+  );
+}
+const Area = editable(
+  TextAreaField,
+  {
+    label: "text",
+    value: "text",
+    placeholder: "text",
+    rows: { min: 1, max: 10 },
+    disabled: false,
+  },
+  { bind: { value: "onChange" } },
+);
+function AreaExample() {
+  const [text, setText] = useState("");
+  return <Area label="Observações" rows={3} value={text} onChange={setText} />;
+}
+
 export default {
+  preview: "block",
+  avoid: "Não use apenas o placeholder para identificar o campo.",
+  example: sample("FormField · props", () => <InputExample />),
+  variants: [
+    sample("Obrigatório", () => <InputExample required />),
+    sample("Texto longo", () => <AreaExample />),
+    sample("Caixa de seleção", () => <CheckExample />),
+  ],
+  states: [
+    sample("Erro de validação", () => <InputExample error="Informe o nome." />),
+    sample("Desabilitado", () => <InputExample disabled />),
+  ],
   id: "fields",
   title: "Campos",
   group: "formularios",
