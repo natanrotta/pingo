@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import {
   AGENT_EVENT_TYPES,
@@ -598,6 +599,99 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
       (await reader.attempts({ ...input, cursor: firstPage.nextCursor! }))
         .items,
     ).toMatchObject([{ attempt: 1, outcome: "retry", httpCode: 503 }]);
+  });
+
+  it("retries a lost receipt against a loopback inbox without duplicating its effect", async () => {
+    const agent = await addAgent("loopback", { confirmsDone: true });
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const target = { ...queue, subject: `deal:${dealId}` };
+    const seen: string[] = [];
+    const inbox = new Set<string>();
+    const server = createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += String(part);
+      const { eventId } = JSON.parse(body) as { eventId: string };
+      seen.push(eventId);
+      inbox.add(eventId);
+      // The consumer committed its effect before the first connection dropped.
+      if (seen.length === 1) res.destroy();
+      else res.writeHead(202).end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string")
+        throw new Error("Missing local port");
+      const post = (body: object) =>
+        fetch(`http://127.0.0.1:${address.port}/inbox`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+      // Inject only the test transport. Production destinations always require HTTPS.
+      vi.spyOn(sender, "send").mockImplementation(async ({ event }) => {
+        const response = await post(event);
+        return { ok: true, statusCode: response.status };
+      });
+      const lost = await deliveries.claimNext(target, new Date(Date.now() - 1));
+      await expect(post(lost!.event!)).rejects.toThrow();
+      await deliver.execute(target);
+      const [work] = await rows(agent);
+      expect(seen).toEqual([work!.id, work!.id]);
+      expect(inbox.size).toBe(1);
+      expect(work).toMatchObject({
+        status: "delivered",
+        attempts: 2,
+        confirmed_at: null,
+      });
+      await Promise.all(
+        [1, 2].map(() =>
+          finish.execute({ ...queue, workId: work!.id, summary: "ok" }),
+        ),
+      );
+      expect((await rows(agent))[0]).toMatchObject({
+        status: "done",
+        confirmed_at: expect.any(Date),
+      });
+      expect(await deliveries.markDelivered(lost!, 200)).toBe(false);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("a pending payload ages out with a visible failure and can be rebuilt by an admin", async () => {
+    const agent = await addAgent("expired");
+    const queue = { accountId, agentId: agent.id };
+    await happen(change(randomUUID(), agent));
+    await makeDue();
+    await dispatch.execute(queue);
+    const past = new Date(Date.now() - 8 * 86400000);
+    const where = { agent_id: agent.id };
+    await prisma.agent_work.updateMany({ where, data: { sent_at: past } });
+    await prisma.webhook_delivery.updateMany({
+      where,
+      data: { created_at: past },
+    });
+    await deliveries.purge(new Date(Date.now() - 7 * 86400000));
+    await sweep.execute();
+    const [work] = await rows(agent);
+    expect(work).toMatchObject({ status: "failed", error: "expired" });
+    expect(await prisma.webhook_delivery.count({ where })).toBe(0);
+    expect(await works.resend(queue, work!.id)).toBe(true);
+    await goOut(agent);
+    expect(sentTo(agent)[0]?.eventId).toBe(work!.id);
+    const trail = await new ReadAgentWorkUseCase(works, feed).attempts({
+      ...queue,
+      workId: work!.id,
+      limit: 10,
+    });
+    expect(trail.items.map((x) => x.outcome)).toEqual(["accepted", "expired"]);
   });
 
   it("a delivery that ended and was not settled does not hold its subject", async () => {
