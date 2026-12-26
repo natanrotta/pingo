@@ -148,6 +148,7 @@ export function AgentModal({ isOpen, onClose, agent }: AgentModalProps) {
         isLocked={isSaving}
         scrollBehavior="inside"
         isBodyFlush
+        isBodyFill
         isTabbed
         footerLeft={
           agent ? (
@@ -177,32 +178,37 @@ export function AgentModal({ isOpen, onClose, agent }: AgentModalProps) {
           onChange={(value) => setTab(value as AgentModalTab)}
           ariaLabel={t("agent.tabs.label")}
           px="5"
+          isFill
         >
-          <Box px="5" py="4">
-            {tab === "data" ? (
-              <AgentDataFields
-                agent={agent}
-                formData={formData}
-                errors={errors}
-                setField={setField}
-              />
-            ) : tab === "policy" ? (
-              <AgentPolicyEditor
-                policy={formData.policy}
-                onChange={(kind, mode) =>
-                  setField("policy", { ...formData.policy, [kind]: mode })
-                }
-              />
-            ) : tab === "hears" ? (
-              <AgentHearsFields
-                formData={formData}
-                errors={errors}
-                setField={setField}
-              />
-            ) : agent ? (
-              <AgentQueueTab agent={agent} />
-            ) : null}
-          </Box>
+          {tab === "policy" ? (
+            <AgentPolicyEditor
+              policy={formData.policy}
+              onChange={(kind, mode) =>
+                setField("policy", { ...formData.policy, [kind]: mode })
+              }
+            />
+          ) : (
+            <Box flex="1" minH="0" overflowY="auto">
+              <Box px="5" py="4">
+                {tab === "data" ? (
+                  <AgentDataFields
+                    agent={agent}
+                    formData={formData}
+                    errors={errors}
+                    setField={setField}
+                  />
+                ) : tab === "hears" ? (
+                  <AgentHearsFields
+                    formData={formData}
+                    errors={errors}
+                    setField={setField}
+                  />
+                ) : agent ? (
+                  <AgentQueueTab agent={agent} />
+                ) : null}
+              </Box>
+            </Box>
+          )}
         </PageTabs>
       </AppModal>
 

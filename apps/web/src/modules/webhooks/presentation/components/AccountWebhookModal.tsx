@@ -118,9 +118,10 @@ export function AccountWebhookModal({
       // The answer carries the only copy of the secret: it must land here.
       isLocked={isSaving}
       scrollBehavior="inside"
+      isBodyFlush
       size="lg"
     >
-      <Stack gap="6">
+      <Stack gap="6" p="4.5">
         <FormField
           label={t("form.url")}
           type="url"

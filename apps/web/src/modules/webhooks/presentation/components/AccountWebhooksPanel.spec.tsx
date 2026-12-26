@@ -142,12 +142,20 @@ describe("AccountWebhooksPanel", () => {
     await choose("Editar");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByLabelText("Negócio ganho")).toBeNull();
+    const contacts = within(
+      within(dialog).getByRole("group", { name: "Contatos" }),
+    );
+    const total = contacts.getAllByRole("checkbox").length;
+    expect(contacts.getByText(`0 de ${total}`)).toBeVisible();
+    await userEvent.click(contacts.getByLabelText("Contato criado"));
+    expect(contacts.getByText(`1 de ${total}`)).toBeVisible();
     // What the account has no module for stays as it was saved.
     await userEvent.click(
       within(dialog).getByRole("button", {
         name: "Marcar todos de Contatos",
       }),
     );
+    expect(contacts.getByText(`${total} de ${total}`)).toBeVisible();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Salvar" }),
     );

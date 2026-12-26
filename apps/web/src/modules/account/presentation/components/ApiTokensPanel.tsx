@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Button, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { FiKey, FiPlus } from "@/shared/components/icons";
+import { DelayedSkeleton } from "@/shared/components/skeletons/DelayedSkeleton";
 import { TableSkeleton } from "@/shared/components/skeletons/TableSkeleton";
 import { AgentAvatar } from "@/shared/components/ui/AgentAvatar";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
@@ -186,7 +187,9 @@ export function ApiTokensPanel({
       }
     >
       {tokensQuery.isPending ? (
-        <TableSkeleton rows={3} columns={3} hasAvatar={false} />
+        <DelayedSkeleton>
+          <TableSkeleton rows={4} columns={3} hasAvatar={false} />
+        </DelayedSkeleton>
       ) : tokensQuery.isError ? (
         <Flex p="4">
           <Notice tone="error" title={t("apiToken.error.title")}>

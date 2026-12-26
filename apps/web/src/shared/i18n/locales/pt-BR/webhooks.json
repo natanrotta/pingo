@@ -47,6 +47,7 @@
     "events": "Eventos",
     "all": "Marcar todos",
     "clear": "Limpar",
+    "selected": "{{selected}} de {{total}}",
     "allOfGroup": "Marcar todos de {{group}}",
     "clearGroup": "Limpar {{group}}",
     "pipelines": "Negócios de quais origens",

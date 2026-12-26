@@ -5,6 +5,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { MAX_ACCOUNT_WEBHOOKS } from "@pingo/shared-types";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
 import { FiBookOpen, FiPlus, FiWebhook } from "@/shared/components/icons";
+import { DelayedSkeleton } from "@/shared/components/skeletons/DelayedSkeleton";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Notice } from "@/shared/components/ui/Notice";
@@ -83,10 +84,19 @@ export function AccountWebhooksPanel() {
         }
       >
         {query.isPending ? (
-          <Stack gap="3" p="4" aria-hidden data-cy="account-webhooks-skeleton">
-            <Skeleton h="12" />
-            <Skeleton h="12" />
-          </Stack>
+          <DelayedSkeleton>
+            <Stack
+              gap="3"
+              p="4"
+              aria-hidden
+              data-cy="account-webhooks-skeleton"
+            >
+              <Skeleton h="12" />
+              <Skeleton h="12" />
+              <Skeleton h="12" />
+              <Skeleton h="12" />
+            </Stack>
+          </DelayedSkeleton>
         ) : query.isError ? (
           <Box p="4">
             <Notice

@@ -1,5 +1,3 @@
-import { lazyWithRetry } from "@/app/router/lazyWithRetry";
-import { TeamPanel } from "@/modules/team/presentation/TeamPanel";
 import { useCallback, useMemo } from "react";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -21,6 +19,7 @@ import {
   PAGE_GUTTER_X,
   PAGE_GUTTER_X_BLEED,
 } from "@/shared/constants/layout";
+import { ApiPage } from "@/modules/account/presentation/pages/ApiPage";
 import { useAuth } from "@/modules/auth";
 import { CustomFieldTemplatePage } from "@/modules/custom-fields/presentation/pages/CustomFieldTemplatePage";
 import { TemplatesPanel, useCanManageTemplates } from "@/modules/custom-fields";
@@ -31,19 +30,10 @@ import {
   SettingsNav,
   type SettingsNavItem,
 } from "@/modules/settings/presentation/components/SettingsNav";
+import { TeamPanel } from "@/modules/team/presentation/TeamPanel";
+import { AccountWebhooksPanel } from "@/modules/webhooks";
 
-const ApiPanel = lazyWithRetry(() =>
-  import("@/modules/account/presentation/pages/ApiPage").then((m) => ({
-    default: m.ApiPage,
-  })),
-);
-
-const WebhooksPanel = lazyWithRetry(() =>
-  import("@/modules/webhooks").then((m) => ({
-    default: m.AccountWebhooksPanel,
-  })),
-);
-
+// Load all panels with the settings route so switching sections never hides the navigation.
 const SECTIONS = [
   "profile",
   "preferences",
@@ -70,7 +60,6 @@ const ICONS = {
  * old link to Segurança opens Perfil, where the password now is.
  */
 export function SettingsPage() {
-  // The editor ships with Settings so changing panels never suspends the shell.
   const { templateId } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("settings");
@@ -204,9 +193,9 @@ export function SettingsPage() {
           {templateId ? (
             <CustomFieldTemplatePage />
           ) : section === "api" ? (
-            <ApiPanel heading={heading} key={user.active?.id} />
+            <ApiPage heading={heading} key={user.active?.id} />
           ) : section === "webhooks" ? (
-            <WebhooksPanel key={user.active?.id} />
+            <AccountWebhooksPanel key={user.active?.id} />
           ) : section === "team" && user.active ? (
             <TeamPanel
               heading={heading}

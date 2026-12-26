@@ -47,6 +47,7 @@
     "events": "Events",
     "all": "Select all",
     "clear": "Clear",
+    "selected": "{{selected}} of {{total}}",
     "allOfGroup": "Select all of {{group}}",
     "clearGroup": "Clear {{group}}",
     "pipelines": "Deals of which origins",
