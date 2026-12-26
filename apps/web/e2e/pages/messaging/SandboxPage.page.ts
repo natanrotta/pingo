@@ -1,92 +1,85 @@
 import { type Page, type Locator } from "@playwright/test";
 
-/**
- * Page Object for `/sandbox` (Messaging module).
- *
- * The e2e API always runs with `WHATSAPP_ENABLED=false`, so `GET /devices`
- * never returns a `CONNECTED` device for real — the composer/queue can only be
- * exercised against a mocked device + send/status responses (see
- * `tests/messaging/sandbox-send.spec.ts` for the `page.route` setup). This POM
- * only owns locators + atomic actions; it has no opinion on mocking.
- */
+/** The Sandbox tab of a device, including the live message preview. */
 export class SandboxPage {
   readonly page: Page;
   readonly pageTitle: Locator;
-
-  // Empty state (no connected device)
-  readonly emptyStateTitle: Locator;
-  readonly emptyStateAction: Locator;
-
-  // Composer fields
-  readonly deviceSelect: Locator;
+  readonly offlineNotice: Locator;
   readonly typeSelect: Locator;
   readonly phoneInput: Locator;
-  readonly phoneError: Locator;
+  readonly phoneInvalid: Locator;
+  readonly phoneNotOnWhatsApp: Locator;
+  readonly groupMode: Locator;
   readonly groupSelect: Locator;
   readonly textArea: Locator;
-  readonly mediaUrlInput: Locator;
+  readonly chooseImageButton: Locator;
   readonly captionInput: Locator;
   readonly countInput: Locator;
   readonly sendButton: Locator;
-  readonly clearButton: Locator;
-
-  // Queue (response panel)
-  readonly queueEmptyTitle: Locator;
-  readonly queueItems: Locator;
+  readonly preview: Locator;
+  readonly previewEmpty: Locator;
+  readonly readReceipts: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.pageTitle = page.getByRole("heading", { level: 1, name: /sandbox/i });
-
-    this.emptyStateTitle = page.getByText(
-      /nenhum dispositivo conectado|no connected device/i,
+    this.pageTitle = page.getByRole("heading", {
+      level: 2,
+      name: /enviar teste|send a test/i,
+    });
+    this.offlineNotice = page.getByText(
+      /está offline\. conecte o dispositivo para enviar|is offline\. connect the device to send/i,
     );
-    this.emptyStateAction = page.getByRole("button", {
-      name: /ir para dispositivos|go to devices/i,
-    });
-
-    this.deviceSelect = page.getByRole("combobox", {
-      name: /dispositivo|device/i,
-    });
     this.typeSelect = page.getByRole("combobox", {
-      name: /tipo da mensagem|message type/i,
+      name: /tipo de envio|kind of message/i,
     });
-    this.phoneInput = page.getByLabel(/número de destino|recipient number/i);
-    // Field-level error text rendered under the recipient input — scoped to
-    // the field group, because the send status can repeat the API message.
-    this.phoneError = page
-      .getByRole("group")
-      .filter({ has: this.phoneInput })
-      .getByText(
-        /este número não está no whatsapp|this number isn't on whatsapp|informe um número válido|enter a valid number/i,
-      );
+    this.phoneInput = page.getByRole("textbox", {
+      name: /^destino$|^recipient$/i,
+    });
+    const phoneField = page.getByRole("group").filter({ has: this.phoneInput });
+    this.phoneInvalid = phoneField.getByText(
+      /informe um número com ddd|enter a number with its area code/i,
+    );
+    this.phoneNotOnWhatsApp = phoneField.getByText(
+      /este número não está no whatsapp|this number is not on whatsapp/i,
+    );
+    this.groupMode = page.getByRole("radio", { name: /^grupo$|^group$/i });
     this.groupSelect = page.getByRole("combobox", {
       name: /grupo de destino|recipient group/i,
     });
-    // The label reads "Mensagem 12 caracteres" — the counter rides along.
-    this.textArea = page.getByLabel(/^mensagem|^message/i);
-    this.mediaUrlInput = page.getByLabel(
-      /url da imagem|image url|url do áudio|audio url|url do vídeo|video url|url do documento|document url/i,
-    );
-    this.captionInput = page.getByLabel(/^legenda$|^caption$/i);
+    this.textArea = page.getByRole("textbox", {
+      name: /^mensagem$|^message$/i,
+    });
+    this.chooseImageButton = page.getByRole("button", {
+      name: /escolher imagem|choose an image/i,
+    });
+    this.captionInput = page.getByRole("textbox", {
+      name: /^legenda|^caption/i,
+    });
     this.countInput = page.getByLabel(/quantidade|quantity/i);
-    this.sendButton = page.getByRole("button", { name: /^enviar$|^send$/i });
-    this.clearButton = page.getByRole("button", { name: /^limpar$|^clear$/i });
-
-    this.queueEmptyTitle = page.getByText(/nenhum envio ainda|no send yet/i);
-    this.queueItems = page.getByTestId("sandbox-queue-item");
+    this.sendButton = page.getByRole("button", {
+      name: /^enviar teste$|^send test$/i,
+    });
+    this.preview = page.getByRole("log", {
+      name: /prévia do envio|send preview/i,
+    });
+    this.previewEmpty = this.preview.getByText(
+      /nenhum envio ainda|nothing sent yet/i,
+    );
+    this.readReceipts = this.preview.getByRole("img", {
+      name: /^lida$|^read$/i,
+    });
   }
 
-  async goto() {
-    await this.page.goto("/sandbox");
+  async goto(deviceId: string) {
+    await this.page.goto(`/devices/${deviceId}?tab=sandbox`);
   }
 
-  /** Switches the composer's message type by the stable option value (not the
-   *  translated label), so the selection is locale-independent. */
-  async selectType(
-    type: "text" | "image" | "audio" | "video" | "document" | "group",
-  ) {
-    await this.typeSelect.selectOption(type);
+  async chooseImage(file: { name: string; mimeType: string; buffer: Buffer }) {
+    const [chooser] = await Promise.all([
+      this.page.waitForEvent("filechooser"),
+      this.chooseImageButton.click(),
+    ]);
+    await chooser.setFiles(file);
   }
 
   async selectGroup(groupJid: string) {
@@ -99,14 +92,6 @@ export class SandboxPage {
 
   async fillText(value: string) {
     await this.textArea.fill(value);
-  }
-
-  async fillMediaUrl(value: string) {
-    await this.mediaUrlInput.fill(value);
-  }
-
-  async fillCaption(value: string) {
-    await this.captionInput.fill(value);
   }
 
   async setCount(value: number) {

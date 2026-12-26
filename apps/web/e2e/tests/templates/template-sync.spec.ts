@@ -18,18 +18,26 @@ const DEVICE = createMockOfficialDevice({
   id: "0e2e0000-0000-4000-8000-000000000005",
   name: "Loja",
 });
-const TEMPLATES = [
-  createMockTemplate({ id: "t1", name: "pedido_enviado" }),
+const accountTemplate = (id: string, name: string) =>
   createMockTemplate({
-    id: "t2",
-    name: "summer_sale",
+    id,
+    name,
+    metaTemplateId: `meta-${id}`,
+    wabaId: DEVICE.wabaId,
+    deviceIds: [DEVICE.id],
+    recentSends: 0,
+  });
+const TEMPLATES = [
+  accountTemplate("t1", "pedido_enviado"),
+  {
+    ...accountTemplate("t2", "summer_sale"),
     language: "en_US",
     category: "MARKETING",
     status: "PAUSED",
     canSend: false,
     body: "Our summer sale started.",
     variables: [],
-  }),
+  },
 ];
 const createSync = (overrides: Record<string, unknown> = {}) => ({
   status: "DONE",
@@ -40,9 +48,13 @@ const createSync = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const devicePath = `**/api/official/devices/${DEVICE.id}`;
+const catalogPath = "**/api/official/templates";
 
-async function mockTemplates(page: Page, sync: unknown) {
+async function mockTemplates(
+  page: Page,
+  sync: ReturnType<typeof createSync> | null,
+  deviceId?: string,
+) {
   await page.route("**/api/devices", (route) =>
     route.fulfill({
       json: {
@@ -51,9 +63,12 @@ async function mockTemplates(page: Page, sync: unknown) {
       },
     }),
   );
-  await page.route(`${devicePath}/templates`, (route) =>
-    route.fulfill({ json: { ok: true, data: { templates: TEMPLATES, sync } } }),
+  const catalog = { templates: TEMPLATES, sync, truncated: false };
+  const path = deviceId ? `${catalogPath}\\?deviceId=${deviceId}` : catalogPath;
+  await page.route(path, (route) =>
+    route.fulfill({ json: { ok: true, data: catalog } }),
   );
+  return catalog;
 }
 
 test.describe("Template Sync", () => {
@@ -66,61 +81,53 @@ test.describe("Template Sync", () => {
   test("searches and filters the templates of the official device", async ({
     page,
   }) => {
-    await mockTemplates(page, createSync());
+    await mockTemplates(page, createSync(), DEVICE.id);
     await templatesPage.goto(DEVICE.id);
 
     await expect(templatesPage.pageTitle).toBeVisible();
-    await expect(templatesPage.deviceSelect).toHaveValue(DEVICE.id);
+    await expect(templatesPage.deviceFilter).toHaveText(DEVICE.name);
     await expect(templatesPage.template("summer_sale")).toBeVisible();
 
-    await templatesPage.filterBy("status", "APPROVED");
+    await templatesPage.filterBy("status", /^aprovados$|^approved$/i);
     await expect(templatesPage.template("summer_sale")).toBeHidden();
     await expect(templatesPage.template("pedido_enviado")).toBeVisible();
 
-    await templatesPage.filterBy("language", "en_US");
+    await templatesPage.filterBy("language", /\(en_US\)/i);
     await expect(templatesPage.noResultsState).toBeVisible();
 
-    await templatesPage.filterBy("status", "");
+    await templatesPage.filterBy("status", /^todos$|^all$/i);
     await expect(templatesPage.template("summer_sale")).toBeVisible();
     await templatesPage.search("pedido");
     await expect(templatesPage.noResultsState).toBeVisible();
   });
 
   test("imports from Meta, and follows it until the end", async ({ page }) => {
-    await mockTemplates(page, null);
-    const running = createSync({
-      status: "RUNNING",
-      savedTemplates: 120,
-      finishedAt: null,
+    const catalog = await mockTemplates(page, null);
+    // The sync now returns the finished import. Keep it pending until the
+    // progress indicator and disabled button have both been observed.
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
     });
-    let reads = 0;
-    await page.route(`${devicePath}/templates/sync`, async (route) => {
-      await page.route(`${devicePath}/templates`, (read) => {
-        reads += 1;
-        const isRunning = reads < 3;
-        return read.fulfill({
-          json: {
-            ok: true,
-            data: {
-              templates: isRunning
-                ? TEMPLATES
-                : [createMockTemplate({ id: "t3", name: "novo_modelo" })],
-              sync: isRunning ? running : createSync(),
-            },
-          },
-        });
-      });
-      return route.fulfill({ status: 202, json: { ok: true, data: running } });
+    await page.route(`${catalogPath}/sync`, async (route) => {
+      await pending;
+      catalog.templates = [accountTemplate("t3", "novo_modelo")];
+      catalog.sync = createSync({ savedTemplates: 1 });
+      await route.fulfill({ json: { ok: true, data: catalog.sync } });
     });
     await templatesPage.goto();
-
+    await expect(templatesPage.template("pedido_enviado")).toBeVisible();
     await templatesPage.syncButton.click();
+    try {
+      await expect(templatesPage.syncing).toBeVisible();
+      await expect(templatesPage.syncButton).toBeDisabled();
+    } finally {
+      finish();
+    }
 
-    await expect(templatesPage.progress(120)).toBeVisible();
-    await expect(templatesPage.template("novo_modelo")).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(templatesPage.progress(120)).toBeHidden();
+    await expect(templatesPage.template("novo_modelo")).toBeVisible();
+    await expect(templatesPage.synced).toBeVisible();
+    await expect(templatesPage.syncing).toBeHidden();
     await expect(templatesPage.syncButton).toBeEnabled();
   });
 

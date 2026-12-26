@@ -13,6 +13,7 @@ export class SignInPage {
   readonly page: Page;
   readonly emailInput: Locator;
   readonly passwordInput: Locator;
+  readonly codeInput: Locator;
   readonly submitButton: Locator;
   readonly forgotPasswordLink: Locator;
   readonly createAccountLink: Locator;
@@ -26,7 +27,12 @@ export class SignInPage {
     // Anchored exactly: the bare `/senha|password/i` substring also matches
     // the "Mostrar senha" / "Show password" visibility-toggle icon button.
     this.passwordInput = page.getByLabel(/^(senha|password)$/i);
-    this.submitButton = page.getByRole("button", { name: /^entrar$|^sign in$/i });
+    this.codeInput = page.getByRole("textbox", {
+      name: /código enviado por e-mail|code sent by email/i,
+    });
+    this.submitButton = page.getByRole("button", {
+      name: /^entrar$|^sign in$/i,
+    });
     this.forgotPasswordLink = page.getByRole("link", {
       name: /esqueci minha senha|forgot password/i,
     });

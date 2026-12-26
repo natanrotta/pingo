@@ -1,4 +1,5 @@
 import { test, expect } from "../../fixtures/auth.fixture";
+import { mockVisualData } from "./screens-data";
 import { waitForSettledUi } from "../../fixtures/visual";
 import type { Page } from "@playwright/test";
 
@@ -30,6 +31,8 @@ const SECTIONS = [
 const SCHEMES = ["light", "dark"] as const;
 
 async function openStyleguide(page: Page) {
+  // The server profile overrides localStorage when other specs change its language.
+  await mockVisualData(page);
   await page.goto(STYLEGUIDE_PATH);
   await expect(page.getByRole("heading", { level: 1, name: "Styleguide" })).toBeVisible();
   await waitForSettledUi(page);

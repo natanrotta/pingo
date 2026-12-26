@@ -1,12 +1,25 @@
 import { test, expect } from "../../fixtures/auth.fixture";
-import { apiTokenApi } from "../../fixtures/api-client";
+import { agentApi, apiTokenApi } from "../../fixtures/api-client";
 import { uniqueName } from "../../fixtures/test-data";
 import { ApiTokenPage } from "../../pages/account/ApiTokenPage.page";
 
-/** API tokens (`/api`): one token per agent, shown once, revoked one by one. */
+/** One screen for token access, one-time disclosure, downloads and revocation. */
 test.describe("API Token", () => {
   let apiTokenPage: ApiTokenPage;
   let name: string;
+  let agent: { id: string; name: string };
+
+  test.beforeAll(async () => {
+    ({ agent } = await agentApi.create(uniqueName("E2E Agent")));
+  });
+
+  test.afterAll(async () => {
+    try {
+      await agentApi.delete(agent.id);
+    } catch {
+      // Best-effort cleanup for the agent used in the access picker.
+    }
+  });
 
   test.beforeEach(async ({ page }) => {
     name = uniqueName("E2E Token");
@@ -25,45 +38,37 @@ test.describe("API Token", () => {
     }
   });
 
-  test("creates a token that only reads, reveals it once and lists its prefix", async ({
+  test("reveals a token once and lists its prefix and default access", async ({
     page,
   }) => {
     await apiTokenPage.openCreate();
-    // The safest token is the default.
-    await expect(apiTokenPage.readScope).toBeChecked();
-    await expect(apiTokenPage.sendScope).not.toBeChecked();
-    await expect(apiTokenPage.recipientsInput).not.toBeVisible();
+    await expect(apiTokenPage.allAgents).toBeChecked();
+    await expect(apiTokenPage.selectedAgents).not.toBeChecked();
+    await expect(apiTokenPage.agentChoices).not.toBeVisible();
 
     await apiTokenPage.nameInput.fill(name);
     await apiTokenPage.submitCreate();
-
-    await expect(apiTokenPage.revealTokenInput).toHaveValue(/^pgo_/);
     await expect(apiTokenPage.revealCopyButton).toBeVisible();
-    const token = await apiTokenPage.revealTokenInput.inputValue();
+    const token = await apiTokenPage.revealToken.innerText();
     await apiTokenPage.closeReveal();
 
-    const card = apiTokenPage.cardByName(name);
-    await expect(card.getByText(/^pgo_/)).toBeVisible();
-    await expect(card.getByText(/^enviar$|^send$/i)).not.toBeVisible();
+    const row = apiTokenPage.rowByName(name);
+    await expect(row.getByText(/^pgo_/)).toBeVisible();
+    await expect(row).toContainText(/todos os agentes|all agents/i);
 
-    // It never comes back, not even after a reload.
     await page.reload();
-    await expect(card).toBeVisible();
+    await expect(row).toBeVisible();
     await expect(page.getByText(token)).not.toBeVisible();
   });
 
-  test("a token that sends can be limited to some recipients", async () => {
+  test("restricts a token to the chosen agent", async () => {
     await apiTokenPage.openCreate();
     await apiTokenPage.nameInput.fill(name);
-    await apiTokenPage.toggle(apiTokenPage.sendScope);
-    await expect(apiTokenPage.mediaUrlsOption).not.toBeChecked();
-    await apiTokenPage.recipientsInput.fill("5511999990000");
+    await apiTokenPage.selectedAgents.click();
+    await apiTokenPage.chooseAgent(agent.name);
     await apiTokenPage.submitCreate();
     await apiTokenPage.closeReveal();
-
-    await expect(apiTokenPage.cardByName(name)).toContainText(
-      /envia só para 1 destinatário|can only message 1 recipient/i,
-    );
+    await expect(apiTokenPage.rowByName(name)).toContainText(agent.name);
   });
 
   test("revokes a token through the confirm dialog", async ({ page }) => {
@@ -73,9 +78,9 @@ test.describe("API Token", () => {
     await apiTokenPage.closeReveal();
 
     await apiTokenPage.clickRevoke(name);
-    // The only place that tells the user about the revocation window.
+    await expect(apiTokenPage.confirmDialog).toContainText(name);
     await expect(apiTokenPage.confirmDialog).toContainText(
-      /60 segundos|60 seconds/i,
+      /para de funcionar na hora|stops working right away/i,
     );
     await apiTokenPage.confirmConfirmButton.click();
 
@@ -84,7 +89,7 @@ test.describe("API Token", () => {
         .getByTestId("toast")
         .filter({ hasText: /token revogado|token revoked/i }),
     ).toBeVisible();
-    await expect(apiTokenPage.cardByName(name)).not.toBeVisible();
+    await expect(apiTokenPage.rowByName(name)).not.toBeVisible();
   });
 
   test("downloads the Postman collection as a JSON file", async ({ page }) => {
@@ -101,18 +106,19 @@ test.describe("API Token", () => {
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
-  test("rejects a token with no name, no scope or a bad recipient", async () => {
+  test("blocks creation without a name or a required agent", async () => {
     await apiTokenPage.openCreate();
-    await apiTokenPage.toggle(apiTokenPage.readScope);
-    await apiTokenPage.submitCreate();
-    await expect(apiTokenPage.nameError).toBeVisible();
-    await expect(apiTokenPage.scopeError).toBeVisible();
-
+    await expect(apiTokenPage.submitButton).toBeDisabled();
+    await apiTokenPage.nameInput.fill("  ");
+    await expect(apiTokenPage.submitButton).toBeDisabled();
     await apiTokenPage.nameInput.fill(name);
-    await apiTokenPage.toggle(apiTokenPage.sendScope);
-    await apiTokenPage.recipientsInput.fill("Ana");
-    await apiTokenPage.submitCreate();
-    await expect(apiTokenPage.recipientsError).toBeVisible();
+    await expect(apiTokenPage.submitButton).toBeEnabled();
+    await apiTokenPage.selectedAgents.click();
+    await expect(apiTokenPage.submitButton).toBeDisabled();
+    await apiTokenPage.chooseAgent(agent.name);
+    await expect(apiTokenPage.submitButton).toBeEnabled();
+    await apiTokenPage.chooseAgent(agent.name);
+    await expect(apiTokenPage.submitButton).toBeDisabled();
 
     expect((await apiTokenApi.list()).map((token) => token.name)).not.toContain(
       name,
@@ -129,7 +135,7 @@ test.describe("API Token", () => {
     await apiTokenPage.confirmCancelButton.click();
 
     await expect(apiTokenPage.confirmDialog).not.toBeVisible();
-    await expect(apiTokenPage.cardByName(name)).toBeVisible();
+    await expect(apiTokenPage.rowByName(name)).toBeVisible();
     expect((await apiTokenApi.list()).map((token) => token.name)).toContain(
       name,
     );

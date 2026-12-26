@@ -1,93 +1,56 @@
-import { type Page, type Locator } from "@playwright/test";
+import type { Page, Locator } from "@playwright/test";
+import { InboxPage } from "../conversations/InboxPage.page";
 
-/** The `/comments` screen: the comments and mentions of the Instagram
- *  accounts, their filters, pagination and the reply modal. */
-export class InteractionsPage {
-  readonly page: Page;
-  readonly pageTitle: Locator;
-  readonly accountFilter: Locator;
-  readonly kindFilter: Locator;
-  readonly loadMoreButton: Locator;
-  readonly emptyState: Locator;
-  readonly noAccountState: Locator;
-  /** Every card: an item with the actions of a comment (replies are items too,
-   *  with none). */
-  readonly cards: Locator;
+const PUBLIC_REPLY = /responder em público|reply in public/i;
+const PRIVATE_REPLY = /responder no privado|reply in private/i;
 
+/** An Instagram conversation. Post actions belong to each message's menu. */
+export class InteractionsPage extends InboxPage {
   readonly replyModal: Locator;
-  readonly replyInput: Locator;
-  readonly replySendButton: Locator;
-  readonly replyCounter: Locator;
-  readonly replyTooLongError: Locator;
+  readonly answer: Locator;
+  readonly submit: Locator;
+  readonly counter: Locator;
+  readonly tooLong: Locator;
+  readonly publicReply: Locator;
+  readonly privateReply: Locator;
 
   constructor(page: Page) {
-    this.page = page;
-    this.pageTitle = page.getByRole("heading", {
-      level: 1,
-      name: /^comentários e menções$|^comments and mentions$/i,
+    super(page);
+    this.publicReply = page.getByRole("menuitem", { name: PUBLIC_REPLY });
+    this.privateReply = page.getByRole("menuitem", { name: PRIVATE_REPLY });
+    this.replyModal = page.getByRole("dialog");
+    this.answer = this.replyModal.getByRole("textbox", {
+      name: /responder|reply/i,
     });
-    this.accountFilter = page.getByRole("combobox", {
-      name: /^conta$|^account$/i,
-    });
-    this.kindFilter = page.getByRole("combobox", { name: /^tipo$|^kind$/i });
-    this.loadMoreButton = page.getByRole("button", {
-      name: /^carregar mais$|^load more$/i,
-    });
-    this.emptyState = page.getByText(
-      /nenhum comentário ainda|no comments yet/i,
-    );
-    this.noAccountState = page.getByText(
-      /nenhuma conta do instagram|no instagram account/i,
-    );
-    this.cards = page.getByRole("listitem").filter({
-      has: page.getByRole("button", {
-        name: /responder em público|reply in public/i,
-      }),
-    });
-
-    this.replyModal = page.getByTestId("app-modal");
-    this.replyInput = this.replyModal.getByRole("textbox", {
-      name: /^resposta$|^reply$/i,
-    });
-    this.replySendButton = this.replyModal.getByRole("button", {
+    this.submit = this.replyModal.getByRole("button", {
       name: /^enviar$|^send$/i,
     });
-    this.replyCounter = this.replyModal.getByText(
+    this.counter = this.replyModal.getByText(
       /\d+\/\d+ (bytes|caracteres|characters)/i,
     );
-    this.replyTooLongError = this.replyModal.getByText(
+    this.tooLong = this.replyModal.getByText(
       /use até \d+ bytes|use up to \d+ bytes/i,
     );
   }
 
-  async goto(): Promise<void> {
-    await this.page.goto("/comments");
-  }
-
-  card(text: string): Locator {
-    return this.cards.filter({ hasText: text });
-  }
-
-  async openPublicReply(text: string): Promise<void> {
-    await this.card(text)
-      .getByRole("button", { name: /responder em público|reply in public/i })
+  async openMenu(text: string) {
+    const message = this.messageWith(text);
+    await message.hover();
+    await message
+      .getByRole("button", { name: /mais ações|more actions/i })
       .click();
   }
 
-  async openPrivateReply(text: string): Promise<void> {
-    await this.card(text)
-      .getByRole("button", { name: /responder no privado|reply in private/i })
-      .click();
+  async filterInstagram() {
+    await this.deviceFilter.click();
+    const panel = this.page.getByTestId("inbox-filter-panel");
+    await panel.getByRole("button", { name: /^(canal|channel)/i }).click();
+    await panel.getByRole("button", { name: /^Instagram$/i }).click();
+    await this.page.keyboard.press("Escape");
   }
 
-  async toggleHidden(text: string): Promise<void> {
-    await this.card(text)
-      .getByRole("button", { name: /^(ocultar|mostrar|hide|show)$/i })
-      .click();
-  }
-
-  async sendReply(reply: string): Promise<void> {
-    await this.replyInput.fill(reply);
-    await this.replySendButton.click();
+  async sendReply(text: string) {
+    await this.answer.fill(text);
+    await this.submit.click();
   }
 }

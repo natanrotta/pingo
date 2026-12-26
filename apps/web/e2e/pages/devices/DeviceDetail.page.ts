@@ -12,15 +12,15 @@ type WebhookField =
 const WEBHOOK_FIELD_LABELS: Record<WebhookField, RegExp> = {
   onConnect: /ao conectar|on connect/i,
   onDisconnect: /ao desconectar|on disconnect/i,
-  onReceive: /ao receber|on receive/i,
+  onReceive: /ao receber|when a message arrives/i,
   onMessageStatus: /status da mensagem|message status/i,
-  onSend: /ao enviar|on send/i,
+  onSend: /ao enviar|when a message is sent/i,
   onComment: /ao receber comentário|on comment/i,
   onMention: /ao ser mencionado|on mention/i,
 };
 
 /** A single device's `/devices/:id` detail: status/actions header, the
- *  per-event webhooks section (one save per row), the QR pairing modal and the
+ *  per-event webhooks section (one save per row), the inline QR pairing panel and the
  *  delete confirm dialog. */
 export class DeviceDetailPage {
   readonly page: Page;
@@ -38,16 +38,17 @@ export class DeviceDetailPage {
   // Instagram devices only
   readonly instagramAccessLostTitle: Locator;
 
-  readonly qrModal: Locator;
   readonly qrGatewayDisabledTitle: Locator;
   readonly qrErrorText: Locator;
   readonly qrRetryButton: Locator;
 
-  readonly saveButton: Locator;
+  readonly webhooksTab: Locator;
   readonly webhooksSavedToast: Locator;
   readonly webhookInvalidUrlError: Locator;
 
   readonly waitingSection: Locator;
+  readonly waitingToggle: Locator;
+  readonly waitingRulesButton: Locator;
   readonly waitingUrlInput: Locator;
   readonly waitingMaxChatsInput: Locator;
   readonly waitingSaveButton: Locator;
@@ -75,9 +76,10 @@ export class DeviceDetailPage {
     this.setupTitle = page.getByText(
       /falta configurar o webhook na meta|the webhook still has to be set up at meta/i,
     );
-    this.reloginButton = page.getByRole("button", {
-      name: /^entrar de novo com facebook$|^log in again with facebook$/i,
-    });
+    // The header and the access alert have their own Reconnect buttons.
+    this.reloginButton = page
+      .getByTestId("device-credentials")
+      .getByRole("button", { name: /^reconectar$|^reconnect$/i });
     this.tokenRenewedToast = page.getByText(/^token renovado|^token renewed/i);
     this.accessLostTitle = page.getByText(
       /o pingo perdeu o acesso à meta|pingo lost its access to meta/i,
@@ -86,7 +88,6 @@ export class DeviceDetailPage {
       /o pingo perdeu o acesso ao instagram|pingo lost access to instagram/i,
     );
 
-    this.qrModal = page.getByTestId("app-modal");
     this.qrGatewayDisabledTitle = page.getByText(
       /conexão indisponível neste ambiente|connection unavailable in this environment/i,
     );
@@ -97,23 +98,28 @@ export class DeviceDetailPage {
       name: /tentar de novo|try again/i,
     });
 
-    this.saveButton = page
-      .getByTestId("device-webhooks")
-      .getByTestId("save-button");
+    this.webhooksTab = page.getByRole("tab", { name: /webhooks/i });
     this.webhooksSavedToast = page.getByText(/URL salva|URL saved/i);
     this.webhookInvalidUrlError = page.getByText(
       /use uma url https válida|use a valid https url/i,
     );
 
     this.waitingSection = page.getByTestId("waiting-chats");
+    this.waitingToggle = this.waitingSection.getByRole("checkbox", {
+      name: /ligar o webhook programável|turn on the scheduled webhook/i,
+    });
+    this.waitingRulesButton = this.waitingSection.getByRole("button", {
+      name: /como funciona|how it works/i,
+    });
     this.waitingUrlInput = this.waitingSection.getByLabel(
-      /^url do aviso$|^notification url$/i,
+      /^url do webhook$|^webhook url$/i,
     );
-    this.waitingMaxChatsInput = this.waitingSection.getByLabel(
-      /^limite de conversas$|^chat limit$/i,
-    );
+    this.waitingMaxChatsInput =
+      this.waitingSection.getByLabel(/^ao juntar$|^after$/i);
     this.waitingSaveButton = this.waitingSection.getByTestId("save-button");
-    this.waitingSavedToast = page.getByText(/aviso salvo|notification saved/i);
+    this.waitingSavedToast = page.getByText(
+      /aviso de conversas salvo|chats notification saved/i,
+    );
 
     this.confirmDialog = page.getByRole("alertdialog");
     this.confirmDeleteButton = this.confirmDialog.getByRole("button", {
@@ -128,14 +134,16 @@ export class DeviceDetailPage {
     await this.page.goto(`/devices/${id}`);
   }
 
-  webhookInput(field: WebhookField): Locator {
-    return this.page.getByLabel(WEBHOOK_FIELD_LABELS[field]);
+  webhookRow(field: WebhookField): Locator {
+    return this.page.getByTestId(`webhook-row-${field}`);
   }
 
   async fillWebhookUrl(field: WebhookField, value: string): Promise<void> {
-    const row = this.page.getByTestId(`webhook-row-${field}`);
+    const row = this.webhookRow(field);
     await row.getByRole("button", { name: /adicionar URL|add URL/i }).click();
-    await this.webhookInput(field).fill(value);
+    await row
+      .getByRole("textbox", { name: WEBHOOK_FIELD_LABELS[field] })
+      .fill(value);
     await row.getByTestId("save-button").click();
   }
 

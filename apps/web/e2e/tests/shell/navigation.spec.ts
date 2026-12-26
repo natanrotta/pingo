@@ -1,4 +1,5 @@
 import { test, expect } from "../../fixtures/auth.fixture";
+import { apiClient } from "../../fixtures/api-client";
 import { AppShellPage } from "../../pages/shell/AppShell.page";
 import { ProfilePage } from "../../pages/settings/ProfilePage.page";
 
@@ -53,9 +54,9 @@ test.describe("Shell Navigation", () => {
 
     await shell.toggleColorMode();
 
-    const after = await shell.getColorMode();
-    expect(after).not.toBe(before);
-    expect(["light", "dark"]).toContain(after);
+    // The preference is written inside the view transition callback.
+    await expect.poll(() => shell.getColorMode()).not.toBe(before);
+    expect(["light", "dark"]).toContain(await shell.getColorMode());
   });
 
   test("signs out and returns to the sign-in page", async ({ page }) => {
@@ -82,13 +83,11 @@ test.describe("Shell Navigation", () => {
       await profilePage.goto();
     });
 
-    test.afterEach(async ({ page }) => {
+    test.afterEach(async () => {
       try {
         // The seed account's language is server-side state shared by the
         // whole suite — restore it even if the assertions above failed.
-        const cleanup = new ProfilePage(page);
-        await cleanup.goto();
-        await cleanup.selectLanguage("pt-BR");
+        await apiClient.put("/auth/profile", { language: "pt-BR" });
       } catch {
         // Best-effort cleanup — never fail the test on cleanup.
       }

@@ -3,7 +3,7 @@ services:
     image: postgres:15-alpine
     container_name: pingo-postgres-e2e
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_DB: pingo_e2e
       POSTGRES_USER: postgres
@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
     container_name: pingo-redis-e2e
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     # Sem persistência: só cache e limites de requisições.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:

@@ -11,18 +11,19 @@
  * CSRF/auth plumbing.
  *
  * Auth strategy:
- *   1. Try loading a cached session from `e2e/.auth/api-session.json`. If the
+ *   1. Try the private session cache (persisted under e2e/.auth with --keep). If the
  *      JWT's `exp` claim is in the future AND the token is still live, reuse it.
  *      (Avoids hammering the auth-rate-limited /sign-in endpoint.)
- *   2. Otherwise POST /auth/sign-in → session JWT + csrfToken (the server also
+ *   2. Otherwise POST /auth/sign-in → mail code → /auth/sign-in/verify → session JWT + csrfToken (the server also
  *      sets the httpOnly access cookie). Single-user: no account selection step.
- *   3. Persist `{ token, csrfToken }` to disk so subsequent runs reuse it.
+ *   3. Cache `{ token, csrfToken }` for the remaining Playwright workers.
  *   4. Every unsafe call sends both halves of the CSRF double-submit cookie
  *      guard (Cookie: pingo_csrf=<x> + X-CSRF-Token: <x>).
  */
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
 import { CSRF_TOKEN_COOKIE, DEMO_USER } from "./constants";
 
 // Defaults to the isolated E2E API from `yarn e2e` (root) on :3334.
@@ -101,7 +102,61 @@ async function isTokenLive(token: string): Promise<boolean> {
 
 function saveSessionToDisk(session: SessionState): void {
   mkdirSync(dirname(SESSION_CACHE_PATH), { recursive: true });
-  writeFileSync(SESSION_CACHE_PATH, JSON.stringify(session, null, 2));
+  writeFileSync(SESSION_CACHE_PATH, JSON.stringify(session), { mode: 0o600 });
+}
+
+/** The API writes synchronously before acknowledging the login challenge. */
+function localInbox(): string {
+  const dir = process.env.E2E_MAIL_DIR;
+  if (!dir || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(API_BASE_URL).hostname)) {
+    throw new Error("Use the isolated Playwright runner to receive the login code");
+  }
+  return dir;
+}
+
+export function readLoginCode(email: string = DEMO_USER.email): string {
+  if (!/^(?:demo|e2e\+[a-z0-9-]+)@example\.com$/.test(email)) {
+    throw new Error("Expected a test mailbox address");
+  }
+  const path = join(localInbox(), email);
+  const code = readFileSync(path, "utf8");
+  unlinkSync(path);
+  if (!/^[0-9]{6}$/.test(code)) throw new Error("Unexpected login email");
+  return code;
+}
+
+/** The startup session already used the seed account's challenge. Give the UI
+ * login a new account so the real one-minute cooldown still applies. */
+export async function createLoginUser() {
+  localInbox();
+  const user = { email: `e2e+login-${randomUUID()}@example.com`, password: DEMO_USER.password };
+  const response = await fetch(`${API_BASE_URL}/auth/sign-up`, {
+    method: "POST",
+    redirect: "error",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "E2E Login", ...user }),
+  });
+  if (response.status !== 201) throw new Error(`Test registration failed (${response.status})`);
+  const result = (await response.json()) as ApiEnvelope<{ token: string; csrfToken: string }>;
+  if (!result.ok) throw new Error("Missing test registration");
+  const { token, csrfToken } = result.data;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    Cookie: `${CSRF_TOKEN_COOKIE}=${csrfToken}`,
+    "X-CSRF-Token": csrfToken,
+  };
+  for (const step of ["send", "verify"]) {
+    const check = await fetch(`${API_BASE_URL}/auth/email-verification/${step}`, {
+      method: "POST",
+      redirect: "error",
+      headers,
+      body: JSON.stringify(step === "send" ? {} : { pin: readLoginCode(user.email) }),
+    });
+    await check.body?.cancel();
+    if (!check.ok) throw new Error(`Test verification ${step} failed (${check.status})`);
+  }
+  return user;
 }
 
 async function signIn(): Promise<SessionState> {
@@ -117,31 +172,6 @@ async function signIn(): Promise<SessionState> {
     return cachedSession;
   }
 
-  // The local dev server can issue a session for the seeded E2E user.
-  // Opt in explicitly. Never request quick login from a remote API.
-  if (process.env.E2E_LOCAL_QUICK_LOGIN === "true") {
-    const { hostname } = new URL(API_BASE_URL);
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(hostname))
-      throw new Error("E2E local login requires a loopback API");
-    const users = await fetch(`${API_BASE_URL}/dev/users`, { redirect: "error" });
-    if (!users.ok) throw new Error("Start the isolated local API with DEV_QUICK_LOGIN_ENABLED=true");
-    const list = (await users.json()) as ApiEnvelope<ApiUser[]>;
-    const demo = list.ok && list.data.find((user) => user.email === DEMO_USER.email);
-    if (!demo) throw new Error("Missing local E2E seed user");
-    const login = await fetch(`${API_BASE_URL}/dev/impersonate`, {
-      method: "POST",
-      redirect: "error",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: demo.id }),
-    });
-    const result = (await login.json()) as ApiEnvelope<SignInData>;
-    if (!login.ok || !result.ok || result.data.user.id !== demo.id)
-      throw new Error("Could not create the local E2E seed session");
-    cachedSession = { token: result.data.token, csrfToken: result.data.csrfToken };
-    saveSessionToDisk(cachedSession);
-    return cachedSession;
-  }
-
   const signInRes = await fetch(`${API_BASE_URL}/auth/sign-in`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -154,7 +184,17 @@ async function signIn(): Promise<SessionState> {
         `Run: cd apps/api && yarn seed`
     );
   }
-  const envelope = (await signInRes.json()) as ApiEnvelope<SignInData>;
+  const challenge = (await signInRes.json()) as ApiEnvelope<{ challengeId: string }>;
+  if (!challenge.ok || !challenge.data.challengeId || signInRes.status !== 202) {
+    throw new Error("Expected a login challenge for the seed user");
+  }
+  const verified = await fetch(`${API_BASE_URL}/auth/sign-in/verify`, {
+    method: "POST",
+    redirect: "error",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ challengeId: challenge.data.challengeId, code: readLoginCode() }),
+  });
+  const envelope = (await verified.json()) as ApiEnvelope<SignInData>;
   if (!envelope.ok) {
     throw new Error(`[e2e/api-client] sign-in error: ${envelope.error.message}`);
   }
@@ -252,4 +292,10 @@ export interface ApiTokenApiResource {
 export const apiTokenApi = {
   list: () => apiClient.get<ApiTokenApiResource[]>("/account/api-tokens"),
   revoke: (id: string) => apiClient.delete<void>(`/account/api-tokens/${id}`),
+};
+
+export const agentApi = {
+  create: (name: string) =>
+    apiClient.post<{ agent: { id: string; name: string } }>("/ai/agents", { name, color: 1 }),
+  delete: (id: string) => apiClient.delete<void>(`/ai/agents/${id}`),
 };

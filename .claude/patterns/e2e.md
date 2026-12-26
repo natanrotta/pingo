@@ -12,8 +12,8 @@ Authoritative source for Playwright end-to-end tests in this project. Specialist
 |---|---|---|
 | Runner | `@playwright/test` 1.61+ | `apps/web/playwright.config.ts` |
 | App under test | React 19 + Chakra UI v3 + React Router v6 + TanStack Query v5 | `apps/web/src/` |
-| Web dev server | Vite on `:4000` (proxies `/api` → `:4444`) | `apps/web/vite.config.ts` |
-| API | Express + Prisma on `:4444` (real backend, no mocks) | `apps/api/src/main.ts` |
+| Web dev server | Vite on `:3001` (proxies `/api` → `:3334`) | `apps/web/vite.config.ts` |
+| API | Express + Prisma on `:3334` with a local test mailbox | `apps/api/e2e/server.ts` |
 | Database | Postgres seeded with the demo user (`demo@example.com` / `Demo1234!` — `e2e/fixtures/constants.ts` mirrors it). The seed is idempotent | `apps/api/prisma/seed.ts` |
 | Auth | Session JWT in the httpOnly `pingo_at` cookie + `pingo_csrf` double-submit, seeded through the **API** (`apiClient.getSession()`) then persisted via `storageState` | `apps/web/e2e/global.setup.ts` |
 | API client (test) | `fetch`-based, authenticated as the seed user | `apps/web/e2e/fixtures/api-client.ts` |
@@ -55,7 +55,7 @@ Internally:
 2. `docker compose up -d --wait` — fresh Postgres (tmpfs) + Redis.
 3. `prisma migrate deploy` — apply all migrations.
 4. `prisma/seed.ts` — populate the seed user (+ any demo data you add).
-5. Spawn API on `:3334` (env merged from `apps/api/.env` (optional) + `apps/api/.env.e2e`, or the committed `.env.e2e.example`).
+5. Spawn the API on `:3334` with a private, temporary mailbox. Complete the real login challenge with the delivered code.
 6. Run `npx playwright test --project=chromium`. Playwright's `webServer`
    brings up Vite on `:3001` with `VITE_API_PROXY_TARGET=http://localhost:3334`.
 7. Stop API. `docker compose down -v`. Exit with Playwright's status code.
@@ -66,7 +66,7 @@ When you're iterating on a single spec, paying ~30s for seed every run is
 brutal. Use `:keep` variants:
 
 ```bash
-yarn test:e2e:keep        # full cycle, then leave Docker + API up
+yarn test:e2e:keep        # keep Postgres and Redis, restart the API with a new mailbox
 yarn test:e2e:ui          # Playwright UI mode; implies :keep
 yarn test:e2e:headed      # headed mode; implies :keep
 ```
@@ -81,16 +81,16 @@ yarn test:e2e:down        # docker compose down -v
 ### Where the env lives
 
 - **`docker-compose.e2e.yml`** (repo root) — Postgres on `:5433` (tmpfs) + Redis on `:6380`.
-- **`apps/api/.env.e2e.example`** — committed, test-only overrides on top of `apps/api/.env` (DB URL, port, origin, JWT secret, `WHATSAPP_ENABLED=false`). A local, gitignored `apps/api/.env.e2e` wins when present; CI and fresh worktrees use the example. Inherits any third-party keys from the dev `.env` so you don't duplicate secrets.
+- **`apps/api/.env.e2e.example`** supplies the isolated defaults. The optional gitignored `apps/api/.env.e2e` overrides individual values. The runner validates the local database, cache and port before migration.
 - **The passwordless dev quick login is off in this stack, on both sides.** The runner forces `DEV_QUICK_LOGIN_ENABLED=false` in the API, so `/api/dev/*` is never mounted, and `playwright.config.ts` starts Vite with `VITE_DEV_QUICK_LOGIN=false`, so the sign-in page is the same as in production. Never turn it on to sign a spec in: use the storage state (§ Fixtures).
-- The runner always forces `WHATSAPP_ENABLED=false` (the suite never opens real WhatsApp sessions, so `connect` answers `WA_GATEWAY_DISABLED`) and `RESEND_API_KEY=` (e-mail goes to the console provider), and defaults `RATE_LIMIT_AUTH_MAX` to 100 (the auth specs exceed the limiter's default of 10).
+- The runner always forces `WHATSAPP_ENABLED=false` (the suite never opens real WhatsApp sessions, so `connect` answers `WA_GATEWAY_DISABLED`) and `RESEND_API_KEY=` (the test provider writes codes for synthetic addresses only), and defaults `RATE_LIMIT_AUTH_MAX` to 100 (the auth specs exceed the limiter's default of 10).
 - **`apps/web/scripts/e2e-run.ts`** — orchestrator. Reads both env files, merges, spawns API, runs Playwright, tears down.
 
 ### Reliability notes
 
 - `prisma/seed.ts` schema drift breaks the cycle at step 4 — fix the seed
   to match the current schema.
-- The api-client session cache (`e2e/.auth/api-session.json`) is a credential:
+- The API session cache is temporary by default. In keep mode, `e2e/.auth/api-session.json` persists as a credential:
   keep `apps/web/e2e/.auth/` gitignored. Its path is relative to the working
   directory, so run Playwright from `apps/web` (the runner does). The cache
   probes `/auth/me` on load — if the cached JWT references a `userId` that no

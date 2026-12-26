@@ -1,6 +1,6 @@
 import { type Page, type Locator, expect } from "@playwright/test";
 
-/** The `/devices` list: stats, search, the device grid, the create modal
+/** The `/devices` list: filters, search, the device table, the create modal
  *  (three steps: type → a QR number's name or Meta's login → one-time secret
  *  reveal) and the delete confirm
  *  dialog. */
@@ -11,7 +11,7 @@ export class DevicesListPage {
   readonly searchInput: Locator;
   readonly emptyState: Locator;
   readonly noResultsState: Locator;
-  readonly deviceCards: Locator;
+  readonly deviceRows: Locator;
 
   readonly modal: Locator;
   readonly whatsAppTypeOption: Locator;
@@ -26,6 +26,7 @@ export class DevicesListPage {
   readonly createSubmitButton: Locator;
   readonly createNameError: Locator;
   readonly secretValueField: Locator;
+  readonly connectLaterButton: Locator;
   readonly secretGoToDeviceButton: Locator;
 
   readonly confirmDialog: Locator;
@@ -45,7 +46,7 @@ export class DevicesListPage {
       /nenhum dispositivo ainda|no devices yet/i,
     );
     this.noResultsState = page.getByText(/nenhum resultado|no results/i);
-    this.deviceCards = page.getByTestId("entity-card");
+    this.deviceRows = page.getByRole("row");
 
     this.modal = page.getByTestId("app-modal");
     // The whole card is the button, so its description is part of its name.
@@ -53,7 +54,7 @@ export class DevicesListPage {
       name: /^whatsapp (conecte|connect)/i,
     });
     this.officialTypeOption = this.modal.getByRole("button", {
-      name: /^whatsapp (oficial|official)/i,
+      name: /^whatsapp · (api oficial|official api)/i,
     });
     this.officialDisabledText = this.modal.getByText(
       /^não está configurado neste servidor|^not set up on this server/i,
@@ -74,7 +75,7 @@ export class DevicesListPage {
       /nome do dispositivo|device name/i,
     );
     this.createSubmitButton = this.modal.getByRole("button", {
-      name: /^criar$|^create$/i,
+      name: /^(gerar|generate) qr code$/i,
     });
     this.createNameError = this.modal.getByText(
       /informe um nome|enter a name/i,
@@ -82,8 +83,11 @@ export class DevicesListPage {
     this.secretValueField = this.modal.getByLabel(
       /segredo do webhook|webhook secret/i,
     );
+    this.connectLaterButton = this.modal.getByRole("button", {
+      name: /conectar depois|connect later/i,
+    });
     this.secretGoToDeviceButton = this.modal.getByRole("button", {
-      name: /ir para o dispositivo|go to device/i,
+      name: /abrir dispositivo|open device/i,
     });
 
     this.confirmDialog = page.getByRole("alertdialog");
@@ -101,15 +105,10 @@ export class DevicesListPage {
 
   async search(term: string): Promise<void> {
     await this.searchInput.fill(term);
-    // The list's own debounce is 300ms (`useDebounce(search, 300)` in
-    // DevicesListPage.tsx); 500ms is the project's documented search-wait
-    // convention and comfortably clears it.
-    await this.page.waitForTimeout(500);
   }
 
   async clearSearch(): Promise<void> {
     await this.searchInput.fill("");
-    await this.page.waitForTimeout(500);
   }
 
   async clickAdd(): Promise<void> {
@@ -133,7 +132,7 @@ export class DevicesListPage {
    * back `authResponse` at once: the e2e browser cannot sign in to Facebook.
    */
   async stubFacebookLogin(
-    authResponse: { accessToken: string } | null,
+    authResponse: { accessToken: string } | { code: string } | null,
   ): Promise<void> {
     const answer = JSON.stringify({ authResponse });
     await this.page.route("https://connect.facebook.net/**", (route) =>
@@ -162,19 +161,18 @@ window.fbAsyncInit && window.fbAsyncInit();`,
     await this.secretGoToDeviceButton.click();
   }
 
-  cardByName(name: string): Locator {
-    return this.deviceCards.filter({ hasText: name });
+  rowByName(name: string): Locator {
+    return this.deviceRows.filter({ hasText: name });
   }
 
-  async openCardActions(name: string): Promise<void> {
-    await this.cardByName(name)
-      .first()
+  async openRowActions(name: string): Promise<void> {
+    await this.rowByName(name)
       .getByRole("button", { name: /ações|actions/i })
       .click();
   }
 
   async deleteFromList(name: string): Promise<void> {
-    await this.openCardActions(name);
+    await this.openRowActions(name);
     await this.page
       .getByRole("menuitem", { name: /^excluir$|^delete$/i })
       .click();
@@ -189,15 +187,15 @@ window.fbAsyncInit && window.fbAsyncInit();`,
   }
 
   async openDevice(name: string): Promise<void> {
-    await this.cardByName(name).first().click();
+    await this.rowByName(name).click();
   }
 
   async expectDeviceVisible(name: string): Promise<void> {
-    await expect(this.cardByName(name).first()).toBeVisible();
+    await expect(this.rowByName(name)).toBeVisible();
   }
 
   async expectDeviceNotVisible(name: string): Promise<void> {
-    await expect(this.cardByName(name).first()).not.toBeVisible({
+    await expect(this.rowByName(name)).not.toBeVisible({
       timeout: 10000,
     });
   }

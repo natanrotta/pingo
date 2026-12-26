@@ -16,7 +16,7 @@
  * `yarn start` is up.
  *
  * Flags
- *   --keep      Skip the final teardown (and the initial down-v). Useful for
+ *   --keep      Keep Docker between runs, restarting the API. Useful for
  *               iteration mode (`yarn test:e2e:ui`). The stack is reused on
  *               the next run; seed is skipped if the seed user is already
  *               present.
@@ -26,7 +26,8 @@
  */
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -82,22 +83,29 @@ function parseDotenv(path: string): Record<string, string> {
 const SEED_USER_EMAIL = "demo@example.com";
 
 function buildApiEnv(): NodeJS.ProcessEnv {
-  const base = parseDotenv(resolve(API_DIR, ".env"));
-  // A local `.env.e2e` wins; the committed example serves CI and fresh checkouts.
-  const localOverride = resolve(API_DIR, ".env.e2e");
-  const overridePath = existsSync(localOverride)
-    ? localOverride
-    : resolve(API_DIR, ".env.e2e.example");
-  const override = parseDotenv(overridePath);
-  if (Object.keys(override).length === 0) {
-    fail("env", "neither apps/api/.env.e2e nor apps/api/.env.e2e.example found");
+  // Retain the test defaults when a local override predates a new setting.
+  const defaults = parseDotenv(resolve(API_DIR, ".env.e2e.example"));
+  const local = parseDotenv(resolve(API_DIR, ".env.e2e"));
+  const merged = { ...process.env, ...defaults, ...local };
+  const database = URL.parse(merged.DATABASE_URL ?? "");
+  const loopback = ["localhost", "127.0.0.1", "[::1]"];
+  if (
+    !database ||
+    merged.NODE_ENV !== "local" ||
+    merged.API_PORT !== "3334" ||
+    !["postgresql:", "postgres:"].includes(database.protocol) ||
+    !loopback.includes(database.hostname) ||
+    database.port !== "5433" ||
+    database.pathname !== "/pingo_e2e" ||
+    !["", "?schema=public"].includes(database.search) ||
+    !loopback.includes(merged.REDIS_HOST ?? "") ||
+    merged.REDIS_PORT !== "6380"
+  ) {
+    fail("env", "the E2E runner requires the isolated API, Postgres and Redis from .env.e2e.example");
   }
-  const merged = { ...process.env, ...base, ...override };
   return {
     ...merged,
-    // Whatever the dev `.env` says, the suite never opens real WhatsApp
-    // sessions, never sends real e-mail (an empty key selects the console mail
-    // provider) and never exposes the passwordless dev login.
+    // Keep external integrations and passwordless login off in the test API.
     WHATSAPP_ENABLED: "false",
     RESEND_API_KEY: "",
     DEV_QUICK_LOGIN_ENABLED: "false",
@@ -142,15 +150,6 @@ function killPortListeners(ports: readonly number[]) {
       spawnSync("kill", ["-KILL", ...still], { stdio: "ignore" });
       spawnSync("sh", ["-c", "sleep 0.5"]);
     }
-  }
-}
-
-async function isApiHealthy(): Promise<boolean> {
-  try {
-    const res = await fetch(API_HEALTH_URL);
-    return res.ok;
-  } catch {
-    return false;
   }
 }
 
@@ -234,77 +233,72 @@ function teardown(reason: string) {
 }
 
 async function main() {
-  // Single env snapshot for the entire run. Hoisted out of the cold/warm
-  // branches so the API spawn (step 5) and the Playwright child (step 6) see
-  // the same values. Reading `.env` twice (once per call site) would let a
-  // mid-run change diverge between the API and the test process.
+  // Validate before touching Docker or migrating. Even --keep needs a new API
+  // process since the mail directory belongs to this runner invocation.
   const apiEnv = buildApiEnv();
+  const mailbox = mkdtempSync(resolve(tmpdir(), "pingo-e2e-"));
+  process.on("exit", () => rmSync(mailbox, { recursive: true, force: true }));
+  apiEnv.E2E_MAIL_DIR = mailbox;
 
-  // Warm-reuse path: --keep is intended for iteration loops (UI mode, repeated
-  // local runs). If the previous cycle left a healthy API on :3334, trust the
-  // whole stack and jump straight to Playwright — that's the whole point of
-  // --keep. Cold path otherwise (the only path on plain `yarn test:e2e`).
-  const reuseExisting = keep && (await isApiHealthy());
+  // Step 0 — sweep orphan host-side listeners on the E2E ports. `docker
+  // compose down` only cleans containers; the API/Vite the runner spawned
+  // (possibly from another worktree) survive a crashed run and squat
+  // :3334 / :3001, causing EADDRINUSE on the next start.
+  killPortListeners(E2E_PORTS);
 
-  if (reuseExisting) {
-    log("api", "warm reuse — E2E API on :3334 already healthy, skipping bring-up.");
+  // Step 1 — clean slate (skipped on --keep cold start so the stack lives
+  // on between iterations).
+  if (!keep) dockerDown("initial cleanup — guaranteeing a virgin DB…");
+
+  // Step 2 — bring up.
+  dockerUp();
+
+  // Step 3 — apply migrations.
+  log("prisma", "applying migrations…");
+  run("npx", ["prisma", "migrate", "deploy"], { cwd: API_DIR, env: apiEnv });
+
+  // Step 4 — seed (skip on warm --keep run if seed user is still there).
+  if (!seedUserPresent()) {
+    log("seed", "running prisma/seed.ts…");
+    run("npx", ["tsx", "prisma/seed.ts"], { cwd: API_DIR, env: apiEnv });
   } else {
-    // Step 0 — sweep orphan host-side listeners on the E2E ports. `docker
-    // compose down` only cleans containers; the API/Vite the runner spawned
-    // (possibly from another worktree) survive a crashed run and squat
-    // :3334 / :3001, causing EADDRINUSE on the next start.
-    killPortListeners(E2E_PORTS);
-
-    // Step 1 — clean slate (skipped on --keep cold start so the stack lives
-    // on between iterations).
-    if (!keep) dockerDown("initial cleanup — guaranteeing a virgin DB…");
-
-    // Step 2 — bring up.
-    dockerUp();
-
-    // Step 3 — apply migrations.
-    log("prisma", "applying migrations…");
-    run("npx", ["prisma", "migrate", "deploy"], { cwd: API_DIR, env: apiEnv });
-
-    // Step 4 — seed (skip on warm --keep run if seed user is still there).
-    if (!seedUserPresent()) {
-      log("seed", "running prisma/seed.ts…");
-      run("npx", ["tsx", "prisma/seed.ts"], { cwd: API_DIR, env: apiEnv });
-    } else {
-      log("seed", "seed user already present (warm run) — skipping.");
-    }
-
-    // Step 5 — spawn API.
-    log("api", "spawning API on :3334 (DB=pingo_e2e)…");
-    apiProcess = spawn("npx", ["tsx", "src/main.ts"], {
-      cwd: API_DIR,
-      env: apiEnv,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    apiProcess.stdout?.on("data", (c: Buffer) =>
-      process.stdout.write(`\x1b[90m[api]\x1b[0m ${c.toString()}`)
-    );
-    apiProcess.stderr?.on("data", (c: Buffer) =>
-      process.stderr.write(`\x1b[90m[api:err]\x1b[0m ${c.toString()}`)
-    );
-    apiProcess.on("exit", (code) => {
-      if (code !== 0 && code !== null && !teardownStarted) {
-        warn("api", `API exited unexpectedly with code ${code}`);
-      }
-    });
-
-    await waitForHttp(API_HEALTH_URL, "API", 60_000);
+    log("seed", "seed user already present (warm run) — skipping.");
   }
+
+  // Step 5 — spawn API.
+  log("api", "spawning API on :3334 (DB=pingo_e2e)…");
+  apiProcess = spawn(process.execPath, ["--import", "tsx", "e2e/server.ts"], {
+    cwd: API_DIR,
+    env: apiEnv,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  apiProcess.stdout?.on("data", (c: Buffer) =>
+    process.stdout.write(`\x1b[90m[api]\x1b[0m ${c.toString()}`)
+  );
+  apiProcess.stderr?.on("data", (c: Buffer) =>
+    process.stderr.write(`\x1b[90m[api:err]\x1b[0m ${c.toString()}`)
+  );
+  apiProcess.on("exit", (code) => {
+    if (code !== 0 && code !== null && !teardownStarted) {
+      warn("api", `API exited unexpectedly with code ${code}`);
+    }
+  });
+
+  await waitForHttp(API_HEALTH_URL, "API", 60_000);
 
   log("ready", "API up. Running Playwright…");
 
   // Step 6 — Playwright (foreground). Spawns Vite via webServer.
   //
-  // Forward the SAME env snapshot the API saw to the Playwright child, and pin
-  // `E2E_API_URL` to the E2E port so the fixtures talk to the right API.
+  // Only the isolated runner and its browser tests share the mailbox.
   const playwrightEnv = {
-    ...apiEnv,
+    ...process.env,
+    E2E_MAIL_DIR: mailbox,
+    E2E_WEB_URL: "http://localhost:3001",
     E2E_API_URL: "http://localhost:3334/api",
+    E2E_API_SESSION_PATH: keep
+      ? resolve(WEB_DIR, "e2e/.auth/api-session.json")
+      : resolve(mailbox, "session.json"),
   };
   const pw = spawnSync("npx", ["playwright", "test", "--project=chromium", ...playwrightArgs], {
     stdio: "inherit",
