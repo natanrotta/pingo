@@ -44,7 +44,7 @@ const setup = (answer: WebhookResult = { ok: true, statusCode: 200 }) => {
     { send },
     cipher,
     mail,
-    mockAppConfig({ WEBHOOK_MAX_ATTEMPTS: 8 }),
+    mockAppConfig({ WEBHOOK_MAX_ATTEMPTS: 3 }),
     logger,
   );
   const run = async (attempts = 1) => {
@@ -61,16 +61,18 @@ describe("DeliverAccountWebhooksUseCase", () => {
     const { run, webhooks, deliveries, send } = setup();
     const { id, event } = await run();
     expect(send).toHaveBeenCalledExactlyOnceWith({
+      beforePost: expect.any(Function),
       url: "https://e.com/hook",
       secret: "whsec_c2VjcmV0",
       receiverSecret: "whsec_c2VjcmV0",
       event,
     });
-    expect(deliveries.markDelivered).toHaveBeenCalledWith(
+    expect(deliveries.markDelivered).not.toHaveBeenCalled();
+    expect(webhooks.recordDelivered).toHaveBeenCalledWith(
+      work,
       expect.objectContaining({ id }),
       200,
     );
-    expect(webhooks.recordDelivered).toHaveBeenCalledWith(work);
   });
 
   it("an attempt that may still work is not a failure of the webhook", async () => {
@@ -89,18 +91,23 @@ describe("DeliverAccountWebhooksUseCase", () => {
       const { run, webhooks } = setup(failed(status, false));
       await run();
       expect(webhooks.recordDead).not.toHaveBeenCalled();
-      await run(8);
+      await run(3);
       expect(webhooks.recordDead).toHaveBeenCalledTimes(1);
     },
   );
 
-  it("the eighth one is: it counts, and warns nobody yet", async () => {
+  it("the third one is: it counts, and warns nobody yet", async () => {
     const { run, webhooks, mail } = setup(failed(500, true));
-    await run(8);
-    expect(webhooks.recordDead).toHaveBeenCalledExactlyOnceWith(work, {
-      gone: false,
-      max: 20,
-    });
+    await run(3);
+    expect(webhooks.recordDead).toHaveBeenCalledExactlyOnceWith(
+      work,
+      {
+        gone: false,
+        max: 20,
+      },
+      expect.anything(),
+      expect.objectContaining({ statusCode: 500 }),
+    );
     expect(mail.send).not.toHaveBeenCalled();
   });
 
@@ -111,6 +118,8 @@ describe("DeliverAccountWebhooksUseCase", () => {
     expect(webhooks.recordDead).toHaveBeenCalledWith(
       work,
       expect.objectContaining({ gone: true }),
+      expect.anything(),
+      expect.objectContaining({ statusCode: 410 }),
     );
     expect(mail.send.mock.calls.map(([sent]) => sent)).toEqual([
       expect.objectContaining({
@@ -134,17 +143,15 @@ describe("DeliverAccountWebhooksUseCase", () => {
   });
 
   it("sends nothing unsigned", async () => {
-    const { run, webhooks, deliveries, send } = setup();
+    const { run, webhooks, send } = setup();
     webhooks.findById.mockResolvedValueOnce(makeAccountWebhook());
     const { id } = await run();
     expect(send).not.toHaveBeenCalled();
-    expect(deliveries.markFailed).toHaveBeenCalledWith(
+    expect(webhooks.recordDead).toHaveBeenCalledWith(
+      work,
+      expect.anything(),
       expect.objectContaining({ id }),
-      {
-        statusCode: null,
-        error: "unreadable",
-        retryAt: null,
-      },
+      expect.objectContaining({ error: "unreadable", statusCode: null }),
     );
   });
 });

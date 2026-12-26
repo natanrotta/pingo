@@ -11,6 +11,8 @@ import { DevicesListPage } from "../../pages/devices/DevicesList.page";
  * and the device are answered here: no real-backend path can create one.
  */
 const DEVICE = createMockOfficialDevice({
+  avatarUrl: null,
+  profile: { name: null, about: null, refreshing: false, checkedAt: null },
   id: "0e2e0000-0000-4000-8000-000000000001",
   name: "Loja Oficial",
 });
@@ -158,7 +160,8 @@ test.describe("Official Device Detail", () => {
     await expect(page.getByText(DEVICE.wabaId)).toBeVisible();
     await expect(detailPage.connectButton).toBeHidden();
     await expect(detailPage.disconnectButton).toBeHidden();
-    await expect(detailPage.webhookInput("onConnect")).toBeHidden();
+    await page.getByRole("tab", { name: "Webhooks" }).click();
+    await expect(page.getByTestId("webhook-row-onConnect")).toHaveCount(0);
 
     await detailPage.fillWebhookUrl(
       "onMessageStatus",
@@ -166,8 +169,6 @@ test.describe("Official Device Detail", () => {
     );
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
     expect(body).toEqual({
-      onReceive: null,
-      onSend: null,
       onMessageStatus: "https://example.com/statuses",
     });
   });

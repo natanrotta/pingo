@@ -71,6 +71,17 @@ describe("RelayEventsUseCase", () => {
     }).id;
   });
 
+  it("quarantines an incompatible device event without blocking the following delivery", async () => {
+    events.append(deviceId, "session.status", { status: "FUTURE" } as never);
+    session("CONNECTED");
+    const batch = await relay();
+    expect(batch.publications).toEqual([
+      { seq: 1, disposition: "quarantined" },
+      { seq: 2, disposition: "routed" },
+    ]);
+    expect(batch.deliveries.map((d) => d.event.seq)).toEqual([2]);
+  });
+
   it.each([
     ["CONNECTED", undefined, "device.connected", "onConnect"],
     ["LOGGED_OUT", "logged_out", "device.logged_out", "onDisconnect"],

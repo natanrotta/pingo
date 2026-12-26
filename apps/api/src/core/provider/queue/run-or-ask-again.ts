@@ -1,3 +1,4 @@
+import { operationContext } from "../../operation-context";
 /** A job that failed is asked for again this much later. */
 export const FAILED_JOB_RETRY_MS = 60_000;
 
@@ -18,5 +19,7 @@ export async function runOrAskAgain(
   } catch (error) {
     onFailure(error);
     await askAgain(new Date(Date.now() + FAILED_JOB_RETRY_MS));
+    const context = operationContext.getStore();
+    if (context && "parentJobId" in context) context.rescheduled = true;
   }
 }

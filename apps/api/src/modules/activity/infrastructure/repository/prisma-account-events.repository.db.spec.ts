@@ -80,6 +80,8 @@ describe.skipIf(noTestDatabase)("account events (Postgres)", () => {
       {
         id: expect.any(String),
         ordinal: expect.any(BigInt),
+        published_at: null,
+        disposition: null,
         seq: null,
         account_id: accountId,
         type: "deal.won",
@@ -93,6 +95,7 @@ describe.skipIf(noTestDatabase)("account events (Postgres)", () => {
         source: "mcp",
         ai_action_id: "act",
         batch_id: "b",
+        batch_event_id: null,
         assignee_user_id: null,
         assignee_agent_id: "ag-1",
         payload: {},

@@ -43,6 +43,7 @@ export class HttpWebhookSender implements IWebhookSender {
     url,
     secret,
     receiverSecret,
+    beforePost,
     event,
   }: WebhookRequest): Promise<WebhookResult> {
     try {
@@ -56,6 +57,7 @@ export class HttpWebhookSender implements IWebhookSender {
       return failure("blocked_url", error instanceof UnresolvedHostError);
     }
 
+    if (beforePost && !(await beforePost())) return failure("stale", false);
     // The body that is signed is the body that is sent, byte by byte. The
     // signed time is the one of this attempt, not of the event: receivers refuse
     // old signatures, and a retry can come hours later.

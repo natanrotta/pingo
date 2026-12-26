@@ -92,26 +92,29 @@ test.describe("Device Webhook Edit", () => {
     await expect(page).toHaveURL(/\/devices$/);
   });
 
-  test("autosaves a webhook URL and keeps it after reload", async ({
-    page,
-  }) => {
+  test("saves a webhook URL and keeps it after reload", async ({ page }) => {
+    await page.getByRole("tab", { name: "Webhooks" }).click();
     await detailPage.fillWebhookUrl(
       "onConnect",
       "https://example.com/hooks/connect",
     );
 
-    // Autosave debounce is 1500ms; wait on the visible toast instead of a
-    // hard sleep — it only appears once the background PATCH resolves.
+    // The toast appears after the background PATCH resolves.
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
 
     await page.reload();
-    await expect(detailPage.webhookInput("onConnect")).toHaveValue(
-      "https://example.com/hooks/connect",
-    );
+    await expect(
+      page
+        .getByTestId("webhook-row-onConnect")
+        .getByTitle("https://example.com/hooks/connect"),
+    ).toHaveAttribute("title", "https://example.com/hooks/connect");
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
-  test("shows a field error for an invalid URL and does not save it", async () => {
+  test("shows a field error for an invalid URL and does not save it", async ({
+    page,
+  }) => {
+    await page.getByRole("tab", { name: "Webhooks" }).click();
     await detailPage.fillWebhookUrl("onSend", "not-a-url");
 
     await expect(detailPage.webhookInvalidUrlError).toBeVisible();

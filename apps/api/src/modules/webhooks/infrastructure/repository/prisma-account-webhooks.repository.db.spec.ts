@@ -24,6 +24,36 @@ describe.skipIf(noTestDatabase)("account webhooks (Postgres)", () => {
     accountId: account,
     webhookId,
   });
+  const reserve = async (id: string) => {
+    const row = await prisma.webhook_delivery.create({
+      data: {
+        account_webhook_id: id,
+        event_id: randomUUID(),
+        event_seq: 1,
+        event_type: "deal.won",
+        payload: "{}",
+      },
+    });
+    const claim = await prisma.webhook_delivery.update({
+      where: { id: row.id },
+      data: { attempts: 1, next_attempt_at: new Date(Date.now() + 30000) },
+    });
+    return {
+      id: claim.id,
+      claimId: claim.claim_id,
+      cycle: claim.cycle,
+      attempts: claim.attempts,
+      nextAttemptAt: claim.next_attempt_at,
+    };
+  };
+  const recordDead = async (
+    target: ReturnType<typeof work>,
+    options: { gone: boolean; max: number },
+  ) =>
+    sut.recordDead(target, options, await reserve(target.webhookId), {
+      error: "http_error",
+      statusCode: options.gone ? 410 : 500,
+    });
   const newAccount = async () =>
     (await prisma.account.create({ data: { name: "db spec" } })).id;
 
@@ -50,7 +80,7 @@ describe.skipIf(noTestDatabase)("account webhooks (Postgres)", () => {
     expect(await sut.findById(otherAccountId, id)).toBeNull();
     expect(await sut.update(otherAccountId, id, { paused: true })).toBeNull();
     expect(await sut.delete(otherAccountId, id)).toBe(false);
-    await sut.recordDead(work(id, otherAccountId), { gone: true, max: 1 });
+    await recordDead(work(id, otherAccountId), { gone: true, max: 1 });
     expect((await sut.findById(accountId, id))?.paused).toBeNull();
     expect(await sut.delete(accountId, id)).toBe(true);
     expect(await sut.findById(accountId, id)).toBeNull();
@@ -70,8 +100,8 @@ describe.skipIf(noTestDatabase)("account webhooks (Postgres)", () => {
 
   it("started again, listens from then on, with no failure counted", async () => {
     const { id } = (await add())!;
-    await sut.recordDead(work(id), { gone: false, max: 2 });
-    expect(await sut.recordDead(work(id), { gone: false, max: 2 })).toBe(
+    await recordDead(work(id), { gone: false, max: 2 });
+    expect(await recordDead(work(id), { gone: false, max: 2 })).toBe(
       "failures",
     );
     const paused = await sut.findById(accountId, id);
@@ -85,14 +115,14 @@ describe.skipIf(noTestDatabase)("account webhooks (Postgres)", () => {
     const again = await sut.update(accountId, id, { paused: false });
     expect(again?.paused).toBeNull();
     expect(again?.listenedAt(new Date(before.getTime() - 1))).toBe(false);
-    expect(await sut.recordDead(work(id), { gone: false, max: 2 })).toBeNull();
+    expect(await recordDead(work(id), { gone: false, max: 2 })).toBeNull();
   });
 
   it("is paused by the failures in a row, once", async () => {
     const { id } = (await add())!;
-    const dead = () => sut.recordDead(work(id), { gone: false, max: 3 });
+    const dead = () => recordDead(work(id), { gone: false, max: 3 });
     expect([await dead(), await dead()]).toEqual([null, null]);
-    await sut.recordDelivered(work(id));
+    await sut.recordDelivered(work(id), await reserve(id), 200);
     expect([await dead(), await dead()]).toEqual([null, null]);
     const results = await Promise.all([dead(), dead()]);
     expect(results.filter(Boolean)).toEqual(["failures"]);
@@ -100,7 +130,7 @@ describe.skipIf(noTestDatabase)("account webhooks (Postgres)", () => {
 
   it("is paused at once by an address that is gone", async () => {
     const { id } = (await add())!;
-    const gone = () => sut.recordDead(work(id), { gone: true, max: 20 });
+    const gone = () => recordDead(work(id), { gone: true, max: 20 });
     expect(await gone()).toBe("gone");
     expect(await gone()).toBeNull();
   });

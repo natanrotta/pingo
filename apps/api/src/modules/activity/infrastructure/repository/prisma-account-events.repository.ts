@@ -116,7 +116,7 @@ export class PrismaAccountEventsRepository implements IAccountEventsRepository {
           ON u.id = e.actor_user_id AND EXISTS (SELECT 1 FROM account_membership m WHERE m.user_id=u.id AND m.account_id=e.account_id)
         LEFT JOIN agent a
           ON a.id = e.actor_agent_id AND a.account_id = e.account_id
-        WHERE e.account_id = ${accountId} AND ${where}
+        WHERE e.account_id = ${accountId} AND e.disposition IS DISTINCT FROM 'quarantined' AND jsonb_typeof(e.payload)='object' AND ${where}
         ORDER BY e.occurred_at DESC, e.id
         LIMIT ${limit}`;
       return rows.map((row) => this.toEntity(row));

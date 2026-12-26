@@ -15,6 +15,7 @@ import type {
 
 const repositories = vi.hoisted(() => ({
   accountWebhooks: {
+    operations: vi.fn(),
     list: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -178,7 +179,8 @@ describe("AccountWebhooksPanel", () => {
     open();
     await choose("Editar");
     const dialog = await screen.findByRole("dialog");
-    const hint = "Uma nova URL recebe um novo segredo ao salvar.";
+    const hint =
+      "Uma nova URL recebe um novo segredo ao salvar. Ao trocar a URL, as entregas pendentes seguem para o novo destino com as tentativas já usadas.";
     expect(within(dialog).queryByText(hint)).toBeNull();
     const field = within(dialog).getByLabelText("URL");
     await userEvent.clear(field);
@@ -294,6 +296,11 @@ describe("AccountWebhooksPanel", () => {
     const all = within(dialog).getByRole("button", { name: "Reenviar todas" });
     await waitFor(() => expect(all).toBeEnabled());
     await userEvent.click(all);
+    expect(accountWebhooks.resend).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveTextContent("Total previsto de 2 entregas");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Confirmar reenvio" }),
+    );
     expect(accountWebhooks.resend).toHaveBeenLastCalledWith("w1", undefined);
     await waitFor(() =>
       expect(notify.showSuccess).toHaveBeenLastCalledWith(
@@ -336,5 +343,52 @@ describe("AccountWebhooksPanel", () => {
     );
     expect(await row("e0.com")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Novo webhook" })).toBeDisabled();
+  });
+
+  it("loads operations on demand, traces an event and clears the filter", async () => {
+    const page = {
+      observedAt: new Date().toISOString(),
+      oldestPendingAt: null,
+      counts: { pending: 1 },
+      hasMore: false,
+    };
+    accountWebhooks.operations
+      .mockResolvedValue({ ...page, items: [] })
+      .mockResolvedValueOnce({
+        ...page,
+        items: [
+          {
+            id: "delivery",
+            eventId: "evt_1",
+            state: "blocked",
+            blockedBy: "holding",
+            destination: "account",
+            destinationId: "w1",
+            at: page.observedAt,
+            attempt: 1,
+            cycle: 1,
+          },
+        ],
+      });
+    open();
+    await row();
+    expect(accountWebhooks.operations).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ver operação" }));
+    expect(await screen.findByText("Aguarda a entrega holding")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ver tentativas" }),
+    );
+    expect(
+      await screen.findByText("Nenhum registro encontrado."),
+    ).toBeVisible();
+    expect(accountWebhooks.operations).toHaveBeenLastCalledWith(
+      { view: "history", eventId: "evt_1" },
+      expect.anything(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Limpar" }));
+    expect(accountWebhooks.operations).toHaveBeenLastCalledWith(
+      { view: "history" },
+      expect.anything(),
+    );
   });
 });

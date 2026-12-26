@@ -20,7 +20,7 @@ const WEBHOOK_FIELD_LABELS: Record<WebhookField, RegExp> = {
 };
 
 /** A single device's `/devices/:id` detail: status/actions header, the
- *  per-event webhooks section (autosave), the QR pairing modal and the
+ *  per-event webhooks section (one save per row), the QR pairing modal and the
  *  delete confirm dialog. */
 export class DeviceDetailPage {
   readonly page: Page;
@@ -100,9 +100,9 @@ export class DeviceDetailPage {
     this.saveButton = page
       .getByTestId("device-webhooks")
       .getByTestId("save-button");
-    this.webhooksSavedToast = page.getByText(/webhooks salvos|webhooks saved/i);
+    this.webhooksSavedToast = page.getByText(/URL salva|URL saved/i);
     this.webhookInvalidUrlError = page.getByText(
-      /use uma url http\(s\) válida|use a valid http\(s\) url/i,
+      /use uma url https válida|use a valid https url/i,
     );
 
     this.waitingSection = page.getByTestId("waiting-chats");
@@ -133,7 +133,10 @@ export class DeviceDetailPage {
   }
 
   async fillWebhookUrl(field: WebhookField, value: string): Promise<void> {
+    const row = this.page.getByTestId(`webhook-row-${field}`);
+    await row.getByRole("button", { name: /adicionar URL|add URL/i }).click();
     await this.webhookInput(field).fill(value);
+    await row.getByTestId("save-button").click();
   }
 
   async clickConnect(): Promise<void> {

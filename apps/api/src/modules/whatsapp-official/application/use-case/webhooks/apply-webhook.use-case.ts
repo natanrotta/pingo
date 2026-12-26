@@ -11,7 +11,10 @@ import type { WebhookItem } from "@modules/whatsapp-official/domain/value-object
 import { AppError, isTransientError } from "@shared/error";
 import type { IErrorReporter } from "@shared/provider/error-reporter.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
-import type { RetryLater } from "@shared/util/retry-later";
+import type {
+  IEventInbox,
+  DeferredEvent,
+} from "@shared/provider/event-inbox.interface";
 
 /** `unknown`: it is about one of our messages, or a person, that is not saved
  *  yet, and may be in a moment. */
@@ -43,8 +46,8 @@ export class ApplyWebhookUseCase {
     private readonly templateImport: TemplateImportService,
     @inject(DI_TOKENS.LoggerProvider)
     private readonly logger: ILoggerProvider,
-    @inject(DI_TOKENS.RetryLater)
-    private readonly retries: RetryLater,
+    @inject(DI_TOKENS.EventInbox)
+    private readonly retries: IEventInbox,
     @inject(DI_TOKENS.ErrorReporter)
     private readonly reporter: IErrorReporter,
   ) {}
@@ -53,11 +56,27 @@ export class ApplyWebhookUseCase {
     const find = this.oncePerBatch();
     let transient: { error: unknown } | null = null;
     for (const item of items) {
+      let missing = false;
       try {
-        if ((await this.apply(item, find)) === "unknown") this.applyLater(item);
+        missing = (await this.apply(item, find)) === "unknown";
       } catch (error) {
         if (isTransientError(error)) transient ??= { error };
         else await this.skip(item, error, find);
+      }
+      // Never convert a failure to persist into a successful acknowledgement.
+      if (missing && "phoneNumberId" in item) {
+        const target = await find(item.phoneNumberId);
+        if (target)
+          await this.retries.schedule(
+            {
+              source: "whatsapp",
+              accountId: target.accountId,
+              targetId: target.deviceId,
+              kind: item.kind,
+              payload: item,
+            },
+            retryKey(item),
+          );
       }
     }
     if (transient) throw transient.error;
@@ -118,30 +137,29 @@ export class ApplyWebhookUseCase {
     );
   }
 
-  /**
-   * Meta is not made to wait, nor to send it again: the item alone is tried a
-   * few more times, in memory. Most of them are never known, such as the
-   * status of what another system sent from the same number, so it is then
-   * given up without a word, and a restart loses it. One that already waits is
-   * not scheduled again when Meta delivers it again.
-   */
-  private applyLater(item: WebhookItem): void {
-    this.retries.schedule(async () => {
-      try {
-        const find: FindTarget = (phoneNumberId) =>
-          this.accounts.findByPhoneNumberInternal(phoneNumberId);
-        return (await this.apply(item, find)) !== "unknown";
-      } catch (error) {
-        this.logger.warn(
-          {
-            kind: item.kind,
-            error: error instanceof Error ? error.name : "unknown",
-          },
-          "an item of a webhook could not be applied again",
-        );
-        return false;
-      }
-    }, retryKey(item));
+  async retry(event: DeferredEvent): Promise<boolean | "ignored"> {
+    const item = event.payload as WebhookItem;
+    if (!("phoneNumberId" in item)) return "ignored";
+    try {
+      const target = await this.accounts.findByPhoneNumberInternal(
+        item.phoneNumberId,
+      );
+      if (
+        target?.deviceId !== event.targetId ||
+        target.accountId !== event.accountId
+      )
+        return "ignored";
+      return (await this.apply(item, async () => target)) !== "unknown";
+    } catch (error) {
+      this.logger.warn(
+        {
+          kind: item.kind,
+          error: error instanceof Error ? error.name : "unknown",
+        },
+        "deferred webhook could not be applied",
+      );
+      return false;
+    }
   }
 
   private async apply(item: WebhookItem, find: FindTarget): Promise<Outcome> {

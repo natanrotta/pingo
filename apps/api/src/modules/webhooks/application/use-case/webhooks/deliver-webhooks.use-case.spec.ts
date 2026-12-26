@@ -213,8 +213,6 @@ describe("DeliverWebhooksUseCase", () => {
   it.each([
     [1, 10_000],
     [2, 20_000],
-    [4, 80_000],
-    [19, 3_600_000],
   ])("after attempt %i waits %i ms", async (attempts, wait) => {
     sender.result = {
       ok: false,
@@ -239,7 +237,7 @@ describe("DeliverWebhooksUseCase", () => {
   });
 
   it.each([
-    ["the last attempt failed", 20, true],
+    ["the last attempt failed", 3, true],
     ["the receiver refused it", 1, false],
   ])("gives up when %s", async (_why, attempts, retryable) => {
     sender.result = {

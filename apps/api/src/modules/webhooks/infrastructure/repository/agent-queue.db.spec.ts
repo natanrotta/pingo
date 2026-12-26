@@ -67,7 +67,7 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
   const feed = new PrismaAccountEventFeedRepository();
   const cipher = fakeContentCipher();
   const config = mockAppConfig({
-    WEBHOOK_MAX_ATTEMPTS: 1,
+    WEBHOOK_MAX_ATTEMPTS: 3,
     AGENT_QUEUE_PARALLEL: 5,
     AGENT_QUEUE_BRAKE_PER_HOUR: 3,
   });
@@ -444,7 +444,19 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
         accountId,
         type,
         chatId,
-        payload: { chatId, channel: "WHATSAPP", deviceId: device.deviceId },
+        payload: {
+          chatId,
+          channel: "WHATSAPP",
+          deviceId: device.deviceId,
+          ...(type === "chat.assigned"
+            ? { to: null, from: null, taken: false }
+            : {
+                messageId: "m",
+                messageType: "text",
+                by: "contact",
+                isGroup: false,
+              }),
+        },
         origin: userOrigin("u1"),
         occurredAt: new Date(),
         assignee: { type: "agent", agentId: agent.id },
@@ -534,7 +546,7 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
       await happen(change(randomUUID(), agent));
       await makeDue();
       const ids = new Set<string>();
-      for (let take = 0; take < 8; take++) {
+      for (let take = 0; take < 3; take++) {
         const { work } = await next.execute(agent);
         ids.add(work!.eventId);
         await prisma.agent_work.updateMany({
@@ -545,7 +557,7 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
       expect(ids.size).toBe(1);
       expect(await next.execute(agent)).toMatchObject({ work: null });
       expect(await rows(agent)).toMatchObject([
-        { status: "failed", error: "never_finished", attempts: 8 },
+        { status: "failed", error: "never_finished", attempts: 3 },
       ]);
     });
   });
@@ -570,6 +582,34 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     expect(await next.execute(agent)).toMatchObject({ work: null });
     expect(await rows(agent)).toMatchObject([
       { status: "done", summary: "Feito" },
+    ]);
+  });
+
+  it("shares one budget when delivery switches from pull to push", async () => {
+    const agent = await addAgent("mixed");
+    const queue = { accountId, agentId: agent.id };
+    const dealId = randomUUID();
+    await happen(change(dealId, agent));
+    await makeDue();
+    for (let i = 1; i <= 2; i++) {
+      expect((await next.execute(agent)).work).toBeTruthy();
+      await prisma.agent_work.updateMany({
+        where: { agent_id: agent.id },
+        data: { expires_at: new Date(0) },
+      });
+      await works.expire(new Date(), queue);
+    }
+    await dispatch.execute(queue);
+    const line = { ...queue, subject: `deal:${dealId}` };
+    const last = await deliveries.claimNext(line, new Date(Date.now() - 100));
+    expect(last?.attempts).toBe(3);
+    expect(
+      (await deliveries.operations(accountId, { view: "works" })).items,
+    ).toMatchObject([{ state: "sending", destinationId: agent.id }]);
+    await deliver.execute(line);
+    expect(sender.sent).toHaveLength(0);
+    expect(await rows(agent)).toMatchObject([
+      { status: "failed", attempts: 3 },
     ]);
   });
 
@@ -609,19 +649,19 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
         "new",
       ),
     });
-    expect(await list()).toMatchObject({ attempts: 0, error: null });
+    expect(await list()).toMatchObject({ attempts: 1, error: null });
     const current = (await deliveries.claimNext(
       line,
       new Date(Date.now() + 60000),
     ))!;
-    expect(current.attempts).toBe(first.attempts);
+    expect(current.attempts).toBe(first.attempts + 1);
     expect(await deliveries.markDelivered(first, 200)).toBe(false);
     expect(await deliveries.markDelivered(current, 202)).toBe(true);
     const reader = new ReadAgentWorkUseCase(works, feed);
     const input = { ...queue, workId: (await list()).id, limit: 1 };
     const firstPage = await reader.attempts(input);
     expect(firstPage.items).toMatchObject([
-      { attempt: 1, outcome: "accepted", httpCode: 202 },
+      { attempt: 2, outcome: "accepted", httpCode: 202 },
     ]);
     expect(
       (await reader.attempts({ ...input, cursor: firstPage.nextCursor! }))

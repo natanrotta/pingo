@@ -21,6 +21,9 @@ export class EventReader {
   reads({ type, payload }: Pick<AccountEventRecord, "type" | "payload">) {
     return (
       this.types.includes(type) &&
+      typeof payload === "object" &&
+      payload !== null &&
+      !Array.isArray(payload) &&
       (!("channel" in payload) || this.channels.includes(payload.channel))
     );
   }

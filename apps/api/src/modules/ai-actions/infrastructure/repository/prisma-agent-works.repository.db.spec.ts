@@ -15,6 +15,8 @@ const message = {
 } as unknown as Parameters<PrismaAgentWorksRepository["send"]>[2];
 
 describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
+  const dispatch = async (id: string) =>
+    (await prisma.agent_work.findUniqueOrThrow({ where: { id } })).dispatch_id;
   const works = new PrismaAgentWorksRepository();
   let device: SeededDevice;
   let queue: { accountId: string; agentId: string };
@@ -227,13 +229,53 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect(await lines()).toBe(1);
     expect(await works.finish(queue, id, "Feito")).toBe(true);
     expect(await lines()).toBe(0);
-    expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(false);
+    expect(
+      await works.settle(queue, id, { state: "done" }, 1, {
+        cycle: 1,
+        dispatchId: await dispatch(id),
+        max: 20,
+        gone: false,
+      }),
+    ).toBe(false);
   });
 
+  it("applies a pause once and fences stale settlements", async () => {
+    const { id } = await gather(deal());
+    await works.send(queue, await dueNow(), message);
+    const fail = async (cycle: number) =>
+      works.settle(queue, id, { state: "failed", error: "http_error" }, 1, {
+        cycle,
+        dispatchId: await dispatch(id),
+        gone: true,
+        max: 20,
+      });
+    expect(
+      await works.settle(queue, id, { state: "queued" }, 1, {
+        cycle: 1,
+        dispatchId: randomUUID(),
+        gone: false,
+        max: 20,
+      }),
+    ).toBe(false);
+    expect(await fail(2)).toBe(false);
+    expect(await Promise.all([fail(1), fail(1)])).toEqual(
+      expect.arrayContaining(["gone", false]),
+    );
+    expect(
+      await prisma.agent.findUnique({ where: { id: queue.agentId } }),
+    ).toMatchObject({ dead_in_a_row: 1, queue_pause_reason: "gone" });
+  });
   it("a done work takes the summary it does not have, once", async () => {
     const { id } = await gather(deal());
     await works.send(queue, await dueNow(), message);
-    expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
+    expect(
+      await works.settle(queue, id, { state: "done" }, 1, {
+        cycle: 1,
+        dispatchId: await dispatch(id),
+        max: 20,
+        gone: false,
+      }),
+    ).toBe(true);
     const summary = async () =>
       (await works.findById(queue, id))!.toJSON().summary;
     expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
@@ -255,7 +297,14 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     await prisma.agent.update({ where, data: { confirms_done: true } });
     await works.send(queue, await dueNow(), { ...message, eventId: id });
     await prisma.agent.update({ where, data: { confirms_done: false } });
-    expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
+    expect(
+      await works.settle(queue, id, { state: "done" }, 1, {
+        cycle: 1,
+        dispatchId: await dispatch(id),
+        max: 20,
+        gone: false,
+      }),
+    ).toBe(true);
     expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
       status: "delivered",
       requiresConfirmation: true,
@@ -279,6 +328,7 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
           id,
           { state: "delivered", expiresAt: new Date(Date.now() + 60_000) },
           1,
+          { cycle: 1, dispatchId: await dispatch(id), max: 20, gone: false },
         ),
       ]);
       expect(finished).toBe(true);

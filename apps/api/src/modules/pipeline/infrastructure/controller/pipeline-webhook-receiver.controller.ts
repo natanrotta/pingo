@@ -16,12 +16,14 @@ function tokenOf(req: Request): string | null {
 export class PipelineWebhookReceiverController {
   async receive(req: Request, res: Response): Promise<Response> {
     const { publicId } = req.params as { publicId: string };
+    const key = req.header("Idempotency-Key");
     const data = await container
       .resolve(ReceivePipelineWebhookUseCase)
       .execute({
         publicId,
         token: tokenOf(req),
         payload: req.body,
+        ...(key !== undefined && { idempotencyKey: key }),
       });
     return res.status(201).json({ ok: true, data });
   }

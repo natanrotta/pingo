@@ -70,6 +70,7 @@ export interface IDevicesRepository {
     accountId: string,
     id: string,
     webhooks: UpdateDeviceWebhooksData,
+    operatorId?: string,
   ): Promise<AnyDevice>;
   /** Any type. Raises `DEVICE_NAME_TAKEN` when another device of the account
    *  has the name. */

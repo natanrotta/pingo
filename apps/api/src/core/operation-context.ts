@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Source =
-  { requestId: string } | { parentJobId: string; parentAttempt: number };
+  | { requestId: string }
+  | { parentJobId: string; parentAttempt: number; rescheduled?: boolean };
 export const operationContext = new AsyncLocalStorage<Source>();
 
 // Link enqueue to the originating HTTP request or worker without propagating

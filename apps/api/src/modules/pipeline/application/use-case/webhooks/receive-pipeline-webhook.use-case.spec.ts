@@ -46,6 +46,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       recorder.history,
       new InMemoryCustomFieldTemplatesRepository(),
     );
+    const once = vi.fn();
     const sut = new ReceivePipelineWebhookUseCase(
       world.webhooks,
       world.contacts,
@@ -56,6 +57,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       createDeal,
       world.customFields,
       new LeadArrivalService(world.deals, assignees, recorder.history),
+      { once },
     );
     const receive = (payload: unknown, token: string | null = null) =>
       sut.execute({ publicId: PUBLIC_ID, token, payload });
@@ -68,6 +70,7 @@ describe("ReceivePipelineWebhookUseCase", () => {
       hot,
       webhook,
       sut,
+      once,
       receive,
     };
   };
@@ -84,6 +87,26 @@ describe("ReceivePipelineWebhookUseCase", () => {
       (error: { code: string }) => error.code,
     );
 
+  it("scopes a provider submission key before any deal side effects", async () => {
+    const { sut, once, deals } = await setup();
+    once.mockResolvedValue({ dealId: "previous" });
+    const input = { publicId: PUBLIC_ID, token: null, payload: lead };
+    await expect(
+      sut.execute({ ...input, idempotencyKey: "  " }),
+    ).rejects.toThrow();
+    expect(once).not.toHaveBeenCalled();
+    expect(
+      await sut.execute({ ...input, idempotencyKey: "sender-id" }),
+    ).toEqual({ dealId: "previous" });
+    expect(once).toHaveBeenCalledExactlyOnceWith(
+      "a",
+      PUBLIC_ID,
+      "sender-id",
+      lead,
+      expect.any(Function),
+    );
+    expect(deals.rows.size).toBe(0);
+  });
   it("makes the contact and an open deal at the top of the stage picked, with their tags", async () => {
     const { receive, contacts, deals, vip, hot, qualify, webhooks, webhook } =
       await setup();
@@ -295,6 +318,26 @@ describe("ReceivePipelineWebhookUseCase", () => {
       });
     });
 
+    it("scopes a provider submission key before any deal side effects", async () => {
+      const { sut, once, deals } = await setup();
+      once.mockResolvedValue({ dealId: "previous" });
+      const input = { publicId: PUBLIC_ID, token: null, payload: lead };
+      await expect(
+        sut.execute({ ...input, idempotencyKey: "  " }),
+      ).rejects.toThrow();
+      expect(once).not.toHaveBeenCalled();
+      expect(
+        await sut.execute({ ...input, idempotencyKey: "sender-id" }),
+      ).toEqual({ dealId: "previous" });
+      expect(once).toHaveBeenCalledExactlyOnceWith(
+        "a",
+        PUBLIC_ID,
+        "sender-id",
+        lead,
+        expect.any(Function),
+      );
+      expect(deals.rows.size).toBe(0);
+    });
     it("makes the contact and the deal even when no value fits", async () => {
       const { receive, valuesOf } = await setupCustom();
       const receipt = await receive({ ...form, lead: { valor: "a combinar" } });

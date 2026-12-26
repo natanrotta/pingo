@@ -216,7 +216,7 @@
   },
   "webhooks": {
     "title": "Webhooks",
-    "description": "One URL per event to receive the device's notifications. If the destination fails, Pingo tries again up to 8 times.",
+    "description": "One URL per event to receive the device's notifications. If the destination fails, Pingo makes up to 3 attempts in total.",
     "saved": "Webhooks saved.",
     "onConnect": "On connect",
     "onDisconnect": "On disconnect",
@@ -263,7 +263,7 @@
       }
     },
     "events": "Events",
-    "eventsDescription": "Pingo notifies these URLs. If the destination fails, it retries up to 8 times.",
+    "eventsDescription": "Pingo notifies these URLs. If the destination fails, it makes up to 3 attempts in total. When the URL changes, pending deliveries go to the new destination with their existing attempt count.",
     "addUrl": "Add URL",
     "editUrl": "Edit URL",
     "removeUrl": "Remove URL",

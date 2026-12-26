@@ -4,6 +4,7 @@ import { observeJob } from "../provider/queue/job-observation";
 import { mockLoggerProvider } from "@test/mocks";
 
 it.each([
+  ["/api/account-webhooks/operations", "dashboard", "account-webhooks"],
   ["/api/contacts/private", "dashboard", "contacts"],
   ["/api/v1/contacts/private", "rest", "contacts"],
   ["/api/mcp", "mcp", "rpc"],

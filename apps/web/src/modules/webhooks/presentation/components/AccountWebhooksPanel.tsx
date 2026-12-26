@@ -1,3 +1,4 @@
+import { EventOperationsPanel } from "./EventOperationsPanel";
 import { RetryNotice } from "@/shared/components/ui/RetryNotice";
 import { useCallback, useState } from "react";
 import { Box, Button, Flex, Icon, Skeleton, Stack } from "@chakra-ui/react";
@@ -22,7 +23,7 @@ import { AccountWebhookRow } from "@/modules/webhooks/presentation/components/Ac
 import { FailedDeliveriesModal } from "@/modules/webhooks/presentation/components/FailedDeliveriesModal";
 
 /** Configurações › Webhooks: the URLs that hear what happens in the account. */
-export function AccountWebhooksPanel() {
+export function AccountWebhooksPanel({ account = "" }: { account?: string }) {
   const { t } = useTranslation("webhooks");
   const { showSuccess } = useNotify();
   const query = useAccountWebhooks();
@@ -129,6 +130,7 @@ export function AccountWebhooksPanel() {
           </Box>
         )}
       </Panel>
+      <EventOperationsPanel account={account} />
       {editing ? (
         <AccountWebhookModal
           webhook={editing === "new" ? null : editing}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Box, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/shared/components/ui/AppModal";
@@ -30,11 +31,21 @@ export function FailedDeliveriesModal({
   const query = useFailedDeliveries(webhook.id);
   const resend = useResendFailedDeliveries(webhook.id);
   const deliveries = query.data ?? [];
+  const [preview, setPreview] = useState("");
+  const version = JSON.stringify([
+    webhook.url,
+    webhook.failed,
+    deliveries.map((item) => item.id),
+  ]);
+  const reviewing = version === preview;
   const isPaused = webhook.paused !== null;
 
   const handleResend = (deliveryId?: string) =>
     resend.mutate(deliveryId, {
-      onSuccess: (count) => showSuccess(t("failed.resent", { count })),
+      onSuccess: (count) => {
+        setPreview("");
+        showSuccess(t("failed.resent", { count }));
+      },
     });
 
   return (
@@ -44,13 +55,26 @@ export function FailedDeliveriesModal({
       title={t("failed.title")}
       description={t("failed.description")}
       cancelActionLabel={tc("actions.close")}
-      primaryActionLabel={deliveries.length > 0 ? t("failed.all") : undefined}
-      onPrimaryAction={() => handleResend()}
+      primaryActionLabel={
+        deliveries.length > 0
+          ? t(reviewing ? "failed.confirmAll" : "failed.all")
+          : undefined
+      }
+      onPrimaryAction={() => (reviewing ? handleResend() : setPreview(version))}
       isPrimaryLoading={resend.isPending && resend.variables === undefined}
       isPrimaryDisabled={isPaused || resend.isPending}
       scrollBehavior="inside"
     >
       <Stack gap="4">
+        {reviewing ? (
+          <Notice>
+            {t("failed.preview", {
+              count: webhook.failed,
+              host: new URL(webhook.url).host,
+              shown: deliveries.length,
+            })}
+          </Notice>
+        ) : null}
         {isPaused ? <Notice>{t("failed.paused")}</Notice> : null}
         {query.isPending ? (
           <Stack gap="3" aria-hidden>

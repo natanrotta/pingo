@@ -1,3 +1,4 @@
+import { startInboxJobs } from "./event-inbox-jobs";
 import { startBulkJobs } from "@modules/bulk/infrastructure/bulk-worker";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -29,7 +30,7 @@ import { startDaily } from "./daily";
  * (pg-boss): each is asked for by what changes it (a campaign started, a new
  * event of a device, a person's request) or by its time (a schedule, a retry),
  * and runs once in whichever process takes it, so it is safe with several
- * processes and a restart loses nothing. Only six things run on a clock: the
+ * processes and a restart loses nothing. Periodic sweeps cover deferred events, webhooks, the
  * waiting chats, what is left of the accounts' events and what time changes in
  * the actions and in the queues of the agents (every minute), the stalled deals
  * (every hour), and the daily tasks. A queue that
@@ -41,6 +42,7 @@ export function startBackgroundJobs(): () => Promise<void> {
   const stopListening: Array<() => void> = [];
   const started = (async () => {
     await startEmailSendJobs(queue, logger);
+    await startInboxJobs(queue);
     stopListening.push(await startWebhookJobs(queue, logger));
     stopListening.push(await startAccountEventJobs(queue, logger));
     stopListening.push(await startMediaJobs(queue, logger));

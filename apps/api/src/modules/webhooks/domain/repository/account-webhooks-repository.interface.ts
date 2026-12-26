@@ -1,3 +1,4 @@
+import type { DeliveryClaim } from "./webhook-deliveries-repository.interface";
 import type { AccountAdmin } from "@modules/ai-actions/domain/repository/agents-repository.interface";
 import type {
   AccountEventType,
@@ -17,7 +18,7 @@ export interface NewAccountWebhook {
 
 export interface AccountWebhookChange {
   url?: string | undefined;
-  /** Of the new URL: with it, what waits starts its attempts over, now. */
+  /** Of the new URL: wake pending deliveries without resetting their budget. */
   sealedSecret?: string | undefined;
   eventTypes?: AccountEventType[] | undefined;
   pipelineIds?: string[] | undefined;
@@ -36,20 +37,27 @@ export interface IAccountWebhooksRepository {
     accountId: string,
     id: string,
     change: AccountWebhookChange,
+    operatorId?: string,
   ): Promise<AccountWebhook | null>;
   /** With its deliveries. False when there was none. */
-  delete(accountId: string, id: string): Promise<boolean>;
+  delete(accountId: string, id: string, operatorId?: string): Promise<boolean>;
   // ── System-triggered (never reachable from a request) ──────────────────
   /** The ones not paused; none while the account has not the module. */
   listListening(accountId: string): Promise<AccountWebhook[]>;
   /** One was accepted: the failures in a row are over. */
-  recordDelivered(work: AccountWebhookWork): Promise<void>;
+  recordDelivered(
+    work: AccountWebhookWork,
+    claim: DeliveryClaim,
+    statusCode: number,
+  ): Promise<boolean>;
   /** One more given up. `gone`, or `max` of them in a row, pause it. Whether
    *  this one did. */
   recordDead(
     work: AccountWebhookWork,
     options: { gone: boolean; max: number },
-  ): Promise<Exclude<AccountWebhookPauseReason, "manual"> | null>;
+    claim: DeliveryClaim,
+    failure: { error: string; statusCode: number | null },
+  ): Promise<Exclude<AccountWebhookPauseReason, "manual"> | null | false>;
   /** The ones who can enter the account now. */
   listAdmins(accountId: string): Promise<AccountAdmin[]>;
 }

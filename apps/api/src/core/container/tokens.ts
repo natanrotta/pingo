@@ -135,9 +135,8 @@ export const DI_TOKENS = {
   LoggerProvider: "LoggerProvider",
   /** Reports a failure that was handled, so that nobody else would see it. */
   ErrorReporter: "ErrorReporter",
-  /** Tries again in memory what a webhook of Meta's was early for
-   *  (`shared/util/retry-later`). One per process. */
-  RetryLater: "RetryLater",
+  /** Durable provider dependencies and lead receipts. */
+  EventInbox: "EventInbox",
   MailProvider: "MailProvider",
 
   /** Seals the receivers' webhook secrets, and fingerprints the sends. */

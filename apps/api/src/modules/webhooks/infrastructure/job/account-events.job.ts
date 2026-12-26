@@ -1,3 +1,4 @@
+import { recoverBoth, recoverPages } from "@shared/util/recovery";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { runOrAskAgain, type JobWorkers } from "@core/provider/queue";
@@ -9,7 +10,10 @@ import {
 import { DeliverAgentWebhooksUseCase } from "@modules/webhooks/application/use-case/agent-webhooks";
 import type { IEventDeliveryQueue } from "@modules/webhooks/domain/provider/event-delivery-queue.interface";
 import type { IAccountEventRelayRepository } from "@modules/webhooks/domain/repository/account-event-relay-repository.interface";
-import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import type {
+  PendingTarget,
+  IWebhookDeliveriesRepository,
+} from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import type { EventWork } from "@modules/webhooks/domain/value-object/delivery-work";
 import {
   EVENT_DELIVER_QUEUE,
@@ -24,7 +28,7 @@ export const EVENT_SWEEP_CRON = "* * * * *";
 /** Lines delivered at once by each process, and accounts relayed. */
 export const EVENT_DELIVERY_CONCURRENCY = 32;
 export const EVENT_RELAY_CONCURRENCY = 4;
-/** What a sweep asks for at most, per kind. */
+/** Lines per recovery page. */
 export const SWEEP_LIMIT = 10_000;
 
 export interface AccountEventJobsDeps {
@@ -105,15 +109,21 @@ export class AccountEventJobs {
    *  that waits for a retry has its own job. */
   async sweep(): Promise<void> {
     const { queue, relays, deliveries } = this.deps;
-    for (const accountId of await relays.pending(SWEEP_LIMIT)) {
-      await queue.relay(accountId);
-    }
     const now = new Date();
-    for (const { target, dueAt } of await deliveries.pendingLines(
-      SWEEP_LIMIT,
-    )) {
-      if (dueAt <= now) await queue.deliver(target);
-    }
+    await recoverBoth(
+      recoverPages<string>(
+        SWEEP_LIMIT,
+        (after) => relays.pending(SWEEP_LIMIT, after),
+        (id) => queue.relay(id),
+      ),
+      recoverPages<PendingTarget<EventWork>>(
+        SWEEP_LIMIT,
+        (after) => deliveries.pendingLines(SWEEP_LIMIT, undefined, after, now),
+        async ({ target, dueAt }) => {
+          if (dueAt <= now) await queue.deliver(target);
+        },
+      ),
+    );
   }
 
   private failed(

@@ -216,7 +216,7 @@
   },
   "webhooks": {
     "title": "Webhooks",
-    "description": "Uma URL por evento para receber as notificações do dispositivo. Se o destino falhar, o Pingo tenta de novo até 8 vezes.",
+    "description": "Uma URL por evento para receber as notificações do dispositivo. Se o destino falhar, o Pingo faz até 3 tentativas no total.",
     "saved": "Webhooks salvos.",
     "onConnect": "Ao conectar",
     "onDisconnect": "Ao desconectar",
@@ -263,7 +263,7 @@
       }
     },
     "events": "Eventos",
-    "eventsDescription": "O Pingo avisa estas URLs. Se o destino falhar, tenta de novo até 8 vezes.",
+    "eventsDescription": "O Pingo avisa estas URLs. Se o destino falhar, faz até 3 tentativas no total. Ao trocar a URL, as entregas pendentes seguem para o novo destino com as tentativas já usadas.",
     "addUrl": "Adicionar URL",
     "editUrl": "Editar URL",
     "removeUrl": "Remover URL",

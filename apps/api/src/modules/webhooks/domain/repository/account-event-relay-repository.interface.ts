@@ -69,6 +69,7 @@ export interface AccountFanOut {
   fromSeq: number;
   /** The events that take the next positions, in this order. */
   eventIds: string[];
+  dispositions: string[];
   deliveries: NewAccountDelivery[];
   works: GatheredWork[];
   /** Opened, or that got more events. */
@@ -81,8 +82,11 @@ export interface AccountFanOut {
  *  reachable from a request. */
 export interface IAccountEventRelayRepository {
   /** The accounts with events to number, or with a batch gone quiet. */
-  pending(limit: number): Promise<string[]>;
-  listBatches(accountId: string): Promise<AccountEventBatch[]>;
+  pending(limit: number, after?: string): Promise<string[]>;
+  listBatches(
+    accountId: string,
+    joining: string[],
+  ): Promise<AccountEventBatch[]>;
   countBatch(
     accountId: string,
     batch: AccountEventBatch,

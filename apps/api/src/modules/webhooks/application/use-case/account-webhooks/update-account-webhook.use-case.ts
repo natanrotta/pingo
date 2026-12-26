@@ -18,7 +18,7 @@ import {
  *  again, what it was owed before the pause goes out, and what happened during
  *  it does not. Another URL has another secret, answered here once: who had
  *  the old address must not be able to sign for the new one. What waited for
- *  the old one goes to it, with every attempt ahead. */
+ *  the old one goes to it, within the same attempt budget. */
 @injectable()
 export class UpdateAccountWebhookUseCase {
   constructor(
@@ -52,12 +52,20 @@ export class UpdateAccountWebhookUseCase {
       change.url !== undefined && change.url !== current.url
         ? newAccountWebhookSecret()
         : undefined;
-    const webhook = await this.webhooks.update(accountId, id, {
-      ...change,
-      ...(secret && {
-        sealedSecret: this.cipher.seal(accountWebhookSecretContext(id), secret),
-      }),
-    });
+    const webhook = await this.webhooks.update(
+      accountId,
+      id,
+      {
+        ...change,
+        ...(secret && {
+          sealedSecret: this.cipher.seal(
+            accountWebhookSecretContext(id),
+            secret,
+          ),
+        }),
+      },
+      userId,
+    );
     if (!webhook) throw accountWebhookNotFound();
     if (secret || change.paused === false) {
       await this.queue.deliver({ accountId, webhookId: id });

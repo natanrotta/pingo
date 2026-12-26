@@ -134,6 +134,7 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
     }: EventFeedFilter,
   ): Promise<(AccountEventRecord & { seq: number })[]> {
     const conditions = [
+      Prisma.sql`e.disposition IS DISTINCT FROM 'quarantined'`,
       after === undefined
         ? Prisma.sql`e.seq IS NOT NULL`
         : Prisma.sql`e.seq > ${after}`,
@@ -163,7 +164,7 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
     if (ids.length === 0) return [];
     const records = await this.read(
       accountId,
-      Prisma.sql`e.id = ANY(${ids}::text[]) AND e.seq IS NOT NULL`,
+      Prisma.sql`e.id = ANY(${ids}::text[]) AND e.seq IS NOT NULL AND e.disposition IS DISTINCT FROM 'quarantined'`,
       Prisma.sql`e.seq`,
       ids.length,
     );
@@ -204,7 +205,7 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
             SELECT id FROM account_event
             WHERE ${type} AND created_at < ${before}
             ORDER BY created_at
-            LIMIT ${limit})`,
+            LIMIT ${limit} FOR UPDATE SKIP LOCKED)`,
       }));
     try {
       return (

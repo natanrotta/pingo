@@ -9,6 +9,7 @@ import {
 import { UuidParamSchema } from "@shared/dto/common.dto";
 import {
   CreateAccountWebhookDTOSchema,
+  EventOperationsQuerySchema,
   TestAccountWebhookDTOSchema,
   UpdateAccountWebhookDTOSchema,
 } from "@modules/webhooks/application/dto/account-webhook.dto";
@@ -20,6 +21,13 @@ const controller = container.resolve(AccountWebhookController);
 
 accountWebhookRoutes.use(authMiddleware());
 
+accountWebhookRoutes.get(
+  "/operations",
+  validateRequest({
+    query: EventOperationsQuerySchema,
+  }),
+  asyncHandler(controller.operations.bind(controller)),
+);
 accountWebhookRoutes.get("/", asyncHandler(controller.list.bind(controller)));
 accountWebhookRoutes.post(
   "/",

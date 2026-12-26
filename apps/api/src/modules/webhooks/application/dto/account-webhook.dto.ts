@@ -46,3 +46,21 @@ export const TestAccountWebhookDTOSchema = z
   .object({ eventType: z.enum(ACCOUNT_EVENT_TYPES) })
   .strict();
 export type TestAccountWebhookDTO = z.infer<typeof TestAccountWebhookDTOSchema>;
+
+export const EventOperationsQuerySchema = z
+  .object({
+    view: z.enum(["queue", "history", "events", "works", "inbox", "changes"]),
+    state: z.string().trim().min(1).max(48).optional(),
+    destinationId: z.string().trim().min(1).max(256).optional(),
+    eventType: z.string().trim().min(1).max(128).optional(),
+    httpCode: z.coerce.number().int().min(100).max(599).optional(),
+    eventId: z.string().trim().min(1).max(256).optional(),
+    before: z
+      .string()
+      .datetime()
+      .refine((value) => Number.isFinite(Date.parse(value)))
+      .optional(),
+    beforeId: z.string().min(1).max(256).optional(),
+  })
+  .strict()
+  .refine((q) => Boolean(q.before) === Boolean(q.beforeId));

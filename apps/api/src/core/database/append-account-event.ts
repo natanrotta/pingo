@@ -1,3 +1,4 @@
+import { eventPayload } from "@modules/activity/domain/value-object/event-contract";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@generated/prisma/client";
 import type {
@@ -39,6 +40,9 @@ export async function appendAccountEvents(
       batch_id: batchId ?? null,
       assignee_user_id: assignee?.type === "user" ? assignee.userId : null,
       assignee_agent_id: assignee?.type === "agent" ? assignee.agentId : null,
+      disposition: eventPayload(event.type, event.payload)
+        ? null
+        : "quarantined",
       payload: event.payload as Prisma.InputJsonValue,
       occurred_at: event.occurredAt ?? now,
     };

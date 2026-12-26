@@ -1,3 +1,4 @@
+import { ConflictError } from "@shared/error";
 import { injectable } from "tsyringe";
 import {
   type AccountEventType,
@@ -18,25 +19,36 @@ import type {
 
 @injectable()
 export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepository {
-  async pending(limit: number): Promise<string[]> {
+  async pending(limit: number, after?: string): Promise<string[]> {
     try {
       const rows = await prisma.$queryRaw<{ account_id: string }[]>`
-        SELECT account_id FROM account_event WHERE seq IS NULL
+        SELECT account_id FROM account_event WHERE seq IS NULL AND account_id > ${after ?? ""}
         UNION
-        SELECT account_id FROM account_event_batch WHERE due_at <= ${new Date()}
-        LIMIT ${limit}`;
+        SELECT account_id FROM account_event_batch WHERE account_id > ${after ?? ""} AND due_at <= ${new Date()}
+        ORDER BY account_id LIMIT ${limit}`;
       return rows.map((row) => row.account_id);
     } catch (error) {
       throw mapPrismaError(error);
     }
   }
 
-  async listBatches(accountId: string): Promise<AccountEventBatch[]> {
+  async listBatches(
+    accountId: string,
+    joining: string[],
+  ): Promise<AccountEventBatch[]> {
     try {
-      const rows = await prisma.account_event_batch.findMany({
-        where: { account_id: accountId },
-        orderBy: { due_at: "asc" },
-      });
+      // Include every batch touched by this page, but only a bounded number
+      // of independent batches. Pending siblings alone defer a quiet batch.
+      const rows = await prisma.$queryRaw<
+        { batch_id: string; from_seq: number; last_seq: number; due_at: Date }[]
+      >`
+       SELECT batch_id,from_seq,last_seq,due_at FROM account_event_batch
+       WHERE account_id=${accountId} AND batch_id=ANY(${joining}::text[])
+       UNION ALL
+       (SELECT b.batch_id,b.from_seq,b.last_seq,b.due_at FROM account_event_batch b
+        WHERE b.account_id=${accountId} AND NOT(b.batch_id=ANY(${joining}::text[]))
+        AND NOT EXISTS(SELECT FROM account_event e WHERE e.account_id=b.account_id AND e.batch_id=b.batch_id AND e.seq IS NULL)
+        ORDER BY b.due_at,b.batch_id LIMIT 11)`;
       return rows.map((row) => ({
         batchId: row.batch_id,
         fromSeq: row.from_seq,
@@ -59,6 +71,7 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
         where: {
           account_id: accountId,
           batch_id: batchId,
+          AND: [{ OR: [{ disposition: "batch" }, { disposition: null }] }],
           seq: { gte: fromSeq, lte: lastSeq },
           occurred_at: { gte: since },
           type: { in: [...types] },
@@ -153,6 +166,7 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
     accountId,
     fromSeq,
     eventIds,
+    dispositions,
     deliveries,
     works,
     open,
@@ -170,10 +184,16 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
         if (count === 0) return false;
 
         if (eventIds.length > 0) {
-          await tx.$executeRaw`
-            UPDATE account_event e SET seq = ${fromSeq}::int + n.place::int
-            FROM unnest(${eventIds}::text[]) WITH ORDINALITY AS n(id, place)
-            WHERE e.id = n.id AND e.account_id = ${accountId}`;
+          const numbered = await tx.$executeRaw`
+            UPDATE account_event e SET seq = ${fromSeq}::int + n.place::int,
+              published_at=${new Date()}, disposition=n.disposition
+            FROM unnest(${eventIds}::text[],${dispositions}::text[]) WITH ORDINALITY AS n(id, disposition, place)
+            WHERE e.id = n.id AND e.account_id = ${accountId} AND e.seq IS NULL`;
+          // Both the primary key and the per-stream sequence are unique.
+          if (numbered !== eventIds.length)
+            throw new ConflictError(
+              "Event selection changed before publication",
+            );
         }
         if (deliveries.length > 0) {
           await tx.webhook_delivery.createMany({
@@ -210,9 +230,15 @@ export class PrismaAccountEventRelayRepository implements IAccountEventRelayRepo
           });
         }
         if (closed.length > 0) {
-          await tx.account_event_batch.deleteMany({
-            where: { account_id: accountId, batch_id: { in: closed } },
-          });
+          await tx.$executeRaw`UPDATE account_event e SET batch_event_id=b.batch_id||':'||b.last_seq
+            FROM account_event_batch b WHERE b.account_id=${accountId} AND e.account_id=b.account_id
+            AND e.batch_id=b.batch_id AND b.batch_id=ANY(${closed}::text[]) AND e.disposition='batch'
+            AND e.seq BETWEEN b.from_seq AND b.last_seq`;
+          const removed = await tx.$executeRaw`DELETE FROM account_event_batch b
+            WHERE b.account_id=${accountId} AND b.batch_id=ANY(${closed}::text[])
+            AND NOT EXISTS(SELECT FROM account_event e WHERE e.account_id=b.account_id AND e.batch_id=b.batch_id AND e.seq IS NULL)`;
+          if (removed !== closed.length)
+            throw new ConflictError("Batch changed before closure");
         }
         return true;
       });

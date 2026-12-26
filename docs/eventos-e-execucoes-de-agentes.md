@@ -1,5 +1,7 @@
 # Eventos, fila e histórico de execução dos agentes do Pingo
 
+Veja também o [procedimento de operação das filas de eventos](eventos-p0.md) para os limites, o painel e a publicação desta revisão.
+
 Base auditada em `origin/develop`, commit `1621b222464692d91c0b586f8c9fa43c5a820fe1`. Revisão local em `/Users/natanrotta/.codex/worktrees/cfe0/pingo`, branch `codex/agent-events-review`. Os caminhos e trechos abaixo identificam os pontos principais da implementação. As duas migrações foram verificadas em PostgreSQL 17 isolado. A revisão está em commits locais, sem implantação.
 
 ## Resultado e decisão de arquitetura
@@ -47,7 +49,7 @@ flowchart TD
 1. **Escrita.** O produtor registra IDs, ator, origem, instante e atributos dentro da transação de negócio. Há caminhos em SQL além do helper em lotes de 1.000. A entrada de provedores como WhatsApp oficial e Instagram passa por casos de uso próprios. O contrato de entrega auditado aqui começa no Pingo, depois que a entrada foi aceita e persistida. Ver `A/core/database/append-account-event.ts:18–50`, `A/core/database/message-account-events.db.spec.ts:96–164`, `M/whatsapp-official/application/use-case/webhooks/receive-webhook.use-case.ts:61` e `M/instagram/application/use-case/webhooks/receive-instagram-webhook.use-case.ts:67`.
 2. **Despertar e numerar.** O trigger avisa a conta. O relay lê até 10 páginas de 200 linhas confirmadas com `seq` nula, por `ordinal`. Na mesma transação, valida a versão de `last_seq`, numera, materializa entregas, resumos e trabalhos. Mesmo um evento sem destinatário consome sequência. `seq` ordena o feed publicado da conta. Não inferir essa ordem pelo relógio ou pelo ID. Ver `P/migrations/20270203000002_account_webhook/migration.sql:9–38`, `WH/application/use-case/account-webhooks/relay-account-events.use-case.ts:28–30,66–155,171–222` e `WH/infrastructure/repository/prisma-account-event-relay.repository.ts:151–218`.
 3. **Executar.** Os jobs são solicitados depois da persistência. Há 4 relays e 32 entregadores concorrentes por processo no fluxo de contas. `event-sweep` procura contas e linhas pendentes a cada minuto, até 10.000 por categoria. Uma queda após o commit pode atrasar o envio. O estado persistido permite retomar. Ver `A/core/service/background/background-jobs.ts:39–55` e `WH/infrastructure/job/account-events.job.ts:21–132`.
-4. **Dispositivo.** Caminho paralelo com `last_seq`, `relayed_seq` e corpo próprio por hook, como `onReceive`. A identidade segue `evt_<deviceId>_<seq>`. A recuperação inclui início e reconexão do listener. Não assumir a mesma varredura periódica da conta. Ver `WH/application/use-case/webhooks/relay-events.use-case.ts:34–47,99–134` e `WH/infrastructure/job/webhook.job.ts:30–42,110–128`.
+4. **Dispositivo.** Caminho paralelo com `last_seq`, `relayed_seq` e corpo próprio por hook, como `onReceive`. A identidade segue `evt_<deviceId>_<seq>`. A recuperação inclui início e reconexão do listener e varredura de minuto em minuto. Ver `WH/application/use-case/webhooks/relay-events.use-case.ts:34–47,99–134` e `WH/infrastructure/job/webhook.job.ts:30–42,110–128`.
 
 ## 2. Contrato de dados e gatilhos
 
@@ -126,7 +128,7 @@ O evento E42 também representa o formato de saída de conta. O campo externo `s
 | `AGENT_QUEUE_PARALLEL` | 5 assuntos simultâneos. O planejador examina até 100 candidatos vencidos |
 | `AGENT_QUEUE_BRAKE_PER_HOUR` | 10 trabalhos por assunto por hora. Conversas recebidas e espera têm faixa própria com multiplicador 6. Lotes compartilham orçamento. Respostas de ação são isentas dos dois limites |
 | `WEBHOOK_TIMEOUT_MS` | 5 s de timeout da requisição. Reserva do worker por timeout mais 30 s, rodada de até 10 s verificada entre envios |
-| `WEBHOOK_MAX_ATTEMPTS` e `WEBHOOK_RETRY_BASE_DELAY_MS` | 8 tentativas totais, base de 10 s. Jitter entre 80% e 100% de 10, 20, 40, 80, 160, 320 e 640 s. Retry-After em segundos ou data HTTP pode ampliar a espera. Teto de 1 h |
+| `WEBHOOK_MAX_ATTEMPTS` e `WEBHOOK_RETRY_BASE_DELAY_MS` | Até 3 tentativas totais por ciclo, base de 10 s. Variação entre 80% e 100% de 10 e 20 s. Retry-After em segundos ou data HTTP pode ampliar a espera. Teto de 1 h |
 
 Valores em `A/core/config/schema/whatsapp.schema.ts:37–48`, `AI/domain/value-object/agent-dispatch.ts:57–149` e `WH/application/service/line-deliverer.ts:13–28,72–161`. São defaults do sistema. O painel não configura esses tempos por agente.
 
@@ -148,7 +150,7 @@ stateDiagram-v2
     delivered --> done : work_done
     delivered --> no_answer : webhook sem resposta em 30 min
     delivered --> queued : reserva pull expirou em 10 min
-    delivered --> failed : oitava reserva expirou
+    delivered --> failed : terceira reserva expirou
     queued --> discarded : pausa ou expiração
     failed --> queued : reenvio
     discarded --> queued : reenvio
@@ -166,7 +168,7 @@ O diagrama mostra as transições principais. `work_next` retorna mensagem e `re
 2. O POST valida o destino HTTPS e a porta permitida (443 ou a partir de 1024), verifica endereço de saída e bloqueia redirecionamentos. `X-Event-Id` identifica a mensagem. `X-Timestamp` é o segundo Unix da tentativa. `X-Signature` contém `sha256=<hex>` do HMAC-SHA256 de `timestamp.rawBody`. Comparar sobre os bytes recebidos, validar janela de tempo e conferir o ID no corpo assinado. Os cabeçalhos opcionais `webhook-id`, `webhook-timestamp` e `webhook-signature` com segredo do receptor não são enviados no fluxo atual de agente. Ver `WH/infrastructure/provider/http-webhook-sender.ts:45–103`, `hmac-signer.ts:3–43` e `WH/application/use-case/agent-webhooks/deliver-agent-webhooks.use-case.ts:68–97`.
 3. Timeout, rede, DNS transitório, 408, 429 e 5xx admitem retry. Conta e agente também toleram 401/403 durante rotação. Uma falha permanente ou esgotamento termina em `DEAD`. No agente, 410 ou 20 falhas terminais consecutivas acionam pausa e aviso aos administradores. Falha do próprio job tem reagendamento separado em `A/core/provider/queue/run-or-ask-again.ts`.
 4. Uma queda depois do efeito remoto e antes da gravação de `DELIVERED` pode repetir o POST. O receptor deve gravar a entrada com unicidade por destino e eventId antes de devolver 2xx, processar em segundo plano, deduplicar o efeito e responder sucesso em repetições já recebidas. Para reprocessar uma falha interna do consumidor, retomar sua entrada persistida. Reenviar o mesmo ID pode apenas confirmar o recebimento anterior.
-5. A varredura de trabalhos procura até 1.000 casos de `sending` sem entrega ou com entrega terminal estabilizada há 60 s, reconcilia o estado, expira reservas, descarta trabalhos em espera ou envio vencidos há sete dias ou com agente indisponível e desperta até 10.000 filas. Entrega ausente volta à fila como sem URL. A reconciliação não reconstrói automaticamente toda a timeline de webhook. Ver `AI/application/use-case/works/sweep-agent-works.use-case.ts:8–49` e `R:811–943`.
+5. A varredura de trabalhos procura páginas de até 1.000 casos de `sending` sem entrega ou com entrega terminal estabilizada há 60 s, reconcilia o estado, expira reservas, descarta trabalhos em espera ou envio vencidos há sete dias ou com agente indisponível e desperta filas em páginas de até 10.000. Entrega ausente é reconciliada com a auditoria antes de considerar nova retirada. A reconciliação não reconstrói automaticamente toda a timeline de webhook. Ver `AI/application/use-case/works/sweep-agent-works.use-case.ts:8–49` e `R:811–943`.
 
 ### Execução e histórico de ações
 
@@ -235,7 +237,7 @@ As três rotas usam `GET /api/ai/agents/{agentId}/works/{workId}/` seguido do re
 |---|---|---|
 | `events` | `after` numérico a partir de 0 e `limit` de 1 a 100, padrão 50 | `events` em ordem de sequência, `nextAfter` e `incomplete`. Decisões têm envelope próprio |
 | `executions` | `cursor` e `limit` de 1 a 100, padrão 30 | `items` com ID, título, status e criação, em ordem crescente. `nextCursor` desempata pelo ID |
-| `attempts` | `cursor` e `limit` de 1 a 100, padrão 30 | `items` em ordem decrescente e `nextCursor`. O UUID distingue duas tentativas número 1 depois de uma rotação |
+| `attempts` | `cursor` e `limit` de 1 a 100, padrão 30 | `items` em ordem decrescente e `nextCursor`. O UUID distingue as reservas. Só o reenvio explícito inicia outro ciclo |
 
 Exemplo de leitura MCP, com ID ilustrativo. Usar `nextAfter` como `after` no pedido seguinte. A primeira chamada pode partir de zero para reconstituir todo o trabalho ou da última sequência efetivamente processada.
 

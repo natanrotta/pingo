@@ -195,7 +195,10 @@ export function SettingsPage() {
           ) : section === "api" ? (
             <ApiPage heading={heading} key={user.active?.id} />
           ) : section === "webhooks" ? (
-            <AccountWebhooksPanel key={user.active?.id} />
+            <AccountWebhooksPanel
+              key={user.active?.id}
+              account={user.active?.id ?? ""}
+            />
           ) : section === "team" && user.active ? (
             <TeamPanel
               heading={heading}

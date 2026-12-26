@@ -38,7 +38,7 @@ const setup = ({
     { execute: settle } as unknown as SettleAgentWorkUseCase,
     { send },
     cipher,
-    mockAppConfig({ WEBHOOK_MAX_ATTEMPTS: 8 }),
+    mockAppConfig({ WEBHOOK_MAX_ATTEMPTS: 3 }),
     mockLoggerProvider(),
   );
   const work = {
@@ -63,6 +63,7 @@ describe("DeliverAgentWebhooksUseCase", () => {
     const { run, send, addEvent, settle, agent } = setup();
     const { event } = await run();
     expect(send).toHaveBeenCalledExactlyOnceWith({
+      beforePost: expect.any(Function),
       url: "https://agent.example.com/hook",
       secret: "s3cret",
       receiverSecret: null,
@@ -77,6 +78,8 @@ describe("DeliverAgentWebhooksUseCase", () => {
       accountId: ACCOUNT,
       agentId: agent.id,
       workId: "w1",
+      cycle: 1,
+      dispatchId: null,
       attempts: 1,
       failure: null,
     });
@@ -109,15 +112,15 @@ describe("DeliverAgentWebhooksUseCase", () => {
       error: "timeout",
     } as const;
     const { run, addEvent, settle } = setup({ answer });
-    await run(7);
+    await run(2);
     expect(addEvent).not.toHaveBeenCalled();
     expect(settle).not.toHaveBeenCalled();
-    await run(8);
+    await run(3);
     expect(addEvent).toHaveBeenCalledExactlyOnceWith(
       ACCOUNT,
       "action-1",
       "webhook_failed",
-      { error: "timeout", attempts: 8 },
+      { error: "timeout", attempts: 3 },
     );
   });
 

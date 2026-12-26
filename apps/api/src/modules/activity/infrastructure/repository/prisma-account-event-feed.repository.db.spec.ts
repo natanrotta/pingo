@@ -69,6 +69,7 @@ describe.skipIf(noTestDatabase)("the feed of the account (Postgres)", () => {
     await append({ type: "deal.won", occurredAt: new Date(now) });
     await append({
       type: "deal.reopened",
+      payload: { stageId: "s", stageName: "Stage" },
       occurredAt: new Date(now - 5000),
     } as Partial<NewAccountEvent>);
     await append({ accountId: otherAccountId });
@@ -115,6 +116,7 @@ describe.skipIf(noTestDatabase)("the feed of the account (Postgres)", () => {
       contactId: bia,
       dealId,
       type: "deal.reopened",
+      payload: { stageId: "s", stageName: "Stage" },
     } as Partial<NewAccountEvent>);
     await append({ origin: { ...SYSTEM_ORIGIN, batchId } });
     await number();

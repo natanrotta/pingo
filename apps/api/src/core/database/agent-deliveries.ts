@@ -2,6 +2,9 @@ import type { Prisma } from "@generated/prisma/client";
 
 export interface AgentDeliveryRow {
   agentId: string;
+  cycle: number;
+  dispatchId: string;
+  attempts: number;
   /** `workLine` of the subject: what waits on one goes in order. */
   line: string;
   eventId: string;
@@ -13,15 +16,26 @@ export interface AgentDeliveryRow {
  *  it carries. One that went before goes again as new, with the same id. */
 export async function queueAgentDelivery(
   tx: Prisma.TransactionClient,
-  { agentId, line, eventId, type, body }: AgentDeliveryRow,
+  {
+    agentId,
+    dispatchId,
+    line,
+    eventId,
+    type,
+    body,
+    cycle,
+    attempts,
+  }: AgentDeliveryRow,
 ): Promise<void> {
   const now = new Date();
   const data = {
     hook: line,
+    dispatch_id: dispatchId,
     event_type: type,
     payload: JSON.stringify(body),
     status: "PENDING" as const,
-    attempts: 0,
+    cycle,
+    attempts,
     last_status_code: null,
     last_error: null,
     next_attempt_at: now,

@@ -39,7 +39,12 @@ const event = (
     batchId: null,
     ...subject,
   },
-  payload: {},
+  payload:
+    type === "deal.lost"
+      ? { reason: null }
+      : type === "chat.started"
+        ? { chatId: "c", channel: "WHATSAPP", by: "contact" }
+        : {},
   occurredAt: NOW,
   ...data,
 });
@@ -371,18 +376,30 @@ describe("RelayAccountEventsUseCase", () => {
     expect(many.relays.fanOut).toHaveBeenCalledTimes(10);
   });
 
+  it("closes a quiet batch even with full unrelated pages", async () => {
+    const { sut, relays, webhooks } = setup(
+      Array.from({ length: 2000 }, () => event("deal.won")),
+    );
+    relays.listBatches.mockResolvedValueOnce([
+      { batchId: "quiet", fromSeq: 1, lastSeq: 1, dueAt: NOW },
+    ]);
+    webhooks.listListening.mockResolvedValue([makeAccountWebhook()]);
+    await sut.execute(ACCOUNT);
+    expect(relays.fanOut.mock.calls[0]![0].closed).toEqual(["quiet"]);
+  });
+
   it("does not close a batch while its next events may be waiting", async () => {
     const { sut, relays, webhooks } = setup(
-      Array.from({ length: 200 }, () => event("deal.won")),
+      Array.from({ length: 200 }, () => event("deal.won", { batchId: "b1" })),
     );
     relays.listBatches.mockResolvedValue([
       { batchId: "b1", fromSeq: 1, lastSeq: 1, dueAt: NOW },
     ]);
     webhooks.listListening.mockResolvedValue([makeAccountWebhook()]);
     await sut.execute(ACCOUNT);
-    expect(relays.fanOut.mock.calls.map(([call]) => call.closed)).toEqual([
-      [],
-      ["b1"],
+    expect(relays.fanOut.mock.calls[0]![0].closed).toEqual([]);
+    expect(relays.fanOut.mock.calls[0]![0].open).toMatchObject([
+      { batchId: "b1", dueAt: DUE },
     ]);
   });
 

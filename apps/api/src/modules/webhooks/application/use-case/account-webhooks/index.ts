@@ -7,3 +7,4 @@ export { RelayAccountEventsUseCase } from "./relay-account-events.use-case";
 export { ResendAccountDeliveriesUseCase } from "./resend-account-deliveries.use-case";
 export { TestAccountWebhookUseCase } from "./test-account-webhook.use-case";
 export { UpdateAccountWebhookUseCase } from "./update-account-webhook.use-case";
+export { ListEventOperationsUseCase } from "./list-event-operations.use-case";

@@ -85,7 +85,7 @@ export class UpdateAgentUseCase {
 
     // What a stop left behind goes before the queue is open again.
     if (!current.takesWork) await this.putAway(current);
-    const updated = await this.agents.update(accountId, agentId, data);
+    const updated = await this.agents.update(accountId, agentId, data, userId);
     if (!updated) throw agentNotFound();
     // After the change: from here on nothing is added to the queue.
     if (current.takesWork && !updated.takesWork) await this.putAway(updated);

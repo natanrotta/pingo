@@ -32,6 +32,17 @@ describe("GetDeviceUpdatesUseCase", () => {
     deviceId = devices.seed({ accountId: "a" }).id;
   });
 
+  it("reports invalid events as gaps and continues from the raw cursor", async () => {
+    events.append(deviceId, "message.received", 42 as never);
+    events.append(deviceId, "session.status", {
+      status: "CONNECTED",
+      private: "secret",
+    } as never);
+    const page = await get({ cursor: 0 });
+    expect(page).toMatchObject({ cursor: 2, gap: true, events: [{ seq: 2 }] });
+    expect(page.events[0]?.payload).toEqual({ status: "CONNECTED" });
+  });
+
   it("follows the log: nothing skipped, nothing repeated", async () => {
     append(5);
     const seen: number[] = [];

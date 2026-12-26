@@ -101,7 +101,12 @@ describe("the webhook jobs", () => {
     relay.execute.mockRejectedValueOnce(new TypeError("x"));
     deliveries.pendingTargets.mockResolvedValueOnce([{ target, dueAt: LATER }]);
     await expect(jobs.runRelay({ deviceId: "a" })).resolves.toBeUndefined();
-    expect(deliveries.pendingTargets).toHaveBeenCalledWith(CATCH_UP_LIMIT, "a");
+    expect(deliveries.pendingTargets).toHaveBeenCalledWith(
+      CATCH_UP_LIMIT,
+      "a",
+      undefined,
+      undefined,
+    );
     expect(queue.deliver).toHaveBeenCalledExactlyOnceWith(target, LATER);
     const [deviceId, runAt] = queue.relay.mock.calls[0]!;
     expect(deviceId).toBe("a");
@@ -137,9 +142,14 @@ describe("the webhook jobs", () => {
     deliveries.pendingStreams.mockResolvedValueOnce(["a", "b"]);
     deliveries.pendingTargets.mockResolvedValueOnce([{ target, dueAt: LATER }]);
     await jobs.catchUp();
-    expect(deliveries.pendingStreams).toHaveBeenCalledWith(CATCH_UP_LIMIT);
+    expect(deliveries.pendingStreams).toHaveBeenCalledWith(
+      CATCH_UP_LIMIT,
+      undefined,
+    );
     expect(deliveries.pendingTargets).toHaveBeenCalledWith(
       CATCH_UP_LIMIT,
+      undefined,
+      undefined,
       undefined,
     );
     expect(queue.relay.mock.calls).toEqual([["a"], ["b"]]);
@@ -173,6 +183,7 @@ describe("the webhook jobs", () => {
       expect([...handlers.keys()]).toEqual([
         WEBHOOK_RELAY_QUEUE,
         WEBHOOK_DELIVER_QUEUE,
+        "webhook-sweep",
       ]);
       listener.emit("a");
       await settle();
@@ -181,6 +192,26 @@ describe("the webhook jobs", () => {
       expect(relay.execute).toHaveBeenCalledWith("a");
       unsubscribe();
       expect(listener.size).toBe(0);
+    });
+
+    it("recovers missed notifications without restarting, even if another enqueue fails", async () => {
+      await startWebhookJobs(workers, logger);
+      await settle();
+      expect(workers.schedule).toHaveBeenCalledWith(
+        "webhook-sweep",
+        "* * * * *",
+      );
+      deliveries.pendingStreams.mockResolvedValueOnce(["a", "b"]);
+      deliveries.pendingTargets.mockResolvedValueOnce([
+        { target, dueAt: new Date(0) },
+        { target, dueAt: new Date(Date.now() + 60000) },
+      ]);
+      queue.relay.mockRejectedValueOnce(new Error("offline"));
+      await expect(handlers.get("webhook-sweep")!({})).rejects.toThrow(
+        "offline",
+      );
+      expect(queue.relay).toHaveBeenCalledWith("b");
+      expect(queue.deliver).toHaveBeenCalledTimes(1);
     });
 
     it("catches up at start and each time the listener listens again", async () => {

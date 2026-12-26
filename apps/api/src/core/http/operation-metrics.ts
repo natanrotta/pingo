@@ -18,6 +18,7 @@ const resources = new Set([
   "ai",
   "scheduled-messages",
   "account",
+  "account-webhooks",
   "developer",
   "oauth",
   "instagram",

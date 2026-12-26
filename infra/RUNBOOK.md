@@ -385,9 +385,12 @@ There is no worker and no broker: the API runs every job on a pg-boss queue in P
 loses nothing: pg-boss gives the job of a process that died to another (3 times, 30 s apart), and what was taken is
 taken again when its lease ends. Redis holds no work, so an empty Redis only costs the cache.
 
-**A customer's webhook** is tried again with a growing delay, up to `WEBHOOK_MAX_ATTEMPTS`. Then, or at once for an
-answer that is not worth repeating, the delivery is kept as failed in `webhook_delivery` for 7 days and the log says
-`webhook delivery gave up`; the next ones of that URL go on. The device page lists the failed ones and sends one again
+**A customer's webhook** has at most three reservations per cycle, including the initial one. `WEBHOOK_MAX_ATTEMPTS`
+can reduce that limit. HTTP and pull share the agent's budget. An expired final lease closes as `outcome_unknown`.
+Check the receiver's record of the event ID before replaying. The 7-day retention runs from creation. Active leases
+are protected during cleanup. Attempt metadata lasts 30 days. Account and device sweeps run every minute and
+the job log distinguishes `rescheduled` from `completed`. For rollout and diagnostics see
+[Event operations](../docs/eventos-p0.md). The device page lists the failed ones and sends one again
 on request (`GET /devices/:id/webhook-deliveries`, `POST …/:deliveryId/resend`).
 
 **A job that fails** logs it (`job` in the log) and settles its own rows (a file FAILED, a profile left as it was); the
@@ -421,3 +424,7 @@ A `raw` that starts with `pb:` has the exact bytes of a message that JSON could 
 - External uptime monitor — **GATE** before real traffic.
 - Edge access control on internal surfaces · rotate secrets.
 - PITR (tier 2, pgBackRest) — enable when the data justifies it · media versioning/lifecycle in S3.
+
+### Event monitor
+
+After migrating the database and replacing the workers, follow the [event monitor procedure](../docs/eventos-p0.md#alertas-de-operação). The systemd timer runs independently of pg-boss. Check the service journal and verify delivery to the configured HTTPS receiver. Use [event-baseline.sql](event-baseline.sql) on a read replica to measure retained volume and latency before setting capacity targets.

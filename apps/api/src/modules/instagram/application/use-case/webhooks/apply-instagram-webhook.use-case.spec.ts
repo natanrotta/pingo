@@ -21,7 +21,7 @@ import {
   ErrorCodes,
 } from "@shared/error";
 import { mockErrorReporter } from "@test/mocks";
-import type { RetryLater } from "@shared/util/retry-later";
+import type { IEventInbox } from "@shared/provider/event-inbox.interface";
 import { ApplyInstagramWebhookUseCase } from "./apply-instagram-webhook.use-case";
 
 const ACCOUNT = "17841473733036743";
@@ -45,7 +45,7 @@ function setup(received: InstagramWebhookItem[]) {
   const context = makeInstagramContext();
   const inbox = mockInstagramInboxRepository();
   const interactions = mockInstagramInteractionsRepository();
-  const retries = { schedule: vi.fn<RetryLater["schedule"]>() };
+  const retries = { schedule: vi.fn<IEventInbox["schedule"]>() };
   const reporter = mockErrorReporter();
   const sut = new ApplyInstagramWebhookUseCase(
     inbox,
@@ -54,14 +54,14 @@ function setup(received: InstagramWebhookItem[]) {
     context.graph,
     context.logger,
     context.instagram,
-    retries as unknown as RetryLater,
+    retries,
     reporter,
   );
   return {
     ...context,
     inbox,
     interactions,
-    retries,
+    retries: { ...retries, retry: sut.retry.bind(sut) },
     reporter,
     execute: () => sut.execute(received),
   };
@@ -236,9 +236,13 @@ describe("ApplyInstagramWebhookUseCase", () => {
         },
       },
     ]);
-    /** What `RetryLater` would run later. */
+    /** What `IEventInbox` would run later. */
     const again = (retries: ReturnType<typeof setup>["retries"]) =>
-      retries.schedule.mock.calls.map(([attempt]) => attempt);
+      retries.schedule.mock.calls.map(
+        ([input]) =>
+          () =>
+            retries.retry(input),
+      );
 
     it("Meta gets its answer, and only that item is tried again", async () => {
       const { execute, inbox, retries } = setup([
@@ -317,7 +321,7 @@ describe("ApplyInstagramWebhookUseCase", () => {
       expect(accounts.markWebhookReceivedInternal).toHaveBeenCalledOnce();
 
       accounts.findByInstagramIdInternal.mockResolvedValue(null);
-      await expect(again(retries)[0]!()).resolves.toBe(true);
+      await expect(again(retries)[0]!()).resolves.toBe("ignored");
       expect(inbox.saveEdit).toHaveBeenCalledOnce();
       expect(accounts.markWebhookReceivedInternal).toHaveBeenCalledOnce();
     });

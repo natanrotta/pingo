@@ -36,7 +36,7 @@ export type NoDestination = "no_url" | "unreadable";
 
 /** How a delivery ended: accepted, or given up. */
 export type DeliveryOutcome =
-  | { delivered: true }
+  | { delivered: true; statusCode: number }
   | { delivered: false; statusCode: number | null; error: string };
 
 /**
@@ -63,6 +63,19 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     return refusal.retryable;
   }
 
+  protected async saveTerminal(
+    delivery: WebhookDelivery<Work>,
+    outcome: DeliveryOutcome,
+  ): Promise<boolean> {
+    return outcome.delivered
+      ? this.deliveries.markDelivered(delivery, outcome.statusCode)
+      : this.deliveries.markFailed(delivery, {
+          statusCode: outcome.statusCode,
+          error: outcome.error,
+          retryAt: null,
+        });
+  }
+
   /** After the result was saved. */
   protected async settled(
     _delivery: WebhookDelivery<Work>,
@@ -77,14 +90,51 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
       const delivery = await this.deliveries.claimNext(
         work,
         new Date(Date.now() + lease),
+        Math.min(3, this.config.WEBHOOK_MAX_ATTEMPTS),
       );
       if (!delivery) break;
-      await this.deliver(delivery);
+      if (delivery.terminalFailure) {
+        this.logger.warn(
+          { ...this.trace(delivery), outcome: delivery.terminalFailure },
+          "webhook reservation closed",
+        );
+        await this.settled(delivery, {
+          delivered: false,
+          error: delivery.terminalFailure,
+          statusCode: null,
+        });
+      } else await this.deliver(delivery);
     }
     return this.deliveries.nextAttemptAt(work);
   }
 
+  private trace(delivery: WebhookDelivery<Work>) {
+    return {
+      ...("deviceId" in delivery.work
+        ? { deviceId: delivery.work.deviceId }
+        : { accountId: delivery.work.accountId }),
+      destinationId:
+        "deviceId" in delivery.work
+          ? delivery.work.deviceId
+          : "agentId" in delivery.work
+            ? delivery.work.agentId
+            : delivery.work.webhookId,
+      deliveryId: delivery.id,
+      eventId: delivery.event?.eventId,
+      claimId: delivery.claimId,
+      cycle: delivery.cycle,
+      attempt: delivery.attempts,
+      destination:
+        "deviceId" in delivery.work
+          ? "device"
+          : "agentId" in delivery.work
+            ? "agent"
+            : "account",
+    };
+  }
+
   private async deliver(delivery: WebhookDelivery<Work>): Promise<void> {
+    const start = Date.now();
     const destination = await this.destinationOf(delivery.work);
     if (typeof destination === "string") {
       await this.fail(delivery, null, destination, null);
@@ -96,16 +146,44 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
       return;
     }
 
-    const result = await this.sender.send({ ...destination, event });
+    const result = await this.sender.send({
+      ...destination,
+      event,
+      beforePost: () =>
+        this.deliveries.canPost(
+          delivery.work,
+          delivery,
+          this.config.WEBHOOK_TIMEOUT_MS,
+        ),
+    });
+    if (!result.ok && result.error === "stale") {
+      this.logger.warn(
+        { ...this.trace(delivery), outcome: "stale" },
+        "webhook cancelled before POST",
+      );
+      return;
+    }
     if (result.ok) {
-      if (await this.deliveries.markDelivered(delivery, result.statusCode)) {
-        await this.settled(delivery, { delivered: true });
-      }
+      const outcome = {
+        delivered: true,
+        statusCode: result.statusCode,
+      } as const;
+      const saved = await this.saveTerminal(delivery, outcome);
+      this.logger.info(
+        {
+          ...this.trace(delivery),
+          status: result.statusCode,
+          durationMs: Date.now() - start,
+          outcome: saved ? "accepted" : "stale",
+        },
+        "webhook result",
+      );
+      if (saved) await this.settled(delivery, outcome);
       return;
     }
     const retryAt =
       this.mayPass(result) &&
-      delivery.attempts < this.config.WEBHOOK_MAX_ATTEMPTS
+      delivery.attempts < Math.min(3, this.config.WEBHOOK_MAX_ATTEMPTS)
         ? new Date(
             Date.now() +
               this.retryDelay(delivery.attempts, result.retryAfterMs),
@@ -116,6 +194,7 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
       result.statusCode,
       result.error,
       retryAt,
+      Date.now() - start,
     );
     if (saved && !retryAt) {
       this.logger.warn(
@@ -136,12 +215,30 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     statusCode: number | null,
     error: string,
     retryAt: Date | null,
+    durationMs?: number,
   ): Promise<boolean> {
-    const saved = await this.deliveries.markFailed(delivery, {
-      statusCode,
-      error,
-      retryAt,
-    });
+    const saved = retryAt
+      ? await this.deliveries.markFailed(delivery, {
+          statusCode,
+          error,
+          retryAt,
+        })
+      : await this.saveTerminal(delivery, {
+          delivered: false,
+          statusCode,
+          error,
+        });
+    this.logger.info(
+      {
+        ...this.trace(delivery),
+        status: statusCode,
+        error,
+        retryAt,
+        durationMs,
+        outcome: !saved ? "stale" : retryAt ? "retry" : "failed",
+      },
+      "webhook result",
+    );
     if (saved && !retryAt) {
       await this.settled(delivery, {
         delivered: false,
