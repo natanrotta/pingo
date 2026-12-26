@@ -1,7 +1,8 @@
+import { StatusDot } from "@/shared/components/ui/StatusBadge";
 import { FieldError } from "@/shared/components/forms/FieldError";
 import { GroupTile } from "./GroupTile";
 import { useMemo, useState } from "react";
-import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   DEAL_STATUSES,
@@ -258,7 +259,12 @@ export function DealCreateModal({
             options={DEAL_STATUSES.map((value) => ({
               value,
               label: t(`deals.create.statusOption.${value}`),
-              icon: <StatusDot color={STATUS_COLORS[value]} />,
+              icon: (
+                <StatusDot
+                  color={tagColorToken(STATUS_COLORS[value])}
+                  ringColor={tagTint(STATUS_COLORS[value])}
+                />
+              ),
             }))}
             ariaLabel={t("deals.create.status")}
             isFitted
@@ -295,19 +301,5 @@ export function DealCreateModal({
         <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>
-  );
-}
-
-function StatusDot({ color }: { color: string }) {
-  return (
-    <Box
-      as="span"
-      display="inline-block"
-      boxSize="2"
-      borderRadius="full"
-      bg={tagColorToken(color)}
-      outline="2.5px solid"
-      outlineColor={tagTint(color)}
-    />
   );
 }

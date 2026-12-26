@@ -1,3 +1,5 @@
+import type { InboxQueryDTO } from "@pingo/shared-types";
+
 export const queryKeys = {
   devices: {
     all: ["devices"] as const,
@@ -260,17 +262,20 @@ export const queryKeys = {
     all: ["conversations"] as const,
     /** Every list, whatever its filter. */
     allChats: () => [...queryKeys.conversations.all, "chats"] as const,
+    assignees: () => [...queryKeys.conversations.all, "assignees"] as const,
     /** One list of the inbox, a page at a time. The devices are sorted by the
      *  caller, so the same choice is the same list. */
-    inbox: (filter: {
-      tab: string;
-      channel: string | null;
-      deviceIds: readonly string[];
-      search: string;
-      /** The period, as instants; absent or null is open. */
-      from?: string | null;
-      to?: string | null;
-    }) =>
+    inbox: (
+      filter: Pick<InboxQueryDTO, "assignee" | "reply" | "window"> & {
+        tab: string;
+        channel: string | null;
+        deviceIds: readonly string[];
+        search: string;
+        /** The period, as instants; absent or null is open. */
+        from?: string | null;
+        to?: string | null;
+      },
+    ) =>
       [
         ...queryKeys.conversations.allChats(),
         "inbox",
@@ -280,6 +285,9 @@ export const queryKeys = {
         filter.search,
         filter.from ?? "",
         filter.to ?? "",
+        filter.assignee ?? null,
+        filter.reply ?? "",
+        filter.window ?? "",
       ] as const,
     /** Every chat read by its id. */
     chatsById: () => [...queryKeys.conversations.allChats(), "by-id"] as const,

@@ -60,8 +60,8 @@ function HeaderFilters() {
           onChange={setStatus}
           options={[
             { value: "all", label: "Todos" },
-            { value: "on", label: "Conectados" },
-            { value: "off", label: "Desconectados" },
+            { value: "on", tone: "success", label: "Conectados" },
+            { value: "off", tone: "error", label: "Desconectados" },
           ]}
         />
         <DayRangeFilterMenu
@@ -103,12 +103,13 @@ export default {
   components: [
     "FilterBar",
     "FilterMenu",
+    "StatusDot",
     "DayRangeCalendar",
     "DayRangeFilterMenu",
   ],
   description:
     "Busca pelo nome e filtros por canal, estado ou intervalo de dias.",
-  rule: "Use a versão compacta no cabeçalho. Dê um nome acessível ao campo de busca.",
+  rule: "Use a versão compacta no cabeçalho. Dê um nome acessível à busca. Use tone para exibir o indicador de status e deixe a opção Todos sem indicador.",
   order: 105,
   Preview: HeaderFilters,
 } satisfies CatalogEntry;

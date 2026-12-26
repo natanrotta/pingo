@@ -28,6 +28,7 @@ import {
   useEmailRecipients,
   type EmailRecipientFilter,
 } from "@/modules/email-marketing/presentation/hooks/useEmailCampaigns";
+import { RECIPIENT_TONES } from "../utils/campaignDisplay";
 import { useRecipientColumns } from "@/modules/email-marketing/presentation/hooks/useRecipientColumns";
 import { pageOf } from "@/modules/email-marketing/presentation/utils/recipientsPage";
 import { useDebounce } from "@/shared/hooks/useDebounce";
@@ -124,10 +125,12 @@ export function EmailRecipientsTable({
               { value: ALL, label: t("recipients.all") },
               ...EMAIL_RECIPIENT_EVENT_TYPES.map((value) => ({
                 value,
+                tone: RECIPIENT_TONES[value],
                 label: t(`recipients.events.${value}`),
               })),
               ...UNSENT.map((value) => ({
                 value,
+                tone: RECIPIENT_TONES[value],
                 label: t(`recipients.statuses.${value}`),
               })),
             ]}

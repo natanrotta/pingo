@@ -1,8 +1,4 @@
-import type {
-  AssigneeFilter,
-  DeviceType,
-  UserAvatarRef,
-} from "@pingo/shared-types";
+import type { DeviceType, UserAvatarRef } from "@pingo/shared-types";
 import type { NewAccountEvent } from "@modules/activity/domain/entity/account-event.entity";
 import {
   agentOrigin,
@@ -50,13 +46,14 @@ import { chatIdOf, makeChatMessageProps } from "./chat.factory";
 
 type Owned<T> = T & { accountId: string };
 type ChatRow = Owned<ChatProps> &
-  Partial<InboxState> & { deletedAt?: Date | null };
+  Partial<InboxState> & { answeredAt?: Date | null; deletedAt?: Date | null };
 
 /** Drops the account, which the entities do not carry. */
 const propsOf = <T>({ accountId: _accountId, ...props }: Owned<T>): T =>
   props as T;
 
 const chatPropsOf = ({
+  answeredAt: _answeredAt,
   waitingSince: _waitingSince,
   hasPostMessages: _hasPostMessages,
   deletedAt: _deletedAt,
@@ -65,11 +62,15 @@ const chatPropsOf = ({
 
 const isWith = (
   current: ChatAssignee | null,
-  assignee: AssigneeFilter | undefined,
+  assignee: InboxFilter["assignee"],
 ): boolean => {
   if (assignee === undefined) return true;
   if (assignee === "none") return current === null;
-  if (assignee === "user") return current?.type === "user";
+  if (assignee === "both") return current !== null;
+  if (assignee === "user" || assignee === "agent")
+    return current?.type === assignee;
+  if ("userId" in assignee)
+    return current?.type === "user" && current.id === assignee.userId;
   return current?.type === "agent" && current.id === assignee.agentId;
 };
 
@@ -142,6 +143,7 @@ export class InMemoryConversationsRepository implements IConversationsRepository
   }: Partial<ChatProps & InboxState> &
     Pick<ChatProps, "deviceId" | "jid"> & {
       accountId?: string;
+      answeredAt?: Date | null;
       deletedAt?: Date | null;
     }): void {
     this.chats.push({
@@ -266,6 +268,25 @@ export class InMemoryConversationsRepository implements IConversationsRepository
       .map((row) => new Chat(chatPropsOf(row)));
   }
 
+  async listInboxAssignees(
+    accountId: string,
+    deviceIds?: string[],
+  ): Promise<ChatAssignee[]> {
+    const owners = new Map<string, ChatAssignee>();
+    for (const chat of this.chats) {
+      if (
+        chat.accountId === accountId &&
+        !chat.deletedAt &&
+        chat.lastMessageAt &&
+        (!deviceIds || deviceIds.includes(chat.deviceId)) &&
+        chat.assignee
+      ) {
+        owners.set(chat.assignee.type + chat.assignee.id, chat.assignee);
+      }
+    }
+    return [...owners.values()];
+  }
+
   async listInbox(
     accountId: string,
     {
@@ -277,11 +298,14 @@ export class InMemoryConversationsRepository implements IConversationsRepository
       to,
       chatIds,
       assignee,
+      reply,
+      window,
       after,
       limit,
     }: InboxFilter,
   ): Promise<InboxPage> {
     const term = searchFold(search ?? "");
+    const now = new Date();
     const tabs: Record<InboxFilter["tab"], (chat: ChatRow) => boolean> = {
       all: () => true,
       unread: (chat) => chat.unreadCount > 0,
@@ -299,6 +323,15 @@ export class InMemoryConversationsRepository implements IConversationsRepository
           (!types || types.includes(chat.type)) &&
           (!chatIds || chatIds.includes(chat.id)) &&
           tabs[tab](chat) &&
+          (!reply ||
+            (reply === "waiting"
+              ? !!chat.waitingSince
+              : !!chat.answeredAt && !chat.waitingSince)) &&
+          (!window ||
+            (chat.type !== "WHATSAPP" &&
+              (chat.type !== "INSTAGRAM" || !!chat.windowClosesAt) &&
+              (window === "open") ===
+                (!!chat.windowClosesAt && chat.windowClosesAt > now))) &&
           isWith(chat.assignee ?? null, assignee) &&
           (!from ||
             (chat.lastMessageAt !== null && chat.lastMessageAt >= from)) &&

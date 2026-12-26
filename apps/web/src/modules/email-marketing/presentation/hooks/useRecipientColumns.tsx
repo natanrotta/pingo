@@ -3,29 +3,13 @@ import { Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { ChatAvatar } from "@/shared/components/ui/ChatAvatar";
 import type { DataTableColumn } from "@/shared/components/ui/DataTable";
-import {
-  StatusBadge,
-  type StatusTone,
-} from "@/shared/components/ui/StatusBadge";
+import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { formatTime } from "@/shared/utils/date";
 import type {
   EmailRecipient,
   EmailRecipientEventType,
-  EmailRecipientStatus,
 } from "@/modules/email-marketing/domain/entities/EmailMarketing";
-import { shortDayTime } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
-
-const TONES: Record<EmailRecipientStatus, StatusTone> = {
-  QUEUED: "neutral",
-  SENDING: "info",
-  SENT: "info",
-  DELIVERED: "success",
-  BOUNCED: "error",
-  COMPLAINED: "error",
-  FAILED: "error",
-  SUPPRESSED: "warning",
-  SKIPPED: "neutral",
-};
+import { shortDayTime, RECIPIENT_TONES } from "@/modules/email-marketing/presentation/utils/campaignDisplay";
 
 /** An open and a click happen again; the rest, once. */
 const canRepeat = (event: EmailRecipientEventType) =>
@@ -72,7 +56,7 @@ export function useRecipientColumns(
         width: "minmax(130px, 1fr)",
         render: (recipient) => (
           <StatusBadge
-            status={TONES[recipient.status]}
+            status={RECIPIENT_TONES[recipient.status]}
             label={t(`recipients.statuses.${recipient.status}`)}
             title={
               recipient.error

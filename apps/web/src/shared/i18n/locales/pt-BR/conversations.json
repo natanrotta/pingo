@@ -12,6 +12,25 @@
     "groups": "Grupos"
   },
   "filters": {
+    "reply": "Última mensagem",
+    "waiting": "A responder",
+    "sent": "Enviei por último",
+    "window": "Janela de 24 horas",
+    "inside": "Dentro da janela",
+    "outside": "Fora da janela",
+    "ownerType": {
+      "label": "Por tipo",
+      "user": "Usuários",
+      "agent": "Agentes",
+      "both": "Ambos",
+      "assigned": "Usuários e agentes",
+      "byName": "Por nome"
+    },
+    "allOwners": "Todos",
+    "allDevices": "Todos",
+    "deviceCount": "{{count}} selecionados",
+    "dateHint": "Selecione o início e o fim do período da última mensagem.",
+    "done": "Concluir",
     "open": "Filtros",
     "openActive": "Filtros (com filtro ativo)",
     "channel": "Canal",

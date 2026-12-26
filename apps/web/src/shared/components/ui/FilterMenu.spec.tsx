@@ -7,8 +7,8 @@ import { FilterMenu } from "./FilterMenu";
 
 const OPTIONS = [
   { value: "all", label: "Todos" },
-  { value: "on", label: "Conectados" },
-  { value: "off", label: "Desconectados" },
+  { value: "on", tone: "success" as const, label: "Conectados" },
+  { value: "off", tone: "error" as const, label: "Desconectados" },
 ];
 
 describe("FilterMenu", () => {
@@ -29,8 +29,14 @@ describe("FilterMenu", () => {
     expect(button).not.toHaveAttribute("data-active");
 
     await userEvent.click(button);
+    const rows = await screen.findAllByRole("menuitemradio");
+    expect(
+      rows.map((row) =>
+        row.querySelector("[data-tone]")?.getAttribute("data-tone"),
+      ),
+    ).toEqual([undefined, "success", "error"]);
     await userEvent.click(
-      await screen.findByRole("menuitemradio", { name: "Conectados" }),
+      screen.getByRole("menuitemradio", { name: "Conectados" }),
     );
     expect(onChange).toHaveBeenCalledWith("on");
   });

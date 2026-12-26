@@ -30,6 +30,9 @@ export function useSetChatAssignee() {
     onSuccess: (assignee, { chatId }) => {
       setInboxAssignee(queryClient, chatId, assignee);
       void queryClient.invalidateQueries({
+        queryKey: queryKeys.conversations.assignees(),
+      });
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.aiActions.agents(),
       });
       // A handoff that waited here is closed when a person takes it.

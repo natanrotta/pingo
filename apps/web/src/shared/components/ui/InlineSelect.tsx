@@ -7,6 +7,7 @@ import {
   MenuRoot,
   MenuTrigger,
 } from "@/components/ui/menu";
+import { StatusDot, type StatusTone } from "./StatusBadge";
 import { FiChevronDown } from "@/shared/components/icons";
 
 export interface InlineSelectOption<T extends string> {
@@ -14,6 +15,8 @@ export interface InlineSelectOption<T extends string> {
   label: string;
   /** Before the label. Only the `menu` variant can show it. */
   icon?: ReactNode;
+  /** Status marker in the menu. Omit for the unfiltered option. */
+  tone?: StatusTone;
 }
 
 interface InlineSelectProps<T extends string> {
@@ -163,7 +166,9 @@ function MenuSelect<T extends string>({
                 fontSize: "sm",
               })}
             >
-              {trigger && option.icon ? (
+              {option.tone ? (
+                <StatusDot tone={option.tone} />
+              ) : trigger && option.icon ? (
                 <chakra.span display="inline-flex" flexShrink={0} aria-hidden>
                   {option.icon}
                 </chakra.span>

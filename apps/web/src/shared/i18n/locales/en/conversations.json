@@ -12,6 +12,25 @@
     "groups": "Groups"
   },
   "filters": {
+    "reply": "Last message",
+    "waiting": "Needs reply",
+    "sent": "I sent last",
+    "window": "24-hour window",
+    "inside": "Inside window",
+    "outside": "Outside window",
+    "ownerType": {
+      "label": "By type",
+      "user": "Users",
+      "agent": "Agents",
+      "both": "Both",
+      "assigned": "Users and agents",
+      "byName": "By name"
+    },
+    "allOwners": "Everyone",
+    "allDevices": "All",
+    "deviceCount": "{{count}} selected",
+    "dateHint": "Select the start and end dates for the last message.",
+    "done": "Done",
     "open": "Filters",
     "openActive": "Filters (a filter is on)",
     "channel": "Channel",

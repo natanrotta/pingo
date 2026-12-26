@@ -60,7 +60,23 @@ describe("conversation DTOs", () => {
       cursor: "1_x",
       limit: 50,
     });
+    for (const assignee of ["user", "agent", "both", "none"]) {
+      expect(ListChatPreviewsDTOSchema.parse({ assignee }).assignee).toBe(
+        assignee,
+      );
+    }
+    const selection = {
+      assignee: { userId: deviceId },
+      reply: "sent",
+      window: "open",
+    };
+    expect(ListChatPreviewsDTOSchema.parse(selection)).toMatchObject(selection);
     for (const input of [
+      { assignee: { userId: deviceId, agentId: deviceId } },
+      { assignee: { agentId: "invalid" } },
+      { assignee: "unknown" },
+      { reply: "unread" },
+      { window: "any" },
       { deviceId },
       { chatIds: [] },
       { chatIds: ["5511999@lid"] },

@@ -1,3 +1,4 @@
+import type { InboxAssigneesDTO } from "@pingo/shared-types";
 import type {
   Chat,
   ChatAssignee,
@@ -14,7 +15,7 @@ import type {
 } from "@/modules/conversations/domain/entities/Conversation";
 
 export interface ConversationRepository {
-  /** A page of the inbox. `cursor` is the previous page's `nextCursor`. */
+  listInboxAssignees(signal?: AbortSignal): Promise<InboxAssigneesDTO>;
   /** A page of the inbox (`limit`: 50 by default, at most 100). */
   listInbox(
     filter: InboxFilter,

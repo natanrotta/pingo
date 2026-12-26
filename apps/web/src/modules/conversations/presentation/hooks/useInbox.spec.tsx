@@ -91,6 +91,19 @@ describe("useInboxChats", () => {
     ]);
   });
 
+  it("refreshes a window filter even when no message arrives", async () => {
+    conversations.listInbox
+      .mockResolvedValueOnce(page([]))
+      .mockResolvedValueOnce(page([at("closed", 1)]));
+    const { wrapper } = setup();
+    const filter: InboxFilter = { ...ALL, window: "closed" };
+    const { result } = renderHook(() => useInboxChats(filter), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.chats).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    await waitFor(() => expect(ids(result.current.chats)).toEqual(["closed"]));
+  });
+
   it("moves a chat up when the stream says a message came, reading only it", async () => {
     conversations.listInbox.mockResolvedValue(
       page([at("a", 9), at("b", 8), at("c", 7)]),

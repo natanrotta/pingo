@@ -10,7 +10,9 @@ import {
   FiInbox,
   FiMessageCircle,
   FiPlus,
+  FiUserRound,
 } from "@/shared/components/icons";
+import { StatusDot } from "@/shared/components/ui/StatusBadge";
 import { DeviceTypeIcon } from "@/shared/components/ui/DeviceTypeIcon";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
@@ -36,6 +38,7 @@ import {
   useInboxChats,
   usePrefetchTopChats,
 } from "@/modules/conversations/presentation/hooks/useInbox";
+import { useInboxAssignees } from "../hooks/useInboxAssignees";
 import { useInboxFilters } from "@/modules/conversations/presentation/hooks/useInboxFilters";
 import { formatShortDate } from "@/shared/utils/date";
 import type {
@@ -68,6 +71,10 @@ export function InboxPage() {
   );
   const filters = useInboxFilters(knownDeviceIds);
   const { filter, selectedChatId, openChat, closeChat } = filters;
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const owners = useInboxAssignees(filtersOpen, filter.assignee);
+  const ownerName = owners.name;
 
   const hasDevices = devices.length > 0;
   const inbox = useInboxChats(filter, hasDevices);
@@ -112,13 +119,25 @@ export function InboxPage() {
   }
 
   const tabs = useMemo(
-    () => INBOX_TABS.map((value) => ({ value, label: t(`tabs.${value}`) })),
+    () =>
+      INBOX_TABS.filter((value) => value !== "waiting").map((value) => ({
+        value,
+        label: t(`tabs.${value}`),
+      })),
     [t],
   );
   const chosenDevices = devices.filter(({ id }) =>
     filter.deviceIds.includes(id),
   );
   const { period, days } = filters;
+  const activeCount = [
+    filter.assignee,
+    filter.reply,
+    filter.window,
+    filter.channel,
+    period,
+    chosenDevices.length,
+  ].filter(Boolean).length;
   const periodLabel = (() => {
     if (period !== "custom") return period ? t(`period.${period}`) : null;
     // The days as the attendant reads them, at their own midnight.
@@ -278,15 +297,13 @@ export function InboxPage() {
               </Icon>
             </IconButton>
             <InboxFilterMenu
-              channel={filter.channel}
-              onChannelChange={filters.setChannel}
-              period={period}
-              days={days}
-              onDaysChange={filters.setDays}
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              filters={filters}
+              activeCount={activeCount}
+              periodLabel={periodLabel}
+              owners={owners}
               devices={devices}
-              deviceIds={filter.deviceIds}
-              onToggleDevice={filters.toggleDevice}
-              onClear={filters.clear}
             />
           </Flex>
           <Box px={PAGE_GUTTER_X} pb="1.5">
@@ -316,14 +333,53 @@ export function InboxPage() {
             ariaLabel={t("tabs.label")}
             px={PAGE_GUTTER_X}
           />
-          {filter.channel || periodLabel || chosenDevices.length > 0 ? (
+          {activeCount > 0 ? (
             <Flex
               gap="1.5"
               wrap="wrap"
               px={PAGE_GUTTER_X}
               pt="2.5"
+              maxH="88px"
+              overflowY="auto"
+              flexShrink={0}
               data-cy="inbox-tags"
             >
+              {filter.reply && (
+                <Tag
+                  icon={
+                    <StatusDot
+                      tone={filter.reply === "waiting" ? "warning" : "info"}
+                    />
+                  }
+                  onRemove={() => filters.setReply()}
+                >
+                  {t(`filters.${filter.reply}`)}
+                </Tag>
+              )}
+              {filter.window && (
+                <Tag
+                  icon={
+                    <StatusDot
+                      tone={filter.window === "open" ? "success" : "error"}
+                    />
+                  }
+                  onRemove={() => filters.setWindow()}
+                >
+                  {t(
+                    filter.window === "open"
+                      ? "filters.inside"
+                      : "filters.outside",
+                  )}
+                </Tag>
+              )}
+              {ownerName && (
+                <Tag
+                  icon={<FiUserRound />}
+                  onRemove={() => filters.setAssignee()}
+                >
+                  {ownerName}
+                </Tag>
+              )}
               {periodLabel ? (
                 <Tag
                   icon={<FiCalendar />}

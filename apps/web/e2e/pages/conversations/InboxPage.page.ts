@@ -68,9 +68,9 @@ export class InboxPage {
 
   async filterByDevice(name: string) {
     await this.deviceFilter.click();
-    await this.page
-      .getByRole("menuitemcheckbox", { name, exact: true })
-      .click();
+    const panel = this.page.getByTestId("inbox-filter-panel");
+    await panel.getByRole("button", { name: /^(dispositivo|device)/i }).click();
+    await panel.getByRole("button", { name, exact: true }).click();
     await this.page.keyboard.press("Escape");
   }
 

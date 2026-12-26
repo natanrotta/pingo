@@ -42,6 +42,12 @@ conversationRoutes.post(
 );
 
 conversationRoutes.get(
+  "/chats/assignees",
+  guard,
+  asyncHandler(controller.assignees.bind(controller)),
+);
+
+conversationRoutes.get(
   "/chats/summary",
   guard,
   asyncHandler(controller.summary.bind(controller)),

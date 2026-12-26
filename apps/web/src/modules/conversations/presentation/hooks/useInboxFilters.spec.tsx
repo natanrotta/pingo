@@ -99,14 +99,36 @@ describe("useInboxFilters", () => {
 
   it("keeps the tab in the URL, and ignores one that is not a tab", () => {
     const { result } = setup("/inbox?tab=waiting");
-    expect(result.current.filters.filter.tab).toBe("waiting");
+    expect(result.current.filters.filter).toMatchObject({
+      tab: "all",
+      reply: "waiting",
+    });
     act(() => result.current.filters.setTab("groups"));
-    expect(result.current.location.search).toBe("?tab=groups");
+    expect(result.current.location.search).toBe("?reply=waiting&tab=groups");
+    act(() => result.current.filters.setReply());
     act(() => result.current.filters.setTab("all"));
     expect(result.current.location.search).toBe("");
 
     const { result: posts } = setup("/inbox?tab=posts");
     expect(posts.current.filters.filter.tab).toBe("all");
+  });
+
+  it("combines reply, assignee and window, and clears them without closing the chat", () => {
+    const { result } = setup(
+      "/inbox?chat=c1&window=invalid&reply=invalid&assignee=agent:bad",
+    );
+    expect(result.current.filters.isFiltered).toBe(false);
+    const userId = "7d1e3a52-64f2-4a2c-8d0e-0f7b6a1c2d3e";
+    act(() => result.current.filters.setAssignee({ userId }));
+    act(() => result.current.filters.setReply("sent"));
+    act(() => result.current.filters.setWindow("closed"));
+    expect(result.current.filters.filter).toMatchObject({
+      assignee: { userId },
+      reply: "sent",
+      window: "closed",
+    });
+    act(() => result.current.filters.clear());
+    expect(result.current.location.search).toBe("?chat=c1");
   });
 
   it("filters a preset period from the attendant's midnight, with no end", () => {

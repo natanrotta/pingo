@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { INBOX_TABS, type DeviceType } from "@pingo/shared-types";
+import {
+  INBOX_ASSIGNEE_TYPES,
+  INBOX_TABS,
+  type DeviceType,
+  type InboxAssigneeFilter,
+  type InboxWindow,
+  type InboxReply,
+} from "@pingo/shared-types";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import type {
   InboxFilter,
@@ -16,10 +23,32 @@ import { dayOf, parseDay } from "@/shared/utils/dayRange";
 const DEVICE_PARAM = "device";
 const CHAT_PARAM = "chat";
 const TAB_PARAM = "tab";
+const REPLY_PARAM = "reply";
+const WINDOW_PARAM = "window";
+const ASSIGNEE_PARAM = "assignee";
 const PERIOD_PARAM = "period";
 const FROM_PARAM = "from";
 const TO_PARAM = "to";
 const SEARCH_DEBOUNCE_MS = 300;
+
+export function assigneeKey(owner?: InboxAssigneeFilter) {
+  if (typeof owner !== "object") return owner;
+  return "userId" in owner ? `user:${owner.userId}` : `agent:${owner.agentId}`;
+}
+
+function parseAssignee(value: string | null): InboxAssigneeFilter | undefined {
+  if (value === "none") return value;
+  const group = INBOX_ASSIGNEE_TYPES.find((type) => type === value);
+  if (group) return group;
+  const match =
+    /^(user|agent):([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.exec(
+      value ?? "",
+    );
+  if (!match?.[2]) return undefined;
+  return match[1]?.toLowerCase() === "user"
+    ? { userId: match[2] }
+    : { agentId: match[2] };
+}
 
 const isInboxTab = (value: string | null): value is InboxTab =>
   (INBOX_TABS as readonly (string | null)[]).includes(value);
@@ -37,7 +66,20 @@ const isInboxTab = (value: string | null): value is InboxTab =>
 export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
   const [params, setParams] = useSearchParams();
   const tabParam = params.get(TAB_PARAM);
-  const tab: InboxTab = isInboxTab(tabParam) ? tabParam : "all";
+  // Old links used a dedicated tab for conversations needing a reply.
+  const tab: InboxTab =
+    isInboxTab(tabParam) && tabParam !== "waiting" ? tabParam : "all";
+  const replyParam =
+    tabParam === "waiting" ? "waiting" : params.get(REPLY_PARAM);
+  const reply =
+    replyParam === "waiting" || replyParam === "sent" ? replyParam : undefined;
+  const windowParam = params.get(WINDOW_PARAM);
+  const window =
+    windowParam === "open" || windowParam === "closed"
+      ? windowParam
+      : undefined;
+  const owner = params.get(ASSIGNEE_PARAM);
+  const assignee = useMemo(() => parseAssignee(owner), [owner]);
   const periodParam = params.get(PERIOD_PARAM);
   const period: InboxPeriod | null = isInboxPeriod(periodParam)
     ? periodParam
@@ -69,6 +111,10 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
+          if (next.get(TAB_PARAM) === "waiting") {
+            next.delete(TAB_PARAM);
+            next.set(REPLY_PARAM, "waiting");
+          }
           change(next);
           return next;
         },
@@ -98,6 +144,12 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
       ),
     [update],
   );
+  const setChoice = (key: string, value?: string) =>
+    update((next) => (value ? next.set(key, value) : next.delete(key)));
+  const setAssignee = (value?: InboxAssigneeFilter) =>
+    setChoice(ASSIGNEE_PARAM, assigneeKey(value));
+  const setReply = (value?: InboxReply) => setChoice(REPLY_PARAM, value);
+  const setWindow = (value?: InboxWindow) => setChoice(WINDOW_PARAM, value);
   /** A preset, `custom` (its days come with `setDays`), or `null`: any date. */
   const setPeriod = useCallback(
     (value: InboxPeriod | null) =>
@@ -130,6 +182,9 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
     update((next) => {
       for (const key of [
         DEVICE_PARAM,
+        ASSIGNEE_PARAM,
+        REPLY_PARAM,
+        WINDOW_PARAM,
         TAB_PARAM,
         PERIOD_PARAM,
         FROM_PARAM,
@@ -163,11 +218,14 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
       tab,
       channel,
       deviceIds,
+      ...(assignee && { assignee }),
+      ...(reply && { reply }),
+      ...(window && { window }),
       search: debouncedSearch,
       from: range.from,
       to: range.to,
     }),
-    [tab, channel, deviceIds, debouncedSearch, range],
+    [tab, channel, deviceIds, debouncedSearch, range, assignee, reply, window],
   );
 
   return {
@@ -176,6 +234,9 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
     setSearch,
     setTab,
     setChannel,
+    setAssignee,
+    setReply,
+    setWindow,
     toggleDevice,
     period,
     /** The days of a custom period, as the URL has them. */
@@ -186,6 +247,9 @@ export function useInboxFilters(knownDeviceIds: ReadonlySet<string> | null) {
     /** Anything narrower than every chat. */
     isFiltered:
       tab !== "all" ||
+      !!assignee ||
+      !!reply ||
+      !!window ||
       channel !== null ||
       deviceIds.length > 0 ||
       period !== null ||

@@ -2,12 +2,7 @@ import { memo } from "react";
 import { Badge, Box, type BadgeProps } from "@chakra-ui/react";
 
 export type StatusTone =
-  | "success"
-  | "warning"
-  | "error"
-  | "info"
-  | "scheduled"
-  | "neutral";
+  "success" | "warning" | "error" | "info" | "scheduled" | "neutral";
 
 // The pill (`.pl`): a status tint and its ink. Warning is violet on purpose:
 // the project has no yellow or orange.
@@ -19,6 +14,30 @@ const TONES: Record<StatusTone, Pick<BadgeProps, "bg" | "color">> = {
   scheduled: { bg: "status.scheduled.bg", color: "status.scheduled.fg" },
   neutral: { bg: "status.neutral.bg", color: "status.neutral.fg" },
 };
+
+type StatusDotProps =
+  { tone: StatusTone } | { color: string; ringColor: string };
+
+/** Filters share the badge ink. Pipeline choices use their tag color and ring. */
+export function StatusDot(props: StatusDotProps) {
+  return (
+    <Box
+      as="span"
+      aria-hidden
+      display="inline-block"
+      boxSize="2"
+      flexShrink={0}
+      borderRadius="full"
+      {...("tone" in props
+        ? { "data-tone": props.tone, bg: TONES[props.tone].color }
+        : {
+            bg: props.color,
+            outline: "2.5px solid",
+            outlineColor: props.ringColor,
+          })}
+    />
+  );
+}
 
 interface StatusBadgeProps extends Omit<BadgeProps, "colorScheme"> {
   status: StatusTone;
