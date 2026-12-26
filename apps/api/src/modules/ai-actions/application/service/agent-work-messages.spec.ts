@@ -197,6 +197,31 @@ describe("AgentWorkMessages", () => {
     });
   });
 
+  it("a restricted connection gets only the readable part past 50 hidden events", async () => {
+    const { sut, works, findByIds } = await setup();
+    works.eventPage.mockResolvedValue({
+      ids: ["e51"],
+      nextAfter: null,
+      incomplete: false,
+      remaining: 1,
+    });
+    findByIds.mockResolvedValue([event("e51", 51)]);
+    const { data } = await sut.of(
+      queue,
+      waitingWork("w1", {
+        eventCount: 51,
+        eventTypes: ["deal.tagged", "deal.won"],
+      }),
+      ["PIPELINE"],
+    );
+    expect(data).toMatchObject({
+      eventTypes: ["deal.won"],
+      events: [{ eventId: "e51" }],
+      moreEvents: 0,
+    });
+    expect(works.eventIds).not.toHaveBeenCalled();
+  });
+
   it("the answer to a request keeps the body it always had, and gains its work", async () => {
     const { sut, actionId, row, answer } = await setup();
     Object.assign(row, {

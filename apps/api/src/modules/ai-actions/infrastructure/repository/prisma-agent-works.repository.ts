@@ -347,19 +347,24 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
       );
       // Apply scope BEFORE LIMIT. Otherwise an inaccessible page can hide
       // accessible rows that come after it.
-      const rows = await prisma.$queryRaw<{ id: string; seq: number }[]>`
-        SELECT e.id, e.seq FROM agent_work_event we
+      const rows = await prisma.$queryRaw<
+        { id: string; seq: number; visible: number }[]
+      >`
+        SELECT e.id, e.seq, (count(*) OVER ())::int AS visible FROM agent_work_event we
         JOIN account_event e ON e.id=we.event_id
         WHERE we.work_id=${workId} AND e.account_id=${accountId}
           AND e.seq > ${after} AND e.type = ANY(${[...reader.types]}::text[])
           AND COALESCE(e.payload->>'channel' = ANY(${[...reader.channels]}::text[]),true)
         ORDER BY e.seq LIMIT ${limit + 1}`;
+      const missing =
+        work.subject_type === "action"
+          ? 0
+          : Math.max(0, work.event_count - work._count.events);
       return {
         ids: rows.slice(0, limit).map((row) => row.id),
         nextAfter: rows.length > limit ? rows[limit - 1]!.seq : null,
-        incomplete:
-          work.subject_type !== "action" &&
-          work.event_count > work._count.events,
+        incomplete: missing > 0,
+        remaining: (rows[0]?.visible ?? 0) + missing,
       };
     });
   }

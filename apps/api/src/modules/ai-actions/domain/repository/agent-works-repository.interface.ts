@@ -80,6 +80,8 @@ export interface IAgentWorksRepository {
     ids: string[];
     nextAfter: number | null;
     incomplete: boolean;
+    /** Number of visible rows after the cursor plus links no longer available. */
+    remaining: number;
   } | null>;
   executions(
     queue: AgentQueueRef,
