@@ -236,3 +236,36 @@ export interface ActionDecidedMessage {
 
 /** The body of a work, by webhook or by `work_next`. */
 export type AgentQueueMessage = AgentWorkMessage | ActionDecidedMessage;
+
+/** Authorized projection of one work. Sequence is scoped to its account. */
+export interface AgentWorkEventsDTO {
+  events: AccountEventMessage[];
+  nextAfter: number | null;
+  /** At least one original reference was never stored or has expired. */
+  incomplete: boolean;
+}
+
+export interface AgentAttemptDTO {
+  id: string;
+  via: "webhook" | "pull";
+  attempt: number;
+  outcome:
+    | "sending"
+    | "reserved"
+    | "accepted"
+    | "confirmed"
+    | "retry"
+    | "failed"
+    | "expired"
+    | "cancelled"
+    | "interrupted";
+  startedAt: string;
+  finishedAt: string | null;
+  httpCode: number | null;
+  error: string | null;
+  nextAt: string | null;
+}
+export interface AgentAttemptsDTO {
+  items: AgentAttemptDTO[];
+  nextCursor: string | null;
+}

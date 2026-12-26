@@ -80,6 +80,9 @@ const agentWork = record({
   eventTypes: list(text),
   eventCount: number,
   attempts: number,
+  confirmedAt: optional(nullable(text)),
+  via: optional(nullable(text)),
+  requiresConfirmation: optional(nullable(flag)),
   error: nullable(text),
   summary: nullable(text),
   actions: list(record({ id: text, title: text, status: text })),
@@ -160,6 +163,11 @@ export const myWorkOutput = record({
   pending: record({ items: list(actionLine), hasMore: flag }),
 });
 export const workListOutput = agentWorks;
+export const workEventsOutput = record({
+  events: list(anything),
+  nextAfter: nullable(number),
+  incomplete: flag,
+});
 export const eventsListOutput = record({
   events: list(anything),
   cursor: number,

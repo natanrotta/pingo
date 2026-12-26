@@ -2,6 +2,8 @@ import { injectable } from "tsyringe";
 import {
   type AccountEventType,
   type AgentQueueMessage,
+  type AgentAttemptDTO,
+  MAX_WORK_EVENTS,
   type AgentWorkStop,
   type AgentWorkSubjectType,
   type AiActionStatus,
@@ -76,7 +78,9 @@ const withEvents = {
 
 type WorkRow = Prisma.agent_workGetPayload<{ include: typeof withEvents }>;
 
-const deliveryEventId = (row: WorkRow): string =>
+const deliveryEventId = (
+  row: Pick<WorkRow, "id" | "subject_type" | "subject_id">,
+): string =>
   row.subject_type === "action" ? `${row.subject_id}:decided` : row.id;
 
 /** A work is of who reads something of what it tells. The answer to a request
@@ -304,8 +308,116 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           work: { account_id: accountId, agent_id: agentId },
         },
         select: { event_id: true },
+        orderBy: [{ event: { seq: "asc" } }, { event: { ordinal: "asc" } }],
+        take: MAX_WORK_EVENTS,
       });
       return rows.map((row) => row.event_id);
+    });
+  }
+
+  eventPage(
+    { accountId, agentId }: AgentQueueRef,
+    workId: string,
+    after: number,
+    limit: number,
+    modules?: readonly PlatformFeature[],
+  ) {
+    return this.run(async () => {
+      const work = await prisma.agent_work.findFirst({
+        where: {
+          id: workId,
+          account_id: accountId,
+          agent_id: agentId,
+          agent: { deleted_at: null },
+          account: { deleted_at: null },
+        },
+        select: {
+          event_count: true,
+          subject_type: true,
+          _count: { select: { events: true } },
+          account: { select: { features: { select: { key: true } } } },
+        },
+      });
+      if (!work) return null;
+      const enabled = normalizeSeatFeatures(
+        work.account.features.map((f) => f.key),
+      );
+      const reader = new EventReader(
+        enabled.filter((key) => !modules || modules.includes(key)),
+      );
+      // Apply scope BEFORE LIMIT. Otherwise an inaccessible page can hide
+      // accessible rows that come after it.
+      const rows = await prisma.$queryRaw<{ id: string; seq: number }[]>`
+        SELECT e.id, e.seq FROM agent_work_event we
+        JOIN account_event e ON e.id=we.event_id
+        WHERE we.work_id=${workId} AND e.account_id=${accountId}
+          AND e.seq > ${after} AND e.type = ANY(${[...reader.types]}::text[])
+          AND COALESCE(e.payload->>'channel' = ANY(${[...reader.channels]}::text[]),true)
+        ORDER BY e.seq LIMIT ${limit + 1}`;
+      return {
+        ids: rows.slice(0, limit).map((row) => row.id),
+        nextAfter: rows.length > limit ? rows[limit - 1]!.seq : null,
+        incomplete:
+          work.subject_type !== "action" &&
+          work.event_count > work._count.events,
+      };
+    });
+  }
+
+  attempts(
+    { accountId, agentId }: AgentQueueRef,
+    workId: string,
+    limit: number,
+    cursor?: { at: Date; id: string },
+  ) {
+    return this.run(async () => {
+      const work = await prisma.agent_work.findFirst({
+        where: {
+          id: workId,
+          account_id: accountId,
+          agent_id: agentId,
+          agent: { deleted_at: null },
+        },
+        select: { id: true, subject_type: true, subject_id: true },
+      });
+      if (!work) return null;
+      const rows = await prisma.delivery_attempt.findMany({
+        where: {
+          account_id: accountId,
+          destination_id: agentId,
+          AND: [
+            {
+              OR: [
+                { destination: "agent", event_id: deliveryEventId(work) },
+                { destination: "pull", event_id: workId },
+              ],
+            },
+            ...(cursor
+              ? [
+                  {
+                    OR: [
+                      { started_at: { lt: cursor.at } },
+                      { started_at: cursor.at, id: { lt: cursor.id } },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        orderBy: [{ started_at: "desc" }, { id: "desc" }],
+        take: limit,
+      });
+      return rows.map((r): AgentAttemptDTO => ({
+        id: r.id,
+        via: r.destination === "pull" ? "pull" : "webhook",
+        attempt: r.attempt,
+        outcome: r.outcome as AgentAttemptDTO["outcome"],
+        httpCode: r.http_code,
+        error: r.error,
+        startedAt: r.started_at.toISOString(),
+        finishedAt: r.finished_at?.toISOString() ?? null,
+        nextAt: r.next_at?.toISOString() ?? null,
+      }));
     });
   }
 

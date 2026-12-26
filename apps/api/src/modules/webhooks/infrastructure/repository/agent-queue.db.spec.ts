@@ -20,6 +20,7 @@ import { AgentWorkMessages } from "@modules/ai-actions/application/service/agent
 import { QueueActionWebhookUseCase } from "@modules/ai-actions/application/use-case/actions";
 import {
   DispatchAgentWorksUseCase,
+  ReadAgentWorkUseCase,
   FinishAgentWorkUseCase,
   SettleAgentWorkUseCase,
   SweepAgentWorksUseCase,
@@ -336,6 +337,41 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
       moreEvents: 100 - MAX_WORK_EVENTS,
     });
     expect(message!.data.events).toHaveLength(MAX_WORK_EVENTS);
+    const reader = new ReadAgentWorkUseCase(works, feed);
+    const input = {
+      accountId,
+      agentId: agent.id,
+      workId: message!.data.workId,
+      after: 0,
+      limit: 50,
+    };
+    const first = await reader.events(input);
+    expect(first.events).toEqual(message!.data.events);
+    const last = await reader.events({ ...input, after: first.nextAfter! });
+    expect(last.nextAfter).toBeNull();
+    expect(last.incomplete).toBe(false);
+    expect(
+      new Set([...first.events, ...last.events].map((e) => e.eventId)).size,
+    ).toBe(100);
+    expect(
+      await reader.events({ ...input, modules: ["CONTACTS"] }),
+    ).toMatchObject({ events: [], nextAfter: null });
+    await expect(
+      reader.events({ ...input, agentId: randomUUID() }),
+    ).rejects.toThrow();
+    await expect(
+      reader.events({ ...input, accountId: randomUUID() }),
+    ).rejects.toThrow();
+    await expect(
+      reader.attempts({ ...input, agentId: randomUUID() }),
+    ).rejects.toThrow();
+    expect((await reader.attempts(input)).items).toMatchObject([
+      { via: "webhook", outcome: "accepted" },
+    ]);
+    await prisma.account_event.delete({
+      where: { id: first.events[0]!.eventId },
+    });
+    expect((await reader.events(input)).incomplete).toBe(true);
   });
 
   it("two agents that wake each other stop at the brake, and the ADMIN is told", async () => {
@@ -552,6 +588,16 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     expect(current.attempts).toBe(first.attempts);
     expect(await deliveries.markDelivered(first, 200)).toBe(false);
     expect(await deliveries.markDelivered(current, 202)).toBe(true);
+    const reader = new ReadAgentWorkUseCase(works, feed);
+    const input = { ...queue, workId: (await list()).id, limit: 1 };
+    const firstPage = await reader.attempts(input);
+    expect(firstPage.items).toMatchObject([
+      { attempt: 1, outcome: "accepted", httpCode: 202 },
+    ]);
+    expect(
+      (await reader.attempts({ ...input, cursor: firstPage.nextCursor! }))
+        .items,
+    ).toMatchObject([{ attempt: 1, outcome: "retry", httpCode: 503 }]);
   });
 
   it("a delivery that ended and was not settled does not hold its subject", async () => {

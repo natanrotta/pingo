@@ -10,6 +10,8 @@ import {
 } from "@modules/ai-actions/application/dto/agent.dto";
 import {
   AgentWorkParamsSchema,
+  WorkEventsQuery,
+  WorkAttemptsQuery,
   ListAgentWorksDTOSchema,
 } from "@modules/ai-actions/application/dto/agent-work.dto";
 import {
@@ -62,6 +64,16 @@ aiActionsRoutes.get(
   "/agents/:id/works",
   validateRequest({ params: UuidParamSchema, query: ListAgentWorksDTOSchema }),
   asyncHandler(agentController.works.bind(agentController)),
+);
+aiActionsRoutes.get(
+  "/agents/:id/works/:workId/events",
+  validateRequest({ params: AgentWorkParamsSchema, query: WorkEventsQuery }),
+  asyncHandler(agentController.events.bind(agentController)),
+);
+aiActionsRoutes.get(
+  "/agents/:id/works/:workId/attempts",
+  validateRequest({ params: AgentWorkParamsSchema, query: WorkAttemptsQuery }),
+  asyncHandler(agentController.attempts.bind(agentController)),
 );
 aiActionsRoutes.post(
   "/agents/:id/works/:workId/resend",

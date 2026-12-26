@@ -217,7 +217,13 @@ describe("createWhatsAppMcpHandler", () => {
     "work_next",
     "work_done",
   ];
-  const AGENT_READS = ["actions_get", "actions_list", "my_work", "work_list"];
+  const AGENT_READS = [
+    "actions_get",
+    "actions_list",
+    "my_work",
+    "work_events",
+    "work_list",
+  ];
   const READS = [
     "account_overview",
     "devices_list",
