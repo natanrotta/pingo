@@ -6,7 +6,7 @@ import type {
   HistoryEventKind,
   AccountHistoryDTO,
   BulkContactsRequestDTO,
-  BulkContactsResultDTO,
+  BulkOperationDTO,
   ContactDTO,
   ContactPageDTO,
   CreateContactRequestDTO,
@@ -34,7 +34,7 @@ export type ContactListQuery = ListContactsRequestDTO;
 export type CreateContactInput = CreateContactRequestDTO;
 export type UpdateContactInput = UpdateContactRequestDTO;
 export type BulkContactsInput = BulkContactsRequestDTO;
-export type BulkContactsResult = BulkContactsResultDTO;
+export type BulkContactsResult = BulkOperationDTO;
 
 export type Tag = TagDTO;
 /** A tag and how many contacts have it. */

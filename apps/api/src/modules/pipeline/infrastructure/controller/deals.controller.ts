@@ -1,4 +1,4 @@
-import { BulkDealsUseCase } from "@modules/pipeline/application/use-case/deals/bulk-deals.use-case";
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import type {
@@ -21,7 +21,6 @@ import {
   GetDealHistoryUseCase,
   GetDealUseCase,
   GetPipelineBoardUseCase,
-  ImportDealsUseCase,
   ListContactDealsUseCase,
   ListDealsUseCase,
   MoveDealUseCase,
@@ -33,15 +32,15 @@ import {
 /** The deals of a board: its counts, its columns, and each deal. */
 export class DealsController {
   async bulk(req: Request, res: Response): Promise<Response> {
-    const data = await container
-      .resolve(BulkDealsUseCase)
-      .execute(
-        req.auth.accountId,
-        req.params["id"] as string,
-        userOrigin(req.auth.userId),
-        req.body,
-      );
-    return res.status(200).json({ ok: true, data });
+    const data = await container.resolve(BulkOperations).submit(
+      { accountId: req.auth.accountId, userId: req.auth.userId },
+      {
+        type: "deals",
+        pipelineId: req.params["id"] as string,
+        input: req.body,
+      },
+    );
+    return res.status(202).json({ ok: true, data });
   }
 
   async board(req: Request, res: Response): Promise<Response> {
@@ -73,13 +72,14 @@ export class DealsController {
 
   async import(req: Request, res: Response): Promise<Response> {
     const { id } = req.params as { id: string };
-    const data = await container.resolve(ImportDealsUseCase).execute({
-      ...req.body,
-      accountId: req.auth.accountId,
-      pipelineId: id,
-      origin: userOrigin(req.auth.userId, "import"),
-    });
-    return res.status(200).json({ ok: true, data });
+    const data = await container
+      .resolve(BulkOperations)
+      .importDeals(
+        { accountId: req.auth.accountId, userId: req.auth.userId },
+        id,
+        req.body,
+      );
+    return res.status(202).json({ ok: true, data });
   }
 
   async get(req: Request, res: Response): Promise<Response> {

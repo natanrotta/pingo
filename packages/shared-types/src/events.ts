@@ -187,6 +187,7 @@ export const LIVE_EVENT_TYPES = [
    *  contact deleted or merged included): `pipelineId` says which origin;
    *  `deviceId` is null. One per origin per database statement. */
   "deal.updated",
+  "bulk.progress",
   /** An import of contacts of the account moved or ended: `contactImport`
    *  has its numbers; `deviceId` is null. One per batch of lines. */
   "contact_import.progress",
@@ -200,7 +201,9 @@ export type MessageDirection = "inbound" | "outbound";
 /** The `data` of an unnamed event of the live stream. */
 export interface LiveEventDTO {
   type: LiveEventType;
-  /** `null` only in `email_campaign.updated`, `deal.updated` and
+  bulkUserId?: string | null;
+  bulkKind?: "contact" | "deal";
+  /** `null` only in `bulk.progress`, `email_campaign.updated`, `deal.updated` and
    *  `contact_import.progress`, which belong to the account. */
   deviceId: string | null;
   chatId: string | null;

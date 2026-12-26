@@ -300,13 +300,23 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
     capability: "comments",
   },
   {
+    id: "bulk-operations-get",
+    group: "contacts",
+    name: "Check bulk operation",
+    method: "GET",
+    path: "/bulk-operations/{operationId}",
+    description:
+      "Read progress, completion status and up to 100 failure samples using the same account token. Results expire after 30 days.",
+    needsAccountToken: true,
+  },
+  {
     id: "contacts-import",
     group: "contacts",
     name: "Import contacts",
     method: "POST",
     path: "/contacts/import",
     description:
-      "Up to 500 lines, each with an email or a phone. A contact that exists (same email, else same phone) is filled, never duplicated: sending the same list again is safe. Missing tags are created, up to 20 per import.",
+      "Up to 500 lines, each with an email or a phone. A contact that exists (same email, else same phone) is filled, never duplicated: sending the same list again is safe. Missing tags are created, up to 20 per import. Returns HTTP 202 with the operation id.",
     body: {
       contacts: [
         { name: "Ana", email: "ana@example.com", tags: ["Lead"] },
@@ -330,7 +340,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
     name: "Tag contacts",
     method: "POST",
     path: "/contacts/tag",
-    description: "Adds or removes a tag on many contacts at once.",
+    description:
+      "Adds or removes a tag on many contacts at once. Returns HTTP 202 with the operation id.",
     body: {
       contactIds: ["{{contactId}}"],
       action: "addTag",

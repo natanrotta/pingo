@@ -19,16 +19,53 @@ export const DEAL_STATUSES = ["OPEN", "WON", "LOST"] as const;
 export type DealStatus = (typeof DEAL_STATUSES)[number];
 
 /** Manual order, or by the time in the stage (longest or shortest first). */
-export const DEAL_SORTS = ["manual", "longestInStage", "shortestInStage"] as const;
+export const DEAL_SORTS = [
+  "manual",
+  "longestInStage",
+  "shortestInStage",
+] as const;
 
 export type DealSort = (typeof DEAL_SORTS)[number];
 
 /** The emojis a group can have. The database keeps the character, so one is
  *  never taken out of this list. */
 export const PIPELINE_EMOJIS = [
-  "🗂️", "🚀", "🏆", "🎯", "💼", "🤝", "📣", "📈", "💡", "⭐", "🔥", "💎",
-  "🏥", "🩺", "🦷", "💊", "🧠", "❤️", "🌱", "🎓", "📅", "📞", "✉️", "💬",
-  "🌐", "📱", "🛒", "🎁", "🏷️", "🧩", "⚡", "🔔", "🏢", "🏠", "✈️", "🎪",
+  "🗂️",
+  "🚀",
+  "🏆",
+  "🎯",
+  "💼",
+  "🤝",
+  "📣",
+  "📈",
+  "💡",
+  "⭐",
+  "🔥",
+  "💎",
+  "🏥",
+  "🩺",
+  "🦷",
+  "💊",
+  "🧠",
+  "❤️",
+  "🌱",
+  "🎓",
+  "📅",
+  "📞",
+  "✉️",
+  "💬",
+  "🌐",
+  "📱",
+  "🛒",
+  "🎁",
+  "🏷️",
+  "🧩",
+  "⚡",
+  "🔔",
+  "🏢",
+  "🏠",
+  "✈️",
+  "🎪",
 ] as const;
 
 export type PipelineEmoji = (typeof PIPELINE_EMOJIS)[number];
@@ -338,7 +375,7 @@ export type ImportDealsRequestDTO =
       filter: { search?: string; tagIds?: string[]; tagMatch?: TagMatch };
     };
 
-/** `POST /pipeline/pipelines/:id/deals/import` 200. */
+/** Internal result of a deal import. */
 export interface ImportDealsResultDTO {
   /** Deals made: one per live contact of the account the selection reached. */
   created: number;

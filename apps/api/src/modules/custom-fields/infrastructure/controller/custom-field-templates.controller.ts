@@ -1,5 +1,4 @@
-import { userOrigin } from "@modules/activity/domain/value-object/actor";
-import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
@@ -19,15 +18,17 @@ export class CustomFieldTemplatesController {
     res: Response,
     kind: "contact" | "deal",
   ): Promise<Response> {
-    const data = await container.resolve(BulkTemplateUseCase).execute({
-      accountId: req.auth.accountId,
-      templateId: req.params["id"] as string,
-      kind,
-      ids: req.body.ids,
-      action: req.body.action,
-      origin: userOrigin(req.auth.userId),
-    });
-    return res.status(200).json({ ok: true, data });
+    const data = await container.resolve(BulkOperations).submit(
+      { accountId: req.auth.accountId, userId: req.auth.userId },
+      {
+        type: "template",
+        kind,
+        templateId: req.params["id"] as string,
+        action: req.body.action,
+        ids: req.body.ids,
+      },
+    );
+    return res.status(202).json({ ok: true, data });
   }
 
   async list(req: Request, res: Response): Promise<Response> {

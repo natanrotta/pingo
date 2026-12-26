@@ -149,6 +149,7 @@ enum webhook_delivery_status {
 /// creates one account per user (1:1), but the model already supports many
 /// users per account — team management is a future evolution.
 model account {
+  bulk_operations bulk_operation[]
   features        account_feature[]
   memberships     account_membership[]
   invites         account_invite[]
@@ -2683,6 +2684,32 @@ model request_budget {
   expires_at DateTime
 
   @@index([expires_at])
+}
+
+/// Durable cursor. Only the account id travels through pg-boss.
+model bulk_operation {
+  id           String    @id @default(uuid())
+  account_id   String
+  user_id      String?
+  agent_id     String?
+  token_id     String?
+  ai_action_id String?   @unique
+  kind         String
+  action       String
+  payload      Json
+  total        Int
+  processed    Int       @default(0)
+  failed       Int       @default(0)
+  failures     Json      @default("[]")
+  attempts     Int       @default(0)
+  retry_at     DateTime?
+  created_at   DateTime  @default(now())
+  finished_at  DateTime?
+  seen_at      DateTime?
+  account      account   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, finished_at, created_at])
+  @@index([finished_at])
 }
 
 /// Operational metadata only. Survives removal of the temporary body.

@@ -337,7 +337,7 @@ export class PrismaContactsRepository implements IContactsRepository {
 
   async create(data: CreateContactData): Promise<Contact> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const phoneId = data.phone
           ? await this.takePhone(tx, data.accountId, null, data.phone)
           : null;
@@ -399,7 +399,7 @@ export class PrismaContactsRepository implements IContactsRepository {
     origin: ChangeOrigin,
   ): Promise<Contact | null> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // Locked: a delete cannot land between this read and the write.
         const [current] = await tx.$queryRaw<{ phone_id: string | null }[]>`
           SELECT phone_id FROM contact
@@ -566,7 +566,7 @@ export class PrismaContactsRepository implements IContactsRepository {
     origin: ChangeOrigin,
   ): Promise<number> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const tag = await tx.tag.findFirst({
           where: { id: tagId, account_id: accountId },
           select: { id: true, label: true },

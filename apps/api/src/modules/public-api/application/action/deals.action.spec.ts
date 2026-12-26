@@ -235,8 +235,9 @@ describe("DEALS_ACTIONS", () => {
       pipelineId: world.pipelineId,
       body: { blocks: [{ type: "fields" }, { items: ["Ana", "Bia"] }] },
     });
-    expect(await world.approve(DEALS_ACTIONS, pending.actionId)).toEqual({
-      created: 2,
+    expect(await world.approve(DEALS_ACTIONS, pending.actionId)).toMatchObject({
+      status: "queued",
+      total: 2,
     });
 
     const filtered = dataOf<Pending>(
@@ -251,9 +252,12 @@ describe("DEALS_ACTIONS", () => {
     });
     // Who matches the filter later is not who the user was shown.
     await world.seedContact("Bianca");
-    expect(await world.approve(DEALS_ACTIONS, filtered.actionId)).toEqual({
-      created: 1,
-    });
+    expect(await world.approve(DEALS_ACTIONS, filtered.actionId)).toMatchObject(
+      {
+        status: "queued",
+        total: 1,
+      },
+    );
 
     await expect(
       call("deals_import", {
@@ -284,11 +288,15 @@ describe("DEALS_ACTIONS", () => {
         stageId: stage.id,
         contactIds,
       });
-    expect(dataOf(await import_(many.slice(0, 50)))).toEqual({ created: 50 });
+    expect(dataOf(await import_(many.slice(0, 50)))).toMatchObject({
+      status: "queued",
+      total: 50,
+    });
     expect(dataOf<Pending>(await import_(many)).status).toBe(
       "pending_approval",
     );
-    expect(world.deals.rows.size).toBe(50);
+    expect(world.deals.rows.size).toBe(0);
+    expect(world.pending).toHaveLength(1);
   });
 
   it("moves a deal of the agent", async () => {

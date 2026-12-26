@@ -1,4 +1,4 @@
-import type { BulkResultDTO, BulkDealActionDTO } from "@pingo/shared-types";
+import type { BulkOperationDTO, BulkDealActionDTO } from "@pingo/shared-types";
 import type {
   AssigneeDTO,
   ContactDealPageDTO,
@@ -42,7 +42,7 @@ export interface PipelineRepository {
     pipelineId: string,
     input: BulkDealActionDTO,
     ids: string[],
-  ): Promise<BulkResultDTO>;
+  ): Promise<BulkOperationDTO>;
 
   /** Every group, the default first, each with its origins. */
   listGroups(signal?: AbortSignal): Promise<PipelineGroupWithPipelines[]>;

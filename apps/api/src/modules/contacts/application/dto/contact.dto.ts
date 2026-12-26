@@ -6,6 +6,7 @@ import {
   CONTACT_EMAIL_FILTERS,
   MAX_CONTACT_CAMPAIGN_FILTERS,
   MAX_CONTACTS_PER_BATCH,
+  MAX_BULK_SELECTION,
   TAG_MATCHES,
 } from "@pingo/shared-types";
 import { HISTORY_MAX_LIMIT } from "@modules/activity/domain/value-object/history-limit";
@@ -113,7 +114,7 @@ export const BulkContactsDTOSchema = z
     contactIds: z
       .array(z.string().uuid())
       .min(1)
-      .max(MAX_CONTACTS_PER_BATCH)
+      .max(MAX_BULK_SELECTION)
       .transform(unique),
     action: z.enum(CONTACT_BULK_ACTIONS),
     tagId: z.string().uuid().optional(),

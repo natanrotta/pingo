@@ -46,8 +46,8 @@ export function DealBulkActions({ detail, tags, ids, onDone, onClear }: Props) {
     bulk.mutate(
       { input, ids: [...ids] },
       {
-        onSuccess: (completed) => {
-          onDone(completed);
+        onSuccess: (_, submitted) => {
+          onDone(submitted.ids);
           close();
         },
       },

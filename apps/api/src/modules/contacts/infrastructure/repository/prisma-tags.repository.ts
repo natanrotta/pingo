@@ -1,3 +1,4 @@
+import { bulkClient } from "@core/database/transaction";
 import { injectable } from "tsyringe";
 import type { TagColor } from "@pingo/shared-types";
 import { prisma } from "@core/database/prisma/prisma-client";
@@ -161,7 +162,7 @@ export class PrismaTagsRepository implements ITagsRepository {
     if (labels.length === 0) return [];
     const keys = labels.map((label) => label.toLowerCase());
     // The same expression as `tag_label_key`.
-    const find = () => prisma.$queryRaw<PrismaTag[]>`
+    const find = () => bulkClient().$queryRaw<PrismaTag[]>`
       SELECT * FROM tag
       WHERE account_id = ${accountId} AND lower(label) = ANY(${keys}::text[])`;
     try {
@@ -173,7 +174,7 @@ export class PrismaTagsRepository implements ITagsRepository {
       if (missing.length === 0)
         return existing.map((row) => this.toEntity(row));
       // Another import may create the same label meanwhile: theirs stays.
-      await prisma.tag.createMany({
+      await bulkClient().tag.createMany({
         data: missing.map((label) => ({ account_id: accountId, label, color })),
         skipDuplicates: true,
       });

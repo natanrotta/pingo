@@ -1,3 +1,4 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { ForbiddenError } from "@shared/error";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
@@ -12,7 +13,6 @@ import {
 import type { ContactHistoryQuery } from "@modules/contacts/application/dto/contact.dto";
 import { userOrigin } from "@modules/activity/domain/value-object/actor";
 import {
-  BulkContactsUseCase,
   CreateContactUseCase,
   DeleteContactUseCase,
   GetContactHistoryUseCase,
@@ -115,11 +115,12 @@ export class ContactsController {
   }
 
   async bulk(req: Request, res: Response): Promise<Response> {
-    const data = await container.resolve(BulkContactsUseCase).execute({
-      ...contactInput(req),
-      accountId: req.auth.accountId,
-      origin: userOrigin(req.auth.userId),
-    });
-    return res.status(200).json({ ok: true, data });
+    const data = await container
+      .resolve(BulkOperations)
+      .submit(
+        { accountId: req.auth.accountId, userId: req.auth.userId },
+        { type: "contacts", input: contactInput(req) },
+      );
+    return res.status(202).json({ ok: true, data });
   }
 }

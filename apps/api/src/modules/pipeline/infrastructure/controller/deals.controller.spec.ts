@@ -5,7 +5,9 @@ const mockExecute = vi.fn();
 
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
-  container: { resolve: vi.fn(() => ({ execute: mockExecute })) },
+  container: {
+    resolve: vi.fn(() => ({ execute: mockExecute, importDeals: mockExecute })),
+  },
 }));
 
 function mockReqRes(overrides: Partial<Request> = {}) {
@@ -76,19 +78,17 @@ describe("DealsController", () => {
     expect(json).toHaveBeenCalledWith({ ok: true, data: { id: "d1" } });
   });
 
-  it("import → 200 for the origin of the path, the session's account", async () => {
+  it("import → 202 for the origin of the path, the session's account", async () => {
     const { req, res, status } = mockReqRes({
       body: { stageId: "s1", contactIds: ["c1"], accountId: "other" },
     });
     await controller.import(req, res);
-    expect(mockExecute).toHaveBeenLastCalledWith({
-      stageId: "s1",
-      contactIds: ["c1"],
-      accountId: "acc-1",
-      pipelineId: "x1",
-      origin: { ...byUser, source: "import" },
-    });
-    expect(status).toHaveBeenLastCalledWith(200);
+    expect(mockExecute).toHaveBeenCalledWith(
+      { accountId: "acc-1", userId: "u-1" },
+      "x1",
+      req.body,
+    );
+    expect(status).toHaveBeenCalledWith(202);
   });
 
   it("update → 200 with the card, for the deal of the path, the session's account", async () => {

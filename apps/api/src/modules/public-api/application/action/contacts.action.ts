@@ -1,3 +1,4 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import {
   ADDS,
   REMOVES,
@@ -17,10 +18,8 @@ import {
   tagNotFound,
 } from "@modules/contacts/application/service/contact-errors";
 import {
-  BulkContactsUseCase,
   CreateContactUseCase,
   GetContactUseCase,
-  ImportContactsUseCase,
   UpdateContactUseCase,
 } from "@modules/contacts/application/use-case/contacts";
 import {
@@ -258,7 +257,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     name: "contacts_import",
     hints: SETS,
     title: "Import contacts",
-    description: `Brings up to ${MAX_CONTACTS_PER_BATCH} contacts into the account. Each needs an email or a phone (in any mask; country is the ISO region to read it in, BR by default). A contact that already exists (same email, else same phone) is not duplicated: the import only fills what it lacks and adds tags, so running the same list again is safe. Lines with the same email (else phone) are one contact, and its first line wins. Up to 50 tags per line; missing tags are created, at most ${MAX_NEW_TAGS_PER_IMPORT} per import. Returns created, updated, rejected lines (index and code), kept (contacts whose name or phone is not the line's: the saved one or the first line's was kept) and ignoredTags (new labels past the limit).`,
+    description: `Brings up to ${MAX_CONTACTS_PER_BATCH} contacts into the account. Each needs an email or a phone (in any mask; country is the ISO region to read it in, BR by default). A contact that already exists (same email, else same phone) is not duplicated: the import only fills what it lacks and adds tags, so running the same list again is safe. Lines with the same email (else phone) are one contact, and its first line wins. Up to 50 tags per line; missing tags are created, at most ${MAX_NEW_TAGS_PER_IMPORT} per import. Returns an operation id for bulk_operations_get.`,
     properties: {
       contacts: {
         type: "array",
@@ -302,10 +301,13 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ contacts }, { accountId, origin }) =>
+    execute: ({ contacts }, { accountId, agentId, origin }) =>
       container
-        .resolve(ImportContactsUseCase)
-        .execute({ accountId, rows: contacts, source: "MCP", origin }),
+        .resolve(BulkOperations)
+        .importContacts(
+          { accountId, agentId, aiActionId: origin.aiActionId },
+          contacts,
+        ),
     answer: plain,
   }),
 
@@ -314,15 +316,18 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     hints: SETS,
     title: "Tag contacts",
     description:
-      "Adds one tag to some contacts. Returns how many contacts of the account it reached; other ids are ignored.",
+      "Adds one tag to some contacts. Returns an operation id for bulk_operations_get.",
     properties: { contactIds: CONTACT_IDS, tagId: TAG_ID },
     required: ["contactIds", "tagId"],
     args: ContactsTagArgsSchema,
     plan: (args, context) => tagPlan("tag", args, context),
-    execute: (args, { accountId, origin }) =>
+    execute: (args, { accountId, agentId, origin }) =>
       container
-        .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "addTag", origin }),
+        .resolve(BulkOperations)
+        .submit(
+          { accountId, agentId, aiActionId: origin.aiActionId },
+          { type: "contacts", input: { ...args, action: "addTag" } },
+        ),
     answer: plain,
   }),
 
@@ -331,15 +336,18 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     hints: SETS,
     title: "Untag contacts",
     description:
-      "Takes one tag off some contacts. Returns how many contacts of the account it reached; other ids are ignored.",
+      "Takes one tag off some contacts. Returns an operation id for bulk_operations_get.",
     properties: { contactIds: CONTACT_IDS, tagId: TAG_ID },
     required: ["contactIds", "tagId"],
     args: ContactsTagArgsSchema,
     plan: (args, context) => tagPlan("untag", args, context),
-    execute: (args, { accountId, origin }) =>
+    execute: (args, { accountId, agentId, origin }) =>
       container
-        .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "removeTag", origin }),
+        .resolve(BulkOperations)
+        .submit(
+          { accountId, agentId, aiActionId: origin.aiActionId },
+          { type: "contacts", input: { ...args, action: "removeTag" } },
+        ),
     answer: plain,
   }),
 
@@ -459,7 +467,7 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
     hints: REMOVES,
     title: "Delete contacts",
     description:
-      "Deletes contacts for good, with their chats and their deals. Nothing brings them back: what the person sends afterwards is dropped. Returns how many contacts of the account it reached; other ids are ignored.",
+      "Deletes contacts for good, with their chats and their deals. Nothing brings them back: what the person sends afterwards is dropped. Returns an operation id for bulk_operations_get.",
     properties: { contactIds: CONTACT_IDS },
     required: ["contactIds"],
     args: ContactsDeleteArgsSchema,
@@ -485,10 +493,13 @@ export const CONTACTS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: (args, { accountId, origin }) =>
+    execute: (args, { accountId, agentId, origin }) =>
       container
-        .resolve(BulkContactsUseCase)
-        .execute({ ...args, accountId, action: "delete", origin }),
+        .resolve(BulkOperations)
+        .submit(
+          { accountId, agentId, aiActionId: origin.aiActionId },
+          { type: "contacts", input: { ...args, action: "delete" } },
+        ),
     answer: plain,
   }),
 ];

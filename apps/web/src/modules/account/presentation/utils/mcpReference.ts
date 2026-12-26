@@ -18,7 +18,15 @@ export type McpGroup = (typeof MCP_GROUPS)[number];
 const PREFIXES: [McpGroup, string[]][] = [
   [
     "account",
-    ["account_", "my_work", "work_", "events_", "agents_", "actions_"],
+    [
+      "account_",
+      "bulk_operations_",
+      "my_work",
+      "work_",
+      "events_",
+      "agents_",
+      "actions_",
+    ],
   ],
   ["channels", ["devices_", "templates_", "updates_", "media_"]],
   ["chats", ["chats_", "messages_", "instagram_"]],

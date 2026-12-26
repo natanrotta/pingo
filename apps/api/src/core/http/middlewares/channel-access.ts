@@ -18,6 +18,14 @@ export function canStream(auth: Request["auth"], event: LiveEventDTO) {
   )
     return false;
   switch (event.type) {
+    case "bulk.progress":
+      return (
+        (event.bulkUserId === auth.userId ||
+          (event.bulkUserId === null && seat.role === "ADMIN")) &&
+        seat.features.includes(
+          event.bulkKind === "deal" ? "PIPELINE" : "CONTACTS",
+        )
+      );
     case "deal.updated":
       return seat.features.includes("PIPELINE");
     case "contact_import.progress":

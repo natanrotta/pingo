@@ -206,16 +206,12 @@ describe("CONTACTS_ACTIONS", () => {
       },
     });
 
-    expect(await world.approve(CONTACTS_ACTIONS, answer.actionId)).toEqual({
-      created: 2,
-      updated: 0,
-      rejected: [],
-      kept: [],
-      ignoredTags: [],
-    });
+    expect(world.pending).toHaveLength(0);
     expect(
-      [...world.contacts.rows.values()].map(({ source }) => source),
-    ).toEqual(["MCP", "MCP"]);
+      await world.approve(CONTACTS_ACTIONS, answer.actionId),
+    ).toMatchObject({ status: "queued", total: 2 });
+    expect(world.pending[0]).toMatchObject({ type: "importContacts" });
+    expect(world.contacts.rows.size).toBe(0);
   });
 
   it("tags and untags directly, counting the contacts it reaches", async () => {
@@ -227,8 +223,15 @@ describe("CONTACTS_ACTIONS", () => {
       tagId: vip.id,
     };
 
-    expect(dataOf(await call("contacts_tag", args))).toEqual({ affected: 2 });
-    expect(world.contacts.rows.get(ana.id)?.tagIds).toEqual([vip.id]);
+    expect(dataOf(await call("contacts_tag", args))).toMatchObject({
+      status: "queued",
+      action: "tag",
+      total: 3,
+    });
+    expect(world.pending[0]).toMatchObject({
+      type: "contacts",
+      input: { ...args, action: "addTag" },
+    });
     expect(world.lastAction()).toMatchObject({
       kind: "apply_tag",
       status: "executed",
@@ -240,6 +243,10 @@ describe("CONTACTS_ACTIONS", () => {
     });
 
     await call("contacts_untag", { contactIds: [ana.id], tagId: vip.id });
+    expect(world.pending[1]).toMatchObject({
+      type: "contacts",
+      input: { action: "removeTag" },
+    });
     expect(world.contacts.rows.get(ana.id)?.tagIds).toEqual([]);
     expect(world.lastAction()).toMatchObject({
       kind: "apply_tag",
@@ -275,8 +282,11 @@ describe("CONTACTS_ACTIONS", () => {
       items: expect.arrayContaining(["e mais 41"]),
     });
 
-    expect(await world.approve(CONTACTS_ACTIONS, answer.actionId)).toEqual({
-      affected: 51,
+    expect(
+      await world.approve(CONTACTS_ACTIONS, answer.actionId),
+    ).toMatchObject({
+      status: "queued",
+      total: 51,
     });
   });
 
@@ -359,10 +369,22 @@ describe("CONTACTS_ACTIONS", () => {
       },
     });
 
-    expect(await world.approve(CONTACTS_ACTIONS, answer.actionId)).toEqual({
-      affected: 2,
+    expect(
+      await world.approve(CONTACTS_ACTIONS, answer.actionId),
+    ).toMatchObject({
+      status: "queued",
+      action: "delete",
+      total: 2,
     });
-    expect(world.contacts.rows.get(ana.id)?.deletedAt).not.toBeNull();
+    expect(world.pending[0]).toMatchObject({
+      type: "contacts",
+      input: { action: "delete", contactIds: [ana.id, bia.id] },
+    });
+    await world.contacts.bulkDelete(
+      world.access.accountId,
+      [ana.id, bia.id],
+      SYSTEM_ORIGIN,
+    );
 
     // Approved twice: nobody is left to delete.
     await expect(

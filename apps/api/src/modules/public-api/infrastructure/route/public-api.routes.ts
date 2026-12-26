@@ -83,6 +83,11 @@ const device = ({
   );
 };
 
+publicApiRoutes.get(
+  "/bulk-operations/:id",
+  requireAccountToken(),
+  asyncHandler(contacts.operation.bind(contacts)),
+);
 // The account's contacts: they name no device.
 publicApiRoutes.post(
   "/contacts/import",

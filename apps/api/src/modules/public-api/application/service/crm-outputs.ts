@@ -129,6 +129,23 @@ export const contactsGetOutput = record({
   deals: list(contactDeal),
 });
 export const tagsListOutput = list(tagWithCount);
+export const bulkOperationsGetOutput = record({
+  id: text,
+  kind: text,
+  action: text,
+  status: text,
+  total: number,
+  processed: number,
+  failed: number,
+  attempts: number,
+  createdAt: text,
+  finishedAt: nullable(text),
+  retryAt: nullable(text),
+  fromAgent: flag,
+  failures: list(record({ id: text, code: text, count: number })),
+  /** Only of an import of contacts that is over. */
+  report: optional(anything),
+});
 export const customFieldTemplatesListOutput = list(
   record({ id: text, name: text, fields: list(text) }),
 );

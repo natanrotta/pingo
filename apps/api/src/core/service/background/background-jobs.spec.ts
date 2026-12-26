@@ -1,3 +1,4 @@
+import { startBulkJobs } from "@modules/bulk/infrastructure/bulk-worker";
 import { PgBossJobQueue } from "@core/provider/queue";
 import { startMediaJobs } from "@modules/conversations/infrastructure/job/media.job";
 import { startScheduledMessageJobs } from "@modules/conversations/infrastructure/job/scheduled-messages.job";
@@ -97,6 +98,9 @@ vi.mock("@modules/ai-actions/infrastructure/job/action-notice.job", () => ({
   startActionNoticeJobs: vi.fn(async () => unsubscribe.notices),
 }));
 
+vi.mock("@modules/bulk/infrastructure/bulk-worker", () => ({
+  startBulkJobs: vi.fn(async () => undefined),
+}));
 describe("startBackgroundJobs", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -113,6 +117,7 @@ describe("startBackgroundJobs", () => {
       startScheduledMessageJobs,
       startDeviceProfileJobs,
       startReplyJobs,
+      startBulkJobs,
       startStalledDealJobs,
       startContactImportJobs,
       startCustomFieldRolloutJobs,

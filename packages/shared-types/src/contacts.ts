@@ -52,7 +52,7 @@ export const CONTACT_BULK_ACTIONS = ["addTag", "removeTag", "delete"] as const;
 
 export type ContactBulkAction = (typeof CONTACT_BULK_ACTIONS)[number];
 
-/** The most contacts one bulk action or one import takes. */
+/** The most contacts one import or MCP contact action takes. */
 export const MAX_CONTACTS_PER_BATCH = 500;
 
 /** The most campaign ids each list of `ListContactsRequestDTO.campaigns`
@@ -145,7 +145,7 @@ export interface ListContactsRequestDTO {
   createdFrom?: string;
   createdTo?: string;
   /** Up to `MAX_CONTACT_CAMPAIGN_FILTERS` ids in each list. */
-  includeTotal?:boolean;
+  includeTotal?: boolean;
   campaigns?: ContactCampaignFilterDTO;
   /** `nextCursor` of the previous page. */
   cursor?: string;
@@ -187,7 +187,7 @@ export interface BulkContactsRequestDTO {
   tagId?: string;
 }
 
-/** `POST /contacts/bulk` 200. */
+/** Internal result of the contact write. The HTTP endpoint returns a BulkOperationDTO. */
 export interface BulkContactsResultDTO {
   /** Contacts of the account that the action reached; the others are ignored. */
   affected: number;

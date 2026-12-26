@@ -1,3 +1,4 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import {
   ADDS,
   REMOVES,
@@ -39,7 +40,6 @@ import {
   CreateDealUseCase,
   DeleteDealUseCase,
   GetDealUseCase,
-  ImportDealsUseCase,
   isDealOf,
   MoveDealUseCase,
   SetDealTagsUseCase,
@@ -312,7 +312,7 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
     name: "deals_import",
     hints: ADDS,
     title: "Bring contacts into a pipeline",
-    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody: take the ones you will work with deals_claim. Returns how many were created.`,
+    description: `Makes a new open deal for each contact, at the top of the stage picked: the contacts of contactIds, or the oldest ${MAX_CONTACTS_PER_BATCH} a filter of the base matches (send one of the two). A contact that already has a deal there gets one more. The deals are left with nobody: take the ones you will work with deals_claim. Returns an operation id for bulk_operations_get.`,
     properties: {
       pipelineId: PIPELINE_ID,
       stageId: STAGE_ID,
@@ -386,16 +386,19 @@ export const DEALS_ACTIONS: readonly AgentAction[] = [
         ),
       };
     },
-    execute: ({ pipelineId, stageId, contactIds, filter }, context) =>
-      container.resolve(ImportDealsUseCase).execute({
-        accountId: context.accountId,
-        origin: context.origin,
-        pipelineId,
-        stageId,
-        ...(contactIds
-          ? { contactIds }
-          : { filter: filter ?? { tagMatch: "any" } }),
-      }),
+    execute: (
+      { pipelineId, stageId, contactIds, filter },
+      { accountId, agentId, origin },
+    ) =>
+      container
+        .resolve(BulkOperations)
+        .importDeals(
+          { accountId, agentId, aiActionId: origin.aiActionId },
+          pipelineId,
+          contactIds
+            ? { stageId, contactIds }
+            : { stageId, filter: filter ?? { tagMatch: "any" } },
+        ),
   }),
 
   defineAction({

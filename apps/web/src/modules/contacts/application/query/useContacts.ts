@@ -5,10 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  MAX_CONTACTS_PER_BATCH,
-  type ContactBulkAction,
-} from "@pingo/shared-types";
+import { type ContactBulkAction } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
 import { AppError } from "@/core/errors/AppError";
 import { queryKeys } from "@/core/query/queryKeys";
@@ -19,7 +16,7 @@ import type {
   CreateContactInput,
   UpdateContactInput,
 } from "@/modules/contacts/domain/entities/Contact";
-import { batchesOf } from "@/modules/contacts/application/utils/batches";
+
 import { toListQuery } from "@/modules/contacts/application/utils/contactFilters";
 
 /** The contacts that match the filter, the newest first, a page at a time
@@ -141,31 +138,15 @@ export interface BulkContactsVariables {
   tagId?: string;
 }
 
-/** One action on many contacts, in runs of the most the API takes at once.
- *  Answers how many it reached. */
 export function useBulkContacts() {
-  const refresh = useRefreshContacts();
+  const client = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
-    mutationFn: async ({
-      contactIds,
-      action,
-      tagId,
-    }: BulkContactsVariables) => {
-      let affected = 0;
-      for (const run of batchesOf(contactIds, MAX_CONTACTS_PER_BATCH)) {
-        const result = await repositories.contacts.bulk({
-          contactIds: run,
-          action,
-          ...(tagId ? { tagId } : {}),
-        });
-        affected += result.affected;
-      }
-      return affected;
-    },
-    // Also after a failure: an earlier run may have gone through.
-    onSettled: () => {
-      void refresh("any");
+    retry: false,
+    mutationFn: (input: BulkContactsVariables) =>
+      repositories.contacts.bulk(input),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.bulkOperations });
     },
     onError: (error) => handleError(error),
   });

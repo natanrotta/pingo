@@ -25,6 +25,7 @@ describe("buildPostmanCollection", () => {
       "messageId",
       "mediaId",
       "interactionId",
+      "operationId",
       "contactId",
       "tagId",
     ]) {
@@ -73,6 +74,7 @@ describe("buildPostmanCollection", () => {
         `POST ${device}/interactions/list`,
         `GET ${interaction}`,
         `POST ${interaction}/reply`,
+        "GET bulk-operations/{{operationId}}",
         "POST contacts/import",
         "POST contacts/list",
         "POST contacts/tag",

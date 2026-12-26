@@ -184,15 +184,10 @@ export function ContactsPage() {
       bulk.mutate(
         { ...variables, contactIds: [...selectedIds] },
         {
-          onSuccess: (affected) => {
-            showSuccess(
-              t(`bulk.done.${variables.action}`, { count: affected }),
-            );
-            if (variables.action === "delete") clearSelection();
-          },
+          onSuccess: clearSelection,
         },
       ),
-    [bulk, clearSelection, selectedIds, showSuccess, t],
+    [bulk, clearSelection, selectedIds],
   );
 
   const confirmDelete = () => {

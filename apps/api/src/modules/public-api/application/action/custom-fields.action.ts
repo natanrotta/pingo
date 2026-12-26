@@ -1,3 +1,4 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { ADDS, SETS } from "@modules/public-api/application/service/tool-hints";
 import { randomUUID } from "node:crypto";
 import { container } from "tsyringe";
@@ -9,7 +10,6 @@ import {
   MAX_CUSTOM_FIELD_OPTIONS,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
-import type { IAgentWorkGateway } from "@modules/ai-actions/domain/provider/agent-work-gateway.interface";
 import { contactNotFound } from "@modules/contacts/application/service/contact-errors";
 import type { IContactsRepository } from "@modules/contacts/domain/repository/contacts-repository.interface";
 import { CreateCustomFieldTemplateDTOSchema } from "@modules/custom-fields/application/dto/custom-field.dto";
@@ -17,7 +17,6 @@ import {
   CreateCustomFieldTemplateUseCase,
   GetCustomFieldTemplateUseCase,
 } from "@modules/custom-fields/application/use-case/templates";
-import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
 import {
   customTemplateArchived,
   customTemplateChanged,
@@ -157,7 +156,7 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
     name: `${kind}s_link_template`,
     hints: SETS,
     title: `Link a custom field template to ${kind}s`,
-    description: `Link one active custom field template to up to ${MAX_BULK_RECORDS} ${kind}s by id. Existing answers are preserved. Returns a success count and failures by id. ${kind === "deal" ? "Only in deals that are yours: take one that is with nobody with deals_claim." : ""}`,
+    description: `Link one active custom field template to up to ${MAX_BULK_RECORDS} ${kind}s by id. Existing answers are preserved. Returns an operation id for bulk_operations_get. ${kind === "deal" ? "Only in deals that are yours: take one that is with nobody with deals_claim." : ""}`,
     properties: {
       templateId: {
         type: "string",
@@ -211,21 +210,16 @@ export const linkFieldTemplate = (kind: "contact" | "deal") =>
         frozenArgs: { templateId, ids, updatedAt: template.updatedAt },
       };
     },
-    execute: ({ ids, templateId }, { accountId, agentId, origin }) => {
-      const work =
-        kind === "deal"
-          ? container.resolve<IAgentWorkGateway>(DI_TOKENS.AgentWorkGateway)
-          : null;
-      return container.resolve(BulkTemplateUseCase).execute({
-        kind,
-        accountId,
-        templateId,
-        ids,
-        action: "link",
-        origin,
-        beforeEach: work
-          ? (id) => work.requireDeal(accountId, id, agentId)
-          : undefined,
-      });
-    },
+    execute: ({ ids, templateId, updatedAt }, { accountId, agentId, origin }) =>
+      container.resolve(BulkOperations).submit(
+        { accountId, agentId, aiActionId: origin.aiActionId },
+        {
+          type: "template",
+          kind,
+          ids,
+          templateId,
+          action: "link",
+          updatedAt,
+        },
+      ),
   });
