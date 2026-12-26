@@ -63,7 +63,19 @@ GROUP BY 1, 2, 3;
 
 ## Verificação local
 
-Com PostgreSQL 17 descartável e migrado, configure `API_TEST_DATABASE_URL` para essa base. Para o ensaio ampliado, execute em `apps/api` o comando abaixo.
+Com Docker, dependências instaladas, contratos compilados (`yarn shared:build`) e cliente Prisma gerado (`yarn prisma:generate`), execute na raiz. Cada execução provisiona PostgreSQL 17 e Redis 7 em portas locais temporárias, aplica as migrações e remove os contêineres ao sair.
+
+| Comando | Cenário |
+| --- | --- |
+| `scripts/test-event-load.sh` | Verificação curta com 240 eventos e falhas recuperáveis. |
+| `scripts/test-event-load.sh --fanout` | Distribuição para três destinos e recuperação de 10.001 filas. |
+| `scripts/test-event-load.sh --http` | Um GET de operações e um PUT de perfil por segundo, por 60 s sem eventos e 120 s com 20 eventos/s. |
+| `scripts/test-event-load.sh --ramp` | 30 min a 5 eventos/s, 15 min a 10, 1 min a 25 e 1 min a 5. |
+| `scripts/test-event-load.sh --soak` | Mesmas etapas da rampa, seguidas de 24 h a 5 eventos/s na mesma base. |
+
+A rampa distribui eventos entre três contas (80%, 10% e 10%). Um receptor local idempotente simula 429, 503, timeout e perda de conexão. O relatório JSON inclui os percentis de publicação e espera, as tentativas, os efeitos únicos e o saldo de pendências. O comando falha se detectar uma quarta reserva, entrega fora de ordem, divergência de conta, falha de job ou diferença nos totais. Compare os tempos com as [metas de operação](analise-eventos.md). As taxas são sintéticas. Para certificar capacidade, ajuste o perfil às medições da réplica e reproduza o volume histórico em ambiente equivalente.
+
+Para rodar o teste de distribuição diretamente com PostgreSQL 17 descartável e migrado, configure `API_TEST_DATABASE_URL` para essa base. Para o ensaio ampliado, execute em `apps/api` o comando abaixo.
 
 ```sh
 EVENTS_LOAD_TEST=1 yarn vitest run account-event-delivery.db.spec.ts
