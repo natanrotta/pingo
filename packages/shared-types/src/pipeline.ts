@@ -310,7 +310,7 @@ export type ImportDealsRequestDTO =
       filter: { search?: string; tagIds?: string[]; tagMatch?: TagMatch };
     };
 
-/** `POST /pipeline/pipelines/:id/deals/import` 200. */
+/** Internal result of a deal import. */
 export interface ImportDealsResultDTO {
   /** Deals made: one per live contact of the account the selection reached. */
   created: number;

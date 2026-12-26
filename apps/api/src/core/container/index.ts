@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import type { BulkStore } from "@modules/bulk/application/bulk-operations";
+import { PrismaBulkStore } from "@modules/bulk/infrastructure/prisma-bulk-store";
 import { workCapacity } from "@core/provider/work-capacity";
 import { randomBytes } from "node:crypto";
 import { container } from "tsyringe";
@@ -68,6 +70,7 @@ registerAiActionsModule(container);
 registerOAuthModule(container);
 registerCustomFieldsModule(container);
 registerContactsModule(container);
+container.registerSingleton<BulkStore>(DI_TOKENS.BulkStore, PrismaBulkStore);
 registerPipelineModule(container);
 registerEmailMarketingModule(container);
 registerDevicesModule(container);

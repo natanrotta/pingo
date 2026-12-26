@@ -4,6 +4,8 @@ import type { PlatformFeature } from "@pingo/shared-types";
 // Device identity and its actual channel are checked separately by requireDevice.
 export function restFeatures(path: string): PlatformFeature[] | null {
   const route = path.toLowerCase().replace(/\/$/, "");
+  if (/^\/bulk-operations\/[^/]+$/.test(route))
+    return ["PUBLIC_API", "CONTACTS"];
   if (route === "/contacts/import")
     return ["PUBLIC_API", "CONTACTS", "CONTACT_IMPORTS"];
   if (route === "/contacts/list") return ["PUBLIC_API", "CONTACTS"];

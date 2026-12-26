@@ -24,6 +24,7 @@ import {
   useInboxSummary,
 } from "@/modules/conversations";
 import { HistorySyncWidget, type Device } from "@/modules/devices";
+import { BulkProgress } from "@/shared/components/layout/BulkProgress";
 import { ContactImportWidget } from "@/modules/contacts";
 import { useAiSummary } from "@/modules/ai-actions";
 import { CornerStack } from "@/shared/components/layout/CornerStack";
@@ -176,6 +177,8 @@ function PublicLayout() {
 // here, because `shared` does not read a module. Mounted only with a session, which is
 // also when the code of the other screens is worth loading ahead.
 function ShellWithInbox({ children }: PropsWithChildren) {
+  const contacts = useFeature("CONTACTS");
+  const pipeline = useFeature("PIPELINE");
   const imports = useFeature("CONTACT_IMPORTS");
   const qr = useFeature("WHATSAPP_QR");
   const devices = useFeature("DEVICES");
@@ -193,6 +196,7 @@ function ShellWithInbox({ children }: PropsWithChildren) {
       {/* The background work over every page: the imports of WhatsApp Web
           history and of contacts. */}
       <CornerStack>
+        {(contacts || pipeline) && <BulkProgress />}
         {imports && <ContactImportWidget />}
         {qr && devices && <HistorySyncWidget />}
       </CornerStack>

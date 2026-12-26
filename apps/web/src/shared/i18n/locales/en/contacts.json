@@ -1,4 +1,22 @@
 {
+  "queue": {
+    "contact": "Contacts",
+    "deal": "Deals",
+    "tag": "Add tag",
+    "untag": "Remove tag",
+    "link": "Link template",
+    "unlink": "Unlink template",
+    "import": "Import",
+    "delete": "Delete",
+    "status": "Update status",
+    "move": "Move stage",
+    "partial": "{{failed}} of {{total}} records failed",
+    "done": "Completed ({{total}})",
+    "retrying": "Retry {{attempt}} of 3 scheduled",
+    "queued": "Queued",
+    "running": "Running in the background",
+    "waiting": "{{total}} more queued"
+  },
   "title": "Contacts",
   "description": "The people of the account, with e-mail, phone and tags.",
   "searchPlaceholder": "Search name, e-mail or phone",

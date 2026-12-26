@@ -1,6 +1,6 @@
 import { requireFeature } from "@core/http/middlewares/account-access";
 import { z } from "zod";
-import { bulkIds } from "@shared/util/bulk";
+import { selectionIds } from "@shared/util/bulk";
 import { Router } from "express";
 import {
   asyncHandler,
@@ -26,7 +26,7 @@ for (const kind of ["contact", "deal"] as const) {
     validateRequest({
       params: UuidParamSchema,
       body: z
-        .object({ ids: bulkIds, action: z.enum(["link", "unlink"]) })
+        .object({ ids: selectionIds, action: z.enum(["link", "unlink"]) })
         .strict(),
     }),
     asyncHandler((req, res) => controller.bulk(req, res, kind)),

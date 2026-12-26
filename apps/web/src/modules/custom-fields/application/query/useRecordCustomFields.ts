@@ -85,11 +85,7 @@ export function useRecordCustomFieldsMutations(
 }
 
 export function useBulkTemplate(kind: RecordKind, action: "link" | "unlink") {
-  const client = useQueryClient();
-  return useBulkMutation(
-    (templateId: string, batch) =>
-      repositories.customFields.bulkTemplate(kind, templateId, action, batch),
-    () =>
-      client.invalidateQueries({ queryKey: queryKeys.customFields.records() }),
+  return useBulkMutation((templateId: string, batch) =>
+    repositories.customFields.bulkTemplate(kind, templateId, action, batch),
   );
 }

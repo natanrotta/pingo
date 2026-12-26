@@ -1,3 +1,4 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { ForbiddenError } from "@shared/error";
 import type { Request, Response } from "express";
 import { container } from "tsyringe";
@@ -6,18 +7,14 @@ import type {
   ListContactsDTO,
   TagContactsDTO,
 } from "@modules/contacts/application/dto/contact.dto";
-import {
-  BulkContactsUseCase,
-  ImportContactsUseCase,
-  ListContactsUseCase,
-} from "@modules/contacts/application/use-case/contacts";
+import { ListContactsUseCase } from "@modules/contacts/application/use-case/contacts";
 import { ListTagsUseCase } from "@modules/contacts/application/use-case/tags";
 import { requireAccess } from "../middleware/api-token-auth.middleware";
 
 /** `/api/v1/contacts` and `/api/v1/tags`: the account's contacts. */
 export class PublicContactsController {
   async import(req: Request, res: Response): Promise<Response> {
-    const { accountId } = requireAccess(req);
+    const { accountId, tokenId } = requireAccess(req);
     const { contacts } = req.body as ImportContactsDTO;
     if (
       req.apiAuth?.features &&
@@ -26,9 +23,17 @@ export class PublicContactsController {
     )
       throw new ForbiddenError("Tags unavailable");
     const data = await container
-      .resolve(ImportContactsUseCase)
-      .execute({ accountId, rows: contacts, source: "API" });
-    return res.status(200).json({ ok: true, data });
+      .resolve(BulkOperations)
+      .importContacts({ accountId, tokenId }, contacts);
+    return res.status(202).json({ ok: true, data });
+  }
+
+  async operation(req: Request, res: Response) {
+    const { accountId, tokenId } = requireAccess(req);
+    const data = await container
+      .resolve(BulkOperations)
+      .get({ accountId, tokenId }, req.params["id"] as string);
+    return res.json({ ok: true, data });
   }
 
   async list(req: Request, res: Response): Promise<Response> {
@@ -58,9 +63,12 @@ export class PublicContactsController {
   async tag(req: Request, res: Response): Promise<Response> {
     const { accountId } = requireAccess(req);
     const data = await container
-      .resolve(BulkContactsUseCase)
-      .execute({ ...(req.body as TagContactsDTO), accountId });
-    return res.status(200).json({ ok: true, data });
+      .resolve(BulkOperations)
+      .submit(
+        { accountId, tokenId: requireAccess(req).tokenId },
+        { type: "contacts", input: req.body as TagContactsDTO },
+      );
+    return res.status(202).json({ ok: true, data });
   }
 
   async listTags(req: Request, res: Response): Promise<Response> {

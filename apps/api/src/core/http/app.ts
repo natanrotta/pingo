@@ -161,6 +161,14 @@ app.use(
 app.use("/api/email-marketing/campaigns", express.json({ limit: "64kb" }));
 // The answers of a contact or a deal, a template of up to 60 fields with their
 // options, and the two creations that bring answers along.
+app.use(
+  [
+    /^\/api\/contacts\/bulk\/?$/,
+    /^\/api\/pipeline\/pipelines\/[^/]+\/deals\/(?:bulk|import)\/?$/,
+    /^\/api\/custom-fields\/templates\/[^/]+\/(?:contacts|deals)\/?$/,
+  ],
+  express.json({ limit: "256kb" }),
+);
 app.use(CUSTOM_FIELD_BODIES, express.json({ limit: "256kb" }));
 // An e-mail template carries up to 512 KB of HTML: its router parses it with
 // a 1 MB limit, after the session is checked. Every other body is 10 KB.

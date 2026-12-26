@@ -48,7 +48,7 @@ export function ImportContactsModal({
   tags,
 }: ImportContactsModalProps) {
   const { t } = useTranslation("pipeline");
-  const { showSuccess, showInfo, showError } = useNotify();
+  const { showError } = useNotify();
   const openStages = useMemo(
     () => detail.stages.filter((stage) => stage.kind !== "EXIT"),
     [detail.stages],
@@ -114,11 +114,7 @@ export function ImportContactsModal({
           }
         : { stageId, contactIds: [...picked] },
       {
-        onSuccess: ({ created }) => {
-          onClose();
-          if (created === 0) showInfo(t("deals.import.none"));
-          else showSuccess(t("deals.import.done", { count: created }));
-        },
+        onSuccess: onClose,
         onError: (error) => showError(error),
       },
     );

@@ -1,44 +1,22 @@
-import { useMutation } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
-import { MAX_BULK_RECORDS, type BulkResultDTO } from "@pingo/shared-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { BulkOperationDTO } from "@pingo/shared-types";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
-import { useNotify } from "./useNotify";
+import { queryKeys } from "@/core/query/queryKeys";
 
-/** Snapshot the selection at confirmation. Each request is bounded, even
- * when a long list has loaded many pages. Never retry destructive writes. */
+// One request transfers the complete selection to the server. Never resubmit
+// a destructive command on a network error: the worker may already own it.
 export function useBulkMutation<T>(
-  send: (input: T, ids: string[]) => Promise<BulkResultDTO>,
-  refresh: () => Promise<unknown>,
+  send: (input: T, ids: string[]) => Promise<BulkOperationDTO>,
 ) {
-  const { t } = useTranslation("contacts");
-  const { showSuccess, showWarning } = useNotify();
+  const client = useQueryClient();
   const { handleError } = useErrorHandler();
   return useMutation({
     retry: false,
-    mutationFn: async ({ input, ids }: { input: T; ids: string[] }) => {
-      const completed: string[] = [];
-      for (let offset = 0; offset < ids.length; offset += MAX_BULK_RECORDS) {
-        const batch = ids.slice(offset, offset + MAX_BULK_RECORDS);
-        try {
-          const result = await send(input, batch);
-          const refused = new Set(result.failed.map((item) => item.id));
-          completed.push(...batch.filter((id) => !refused.has(id)));
-        } catch (error) {
-          if (!completed.length) throw error;
-          // Keep the current and remaining batches selected if a later request fails.
-          break;
-        }
-      }
-      return completed;
-    },
-    onSuccess: (completed, { ids }) => {
-      const failed = ids.length - completed.length;
-      if (failed) showWarning(t("bulk.partial", { total: ids.length, failed }));
-      else showSuccess(t("bulk.success", { count: ids.length }));
+    mutationFn: ({ input, ids }: { input: T; ids: string[] }) =>
+      send(input, ids),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.bulkOperations });
     },
     onError: (error) => handleError(error),
-    onSettled: async () => {
-      await refresh();
-    },
   });
 }

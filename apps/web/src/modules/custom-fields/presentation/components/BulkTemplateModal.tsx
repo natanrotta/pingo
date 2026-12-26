@@ -54,8 +54,8 @@ export function BulkTemplateModal({
         mutation.mutate(
           { input: selected.id, ids: [...ids] },
           {
-            onSuccess: (completed) => {
-              onDone(completed);
+            onSuccess: (_, submitted) => {
+              onDone(submitted.ids);
               onClose();
             },
           },

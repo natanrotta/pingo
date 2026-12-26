@@ -1,3 +1,4 @@
+import { bulkRoutes } from "@modules/bulk/infrastructure/bulk.routes";
 import { actionPermissions } from "./action-permissions";
 import { channelPermissions } from "./channel-permissions";
 import { platformRoutes } from "@modules/platform/infrastructure/platform.routes";
@@ -142,6 +143,7 @@ router.use("/pipeline", requireFeature("PIPELINE"), pipelineRoutes);
 
 // WhatsApp. Every router guards its own routes with the session. The last four
 // hold paths under both /devices/:id and elsewhere, so they mount at the root.
+router.use("/bulk-operations", bulkRoutes);
 router.use("/events", liveEventsRoutes);
 router.use(
   "/devices",

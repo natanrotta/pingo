@@ -40,6 +40,7 @@ export const queryKeys = {
     account: (deviceId: string | null) =>
       [...queryKeys.templates.all, "account", deviceId ?? "all"] as const,
   },
+  bulkOperations: ["bulk-operations"] as const,
   contacts: {
     all: ["contacts"] as const,
     /** Every list, whatever its filter. */

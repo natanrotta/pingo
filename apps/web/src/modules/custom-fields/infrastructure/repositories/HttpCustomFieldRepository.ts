@@ -1,4 +1,4 @@
-import type { BulkResultDTO } from "@pingo/shared-types";
+import type { BulkOperationDTO } from "@pingo/shared-types";
 import type { SaveCustomFieldValuesRequestDTO } from "@pingo/shared-types";
 import { httpClient } from "@/core/http/httpClient";
 import type {
@@ -25,9 +25,9 @@ export class HttpCustomFieldRepository implements CustomFieldRepository {
     templateId: string,
     action: "link" | "unlink",
     ids: string[],
-  ): Promise<BulkResultDTO> {
+  ): Promise<BulkOperationDTO> {
     const data = { action, ids };
-    return httpClient.post<typeof data, BulkResultDTO>(
+    return httpClient.post<typeof data, BulkOperationDTO>(
       `${TEMPLATES}/${templateId}/${kind}s`,
       data,
     );

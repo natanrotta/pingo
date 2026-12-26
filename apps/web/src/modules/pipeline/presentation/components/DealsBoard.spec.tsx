@@ -186,7 +186,7 @@ beforeEach(() => {
 });
 
 describe("DealsBoard", () => {
-  it("selects loaded cards without opening a deal, confirms the destination and keeps only failures", async () => {
+  it("selects loaded cards without opening a deal, confirms the destination and releases the selection on acceptance", async () => {
     const bia = { ...ana, id: "d2", contact: { ...ana.contact, name: "Bia" } };
     pipeline.listDeals.mockImplementation(
       (_id: string, { stageId }: { stageId: string }) =>
@@ -196,8 +196,9 @@ describe("DealsBoard", () => {
         }),
     );
     pipeline.bulkDeals.mockResolvedValue({
-      succeeded: 1,
-      failed: [{ id: "d2", code: "DEAL_NOT_FOUND" }],
+      id: "op",
+      status: "queued",
+      total: 2,
     });
     render();
     await userEvent.click(within(await card()).getByRole("checkbox"));
@@ -232,10 +233,10 @@ describe("DealsBoard", () => {
         ["d1", "d2"],
       ),
     );
-    await waitFor(() => expect(bar).toHaveTextContent("1 selecionado"));
+    await waitFor(() => expect(bar).not.toBeInTheDocument());
     expect(
       screen.getByRole("checkbox", { name: "Selecionar negócio de Bia" }),
-    ).toBeChecked();
+    ).not.toBeChecked();
   });
 
   it('shows each column with its count and its cards, and no "+" in Concluído', async () => {

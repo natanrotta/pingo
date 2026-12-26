@@ -11,6 +11,7 @@
  */
 export const DI_TOKENS = {
   // ── Repositories ────────────────────────────────────────────────────────
+  BulkStore: "BulkStore",
   SessionStore: "SessionStore",
   LoginChallenge: "LoginChallenge",
   UserRepository: "UserRepository",

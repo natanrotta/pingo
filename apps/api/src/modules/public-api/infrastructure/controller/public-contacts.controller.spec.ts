@@ -1,7 +1,11 @@
 import type { Request, Response } from "express";
 import { PublicContactsController } from "./public-contacts.controller";
 
-const useCase = { execute: vi.fn() };
+const useCase = {
+  execute: vi.fn(),
+  submit: vi.fn(),
+  importContacts: vi.fn().mockResolvedValue({ id: "op", status: "queued" }),
+};
 
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
@@ -15,6 +19,7 @@ function mockReqRes(body: unknown = {}, withToken = true) {
       ? {
           apiAuth: {
             accountId: "acc-1",
+            tokenId: "tok",
             scopes: ["contacts"],
             deviceIds: ["d"],
           },
@@ -41,13 +46,15 @@ describe("PublicContactsController", () => {
       contacts: [{ email: "ana@x.com" }],
     });
     await controller.import(req, res);
-    expect(useCase.execute).toHaveBeenCalledWith({
-      accountId: "acc-1",
-      rows: [{ email: "ana@x.com" }],
-      source: "API",
+    expect(useCase.importContacts).toHaveBeenCalledWith(
+      { accountId: "acc-1", tokenId: "tok" },
+      req.body.contacts,
+    );
+    expect(status).toHaveBeenCalledWith(202);
+    expect(json).toHaveBeenCalledWith({
+      ok: true,
+      data: { id: "op", status: "queued" },
     });
-    expect(status).toHaveBeenCalledWith(200);
-    expect(json).toHaveBeenCalledWith({ ok: true, data: { created: 1 } });
   });
 
   it("lists and tags in the token's account, never one from the body", async () => {
@@ -60,12 +67,11 @@ describe("PublicContactsController", () => {
 
     const tag = mockReqRes({ contactIds: ["c"], action: "addTag", tagId: "t" });
     await controller.tag(tag.req, tag.res);
-    expect(useCase.execute).toHaveBeenLastCalledWith({
-      contactIds: ["c"],
-      action: "addTag",
-      tagId: "t",
-      accountId: "acc-1",
-    });
+    expect(useCase.submit).toHaveBeenCalledWith(
+      { accountId: "acc-1", tokenId: "tok" },
+      { type: "contacts", input: tag.req.body },
+    );
+    expect(tag.status).toHaveBeenCalledWith(202);
   });
 
   it("lists the account's tags", async () => {

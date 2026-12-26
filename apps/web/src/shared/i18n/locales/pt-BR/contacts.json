@@ -1,4 +1,22 @@
 {
+  "queue": {
+    "contact": "Contatos",
+    "deal": "Negócios",
+    "tag": "Aplicar etiqueta",
+    "untag": "Remover etiqueta",
+    "link": "Vincular modelo",
+    "unlink": "Desvincular modelo",
+    "import": "Importar",
+    "delete": "Excluir",
+    "status": "Atualizar status",
+    "move": "Mover de etapa",
+    "partial": "Falha em {{failed}} de {{total}} registros",
+    "done": "Concluído ({{total}})",
+    "retrying": "Nova tentativa {{attempt}} de 3 em breve",
+    "queued": "Na fila",
+    "running": "Processando em segundo plano",
+    "waiting": "Mais {{total}} na fila"
+  },
   "title": "Contatos",
   "description": "As pessoas da conta, com e-mail, telefone e etiquetas.",
   "searchPlaceholder": "Buscar nome, e-mail ou telefone",

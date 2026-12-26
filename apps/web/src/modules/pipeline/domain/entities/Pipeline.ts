@@ -16,7 +16,7 @@ import type {
   DealFilterDTO,
   DealPageDTO,
   ImportDealsRequestDTO,
-  ImportDealsResultDTO,
+  BulkOperationDTO,
   ListDealsRequestDTO,
   PipelineBoardDTO,
   PipelineDetailDTO,
@@ -79,7 +79,7 @@ export type UpdateDealInput = UpdateDealRequestDTO;
 export type LostReason = LostReasonDTO;
 export type MoveDealInput = MoveDealRequestDTO;
 export type ImportDealsInput = ImportDealsRequestDTO;
-export type ImportDealsResult = ImportDealsResultDTO;
+export type ImportDealsResult = BulkOperationDTO;
 /** Who a deal is with: the account's user or an agent. */
 export type DealAssignee = AssigneeDTO;
 /** Who a deal is handed to: the user of the session, an agent, or nobody

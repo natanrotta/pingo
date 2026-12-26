@@ -1,3 +1,4 @@
+import { BulkProgress } from "@/shared/components/layout/BulkProgress";
 import { FeatureContext } from "@/core/access/FeatureContext";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -31,6 +32,8 @@ vi.mock("@/core/di/repositories", () => ({ repositories }));
 const toaster = vi.hoisted(() => ({ create: vi.fn(), isVisible: vi.fn() }));
 vi.mock("@/components/ui/toaster", () => ({ toaster }));
 
+const operations = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock("@/core/http/httpClient", () => ({ httpClient: operations }));
 const { ContactsPage } = await import("./ContactsPage");
 const { contacts, tags } = repositories;
 
@@ -79,6 +82,7 @@ const render = (entry = "/contacts") =>
   renderWithProviders(
     <>
       <ContactsPage />
+      <BulkProgress />
       <Location />
     </>,
     { initialEntries: [entry] },
@@ -103,8 +107,22 @@ beforeEach(() => {
   repositories.customFields.listTemplates.mockResolvedValue([]);
   tags.list.mockResolvedValue([VIP, LEADS, PROMO]);
   contacts.list.mockResolvedValue(page([ANA, BRUNO]));
-  contacts.bulk.mockImplementation(({ contactIds }: { contactIds: string[] }) =>
-    Promise.resolve({ affected: contactIds.length }),
+  operations.get.mockResolvedValue([]);
+  operations.post.mockResolvedValue(undefined);
+  contacts.bulk.mockImplementation(
+    ({ contactIds, action }: { contactIds: string[]; action: string }) => {
+      const operation = {
+        id: "op",
+        kind: "contact",
+        action: action === "addTag" ? "tag" : "untag",
+        total: contactIds.length,
+        failed: 0,
+      };
+      operations.get.mockResolvedValue([
+        { ...operation, status: "completed", finishedAt: "2026-12-24" },
+      ]);
+      return Promise.resolve({ ...operation, status: "queued" });
+    },
   );
 });
 
@@ -287,7 +305,7 @@ describe("ContactsPage", () => {
       expect(toaster.create).toHaveBeenCalledWith(
         expect.objectContaining({
           type: "success",
-          title: "Etiqueta aplicada a 20 contatos",
+          title: "Aplicar etiqueta · Contatos — Concluído (20)",
         }),
       ),
     );
@@ -393,7 +411,7 @@ describe("ContactsPage", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
-  it("counts only the selected contacts still on the list", async () => {
+  it("clears selection on acceptance and updates the filtered list on completion", async () => {
     render("/contacts?tag=t1");
     await table();
     await userEvent.click(
@@ -407,7 +425,7 @@ describe("ContactsPage", () => {
     expect(bar).toHaveTextContent("2 selecionados");
 
     // Bruno loses VIP and so leaves the filter; Ana stays (another refusal).
-    contacts.bulk.mockResolvedValue({ affected: 1 });
+
     contacts.list.mockResolvedValue(page([ANA]));
     await userEvent.click(
       within(bar).getByRole("button", { name: /Remover etiqueta/ }),
@@ -416,8 +434,12 @@ describe("ContactsPage", () => {
 
     await waitFor(() => expect(rowOf("Bruno Lima")).toBeUndefined());
     expect(
-      screen.getByRole("region", { name: "Ações nos contatos selecionados" }),
-    ).toHaveTextContent("1 selecionado");
+      screen.queryByRole("region", { name: "Ações nos contatos selecionados" }),
+    ).not.toBeInTheDocument();
+    expect(operations.post).toHaveBeenCalledWith(
+      "/bulk-operations/op/seen",
+      {},
+    );
   });
 
   it("drops a contact deleted in its modal from the selection", async () => {

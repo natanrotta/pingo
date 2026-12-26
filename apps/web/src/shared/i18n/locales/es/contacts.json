@@ -1,4 +1,22 @@
 {
+  "queue": {
+    "contact": "Contactos",
+    "deal": "Negocios",
+    "tag": "Añadir etiqueta",
+    "untag": "Quitar etiqueta",
+    "link": "Vincular modelo",
+    "unlink": "Desvincular modelo",
+    "import": "Importar",
+    "delete": "Eliminar",
+    "status": "Actualizar estado",
+    "move": "Cambiar etapa",
+    "partial": "Error en {{failed}} de {{total}} registros",
+    "done": "Completado ({{total}})",
+    "retrying": "Reintento {{attempt}} de 3 programado",
+    "queued": "En cola",
+    "running": "Procesando en segundo plano",
+    "waiting": "{{total}} más en cola"
+  },
   "title": "Contactos",
   "description": "Las personas de la cuenta, con e-mail, teléfono y etiquetas.",
   "searchPlaceholder": "Buscar nombre, e-mail o teléfono",

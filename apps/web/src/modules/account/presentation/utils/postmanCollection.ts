@@ -147,6 +147,7 @@ export function buildPostmanCollection(baseUrl: string): PostmanCollection {
         "mediaId",
         "templateId",
         "interactionId",
+        "operationId",
         "contactId",
         "tagId",
         "agentKey",

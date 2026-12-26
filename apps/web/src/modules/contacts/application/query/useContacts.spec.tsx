@@ -87,8 +87,11 @@ describe("what a change reads again", () => {
     expect(keys()).not.toContainEqual(queryKeys.contacts.details());
   });
 
-  it("a bulk action: the lists and every contact read on its own", async () => {
-    repositories.contacts.bulk.mockResolvedValue({ affected: 2 });
+  it("an accepted action refreshes progress and waits for completion to refetch records", async () => {
+    repositories.contacts.bulk.mockResolvedValue({
+      id: "op",
+      status: "queued",
+    });
     const { wrapper, keys } = setup();
     const { result } = renderHook(() => useBulkContacts(), { wrapper });
     await act(() =>
@@ -97,14 +100,7 @@ describe("what a change reads again", () => {
         action: "delete",
       }),
     );
-    await waitFor(() =>
-      expect(keys()).toEqual(
-        expect.arrayContaining([
-          queryKeys.contacts.lists(),
-          queryKeys.contacts.details(),
-        ]),
-      ),
-    );
+    await waitFor(() => expect(keys()).toEqual([queryKeys.bulkOperations]));
     expect(keys()).not.toContainEqual(queryKeys.contacts.all);
   });
 

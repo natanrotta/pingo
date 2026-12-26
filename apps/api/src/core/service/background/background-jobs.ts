@@ -1,3 +1,4 @@
+import { startBulkJobs } from "@modules/bulk/infrastructure/bulk-worker";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { logger } from "@core/http/logger";
@@ -40,6 +41,7 @@ export function startBackgroundJobs(): () => Promise<void> {
     await startScheduledMessageJobs(queue, logger);
     await startDeviceProfileJobs(queue, logger);
     await startReplyJobs(queue);
+    await startBulkJobs(queue, logger);
     await startContactImportJobs(queue, logger);
     await startCustomFieldRolloutJobs(queue, logger);
     await startCustomFieldErasureJobs(queue, logger);

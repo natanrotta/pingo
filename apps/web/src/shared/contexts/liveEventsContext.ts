@@ -115,6 +115,8 @@ export function readLiveEvent(data: unknown): LiveEventDTO | null {
     contactImport,
   } = data as Record<string, unknown>;
   if (!(LIVE_EVENT_TYPES as readonly unknown[]).includes(type)) return null;
+  if (type === "bulk.progress")
+    return { type, deviceId: null, chatId: null, messageId: null };
   // An e-mail campaign belongs to the account, not to a device.
   if (type === "email_campaign.updated") {
     return isId(campaignId)

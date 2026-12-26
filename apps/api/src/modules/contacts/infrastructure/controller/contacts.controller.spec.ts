@@ -5,7 +5,9 @@ const mockExecute = vi.fn();
 
 vi.mock("tsyringe", async (importOriginal) => ({
   ...((await importOriginal()) as object),
-  container: { resolve: vi.fn(() => ({ execute: mockExecute })) },
+  container: {
+    resolve: vi.fn(() => ({ execute: mockExecute, submit: mockExecute })),
+  },
 }));
 
 function mockReqRes(overrides: Partial<Request> = {}) {
@@ -108,16 +110,15 @@ describe("ContactsController", () => {
     expect(send).toHaveBeenCalled();
   });
 
-  it("bulk → 200", async () => {
+  it("bulk → 202", async () => {
     const { req, res, status } = mockReqRes({
       body: { contactIds: ["c1"], action: "delete" },
     });
     await controller.bulk(req, res);
-    expect(mockExecute).toHaveBeenCalledWith({
-      contactIds: ["c1"],
-      action: "delete",
-      accountId: "acc-1",
-    });
-    expect(status).toHaveBeenCalledWith(200);
+    expect(mockExecute).toHaveBeenCalledWith(
+      { accountId: "acc-1", userId: "u-1" },
+      { type: "contacts", input: req.body },
+    );
+    expect(status).toHaveBeenCalledWith(202);
   });
 });

@@ -137,6 +137,36 @@ const merge = (into: ImportItem, line: ImportItem): void => {
   into.labels = labelsOf([...into.labels, ...line.labels]);
 };
 
+function planImport(rows: ImportContactRowDTO[]) {
+  const rejected: ImportContactRejectionDTO[] = [];
+  const items = new Map<string, ImportItem>();
+  rows.forEach((row, index) => {
+    const line = readLine(row, index);
+    if ("code" in line) {
+      rejected.push(line);
+      return;
+    }
+    const key = line.email ?? line.phone?.e164 ?? "";
+    const seen = items.get(key);
+    if (seen) merge(seen, line);
+    else items.set(key, line);
+  });
+
+  const labels = labelsOf([...items.values()].flatMap((item) => item.labels));
+  return { items, rejected, labels };
+}
+
+// Preserve the same duplicate grouping and per-import tag cap across worker turns.
+export function planQueuedContacts(rows: ImportContactRowDTO[]) {
+  const { items, rejected, labels } = planImport(rows);
+  const groups = [...items.values()].map((item) => ({
+    ...item,
+    dropped: [...item.dropped],
+  }));
+  return { groups, rejected, labels };
+}
+export type ContactPlan = ReturnType<typeof planQueuedContacts>;
+
 /**
  * Brings a list of contacts in (up to 500 lines). A line is matched by its
  * e-mail, else by its phone (when that contact has no other e-mail). It only
@@ -180,21 +210,7 @@ export class ImportContactsUseCase {
       );
     }
 
-    const rejected: ImportContactRejectionDTO[] = [];
-    const items = new Map<string, ImportItem>();
-    rows.forEach((row, index) => {
-      const line = readLine(row, index);
-      if ("code" in line) {
-        rejected.push(line);
-        return;
-      }
-      const key = line.email ?? line.phone?.e164 ?? "";
-      const seen = items.get(key);
-      if (seen) merge(seen, line);
-      else items.set(key, line);
-    });
-
-    const labels = labelsOf([...items.values()].flatMap((item) => item.labels));
+    const { items, rejected, labels } = planImport(rows);
     const tagIdOf = await this.tagIdsByLabel(accountId, labels);
     const ignoredTags = labels.filter(
       (label) => !tagIdOf.has(label.toLowerCase()),
@@ -240,7 +256,22 @@ export class ImportContactsUseCase {
   }
 
   /** By lower-case label; a label left out by the cap is missing. */
-  private async tagIdsByLabel(
+  async writeGroup(
+    accountId: string,
+    source: "MCP" | "API",
+    group: ContactPlan["groups"][number],
+    tags: Map<string, string>,
+  ) {
+    const item = { ...group, dropped: new Set(group.dropped) };
+    const tagIds = item.labels.flatMap(
+      (label) => tags.get(label.toLowerCase()) ?? [],
+    );
+    return this.capacity.run(accountId, "imports", () =>
+      this.upsert(accountId, source, item, tagIds),
+    );
+  }
+
+  async tagIdsByLabel(
     accountId: string,
     labels: string[],
   ): Promise<Map<string, string>> {

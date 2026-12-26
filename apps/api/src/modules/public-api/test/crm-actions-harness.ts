@@ -1,3 +1,8 @@
+import {
+  BulkOperations,
+  describe as operationDetails,
+  type Command,
+} from "@modules/bulk/application/bulk-operations";
 import { availableCapacity } from "@test/work-capacity";
 import type { ApiAccess } from "@modules/account/domain/entity/api-token.entity";
 import {
@@ -139,7 +144,27 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
     return contact;
   };
 
+  const pending: Command[] = [];
+  const bulk = new BulkOperations({ submit: vi.fn(), get: vi.fn() }, contacts);
+  vi.spyOn(bulk, "submit").mockImplementation(async (owner, command) => {
+    expect(owner.accountId).toBe(ACCOUNT);
+    expect(owner).toHaveProperty("agentId", agent.id);
+    pending.push(command);
+    return {
+      id: String(pending.length),
+      ...operationDetails(command),
+      status: "queued",
+      processed: 0,
+      failed: 0,
+      attempts: 0,
+      createdAt: new Date().toISOString(),
+      finishedAt: null,
+      retryAt: null,
+      fromAgent: true,
+    };
+  });
   instances.clear();
+  instances.set(BulkOperations, bulk);
   instances
     .set(RunAgentActionUseCase, ai.run)
     .set(OpenHandoffUseCase, ai.handoff)
@@ -235,6 +260,7 @@ export async function crmWorld(instances: Map<unknown, unknown>) {
 
   return {
     ...board,
+    pending,
     ai,
     tags,
     contacts,

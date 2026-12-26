@@ -155,11 +155,14 @@ export function useCreateDeal(pipelineId: string) {
 
 /** No `onError`: the modal shows it. */
 export function useImportDeals(pipelineId: string) {
-  const refresh = useRefreshDeals();
+  const client = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: (input: ImportDealsInput) =>
       repositories.pipeline.importDeals(pipelineId, input),
-    onSuccess: () => refresh(pipelineId),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.bulkOperations });
+    },
   });
 }
 
@@ -460,10 +463,7 @@ export function useDeleteDeal(pipelineId: string) {
 }
 
 export function useBulkDeals(pipelineId: string) {
-  const refresh = useRefreshDeals();
-  return useBulkMutation(
-    (input: BulkDealActionDTO, ids) =>
-      repositories.pipeline.bulkDeals(pipelineId, input, ids),
-    () => refresh(pipelineId),
+  return useBulkMutation((input: BulkDealActionDTO, ids) =>
+    repositories.pipeline.bulkDeals(pipelineId, input, ids),
   );
 }

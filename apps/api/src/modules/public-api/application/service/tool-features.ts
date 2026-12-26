@@ -64,6 +64,7 @@ export function allowsTool(
     return false;
   // Templates, like the settings panel, are shared by both CRM modules.
   if (
+    name === "bulk_operations_get" ||
     name === "custom_field_templates_create" ||
     name === "custom_field_templates_list"
   ) {

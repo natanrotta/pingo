@@ -156,15 +156,15 @@ describe("BulkContactsDTOSchema", () => {
     ).toBe(true);
   });
 
-  it("takes up to 500 contacts", () => {
+  it("takes up to 5000 contacts", () => {
     const ids = (n: number) =>
       Array.from(
         { length: n },
         (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
       );
     const body = (n: number) => ({ contactIds: ids(n), action: "delete" });
-    expect(BulkContactsDTOSchema.safeParse(body(500)).success).toBe(true);
-    expect(BulkContactsDTOSchema.safeParse(body(501)).success).toBe(false);
+    expect(BulkContactsDTOSchema.safeParse(body(5000)).success).toBe(true);
+    expect(BulkContactsDTOSchema.safeParse(body(5001)).success).toBe(false);
     expect(BulkContactsDTOSchema.safeParse(body(0)).success).toBe(false);
   });
 

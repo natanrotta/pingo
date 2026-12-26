@@ -16,7 +16,10 @@ export type McpGroup = (typeof MCP_GROUPS)[number];
 
 /** The first prefix that matches decides: `pipeline_groups_` before `pipelines_`. */
 const PREFIXES: [McpGroup, string[]][] = [
-  ["account", ["account_", "my_work", "agents_", "actions_"]],
+  [
+    "account",
+    ["account_", "bulk_operations_", "my_work", "agents_", "actions_"],
+  ],
   ["channels", ["devices_", "templates_", "updates_", "media_"]],
   ["chats", ["chats_", "messages_", "instagram_"]],
   ["customFields", ["custom_field_templates_"]],

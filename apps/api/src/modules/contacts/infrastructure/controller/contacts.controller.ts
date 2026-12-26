@@ -1,8 +1,8 @@
+import { BulkOperations } from "@modules/bulk/application/bulk-operations";
 import { ForbiddenError } from "@shared/error";
 import { Request, Response } from "express";
 import { container } from "tsyringe";
 import {
-  BulkContactsUseCase,
   CreateContactUseCase,
   DeleteContactUseCase,
   GetContactUseCase,
@@ -79,8 +79,11 @@ export class ContactsController {
 
   async bulk(req: Request, res: Response): Promise<Response> {
     const data = await container
-      .resolve(BulkContactsUseCase)
-      .execute({ ...contactInput(req), accountId: req.auth.accountId });
-    return res.status(200).json({ ok: true, data });
+      .resolve(BulkOperations)
+      .submit(
+        { accountId: req.auth.accountId, userId: req.auth.userId },
+        { type: "contacts", input: contactInput(req) },
+      );
+    return res.status(202).json({ ok: true, data });
   }
 }

@@ -2,7 +2,7 @@ import { injectable } from "tsyringe";
 import type { AvatarRef } from "@pingo/shared-types";
 import { replaceCustomFields } from "@core/database/custom-field-tables";
 import { prisma } from "@core/database/prisma/prisma-client";
-import { inTransaction } from "@core/database/transaction";
+import { bulkClient, inTransaction } from "@core/database/transaction";
 import { mapPrismaError } from "@core/database/prisma/prisma-error-mapper";
 import { Prisma } from "@generated/prisma/client";
 import {
@@ -315,7 +315,7 @@ export class PrismaContactsRepository implements IContactsRepository {
 
   async create(data: CreateContactData): Promise<Contact> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         const phoneId = data.phone
           ? await this.takePhone(tx, data.accountId, null, data.phone)
           : null;
@@ -369,7 +369,7 @@ export class PrismaContactsRepository implements IContactsRepository {
     changes: ContactChanges,
   ): Promise<Contact | null> {
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await inTransaction(async (tx) => {
         // Locked: a delete cannot land between this read and the write.
         const [current] = await tx.$queryRaw<{ phone_id: string | null }[]>`
           SELECT phone_id FROM contact
@@ -471,7 +471,7 @@ export class PrismaContactsRepository implements IContactsRepository {
   ): Promise<number> {
     try {
       if (action === "removeTag") {
-        const { count } = await prisma.contact_tag.deleteMany({
+        const { count } = await bulkClient().contact_tag.deleteMany({
           where: {
             account_id: accountId,
             tag_id: tagId,
@@ -481,11 +481,11 @@ export class PrismaContactsRepository implements IContactsRepository {
         });
         return count;
       }
-      const live = await prisma.contact.findMany({
+      const live = await bulkClient().contact.findMany({
         where: { id: { in: ids }, account_id: accountId, deleted_at: null },
         select: { id: true },
       });
-      await prisma.contact_tag.createMany({
+      await bulkClient().contact_tag.createMany({
         data: live.map(({ id }) => ({
           account_id: accountId,
           contact_id: id,

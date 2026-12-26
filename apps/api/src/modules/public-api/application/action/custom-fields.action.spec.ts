@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   CustomFieldTemplateDetailDTO,
-  BulkResultDTO,
+  BulkOperationDTO,
 } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
 import { BulkTemplateUseCase } from "@modules/custom-fields/application/use-case/records/bulk-template.use-case";
@@ -108,7 +108,7 @@ describe("custom field MCP tools", () => {
     }));
     for (const ref of refs) records.addRecord(ref);
     const link = (ids: string[]) =>
-      call<BulkResultDTO>("contacts_link_template", {
+      call<BulkOperationDTO>("contacts_link_template", {
         ids,
         templateId: model.id,
       });
@@ -118,7 +118,22 @@ describe("custom field MCP tools", () => {
     await expect(link(Array(101).fill(ids[0]))).rejects.toMatchObject({
       name: "ZodError",
     });
-    expect(await link([...ids, ...ids])).toEqual({ succeeded: 2, failed: [] });
+    expect(await link([...ids, ...ids])).toMatchObject({
+      status: "queued",
+      total: 2,
+    });
+    expect(world.pending[0]).toMatchObject({
+      type: "template",
+      ids,
+      kind: "contact",
+    });
+    await new BulkTemplateUseCase(records).execute({
+      kind: "contact",
+      ids,
+      accountId: world.access.accountId,
+      action: "link",
+      templateId: model.id,
+    });
     for (const ref of refs)
       expect((await records.find(ref))?.templates[0]?.id).toBe(model.id);
   });
@@ -147,9 +162,24 @@ describe("custom field MCP tools", () => {
       refs.push(ref);
     }
     claimDeal.mockRejectedValueOnce(new ForbiddenError());
-    const result = await call<BulkResultDTO>("deals_link_template", {
+    const queued = await call<BulkOperationDTO>("deals_link_template", {
       ids: refs.map((r) => r.id),
       templateId: model.id,
+    });
+    expect(queued).toMatchObject({ status: "queued", total: 2 });
+    expect(claimDeal).not.toHaveBeenCalled();
+    expect(world.pending[0]).toMatchObject({
+      type: "template",
+      kind: "deal",
+      ids: refs.map((r) => r.id),
+    });
+    const result = await new BulkTemplateUseCase(records).execute({
+      kind: "deal",
+      ids: refs.map((r) => r.id),
+      accountId: world.access.accountId,
+      action: "link",
+      templateId: model.id,
+      beforeEach: claimDeal,
     });
     expect(result.succeeded).toBe(1);
     expect(result.failed[0]?.id).toBe(refs[0]!.id);
