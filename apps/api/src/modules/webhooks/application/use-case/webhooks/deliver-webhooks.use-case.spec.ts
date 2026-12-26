@@ -196,6 +196,20 @@ describe("DeliverWebhooksUseCase", () => {
     );
   });
 
+  it("respects a receiver delay up to one hour", async () => {
+    sender.result = {
+      ok: false,
+      retryable: true,
+      statusCode: 429,
+      error: "http_error",
+      retryAfterMs: 7200000,
+    };
+    await deliver(1);
+    expect(deliveries.markFailed.mock.calls[0]![1].retryAt).toEqual(
+      new Date(now + 3600000),
+    );
+  });
+
   it.each([
     [1, 10_000],
     [2, 20_000],
@@ -214,9 +228,13 @@ describe("DeliverWebhooksUseCase", () => {
       {
         statusCode: 503,
         error: "http_error",
-        retryAt: new Date(now + wait),
+        retryAt: expect.any(Date),
       },
     );
+    const delay =
+      deliveries.markFailed.mock.calls[0]![1].retryAt!.getTime() - now;
+    expect(delay).toBeGreaterThanOrEqual(wait * 0.8);
+    expect(delay).toBeLessThanOrEqual(wait);
     expect(logger.warn).not.toHaveBeenCalled();
   });
 

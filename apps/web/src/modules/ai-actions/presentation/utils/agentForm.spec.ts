@@ -48,7 +48,7 @@ describe("agentForm", () => {
       responseWebhookUrl: null,
       hears: DEFAULT_AGENT_HEARS,
       reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
-      confirmsDone: false,
+      confirmsDone: true,
     });
   });
 

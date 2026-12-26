@@ -168,6 +168,15 @@ describe.skipIf(noTestDatabase)(
         where: { id: current.id },
       });
       expect(row).toMatchObject({ status: "DELIVERED", last_status_code: 202 });
+      expect(old.claimId).not.toBe(current.claimId);
+      const history = await prisma.delivery_attempt.findMany({
+        where: { delivery_id: current.id },
+        orderBy: { attempt: "asc" },
+      });
+      expect(history).toMatchObject([
+        { id: old.claimId, outcome: "interrupted", http_code: null },
+        { id: current.claimId, outcome: "accepted", http_code: 202 },
+      ]);
     });
 
     it("a delivery comes back only when its lease ends", async () => {
@@ -314,6 +323,15 @@ describe.skipIf(noTestDatabase)(
         data: { created_at: new Date("2000-01-01") },
       });
       expect(await sut.purge(new Date("2000-01-02"))).toBeGreaterThanOrEqual(1);
+      expect(
+        await prisma.delivery_attempt.findFirst({
+          where: {
+            destination_id: device.deviceId,
+            outcome: "expired",
+            attempt: 0,
+          },
+        }),
+      ).toBeTruthy();
       expect(await claimedSeq()).toBe(2);
     });
   },

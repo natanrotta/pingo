@@ -106,7 +106,10 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     const retryAt =
       this.mayPass(result) &&
       delivery.attempts < this.config.WEBHOOK_MAX_ATTEMPTS
-        ? new Date(Date.now() + this.retryDelay(delivery.attempts))
+        ? new Date(
+            Date.now() +
+              this.retryDelay(delivery.attempts, result.retryAfterMs),
+          )
         : null;
     const saved = await this.fail(
       delivery,
@@ -149,11 +152,14 @@ export abstract class LineDeliverer<Work extends AnyDeliveryWork> {
     return saved;
   }
 
-  private retryDelay(attempts: number): number {
+  private retryDelay(attempts: number, retryAfterMs = 0): number {
     const exponent = Math.min(attempts - 1, 20);
-    return Math.min(
+    const base = Math.min(
       this.config.WEBHOOK_RETRY_BASE_DELAY_MS * 2 ** exponent,
       MAX_RETRY_DELAY_MS,
     );
+    // Spread simultaneous failures. Bound untrusted Retry-After like our backoff.
+    const delay = Math.floor(base * (0.8 + Math.random() * 0.2));
+    return Math.min(MAX_RETRY_DELAY_MS, Math.max(1, delay, retryAfterMs));
   }
 }

@@ -164,6 +164,10 @@ export interface AgentWorkDTO {
   dueAt: string;
   deliveredAt: string | null;
   finishedAt: string | null;
+  /** Receipt is distinct from the explicit work_done acknowledgement. */
+  via?: "pull" | "webhook" | null;
+  confirmedAt?: string | null;
+  requiresConfirmation?: boolean | null;
   /** Can be put in the queue again, by hand. */
   canResend: boolean;
 }

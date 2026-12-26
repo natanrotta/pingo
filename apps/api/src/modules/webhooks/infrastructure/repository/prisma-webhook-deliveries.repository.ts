@@ -65,6 +65,7 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
   ): WebhookDelivery<Work> {
     return new WebhookDelivery({
       id: row.id,
+      claimId: row.claim_id,
       work,
       eventType: row.event_type,
       event: parseJson<EventOf<Work>>(row.payload),
@@ -360,10 +361,17 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
 
   private currentClaim({
     id,
+    claimId,
     attempts,
     nextAttemptAt,
   }: DeliveryClaim): Prisma.webhook_deliveryWhereInput {
-    return { id, status: "PENDING", attempts, next_attempt_at: nextAttemptAt };
+    return {
+      id,
+      claim_id: claimId,
+      status: "PENDING",
+      attempts,
+      next_attempt_at: nextAttemptAt,
+    };
   }
 
   async markDelivered(
@@ -408,6 +416,19 @@ export class PrismaWebhookDeliveriesRepository implements IWebhookDeliveriesRepo
 
   async purge(before: Date): Promise<number> {
     try {
+      // Attempts contain operational metadata only, with a separate 30-day lifetime.
+      const cutoff = new Date(Date.now() - 30 * 86_400_000);
+      await deleteInBatches((limit) =>
+        prisma.delivery_attempt.deleteMany({
+          where: {
+            OR: [
+              { finished_at: { lt: cutoff } },
+              { finished_at: null, started_at: { lt: cutoff } },
+            ],
+          },
+          limit,
+        }),
+      );
       return await deleteInBatches((limit) =>
         prisma.webhook_delivery.deleteMany({
           where: { created_at: { lt: before } },

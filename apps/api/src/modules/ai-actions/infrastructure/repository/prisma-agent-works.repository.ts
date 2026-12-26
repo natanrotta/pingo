@@ -265,6 +265,9 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         createdAt: row.created_at,
         deliveredAt: row.delivered_at,
         finishedAt: row.finished_at,
+        confirmedAt: row.confirmed_at,
+        via: row.via as "pull" | "webhook" | null,
+        requiresConfirmation: row.requires_confirmation,
       });
     });
   }
@@ -552,11 +555,12 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
             status: string;
             via: string | null;
             summary: string | null;
+            confirmed_at: Date | null;
             subject_type: string;
             subject_id: string;
           }[]
         >`
-          SELECT status, via, summary, subject_type, subject_id FROM agent_work
+          SELECT status, via, summary, confirmed_at, subject_type, subject_id FROM agent_work
           WHERE id = ${id} AND account_id = ${accountId}
             AND agent_id = ${agentId}
           FOR UPDATE`;
@@ -564,8 +568,14 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         const where = { id, account_id: accountId, agent_id: agentId };
         if (row.status === "done") {
           // Done when its URL accepted it: only what it did is missing.
-          if (!summary || row.summary) return false;
-          await tx.agent_work.updateMany({ where, data: { summary } });
+          if (row.confirmed_at && (!summary || row.summary)) return false;
+          await tx.agent_work.updateMany({
+            where,
+            data: {
+              confirmed_at: row.confirmed_at ?? new Date(),
+              summary: row.summary ?? summary,
+            },
+          });
           return true;
         }
         if (!mayFinish(row)) return false;
@@ -573,6 +583,7 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           where,
           data: {
             status: "done",
+            confirmed_at: new Date(),
             finished_at: new Date(),
             summary,
             error: null,
@@ -601,6 +612,10 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           due_at: new Date(),
           attempts: 0,
           error: null,
+          delivered_at: null,
+          expires_at: null,
+          confirmed_at: null,
+          requires_confirmation: null,
           finished_at: null,
         },
       });
@@ -706,14 +721,22 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           last_error: string | null;
         }[]
       >`
-        SELECT w.account_id, w.agent_id, w.id, d.attempts,
-          d.status::text AS status, d.last_status_code, d.last_error
+        SELECT w.account_id, w.agent_id, w.id, COALESCE(d.attempts, expired.attempt) AS attempts,
+          COALESCE(d.status::text, expired.outcome) AS status, d.last_status_code,
+          COALESCE(d.last_error, expired.outcome) AS last_error
         FROM agent_work w
         LEFT JOIN LATERAL (
           SELECT * FROM webhook_delivery
           WHERE agent_id = w.agent_id
             AND event_id = CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided' ELSE w.id END
           ORDER BY updated_at DESC LIMIT 1) d ON true
+        LEFT JOIN LATERAL (
+          SELECT attempt, outcome FROM delivery_attempt
+          WHERE account_id = w.account_id AND destination_id = w.agent_id
+            AND destination = 'agent' AND outcome = 'expired'
+            AND event_id = CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided' ELSE w.id END
+            AND started_at >= w.sent_at AND d.id IS NULL
+          ORDER BY started_at DESC LIMIT 1) expired ON true
         WHERE w.status = 'sending' AND w.sent_at <= ${before}
           AND (d.id IS NULL
             OR (d.status <> 'PENDING' AND d.updated_at <= ${before}))

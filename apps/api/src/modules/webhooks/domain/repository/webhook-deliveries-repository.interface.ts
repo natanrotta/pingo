@@ -11,7 +11,7 @@ import type {
 /** Attempts reset on resend or URL rotation. Match the lease as well. */
 export type DeliveryClaim = Pick<
   WebhookDelivery,
-  "id" | "attempts" | "nextAttemptAt"
+  "id" | "claimId" | "attempts" | "nextAttemptAt"
 >;
 
 export interface NewDelivery {

@@ -54,7 +54,7 @@ export const INITIAL_AGENT_FORM: AgentForm = {
   pipelineIds: [],
   deviceScope: "all",
   deviceIds: [],
-  confirmsDone: false,
+  confirmsDone: true,
 };
 
 const scopeOf = (ids: string[]): Scope => (ids.length > 0 ? "selected" : "all");

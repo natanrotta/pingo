@@ -226,10 +226,36 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
     const summary = async () =>
       (await works.findById(queue, id))!.toJSON().summary;
+    expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
+      via: "webhook",
+      confirmedAt: null,
+    });
+    expect(await works.finish(queue, id, null)).toBe(true);
+    const confirmed = (await works.findById(queue, id))!.toJSON().confirmedAt;
+    expect(confirmed).toBeTruthy();
     expect(await works.finish(queue, id, null)).toBe(false);
     expect(await works.finish(queue, id, "Respondi")).toBe(true);
     expect(await works.finish(queue, id, "De novo")).toBe(false);
     expect(await summary()).toBe("Respondi");
+  });
+
+  it("keeps the acknowledgement policy of the dispatch across a settings change", async () => {
+    const { id } = await gather(deal());
+    const where = { id: queue.agentId };
+    await prisma.agent.update({ where, data: { confirms_done: true } });
+    await works.send(queue, await dueNow(), { ...message, eventId: id });
+    await prisma.agent.update({ where, data: { confirms_done: false } });
+    expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
+    expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
+      status: "delivered",
+      requiresConfirmation: true,
+      confirmedAt: null,
+      finishedAt: null,
+    });
+    await works.finish(queue, id, null);
+    expect(
+      (await works.findById(queue, id))!.toJSON().confirmedAt,
+    ).toBeTruthy();
   });
 
   it("finishing while it is settled ends it, whichever comes first", async () => {

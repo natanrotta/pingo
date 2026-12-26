@@ -20,6 +20,7 @@ export interface WebhookDeliveryProps<
   Work extends AnyDeliveryWork = AnyDeliveryWork,
 > {
   id: string;
+  claimId?: string | null;
   /** The line it waits in, which says where it goes. */
   work: Work;
   eventType: string;
@@ -42,6 +43,10 @@ export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
 
   get id(): string {
     return this.props.id;
+  }
+
+  get claimId(): string | null {
+    return this.props.claimId ?? null;
   }
 
   get work(): Work {
