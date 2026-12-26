@@ -1,6 +1,6 @@
 import { useAuth } from "@/modules/auth";
 import { memo } from "react";
-import { Box, chakra, Flex, Icon } from "@chakra-ui/react";
+import { Badge, Box, chakra, Flex, Icon } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -75,6 +75,17 @@ export function AppRail({ hasUnread, counts }: AppRailProps) {
         align="center"
         gap={2}
         mt="26px"
+        css={{
+          "@media (max-height: 550px)": {
+            mt: "2",
+            // Include the focus outline when scrolling to the first or last link.
+            "--rail-inset": "6px",
+            paddingBlock: "var(--rail-inset)",
+            scrollPaddingBlock: "var(--rail-inset)",
+            overflowY: "auto",
+            scrollbarWidth: "none",
+          },
+        }}
         onKeyDown={handleKeyDown}
       >
         <ActiveTab index={activeIndex} />
@@ -139,6 +150,7 @@ const RailItem = memo(function RailItem({
         alignItems="center"
         justifyContent="center"
         boxSize="44px"
+        flexShrink={0}
         borderRadius="full"
         color={isActive ? "text.brand" : "text.rail"}
         transition="color 0.25s ease, background-color 0.2s ease, transform 0.25s var(--chakra-easings-bounce)"
@@ -165,9 +177,28 @@ const RailItem = memo(function RailItem({
           outlineOffset: "2px",
         }}
       >
-        <Icon boxSize="19px" strokeWidth={1.7}>
+        <Icon
+          boxSize="19px"
+          strokeWidth={1.7}
+          mb={item.badge ? "3" : undefined}
+        >
           <ItemIcon />
         </Icon>
+        {item.badge && (
+          <Badge
+            aria-hidden
+            size="xs"
+            colorPalette="purple"
+            position="absolute"
+            bottom="1"
+            fontSize="9px"
+            lineHeight="1"
+            minH="13px"
+            px="1"
+          >
+            {item.badge}
+          </Badge>
+        )}
         {hasDot && <UnreadDot />}
         {count > 0 && <NavCount count={count} />}
       </RailLink>
@@ -189,7 +220,7 @@ function ActiveTab({ index }: { index: number }) {
       left="16px"
       right="-1px"
       h="44px"
-      top={0}
+      top="var(--rail-inset, 0px)"
       // `transform`, not `top`: the slide runs on the compositor.
       transform={`translateY(${Math.max(index, 0) * ITEM_STEP}px)`}
       opacity={index >= 0 ? 1 : 0}
