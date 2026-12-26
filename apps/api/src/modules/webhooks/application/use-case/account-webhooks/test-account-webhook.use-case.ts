@@ -67,7 +67,11 @@ export class TestAccountWebhookUseCase {
     const response: TestWebhookResponseDTO = {
       delivered: result.ok,
       statusCode: result.statusCode,
-      error: result.ok ? null : result.error,
+      error: result.ok
+        ? null
+        : result.error === "stale"
+          ? "blocked_url"
+          : result.error,
       // Only a delivery says how long it took: the time of a failure would
       // tell how far an address the customer cannot see answers from.
       latencyMs: result.ok ? Date.now() - startedAt : null,

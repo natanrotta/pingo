@@ -47,6 +47,8 @@ describe("SweepAgentWorksUseCase", () => {
       accountId: "a",
       agentId: "g1",
       workId: "w",
+      cycle: 1,
+      dispatchId: "dispatch",
       attempts: 2,
       failure: null,
     };
@@ -55,6 +57,7 @@ describe("SweepAgentWorksUseCase", () => {
     expect(works.listUnsettled).toHaveBeenCalledExactlyOnceWith(
       new Date(NOW.getTime() - 60_000),
       1000,
+      undefined,
     );
     expect(settle).toHaveBeenCalledExactlyOnceWith(lost);
   });

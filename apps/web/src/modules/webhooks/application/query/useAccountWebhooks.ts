@@ -1,3 +1,4 @@
+import type { EventOperationsFilter } from "@pingo/shared-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AccountEventType } from "@pingo/shared-types";
 import { repositories } from "@/core/di/repositories";
@@ -124,5 +125,20 @@ export function useResendFailedDeliveries(id: string) {
         }),
       ]),
     onError: (error) => handleError(error),
+  });
+}
+
+export function useEventOperations(
+  account: string,
+  filter: EventOperationsFilter,
+) {
+  return useQuery({
+    queryKey: queryKeys.accountWebhooks.operations(account, filter),
+    queryFn: ({ signal }) =>
+      repositories.accountWebhooks.operations(filter, signal),
+    staleTime: STALE_TIMES.volatile,
+    refetchInterval: filter.before ? false : 15000,
+    refetchOnReconnect: "always",
+    gcTime: 0,
   });
 }

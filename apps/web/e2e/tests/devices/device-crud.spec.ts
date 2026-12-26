@@ -46,7 +46,10 @@ test.describe("Device Create", () => {
     await expect(listPage.secretValueField).toBeVisible();
     await expect(listPage.secretValueField).not.toHaveValue("");
 
-    await listPage.goToDeviceFromSecret();
+    // QR pairing is unavailable in the E2E stack. The list opens the new device.
+    await listPage.connectLaterButton.click();
+    await expect(listPage.modal).toBeHidden();
+    await listPage.openDevice(name);
 
     await expect(page).toHaveURL(/\/devices\/[^/]+$/);
     createdId = page.url().split("/").pop() ?? null;
@@ -92,26 +95,27 @@ test.describe("Device Webhook Edit", () => {
     await expect(page).toHaveURL(/\/devices$/);
   });
 
-  test("autosaves a webhook URL and keeps it after reload", async ({
-    page,
-  }) => {
+  test("saves a webhook URL and keeps it after reload", async ({ page }) => {
+    await detailPage.webhooksTab.click();
     await detailPage.fillWebhookUrl(
       "onConnect",
       "https://example.com/hooks/connect",
     );
 
-    // Autosave debounce is 1500ms; wait on the visible toast instead of a
-    // hard sleep — it only appears once the background PATCH resolves.
+    // The toast appears after the background PATCH resolves.
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
 
     await page.reload();
-    await expect(detailPage.webhookInput("onConnect")).toHaveValue(
-      "https://example.com/hooks/connect",
-    );
+    await expect(
+      detailPage
+        .webhookRow("onConnect")
+        .getByTitle("https://example.com/hooks/connect"),
+    ).toHaveAttribute("title", "https://example.com/hooks/connect");
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
   test("shows a field error for an invalid URL and does not save it", async () => {
+    await detailPage.webhooksTab.click();
     await detailPage.fillWebhookUrl("onSend", "not-a-url");
 
     await expect(detailPage.webhookInvalidUrlError).toBeVisible();
@@ -173,12 +177,14 @@ test.describe("Device Search", () => {
   let listPage: DevicesListPage;
   let targetId: string;
   let noiseId: string;
+  let noiseName: string;
   let targetName: string;
 
   test.beforeEach(async ({ page }) => {
     const target = createUniqueDevice();
     const noise = createUniqueDevice();
     targetName = target.name;
+    noiseName = noise.name;
     [targetId, noiseId] = await Promise.all([
       deviceApi.create(target.name).then((d) => d.id),
       deviceApi.create(noise.name).then((d) => d.id),
@@ -199,11 +205,14 @@ test.describe("Device Search", () => {
   });
 
   test("filters the list to the matching device and clears back to all", async () => {
+    await listPage.expectDeviceVisible(noiseName);
     await listPage.search(targetName);
+    await listPage.expectDeviceNotVisible(noiseName);
 
     await listPage.expectDeviceVisible(targetName);
 
     await listPage.clearSearch();
+    await listPage.expectDeviceVisible(noiseName);
     await listPage.expectDeviceVisible(targetName);
   });
 

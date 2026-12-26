@@ -208,6 +208,13 @@ export const queryKeys = {
   },
   accountWebhooks: {
     all: ["account-webhooks"] as const,
+    operations: (account: string, filter: object) =>
+      [
+        ...queryKeys.accountWebhooks.all,
+        "operations",
+        account,
+        filter,
+      ] as const,
     list: () => [...queryKeys.accountWebhooks.all, "list"] as const,
     /** What one of them never took. */
     failed: (id: string) =>

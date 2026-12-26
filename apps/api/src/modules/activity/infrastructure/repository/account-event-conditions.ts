@@ -25,4 +25,4 @@ export const ofChannels = (channels: readonly string[]): Prisma.Sql =>
 export const oncePerStart = Prisma.sql`NOT (e.type = 'chat.started' AND EXISTS (
   SELECT 1 FROM account_event o
   WHERE o.account_id = e.account_id AND o.contact_id = e.contact_id
-    AND o.type = e.type AND o.batch_id = e.batch_id AND o.id < e.id))`;
+    AND o.type = e.type AND o.batch_id = e.batch_id AND o.disposition IS DISTINCT FROM 'quarantined' AND o.id < e.id))`;

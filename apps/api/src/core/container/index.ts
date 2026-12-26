@@ -27,7 +27,7 @@ import { registerInstagramModule } from "@modules/instagram/instagram.module";
 import { registerPublicApiModule } from "@modules/public-api/public-api.module";
 import { registerWebhooksModule } from "@modules/webhooks/webhooks.module";
 import { IMailProvider } from "@shared/provider/mail-provider.interface";
-import { RetryLater } from "@shared/util/retry-later";
+import { EventInbox } from "@core/database/event-inbox";
 import type { IErrorReporter } from "@shared/provider/error-reporter.interface";
 import { FacadeErrorReporter } from "@core/service/error-reporter/facade-error-reporter";
 import { ConsoleMailProvider } from "@core/provider/mail/console-mail-provider";
@@ -127,7 +127,8 @@ container.registerSingleton<IErrorReporter>(
   DI_TOKENS.ErrorReporter,
   FacadeErrorReporter,
 );
-container.register(DI_TOKENS.RetryLater, { useValue: new RetryLater() });
+container.registerSingleton(EventInbox);
+container.register(DI_TOKENS.EventInbox, { useToken: EventInbox });
 
 // ── WhatsApp ──
 container.register<IContentCipher>(DI_TOKENS.SecretCipher, {

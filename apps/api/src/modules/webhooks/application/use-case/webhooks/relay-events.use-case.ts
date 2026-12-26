@@ -1,3 +1,5 @@
+import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
+import { checkedDeviceEvent } from "@modules/events/domain/value-object/device-event-contract";
 import { inject, injectable } from "tsyringe";
 import type {
   DeviceStatus,
@@ -77,6 +79,7 @@ export class RelayEventsUseCase {
     private readonly config: AppConfig,
     @inject(DI_TOKENS.WebhookQueue)
     private readonly queue: IWebhookQueue,
+    @inject(DI_TOKENS.LoggerProvider) private readonly logger?: ILoggerProvider,
   ) {}
 
   /** Whether there may be more. */
@@ -104,10 +107,13 @@ export class RelayEventsUseCase {
     // ahead, or this stream would stay pending forever.
     const toSeq = last?.seq ?? stream.lastSeq;
 
-    const context = await this.readContext(device, events);
+    const valid = events.flatMap(checkedDeviceEvent);
+    const disposition = new Map(events.map((e) => [e.seq, "quarantined"]));
+    const context = await this.readContext(device, valid);
     const created: NewDelivery[] = [];
     let cancelDisconnectsBefore: number | null = null;
-    for (const event of events) {
+    for (const event of valid) {
+      disposition.set(event.seq, "filtered");
       const content = this.convert(device, event, context);
       if (!content) continue;
       if (content.type === "device.connected") {
@@ -115,7 +121,9 @@ export class RelayEventsUseCase {
       }
       const hook = hookOf(content);
       // No URL: webhooks are optional.
+      disposition.set(event.seq, "unmatched");
       if (!device.webhooks[hook] || !device.webhookSecret) continue;
+      disposition.set(event.seq, "routed");
       created.push({
         hook,
         event: {
@@ -132,11 +140,31 @@ export class RelayEventsUseCase {
       deviceId,
       fromSeq: relayedSeq,
       toSeq,
+      publications: Array.from(disposition, ([seq, state]) => ({
+        seq,
+        disposition: state,
+      })),
       deliveries: created,
       cancelDisconnectsBefore,
     });
     // Each URL with new deliveries is asked for at its first one's time.
-    if (moved) await this.askDeliveries(deviceId, created);
+    if (moved) {
+      const quarantined = events.length - valid.length;
+      const missing = toSeq - relayedSeq - events.length;
+      const metrics = {
+        deviceId,
+        fromSeq: relayedSeq,
+        toSeq,
+        read: events.length,
+        deliveries: created.length,
+        quarantined,
+        missing,
+      };
+      if (quarantined || missing)
+        this.logger?.warn(metrics, "device events quarantined or missing");
+      else this.logger?.info(metrics, "device events relayed");
+      await this.askDeliveries(deviceId, created);
+    }
     return toSeq < stream.lastSeq || events.length === MAX_EVENTS;
   }
 

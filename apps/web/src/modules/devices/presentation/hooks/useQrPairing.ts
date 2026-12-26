@@ -42,10 +42,7 @@ export type QrPairingState =
  *  refresh once it ends. Every member must keep its identity between renders. */
 export interface QrPairingSource {
   /** Asks the API to start the session. Its own `onError` already toasts. */
-  connect: (callbacks: {
-    onSuccess: () => void;
-    onError: (error: unknown) => void;
-  }) => void;
+  connect: () => Promise<unknown>;
   /** Each attempt reads under its own key. */
   qrKey: (attempt: number) => QueryKey;
   fetchQr: (signal: AbortSignal) => Promise<DeviceQr>;
@@ -61,10 +58,10 @@ export interface QrPairingSource {
 export function useQrPairing(deviceId: string, isActive: boolean) {
   const refreshDevice = useRefreshDevice();
   const { mutate: refreshProfile } = useRefreshDeviceProfile(deviceId);
-  const { mutate: connectMutate } = useConnectDevice();
+  const { mutateAsync: connectMutate } = useConnectDevice();
   const source = useMemo<QrPairingSource>(
     () => ({
-      connect: (callbacks) => connectMutate(deviceId, callbacks),
+      connect: () => connectMutate(deviceId),
       qrKey: (attempt) => queryKeys.devices.qr(deviceId, attempt),
       fetchQr: (signal) => repositories.devices.getQr(deviceId, signal),
       onSettled: () => refreshDevice(deviceId),
@@ -92,7 +89,8 @@ export function useQrPairingSession(
   >("starting");
   const [attempt, setAttempt] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const connectStartedRef = useRef(false);
+  const activeAttempt = useRef(0);
+  const serial = useRef(0);
   /** Once connected, it stays so for this activation, whatever comes later:
    *  the poll stops and a later status never brings the QR back. */
   const [hasConnected, setHasConnected] = useState(false);
@@ -108,30 +106,35 @@ export function useQrPairingSession(
   const start = useCallback(() => {
     setPhase("starting");
     setHasConnected(false);
-    setAttempt((current) => current + 1);
-    connectStartedRef.current = true;
-    connect({
-      onSuccess: () => setPhase("started"),
-      // The mutation's onError already toasts.
-      onError: (error) => {
+    const current = ++serial.current;
+    activeAttempt.current = current;
+    setAttempt(current);
+    // Strict Mode can detach the mutation observer before the request finishes.
+    // Follow the request itself, ignoring results for closed or superseded attempts.
+    void connect().then(
+      () => {
+        if (activeAttempt.current === current) setPhase("started");
+      },
+      (error: unknown) => {
+        if (activeAttempt.current !== current) return;
         const gatewayDisabled =
           error instanceof AppError &&
           error.code === ErrorCodes.WA_GATEWAY_DISABLED;
         setPhase(gatewayDisabled ? "gatewayDisabled" : "failed");
       },
-    });
+    );
   }, [connect]);
 
   // Connect exactly once per activation; forget everything when it ends.
   useEffect(() => {
     if (!isActive) {
-      connectStartedRef.current = false;
+      activeAttempt.current = 0;
       setHasConnected(false);
       setQrDataUrl(null);
       setPhase("starting");
       return;
     }
-    if (connectStartedRef.current) return;
+    if (activeAttempt.current) return;
     start();
   }, [isActive, start]);
 

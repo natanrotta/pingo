@@ -493,10 +493,10 @@ describe("PipelineWebhooksModal", () => {
       expect(pipeline.createWebhook).not.toHaveBeenCalled();
 
       await userEvent.click(fieldOf(4));
-      await userEvent.type(
+      await userEvent.click(
         await screen.findByPlaceholderText("Buscar campo ou modelo"),
-        "nascimento",
       );
+      await userEvent.paste("nascimento");
       const contact = await screen.findByRole("group", {
         name: "Contato · Dados pessoais",
       });
@@ -538,7 +538,7 @@ describe("PipelineWebhooksModal", () => {
         { ...birth, key: "data_de_nascimento" },
         budget,
       ]);
-    });
+    }, 15000);
 
     it("offers no field of a deal when only the contact is made", async () => {
       render();

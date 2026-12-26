@@ -18,7 +18,7 @@ import {
   loggedText,
   makeOfficialContext,
 } from "@modules/whatsapp-official/test/official.sut";
-import type { RetryLater } from "@shared/util/retry-later";
+import type { IEventInbox } from "@shared/provider/event-inbox.interface";
 import { ApplyWebhookUseCase } from "./apply-webhook.use-case";
 
 const NOW = new Date("2025-01-01T12:00:00Z");
@@ -59,7 +59,7 @@ function setup(received: WebhookItem[]) {
     import: vi.fn<TemplateImportService["import"]>(),
     importLater: vi.fn<TemplateImportService["importLater"]>(),
   };
-  const retries = { schedule: vi.fn<RetryLater["schedule"]>() };
+  const retries = { schedule: vi.fn<IEventInbox["schedule"]>() };
   const reporter = mockErrorReporter();
   const sut = new ApplyWebhookUseCase(
     inbox,
@@ -67,7 +67,7 @@ function setup(received: WebhookItem[]) {
     templates,
     imports as unknown as TemplateImportService,
     logger,
-    retries as unknown as RetryLater,
+    retries,
     reporter,
   );
   return {
@@ -76,7 +76,7 @@ function setup(received: WebhookItem[]) {
     templates,
     imports,
     logger,
-    retries,
+    retries: { ...retries, retry: sut.retry.bind(sut) },
     reporter,
     execute: () => sut.execute(received),
   };
@@ -366,9 +366,13 @@ describe("ApplyWebhookUseCase", () => {
   });
 
   describe("what Pingo does not know yet", () => {
-    /** What `RetryLater` would run later. */
+    /** What `IEventInbox` would run later. */
     const again = (retries: ReturnType<typeof setup>["retries"]) =>
-      retries.schedule.mock.calls.map(([attempt]) => attempt);
+      retries.schedule.mock.calls.map(
+        ([input]) =>
+          () =>
+            retries.retry(input),
+      );
 
     it("the message of a status: Meta gets its answer, and only that status is tried again", async () => {
       const { execute, inbox, retries, accounts } = setup(
@@ -443,7 +447,7 @@ describe("ApplyWebhookUseCase", () => {
       expect(keys).toHaveLength(6);
       expect(keys.every((key) => typeof key === "string")).toBe(true);
       // One per message, status and number: the second delivery repeats them,
-      // and `RetryLater` schedules nothing for a key that still waits.
+      // and `IEventInbox` schedules nothing for a key that still waits.
       expect(new Set(keys).size).toBe(3);
       expect(keys.slice(3)).toEqual(keys.slice(0, 3));
     });
@@ -482,7 +486,7 @@ describe("ApplyWebhookUseCase", () => {
       await execute();
 
       accounts.findByPhoneNumberInternal.mockResolvedValue(null);
-      await expect(again(retries)[0]!()).resolves.toBe(true);
+      await expect(again(retries)[0]!()).resolves.toBe("ignored");
       expect(inbox.applyStatus).toHaveBeenCalledOnce();
     });
   });

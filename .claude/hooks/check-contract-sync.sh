@@ -90,17 +90,18 @@ BE_ROUTES_FILE="${TMPDIR_LOCAL}/be-routes.txt"
 # backticks inline in [[ =~ ]] are a parse error on 3.2.
 BASE_MAP="${TMPDIR_LOCAL}/base-map.txt"
 : > "${BASE_MAP}"
-mount_re='router\.use\([[:space:]]*"([^"]+)",[[:space:]]*([a-zA-Z0-9_]+)'
+# A feature guard may sit between the mount path and the router.
+mount_re='router\.use\([[:space:]]*"([^"]+)",(.*,[[:space:]]*)?[[:space:]]*([a-zA-Z0-9_]+Routes)[[:space:]]*,?[[:space:]]*\)'
 root_mount_re='router\.use\([[:space:]]*([a-zA-Z0-9_]+Routes)[[:space:]]*\)'
 while IFS= read -r line; do
   if [[ "${line}" =~ ${mount_re} ]]; then
-    printf '%s\t%s\n' "${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}" >> "${BASE_MAP}"
+    printf '%s\t%s\n' "${BASH_REMATCH[3]}" "${BASH_REMATCH[1]}" >> "${BASE_MAP}"
   elif [[ "${line}" =~ ${root_mount_re} ]]; then
     printf '%s\t/\n' "${BASH_REMATCH[1]}" >> "${BASE_MAP}"
   fi
 done < <(awk '
   # Join a mount that Prettier broke over several lines.
-  buf != "" { line=$0; sub(/^[[:space:]]+/, "", line); buf=buf line; if ($0 ~ /\)/ || ++n >= 5) { print buf; buf="" } next }
+  buf != "" { line=$0; sub(/^[[:space:]]+/, "", line); buf=buf line; if ($0 ~ /\)[[:space:]]*;?[[:space:]]*$/ || ++n >= 8) { print buf; buf="" } next }
   /router\.use\([[:space:]]*$/ { buf=$0; n=0; next }
   { print }
 ' "${ROUTES_INDEX}")

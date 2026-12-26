@@ -118,7 +118,7 @@
     "urlHelp": "Copy the agent URL and use it as the address of the MCP server. It is how Pingo knows who is acting.",
     "urlAfterSave": "The agent URL shows up here after you save.",
     "webhook": "Agent webhook",
-    "webhookHelp": "Optional. The webhook receives the selected events. Check data.eventTypes for their types. Without a URL, the agent fetches work through MCP. Saving a new URL shows the secret once.",
+    "webhookHelp": "Optional. The webhook receives the selected events. Check data.eventTypes for their types. Without a URL, the agent fetches work through MCP. Saving a new URL shows the secret once. When the URL changes, pending deliveries go to the new destination with their existing attempt count.",
     "active": "Agent on",
     "activeOn": "It can act and open requests.",
     "activeOff": "Everything it tries is refused. The approvals it asked for are cancelled and what waited in its queue is discarded.",
@@ -156,7 +156,7 @@
       "deletedDevice": "A device you chose was deleted and no longer tells the agent.",
       "noDevice": "Choose at least one device.",
       "decision": "Request approved, refused or expired",
-      "pull": "Without a webhook, the agent uses work_next and has 10 minutes to call work_done. Unconfirmed work returns to the queue for up to 8 attempts.",
+      "pull": "Without a webhook, the agent uses work_next and has 10 minutes to call work_done. Unconfirmed work returns to the queue for up to 3 attempts.",
       "confirmsDone": "It ends only when the agent confirms",
       "confirmsDoneHint": "Each delivery stays with it until it calls work_done. With no answer in 30 minutes, it shows as No answer. When off, it is enough that the webhook accepts it.",
       "waitingNote": "The notice of waiting chats only works on devices whose \"Scheduled webhook\" is on, in the Webhooks tab of the device. The limits are the ones set there."

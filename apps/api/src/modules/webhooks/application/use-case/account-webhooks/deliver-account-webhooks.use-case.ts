@@ -73,19 +73,24 @@ export class DeliverAccountWebhooksUseCase extends LineDeliverer<AccountWebhookW
     return super.mayPass(refusal) || mayBeSignedLater(refusal);
   }
 
-  protected override async settled(
-    { work }: WebhookDelivery<AccountWebhookWork>,
+  protected override async saveTerminal(
+    delivery: WebhookDelivery<AccountWebhookWork>,
     outcome: DeliveryOutcome,
-  ): Promise<void> {
-    if (outcome.delivered) {
-      await this.webhooks.recordDelivered(work);
-      return;
-    }
-    const paused = await this.webhooks.recordDead(work, {
-      gone: outcome.statusCode === GONE,
-      max: ACCOUNT_WEBHOOK_MAX_DEAD_IN_A_ROW,
-    });
+  ): Promise<boolean> {
+    const { work } = delivery;
+    if (outcome.delivered)
+      return this.webhooks.recordDelivered(work, delivery, outcome.statusCode);
+    const paused = await this.webhooks.recordDead(
+      work,
+      {
+        gone: outcome.statusCode === GONE,
+        max: ACCOUNT_WEBHOOK_MAX_DEAD_IN_A_ROW,
+      },
+      delivery,
+      outcome,
+    );
     if (paused) await this.warnAdmins(work, paused);
+    return paused !== false;
   }
 
   /** Only once: the pause happened. A mail that does not go out is not worth

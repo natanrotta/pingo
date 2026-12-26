@@ -46,6 +46,8 @@ export interface DeliveryFailure {
 
 /** A work whose delivery is over, and that nobody was told of. */
 export interface UnsettledWork extends AgentQueueRef {
+  cycle: number;
+  dispatchId: string | null;
   workId: string;
   attempts: number;
   /** Null: it was accepted. */
@@ -125,7 +127,13 @@ export interface IAgentWorksRepository {
     id: string,
     outcome: WorkOutcome,
     attempts: number,
-  ): Promise<boolean>;
+    policy: {
+      cycle: number;
+      dispatchId: string | null;
+      gone: boolean;
+      max: number;
+    },
+  ): Promise<boolean | "gone" | "failures">;
   /** Even late, when it is back in the queue. One that is done takes only the
    *  summary it does not have. False when there was nothing to change. */
   finish(
@@ -145,7 +153,15 @@ export interface IAgentWorksRepository {
   discardStale(now: Date): Promise<void>;
   /** What the line of the webhook left behind before this moment: the process
    *  died after it, or it was one that does not know the queue. */
-  listUnsettled(before: Date, limit: number): Promise<UnsettledWork[]>;
+  listUnsettled(
+    before: Date,
+    limit: number,
+    afterId?: string,
+  ): Promise<UnsettledWork[]>;
   /** The agents with a URL and something due. */
-  withWork(now: Date, limit: number): Promise<AgentQueueRef[]>;
+  withWork(
+    now: Date,
+    limit: number,
+    after?: AgentQueueRef,
+  ): Promise<AgentQueueRef[]>;
 }

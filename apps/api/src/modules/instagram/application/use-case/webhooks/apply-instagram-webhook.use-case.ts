@@ -16,7 +16,10 @@ import type { InstagramWebhookItem } from "@modules/instagram/domain/value-objec
 import { AppError, isTransientError } from "@shared/error";
 import type { IErrorReporter } from "@shared/provider/error-reporter.interface";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
-import type { RetryLater } from "@shared/util/retry-later";
+import type {
+  IEventInbox,
+  DeferredEvent,
+} from "@shared/provider/event-inbox.interface";
 
 /** `unknown`: it is about a message, or the result of a send, that is not
  *  saved yet, and may be in a moment. */
@@ -63,8 +66,8 @@ export class ApplyInstagramWebhookUseCase {
     private readonly logger: ILoggerProvider,
     @inject(DI_TOKENS.InstagramApiService)
     private readonly instagram: InstagramApiService,
-    @inject(DI_TOKENS.RetryLater)
-    private readonly retries: RetryLater,
+    @inject(DI_TOKENS.EventInbox)
+    private readonly retries: IEventInbox,
     @inject(DI_TOKENS.ErrorReporter)
     private readonly reporter: IErrorReporter,
   ) {}
@@ -77,11 +80,27 @@ export class ApplyInstagramWebhookUseCase {
       ...items.filter(asksMeta),
     ];
     for (const item of ordered) {
+      let missing = false;
       try {
-        if ((await this.apply(item, find)) === "unknown") this.applyLater(item);
+        missing = (await this.apply(item, find)) === "unknown";
       } catch (error) {
         if (isTransientError(error)) transient ??= { error };
         else await this.skip(item, error, find);
+      }
+      // Never convert a failure to persist into a successful acknowledgement.
+      if (missing && "accountId" in item) {
+        const target = await find(item.accountId);
+        if (target)
+          await this.retries.schedule(
+            {
+              source: "instagram",
+              accountId: target.accountId,
+              targetId: target.deviceId,
+              kind: item.kind,
+              payload: item,
+            },
+            retryKey(item),
+          );
       }
     }
     if (transient) throw transient.error;
@@ -140,29 +159,29 @@ export class ApplyInstagramWebhookUseCase {
     );
   }
 
-  /**
-   * Meta is not made to wait, nor to send it again: the item alone is tried a
-   * few more times, in memory. Most of them never come, so it is then given
-   * up without a word, and a restart loses it. One that already waits is not
-   * scheduled again when Meta delivers it again.
-   */
-  private applyLater(item: InstagramWebhookItem): void {
-    this.retries.schedule(async () => {
-      try {
-        const find: FindTarget = (instagramId) =>
-          this.accounts.findByInstagramIdInternal(instagramId);
-        return (await this.apply(item, find)) !== "unknown";
-      } catch (error) {
-        this.logger.warn(
-          {
-            kind: item.kind,
-            error: error instanceof Error ? error.name : "unknown",
-          },
-          "an item of an Instagram webhook could not be applied again",
-        );
-        return false;
-      }
-    }, retryKey(item));
+  async retry(event: DeferredEvent): Promise<boolean | "ignored"> {
+    const item = event.payload as InstagramWebhookItem;
+    if (!("accountId" in item)) return "ignored";
+    try {
+      const target = await this.accounts.findByInstagramIdInternal(
+        item.accountId,
+      );
+      if (
+        target?.deviceId !== event.targetId ||
+        target.accountId !== event.accountId
+      )
+        return "ignored";
+      return (await this.apply(item, async () => target)) !== "unknown";
+    } catch (error) {
+      this.logger.warn(
+        {
+          kind: item.kind,
+          error: error instanceof Error ? error.name : "unknown",
+        },
+        "deferred webhook could not be applied",
+      );
+      return false;
+    }
   }
 
   private async apply(
@@ -431,7 +450,7 @@ function retryKey(item: InstagramWebhookItem): string | undefined {
     case "edit":
       return `edit:${item.accountId}:${item.mid}:${item.occurredAt.getTime()}`;
     case "reaction":
-      return `reaction:${item.accountId}:${item.peer}:${item.mid}:${item.emoji}`;
+      return JSON.stringify(item);
     default:
       return undefined;
   }

@@ -43,6 +43,7 @@ describe("UpdateAccountWebhookUseCase", () => {
       "account-1",
       "webhook-1",
       change,
+      "user-1",
     );
     expect(queue.deliver).not.toHaveBeenCalled();
   });

@@ -23,13 +23,19 @@ export async function observeJob(
     ageMs: Math.max(0, start - attempt.createdOn.getTime()),
     delayMs: Math.max(0, start - attempt.startAfter.getTime()),
   };
+  const context: {
+    parentJobId: string;
+    parentAttempt: number;
+    rescheduled?: boolean;
+  } = { parentJobId: attempt.id, parentAttempt: metrics.attempt };
   try {
-    await operationContext.run(
-      { parentJobId: attempt.id, parentAttempt: metrics.attempt },
-      run,
-    );
+    await operationContext.run(context, run);
     logger.info(
-      { ...metrics, durationMs: Date.now() - start, outcome: "completed" },
+      {
+        ...metrics,
+        durationMs: Date.now() - start,
+        outcome: context.rescheduled ? "rescheduled" : "completed",
+      },
       "job finished",
     );
   } catch (error) {

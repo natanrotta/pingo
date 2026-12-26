@@ -38,6 +38,7 @@ describe.skipIf(noTestDatabase)(
         deviceId: device.deviceId,
         fromSeq,
         toSeq,
+        publications: [],
         deliveries,
         cancelDisconnectsBefore,
       });
@@ -63,6 +64,41 @@ describe.skipIf(noTestDatabase)(
       });
     });
     afterEach(() => device.remove());
+
+    it("checks every device fact before committing the cursor", async () => {
+      await expect(
+        sut.fanOut({
+          deviceId: device.deviceId,
+          fromSeq: 0,
+          toSeq: 1,
+          publications: [{ seq: 1, disposition: "routed" }],
+          deliveries: [delivery(1)],
+          cancelDisconnectsBefore: null,
+        }),
+      ).rejects.toThrow();
+      expect((await sut.findStream(device.deviceId))!.relayedSeq).toBe(0);
+      expect(await claim()).toBeNull();
+    });
+    it("never reserves a delivery whose lease would outlive its payload", async () => {
+      await fanOut(0, 1, [delivery(1)]);
+      await prisma.webhook_delivery.updateMany({
+        where: { device_id: device.deviceId },
+        data: { created_at: new Date(Date.now() - 7 * 86400000 + 30000) },
+      });
+      expect((await claim())?.terminalFailure).toBe("expired");
+      expect(await claim()).toBeNull();
+      const snapshot = await sut.operations(device.accountId, {
+        view: "history",
+      });
+      expect(snapshot.items).toMatchObject([
+        {
+          destination: "device",
+          attempt: 0,
+          error: "expired",
+          state: "expired",
+        },
+      ]);
+    });
 
     it("fans each event out once, even with two processes", async () => {
       const results = await Promise.all([

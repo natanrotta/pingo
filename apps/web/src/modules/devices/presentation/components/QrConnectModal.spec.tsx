@@ -24,6 +24,16 @@ beforeEach(() => {
 });
 
 describe("QrConnectModal", () => {
+  it("keeps the failed connection visible after Strict Mode replays effects", async () => {
+    devices.connect.mockRejectedValueOnce(new Error("offline"));
+    renderWithProviders(modal(true), { reactStrictMode: true });
+    expect(
+      await screen.findByRole("button", { name: "Tentar de novo" }),
+    ).toBeInTheDocument();
+    expect(devices.connect).toHaveBeenCalledTimes(1);
+    expect(devices.getQr).not.toHaveBeenCalled();
+  });
+
   it("closes once the device is connected", async () => {
     devices.getQr.mockResolvedValue({ status: "CONNECTED", qr: null });
     renderWithProviders(modal(true));

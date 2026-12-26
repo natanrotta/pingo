@@ -19,11 +19,16 @@ const SETUP = {
   callbackUrl: "https://pingo.example.com/api/instagram/webhook",
   verifyToken: "e2e-instagram-verify-token",
   fields: ["messages", "comments", "mentions"],
-  login: { appId: "e2e-app", configId: "e2e-config", graphVersion: "v27.0" },
+  login: {
+    appId: "e2e-app",
+    configId: "e2e-config",
+    graphVersion: "v27.0",
+    grant: "code",
+  },
 };
-/** Not real, but the API would accept how they look. */
-const LOGIN_TOKEN = "fake-e2e-login-token-0001";
-const NEW_LOGIN_TOKEN = "fake-e2e-login-token-0002";
+const SIGNUP_ID = "0e2e0000-0000-4000-8000-00000000b012";
+const LOGIN_CODE = "fake-e2e-login-code-0001";
+const NEW_LOGIN_CODE = "fake-e2e-login-code-0002";
 
 async function mockSetup(page: Page, overrides: Partial<typeof SETUP> = {}) {
   await page.route("**/api/instagram/setup", (route) =>
@@ -57,21 +62,26 @@ test.describe("Instagram Device Registration", () => {
   }) => {
     await mockSetup(page);
     await mockDevice(page, { status: "PENDING_WEBHOOK", firstWebhookAt: null });
-    await listPage.stubFacebookLogin({ accessToken: LOGIN_TOKEN });
-    await page.route("**/api/instagram/signup/accounts", (route) =>
-      route.fulfill({
+    await listPage.stubFacebookLogin({ code: LOGIN_CODE });
+    let proof: unknown;
+    await page.route("**/api/instagram/signup/accounts", (route) => {
+      proof = route.request().postDataJSON();
+      return route.fulfill({
         json: {
           ok: true,
-          data: [
-            {
-              instagramId: DEVICE.instagramId,
-              username: "loja",
-              pageName: "Loja",
-            },
-          ],
+          data: {
+            signupId: SIGNUP_ID,
+            accounts: [
+              {
+                instagramId: DEVICE.instagramId,
+                username: "loja",
+                pageName: "Loja",
+              },
+            ],
+          },
         },
-      }),
-    );
+      });
+    });
     let body: unknown;
     await page.route("**/api/instagram/signup", (route) => {
       body = route.request().postDataJSON();
@@ -91,10 +101,11 @@ test.describe("Instagram Device Registration", () => {
 
     await expect(listPage.secretValueField).toHaveValue("e2e-instagram-secret");
     await expect(listPage.nextSteps).toBeVisible();
+    expect(proof).toEqual({ code: LOGIN_CODE });
     expect(body).toEqual({
       name: "loja",
       instagramId: DEVICE.instagramId,
-      accessToken: LOGIN_TOKEN,
+      signupId: SIGNUP_ID,
     });
 
     await listPage.goToDeviceFromSecret();
@@ -107,9 +118,11 @@ test.describe("Instagram Device Registration", () => {
     page,
   }) => {
     await mockSetup(page);
-    await listPage.stubFacebookLogin({ accessToken: LOGIN_TOKEN });
+    await listPage.stubFacebookLogin({ code: LOGIN_CODE });
     await page.route("**/api/instagram/signup/accounts", (route) =>
-      route.fulfill({ json: { ok: true, data: [] } }),
+      route.fulfill({
+        json: { ok: true, data: { signupId: SIGNUP_ID, accounts: [] } },
+      }),
     );
     let created = 0;
     await page.route("**/api/instagram/signup", (route) => {
@@ -153,30 +166,47 @@ test.describe("Instagram Device Detail", () => {
     page,
   }) => {
     await mockDevice(page);
-    let body: unknown;
+    const updates: unknown[] = [];
+    let webhooks = DEVICE.webhooks;
     await page.route(`**/api/devices/${DEVICE.id}/webhooks`, (route) => {
-      body = route.request().postDataJSON();
-      return route.fulfill({ json: { ok: true, data: DEVICE } });
+      const update = route.request().postDataJSON();
+      updates.push(update);
+      webhooks = { ...webhooks, ...update };
+      return route.fulfill({
+        json: { ok: true, data: { ...DEVICE, webhooks } },
+      });
     });
     await detailPage.goto(DEVICE.id);
 
     await expect(page.getByText(`@${DEVICE.username}`)).toBeVisible();
     await expect(page.getByText(DEVICE.instagramId)).toBeVisible();
     await expect(detailPage.connectButton).toBeHidden();
-    await expect(detailPage.webhookInput("onConnect")).toBeHidden();
+    await detailPage.webhooksTab.click();
+    await expect(detailPage.webhookRow("onConnect")).toHaveCount(0);
 
     await detailPage.fillWebhookUrl(
       "onComment",
       "https://example.com/comments",
     );
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
-    expect(body).toEqual({
-      onReceive: null,
-      onSend: null,
-      onMessageStatus: null,
-      onComment: "https://example.com/comments",
-      onMention: null,
-    });
+    await detailPage.fillWebhookUrl(
+      "onMention",
+      "https://example.com/mentions",
+    );
+    await expect(
+      detailPage
+        .webhookRow("onMention")
+        .getByTitle("https://example.com/mentions"),
+    ).toBeVisible();
+    await expect(
+      detailPage
+        .webhookRow("onComment")
+        .getByTitle("https://example.com/comments"),
+    ).toBeVisible();
+    expect(updates).toEqual([
+      { onComment: "https://example.com/comments" },
+      { onMention: "https://example.com/mentions" },
+    ]);
   });
 
   test("a new login with Facebook renews the token", async ({ page }) => {
@@ -186,7 +216,7 @@ test.describe("Instagram Device Detail", () => {
       statusReason: "auth_invalid",
     });
     await new DevicesListPage(page).stubFacebookLogin({
-      accessToken: NEW_LOGIN_TOKEN,
+      code: NEW_LOGIN_CODE,
     });
     let body: unknown;
     await page.route(
@@ -204,7 +234,7 @@ test.describe("Instagram Device Detail", () => {
     await detailPage.reloginButton.click();
 
     await expect(detailPage.tokenRenewedToast).toBeVisible();
-    expect(body).toEqual({ accessToken: NEW_LOGIN_TOKEN });
+    expect(body).toEqual({ code: NEW_LOGIN_CODE });
   });
 
   // ── Negative path ──────────────────────────────────────────────────────

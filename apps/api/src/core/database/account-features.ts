@@ -17,6 +17,7 @@ export const activeDevice = (
 });
 export const canDeliverWebhook = Prisma.sql`EXISTS (
  SELECT 1 FROM device d
+ JOIN account a ON a.id=d.account_id AND a.deleted_at IS NULL
  JOIN account_feature channel ON channel.account_id=d.account_id
    AND channel.key=CASE WHEN d.type='WHATSAPP' THEN 'WHATSAPP_QR' ELSE d.type::text END
  JOIN account_feature hooks ON hooks.account_id=d.account_id AND hooks.key='DEVICE_WEBHOOKS'

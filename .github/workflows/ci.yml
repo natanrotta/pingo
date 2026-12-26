@@ -53,6 +53,17 @@ jobs:
       - name: Build web
         run: yarn build:web
 
+      # Exercise the Workers packaging path without needing a Cloudflare token.
+      # The separate Cloudflare check still verifies the remote deployment.
+      - name: Validate Cloudflare Workers bundle
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -s apps/web/dist/index.html
+          test -s apps/web/dist/version.json
+          npx --yes wrangler@4.177.0 versions upload --dry-run
+          npx --yes wrangler@4.177.0 deploy --dry-run
+
       # The workflows lint themselves — the same actionlint the repo runs
       # locally, from the maintainer's official image.
       - name: actionlint

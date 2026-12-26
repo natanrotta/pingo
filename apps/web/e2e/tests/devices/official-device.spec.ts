@@ -19,9 +19,14 @@ const SETUP = {
   callbackUrl: "https://pingo.example.com/api/official/webhook",
   verifyToken: "e2e-verify-token",
   fields: ["messages", "message_template_status_update"],
-  login: { appId: "e2e-app", configId: "e2e-config", graphVersion: "v27.0" },
+  login: {
+    appId: "e2e-app",
+    configId: "e2e-config",
+    graphVersion: "v27.0",
+    grant: "token",
+  },
 };
-/** Not real, but the API would accept how they look. */
+const SIGNUP_ID = "0e2e0000-0000-4000-8000-00000000b012";
 const LOGIN_TOKEN = "fake-e2e-login-token-0001";
 const NEW_LOGIN_TOKEN = "fake-e2e-login-token-0002";
 
@@ -58,21 +63,26 @@ test.describe("Official Device Registration", () => {
     await mockSetup(page);
     await mockDevice(page, { status: "PENDING_WEBHOOK", firstWebhookAt: null });
     await listPage.stubFacebookLogin({ accessToken: LOGIN_TOKEN });
-    await page.route("**/api/official/signup/numbers", (route) =>
-      route.fulfill({
+    let proof: unknown;
+    await page.route("**/api/official/signup/numbers", (route) => {
+      proof = route.request().postDataJSON();
+      return route.fulfill({
         json: {
           ok: true,
-          data: [
-            {
-              businessId: DEVICE.wabaId,
-              phoneId: DEVICE.phoneNumberId,
-              displayPhoneNumber: "+55 11 99999-0000",
-              verifiedName: DEVICE.name,
-            },
-          ],
+          data: {
+            signupId: SIGNUP_ID,
+            numbers: [
+              {
+                businessId: DEVICE.wabaId,
+                phoneId: DEVICE.phoneNumberId,
+                displayPhoneNumber: "+55 11 99999-0000",
+                verifiedName: DEVICE.name,
+              },
+            ],
+          },
         },
-      }),
-    );
+      });
+    });
     let body: unknown;
     await page.route("**/api/official/signup", (route) => {
       body = route.request().postDataJSON();
@@ -92,9 +102,10 @@ test.describe("Official Device Registration", () => {
 
     await expect(listPage.secretValueField).toHaveValue("e2e-webhook-secret");
     await expect(listPage.nextSteps).toBeVisible();
+    expect(proof).toEqual({ accessToken: LOGIN_TOKEN });
     expect(body).toEqual({
       name: DEVICE.name,
-      accessToken: LOGIN_TOKEN,
+      signupId: SIGNUP_ID,
       businessId: DEVICE.wabaId,
       phoneId: DEVICE.phoneNumberId,
     });
@@ -158,7 +169,8 @@ test.describe("Official Device Detail", () => {
     await expect(page.getByText(DEVICE.wabaId)).toBeVisible();
     await expect(detailPage.connectButton).toBeHidden();
     await expect(detailPage.disconnectButton).toBeHidden();
-    await expect(detailPage.webhookInput("onConnect")).toBeHidden();
+    await detailPage.webhooksTab.click();
+    await expect(detailPage.webhookRow("onConnect")).toHaveCount(0);
 
     await detailPage.fillWebhookUrl(
       "onMessageStatus",
@@ -166,8 +178,6 @@ test.describe("Official Device Detail", () => {
     );
     await expect(detailPage.webhooksSavedToast).toBeVisible({ timeout: 10000 });
     expect(body).toEqual({
-      onReceive: null,
-      onSend: null,
       onMessageStatus: "https://example.com/statuses",
     });
   });
@@ -182,7 +192,12 @@ test.describe("Official Device Detail", () => {
       return route.fulfill({ json: { ok: true, data: DEVICE } });
     });
     await detailPage.goto(DEVICE.id);
-    await expect(detailPage.waitingSection).toContainText(/24 (horas|hours)/);
+    await detailPage.webhooksTab.click();
+    // Chakra draws the switch over the native checkbox.
+    await detailPage.waitingToggle.press("Space");
+    await expect(detailPage.waitingToggle).toBeChecked();
+    await detailPage.waitingRulesButton.click();
+    await expect(detailPage.waitingSection).toContainText(/24 (horas|hours)/i);
 
     await detailPage.waitingUrlInput.fill("https://example.com/waiting");
     await detailPage.waitingMaxChatsInput.fill("3");

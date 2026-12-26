@@ -1,4 +1,8 @@
 import type {
+  EventOperations,
+  EventOperationsFilter,
+} from "@pingo/shared-types";
+import type {
   AccountEventType,
   ResendAllDeliveriesDTO,
   TestAccountWebhookDTO,
@@ -16,6 +20,15 @@ import type {
 import type { AccountWebhookRepository } from "@/modules/webhooks/domain/repositories/AccountWebhookRepository";
 
 export class HttpAccountWebhookRepository implements AccountWebhookRepository {
+  operations(
+    filter: EventOperationsFilter,
+    signal?: AbortSignal,
+  ): Promise<EventOperations> {
+    return httpClient.get<never, EventOperations>(
+      "/account-webhooks/operations",
+      { params: filter, signal },
+    );
+  }
   list(signal?: AbortSignal): Promise<AccountWebhook[]> {
     return httpClient.get<never, AccountWebhook[]>("/account-webhooks", {
       signal,
@@ -64,10 +77,13 @@ export class HttpAccountWebhookRepository implements AccountWebhookRepository {
   }
 
   async resend(id: string, deliveryId?: string): Promise<number> {
-    const path = deliveryId ? `/${deliveryId}/resend` : "/resend";
-    const { resent } = await httpClient.post<never, ResendAllDeliveriesDTO>(
-      `/account-webhooks/${id}/deliveries${path}`,
-    );
+    const { resent } = deliveryId
+      ? await httpClient.post<never, ResendAllDeliveriesDTO>(
+          `/account-webhooks/${id}/deliveries/${deliveryId}/resend`,
+        )
+      : await httpClient.post<never, ResendAllDeliveriesDTO>(
+          `/account-webhooks/${id}/deliveries/resend`,
+        );
     return resent;
   }
 }

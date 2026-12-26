@@ -1,8 +1,13 @@
+import { recoverPages } from "@shared/util/recovery";
 import { inject, injectable } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { AgentQueueNotifier } from "@modules/ai-actions/application/service/agent-queue-notifier";
 import type { IAgentQueueJobs } from "@modules/ai-actions/domain/provider/agent-queue-jobs.interface";
-import type { IAgentWorksRepository } from "@modules/ai-actions/domain/repository/agent-works-repository.interface";
+import type {
+  AgentQueueRef,
+  UnsettledWork,
+  IAgentWorksRepository,
+} from "@modules/ai-actions/domain/repository/agent-works-repository.interface";
 import { SettleAgentWorkUseCase } from "./settle-agent-work.use-case";
 
 /** Agents looked at by one sweep. */
@@ -30,14 +35,34 @@ export class SweepAgentWorksUseCase {
   async execute(): Promise<void> {
     const now = new Date();
     const over = new Date(now.getTime() - UNSETTLED_AFTER_MS);
-    for (const work of await this.works.listUnsettled(over, UNSETTLED_LIMIT)) {
-      await this.settle.execute(work);
-    }
-    await this.works.expire(now);
-    await this.works.discardStale(now);
-    for (const queue of await this.works.withWork(now, SWEEP_LIMIT)) {
-      await this.jobs.dispatch(queue);
-    }
-    await this.notifier.loops();
+    // A broken destination must not prevent expiry or the other queues waking.
+    let failure: unknown;
+    const step = async (run: () => Promise<void>) => {
+      try {
+        await run();
+      } catch (error) {
+        failure ??= error;
+      }
+    };
+    await step(() =>
+      recoverPages<UnsettledWork>(
+        UNSETTLED_LIMIT,
+        (after) =>
+          this.works.listUnsettled(over, UNSETTLED_LIMIT, after?.workId),
+        (work) => this.settle.execute(work),
+        1,
+      ),
+    );
+    await step(() => this.works.expire(now));
+    await step(() => this.works.discardStale(now));
+    await step(() =>
+      recoverPages<AgentQueueRef>(
+        SWEEP_LIMIT,
+        (after) => this.works.withWork(now, SWEEP_LIMIT, after),
+        (queue) => this.jobs.dispatch(queue),
+      ),
+    );
+    await step(() => this.notifier.loops());
+    if (failure) throw failure;
   }
 }

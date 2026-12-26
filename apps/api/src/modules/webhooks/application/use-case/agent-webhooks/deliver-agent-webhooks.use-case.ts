@@ -87,7 +87,7 @@ export class DeliverAgentWebhooksUseCase extends LineDeliverer<AgentWork> {
   }
 
   protected override async settled(
-    { work, event, attempts }: WebhookDelivery<AgentWork>,
+    { work, event, attempts, cycle, dispatchId }: WebhookDelivery<AgentWork>,
     outcome: DeliveryOutcome,
   ): Promise<void> {
     const { accountId, agentId } = work;
@@ -103,6 +103,8 @@ export class DeliverAgentWebhooksUseCase extends LineDeliverer<AgentWork> {
         accountId,
         agentId,
         workId,
+        cycle,
+        dispatchId,
         attempts,
         failure,
       });

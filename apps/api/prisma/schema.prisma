@@ -170,6 +170,9 @@ model account {
   account_webhooks         account_webhook[]
   agent_works              agent_work[]
   delivery_attempts        delivery_attempt[]
+  deferred_events          event_inbox[]
+  destination_revisions    destination_revision[]
+  lead_receipts            lead_receipt[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -568,16 +571,19 @@ model device_event_stream {
 /// (`append-device-event.ts`). `payload` has ids and statuses, never message
 /// content.
 model device_event {
-  device_id  String
-  seq        Int
-  type       String
-  payload    Json
-  created_at DateTime @default(now())
+  published_at DateTime?
+  disposition  String?
+  device_id    String
+  seq          Int
+  type         String
+  payload      Json
+  created_at   DateTime  @default(now())
 
   device device @relation(fields: [device_id], references: [id], onDelete: Cascade)
 
   @@id([device_id, seq])
   @@index([created_at])
+  @@index([device_id, created_at(sort: Desc), seq(sort: Desc)], map: "device_event_timeline_idx")
   @@map("device_event")
 }
 
@@ -923,6 +929,8 @@ model scheduled_message {
 /// `device_event_stream.relayed_seq`, so an event is fanned out exactly once.
 /// The URL and the secret are read from the device at delivery time.
 model webhook_delivery {
+  dispatch_id        String?
+  cycle              Int                     @default(1)
   claim_id           String?
   id                 String                  @id @default(uuid())
   /// Where it goes, exactly one of the three (`webhook_delivery_destination_chk`).
@@ -2091,10 +2099,13 @@ model crm_event {
 /// `account_event_stage_moved_idx` (hand-written, partial): the stage moves of
 /// an account by date, for the pipeline report.
 model account_event {
-  id                String   @id
+  batch_event_id    String?
+  published_at      DateTime?
+  disposition       String?
+  id                String    @id
   account_id        String
   /// The order it was written in. None on the rows older than the column.
-  ordinal           BigInt?  @default(autoincrement())
+  ordinal           BigInt?   @default(autoincrement())
   /// Its position in the account. Empty until the relay gives it, after the
   /// commit, so no write waits for another.
   seq               Int?
@@ -2116,9 +2127,9 @@ model account_event {
   /// one at most).
   assignee_user_id  String?
   assignee_agent_id String?
-  payload           Json     @default("{}")
+  payload           Json      @default("{}")
   occurred_at       DateTime
-  created_at        DateTime @default(now())
+  created_at        DateTime  @default(now())
 
   account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   works   agent_work_event[]
@@ -2128,6 +2139,7 @@ model account_event {
   @@unique([account_id, seq])
   @@index([account_id, deal_id, occurred_at(sort: Desc), id])
   @@index([account_id, contact_id, occurred_at(sort: Desc), id])
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)], map: "account_event_timeline_idx")
   @@map("account_event")
 }
 
@@ -2135,39 +2147,41 @@ model account_event {
 /// Kept for good (it holds only ids): it links what woke an agent to what the
 /// agent did.
 model agent_work {
-  id           String    @id @default(uuid())
-  account_id   String
-  agent_id     String
+  dispatch_id           String?
+  cycle                 Int       @default(1)
+  id                    String    @id @default(uuid())
+  account_id            String
+  agent_id              String
   /// `AgentWorkSubjectType` (`agent_work_subject_chk`).
-  subject_type String
-  subject_id   String
+  subject_type          String
+  subject_id            String
   /// `gathering`, `held` (the brake), `queued` (waits its turn, takes no more
   /// events), `sending` (its delivery is in the line of the webhook),
   /// `delivered` (the agent has it until `expires_at`), `done`, `no_answer`,
   /// `failed`, `discarded` (`agent_work_status_chk`).
-  status       String
+  status                String
   /// Only work_done sets confirmed_at. Older HTTP-only receipts remain unconfirmed.
-  confirmed_at DateTime?
+  confirmed_at          DateTime?
   requires_confirmation Boolean?
   /// All events, including any that since aged out of the log.
-  event_count  Int
+  event_count           Int
   /// The type of every event, each once, in order.
-  event_types  String[]  @default([])
+  event_types           String[]  @default([])
   /// It goes from here on; a new event puts it off, up to `gather_until`.
-  due_at       DateTime
-  gather_until DateTime?
-  attempts     Int       @default(0)
+  due_at                DateTime
+  gather_until          DateTime?
+  attempts              Int       @default(0)
   /// `webhook` or `pull` (`work_next`): how it was last given.
-  via          String?
-  sent_at      DateTime?
-  expires_at   DateTime?
-  delivered_at DateTime?
-  finished_at  DateTime?
-  error        String?
+  via                   String?
+  sent_at               DateTime?
+  expires_at            DateTime?
+  delivered_at          DateTime?
+  finished_at           DateTime?
+  error                 String?
   /// What the agent wrote when it finished.
-  summary      String?
-  created_at   DateTime  @default(now())
-  updated_at   DateTime  @updatedAt
+  summary               String?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
 
   account account            @relation(fields: [account_id], references: [id], onDelete: Cascade)
   agent   agent              @relation(fields: [agent_id, account_id], references: [id, account_id], onDelete: Cascade)
@@ -2714,6 +2728,11 @@ model bulk_operation {
 
 /// Operational metadata only. Survives removal of the temporary body.
 model delivery_attempt {
+  scope_captured Boolean   @default(false)
+  scope_types    String[]  @default([])
+  scope_channels String[]  @default([])
+  reserved       Boolean   @default(false)
+  cycle          Int?
   id             String    @id
   account_id     String
   destination    String
@@ -2731,4 +2750,52 @@ model delivery_attempt {
 
   @@index([account_id, destination_id, event_id, started_at(sort: Desc), id(sort: Desc)], map: "delivery_attempt_history_idx")
   @@index([finished_at], map: "delivery_attempt_finished_idx")
+  @@index([account_id, finished_at], map: "delivery_attempt_account_finished_idx")
+  @@index([account_id, started_at(sort: Desc), id(sort: Desc)], map: "delivery_attempt_account_time_idx")
+}
+
+/// Only verified events waiting on a missing dependency. Sealed until settled.
+model event_inbox {
+  id          String    @id
+  account_id  String
+  source      String
+  target_id   String
+  kind        String
+  body        String?
+  state       String    @default("waiting")
+  attempts    Int       @default(1)
+  due_at      DateTime
+  created_at  DateTime  @default(now())
+  finished_at DateTime?
+  account     account   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([state, due_at, id], map: "event_inbox_due_idx")
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)], map: "event_inbox_account_idx")
+  @@index([finished_at], map: "event_inbox_finished_idx")
+}
+
+model lead_receipt {
+  id          String   @id
+  account_id  String
+  fingerprint String
+  result      String?
+  created_at  DateTime @default(now())
+  account     account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([created_at], map: "lead_receipt_created_idx")
+}
+
+model destination_revision {
+  id             BigInt   @id @default(autoincrement())
+  account_id     String
+  destination    String
+  destination_id String
+  hook           String?
+  operator_id    String?
+  reason         String
+  created_at     DateTime @default(dbgenerated("(clock_timestamp() AT TIME ZONE 'UTC'::text)"))
+  account        account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, created_at(sort: Desc), id(sort: Desc)], map: "destination_revision_account_idx")
+  @@index([created_at], map: "destination_revision_time_idx")
 }

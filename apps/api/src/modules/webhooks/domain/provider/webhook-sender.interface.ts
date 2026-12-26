@@ -1,6 +1,7 @@
 import type { WebhookEvent } from "../entity/webhook-event";
 
 export interface WebhookRequest {
+  beforePost?: () => Promise<boolean>;
   url: string;
   /** The device's own secret, which signs the body. */
   secret: string;
@@ -19,7 +20,8 @@ export type WebhookResult =
       retryable: boolean;
       retryAfterMs?: number;
       statusCode: number | null;
-      error: "timeout" | "network_error" | "blocked_url" | "http_error";
+      error:
+        "timeout" | "network_error" | "blocked_url" | "http_error" | "stale";
     };
 
 /** Signs and POSTs an event ONCE. It never throws: the caller decides about the

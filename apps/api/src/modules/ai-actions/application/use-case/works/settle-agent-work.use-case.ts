@@ -19,6 +19,8 @@ const GONE = 410;
 
 export interface SettleAgentWorkInput extends AgentQueueRef {
   workId: string;
+  cycle: number;
+  dispatchId: string | null;
   attempts: number;
   /** Null: its URL accepted it. */
   failure: DeliveryFailure | null;
@@ -47,6 +49,8 @@ export class SettleAgentWorkUseCase {
     accountId,
     agentId,
     workId,
+    cycle,
+    dispatchId,
     attempts,
     failure,
   }: SettleAgentWorkInput): Promise<void> {
@@ -60,22 +64,17 @@ export class SettleAgentWorkUseCase {
       : agent?.confirmsDone
         ? { state: "delivered", expiresAt: new Date(Date.now() + ANSWER_MS) }
         : { state: "done" };
-    const settled = await this.works.settle(queue, workId, outcome, attempts);
-
-    if (!failure) {
-      await this.agents.recordAccepted(accountId, agentId);
-      // The agent finished it meanwhile: the last attempt says nothing of it.
-    } else if (settled && !hasNoUrl) {
-      const max = ACCOUNT_WEBHOOK_MAX_DEAD_IN_A_ROW;
-      const paused = await this.agents.recordDead(accountId, agentId, {
-        gone: failure.statusCode === GONE,
-        max,
-      });
-      if (paused) {
-        await this.works.discard(queue, "paused");
-        if (agent) await this.notifier.paused(agent, paused, max);
-        return;
-      }
+    const max = ACCOUNT_WEBHOOK_MAX_DEAD_IN_A_ROW;
+    const result = await this.works.settle(queue, workId, outcome, attempts, {
+      cycle,
+      dispatchId,
+      max,
+      gone: failure?.statusCode === GONE,
+    });
+    if (typeof result === "string") {
+      await this.works.discard(queue, "paused");
+      if (agent) await this.notifier.paused(agent, result, max);
+      return;
     }
     await this.jobs.dispatch(queue);
   }

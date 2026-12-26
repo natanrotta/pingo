@@ -1,0 +1,13 @@
+[Unit]
+Description=Pingo event queues and delivery integrity
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=pingo-event-watch
+EnvironmentFile=-/etc/pingo/event-watch.env
+ExecStart=/usr/bin/bash /opt/pingo/app/infra/event-watch.sh
+TimeoutStartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes

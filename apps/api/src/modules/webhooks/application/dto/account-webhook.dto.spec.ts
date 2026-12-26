@@ -1,6 +1,7 @@
 import { ACCOUNT_EVENT_TYPES } from "@pingo/shared-types";
 import {
   CreateAccountWebhookDTOSchema,
+  EventOperationsQuerySchema,
   TestAccountWebhookDTOSchema,
   UpdateAccountWebhookDTOSchema,
 } from "./account-webhook.dto";
@@ -62,4 +63,24 @@ describe("the bodies of the account's webhooks", () => {
         .success,
     ).toBe(false);
   });
+});
+
+it("accepts only a complete operations cursor and never a tenant from the client", () => {
+  const query = {
+    view: "queue",
+    eventId: "evt_1",
+    before: new Date().toISOString(),
+    beforeId: "d1",
+  };
+  expect(EventOperationsQuerySchema.parse(query)).toEqual(query);
+  for (const bad of [
+    { accountId: "other" },
+    { beforeId: undefined },
+    { before: "invalid" },
+    { view: "private" },
+  ]) {
+    expect(
+      EventOperationsQuerySchema.safeParse({ ...query, ...bad }).success,
+    ).toBe(false);
+  }
 });

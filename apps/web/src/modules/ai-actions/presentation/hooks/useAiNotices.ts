@@ -81,7 +81,7 @@ export function useConfirmAiNoticeCode() {
  */
 export function useAiNotifierPairing(isActive: boolean) {
   const queryClient = useQueryClient();
-  const { mutate: connect } = useConnectAiNotifier();
+  const { mutateAsync: connect } = useConnectAiNotifier();
   const onSettled = useCallback(
     () =>
       void queryClient.invalidateQueries({
@@ -91,7 +91,7 @@ export function useAiNotifierPairing(isActive: boolean) {
   );
   const source = useMemo<QrPairingSource>(
     () => ({
-      connect: (callbacks) => connect(undefined, callbacks),
+      connect: () => connect(undefined),
       qrKey: (attempt) => queryKeys.aiActions.notifierQr(attempt),
       fetchQr: (signal) => repositories.aiNotices.getNotifierQr(signal),
       onSettled,

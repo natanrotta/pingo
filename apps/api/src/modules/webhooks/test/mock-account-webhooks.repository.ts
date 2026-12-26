@@ -16,7 +16,7 @@ export const mockAccountWebhooksRepository = () => ({
     .mockResolvedValue([]),
   recordDelivered: vi
     .fn<IAccountWebhooksRepository["recordDelivered"]>()
-    .mockResolvedValue(undefined),
+    .mockResolvedValue(true),
   recordDead: vi
     .fn<IAccountWebhooksRepository["recordDead"]>()
     .mockResolvedValue(null),

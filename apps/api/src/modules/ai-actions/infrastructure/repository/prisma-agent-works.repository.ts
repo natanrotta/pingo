@@ -54,7 +54,7 @@ const SHOWN_EVENTS = 5;
 /** Actions of a work on the screen. */
 const SHOWN_ACTIONS = 20;
 /** Taken and not finished this many times, it is given up. */
-export const MAX_TAKES = 8;
+export const MAX_TAKES = 3;
 const TOO_OLD_MS = 7 * 24 * 60 * 60 * 1000;
 
 const OPEN: AgentWorkState[] = [...WAITING_STATUSES, ...OUT_STATUSES];
@@ -627,18 +627,23 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
   ): Promise<boolean> {
     return this.unlessTaken(() =>
       prisma.$transaction(async (tx) => {
-        const { count } = await tx.agent_work.updateMany({
-          where: this.asRead(queue, work),
+        const dispatchId = crypto.randomUUID();
+        const [reserved] = await tx.agent_work.updateManyAndReturn({
+          select: { attempts: true, cycle: true },
+          where: { ...this.asRead(queue, work), attempts: { lt: MAX_TAKES } },
           data: {
             status: "sending",
             via: "webhook",
+            dispatch_id: dispatchId,
             sent_at: new Date(),
             expires_at: null,
             error: null,
           },
         });
-        if (count === 0) return false;
+        if (!reserved) return false;
         await queueAgentDelivery(tx, {
+          ...reserved,
+          dispatchId,
           agentId: queue.agentId,
           line: workLine(work.subject),
           eventId: message.eventId,
@@ -658,7 +663,7 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     return this.unlessTaken(async () => {
       const now = new Date();
       const { count } = await prisma.agent_work.updateMany({
-        where: this.asRead(queue, work),
+        where: { ...this.asRead(queue, work), attempts: { lt: MAX_TAKES } },
         data: {
           status: "delivered",
           via: "pull",
@@ -678,7 +683,13 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     id: string,
     outcome: WorkOutcome,
     attempts: number,
-  ): Promise<boolean> {
+    {
+      cycle,
+      gone,
+      max,
+      dispatchId,
+    }: { cycle: number; dispatchId: string | null; gone: boolean; max: number },
+  ): Promise<boolean | "gone" | "failures"> {
     const now = new Date();
     const data: Prisma.agent_workUpdateManyMutationInput =
       outcome.state === "done"
@@ -688,18 +699,54 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           : outcome.state === "failed"
             ? { finished_at: now, error: outcome.error }
             : { due_at: now };
-    return this.run(async () => {
-      const { count } = await prisma.agent_work.updateMany({
-        where: {
-          id,
-          account_id: accountId,
-          agent_id: agentId,
-          status: "sending",
-        },
-        data: { ...data, status: outcome.state, attempts },
-      });
-      return count > 0;
-    });
+    return this.run(() =>
+      prisma.$transaction(async (tx) => {
+        const { count } = await tx.agent_work.updateMany({
+          where: {
+            id,
+            account_id: accountId,
+            agent_id: agentId,
+            status: "sending",
+            cycle,
+            dispatch_id: dispatchId,
+            attempts: { lte: attempts },
+          },
+          data:
+            outcome.state === "queued" && attempts >= MAX_TAKES
+              ? {
+                  status: "failed",
+                  attempts,
+                  error: "never_finished",
+                  finished_at: now,
+                }
+              : { ...data, status: outcome.state, attempts },
+        });
+        if (!count) return false;
+        const where = { id: agentId, account_id: accountId, deleted_at: null };
+        if (outcome.state === "failed") {
+          await tx.agent.updateMany({
+            where,
+            data: { dead_in_a_row: { increment: 1 } },
+          });
+          const reason = gone ? "gone" : "failures";
+          const paused = await tx.agent.updateMany({
+            where: {
+              ...where,
+              queue_paused_at: null,
+              ...(!gone && { dead_in_a_row: { gte: max } }),
+            },
+            data: { queue_paused_at: now, queue_pause_reason: reason },
+          });
+          if (paused.count) return reason;
+        } else if (outcome.state !== "queued") {
+          await tx.agent.updateMany({
+            where: { ...where, dead_in_a_row: { gt: 0 } },
+            data: { dead_in_a_row: 0 },
+          });
+        }
+        return true;
+      }),
+    );
   }
 
   finish(
@@ -771,6 +818,7 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
           status: "queued",
           due_at: new Date(),
           attempts: 0,
+          cycle: { increment: 1 },
           error: null,
           delivered_at: null,
           expires_at: null,
@@ -820,16 +868,16 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     await this.run(
       () => prisma.$executeRaw`
         UPDATE agent_work SET
-          status = CASE WHEN via = 'webhook' THEN 'no_answer'
+          status = CASE WHEN status='queued' THEN 'failed' WHEN via = 'webhook' THEN 'no_answer'
                         WHEN attempts >= ${MAX_TAKES} THEN 'failed'
                         ELSE 'queued' END,
-          error = CASE WHEN via = 'pull' AND attempts >= ${MAX_TAKES}
+          error = CASE WHEN (status='queued' OR via = 'pull') AND attempts >= ${MAX_TAKES}
                        THEN 'never_finished' END,
           finished_at = CASE WHEN via = 'webhook' OR attempts >= ${MAX_TAKES}
                              THEN ${now}::timestamp END,
           due_at = CASE WHEN via = 'pull' THEN ${now}::timestamp ELSE due_at END,
           updated_at = ${now}
-        WHERE status = 'delivered' AND expires_at <= ${now} ${mine}`,
+        WHERE ((status = 'delivered' AND expires_at <= ${now}) OR (status='queued' AND attempts>=${MAX_TAKES})) ${mine}`,
     );
   }
 
@@ -868,43 +916,52 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     );
   }
 
-  listUnsettled(before: Date, limit: number): Promise<UnsettledWork[]> {
+  listUnsettled(
+    before: Date,
+    limit: number,
+    afterId?: string,
+  ): Promise<UnsettledWork[]> {
     return this.run(async () => {
       const rows = await prisma.$queryRaw<
         {
           account_id: string;
           agent_id: string;
           id: string;
+          cycle: number;
+          dispatch_id: string | null;
           attempts: number | null;
           status: string | null;
           last_status_code: number | null;
           last_error: string | null;
         }[]
       >`
-        SELECT w.account_id, w.agent_id, w.id, COALESCE(d.attempts, expired.attempt) AS attempts,
-          COALESCE(d.status::text, expired.outcome) AS status, d.last_status_code,
-          COALESCE(d.last_error, expired.outcome) AS last_error
+        SELECT w.account_id, w.agent_id, w.id,w.cycle,w.dispatch_id, GREATEST(d.attempts, prior.attempt,w.attempts) AS attempts,
+          COALESCE(d.status::text,CASE WHEN prior.outcome='accepted' THEN 'DELIVERED' ELSE prior.outcome END) AS status,
+          coalesce(d.last_status_code,prior.http_code) AS last_status_code,
+          COALESCE(d.last_error, prior.error,prior.outcome) AS last_error
         FROM agent_work w
         LEFT JOIN LATERAL (
           SELECT * FROM webhook_delivery
-          WHERE agent_id = w.agent_id
+          WHERE agent_id = w.agent_id AND cycle=w.cycle AND dispatch_id IS NOT DISTINCT FROM w.dispatch_id
             AND event_id = CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided' ELSE w.id END
           ORDER BY updated_at DESC LIMIT 1) d ON true
         LEFT JOIN LATERAL (
-          SELECT attempt, outcome FROM delivery_attempt
+          SELECT attempt, outcome,http_code,error FROM delivery_attempt
           WHERE account_id = w.account_id AND destination_id = w.agent_id
-            AND destination = 'agent' AND outcome = 'expired'
+            AND destination = 'agent' AND (cycle=w.cycle OR cycle IS NULL) AND (attempt>0 OR outcome='expired')
             AND event_id = CASE WHEN w.subject_type = 'action' THEN w.subject_id || ':decided' ELSE w.id END
             AND started_at >= w.sent_at AND d.id IS NULL
-          ORDER BY started_at DESC LIMIT 1) expired ON true
-        WHERE w.status = 'sending' AND w.sent_at <= ${before}
+          ORDER BY attempt DESC,started_at DESC,id DESC LIMIT 1) prior ON true
+        WHERE w.status = 'sending' AND w.sent_at <= ${before} AND w.id > ${afterId ?? ""}
           AND (d.id IS NULL
             OR (d.status <> 'PENDING' AND d.updated_at <= ${before}))
-        LIMIT ${limit}`;
+        ORDER BY w.id LIMIT ${limit}`;
       return rows.map((row) => ({
         accountId: row.account_id,
         agentId: row.agent_id,
         workId: row.id,
+        cycle: row.cycle,
+        dispatchId: row.dispatch_id,
         attempts: row.attempts ?? 0,
         failure:
           row.status === "DELIVERED"
@@ -918,7 +975,11 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
     });
   }
 
-  withWork(now: Date, limit: number): Promise<AgentQueueRef[]> {
+  withWork(
+    now: Date,
+    limit: number,
+    after?: AgentQueueRef,
+  ): Promise<AgentQueueRef[]> {
     return this.run(async () => {
       const rows = await prisma.$queryRaw<
         { account_id: string; agent_id: string }[]
@@ -927,7 +988,8 @@ export class PrismaAgentWorksRepository implements IAgentWorksRepository {
         FROM agent_work w JOIN agent g ON g.id = w.agent_id
         WHERE w.status IN ('gathering', 'held', 'queued') AND w.due_at <= ${now}
           AND g.response_webhook_url IS NOT NULL
-        LIMIT ${limit}`;
+          AND (w.account_id,w.agent_id)>(${after?.accountId ?? ""},${after?.agentId ?? ""})
+        ORDER BY w.account_id,w.agent_id LIMIT ${limit}`;
       return rows.map((row) => ({
         accountId: row.account_id,
         agentId: row.agent_id,

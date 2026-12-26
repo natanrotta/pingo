@@ -165,11 +165,14 @@ export class PrismaAgentsRepository implements IAgentsRepository {
     accountId: string,
     id: string,
     data: UpdateAgentData,
+    operatorId?: string,
   ): Promise<Agent | null> {
     try {
       const where = { id, account_id: accountId, deleted_at: null };
       const now = new Date();
       return await prisma.$transaction(async (tx) => {
+        if (operatorId)
+          await tx.$queryRaw`SELECT set_config('pingo.operator',${operatorId},true)`;
         if (data.active === true) {
           await tx.agent.updateMany({
             where: { ...where, active: false },
@@ -212,11 +215,11 @@ export class PrismaAgentsRepository implements IAgentsRepository {
             }),
           },
         });
-        if (row && data.responseWebhookSecret) {
+        if (row && data.responseWebhookSecret !== undefined) {
           await tx.webhook_delivery.updateMany({
             where: { agent_id: id, status: "PENDING" },
             data: {
-              attempts: 0,
+              claim_id: null,
               next_attempt_at: now,
               last_status_code: null,
               last_error: null,

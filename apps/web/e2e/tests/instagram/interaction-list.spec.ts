@@ -1,131 +1,110 @@
-import { type Page } from "@playwright/test";
 import { test, expect } from "../../fixtures/auth.fixture";
 import {
+  ACCOUNT,
+  CHAT,
+  COMMENT,
+  MENTION,
+  mockDevices,
+  mockInstagramChat,
+} from "../../fixtures/instagram";
+import {
+  createMockChat,
   createMockDevice,
   createMockInstagramDevice,
-  createMockInteraction,
+  createMockInboxPage,
 } from "../../fixtures/test-data";
 import { InteractionsPage } from "../../pages/instagram/InteractionsPage.page";
 
-/**
- * The comments and mentions screen.
- *
- * Only Meta's webhooks create an interaction, and the e2e backend has no Meta
- * app, so neither the Instagram account nor its comments can exist there: the
- * device list and the Instagram routes are answered here.
- */
-const ACCOUNT = createMockInstagramDevice({
-  id: "0e2e0000-0000-4000-8000-00000000a001",
-  name: "Loja no Instagram",
-});
-const COMMENT = createMockInteraction({
-  id: "0e2e0000-0000-4000-8000-00000000c001",
-  deviceId: ACCOUNT.id,
-  text: "Quanto custa o vestido?",
-});
-const MENTION = createMockInteraction({
-  id: "0e2e0000-0000-4000-8000-00000000c002",
-  deviceId: ACCOUNT.id,
-  kind: "MENTION",
-  commentId: null,
-  username: "bia",
-  text: "Olha que loja linda",
-  canReplyInPublic: false,
-  canReplyInPrivate: false,
-  canHide: false,
-});
-
-async function mockDevices(page: Page, devices: unknown[] = [ACCOUNT]) {
-  await page.route("**/api/devices", (route) =>
-    route.fulfill({ json: { ok: true, data: devices } }),
-  );
-}
-
-/** Answers the list and keeps each body it got. */
-async function mockInteractions(
-  page: Page,
-  pages: { interactions: unknown[]; nextBefore: string | null }[],
-) {
-  const bodies: unknown[] = [];
-  await page.route("**/api/instagram/interactions/list", (route) => {
-    const body = route.request().postDataJSON() as { before?: string };
-    bodies.push(body);
-    const answer = body.before ? pages[1] : pages[0];
-    return route.fulfill({ json: { ok: true, data: answer } });
-  });
-  return bodies;
-}
-
 test.describe("Instagram Interaction List", () => {
-  let interactionsPage: InteractionsPage;
+  let inbox: InteractionsPage;
 
   test.beforeEach(({ page }) => {
-    interactionsPage = new InteractionsPage(page);
+    inbox = new InteractionsPage(page);
   });
 
-  test("lists comments and mentions, and loads the next page", async ({
+  test("shows the post link and loads an older mention from the conversation", async ({
     page,
   }) => {
-    await mockDevices(page);
-    const bodies = await mockInteractions(page, [
-      { interactions: [COMMENT], nextBefore: "cursor-1" },
-      { interactions: [MENTION], nextBefore: null },
-    ]);
-    await interactionsPage.goto();
-
-    await expect(interactionsPage.pageTitle).toBeVisible();
-    await expect(interactionsPage.card(COMMENT.text)).toBeVisible();
+    await mockInstagramChat(page, true);
+    await inbox.goto();
+    await inbox.openChat(CHAT.name);
+    const comment = inbox.messageWith(COMMENT.text);
+    await expect(comment).toContainText(
+      /comentou na sua publicação|commented on your post/i,
+    );
     await expect(
-      page.getByRole("link", { name: /abrir a publicação|open the post/i }),
+      comment.getByRole("link", {
+        name: /abrir no instagram|open on instagram/i,
+      }),
     ).toHaveAttribute("href", COMMENT.permalink ?? "");
-
-    await interactionsPage.loadMoreButton.click();
-    await expect(page.getByText(MENTION.text)).toBeVisible();
-    await expect(interactionsPage.loadMoreButton).toBeHidden();
-    expect(bodies[1]).toMatchObject({ before: "cursor-1" });
+    await inbox.scrollToOldest();
+    await expect(inbox.messageWith(MENTION.text)).toContainText(
+      /mencionou você na publicação|mentioned you in a post/i,
+    );
+    await inbox.openMenu(MENTION.text);
+    await expect(inbox.publicReply).toBeDisabled();
+    await expect(inbox.privateReply).toBeDisabled();
   });
 
-  test("filters by account and kind", async ({ page }) => {
-    await mockDevices(page);
-    const bodies = await mockInteractions(page, [
-      { interactions: [COMMENT, MENTION], nextBefore: null },
-    ]);
-    await interactionsPage.goto();
-    await expect(interactionsPage.card(COMMENT.text)).toBeVisible();
-
-    await interactionsPage.accountFilter.selectOption(ACCOUNT.id);
-    await interactionsPage.kindFilter.selectOption("MENTION");
-    await expect
-      .poll(() => bodies.at(-1))
-      .toMatchObject({ deviceId: ACCOUNT.id, kind: "MENTION" });
+  test("filters conversations by channel and Instagram account", async ({
+    page,
+  }) => {
+    const devices = [
+      ACCOUNT,
+      createMockInstagramDevice({ id: "other-instagram", name: "Suporte" }),
+      createMockDevice({ id: "whatsapp", name: "Vendas" }),
+    ];
+    await mockDevices(page, devices);
+    await page.route("**/api/chats/list", (route) => {
+      const { deviceIds, types } = route.request().postDataJSON();
+      const chats = devices
+        .filter(
+          ({ type, id }) =>
+            (!types || types.includes(type)) &&
+            (!deviceIds || deviceIds.includes(id)),
+        )
+        .map(({ id, type }) =>
+          createMockChat({ id: `chat-${id}`, deviceId: id, type }),
+        );
+      return route.fulfill({
+        json: { ok: true, data: createMockInboxPage(chats) },
+      });
+    });
+    await inbox.goto();
+    await expect(inbox.chatOf("Vendas")).toBeVisible();
+    await inbox.filterInstagram();
+    await expect(inbox.chatOf("Vendas")).toBeHidden();
+    await expect(inbox.chatOf("Suporte")).toBeVisible();
+    await inbox.filterByDevice(ACCOUNT.name);
+    await expect(inbox.chatOf("Suporte")).toBeHidden();
+    await expect(inbox.chatOf(ACCOUNT.name)).toBeVisible();
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
   test("says when nothing arrived yet", async ({ page }) => {
     await mockDevices(page);
-    await mockInteractions(page, [{ interactions: [], nextBefore: null }]);
-    await interactionsPage.goto();
-
-    await expect(interactionsPage.emptyState).toBeVisible();
+    await page.route("**/api/chats/list", (route) =>
+      route.fulfill({ json: { ok: true, data: createMockInboxPage([]) } }),
+    );
+    await inbox.goto();
+    await expect(
+      page.getByText(/nenhuma conversa ainda|no conversations yet/i),
+    ).toBeVisible();
   });
 
-  test("without an Instagram account, points to the devices", async ({
+  test("with no accounts, offers the device list without fetching chats", async ({
     page,
   }) => {
-    await mockDevices(page, [
-      createMockDevice({
-        id: "0e2e0000-0000-4000-8000-00000000d001",
-        name: "Vendas",
-      }),
-    ]);
+    await mockDevices(page, []);
     let asked = false;
-    await page.route("**/api/instagram/interactions/list", (route) => {
+    await page.route("**/api/chats/list", (route) => {
       asked = true;
       return route.abort();
     });
-    await interactionsPage.goto();
-
-    await expect(interactionsPage.noAccountState).toBeVisible();
+    await inbox.goto();
+    await expect(
+      page.getByText(/nenhum dispositivo ainda|no devices yet/i),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: /ir para dispositivos|go to devices/i })
       .click();

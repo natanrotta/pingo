@@ -1,3 +1,4 @@
+import { eventPayload } from "./event-contract";
 import type {
   AccountEventMessage,
   AccountEventPayloads,
@@ -43,9 +44,9 @@ export function toEventMessage(
   // its rows share. It is about the chat and none of the deals, and not a mass
   // operation.
   const isStart = type === "chat.started";
-  const facts: Record<string, unknown> = { ...payload };
+  const facts: Record<string, unknown> = { ...eventPayload(type, payload) };
   delete facts["title"];
-  const { to, from } = payload as Record<
+  const { to, from } = facts as Record<
     "to" | "from",
     AssigneeDTO | null | undefined
   >;

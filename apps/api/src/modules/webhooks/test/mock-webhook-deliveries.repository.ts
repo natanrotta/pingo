@@ -3,6 +3,10 @@ import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repo
 
 /** How the deliveries are claimed lives in SQL, so specs only script its answers. */
 export const mockWebhookDeliveriesRepository = () => ({
+  canPost: vi
+    .fn<IWebhookDeliveriesRepository["canPost"]>()
+    .mockResolvedValue(true),
+  operations: vi.fn<IWebhookDeliveriesRepository["operations"]>(),
   listDead: vi.fn<IWebhookDeliveriesRepository["listDead"]>(),
   resend: vi.fn<IWebhookDeliveriesRepository["resend"]>(),
   listDeadOfWebhook: vi.fn<IWebhookDeliveriesRepository["listDeadOfWebhook"]>(),

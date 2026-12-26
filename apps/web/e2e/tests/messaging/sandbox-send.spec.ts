@@ -1,259 +1,231 @@
-import { type Page, type Route } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { test, expect } from "../../fixtures/auth.fixture";
-import { createMockDevice } from "../../fixtures/test-data";
+import { deviceApi } from "../../fixtures/api-client";
+import { createMockDevice, createUniqueDevice } from "../../fixtures/test-data";
+import { DeviceDetailPage } from "../../pages/devices/DeviceDetail.page";
+import { DevicesListPage } from "../../pages/devices/DevicesList.page";
 import { SandboxPage } from "../../pages/messaging/SandboxPage.page";
 
-/**
- * Sandbox send flows.
- *
- * The e2e API always runs with `WHATSAPP_ENABLED=false` (see
- * `apps/api/.env.e2e.example`), so `GET /devices` can never return a real
- * `CONNECTED` device — the composer + queue would be permanently unreachable
- * through the real backend. Every test past the empty-state one mocks
- * `GET /devices` (a synthetic connected device) plus the send/status/groups
- * endpoints via `page.route`, per the exception documented in
- * `patterns/e2e.md` § "Database CRUD" (mocks only when no real-backend path
- * exists). This file owns that exception for the whole `messaging` module.
- *
- * One `describe` per sub-flow keeps the mapping to the coverage rubric clear,
- * even though they all live in this single file (agent ownership boundary
- * for this task groups every messaging flow into one spec — see the run's
- * final report for the E-H4 trade-off).
- */
-
+// WHATSAPP_ENABLED=false: only the offline case can use a real device.
+// The other cases simulate the connected number, its sends and their receipts.
 const CONNECTED_DEVICE = createMockDevice({
   id: "e2e-sandbox-device",
   name: "Sandbox E2E Device",
   identifier: "5511999998888",
   status: "CONNECTED",
 });
+const DEVICE_ROUTE = `**/api/devices/${CONNECTED_DEVICE.id}`;
+const PHONE = "11988887777";
+const RECIPIENT = { phone: "5511988887777" };
 
-/** Mocks `GET /devices` with a single connected device so the composer
- *  renders instead of the empty state. Must be registered before `goto()`. */
 async function mockConnectedDevice(page: Page) {
-  await page.route("**/api/devices", async (route: Route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({ json: { ok: true, data: [CONNECTED_DEVICE] } });
-  });
+  await page.route(DEVICE_ROUTE, (route) =>
+    route.fulfill({ json: { ok: true, data: CONNECTED_DEVICE } }),
+  );
+  await page.route(`${DEVICE_ROUTE}/webhook-deliveries`, (route) =>
+    route.fulfill({ json: { ok: true, data: [] } }),
+  );
 }
 
-/** Mocks `GET /messages/:id` to always resolve READ on the first poll, so a
- *  queue row's status settles immediately instead of waiting out the real
- *  2s polling interval. */
-async function mockMessageStatusReady(page: Page) {
-  await page.route("**/api/messages/*", async (route: Route) => {
+async function mockSends(page: Page) {
+  const sends: { body: unknown; idempotencyKey: string | undefined }[] = [];
+  await page.route(`${DEVICE_ROUTE}/messages`, (route) => {
+    const request = route.request();
+    sends.push({
+      body: request.postDataJSON(),
+      idempotencyKey: request.headers()["idempotency-key"],
+    });
+    return route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          messageId: `message-${sends.length}`,
+          status: "PENDING",
+          chatId: null,
+          recipient: null,
+        },
+      },
+    });
+  });
+  await page.route(`${DEVICE_ROUTE}/messages/*`, (route) => {
     const messageId = route.request().url().split("/").pop();
-    await route.fulfill({
+    return route.fulfill({
       json: {
         ok: true,
         data: {
           messageId,
+          storedMessageId: messageId,
+          chatId: "chat-1",
           status: "READ",
           failureReason: null,
+          error: null,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         },
       },
     });
   });
+  return sends;
 }
 
-let sandboxPage: SandboxPage;
+let sandbox: SandboxPage;
 
-test.beforeEach(async ({ page }) => {
-  sandboxPage = new SandboxPage(page);
+test.beforeEach(({ page }) => {
+  sandbox = new SandboxPage(page);
 });
 
-test.describe("Sandbox Send — empty state", () => {
-  test("shows the empty state against the real API and its CTA goes to /devices", async ({
+test.describe("Sandbox Send — offline device", () => {
+  let deviceId: string;
+
+  test.beforeEach(async () => {
+    deviceId = (await deviceApi.create(createUniqueDevice().name)).id;
+  });
+
+  test.afterEach(async () => {
+    try {
+      await deviceApi.delete(deviceId);
+    } catch {
+      // Best-effort cleanup of the device created for this test.
+    }
+  });
+
+  test("blocks sending, shows the empty preview and links back to devices", async ({
     page,
   }) => {
-    // No mocking here on purpose: WHATSAPP_ENABLED=false guarantees the real
-    // seed account has zero CONNECTED devices, so this exercises the actual
-    // empty-state contract end to end.
-    await sandboxPage.goto();
-
-    await expect(sandboxPage.pageTitle).toBeVisible();
-    await expect(sandboxPage.emptyStateTitle).toBeVisible();
-    await sandboxPage.emptyStateAction.click();
-
-    await expect(page).toHaveURL(/\/devices$/, { timeout: 15000 });
-    await expect(
-      page.getByRole("heading", { level: 1, name: /dispositivos|devices/i }),
-    ).toBeVisible();
+    await sandbox.goto(deviceId);
+    await expect(sandbox.pageTitle).toBeVisible();
+    await expect(sandbox.offlineNotice).toBeVisible();
+    await expect(sandbox.sendButton).toBeDisabled();
+    await expect(sandbox.previewEmpty).toBeVisible();
+    await new DeviceDetailPage(page).devicesBreadcrumb.click();
+    await expect(page).toHaveURL(/\/devices$/);
+    await expect(new DevicesListPage(page).pageTitle).toBeVisible();
   });
 });
 
-test.describe("Sandbox Send — text", () => {
-  test("sends a text message with a fresh Idempotency-Key and the queue reaches READ", async ({
-    page,
-  }) => {
+test.describe("Sandbox Send — connected device", () => {
+  test.beforeEach(async ({ page }) => {
     await mockConnectedDevice(page);
-    await mockMessageStatusReady(page);
-
-    const requests: { body: unknown; idempotencyKey: string | undefined }[] =
-      [];
-    await page.route("**/api/devices/*/messages", async (route: Route) => {
-      const request = route.request();
-      requests.push({
-        body: request.postDataJSON(),
-        idempotencyKey: request.headers()["idempotency-key"],
-      });
-      await route.fulfill({
-        json: {
-          ok: true,
-          data: { messageId: "msg-text-1", status: "PENDING" },
-        },
-      });
-    });
-
-    await sandboxPage.goto();
-    await sandboxPage.fillPhone("11988887777");
-    await sandboxPage.fillText("Hello from the sandbox");
-    await sandboxPage.send();
-
-    await expect(page.getByText(/lida|read/i)).toBeVisible({ timeout: 10000 });
-
-    expect(requests).toHaveLength(1);
-    expect(requests[0].body).toMatchObject({
-      phone: "11988887777",
-      text: "Hello from the sandbox",
-    });
-    expect(requests[0].idempotencyKey).toBeTruthy();
+    await sandbox.goto(CONNECTED_DEVICE.id);
   });
 
-  test("sends a burst of 3 with distinct Idempotency-Keys and (i/3) suffixes", async ({
+  test("sends text with a fresh Idempotency-Key and the preview reaches READ", async ({
     page,
   }) => {
-    await mockConnectedDevice(page);
-    await mockMessageStatusReady(page);
+    const sends = await mockSends(page);
+    await sandbox.fillPhone(PHONE);
+    await sandbox.fillText("Hello from the sandbox");
+    await sandbox.send();
 
-    const requests: {
-      body: { text?: string };
-      idempotencyKey: string | undefined;
-    }[] = [];
-    await page.route("**/api/devices/*/messages", async (route: Route) => {
-      const request = route.request();
-      requests.push({
-        body: request.postDataJSON(),
-        idempotencyKey: request.headers()["idempotency-key"],
-      });
-      await route.fulfill({
+    await expect(sandbox.readReceipts).toBeVisible();
+    await expect(sandbox.preview).toContainText("Hello from the sandbox");
+    expect(sends).toHaveLength(1);
+    expect(sends[0].body).toEqual({
+      to: RECIPIENT,
+      message: { type: "text", text: "Hello from the sandbox" },
+    });
+    expect(sends[0].idempotencyKey).toBeTruthy();
+  });
+
+  test("sends a burst with distinct Idempotency-Keys and (i/3) suffixes", async ({
+    page,
+  }) => {
+    const sends = await mockSends(page);
+    await sandbox.fillPhone(PHONE);
+    await sandbox.fillText("Burst message");
+    await sandbox.setCount(3);
+    await sandbox.send();
+
+    await expect(sandbox.readReceipts).toHaveCount(3);
+    expect(sends.map(({ body }) => body)).toEqual(
+      [1, 2, 3].map((index) => ({
+        to: RECIPIENT,
+        message: { type: "text", text: `Burst message (${index}/3)` },
+      })),
+    );
+    expect(
+      new Set(sends.map(({ idempotencyKey }) => idempotencyKey).filter(Boolean))
+        .size,
+    ).toBe(3);
+  });
+
+  test("uploads an image and sends its media ID with the phone and caption", async ({
+    page,
+  }) => {
+    const sends = await mockSends(page);
+    const image = {
+      name: "sample.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    };
+    // The synthetic device sends by media ID, without writing to object storage.
+    let upload: Buffer | null = null;
+    await page.route("**/api/media", (route) => {
+      upload = route.request().postDataBuffer();
+      return route.fulfill({
+        status: 201,
         json: {
           ok: true,
           data: {
-            messageId: `msg-burst-${requests.length}`,
-            status: "PENDING",
+            id: "image-1",
+            kind: "image",
+            mimeType: image.mimeType,
+            fileName: image.name,
+            sizeBytes: image.buffer.length,
+            usableUntil: new Date(Date.now() + 3600000).toISOString(),
           },
         },
       });
     });
+    await sandbox.typeSelect.selectOption("image");
+    await sandbox.fillPhone(PHONE);
+    await sandbox.chooseImage(image);
+    await sandbox.captionInput.fill("A test caption");
+    await sandbox.send();
 
-    await sandboxPage.goto();
-    await sandboxPage.fillPhone("11988887777");
-    await sandboxPage.fillText("Burst message");
-    await sandboxPage.setCount(3);
-    await sandboxPage.send();
-
-    await expect.poll(() => requests.length, { timeout: 10000 }).toBe(3);
-
-    const keys = new Set(requests.map((r) => r.idempotencyKey));
-    expect(keys.size).toBe(3);
-    // The composer sends the burst one after another, so arrival order is
-    // the send order. A parallel burst would make these three lines flaky.
-    expect(requests[0].body.text).toBe("Burst message (1/3)");
-    expect(requests[1].body.text).toBe("Burst message (2/3)");
-    expect(requests[2].body.text).toBe("Burst message (3/3)");
-  });
-});
-
-test.describe("Sandbox Send — media", () => {
-  test("sends an image with phone, image and caption", async ({ page }) => {
-    await mockConnectedDevice(page);
-    await mockMessageStatusReady(page);
-
-    let capturedBody: unknown = null;
-    await page.route(
-      "**/api/devices/*/messages/image",
-      async (route: Route) => {
-        capturedBody = route.request().postDataJSON();
-        await route.fulfill({
-          json: {
-            ok: true,
-            data: { messageId: "msg-image-1", status: "PENDING" },
-          },
-        });
-      },
-    );
-
-    await sandboxPage.goto();
-    await sandboxPage.selectType("image");
-    await sandboxPage.fillPhone("11988887777");
-    await sandboxPage.fillMediaUrl("https://example.com/image.png");
-    await sandboxPage.fillCaption("A test caption");
-    await sandboxPage.send();
-
-    await expect
-      .poll(() => capturedBody, { timeout: 10000 })
-      .toMatchObject({
-        phone: "11988887777",
-        image: "https://example.com/image.png",
+    await expect(sandbox.readReceipts).toBeVisible();
+    expect(upload).toEqual(image.buffer);
+    expect(sends[0].body).toEqual({
+      to: RECIPIENT,
+      message: {
+        type: "image",
+        media: { id: "image-1" },
         caption: "A test caption",
-      });
+      },
+    });
   });
-});
 
-test.describe("Sandbox Send — group", () => {
-  test("lists mocked groups and posts { groupJid, text } to the group endpoint", async ({
+  test("lists groups and addresses the message to the selected group's JID", async ({
     page,
   }) => {
-    await mockConnectedDevice(page);
-    await mockMessageStatusReady(page);
+    const sends = await mockSends(page);
     const groupJid = "120363000000000000@g.us";
-    await page.route("**/api/devices/*/groups", async (route: Route) => {
-      await route.fulfill({
+    await page.route(`${DEVICE_ROUTE}/groups`, (route) =>
+      route.fulfill({
         json: { ok: true, data: [{ jid: groupJid, name: "QA Group" }] },
-      });
-    });
-
-    let capturedBody: unknown = null;
-    await page.route(
-      "**/api/devices/*/messages/group",
-      async (route: Route) => {
-        capturedBody = route.request().postDataJSON();
-        await route.fulfill({
-          json: {
-            ok: true,
-            data: { messageId: "msg-group-1", status: "PENDING" },
-          },
-        });
-      },
+      }),
     );
+    await sandbox.groupMode.click();
+    await sandbox.selectGroup(groupJid);
+    await sandbox.fillText("Hello group");
+    await sandbox.send();
 
-    await sandboxPage.goto();
-    await sandboxPage.selectType("group");
-    await sandboxPage.selectGroup(groupJid);
-    await sandboxPage.fillText("Hello group");
-    await sandboxPage.send();
-
-    await expect
-      .poll(() => capturedBody, { timeout: 10000 })
-      .toMatchObject({
-        groupJid,
-        text: "Hello group",
-      });
+    await expect(sandbox.readReceipts).toBeVisible();
+    expect(sends[0].body).toEqual({
+      to: { chatJid: groupJid },
+      message: { type: "text", text: "Hello group" },
+    });
   });
-});
 
-// ── Negative path ──────────────────────────────────────────────────────────
-
-test.describe("Sandbox Send — negative", () => {
+  // ── Negative path ──────────────────────────────────────────────────────────
   test("marks the phone field when the API reports the number is not on WhatsApp", async ({
     page,
   }) => {
-    await mockConnectedDevice(page);
-    await page.route("**/api/devices/*/messages", async (route: Route) => {
-      await route.fulfill({
+    await page.route(`${DEVICE_ROUTE}/messages`, (route) =>
+      route.fulfill({
         status: 422,
         json: {
           ok: false,
@@ -262,35 +234,29 @@ test.describe("Sandbox Send — negative", () => {
             message: "This number isn't on WhatsApp.",
           },
         },
-      });
-    });
+      }),
+    );
 
-    await sandboxPage.goto();
-    await sandboxPage.fillPhone("11988887777");
-    await sandboxPage.fillText("Hello");
-    await sandboxPage.send();
-
-    await expect(sandboxPage.phoneError).toBeVisible();
+    await sandbox.fillPhone(PHONE);
+    await sandbox.fillText("Hello");
+    await sandbox.send();
+    await expect(sandbox.phoneNotOnWhatsApp).toBeVisible();
   });
 
-  test("shows the offline placeholder when the device's groups endpoint reports offline", async ({
+  test("shows the offline placeholder when the groups endpoint reports offline", async ({
     page,
   }) => {
-    await mockConnectedDevice(page);
-    await page.route("**/api/devices/*/groups", async (route: Route) => {
-      await route.fulfill({
+    await page.route(`${DEVICE_ROUTE}/groups`, (route) =>
+      route.fulfill({
         status: 503,
         json: {
           ok: false,
           error: { code: "DEVICE_OFFLINE", message: "Device offline." },
         },
-      });
-    });
-
-    await sandboxPage.goto();
-    await sandboxPage.selectType("group");
-
-    await expect(sandboxPage.groupSelect).toContainText(
+      }),
+    );
+    await sandbox.groupMode.click();
+    await expect(sandbox.groupSelect).toContainText(
       /o dispositivo está offline|the device is offline/i,
     );
   });
@@ -298,25 +264,13 @@ test.describe("Sandbox Send — negative", () => {
   test("client validation rejects a short phone number and sends nothing", async ({
     page,
   }) => {
-    await mockConnectedDevice(page);
-    let sendCalls = 0;
-    await page.route("**/api/devices/*/messages", async (route: Route) => {
-      sendCalls++;
-      await route.fulfill({
-        json: {
-          ok: true,
-          data: { messageId: "unexpected", status: "PENDING" },
-        },
-      });
-    });
+    const sends = await mockSends(page);
+    await sandbox.fillPhone("123");
+    await sandbox.fillText("Hello");
+    await sandbox.send();
 
-    await sandboxPage.goto();
-    await sandboxPage.fillPhone("123");
-    await sandboxPage.fillText("Hello");
-    await sandboxPage.send();
-
-    await expect(sandboxPage.phoneError).toBeVisible();
-    expect(sendCalls).toBe(0);
-    await expect(sandboxPage.queueEmptyTitle).toBeVisible();
+    await expect(sandbox.phoneInvalid).toBeVisible();
+    expect(sends).toHaveLength(0);
+    await expect(sandbox.previewEmpty).toBeVisible();
   });
 });

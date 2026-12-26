@@ -16,6 +16,15 @@ const setup = (overrides: Partial<AgentProps> = {}) => {
   const agents = new InMemoryAgentsRepository();
   const agent = agents.seed(overrides);
   const works = mockAgentWorksRepository();
+  works.settle.mockImplementation(
+    async ({ accountId, agentId }, _id, outcome, _attempts, policy) => {
+      if (outcome.state === "failed")
+        return (await agents.recordDead(accountId, agentId, policy)) ?? true;
+      if (outcome.state !== "queued")
+        await agents.recordAccepted(accountId, agentId);
+      return true;
+    },
+  );
   const jobs = mockAgentQueueJobs();
   const paused = vi.fn(async () => undefined);
   const sut = new SettleAgentWorkUseCase(agents, works, jobs, {
@@ -26,6 +35,8 @@ const setup = (overrides: Partial<AgentProps> = {}) => {
     sut.execute({
       ...queue,
       workId: "w",
+      cycle: 1,
+      dispatchId: "dispatch",
       attempts: 2,
       failure: failure && { statusCode: null, ...failure },
     });
@@ -44,6 +55,7 @@ describe("SettleAgentWorkUseCase", () => {
       "w",
       { state: "done" },
       2,
+      { cycle: 1, dispatchId: "dispatch", gone: false, max: 20 },
     );
     expect(jobs.dispatch).toHaveBeenCalledExactlyOnceWith(queue);
   });
@@ -56,6 +68,7 @@ describe("SettleAgentWorkUseCase", () => {
       "w",
       { state: "delivered", expiresAt: new Date(NOW.getTime() + ANSWER_MS) },
       2,
+      { cycle: 1, dispatchId: "dispatch", gone: false, max: 20 },
     );
   });
 
@@ -67,6 +80,7 @@ describe("SettleAgentWorkUseCase", () => {
       "w",
       { state: "queued" },
       2,
+      { cycle: 1, dispatchId: "dispatch", gone: false, max: 20 },
     );
     expect(agents.dead.has(agent.id)).toBe(false);
   });
@@ -80,6 +94,7 @@ describe("SettleAgentWorkUseCase", () => {
       "w",
       { state: "failed", error: "http_500" },
       2,
+      { cycle: 1, dispatchId: "dispatch", gone: false, max: 20 },
     );
     expect(works.discard).not.toHaveBeenCalled();
     await settle(null);

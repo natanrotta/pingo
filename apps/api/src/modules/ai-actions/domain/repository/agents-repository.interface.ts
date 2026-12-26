@@ -60,6 +60,7 @@ export interface IAgentsRepository {
     accountId: string,
     id: string,
     data: UpdateAgentData,
+    operatorId?: string,
   ): Promise<Agent | null>;
   /** A single read so a URL rotation cannot mix two destinations. */
   findWebhookDestination(

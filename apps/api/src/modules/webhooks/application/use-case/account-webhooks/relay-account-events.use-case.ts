@@ -1,3 +1,4 @@
+import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 import { inject, injectable } from "tsyringe";
 import {
   ACCOUNT_EVENT_TYPES,
@@ -8,6 +9,7 @@ import {
 import { DI_TOKENS } from "@core/container/tokens";
 import type { IAccountEventFeedRepository } from "@modules/activity/domain/repository/account-event-feed-repository.interface";
 import { toEventMessage } from "@modules/activity/domain/value-object/event-message";
+import { eventPayload } from "@modules/activity/domain/value-object/event-contract";
 import { EventReader } from "@modules/activity/domain/value-object/event-reader";
 import type { IAgentQueueJobs } from "@modules/ai-actions/domain/provider/agent-queue-jobs.interface";
 import { AgentGatherer } from "@modules/webhooks/application/service/agent-gatherer";
@@ -52,6 +54,7 @@ export class RelayAccountEventsUseCase {
     private readonly gatherer: AgentGatherer,
     @inject(DI_TOKENS.AgentQueueJobs)
     private readonly agents: IAgentQueueJobs,
+    @inject(DI_TOKENS.LoggerProvider) private readonly logger?: ILoggerProvider,
   ) {}
 
   /** When the account has to be looked at again; null when there is no more. */
@@ -67,10 +70,12 @@ export class RelayAccountEventsUseCase {
     const fromSeq = await this.events.lastSeq(accountId);
     const events = await this.events.listUnnumbered(accountId, MAX_EVENTS);
     const batches = new Map(
-      (await this.relays.listBatches(accountId)).map((batch) => [
-        batch.batchId,
-        batch,
-      ]),
+      (
+        await this.relays.listBatches(
+          accountId,
+          events.flatMap((e) => batchOf(e) ?? []),
+        )
+      ).map((batch) => [batch.batchId, batch]),
     );
     if (events.length === 0 && batches.size === 0) return null;
 
@@ -83,13 +88,28 @@ export class RelayAccountEventsUseCase {
     const now = new Date();
     const deliveries: NewAccountDelivery[] = [];
     const grown = new Set<string>();
-    events.forEach((event, index) => {
+    const eligible: typeof events = [];
+    const dispositions = events.map((event, index) => {
+      const payload = eventPayload(event.type, event.payload);
+      if (
+        !payload ||
+        ("chatId" in payload &&
+          event.subject.chatId &&
+          event.subject.chatId !== payload.chatId) ||
+        ("pipelineId" in payload &&
+          event.subject.pipelineId &&
+          event.subject.pipelineId !== payload["pipelineId"])
+      )
+        return "quarantined";
+      if (event.duplicateStart) return "duplicate";
+      if (!shown.reads({ ...event, payload })) return "filtered";
+      eligible.push({ ...event, payload });
       const seq = fromSeq + index + 1;
-      if (event.duplicateStart || !shown.reads(event)) return;
+
       const batchId = batchOf(event);
       if (batchId) {
         // Nobody to tell: the batch is not followed.
-        if (listening.length === 0) return;
+        if (listening.length === 0) return "unmatched";
         grown.add(batchId);
         batches.set(batchId, {
           batchId,
@@ -97,9 +117,10 @@ export class RelayAccountEventsUseCase {
           lastSeq: seq,
           dueAt: new Date(now.getTime() + BATCH_QUIET_MS),
         });
-        return;
+        return "batch";
       }
-      const message = toEventMessage(event, seq);
+      const previous = deliveries.length;
+      const message = toEventMessage({ ...event, payload }, seq);
       for (const webhook of listening) {
         if (
           webhook.listenedAt(event.occurredAt) &&
@@ -113,14 +134,20 @@ export class RelayAccountEventsUseCase {
           });
         }
       }
+      return previous === deliveries.length ? "unmatched" : "routed";
     });
 
-    // With more events to read, some may be of a batch that looks over. With
-    // nobody listening, none goes on: who comes back does not hear of it.
+    // A full unrelated page must not starve a quiet batch. Never close a
+    // batch touched here while a sibling might still wait past this page.
     const more = events.length === MAX_EVENTS;
-    const over = [...batches.values()].filter(
-      ({ dueAt }) => listening.length === 0 || (!more && dueAt <= now),
-    );
+    const touched = new Set(events.map(batchOf));
+    const over = [...batches.values()]
+      .filter(
+        ({ dueAt, batchId }) =>
+          (!more || !touched.has(batchId)) &&
+          (listening.length === 0 || dueAt <= now),
+      )
+      .slice(0, 10);
     for (const batch of over) {
       deliveries.push(
         ...(await this.tell(accountId, batch, listening, shown, now)),
@@ -128,13 +155,12 @@ export class RelayAccountEventsUseCase {
       batches.delete(batch.batchId);
     }
 
-    const works = await this.gatherer.gather(
-      accountId,
-      events.filter((event) => !event.duplicateStart && shown.reads(event)),
-      modules,
-      now,
-    );
+    const works = await this.gatherer.gather(accountId, eligible, modules, now);
+    const gathered = new Set(works.flatMap((w) => w.eventIds));
     const moved = await this.relays.fanOut({
+      dispositions: dispositions.map((state, i) =>
+        state === "unmatched" && gathered.has(events[i]!.id) ? "routed" : state,
+      ),
       accountId,
       fromSeq,
       eventIds: events.map(({ id }) => id),
@@ -145,6 +171,20 @@ export class RelayAccountEventsUseCase {
     });
     // Another process has the account: it goes on from there.
     if (!moved) return null;
+    const quarantined = dispositions.filter(
+      (value) => value === "quarantined",
+    ).length;
+    const metrics = {
+      accountId,
+      fromSeq,
+      toSeq: fromSeq + events.length,
+      read: events.length,
+      deliveries: deliveries.length,
+      works: works.length,
+      quarantined,
+    };
+    if (quarantined) this.logger?.warn(metrics, "account events quarantined");
+    else this.logger?.info(metrics, "account events relayed");
     for (const webhookId of new Set(deliveries.map((d) => d.webhookId))) {
       await this.queue.deliver({ accountId, webhookId });
     }

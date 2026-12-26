@@ -27,6 +27,13 @@ export function createUniqueDevice(): UniqueDeviceInput {
   return { name: uniqueName("E2E Device") };
 }
 
+const NO_PROFILE = {
+  name: null,
+  about: null,
+  refreshing: false,
+  checkedAt: null,
+};
+
 const NO_WEBHOOKS = {
   onConnect: null,
   onDisconnect: null,
@@ -45,7 +52,7 @@ export function createMockDevice<T extends { id: string; name: string }>(
 ) {
   return {
     type: "WHATSAPP",
-    identifier: null,
+    identifier: null as string | null,
     status: "DISCONNECTED",
     statusReason: null,
     statusCode: null,
@@ -53,11 +60,14 @@ export function createMockDevice<T extends { id: string; name: string }>(
     resumeAt: null,
     phoneLastSeenAt: null,
     outreachPausedUntil: null,
+    avatarUrl: null,
+    profile: NO_PROFILE,
     hasReceiveSecret: false,
     hasWaitingSecret: false,
     waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
     webhooks: NO_WEBHOOKS,
     lastConnectedAt: null,
+    syncHistory: false,
     createdAt: "2026-02-01T12:00:00.000Z",
     updatedAt: "2026-02-01T12:00:00.000Z",
     ...overrides,
@@ -82,6 +92,8 @@ export function createMockOfficialDevice<
     qualityRating: "GREEN",
     tokenExpiresAt: null,
     firstWebhookAt: "2026-02-01T12:00:00.000Z",
+    avatarUrl: null,
+    profile: NO_PROFILE,
     hasReceiveSecret: false,
     hasWaitingSecret: false,
     waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
@@ -107,6 +119,8 @@ export function createMockInstagramDevice<
     statusChangedAt: "2026-02-01T12:00:00.000Z",
     tokenExpiresAt: null,
     firstWebhookAt: "2026-02-01T12:00:00.000Z",
+    avatarUrl: null,
+    profile: NO_PROFILE,
     hasReceiveSecret: false,
     hasWaitingSecret: false,
     waiting: { maxChats: 10, maxWaitMinutes: 15, messagesPerChat: 15 },
@@ -127,15 +141,15 @@ interface MockInteraction {
   username: string | null;
   text: string | null;
   permalink: string | null;
-  isHidden: boolean;
+  chatId: string | null;
   occurredAt: string;
   canReplyInPublic: boolean;
   canReplyInPrivate: boolean;
-  canHide: boolean;
+  messageId: string | null;
   replies: unknown[];
 }
 
-/** A comment or a mention of `POST /instagram/interactions/list`. */
+/** A comment or a mention of `POST /instagram/devices/:id/interactions/by-ids`. */
 export function createMockInteraction(
   overrides: Partial<MockInteraction> & { id: string; deviceId: string },
 ): MockInteraction & { text: string } {
@@ -146,11 +160,11 @@ export function createMockInteraction(
     parentId: null,
     username: "ana.souza",
     permalink: "https://www.instagram.com/p/e2e/",
-    isHidden: false,
+    chatId: null,
     occurredAt: "2026-03-10T13:00:00.000Z",
     canReplyInPublic: true,
     canReplyInPrivate: true,
-    canHide: true,
+    messageId: null,
     replies: [],
     ...overrides,
     text: overrides.text ?? "Quanto custa?",

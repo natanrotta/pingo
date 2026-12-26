@@ -24,6 +24,7 @@ describe("ReceiveEmailWebhookUseCase", () => {
   let connectionId: string;
   const warn = vi.fn();
   const debug = vi.fn();
+  const deferred = { schedule: vi.fn() };
 
   const headers = (body: Buffer, id = "msg_1", timestamp = TS) => ({
     id,
@@ -42,10 +43,16 @@ describe("ReceiveEmailWebhookUseCase", () => {
     events = new InMemoryEmailWebhookEventsRepository();
     events.knownEmails.add("em_1");
     queue = new FakeEmailSendQueue();
-    sut = new ReceiveEmailWebhookUseCase(connections, events, queue, {
-      warn,
-      debug,
-    } as never);
+    sut = new ReceiveEmailWebhookUseCase(
+      connections,
+      events,
+      queue,
+      {
+        warn,
+        debug,
+      } as never,
+      deferred,
+    );
   });
 
   it("applies a verified delivery to the connection's account", async () => {
@@ -165,37 +172,34 @@ describe("ReceiveEmailWebhookUseCase", () => {
     ).resolves.toBe("done");
   });
 
-  it("waits a moment for an unknown e-mail, then records it as ignored and still answers 204", async () => {
+  it("persists a missing recipient before answering and applies the verified event when its recipient appears", async () => {
     events.knownEmails.clear();
-    const wait = vi.fn(async () => {});
     const body = delivered();
     await expect(
-      sut.execute({ connectionId, headers: headers(body), body }, NOW, wait),
+      sut.execute({ connectionId, headers: headers(body), body }, NOW),
     ).resolves.toBe("done");
-    expect(wait).toHaveBeenCalledTimes(12);
-    expect(events.applied).toHaveLength(1);
-    expect(debug).toHaveBeenCalledWith(
-      {
+    expect(deferred.schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "email",
         accountId: "a",
-        type: "email.delivered",
-        outcome: "unknown_email_ignored",
-      },
-      "MillionSend webhook",
+        targetId: connectionId,
+      }),
+      "msg_1",
     );
+    const pending = deferred.schedule.mock.calls[0]![0];
+    expect(await sut.retry(pending)).toBe(false);
+    expect(events.applied).toHaveLength(0);
+    events.knownEmails.add("em_1");
+    expect(await sut.retry(pending)).toBe(true);
+    expect(events.applied).toHaveLength(1);
   });
-
-  it("applies the event once the send job saves the e-mail's id", async () => {
+  it("does not acknowledge an unknown recipient before durable storage", async () => {
     events.knownEmails.clear();
-    const wait = vi.fn(async () => {
-      events.knownEmails.add("em_1");
-    });
+    deferred.schedule.mockRejectedValueOnce(new Error("storage offline"));
     const body = delivered();
     await expect(
-      sut.execute({ connectionId, headers: headers(body), body }, NOW, wait),
-    ).resolves.toBe("done");
-    expect(wait).toHaveBeenCalledOnce();
-    expect(events.applied).toHaveLength(1);
-    expect(debug).not.toHaveBeenCalled();
+      sut.execute({ connectionId, headers: headers(body), body }, NOW),
+    ).rejects.toThrow("storage offline");
   });
 
   it("accepts and leaves a signed body it cannot read, and records an event it does not use", async () => {

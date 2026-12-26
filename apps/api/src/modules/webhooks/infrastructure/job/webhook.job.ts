@@ -1,3 +1,4 @@
+import { recoverBoth, recoverPages } from "@shared/util/recovery";
 import { container } from "tsyringe";
 import { DI_TOKENS } from "@core/container/tokens";
 import { runOrAskAgain, type JobWorkers } from "@core/provider/queue";
@@ -7,7 +8,10 @@ import {
   RelayEventsUseCase,
 } from "@modules/webhooks/application/use-case/webhooks";
 import type { IWebhookQueue } from "@modules/webhooks/domain/provider/webhook-queue.interface";
-import type { IWebhookDeliveriesRepository } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import type {
+  PendingTarget,
+  IWebhookDeliveriesRepository,
+} from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
 import type { DeliveryWork } from "@modules/webhooks/domain/value-object/delivery-work";
 import {
   WEBHOOK_DELIVER_QUEUE,
@@ -16,12 +20,13 @@ import {
 } from "@modules/webhooks/infrastructure/provider/job-webhook-queue.provider";
 import type { ILoggerProvider } from "@shared/provider/logger-provider.interface";
 
+export const WEBHOOK_SWEEP_QUEUE = "webhook-sweep";
 /** URLs delivered at once by each process. Each one sends its deliveries in
  *  order, one at a time, so a slow URL holds only itself. */
 export const DELIVERY_CONCURRENCY = 32;
 /** Devices relayed at once by each process. */
 export const RELAY_CONCURRENCY = 4;
-/** What a catch-up asks for at most, per kind. */
+/** Lines per recovery page. */
 export const CATCH_UP_LIMIT = 10_000;
 
 const errorName = (error: unknown): string =>
@@ -32,8 +37,8 @@ const errorName = (error: unknown): string =>
  * device (Postgres tells, whoever wrote it) asks for the device's relay; the
  * relay turns the events into deliveries and asks for each URL's; a URL's job
  * sends its due deliveries in order and asks for itself again at its next
- * retry. Nothing wakes on a clock: when the process starts listening (at
- * boot, after a lost connection), it asks once for every stream and URL with
+ * retry. Every minute, and when the process starts listening (at
+ * boot, after a lost connection), it asks for every stream and URL with
  * work, since an event told while nobody listened was not heard. Everything
  * is rows (the stream's position, `webhook_delivery`) and jobs in Postgres,
  * so a restart loses nothing; the fan-out moves a stream only from the
@@ -108,22 +113,27 @@ export class WebhookJobs {
   }
 
   /** Asks once for every stream and URL with work. */
-  async catchUp(): Promise<void> {
-    for (const deviceId of await this.deliveries.pendingStreams(
-      CATCH_UP_LIMIT,
-    )) {
-      await this.queue.relay(deviceId);
-    }
-    await this.askTargets();
+  async catchUp(dueOnly = false): Promise<void> {
+    const now = new Date();
+    await recoverBoth(
+      recoverPages<string>(
+        CATCH_UP_LIMIT,
+        (after) => this.deliveries.pendingStreams(CATCH_UP_LIMIT, after),
+        (id) => this.queue.relay(id),
+      ),
+      this.askTargets(undefined, dueOnly ? now : undefined),
+    );
   }
 
-  private async askTargets(deviceId?: string): Promise<void> {
-    for (const { target, dueAt } of await this.deliveries.pendingTargets(
+  private askTargets(deviceId?: string, until?: Date) {
+    return recoverPages<PendingTarget>(
       CATCH_UP_LIMIT,
-      deviceId,
-    )) {
-      await this.queue.deliver(target, dueAt);
-    }
+      (after) =>
+        this.deliveries.pendingTargets(CATCH_UP_LIMIT, deviceId, after, until),
+      async ({ target, dueAt }) => {
+        if (!until || dueAt <= until) await this.queue.deliver(target, dueAt);
+      },
+    );
   }
 
   private failed(message: string, error: unknown, deviceId: string): void {
@@ -162,6 +172,10 @@ export async function startWebhookJobs(
     { concurrency: DELIVERY_CONCURRENCY },
     (job) => jobs.runDeliver(job),
   );
+  await workers.work(WEBHOOK_SWEEP_QUEUE, { concurrency: 1 }, () =>
+    jobs.catchUp(true),
+  );
+  await workers.schedule(WEBHOOK_SWEEP_QUEUE, "* * * * *");
   const catchUp = () =>
     void jobs
       .catchUp()

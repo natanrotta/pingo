@@ -62,19 +62,24 @@ export class UpdateDeviceWebhooksUseCase {
     }
 
     const { onReceiveSecret, onWaitingSecret, ...settings } = input;
-    const device = await this.devicesRepository.updateWebhooks(accountId, id, {
-      ...settings,
-      ...(onReceiveSecret !== undefined && {
-        sealedReceiveSecret:
-          onReceiveSecret &&
-          this.cipher.seal(receiveSecretContext(id), onReceiveSecret),
-      }),
-      ...(onWaitingSecret !== undefined && {
-        sealedWaitingSecret:
-          onWaitingSecret &&
-          this.cipher.seal(waitingSecretContext(id), onWaitingSecret),
-      }),
-    });
+    const device = await this.devicesRepository.updateWebhooks(
+      accountId,
+      id,
+      {
+        ...settings,
+        ...(onReceiveSecret !== undefined && {
+          sealedReceiveSecret:
+            onReceiveSecret &&
+            this.cipher.seal(receiveSecretContext(id), onReceiveSecret),
+        }),
+        ...(onWaitingSecret !== undefined && {
+          sealedWaitingSecret:
+            onWaitingSecret &&
+            this.cipher.seal(waitingSecretContext(id), onWaitingSecret),
+        }),
+      },
+      userId,
+    );
     // Only the names: a URL can carry a secret.
     this.logger.info(
       {

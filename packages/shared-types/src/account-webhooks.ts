@@ -372,3 +372,62 @@ export function sampleAccountEvent(
     },
   } as AccountEventMessage;
 }
+
+/** Admin-only operational metadata. No bodies, secrets or target addresses. */
+export interface EventOperationsFilter {
+  view: "queue" | "history" | "events" | "works" | "inbox" | "changes";
+  state?: string;
+  destinationId?: string;
+  eventType?: string;
+  httpCode?: number;
+  eventId?: string;
+  before?: string;
+  beforeId?: string;
+}
+
+export interface EventOperationRow {
+  id: string;
+  eventId: string;
+  eventType: string | null;
+  destination: string;
+  destinationId: string;
+  deliveryId: string | null;
+  blockedBy: string | null;
+  state: string;
+  cycle: number | null;
+  attempt: number | null;
+  httpCode: number | null;
+  error: string | null;
+  at: string;
+  finishedAt: string | null;
+  nextAt: string | null;
+  confirmedAt: string | null;
+}
+
+export interface EventOperations {
+  observedAt: string;
+  counts: {
+    unpublished: number;
+    overdueBatches: number;
+    deviceLag: number;
+    pending: number;
+    ready: number;
+    sending: number;
+    overdue: number;
+    scheduled: number;
+    retry: number;
+    blocked: number;
+    suspended: number;
+    accepted24h: number;
+    failed24h: number;
+    interrupted24h: number;
+    quarantined24h: number;
+    waitingInput: number;
+    inboxFailures24h: number;
+    awaitingConfirmation: number;
+    confirmed24h: number;
+  };
+  oldestPendingAt: string | null;
+  items: EventOperationRow[];
+  hasMore: boolean;
+}

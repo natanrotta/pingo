@@ -1,3 +1,7 @@
+import type {
+  EventOperations,
+  EventOperationsFilter,
+} from "@pingo/shared-types";
 import type { AccountEventType } from "@pingo/shared-types";
 import type {
   AccountWebhook,
@@ -10,6 +14,10 @@ import type {
 } from "@/modules/webhooks/domain/entities/AccountWebhook";
 
 export interface AccountWebhookRepository {
+  operations(
+    filter: EventOperationsFilter,
+    signal?: AbortSignal,
+  ): Promise<EventOperations>;
   list(signal?: AbortSignal): Promise<AccountWebhook[]>;
   /** The secret is returned exactly once. */
   create(input: CreateAccountWebhookInput): Promise<AccountWebhookCreated>;

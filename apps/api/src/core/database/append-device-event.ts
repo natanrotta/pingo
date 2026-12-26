@@ -1,3 +1,4 @@
+import { deviceEventPayload } from "@modules/events/domain/value-object/device-event-contract";
 import type { DeviceEventPayloads, DeviceEventType } from "@pingo/shared-types";
 import type { Prisma } from "@generated/prisma/client";
 
@@ -26,6 +27,7 @@ export async function appendDeviceEvent<T extends DeviceEventType>(
       device_id: deviceId,
       seq: stream!.last_seq,
       type,
+      disposition: deviceEventPayload(type, payload) ? null : "quarantined",
       payload: payload as unknown as Prisma.InputJsonObject,
     },
   });

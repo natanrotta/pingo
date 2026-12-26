@@ -1,3 +1,4 @@
+import type { ILeadReceipts } from "@shared/provider/event-inbox.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { PipelineWebhookReceiptDTO } from "@pingo/shared-types";
@@ -45,6 +46,7 @@ export interface ReceivePipelineWebhookInput {
   token: string | null;
   /** The parsed body, whatever it is. */
   payload: unknown;
+  idempotencyKey?: string;
 }
 
 /** Nobody in particular wrote it: the sender of a form, through Pingo. */
@@ -108,12 +110,14 @@ export class ReceivePipelineWebhookUseCase {
     private readonly customFields: PipelineWebhookCustomFields,
     @inject(LeadArrivalService)
     private readonly arrivals: LeadArrivalService,
+    @inject(DI_TOKENS.EventInbox) private readonly receipts: ILeadReceipts,
   ) {}
 
   async execute({
     publicId,
     token,
     payload,
+    idempotencyKey,
   }: ReceivePipelineWebhookInput): Promise<PipelineWebhookReceiptDTO> {
     // A made-up id is not looked up: nothing to read, nothing to cache.
     const config = isWebhookPublicId(publicId)
@@ -126,6 +130,24 @@ export class ReceivePipelineWebhookUseCase {
     const read = readWebhookContact(config.fields, payload);
     if (!read.email && !read.phone) throw pipelineWebhookContactUnreachable();
 
+    const run = () => this.accept(config, publicId, read, payload);
+    if (idempotencyKey === undefined) return run();
+    if (!idempotencyKey.trim() || idempotencyKey.length > 200)
+      throw pipelineWebhookPayloadInvalid();
+    return this.receipts.once(
+      config.accountId,
+      publicId,
+      idempotencyKey,
+      payload,
+      run,
+    );
+  }
+  private async accept(
+    config: PipelineWebhookConfig,
+    publicId: string,
+    read: WebhookContact,
+    payload: Record<string, unknown>,
+  ): Promise<PipelineWebhookReceiptDTO> {
     const receipt = await this.webhooks.recordReceiptInternal(
       publicId,
       new Date(),

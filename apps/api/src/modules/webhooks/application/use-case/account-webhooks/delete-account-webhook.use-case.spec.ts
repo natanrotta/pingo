@@ -10,7 +10,11 @@ describe("DeleteAccountWebhookUseCase", () => {
     const sut = new DeleteAccountWebhookUseCase(webhooks, logger);
     webhooks.delete.mockResolvedValueOnce(true);
     await sut.execute("account-1", "webhook-1", "user-1");
-    expect(webhooks.delete).toHaveBeenCalledWith("account-1", "webhook-1");
+    expect(webhooks.delete).toHaveBeenCalledWith(
+      "account-1",
+      "webhook-1",
+      "user-1",
+    );
     expect(logger.info).toHaveBeenCalledWith(
       { accountId: "account-1", userId: "user-1", webhookId: "webhook-1" },
       expect.any(String),

@@ -15,7 +15,7 @@ export class DeleteAccountWebhookUseCase {
   ) {}
 
   async execute(accountId: string, id: string, userId: string): Promise<void> {
-    if (!(await this.webhooks.delete(accountId, id))) {
+    if (!(await this.webhooks.delete(accountId, id, userId))) {
       throw accountWebhookNotFound();
     }
     this.logger.info(

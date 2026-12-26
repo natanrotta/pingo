@@ -1,3 +1,7 @@
+import type {
+  EventOperations,
+  EventOperationsFilter,
+} from "@pingo/shared-types";
 import type { DeviceWebhooks } from "@pingo/shared-types";
 import { WebhookDelivery } from "../entity/webhook-delivery.entity";
 import type { WebhookEvent } from "../entity/webhook-event";
@@ -8,10 +12,10 @@ import type {
   EventWork,
 } from "../value-object/delivery-work";
 
-/** Attempts reset on resend or URL rotation. Match the lease as well. */
+/** Attempts reset on explicit resend only. Match the lease as well. */
 export type DeliveryClaim = Pick<
   WebhookDelivery,
-  "id" | "claimId" | "attempts" | "nextAttemptAt"
+  "id" | "cycle" | "claimId" | "attempts" | "nextAttemptAt"
 >;
 
 export interface NewDelivery {
@@ -27,6 +31,7 @@ export interface FanOut {
   fromSeq: number;
   /** The position after them. */
   toSeq: number;
+  publications: { seq: number; disposition: string }[];
   deliveries: NewDelivery[];
   /** The session came back: drop a `device.disconnected` still held back, in
    *  this batch or a previous one, with a lower seq than this. */
@@ -40,6 +45,15 @@ export interface PendingTarget<Work extends AnyDeliveryWork = DeliveryWork> {
 
 /** The outbound webhooks: a table that the delivery jobs work through. */
 export interface IWebhookDeliveriesRepository {
+  canPost(
+    target: AnyDeliveryWork,
+    claim: DeliveryClaim,
+    timeoutMs: number,
+  ): Promise<boolean>;
+  operations(
+    accountId: string,
+    filter: EventOperationsFilter,
+  ): Promise<EventOperations>;
   // ── Tenant-scoped ───────────────────────────────────────────────────────
   /** Deliveries that ran out of attempts, newest first. */
   listDead(
@@ -68,7 +82,7 @@ export interface IWebhookDeliveriesRepository {
   ): Promise<{ relayedSeq: number; lastSeq: number } | null>;
   /** Devices with events not relayed yet: what the jobs must cover after a
    *  time nobody listened (a start, a lost connection). */
-  pendingStreams(limit: number): Promise<string[]>;
+  pendingStreams(limit: number, after?: string): Promise<string[]>;
   /**
    * Creates the deliveries and moves the position, in one transaction, only if
    * the position is still `fromSeq`. That makes the fan-out exactly-once, even
@@ -79,22 +93,30 @@ export interface IWebhookDeliveriesRepository {
    * Takes the oldest pending delivery of a line, if it is due, counting the
    * attempt now and hiding it until `leaseUntil`. If the process dies, it comes
    * back after the lease. The ones after it wait, so each line gets its events in
-   * order.
+   * order. An expired last reservation returns a closed delivery.
    */
   claimNext<Work extends AnyDeliveryWork>(
     target: Work,
     leaseUntil: Date,
+    maxAttempts?: number,
   ): Promise<WebhookDelivery<Work> | null>;
   /** When the oldest pending one can be tried; null when there is none. */
   nextAttemptAt(target: AnyDeliveryWork): Promise<Date | null>;
   /** Every URL with a pending delivery (of the device, when given), with
    *  when its oldest one is due: what the jobs must cover after a time nobody
    *  listened, or after a relay that failed. */
-  pendingTargets(limit: number, deviceId?: string): Promise<PendingTarget[]>;
+  pendingTargets(
+    limit: number,
+    deviceId?: string,
+    after?: PendingTarget,
+    until?: Date,
+  ): Promise<PendingTarget[]>;
   /** The same for the webhooks of the accounts and for the agents. */
   pendingLines(
     limit: number,
     accountId?: string,
+    after?: PendingTarget<EventWork>,
+    until?: Date,
   ): Promise<PendingTarget<EventWork>[]>;
   /** False if another attempt or a configuration change superseded this claim. */
   markDelivered(claim: DeliveryClaim, statusCode: number): Promise<boolean>;

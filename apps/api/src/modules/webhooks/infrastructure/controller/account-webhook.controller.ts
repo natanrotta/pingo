@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { container } from "tsyringe";
 import type {
   AccountWebhookCreatedDTO,
+  EventOperations,
+  EventOperationsFilter,
   AccountWebhookDeliveryDTO,
   AccountWebhookDTO,
   AccountWebhookSavedDTO,
@@ -13,6 +15,7 @@ import {
   CreateAccountWebhookUseCase,
   DeleteAccountWebhookUseCase,
   ListAccountWebhooksUseCase,
+  ListEventOperationsUseCase,
   ListDeadAccountDeliveriesUseCase,
   ResendAccountDeliveriesUseCase,
   TestAccountWebhookUseCase,
@@ -23,6 +26,17 @@ const idOf = (req: Request): string => String(req.params["id"]);
 
 /** The account's own webhooks, for its ADMINs. */
 export class AccountWebhookController {
+  async operations(req: Request, res: Response): Promise<Response> {
+    const data = await container
+      .resolve(ListEventOperationsUseCase)
+      .execute(
+        req.auth.accountId,
+        req.query as unknown as EventOperationsFilter,
+      );
+    return res
+      .status(200)
+      .json({ ok: true, data } satisfies ApiSuccessResponse<EventOperations>);
+  }
   async list(req: Request, res: Response): Promise<Response> {
     const data = await container
       .resolve(ListAccountWebhooksUseCase)

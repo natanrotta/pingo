@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Pingo event delivery every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

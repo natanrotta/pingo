@@ -1,3 +1,5 @@
+import type { DeliveryClaim } from "@modules/webhooks/domain/repository/webhook-deliveries-repository.interface";
+import { currentClaim, replayable } from "./delivery-claim";
 import { injectable } from "tsyringe";
 import type {
   AccountEventType,
@@ -17,11 +19,18 @@ import type {
 } from "@modules/webhooks/domain/repository/account-webhooks-repository.interface";
 import type { AccountWebhookWork } from "@modules/webhooks/domain/value-object/delivery-work";
 
-const withFailed = {
-  _count: { select: { deliveries: { where: { status: "DEAD" } } } },
-} satisfies Prisma.account_webhookInclude;
+const withFailed = () =>
+  ({
+    _count: {
+      select: {
+        deliveries: { where: { status: "DEAD", created_at: replayable() } },
+      },
+    },
+  }) satisfies Prisma.account_webhookInclude;
 
-type Row = Prisma.account_webhookGetPayload<{ include: typeof withFailed }>;
+type Row = Prisma.account_webhookGetPayload<{
+  include: ReturnType<typeof withFailed>;
+}>;
 
 const toEntity = (row: Row): AccountWebhook =>
   new AccountWebhook({
@@ -61,7 +70,7 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
     try {
       const rows = await prisma.account_webhook.findMany({
         where,
-        include: withFailed,
+        include: withFailed(),
         orderBy: [{ created_at: "asc" }, { id: "asc" }],
       });
       return rows.map(toEntity);
@@ -101,7 +110,7 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
             pipeline_ids: data.pipelineIds,
             listens_since: new Date(),
           },
-          include: withFailed,
+          include: withFailed(),
         });
         return toEntity(row);
       });
@@ -120,10 +129,13 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
       pipelineIds,
       paused,
     }: AccountWebhookChange,
+    operatorId?: string,
   ): Promise<AccountWebhook | null> {
     try {
       const where = { account_id: accountId, id };
       await prisma.$transaction(async (tx) => {
+        if (operatorId)
+          await tx.$queryRaw`SELECT set_config('pingo.operator',${operatorId},true)`;
         await tx.account_webhook.updateMany({
           where,
           data: {
@@ -141,7 +153,12 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
               account_webhook: { account_id: accountId },
               status: "PENDING",
             },
-            data: { attempts: 0, next_attempt_at: now },
+            data: {
+              claim_id: null,
+              next_attempt_at: now,
+              last_status_code: null,
+              last_error: null,
+            },
           });
         }
         if (paused === true) {
@@ -167,10 +184,18 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
     }
   }
 
-  async delete(accountId: string, id: string): Promise<boolean> {
+  async delete(
+    accountId: string,
+    id: string,
+    operatorId?: string,
+  ): Promise<boolean> {
     try {
-      const { count } = await prisma.account_webhook.deleteMany({
-        where: { account_id: accountId, id },
+      const { count } = await prisma.$transaction(async (tx) => {
+        if (operatorId)
+          await tx.$queryRaw`SELECT set_config('pingo.operator',${operatorId},true)`;
+        return tx.account_webhook.deleteMany({
+          where: { account_id: accountId, id },
+        });
       });
       return count > 0;
     } catch (error) {
@@ -178,18 +203,35 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
     }
   }
 
-  async recordDelivered({
-    accountId,
-    webhookId,
-  }: AccountWebhookWork): Promise<void> {
+  async recordDelivered(
+    { accountId, webhookId }: AccountWebhookWork,
+    claim: DeliveryClaim,
+    statusCode: number,
+  ): Promise<boolean> {
     try {
-      await prisma.account_webhook.updateMany({
-        where: {
-          account_id: accountId,
-          id: webhookId,
-          dead_in_a_row: { gt: 0 },
-        },
-        data: { dead_in_a_row: 0 },
+      return await prisma.$transaction(async (tx) => {
+        const { count } = await tx.webhook_delivery.updateMany({
+          where: {
+            ...currentClaim(claim),
+            account_webhook_id: webhookId,
+            account_webhook: { account_id: accountId },
+          },
+          data: {
+            status: "DELIVERED",
+            last_status_code: statusCode,
+            last_error: null,
+          },
+        });
+        if (!count) return false;
+        await tx.account_webhook.updateMany({
+          where: {
+            account_id: accountId,
+            id: webhookId,
+            dead_in_a_row: { gt: 0 },
+          },
+          data: { dead_in_a_row: 0 },
+        });
+        return true;
       });
     } catch (error) {
       throw mapPrismaError(error);
@@ -199,16 +241,31 @@ export class PrismaAccountWebhooksRepository implements IAccountWebhooksReposito
   async recordDead(
     { accountId, webhookId }: AccountWebhookWork,
     { gone, max }: { gone: boolean; max: number },
-  ): Promise<"failures" | "gone" | null> {
+    claim: DeliveryClaim,
+    failure: { error: string; statusCode: number | null },
+  ): Promise<"failures" | "gone" | null | false> {
     try {
       const where = { account_id: accountId, id: webhookId };
       const reason = gone ? "gone" : "failures";
       return await prisma.$transaction(async (tx) => {
+        const saved = await tx.webhook_delivery.updateMany({
+          where: {
+            ...currentClaim(claim),
+            account_webhook_id: webhookId,
+            account_webhook: { account_id: accountId },
+          },
+          data: {
+            status: "DEAD",
+            last_status_code: failure.statusCode,
+            last_error: failure.error,
+          },
+        });
+        if (!saved.count) return false;
+
         await tx.account_webhook.updateMany({
           where,
           data: { dead_in_a_row: { increment: 1 } },
         });
-        // Only one can take it from listening to paused.
         const { count } = await tx.account_webhook.updateMany({
           where: {
             ...where,

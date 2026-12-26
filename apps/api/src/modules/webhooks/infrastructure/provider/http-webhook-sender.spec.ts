@@ -37,6 +37,20 @@ describe("HttpWebhookSender", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("does not POST after revocation during DNS lookup", async () => {
+    const beforePost = vi.fn(async () => false);
+    expect(
+      await sut.send({
+        url: "https://customer.example/hook",
+        secret: "s",
+        receiverSecret: null,
+        event,
+        beforePost,
+      }),
+    ).toMatchObject({ ok: false, error: "stale" });
+    expect(beforePost).toHaveBeenCalledAfter(assertSafeOutboundUrl);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("reads a receiver's retry delay", async () => {
     fetchMock.mockResolvedValue(
       new Response(null, { status: 429, headers: { "Retry-After": "120" } }),

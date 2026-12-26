@@ -1,3 +1,4 @@
+import { checkedDeviceEvent } from "@modules/events/domain/value-object/device-event-contract";
 import { inject, injectable } from "tsyringe";
 import type { DeviceEventDTO, DeviceUpdatesDTO } from "@pingo/shared-types";
 import { DI_TOKENS } from "@core/container/tokens";
@@ -75,11 +76,12 @@ export class GetDeviceUpdatesUseCase {
       signal,
     );
     const page = found.slice(0, query.limit);
+    const valid = page.flatMap(checkedDeviceEvent);
     return {
-      events: await this.withMessages(device.accountId, device.id, page),
+      events: await this.withMessages(device.accountId, device.id, valid),
       cursor: page.at(-1)?.seq ?? cursor,
       hasMore: found.length > query.limit,
-      gap,
+      gap: gap || valid.length !== page.length,
     };
   }
 

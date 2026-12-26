@@ -69,8 +69,7 @@ export class AppShellPage {
     await this.userMenuColorModeItem.click();
   }
 
-  /** `next-themes` writes the explicit choice synchronously on toggle —
-   *  safe to read right after the click resolves, no poll needed. */
+  /** The view transition applies the preference after the menu click. */
   async getColorMode(): Promise<string | null> {
     return this.page.evaluate(() => localStorage.getItem("pingo-color-mode"));
   }

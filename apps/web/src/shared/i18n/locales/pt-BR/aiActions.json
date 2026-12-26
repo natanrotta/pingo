@@ -118,7 +118,7 @@
     "urlHelp": "Copie a URL do agente e use como endereço do servidor MCP. É por ela que o Pingo sabe quem está agindo.",
     "urlAfterSave": "A URL do agente aparece aqui depois de salvar.",
     "webhook": "Webhook do agente",
-    "webhookHelp": "Opcional. O webhook recebe os eventos selecionados em “O que ele ouve”. Consulte data.eventTypes para identificar os tipos. Sem URL, o agente busca os trabalhos pelo MCP. Ao salvar uma URL nova, o segredo aparece uma vez.",
+    "webhookHelp": "Opcional. O webhook recebe os eventos selecionados em “O que ele ouve”. Consulte data.eventTypes para identificar os tipos. Sem URL, o agente busca os trabalhos pelo MCP. Ao salvar uma URL nova, o segredo aparece uma vez. Ao trocar a URL, as entregas pendentes seguem para o novo destino com as tentativas já usadas.",
     "active": "Agente ligado",
     "activeOn": "Pode agir e abrir pedidos.",
     "activeOff": "Tudo o que ele tentar é recusado. Os pedidos de aprovação dele são cancelados e o que esperava na fila é descartado.",
@@ -156,7 +156,7 @@
       "deletedDevice": "Um dispositivo escolhido foi excluído e não avisa mais o agente.",
       "noDevice": "Escolha pelo menos um dispositivo.",
       "decision": "Pedido aprovado, recusado ou vencido",
-      "pull": "Sem webhook, o agente usa work_next e tem 10 minutos para chamar work_done. Se não confirmar, o trabalho volta para a fila até o limite de 8 tentativas.",
+      "pull": "Sem webhook, o agente usa work_next e tem 10 minutos para chamar work_done. Se não confirmar, o trabalho volta para a fila até o limite de 3 tentativas.",
       "confirmsDone": "Só termina quando o agente confirma",
       "confirmsDoneHint": "Cada entrega fica com ele até chamar work_done. Sem resposta em 30 minutos, aparece como Sem retorno. Desligado, basta o webhook aceitar.",
       "waitingNote": "O aviso de conversas esperando só vale nos dispositivos com o \"Webhook programável\" ligado, na aba Webhooks do dispositivo. Os limites são os de lá."

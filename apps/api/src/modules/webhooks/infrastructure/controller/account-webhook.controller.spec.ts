@@ -14,6 +14,7 @@ describe("AccountWebhookController", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it.each([
+    ["operations", {}, 200, ["acc", { view: "queue" }]],
     ["list", {}, 200, ["acc"]],
     ["create", {}, 201, ["acc", body, "u1"]],
     ["update", { id: "w1" }, 200, ["acc", "w1", body, "u1"]],
@@ -30,6 +31,7 @@ describe("AccountWebhookController", () => {
       await controller[action](
         {
           params,
+          query: { view: "queue" },
           body,
           auth: { accountId: "acc", userId: "u1" },
         } as unknown as Request,

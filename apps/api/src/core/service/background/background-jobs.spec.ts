@@ -47,6 +47,9 @@ vi.mock("tsyringe", async (importOriginal) => ({
   },
 }));
 vi.mock("@core/provider/queue", () => ({ PgBossJobQueue: Queue }));
+vi.mock("./event-inbox-jobs", () => ({
+  startInboxJobs: vi.fn(async () => undefined),
+}));
 vi.mock("./daily", () => ({ startDaily: vi.fn(() => stopDaily) }));
 vi.mock("@core/http/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@modules/email-marketing/infrastructure/job/email-sends.job", () => ({

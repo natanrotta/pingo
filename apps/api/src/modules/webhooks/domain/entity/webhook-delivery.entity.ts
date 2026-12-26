@@ -21,6 +21,10 @@ export interface WebhookDeliveryProps<
 > {
   id: string;
   claimId?: string | null;
+  cycle?: number;
+  dispatchId?: string | null;
+  /** Closed by the reservation statement itself, never authorize another POST. */
+  terminalFailure?: string | null;
   /** The line it waits in, which says where it goes. */
   work: Work;
   eventType: string;
@@ -43,6 +47,17 @@ export class WebhookDelivery<Work extends AnyDeliveryWork = AnyDeliveryWork> {
 
   get id(): string {
     return this.props.id;
+  }
+
+  get dispatchId() {
+    return this.props.dispatchId ?? null;
+  }
+  get cycle(): number {
+    return this.props.cycle ?? 1;
+  }
+
+  get terminalFailure(): string | null {
+    return this.props.terminalFailure ?? null;
   }
 
   get claimId(): string | null {
