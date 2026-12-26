@@ -2,6 +2,7 @@ import { type Page } from "@playwright/test";
 import { test, expect } from "../../fixtures/auth.fixture";
 import {
   createMockChat,
+  createMockInboxPage,
   createMockMessage,
   createMockMessagesPage,
   createMockOfficialDevice,
@@ -64,7 +65,10 @@ async function mockOfficialChat(
   const stored = [...messages];
   const data: [string, () => unknown][] = [
     ["**/api/devices", () => [DEVICE]],
-    ["**/api/chats/list", () => [{ ...CHAT, windowClosesAt }]],
+    [
+      "**/api/chats/list",
+      () => createMockInboxPage([{ ...CHAT, windowClosesAt }]),
+    ],
     [
       `**/api/devices/${DEVICE.id}/chats/messages`,
       () => createMockMessagesPage(stored, { windowClosesAt }),
@@ -85,7 +89,7 @@ async function mockOfficialChat(
     );
   }
   await page.route(
-    `**/api/official/devices/${DEVICE.id}/messages`,
+    new RegExp(`/api/(official/)?devices/${DEVICE.id}/messages$`),
     async (route) => {
       const body = route.request().postDataJSON() as SendBody;
       sends.push({ body, key: route.request().headers()["idempotency-key"] });
@@ -134,12 +138,12 @@ test.describe("Official Inbox", () => {
       page.getByText(/3 mensagens não lidas|3 unread messages/i),
     ).toBeAttached();
     await inboxPage.openChat(CHAT.name);
-    await expect(inboxPage.windowTimer).toContainText(/9h \d+min/);
+    await expect(inboxPage.windowTimer).toContainText(/9h 59m|10h 00m/);
 
     await inboxPage.reply("Saiu hoje cedo");
     const sent = inboxPage.messageWith("Saiu hoje cedo");
     await expect(
-      sent.getByRole("img", { name: /pendente|pending/i }),
+      sent.getByRole("img", { name: /enviando|pending|sending/i }),
     ).toBeVisible();
     await expect(
       sent.getByRole("img", { name: /^enviada$|^sent$/i }),
@@ -160,7 +164,7 @@ test.describe("Official Inbox", () => {
       windowClosesAt: minutesFromNow(600),
     });
     let upload: { headers: Record<string, string>; body: string } | undefined;
-    await page.route(`**/api/official/devices/${DEVICE.id}/media`, (route) => {
+    await page.route("**/api/media", (route) => {
       const request = route.request();
       upload = {
         headers: request.headers(),
@@ -171,8 +175,9 @@ test.describe("Official Inbox", () => {
         json: {
           ok: true,
           data: {
-            mediaId: MEDIA_ID,
-            type: "document",
+            id: MEDIA_ID,
+            kind: "document",
+            usableUntil: minutesFromNow(60),
             mimeType: "application/pdf",
             fileName: "nota março.pdf",
             sizeBytes: 11,
@@ -188,6 +193,7 @@ test.describe("Official Inbox", () => {
       buffer: Buffer.from("pdf content"),
     });
     await expect(page.getByText("nota março.pdf")).toBeVisible();
+    await expect(inboxPage.uploadProgress).toBeHidden();
     await inboxPage.reply("Sua nota");
 
     await expect(inboxPage.messageWith("nota março.pdf")).toBeVisible();
@@ -197,7 +203,7 @@ test.describe("Official Inbox", () => {
     await expect.poll(() => sends.length).toBe(1);
     expect(sends[0].body.message).toEqual({
       type: "document",
-      media: { mediaId: MEDIA_ID },
+      media: { id: MEDIA_ID },
       fileName: "nota março.pdf",
       caption: "Sua nota",
     });
@@ -206,10 +212,7 @@ test.describe("Official Inbox", () => {
   test("an upload can be cancelled", async ({ page }) => {
     await mockOfficialChat(page, { windowClosesAt: minutesFromNow(600) });
     // It never answers: only the person can end it.
-    await page.route(
-      `**/api/official/devices/${DEVICE.id}/media`,
-      () => undefined,
-    );
+    await page.route("**/api/media", () => undefined);
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
     await inboxPage.attach({
@@ -234,7 +237,7 @@ test.describe("Official Inbox", () => {
     });
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
-    await expect(inboxPage.windowTimer).toContainText(/(29|30) min/);
+    await expect(inboxPage.windowTimer).toContainText(/0h (29|30)m/);
     await inboxPage.replyInput.fill("rascunho");
 
     // No answer after this one can tell the time: the page has to know it.
@@ -248,11 +251,7 @@ test.describe("Official Inbox", () => {
     await expect(inboxPage.replyInput).toHaveValue("rascunho");
     await expect(inboxPage.attachButton).toBeDisabled();
 
-    await page
-      .getByTestId("notice")
-      .filter({ has: inboxPage.windowClosedTitle })
-      .getByRole("button", { name: /escolher modelo|choose a template/i })
-      .click();
+    await inboxPage.chooseTemplateButton.click();
     await inboxPage.chooseTemplate("pedido_enviado");
     await inboxPage.fillTemplateVariable(/^(texto|text): 1$/i, "Ana");
     await expect(
@@ -272,7 +271,7 @@ test.describe("Official Inbox", () => {
   });
 
   // ── Negative path ──────────────────────────────────────────────────────
-  test("a message that failed says why, and its button opens the templates", async ({
+  test("a failed message explains the closed window and offers templates instead of retry", async ({
     page,
   }) => {
     await mockOfficialChat(page, {
@@ -302,12 +301,8 @@ test.describe("Official Inbox", () => {
       /a janela de 24h fechou|the 24-hour window has closed/i,
     );
     await expect(failed.getByText("Re-engagement message")).toBeHidden();
-    await failed.getByText(/^detalhes técnicos$|^technical details$/i).click();
-    await expect(failed.getByText(/131047/)).toBeVisible();
-
-    await failed
-      .getByRole("button", { name: /escolher modelo|choose a template/i })
-      .click();
+    await expect(inboxPage.retryButton).toBeHidden();
+    await inboxPage.chooseTemplateButton.click();
     await expect(
       inboxPage.templateModal.getByRole("button", { name: "pedido_enviado" }),
     ).toBeVisible();
