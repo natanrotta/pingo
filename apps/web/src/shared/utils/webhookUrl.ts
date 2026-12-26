@@ -5,6 +5,7 @@ const isHttpsUrl = (value: string): boolean => {
   try {
     const url = new URL(value);
     return (
+      /^https:\/\//i.test(value) &&
       url.protocol === "https:" &&
       url.hostname !== "" &&
       isAllowedWebhookPort(url)

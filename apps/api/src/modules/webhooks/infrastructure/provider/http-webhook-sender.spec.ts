@@ -37,6 +37,16 @@ describe("HttpWebhookSender", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("reads a receiver's retry delay", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(null, { status: 429, headers: { "Retry-After": "120" } }),
+    );
+    expect(await send()).toMatchObject({
+      retryable: true,
+      retryAfterMs: 120000,
+    });
+  });
+
   it("signs the exact body with the time of this attempt", async () => {
     answer(204);
     expect(await send()).toEqual({ ok: true, statusCode: 204 });

@@ -152,18 +152,22 @@ export interface AgentWorkDTO {
   eventCount: number;
   /** Times it was sent, or taken with `work_next`. */
   attempts: number;
-  /** Why it failed, was discarded or is held: an `AgentWorkStop`, or what a
-   *  failed delivery says. */
+  /** Why it failed, was discarded or is held. While queued, the last
+   *  delivery error if the webhook is being retried. */
   error: string | null;
   /** What the agent said when it finished. */
   summary: string | null;
   /** What it did about it, the oldest first: the calls that named this work. */
   actions: { id: string; title: string; status: AiActionStatus }[];
   createdAt: string;
-  /** When it goes, while it waits. */
+  /** When it is due. During delivery this is the next retry or lease expiry. */
   dueAt: string;
   deliveredAt: string | null;
   finishedAt: string | null;
+  /** Receipt is distinct from the explicit work_done acknowledgement. */
+  via?: "pull" | "webhook" | null;
+  confirmedAt?: string | null;
+  requiresConfirmation?: boolean | null;
   /** Can be put in the queue again, by hand. */
   canResend: boolean;
 }
@@ -232,3 +236,41 @@ export interface ActionDecidedMessage {
 
 /** The body of a work, by webhook or by `work_next`. */
 export type AgentQueueMessage = AgentWorkMessage | ActionDecidedMessage;
+
+/** Authorized projection of one work. Sequence is scoped to its account. */
+export interface AgentWorkEventsDTO {
+  events: AccountEventMessage[];
+  nextAfter: number | null;
+  /** At least one original reference was never stored or has expired. */
+  incomplete: boolean;
+}
+
+export interface AgentAttemptDTO {
+  id: string;
+  via: "webhook" | "pull";
+  attempt: number;
+  outcome:
+    | "sending"
+    | "reserved"
+    | "accepted"
+    | "confirmed"
+    | "retry"
+    | "failed"
+    | "expired"
+    | "cancelled"
+    | "interrupted";
+  startedAt: string;
+  finishedAt: string | null;
+  httpCode: number | null;
+  error: string | null;
+  nextAt: string | null;
+}
+export interface AgentAttemptsDTO {
+  items: AgentAttemptDTO[];
+  nextCursor: string | null;
+}
+
+export interface AgentExecutionsDTO {
+  items: (AgentWorkDTO["actions"][number] & { createdAt: string })[];
+  nextCursor: string | null;
+}

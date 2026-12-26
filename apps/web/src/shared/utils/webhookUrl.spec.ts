@@ -17,6 +17,7 @@ describe("validateWebhookUrl", () => {
     "ftp://hooks.example.com",
     "hooks.example.com",
     "https://",
+    "https:a.io",
     "not a url",
     "https://a.io:22/x",
     "https://a.io:80/x",

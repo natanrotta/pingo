@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { repositories } from "@/core/di/repositories";
 import { queryKeys } from "@/core/query/queryKeys";
+import { STALE_TIMES } from "@/core/query/staleTimes";
 import { useErrorHandler } from "@/core/query/useErrorHandler";
 import type {
   Agent,
@@ -9,9 +10,10 @@ import type {
 } from "@/modules/ai-actions/domain/entities/Agent";
 
 /** The account's agents: the ones made here and the ones a connection made. */
-export function useAgentsList() {
+export function useAgentsList({ watchQueue = false } = {}) {
   return useQuery({
     queryKey: queryKeys.aiActions.agents(),
+    refetchInterval: watchQueue ? STALE_TIMES.subscription : false,
     queryFn: ({ signal }) => repositories.agents.list(signal),
   });
 }

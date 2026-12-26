@@ -168,6 +168,7 @@ model account {
   account_event_batches    account_event_batch[]
   account_webhooks         account_webhook[]
   agent_works              agent_work[]
+  delivery_attempts        delivery_attempt[]
   crm_events               crm_event[]
   ai_notification_settings ai_notification_settings?
   oauth_grants             oauth_grant[]
@@ -921,6 +922,7 @@ model scheduled_message {
 /// `device_event_stream.relayed_seq`, so an event is fanned out exactly once.
 /// The URL and the secret are read from the device at delivery time.
 model webhook_delivery {
+  claim_id           String?
   id                 String                  @id @default(uuid())
   /// Where it goes, exactly one of the three (`webhook_delivery_destination_chk`).
   device_id          String?
@@ -2143,7 +2145,10 @@ model agent_work {
   /// `delivered` (the agent has it until `expires_at`), `done`, `no_answer`,
   /// `failed`, `discarded` (`agent_work_status_chk`).
   status       String
-  /// Every event; only the first `MAX_WORK_EVENTS` are linked.
+  /// Only work_done sets confirmed_at. Older HTTP-only receipts remain unconfirmed.
+  confirmed_at DateTime?
+  requires_confirmation Boolean?
+  /// All events, including any that since aged out of the log.
   event_count  Int
   /// The type of every event, each once, in order.
   event_types  String[]  @default([])
@@ -2678,4 +2683,25 @@ model request_budget {
   expires_at DateTime
 
   @@index([expires_at])
+}
+
+/// Operational metadata only. Survives removal of the temporary body.
+model delivery_attempt {
+  id             String    @id
+  account_id     String
+  destination    String
+  destination_id String
+  event_id       String
+  delivery_id    String?
+  attempt        Int
+  started_at     DateTime
+  finished_at    DateTime?
+  outcome        String
+  http_code      Int?
+  error          String?
+  next_at        DateTime?
+  account        account   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, destination_id, event_id, started_at(sort: Desc), id(sort: Desc)], map: "delivery_attempt_history_idx")
+  @@index([finished_at], map: "delivery_attempt_finished_idx")
 }

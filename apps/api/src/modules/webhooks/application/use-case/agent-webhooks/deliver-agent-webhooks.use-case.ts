@@ -66,13 +66,17 @@ export class DeliverAgentWebhooksUseCase extends LineDeliverer<AgentWork> {
     accountId,
     agentId,
   }: AgentWork): Promise<Destination | NoDestination> {
-    const agent = await this.agents.findById(accountId, agentId);
-    if (!agent?.responseWebhookUrl) return NO_URL;
-    const sealed = await this.agents.findWebhookSecret(accountId, agentId);
-    if (!sealed) return NO_URL;
-    const secret = this.cipher.open(agentWebhookSecretContext(agentId), sealed);
+    const destination = await this.agents.findWebhookDestination(
+      accountId,
+      agentId,
+    );
+    if (!destination) return NO_URL;
+    const secret = this.cipher.open(
+      agentWebhookSecretContext(agentId),
+      destination.sealedSecret,
+    );
     return secret
-      ? { url: agent.responseWebhookUrl, secret, receiverSecret: null }
+      ? { url: destination.url, secret, receiverSecret: null }
       : "unreadable";
   }
 

@@ -118,13 +118,13 @@
     "urlHelp": "Copia la URL del agente y úsala como dirección del servidor MCP. Así Pingo sabe quién está actuando.",
     "urlAfterSave": "La URL del agente aparece aquí después de guardar.",
     "webhook": "Webhook del agente",
-    "webhookHelp": "Opcional. Recibe lo que el agente escucha y la respuesta de cada solicitud de aprobación; data.eventTypes dice qué evento ocurrió. Sin una URL, él busca la cola por el MCP. Al guardar una URL nueva, el secreto aparece una vez.",
+    "webhookHelp": "Opcional. El webhook recibe los eventos seleccionados. Consulta data.eventTypes para identificar los tipos. Sin URL, el agente busca los trabajos por MCP. Al guardar una URL nueva, el secreto aparece una sola vez.",
     "active": "Agente encendido",
     "activeOn": "Puede actuar y abrir solicitudes.",
     "activeOff": "Todo lo que intente se rechaza. Las aprobaciones que pidió se cancelan y lo que esperaba en la cola se descarta.",
     "errors": {
       "name": "Escribe un nombre.",
-      "webhook": "Usa una URL que empiece con https://."
+      "webhook": "Usa HTTPS en el puerto 443 o en un puerto a partir de 1024."
     },
     "delete": "Eliminar",
     "deleteConfirm": {
@@ -155,9 +155,40 @@
       "devicesError": "No se pudieron cargar los dispositivos. Inténtalo de nuevo en unos instantes.",
       "deletedDevice": "Un dispositivo elegido se eliminó y ya no avisa al agente.",
       "noDevice": "Elige al menos un dispositivo.",
+      "decision": "Solicitud aprobada, rechazada o vencida",
+      "pull": "Sin webhook, el agente usa work_next y tiene 10 minutos para llamar a work_done. Si no confirma, el trabajo vuelve a la cola hasta un máximo de 8 intentos.",
       "confirmsDone": "Solo termina cuando el agente confirma",
       "confirmsDoneHint": "Cada entrega se queda con él hasta que llame a work_done. Sin respuesta en 30 minutos, aparece como Sin respuesta. Desactivado, basta con que el webhook la acepte.",
       "waitingNote": "El aviso de conversaciones esperando solo vale en los dispositivos con el \"Webhook programable\" activado, en la pestaña Webhooks del dispositivo. Los límites son los de allí."
+    },
+    "trace": {
+      "show": "Ver detalles",
+      "hide": "Ocultar detalles",
+      "events": "Eventos",
+      "executions": "Ejecuciones",
+      "attempts": "Intentos",
+      "error": "No se pudieron actualizar los detalles.",
+      "incomplete": "Algunos eventos caducaron o no se vincularon en la versión anterior.",
+      "noEvents": "No hay eventos disponibles para este trabajo.",
+      "noAttempts": "No hay intentos registrados en los últimos 30 días.",
+      "noActions": "No hay acciones vinculadas a este trabajo.",
+      "openAction": "Abrir ejecución",
+      "openDecision": "Abrir solicitud de aprobación",
+      "copyEvent": "Copiar ID del evento",
+      "copyAttempt": "Copiar ID del intento",
+      "accepted": "Aceptado por el webhook",
+      "confirmed": "El agente confirmó la finalización el {{date}}",
+      "outcomes": {
+        "sending": "Enviando",
+        "reserved": "Reservado",
+        "accepted": "Aceptado por el webhook",
+        "confirmed": "Confirmado",
+        "retry": "Reintento",
+        "failed": "Falló",
+        "expired": "Caducó",
+        "cancelled": "Cancelado",
+        "interrupted": "Interrumpido"
+      }
     },
     "queue": {
       "description": "Lo que espera al agente, lo que está con él y lo que ya terminó.",
@@ -183,13 +214,16 @@
         "title": "Nada en la cola todavía",
         "description": "Lo que el agente escucha aparece aquí en cuanto pasa."
       },
-      "more_one": "{{count}} evento más",
-      "more_other": "{{count}} eventos más",
+      "copyId": "Copiar ID del trabajo",
+      "stale": "No se pudo actualizar la cola. Los datos pueden estar desactualizados.",
+      "events_one": "{{count}} evento",
+      "events_other": "{{count}} eventos",
       "attempts_one": "{{count}} intento",
       "attempts_other": "{{count}} intentos",
       "did": "Lo que hizo: {{actions}}",
       "summary": "El agente dijo: {{summary}}",
       "when": {
+        "check": "Próxima comprobación el {{date}}",
         "goes": "Sale el {{date}}",
         "waits": "Esperando su turno",
         "given": "Entregado el {{date}}",
@@ -214,6 +248,7 @@
         "discarded": "Descartado"
       },
       "stops": {
+        "expired": "el plazo de entrega caducó",
         "loop": "Demasiadas entregas sobre el mismo asunto en una hora: Pingo lo retuvo para evitar un ciclo entre agentes, o con un robot al otro lado",
         "paused": "la cola estaba en pausa",
         "agent_off": "el agente se apagó",

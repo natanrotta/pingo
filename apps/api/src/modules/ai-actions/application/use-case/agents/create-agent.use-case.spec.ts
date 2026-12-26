@@ -40,7 +40,8 @@ describe("CreateAgentUseCase", () => {
     });
 
     expect(responseWebhookSecret).toMatch(/^[0-9a-f]{64}$/);
-    const sealed = await agents.findWebhookSecret("a", agent.id);
+    const sealed = (await agents.findWebhookDestination("a", agent.id))
+      ?.sealedSecret;
     expect(sealed).not.toBe(responseWebhookSecret);
     expect(cipher.open(`agent-webhook:${agent.id}`, sealed ?? "")).toBe(
       responseWebhookSecret,

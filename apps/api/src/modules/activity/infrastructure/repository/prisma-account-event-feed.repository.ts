@@ -20,6 +20,7 @@ import {
 } from "./account-event-conditions";
 
 interface FeedRow {
+  duplicate_start: boolean;
   id: string;
   seq: number | null;
   type: string;
@@ -57,6 +58,7 @@ const who = (
 
 const toRecord = (row: FeedRow): AccountEventRecord => ({
   id: row.id,
+  ...(row.duplicate_start && { duplicateStart: true }),
   seq: row.seq,
   type: row.type as AccountEventType,
   actor: who(
@@ -97,7 +99,9 @@ export class PrismaAccountEventFeedRepository implements IAccountEventFeedReposi
   ): Promise<AccountEventRecord[]> {
     try {
       const rows = await prisma.$queryRaw<FeedRow[]>`
-        SELECT e.id, e.seq, e.type, e.contact_id, e.deal_id, e.pipeline_id,
+        SELECT CASE WHEN e.seq IS NULL AND e.type='chat.started'
+                 THEN NOT (${oncePerStart}) ELSE false END AS duplicate_start,
+               e.id, e.seq, e.type, e.contact_id, e.deal_id, e.pipeline_id,
                e.chat_id, e.campaign_id, e.ai_action_id, e.batch_id, e.source,
                e.payload, e.occurred_at, e.actor_user_id, e.actor_agent_id,
                a.key AS actor_key, a.name AS actor_name,

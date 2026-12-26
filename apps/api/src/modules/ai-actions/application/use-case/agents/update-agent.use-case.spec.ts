@@ -34,15 +34,18 @@ describe("UpdateAgentUseCase", () => {
 
     const first = await call("https://bot.example.com/hook");
     expect(first.responseWebhookSecret).toMatch(/^[0-9a-f]{64}$/);
-    const sealed = await agents.findWebhookSecret("a", agent.id);
+    const sealed = (await agents.findWebhookDestination("a", agent.id))
+      ?.sealedSecret;
 
     const same = await call("https://bot.example.com/hook");
     expect(same.responseWebhookSecret).toBeUndefined();
-    expect(await agents.findWebhookSecret("a", agent.id)).toBe(sealed);
+    expect(
+      (await agents.findWebhookDestination("a", agent.id))?.sealedSecret,
+    ).toBe(sealed);
 
     const cleared = await call(null);
     expect(cleared.agent.responseWebhookUrl).toBeNull();
-    expect(await agents.findWebhookSecret("a", agent.id)).toBeNull();
+    expect(await agents.findWebhookDestination("a", agent.id)).toBeNull();
   });
 
   it("refuses `direct` where it is not allowed, and another account's agent", async () => {

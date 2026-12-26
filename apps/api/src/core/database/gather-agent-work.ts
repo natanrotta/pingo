@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   type AccountEventType,
   type AgentWorkSubjectType,
-  MAX_WORK_EVENTS,
 } from "@pingo/shared-types";
 import { Prisma } from "@generated/prisma/client";
 
@@ -92,15 +91,15 @@ export async function gatherAgentWork(
         item.subject_type === row.subjectType &&
         item.subject_id === row.subjectId,
     )!;
-    const before = work.event_count - row.eventIds.length;
-    return row.eventIds
-      .slice(0, Math.max(0, MAX_WORK_EVENTS - before))
-      .map((event_id) => ({ work_id: work.id, event_id }));
+    return row.eventIds.map((event_id) => ({ work_id: work.id, event_id }));
   });
   if (linked.length > 0) {
-    await tx.agent_work_event.createMany({
-      data: linked,
-      skipDuplicates: true,
-    });
+    // Keep every reference. Only the first envelope is limited to 50.
+    for (let i = 0; i < linked.length; i += 1000) {
+      await tx.agent_work_event.createMany({
+        data: linked.slice(i, i + 1000),
+        skipDuplicates: true,
+      });
+    }
   }
 }

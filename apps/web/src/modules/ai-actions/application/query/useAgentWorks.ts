@@ -37,3 +37,47 @@ export function useResendAgentWork(agentId: string) {
     onError: (error) => handleError(error),
   });
 }
+
+export function useWorkEvents(agentId: string, workId: string) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.aiActions.works(agentId), workId, "events"],
+    queryFn: ({ pageParam, signal }) =>
+      repositories.agents.workEvents(agentId, workId, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.nextAfter ?? undefined,
+    refetchOnMount: "always",
+    refetchInterval: STALE_TIMES.subscription,
+  });
+}
+export function useWorkExecutions(agentId: string, workId: string) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.aiActions.works(agentId), workId, "executions"],
+    queryFn: ({ pageParam, signal }) =>
+      repositories.agents.workExecutions(
+        agentId,
+        workId,
+        pageParam ?? undefined,
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchOnMount: "always",
+    refetchInterval: STALE_TIMES.subscription,
+  });
+}
+export function useWorkAttempts(agentId: string, workId: string) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.aiActions.works(agentId), workId, "attempts"],
+    queryFn: ({ pageParam, signal }) =>
+      repositories.agents.workAttempts(
+        agentId,
+        workId,
+        pageParam ?? undefined,
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchOnMount: "always",
+    refetchInterval: STALE_TIMES.subscription,
+  });
+}

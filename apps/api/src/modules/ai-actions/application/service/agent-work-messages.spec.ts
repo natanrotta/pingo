@@ -155,6 +155,26 @@ describe("AgentWorkMessages", () => {
     });
   });
 
+  it("does not infer a common contact when an event expired during assembly", async () => {
+    const { sut, works, findByIds } = await setup();
+    works.eventIds.mockResolvedValue(["e1", "e2"]);
+    findByIds.mockResolvedValue([event("e2", 2)]);
+    const { data } = await sut.of(
+      queue,
+      waitingWork("w1", {
+        subject: { type: "batch", id: "b1" },
+        eventCount: 2,
+      }),
+      PLATFORM_FEATURES,
+    );
+    expect(data).toMatchObject({
+      events: [{ eventId: "e2" }],
+      moreEvents: 1,
+      contactId: null,
+      dealId: null,
+    });
+  });
+
   it("leaves out what the modules of the reader do not show", async () => {
     const { sut, works, findByIds } = await setup();
     works.eventIds.mockResolvedValue(["e1", "e2"]);
@@ -175,6 +195,31 @@ describe("AgentWorkMessages", () => {
       events: [{ eventId: "e2" }],
       moreEvents: 0,
     });
+  });
+
+  it("a restricted connection gets only the readable part past 50 hidden events", async () => {
+    const { sut, works, findByIds } = await setup();
+    works.eventPage.mockResolvedValue({
+      ids: ["e51"],
+      nextAfter: null,
+      incomplete: false,
+      remaining: 1,
+    });
+    findByIds.mockResolvedValue([event("e51", 51)]);
+    const { data } = await sut.of(
+      queue,
+      waitingWork("w1", {
+        eventCount: 51,
+        eventTypes: ["deal.tagged", "deal.won"],
+      }),
+      ["PIPELINE"],
+    );
+    expect(data).toMatchObject({
+      eventTypes: ["deal.won"],
+      events: [{ eventId: "e51" }],
+      moreEvents: 0,
+    });
+    expect(works.eventIds).not.toHaveBeenCalled();
   });
 
   it("the answer to a request keeps the body it always had, and gains its work", async () => {

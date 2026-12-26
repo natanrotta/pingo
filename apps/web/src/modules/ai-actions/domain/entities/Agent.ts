@@ -13,6 +13,9 @@ import type {
 
 export type {
   AgentEventType,
+  AgentAttemptsDTO,
+  AgentExecutionsDTO,
+  AgentWorkEventsDTO,
   AgentHears,
   AgentPolicy,
   AgentWorkStatus,

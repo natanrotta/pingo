@@ -27,7 +27,13 @@ describe("agentForm", () => {
     expect(agentValidators.responseWebhookUrl!("", form())).toBeNull();
     expect(
       agentValidators.responseWebhookUrl!("http://a.example/hook", form()),
-    ).toBe("invalid");
+    ).toBe("invalid_url");
+    expect(
+      agentValidators.responseWebhookUrl!("https://a.example:80", form()),
+    ).toBe("invalid_url");
+    expect(
+      agentValidators.responseWebhookUrl!("https://a.example:1024", form()),
+    ).toBeNull();
     expect(
       agentValidators.responseWebhookUrl!("https://a.example/hook", form()),
     ).toBeNull();
@@ -42,7 +48,7 @@ describe("agentForm", () => {
       responseWebhookUrl: null,
       hears: DEFAULT_AGENT_HEARS,
       reach: { unassigned: false, pipelineIds: [], deviceIds: [] },
-      confirmsDone: false,
+      confirmsDone: true,
     });
   });
 

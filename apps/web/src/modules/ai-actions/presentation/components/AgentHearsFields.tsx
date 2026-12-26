@@ -51,7 +51,12 @@ export function AgentHearsFields({
       <Text fontSize="sm" color="text.secondary">
         {t("agent.hears.description")}
       </Text>
-      <EventTypesField options={options} value={heard} onChange={handleHeard} />
+      <EventTypesField
+        options={options}
+        labels={{ "action.decided": t("agent.hears.decision") }}
+        value={heard}
+        onChange={handleHeard}
+      />
       {formData.hears["chats.waiting"] ? (
         <Notice tone="info">{t("agent.hears.waitingNote")}</Notice>
       ) : null}
@@ -71,13 +76,17 @@ export function AgentHearsFields({
           />
         ) : null}
       </Stack>
-      <SwitchRow
-        isFlush
-        label={t("agent.hears.confirmsDone")}
-        hint={t("agent.hears.confirmsDoneHint")}
-        checked={formData.confirmsDone}
-        onChange={(checked) => setField("confirmsDone", checked)}
-      />
+      {formData.responseWebhookUrl.trim() ? (
+        <SwitchRow
+          isFlush
+          label={t("agent.hears.confirmsDone")}
+          hint={t("agent.hears.confirmsDoneHint")}
+          checked={formData.confirmsDone}
+          onChange={(checked) => setField("confirmsDone", checked)}
+        />
+      ) : (
+        <Notice tone="info">{t("agent.hears.pull")}</Notice>
+      )}
     </Stack>
   );
 }

@@ -292,7 +292,12 @@ export class AgentGatherer {
       return { dueAt: after(AT_ONCE_MS), gatherUntil: after(AT_ONCE_MS) };
     }
     return {
-      dueAt: after(this.config.AGENT_QUEUE_QUIET_MS),
+      dueAt: after(
+        Math.min(
+          this.config.AGENT_QUEUE_QUIET_MS,
+          this.config.AGENT_QUEUE_MAX_WAIT_MS,
+        ),
+      ),
       gatherUntil: after(this.config.AGENT_QUEUE_MAX_WAIT_MS),
     };
   }

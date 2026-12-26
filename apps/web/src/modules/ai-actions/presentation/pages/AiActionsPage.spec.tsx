@@ -217,7 +217,9 @@ describe("AiActionsPage: the agents", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Salvar" }));
 
     expect(
-      await within(form).findByText("Use uma URL que comece com https://."),
+      await within(form).findByText(
+        "Use HTTPS com a porta 443 ou uma porta a partir de 1024.",
+      ),
     ).toBeInTheDocument();
     expect(agents.create).not.toHaveBeenCalled();
   });

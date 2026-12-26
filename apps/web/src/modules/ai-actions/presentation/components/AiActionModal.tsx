@@ -197,7 +197,10 @@ export function AiActionModal({ action: line, onClose }: AiActionModalProps) {
 
         {detail?.work ? (
           <Section label={t("action.work")}>
-            <AiActionWork work={detail.work} />
+            <AiActionWork
+              work={detail.work}
+              agentId={admin ? detail.agent.id : undefined}
+            />
           </Section>
         ) : null}
 

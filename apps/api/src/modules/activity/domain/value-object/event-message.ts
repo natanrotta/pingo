@@ -12,6 +12,8 @@ export interface AccountEventRecord {
   id: string;
   /** `null` until the relay gives its position. */
   seq: number | null;
+  /** Internal per-deal copy of a chat start, even across relay pages. */
+  duplicateStart?: boolean;
   type: AccountEventType;
   actor: AccountEventSubjectDTO["assignee"];
   source: AccountEventSource;

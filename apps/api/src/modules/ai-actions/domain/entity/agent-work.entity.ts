@@ -28,6 +28,9 @@ export interface AgentWorkProps {
   createdAt: Date;
   deliveredAt: Date | null;
   finishedAt: Date | null;
+  via?: "pull" | "webhook" | null;
+  confirmedAt?: Date | null;
+  requiresConfirmation?: boolean | null;
 }
 
 /** What an ADMIN can put in the queue again. */
@@ -85,6 +88,9 @@ export class AgentWork {
       dueAt: props.dueAt.toISOString(),
       deliveredAt: props.deliveredAt?.toISOString() ?? null,
       finishedAt: props.finishedAt?.toISOString() ?? null,
+      via: props.via ?? null,
+      confirmedAt: props.confirmedAt?.toISOString() ?? null,
+      requiresConfirmation: props.requiresConfirmation ?? null,
       canResend: RESENDABLE.includes(state),
     };
   }

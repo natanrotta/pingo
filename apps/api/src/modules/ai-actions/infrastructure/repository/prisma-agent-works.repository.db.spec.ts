@@ -154,6 +154,16 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect(listed?.toJSON().actions).toMatchObject(did);
     const found = await works.findById(queue, work.id);
     expect(found?.toJSON().actions).toMatchObject(did);
+    const [first] = (await works.executions(queue, work.id, 1))!;
+    expect(first).toMatchObject(did[0]!);
+    const rest = await works.executions(queue, work.id, 1, {
+      at: new Date(first!.createdAt),
+      id: first!.id,
+    });
+    expect(rest).toMatchObject([did[1]]);
+    expect(
+      await works.executions({ ...queue, agentId: randomUUID() }, work.id, 1),
+    ).toBeNull();
   });
 
   it("pages the newest first, open or ended, by the names of now", async () => {
@@ -226,10 +236,36 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
     expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
     const summary = async () =>
       (await works.findById(queue, id))!.toJSON().summary;
+    expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
+      via: "webhook",
+      confirmedAt: null,
+    });
+    expect(await works.finish(queue, id, null)).toBe(true);
+    const confirmed = (await works.findById(queue, id))!.toJSON().confirmedAt;
+    expect(confirmed).toBeTruthy();
     expect(await works.finish(queue, id, null)).toBe(false);
     expect(await works.finish(queue, id, "Respondi")).toBe(true);
     expect(await works.finish(queue, id, "De novo")).toBe(false);
     expect(await summary()).toBe("Respondi");
+  });
+
+  it("keeps the acknowledgement policy of the dispatch across a settings change", async () => {
+    const { id } = await gather(deal());
+    const where = { id: queue.agentId };
+    await prisma.agent.update({ where, data: { confirms_done: true } });
+    await works.send(queue, await dueNow(), { ...message, eventId: id });
+    await prisma.agent.update({ where, data: { confirms_done: false } });
+    expect(await works.settle(queue, id, { state: "done" }, 1)).toBe(true);
+    expect((await works.findById(queue, id))!.toJSON()).toMatchObject({
+      status: "delivered",
+      requiresConfirmation: true,
+      confirmedAt: null,
+      finishedAt: null,
+    });
+    await works.finish(queue, id, null);
+    expect(
+      (await works.findById(queue, id))!.toJSON().confirmedAt,
+    ).toBeTruthy();
   });
 
   it("finishing while it is settled ends it, whichever comes first", async () => {
@@ -377,6 +413,22 @@ describe.skipIf(noTestDatabase)("the works of an agent (Postgres)", () => {
       eventCount: 63,
       eventTypes: ["deal.assigned", "deal.updated", "deal.won"],
     });
+  });
+
+  it("expiring one work leaves another delivery of the same subject intact", async () => {
+    const subject = deal();
+    const current = await gather(subject, { dueAt: new Date() });
+    await works.send(queue, await dueNow(), {
+      ...message,
+      eventId: current.id,
+    });
+    const waiting = await gather(subject);
+    await works.discardStale(new Date());
+    expect((await works.findById(queue, waiting.id))?.state).toBe("discarded");
+    const where = { agent_id: queue.agentId, event_id: current.id };
+    expect(await prisma.webhook_delivery.count({ where })).toBe(1);
+    await works.discardStale(new Date(Date.now() + 8 * 86400000));
+    expect(await prisma.webhook_delivery.count({ where })).toBe(0);
   });
 
   it("puts away what nobody will take, and says why", async () => {

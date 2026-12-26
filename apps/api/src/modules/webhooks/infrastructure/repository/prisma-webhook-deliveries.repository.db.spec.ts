@@ -50,8 +50,11 @@ describe.skipIf(noTestDatabase)(
     const claimedSeq = async (hook?: keyof DeviceWebhooks) =>
       (await claim(hook))?.event?.seq;
     const minutes = (count: number) => new Date(Date.now() + count * 60_000);
-    const fail = (id: string, retryAt: Date | null) =>
-      sut.markFailed(id, { statusCode: 503, error: "http_error", retryAt });
+    const fail = (
+      claim: Parameters<typeof sut.markFailed>[0],
+      retryAt: Date | null,
+    ) =>
+      sut.markFailed(claim, { statusCode: 503, error: "http_error", retryAt });
 
     beforeEach(async () => {
       device = await seedDevice();
@@ -108,7 +111,7 @@ describe.skipIf(noTestDatabase)(
       expect(await claimedSeq("onReceive")).toBe(3);
       expect(await claim()).toBeNull(); // leased, and 2 waits for 1
 
-      await sut.markDelivered(first!.id, 200);
+      await sut.markDelivered(first!, 200);
       expect(await claimedSeq()).toBe(2);
     });
 
@@ -130,7 +133,7 @@ describe.skipIf(noTestDatabase)(
           },
         });
         const retryAt = minutes(1);
-        await fail((await claim())!.id, retryAt);
+        await fail((await claim())!, retryAt);
 
         expect(await claim()).toBeNull();
         expect(await sut.nextAttemptAt(target())).toEqual(retryAt);
@@ -151,6 +154,29 @@ describe.skipIf(noTestDatabase)(
       } finally {
         await other.remove();
       }
+    });
+
+    it("ignores late results after a new claim and after acceptance", async () => {
+      await fanOut(0, 1, [delivery(1)]);
+      const old = (await sut.claimNext(target(), minutes(-1)))!;
+      const current = (await claim())!;
+      await sut.markDelivered(old, 200);
+      expect(await sut.nextAttemptAt(target())).not.toBeNull();
+      await sut.markDelivered(current, 202);
+      await fail(old, null);
+      const row = await prisma.webhook_delivery.findUniqueOrThrow({
+        where: { id: current.id },
+      });
+      expect(row).toMatchObject({ status: "DELIVERED", last_status_code: 202 });
+      expect(old.claimId).not.toBe(current.claimId);
+      const history = await prisma.delivery_attempt.findMany({
+        where: { delivery_id: current.id },
+        orderBy: { attempt: "asc" },
+      });
+      expect(history).toMatchObject([
+        { id: old.claimId, outcome: "interrupted", http_code: null },
+        { id: current.claimId, outcome: "accepted", http_code: 202 },
+      ]);
     });
 
     it("a delivery comes back only when its lease ends", async () => {
@@ -174,7 +200,7 @@ describe.skipIf(noTestDatabase)(
         expect(won?.event?.seq).toBe(seq);
         expect(won?.attempts).toBe(1);
         expect(others).toEqual([]);
-        await sut.markDelivered(won!.id, 200);
+        await sut.markDelivered(won!, 200);
       }
       expect(await claim()).toBeNull();
       expect(await sut.nextAttemptAt(target())).toBeNull();
@@ -193,7 +219,7 @@ describe.skipIf(noTestDatabase)(
           const claimed = await claim();
           if (!claimed) continue;
           sent.push(claimed.event!.seq);
-          await sut.markDelivered(claimed.id, 200);
+          await sut.markDelivered(claimed, 200);
         }
       };
       await Promise.all([work(), work(), work()]);
@@ -203,7 +229,7 @@ describe.skipIf(noTestDatabase)(
     it("a dead delivery frees the next one, and can be resent by its owner only", async () => {
       await fanOut(0, 2, [delivery(1), delivery(2)]);
       const first = await claim();
-      await fail(first!.id, null);
+      await fail(first!, null);
       expect(await claimedSeq()).toBe(2);
 
       const resend = (accountId: string, deviceId = device.deviceId) =>
@@ -259,6 +285,10 @@ describe.skipIf(noTestDatabase)(
         ].sort(),
       );
 
+      expect(
+        (await sut.pendingTargets(1, device.deviceId))[0]?.target.hook,
+      ).toBe("onReceive");
+
       // Scoped to the device: only its URLs (what a failed relay re-asks).
       const scoped = await sut.pendingTargets(100_000, device.deviceId);
       expect(scoped.map(({ target }) => target.hook).sort()).toEqual(
@@ -270,7 +300,7 @@ describe.skipIf(noTestDatabase)(
       expect(await sut.pendingTargets(100_000, "no-such-device")).toEqual([]);
 
       const claimed = await claim("onReceive");
-      await sut.markDelivered(claimed!.id, 200);
+      await sut.markDelivered(claimed!, 200);
       expect((await mine()).map(([hook]) => hook)).not.toContain("onReceive");
     });
 
@@ -293,6 +323,15 @@ describe.skipIf(noTestDatabase)(
         data: { created_at: new Date("2000-01-01") },
       });
       expect(await sut.purge(new Date("2000-01-02"))).toBeGreaterThanOrEqual(1);
+      expect(
+        await prisma.delivery_attempt.findFirst({
+          where: {
+            destination_id: device.deviceId,
+            outcome: "expired",
+            attempt: 0,
+          },
+        }),
+      ).toBeTruthy();
       expect(await claimedSeq()).toBe(2);
     });
   },
