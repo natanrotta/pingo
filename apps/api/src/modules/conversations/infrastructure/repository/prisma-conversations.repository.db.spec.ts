@@ -437,7 +437,7 @@ describe.skipIf(noTestDatabase)(
         );
         const [first, second, deleted, others] = chats;
         const user = await addUser(device);
-        const stranger = await addUser(other);
+        await addUser(other);
         const [agent, another] = [
           await addAgent(device),
           await addAgent(device),
