@@ -126,7 +126,14 @@ export class BulkOperations {
         : (
             await this.contacts.findAudience(
               owner.accountId,
-              input.filter,
+              // An empty choice is no choice, not a filter nobody matches.
+              {
+                search: input.filter.search || undefined,
+                tagIds: input.filter.tagIds?.length
+                  ? input.filter.tagIds
+                  : undefined,
+                tagMatch: input.filter.tagMatch,
+              },
               MAX_CONTACTS_PER_BATCH,
             )
           ).map((c) => c.id);
@@ -135,7 +142,9 @@ export class BulkOperations {
       type: "importDeals",
       pipelineId,
       stageId: input.stageId,
-      ids,
+      // Each deal goes to the top of the stage: the first one goes last, to
+      // end up on top of the others.
+      ids: [...ids].reverse(),
     });
   }
 }

@@ -151,6 +151,39 @@ describe.skipIf(noTestDatabase)("durable CRM operations", () => {
     ).toBe("WON");
     expect(await told("deal.won")).toHaveLength(1);
   });
+  it("imports whom an empty filter reaches, the oldest on top of the stage", async () => {
+    const group = await new PrismaPipelineGroupsRepository().create(accountId, {
+      name: "Geral",
+      color: "gray",
+      emoji: "🚀",
+    });
+    const { pipeline, stages } = await new PrismaPipelinesRepository().create(
+      accountId,
+      { groupId: group.id, name: "Inbound" },
+    );
+    const later = await prisma.contact.create({
+      data: {
+        account_id: accountId,
+        name: "Bia",
+        source: "MANUAL",
+        created_at: new Date(Date.now() + 1000),
+      },
+    });
+    const op = await service.importDeals({ accountId, userId }, pipeline.id, {
+      stageId: stages[0]!.id,
+      filter: { search: "", tagIds: [], tagMatch: "any" },
+    });
+    await processTurn(accountId, logger);
+    expect(await service.get({ accountId, userId }, op.id)).toMatchObject({
+      status: "completed",
+      processed: 2,
+    });
+    const deals = await prisma.deal.findMany({
+      where: { account_id: accountId },
+      orderBy: { position: "asc" },
+    });
+    expect(deals.map((deal) => deal.contact_id)).toEqual([id, later.id]);
+  });
   it("links a template only in the agent's deals, and tells who did it and in which operation", async () => {
     const group = await new PrismaPipelineGroupsRepository().create(accountId, {
       name: "Geral",
