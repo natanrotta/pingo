@@ -161,6 +161,36 @@
       "confirmsDoneHint": "Cada entrega fica com ele até chamar work_done. Sem resposta em 30 minutos, aparece como Sem retorno. Desligado, basta o webhook aceitar.",
       "waitingNote": "O aviso de conversas esperando só vale nos dispositivos com o \"Webhook programável\" ligado, na aba Webhooks do dispositivo. Os limites são os de lá."
     },
+    "trace": {
+      "show": "Ver detalhes",
+      "hide": "Ocultar detalhes",
+      "events": "Eventos",
+      "executions": "Execuções",
+      "attempts": "Tentativas",
+      "error": "Não foi possível atualizar os detalhes.",
+      "incomplete": "Parte dos eventos expirou ou não foi vinculada na versão anterior.",
+      "noEvents": "Não há eventos disponíveis para este trabalho.",
+      "noAttempts": "Nenhuma tentativa registrada nos últimos 30 dias.",
+      "noActions": "Nenhuma ação vinculada a este trabalho.",
+      "openAction": "Abrir execução",
+      "openDecision": "Abrir pedido de aprovação",
+      "copyEvent": "Copiar ID do evento",
+      "copyAttempt": "Copiar ID da tentativa",
+      "accepted": "Aceito pelo webhook",
+      "confirmed": "Conclusão confirmada pelo agente em {{date}}",
+      "preview": "Exibindo as primeiras 20 ações.",
+      "outcomes": {
+        "sending": "Enviando",
+        "reserved": "Reservado",
+        "accepted": "Aceito pelo webhook",
+        "confirmed": "Confirmado",
+        "retry": "Nova tentativa",
+        "failed": "Falhou",
+        "expired": "Expirou",
+        "cancelled": "Cancelado",
+        "interrupted": "Interrompido"
+      }
+    },
     "queue": {
       "description": "O que espera pelo agente, o que está com ele e o que já terminou.",
       "pause": "Pausar fila",
@@ -219,6 +249,7 @@
         "discarded": "Descartado"
       },
       "stops": {
+        "expired": "o prazo de entrega expirou",
         "loop": "Muitas entregas sobre o mesmo assunto em uma hora: o Pingo segurou para evitar um ciclo entre agentes, ou com um robô do outro lado",
         "paused": "a fila estava pausada",
         "agent_off": "o agente foi desligado",

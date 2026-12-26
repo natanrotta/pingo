@@ -55,6 +55,17 @@ test("a contact wakes the configured agent and the queue identifies the work", a
     expect(
       await work.evaluate((row) => row.scrollWidth <= row.clientWidth),
     ).toBe(true);
+    await work.getByRole("button", { name: "Ver detalhes" }).click();
+    await expect(
+      work.getByRole("button", { name: "Copiar ID do evento" }),
+    ).toBeVisible();
+    await work.getByRole("tab", { name: "Execuções" }).click();
+    await expect(work.getByText(/Nenhuma ação vinculada/)).toBeVisible();
+    await work.getByRole("tab", { name: "Tentativas" }).click();
+    await expect(work.getByText(/Nenhuma tentativa registrada/)).toBeVisible();
+    expect(
+      await work.evaluate((row) => row.scrollWidth <= row.clientWidth),
+    ).toBe(true);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await work.getByRole("button", { name: "Copiar ID do trabalho" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toEqual(

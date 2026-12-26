@@ -117,6 +117,31 @@ async function signIn(): Promise<SessionState> {
     return cachedSession;
   }
 
+  // The local dev server can issue a session for the seeded E2E user.
+  // Opt in explicitly. Never request quick login from a remote API.
+  if (process.env.E2E_LOCAL_QUICK_LOGIN === "true") {
+    const { hostname } = new URL(API_BASE_URL);
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(hostname))
+      throw new Error("E2E local login requires a loopback API");
+    const users = await fetch(`${API_BASE_URL}/dev/users`, { redirect: "error" });
+    if (!users.ok) throw new Error("Start the isolated local API with DEV_QUICK_LOGIN_ENABLED=true");
+    const list = (await users.json()) as ApiEnvelope<ApiUser[]>;
+    const demo = list.ok && list.data.find((user) => user.email === DEMO_USER.email);
+    if (!demo) throw new Error("Missing local E2E seed user");
+    const login = await fetch(`${API_BASE_URL}/dev/impersonate`, {
+      method: "POST",
+      redirect: "error",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: demo.id }),
+    });
+    const result = (await login.json()) as ApiEnvelope<SignInData>;
+    if (!login.ok || !result.ok || result.data.user.id !== demo.id)
+      throw new Error("Could not create the local E2E seed session");
+    cachedSession = { token: result.data.token, csrfToken: result.data.csrfToken };
+    saveSessionToDisk(cachedSession);
+    return cachedSession;
+  }
+
   const signInRes = await fetch(`${API_BASE_URL}/auth/sign-in`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

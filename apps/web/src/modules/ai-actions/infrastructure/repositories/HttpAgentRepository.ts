@@ -3,6 +3,8 @@ import type { AgentRepository } from "@/modules/ai-actions/domain/repositories/A
 import type {
   Agent,
   AgentWorksPage,
+  AgentAttemptsDTO,
+  AgentWorkEventsDTO,
   CreateAgentInput,
   SavedAgent,
   UpdateAgentInput,
@@ -34,6 +36,24 @@ export class HttpAgentRepository implements AgentRepository {
       params: { cursor },
       signal,
     });
+  }
+
+  workEvents(id: string, workId: string, after: number, signal?: AbortSignal) {
+    return httpClient.get<never, AgentWorkEventsDTO>(
+      `/ai/agents/${id}/works/${workId}/events`,
+      { params: { after }, signal },
+    );
+  }
+  workAttempts(
+    id: string,
+    workId: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ) {
+    return httpClient.get<never, AgentAttemptsDTO>(
+      `/ai/agents/${id}/works/${workId}/attempts`,
+      { params: { cursor }, signal },
+    );
   }
 
   async resendWork(id: string, workId: string): Promise<void> {

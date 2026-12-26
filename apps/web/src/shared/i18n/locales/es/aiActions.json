@@ -161,6 +161,36 @@
       "confirmsDoneHint": "Cada entrega se queda con él hasta que llame a work_done. Sin respuesta en 30 minutos, aparece como Sin respuesta. Desactivado, basta con que el webhook la acepte.",
       "waitingNote": "El aviso de conversaciones esperando solo vale en los dispositivos con el \"Webhook programable\" activado, en la pestaña Webhooks del dispositivo. Los límites son los de allí."
     },
+    "trace": {
+      "show": "Ver detalles",
+      "hide": "Ocultar detalles",
+      "events": "Eventos",
+      "executions": "Ejecuciones",
+      "attempts": "Intentos",
+      "error": "No se pudieron actualizar los detalles.",
+      "incomplete": "Algunos eventos caducaron o no se vincularon en la versión anterior.",
+      "noEvents": "No hay eventos disponibles para este trabajo.",
+      "noAttempts": "No hay intentos registrados en los últimos 30 días.",
+      "noActions": "No hay acciones vinculadas a este trabajo.",
+      "openAction": "Abrir ejecución",
+      "openDecision": "Abrir solicitud de aprobación",
+      "copyEvent": "Copiar ID del evento",
+      "copyAttempt": "Copiar ID del intento",
+      "accepted": "Aceptado por el webhook",
+      "confirmed": "El agente confirmó la finalización el {{date}}",
+      "preview": "Se muestran las primeras 20 acciones.",
+      "outcomes": {
+        "sending": "Enviando",
+        "reserved": "Reservado",
+        "accepted": "Aceptado por el webhook",
+        "confirmed": "Confirmado",
+        "retry": "Reintento",
+        "failed": "Falló",
+        "expired": "Caducó",
+        "cancelled": "Cancelado",
+        "interrupted": "Interrumpido"
+      }
+    },
     "queue": {
       "description": "Lo que espera al agente, lo que está con él y lo que ya terminó.",
       "pause": "Pausar cola",
@@ -219,6 +249,7 @@
         "discarded": "Descartado"
       },
       "stops": {
+        "expired": "el plazo de entrega caducó",
         "loop": "Demasiadas entregas sobre el mismo asunto en una hora: Pingo lo retuvo para evitar un ciclo entre agentes, o con un robot al otro lado",
         "paused": "la cola estaba en pausa",
         "agent_off": "el agente se apagó",

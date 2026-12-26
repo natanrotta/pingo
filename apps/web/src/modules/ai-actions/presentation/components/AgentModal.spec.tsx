@@ -11,6 +11,8 @@ const repositories = vi.hoisted(() => ({
     update: vi.fn(),
     remove: vi.fn(),
     listWorks: vi.fn(),
+    workEvents: vi.fn(),
+    workAttempts: vi.fn(),
     resendWork: vi.fn(),
   },
   devices: { list: vi.fn() },
@@ -128,6 +130,80 @@ describe("AgentModal: the queue", () => {
       }),
     );
     expect(screen.getByText(where)).toBeInTheDocument();
+  });
+
+  it("traces events, actions and paginated retries without treating HTTP acceptance as work_done", async () => {
+    agents.listWorks.mockResolvedValue({
+      items: [
+        makeAgentWork({
+          id: "w",
+          status: "done",
+          via: "webhook",
+          confirmedAt: null,
+          actions: [{ id: "act", title: "Criar negócio", status: "executed" }],
+        }),
+      ],
+      nextCursor: null,
+    });
+    agents.workEvents.mockResolvedValue({
+      events: [
+        {
+          type: "contact.created",
+          eventId: "e1",
+          seq: 100,
+          timestamp: AGENT.createdAt,
+          source: "dashboard",
+          data: {},
+        },
+      ],
+      incomplete: true,
+      nextAfter: null,
+    });
+    const attempt = {
+      id: "try2",
+      via: "webhook",
+      attempt: 2,
+      outcome: "accepted",
+      startedAt: AGENT.createdAt,
+      httpCode: 200,
+    };
+    agents.workAttempts
+      .mockResolvedValueOnce({ items: [attempt], nextCursor: "page2" })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            ...attempt,
+            id: "try1",
+            attempt: 1,
+            outcome: "retry",
+            httpCode: 503,
+          },
+        ],
+        nextCursor: null,
+      });
+    await openTab("Fila");
+    expect(await screen.findByText("Aceito pelo webhook")).toBeVisible();
+    expect(agents.workAttempts).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    expect(await screen.findByText(/Parte dos eventos expirou/)).toBeVisible();
+    expect(screen.getByText(/#100/)).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Execuções" }));
+    expect(screen.getByRole("link", { name: "Criar negócio" })).toHaveAttribute(
+      "href",
+      "/ai-actions?tab=history&action=act",
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "Tentativas" }));
+    expect(await screen.findByText("HTTP 200")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Carregar mais" }),
+    );
+    expect(await screen.findByText("HTTP 503")).toBeVisible();
+    expect(agents.workAttempts).toHaveBeenLastCalledWith(
+      "a1",
+      "w",
+      "page2",
+      expect.anything(),
+    );
   });
 
   it("shows where each item stands, and sends again what stopped", async () => {

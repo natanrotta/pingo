@@ -3,6 +3,7 @@ import { Button, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import type { AgentWork } from "@/modules/ai-actions/domain/entities/Agent";
+import { AgentWorkTrace } from "./AgentWorkTrace";
 import { AgentWorkEvents } from "@/modules/ai-actions/presentation/components/AgentWorkEvents";
 import {
   WORK_TONES,
@@ -10,6 +11,7 @@ import {
 } from "@/modules/ai-actions/presentation/utils/agentWorkDisplay";
 
 interface AgentWorkRowProps {
+  agentId: string;
   work: AgentWork;
   onResend: (workId: string) => void;
   isResending: boolean;
@@ -20,6 +22,7 @@ interface AgentWorkRowProps {
  *  it stopped, why. One line of a `ul`. */
 export const AgentWorkRow = memo(function AgentWorkRow({
   work,
+  agentId,
   onResend,
   isResending,
   isResendDisabled,
@@ -48,7 +51,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
       _first={{ borderTopWidth: 0 }}
       data-cy="agent-work"
     >
-      <Stack gap="1" minW={0} maxW="full">
+      <Stack gap="1" minW={0} width="full" maxW="full">
         <Flex align="center" gap="2.5" minW={0}>
           <Text fontSize="sm" fontWeight="500" color="text.primary" truncate>
             {t(`agent.queue.subjects.${subject.type}`)}
@@ -57,7 +60,11 @@ export const AgentWorkRow = memo(function AgentWorkRow({
           <StatusBadge
             flexShrink={0}
             status={WORK_TONES[status]}
-            label={t(`agent.queue.statuses.${status}`)}
+            label={
+              status === "done" && work.via === "webhook" && !work.confirmedAt
+                ? t("agent.trace.accepted")
+                : t(`agent.queue.statuses.${status}`)
+            }
           />
         </Flex>
         <AgentWorkEvents work={work} />
@@ -85,6 +92,7 @@ export const AgentWorkRow = memo(function AgentWorkRow({
             {t("agent.queue.summary", { summary })}
           </Text>
         ) : null}
+        <AgentWorkTrace agentId={agentId} work={work} />
       </Stack>
       {work.canResend ? (
         <Button

@@ -152,6 +152,7 @@ export function AgentQueueTab({ agent }: AgentQueueTabProps) {
             {rows.map((work) => (
               <AgentWorkRow
                 key={work.id}
+                agentId={agent.id}
                 work={work}
                 onResend={handleResend}
                 isResending={resend.isPending && resend.variables === work.id}

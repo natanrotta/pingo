@@ -1,6 +1,8 @@
 import type {
   Agent,
   AgentWorksPage,
+  AgentAttemptsDTO,
+  AgentWorkEventsDTO,
   CreateAgentInput,
   SavedAgent,
   UpdateAgentInput,
@@ -19,6 +21,18 @@ export interface AgentRepository {
     cursor?: string,
     signal?: AbortSignal,
   ): Promise<AgentWorksPage>;
+  workEvents(
+    id: string,
+    workId: string,
+    after: number,
+    signal?: AbortSignal,
+  ): Promise<AgentWorkEventsDTO>;
+  workAttempts(
+    id: string,
+    workId: string,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<AgentAttemptsDTO>;
   /** Puts back in the queue what failed, was discarded or got no answer. */
   resendWork(id: string, workId: string): Promise<void>;
 }
