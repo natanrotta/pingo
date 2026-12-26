@@ -6,7 +6,7 @@ import {
   normalizeSeatFeatures,
   type AccountSeatDTO,
 } from "@pingo/shared-types";
-import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import { FormField } from "@/shared/components/forms/FormField";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import type { Invite, Team } from "../domain/team";
@@ -73,19 +73,15 @@ export function TeamAccessModal({
             onChange={setEmail}
           />
           {account.owner && (
-            <Flex bg="bg.canvas" borderRadius="lg" p="3" align="center" gap="3">
-              <Box flex="1">
-                <Text fontWeight="medium">{t("team.ADMIN")}</Text>
-                <Text fontSize="xs" color="text.muted">
-                  {t("team.fullAccess")}
-                </Text>
-              </Box>
-              <Switch
+            <Box bg="bg.canvas" borderRadius="lg" p="3">
+              <SwitchRow
+                isFlush
+                label={t("team.ADMIN")}
+                hint={t("team.fullAccess")}
                 checked={admin}
-                onCheckedChange={({ checked }) => setAdmin(checked)}
-                inputProps={{ "aria-label": t("team.ADMIN") }}
+                onChange={setAdmin}
               />
-            </Flex>
+            </Box>
           )}
           <Stack gap="2">
             <Flex justify="space-between" textStyle="label">
@@ -101,36 +97,29 @@ export function TeamAccessModal({
                 const blocked = parent && !admin && !features.includes(parent);
                 const label = t(`features.${key}`);
                 return (
-                  <Flex
+                  <Box
                     key={key}
                     minH="44px"
                     py="1"
-                    align="center"
-                    gap="2"
                     borderTopWidth="1px"
                     borderColor="border.subtle"
+                    display="grid"
+                    alignItems="center"
                   >
-                    <Box flex="1">
-                      <Text
-                        fontSize="sm"
-                        color={blocked ? "text.muted" : "text.primary"}
-                      >
-                        {label}
-                      </Text>
-                      {blocked && (
-                        <Text fontSize="xs" color="text.muted">
-                          {t("team.requires", {
-                            module: t(`features.${parent}`),
-                          })}
-                        </Text>
-                      )}
-                    </Box>
-                    <Switch
+                    <SwitchRow
+                      isFlush
                       size="sm"
-                      inputProps={{ "aria-label": label }}
-                      disabled={admin || !!blocked}
+                      label={label}
+                      hint={
+                        blocked
+                          ? t("team.requires", {
+                              module: t(`features.${parent}`),
+                            })
+                          : undefined
+                      }
+                      isDisabled={admin || !!blocked}
                       checked={admin || features.includes(key)}
-                      onCheckedChange={({ checked }) =>
+                      onChange={(checked) =>
                         setSelected(
                           normalizeSeatFeatures(
                             checked
@@ -140,7 +129,7 @@ export function TeamAccessModal({
                         )
                       }
                     />
-                  </Flex>
+                  </Box>
                 );
               })}
             </SimpleGrid>

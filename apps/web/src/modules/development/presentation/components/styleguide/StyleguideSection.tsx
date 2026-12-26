@@ -1,9 +1,12 @@
+import { SectionCard } from "@/shared/components/ui/SectionCard";
+import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
-import { Box, Heading } from "@chakra-ui/react";
+import { Heading } from "@chakra-ui/react";
 
 interface StyleguideSectionProps {
   id: string;
   title: string;
+  to: string;
   children: ReactNode;
 }
 
@@ -11,23 +14,20 @@ interface StyleguideSectionProps {
 export function StyleguideSection({
   id,
   title,
+  to,
   children,
 }: StyleguideSectionProps) {
   return (
-    <Box
+    <SectionCard
+      animateOnMount={false}
       as="section"
       data-cy={`styleguide-${id}`}
-      bg="bg.surface"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="2xl"
-      boxShadow="shadow.card"
       p={{ base: 4, md: 6 }}
     >
       <Heading as="h2" textStyle="title" mb={4}>
-        {title}
+        <Link to={to}>{title}</Link>
       </Heading>
       {children}
-    </Box>
+    </SectionCard>
   );
 }

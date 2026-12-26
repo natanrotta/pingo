@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { Box, chakra, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -58,11 +59,7 @@ export function ContactFormFields({
 
   return (
     <Stack gap="4">
-      {formError ? (
-        <Text fontSize="sm" color="status.error.fg" role="alert">
-          {t(formError)}
-        </Text>
-      ) : null}
+      {formError ? <FieldError fontSize="sm">{t(formError)}</FieldError> : null}
       {contact ? (
         <Flex gap="4" align="flex-start">
           <ContactAvatarPicker

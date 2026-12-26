@@ -3,6 +3,7 @@ import { test, expect } from "../../fixtures/auth.fixture";
 import {
   createMockChat,
   createMockDevice,
+  createMockInboxPage,
   createMockMessage,
   createMockMessagesPage,
 } from "../../fixtures/test-data";
@@ -39,7 +40,7 @@ async function mockInbox(page: Page, status: "CONNECTED" | "LOGGED_OUT") {
   });
   const routes: [string, unknown][] = [
     ["**/api/devices", [device]],
-    ["**/api/chats/list", [CHAT]],
+    ["**/api/chats/list", createMockInboxPage([CHAT])],
     [
       `**/api/devices/${DEVICE_ID}/chats/messages`,
       createMockMessagesPage(MESSAGES),
@@ -64,17 +65,29 @@ test.describe("Inbox Reply", () => {
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
 
-    const items = inboxPage.thread.getByTestId("chat-message");
-    await expect(items).toHaveCount(MESSAGES.length);
-    await expect(items).toContainText(
-      [...MESSAGES].reverse().map((message) => message.content.text),
-    );
     await expect(
       inboxPage.thread.getByText("Mensagem número 30", { exact: true }),
     ).toBeInViewport();
     await expect(
       inboxPage.thread.getByText("Mensagem número 1", { exact: true }),
     ).not.toBeInViewport();
+
+    // Only the rows near the viewport are mounted. Read every message
+    // in order, scrolling through the virtualized conversation.
+    await inboxPage.scrollToOldest();
+    let previous: string | undefined;
+    for (const { content } of [...MESSAGES].reverse()) {
+      const text = inboxPage.thread.getByText(content.text, { exact: true });
+      await text.scrollIntoViewIfNeeded();
+      await expect(text).toBeInViewport();
+      if (previous) {
+        await expect(inboxPage.thread.getByTestId("chat-row")).toContainText([
+          previous,
+          content.text,
+        ]);
+      }
+      previous = content.text;
+    }
   });
 
   test("shows the reactions under their message, never as a message", async ({
@@ -104,63 +117,80 @@ test.describe("Inbox Reply", () => {
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
 
-    const message = inboxPage.thread.getByTestId("chat-message");
+    const message = inboxPage.thread.getByTestId("chat-bubble");
     await expect(message).toHaveCount(1);
-    const chips = message.getByTestId("message-reaction");
-    await expect(chips).toHaveCount(2);
-    await expect(chips.first()).toHaveText("👍2");
-    await expect(chips.first()).toHaveAttribute("data-mine", "true");
-    await expect(chips.last()).toHaveText("❤️");
-    await chips.first().hover();
-    await expect(page.getByRole("tooltip")).toContainText("Ana, Você");
+    const reactions = message.getByTestId("bubble-reactions");
+    await expect(reactions).toHaveText("👍2❤️");
+    await expect(reactions).toHaveAccessibleName(/👍 2 ❤️/);
+    await expect(reactions).toHaveAttribute("title", /Ana/);
   });
 
   test("scrolling up loads the older messages, 20 at a time", async ({
     page,
   }) => {
     await mockInbox(page, "CONNECTED");
-    const messages = createMessages(50);
-    await page.route(
-      `**/api/devices/${DEVICE_ID}/chats/messages`,
-      (route) => {
-        const { chatId, before, limit } = route.request().postDataJSON() as {
-          chatId: string;
-          before?: string;
-          limit: number;
-        };
-        expect(chatId).toBe(CHAT.id);
-        const start = Number(before ?? 0);
-        const end = start + limit;
-        return route.fulfill({
-          json: {
-            ok: true,
-            data: createMockMessagesPage(messages.slice(start, end), {
-              nextBefore: end < messages.length ? String(end) : null,
-            }),
-          },
-        });
+    await page.setViewportSize({ width: 1280, height: 520 });
+    // Leave more than the virtualizer's overscan in each page so that
+    // loading an older page requires an actual scroll.
+    const messages = createMessages(50).map((message) => ({
+      ...message,
+      content: {
+        text: message.content.text + "\nSegunda linha",
       },
-    );
+    }));
+    // Hover and navigation can both request the same first page.
+    const offsets = new Set<number>();
+    await page.route(`**/api/devices/${DEVICE_ID}/chats/messages`, (route) => {
+      const { chatId, before, limit } = route.request().postDataJSON() as {
+        chatId: string;
+        before?: string;
+        limit: number;
+      };
+      expect(chatId).toBe(CHAT.id);
+      expect(limit).toBe(20);
+      const start = Number(before ?? 0);
+      offsets.add(start);
+      const end = start + limit;
+      return route.fulfill({
+        json: {
+          ok: true,
+          data: createMockMessagesPage(messages.slice(start, end), {
+            nextBefore: end < messages.length ? String(end) : null,
+          }),
+        },
+      });
+    });
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
 
-    const items = inboxPage.thread.getByTestId("chat-message");
-    await expect(items).toHaveCount(20);
-    for (const { loaded, oldest } of [
-      { loaded: 40, oldest: 31 },
-      { loaded: 50, oldest: 11 },
+    const message = (number: number) =>
+      inboxPage.messageWith(new RegExp(`Mensagem número ${number}\\b`));
+    await expect(message(50)).toBeInViewport();
+    expect([...offsets]).toEqual([0]);
+    for (const [oldest, offset] of [
+      [31, 20],
+      [11, 40],
     ]) {
-      await inboxPage.scrollToOldest();
-      await expect(items).toHaveCount(loaded);
+      const height = await inboxPage.thread.evaluate((el) => el.scrollHeight);
+      // Initial measurement can move the virtual scroller back to the end.
+      // Stop scrolling as soon as it requests the page, before it is prepended.
+      await expect
+        .poll(async () => {
+          if (!offsets.has(offset)) await inboxPage.scrollToOldest();
+          return offsets.has(offset);
+        })
+        .toBe(true);
+      await expect
+        .poll(() => inboxPage.thread.evaluate((el) => el.scrollHeight))
+        .toBeGreaterThan(height);
       // What was on screen stays there. A scroll stuck at the top would show
       // the new page, and load every other one in a row.
-      await expect(
-        inboxPage.thread.getByText(`Mensagem número ${oldest}`, {
-          exact: true,
-        }),
-      ).toBeInViewport();
-      await expect(items.first()).not.toBeInViewport();
+      await expect(message(oldest)).toBeInViewport();
+      await expect(message(Math.max(1, oldest - 20))).not.toBeInViewport();
     }
+    await inboxPage.scrollToOldest();
+    await expect(message(1)).toBeInViewport();
+    expect([...offsets]).toEqual([0, 20, 40]);
   });
 
   test("shows the device of each chat, and filters by one", async ({
@@ -173,13 +203,15 @@ test.describe("Inbox Reply", () => {
       route.fulfill({ json: { ok: true, data: devices } }),
     );
     await page.route("**/api/chats/list", (route) => {
-      const { deviceId } = route.request().postDataJSON() as {
-        deviceId?: string;
+      const { deviceIds } = route.request().postDataJSON() as {
+        deviceIds?: string[];
       };
       const data = devices
-        .filter(({ id }) => !deviceId || id === deviceId)
+        .filter(({ id }) => !deviceIds?.length || deviceIds.includes(id))
         .map(({ id }) => ({ ...CHAT, id: `chat-${id}`, deviceId: id }));
-      return route.fulfill({ json: { ok: true, data } });
+      return route.fulfill({
+        json: { ok: true, data: createMockInboxPage(data) },
+      });
     });
     await inboxPage.goto();
 
@@ -195,12 +227,13 @@ test.describe("Inbox Reply", () => {
     page,
   }) => {
     await mockInbox(page, "CONNECTED");
-    await page.route("**/api/messages/reply-1", (route) =>
+    await page.route(`**/api/devices/${DEVICE_ID}/messages/reply-1`, (route) =>
       route.fulfill({
         json: {
           ok: true,
           data: {
             messageId: "reply-1",
+            chatId: CHAT.id,
             status: "PENDING",
             failureReason: null,
           },
@@ -208,41 +241,39 @@ test.describe("Inbox Reply", () => {
       }),
     );
     const keys: (string | undefined)[] = [];
-    await page.route(
-      `**/api/devices/${DEVICE_ID}/messages/chat`,
-      async (route) => {
-        keys.push(route.request().headers()["idempotency-key"]);
-        // As when the answer is lost on the way: it may have been accepted.
-        if (keys.length === 1) return route.abort("connectionreset");
-        return route.fulfill({
-          status: 202,
-          json: {
-            ok: true,
-            data: {
-              messageId: "reply-1",
-              status: "PENDING",
-              recipient: { jid: CHAT.jid, phone: CHAT.phone, name: CHAT.name },
-            },
+    await page.route(`**/api/devices/${DEVICE_ID}/messages`, async (route) => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      // Lose both the first answer and the automatic retry. The manual
+      // retry must still use the same key, even if the send was accepted.
+      if (keys.length <= 2) return route.abort("connectionreset");
+      return route.fulfill({
+        status: 202,
+        json: {
+          ok: true,
+          data: {
+            messageId: "reply-1",
+            chatId: CHAT.id,
+            status: "PENDING",
+            recipient: { jid: CHAT.jid, phone: CHAT.phone, name: CHAT.name },
           },
-        });
-      },
-    );
+        },
+      });
+    });
     await inboxPage.goto();
     await inboxPage.openChat(CHAT.name);
 
     await inboxPage.reply("Abrimos às 9h");
     await expect(inboxPage.replyInput).toHaveValue("");
     await inboxPage.retryButton.click();
-    const sent = inboxPage.thread
-      .getByRole("listitem")
-      .filter({ hasText: "Abrimos às 9h" });
+    const sent = inboxPage.messageWith("Abrimos às 9h");
     await expect(
-      sent.getByRole("img", { name: /pendente|pending/i }),
+      sent.getByRole("img", { name: /enviando|pending|sending/i }),
     ).toBeVisible();
 
-    expect(keys).toHaveLength(2);
+    await expect.poll(() => keys.length).toBe(3);
     expect(keys[0]).toBeTruthy();
-    expect(keys[1]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(1);
+    await expect(sent).toHaveCount(1);
   });
 
   test("a number that was unlinked cannot send, and says so", async ({
@@ -253,7 +284,7 @@ test.describe("Inbox Reply", () => {
     await inboxPage.openChat(CHAT.name);
 
     await expect(inboxPage.blockedNotice).toBeVisible();
-    await inboxPage.replyInput.fill("oi");
+    await expect(inboxPage.replyInput).toBeDisabled();
     await expect(inboxPage.sendButton).toBeDisabled();
   });
 });

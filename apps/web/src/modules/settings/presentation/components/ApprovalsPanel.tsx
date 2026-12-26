@@ -1,6 +1,6 @@
-import { Box, Button, Skeleton, Stack } from "@chakra-ui/react";
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
+import { Box, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { useAiNoticeSettings } from "@/modules/ai-actions";
 import { NoticeMessageSection } from "@/modules/settings/presentation/components/NoticeMessageSection";
@@ -31,21 +31,12 @@ export function ApprovalsPanel() {
         </>
       ) : query.isError ? (
         <Box p="5">
-          <Notice
-            tone="error"
+          <RetryNotice
             title={t("approvals.loadError.title")}
-            action={
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void query.refetch()}
-              >
-                {t("approvals.loadError.retry")}
-              </Button>
-            }
-          >
-            {t("approvals.loadError.description")}
-          </Notice>
+            description={t("approvals.loadError.description")}
+            retryLabel={t("approvals.loadError.retry")}
+            onRetry={() => void query.refetch()}
+          />
         </Box>
       ) : (
         <Stack gap="0" aria-hidden data-cy="approvals-skeleton">

@@ -1,6 +1,6 @@
-import { Box, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "@/shared/components/forms/SwitchRow";
 import {
   useUpdateAiNoticeSettings,
   type AiNoticeSettings,
@@ -37,32 +37,22 @@ export function NoticeTogglesSection({ settings }: NoticeTogglesSectionProps) {
         py="1"
       >
         {TOGGLES.map((key, index) => (
-          <Flex
+          <Box
             key={key}
-            align="center"
-            gap="3"
             py="3"
             borderTopWidth={index === 0 ? 0 : "1px"}
             borderColor="border.subtle"
           >
-            <Stack gap="0.5" flex="1" minW="0">
-              <Text fontSize="sm" fontWeight="500" color="text.primary">
-                {t(`approvals.toggles.${key}.label`)}
-              </Text>
-              <Text fontSize="xs" color="text.muted">
-                {t(`approvals.toggles.${key}.description`)}
-              </Text>
-            </Stack>
-            <Switch
+            <SwitchRow
+              isFlush
+              label={t(`approvals.toggles.${key}.label`)}
+              hint={t(`approvals.toggles.${key}.description`)}
               checked={settings[key]}
-              disabled={!hasPhone || update.isPending}
-              onCheckedChange={({ checked }) =>
-                update.mutate({ [key]: checked })
-              }
-              inputProps={{ "aria-label": t(`approvals.toggles.${key}.label`) }}
-              data-cy={`approvals-toggle-${key}`}
+              isDisabled={!hasPhone || update.isPending}
+              onChange={(checked) => update.mutate({ [key]: checked })}
+              dataCy={`approvals-toggle-${key}`}
             />
-          </Flex>
+          </Box>
         ))}
       </Box>
     </SettingsSection>

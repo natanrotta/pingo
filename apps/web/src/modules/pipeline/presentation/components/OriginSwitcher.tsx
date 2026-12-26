@@ -1,3 +1,4 @@
+import { GroupTile } from "./GroupTile";
 import { memo, useMemo, useRef, useState } from "react";
 import { Box, Button, chakra, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +7,6 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { tagTint } from "@/modules/contacts";
 import type {
   Pipeline,
   PipelineGroup,
@@ -35,26 +35,6 @@ interface OriginSwitcherProps {
   onCreateOrigin: (groupId: string | undefined) => void;
   onEditOrigin: (origin: Pipeline) => void;
   onDeleteOrigin: (origin: Pipeline) => void;
-}
-
-/** The group's emoji on a tile washed in its color. */
-function GroupTile({ group, size }: { group: PipelineGroup; size: "sm" | "md" }) {
-  return (
-    <Flex
-      as="span"
-      aria-hidden
-      align="center"
-      justify="center"
-      flexShrink={0}
-      boxSize={size === "sm" ? "6" : "7"}
-      borderRadius="md"
-      bg={tagTint(group.color)}
-      fontSize={size === "sm" ? "xs" : "sm"}
-      lineHeight="1"
-    >
-      {group.emoji}
-    </Flex>
-  );
 }
 
 /** Shown on hover or focus of its own row (`data-row`), not of the group's. */

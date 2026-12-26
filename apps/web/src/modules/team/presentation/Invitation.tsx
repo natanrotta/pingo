@@ -1,5 +1,6 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { useInvitation } from "../application/useInvitation";
-import { Button, Heading, Stack, Text, Spinner } from "@chakra-ui/react";
+import { Button, Heading, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useAuth, useSelectAccount } from "@/modules/auth";
 import { dismissInvitation } from "../application/invitation";
@@ -24,7 +25,7 @@ export function Invitation({ token }: { token: string }) {
           </Button>
         </>
       ) : (
-        <Spinner />
+        <LoadingIndicator />
       )}
       <Button variant="outline" onClick={() => void signOut()}>
         {t("team.change")}

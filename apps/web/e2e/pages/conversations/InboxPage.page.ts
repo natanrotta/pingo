@@ -24,34 +24,32 @@ export class InboxPage {
   constructor(page: Page) {
     this.page = page;
     this.deviceFilter = page.getByRole("button", {
-      name: /^(filtrar por dispositivo|filter by device)/i,
+      name: /^(filtros|filters)/i,
     });
     this.thread = page.getByRole("log");
-    this.replyInput = page.getByRole("textbox", { name: /^responder$|^reply$/i });
+    this.replyInput = page.getByRole("textbox", {
+      name: /^mensagem$|^message$/i,
+    });
     this.sendButton = page.getByRole("button", {
-      name: /^enviar mensagem$|^send message$/i,
+      name: /^enviar$|^send$/i,
     });
     this.retryButton = this.thread.getByRole("button", {
-      name: /tentar de novo|try again/i,
+      name: /tentar novamente|try again|retry/i,
     });
     this.blockedNotice = page.getByText(
       /este número não pode enviar agora|this number cannot send now/i,
     );
 
-    this.windowTimer = page.getByRole("timer");
-    this.windowClosedTitle = page.getByText(
-      /^só um modelo pode ser enviado$|^only a template can be sent$/i,
-    );
+    this.windowTimer = page.getByTestId("window-indicator");
+    this.windowClosedTitle = page.getByTestId("closed-window-bar");
     this.attachButton = page.getByRole("button", {
-      name: /^anexar arquivo$|^attach a file$/i,
+      name: /^anexar$|^attach$/i,
     });
     this.uploadProgress = page.getByRole("progressbar");
     this.cancelUploadButton = page.getByRole("button", {
-      name: /cancelar o envio do arquivo|cancel the upload/i,
+      name: /remover arquivo|remove file/i,
     });
-    // It is in the composer, in the notice of a closed window and in a message
-    // that failed: scope it.
-    this.chooseTemplateButton = page.getByRole("button", {
+    this.chooseTemplateButton = this.windowClosedTitle.getByRole("button", {
       name: /^escolher modelo$|^choose a template$/i,
     });
     this.templateModal = page.getByTestId("app-modal");
@@ -65,15 +63,15 @@ export class InboxPage {
   }
 
   async openChat(name: string) {
-    await this.page.getByRole("button", { name }).click();
+    await this.page.getByRole("option", { name }).click();
   }
 
   async filterByDevice(name: string) {
     await this.deviceFilter.click();
-    // Its name starts with the type of the device.
-    await this.page
-      .getByRole("menuitemradio", { name: new RegExp(`${name}$`) })
-      .click();
+    const panel = this.page.getByTestId("inbox-filter-panel");
+    await panel.getByRole("button", { name: /^(dispositivo|device)/i }).click();
+    await panel.getByRole("button", { name, exact: true }).click();
+    await this.page.keyboard.press("Escape");
   }
 
   /** Opens the file picker of the composer, as a person does. */
@@ -85,7 +83,7 @@ export class InboxPage {
 
   /** The message that has this text. */
   messageWith(text: string | RegExp): Locator {
-    return this.thread.getByRole("listitem").filter({ hasText: text });
+    return this.thread.getByTestId("chat-row").filter({ hasText: text });
   }
 
   async chooseTemplate(name: string) {
@@ -98,15 +96,12 @@ export class InboxPage {
 
   /** The chats of a device, by its name. In the list: the filter has it too. */
   chatOf(device: string): Locator {
-    return this.page.getByRole("listitem").getByRole("button", {
-      name: new RegExp(`(dispositivo|device): ${device}`, "i"),
-    });
+    return this.page.getByRole("option", { name: new RegExp(`· ${device}`) });
   }
 
-  /** The scroll of the conversation is reversed: 0 is the newest message. */
   async scrollToOldest() {
     await this.thread.evaluate((element) => {
-      element.scrollTop = -element.scrollHeight;
+      element.scrollTop = 0;
     });
   }
 

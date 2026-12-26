@@ -5,7 +5,11 @@ import { expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/render";
 import { TeamPanel } from "./TeamPanel";
 
-const team = vi.hoisted(() => ({ list: vi.fn(), invite: vi.fn() }));
+const team = vi.hoisted(() => ({
+  list: vi.fn(),
+  invite: vi.fn(),
+  change: vi.fn(),
+}));
 vi.mock("@/core/di/repositories", () => ({ repositories: { team } }));
 const account: AccountSeatDTO = {
   id: "a",
@@ -17,6 +21,13 @@ const account: AccountSeatDTO = {
 team.list.mockResolvedValue({
   next: null,
   members: [
+    {
+      id: "seat",
+      is_owner: false,
+      user: { name: "Bia", email: "bia@example.com" },
+      role: "USER",
+      features: [],
+    },
     {
       id: "owner",
       is_owner: true,
@@ -69,4 +80,34 @@ it("keeps the administrator toggle exclusive to the owner", async () => {
   expect(
     within(await screen.findByRole("dialog")).queryByLabelText("Administrador"),
   ).toBeNull();
+});
+
+it("requires confirmation for membership changes and keeps the selected member", async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<TeamPanel account={account} />);
+  const trigger = await screen.findByRole("button", {
+    name: "Ações · bia@example.com",
+  });
+  expect(screen.queryByRole("button", { name: /ana@example.com/ })).toBeNull();
+  await user.click(trigger);
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Transferir propriedade" }),
+  );
+  const decision = await screen.findByRole("alertdialog");
+  expect(decision).toHaveTextContent("bia@example.com");
+  await user.click(within(decision).getByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(team.change).not.toHaveBeenCalled();
+  await user.click(trigger);
+  await user.click(await screen.findByRole("menuitem", { name: "Remover" }));
+  expect(team.change).not.toHaveBeenCalled();
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Remover",
+    }),
+  );
+  await waitFor(() =>
+    expect(team.change).toHaveBeenCalledWith({ id: "seat", action: "REMOVE" }),
+  );
+  expect(team.change).toHaveBeenCalledTimes(1);
 });

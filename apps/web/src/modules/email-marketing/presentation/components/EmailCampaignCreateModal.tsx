@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { FIELD_HEIGHT } from "@pingo/theme";
 import { useMemo, useState } from "react";
 import { Button, Flex, Stack, Text } from "@chakra-ui/react";
@@ -222,9 +223,9 @@ function ConfigStep({
           isLoading={templatesPending}
         />
         {errors.template ? (
-          <Text fontSize="sm" color="status.error.fg" role="alert">
+          <FieldError fontSize="sm">
             {errors.template}
-          </Text>
+          </FieldError>
         ) : null}
       </Stack>
       <Stack gap="2">

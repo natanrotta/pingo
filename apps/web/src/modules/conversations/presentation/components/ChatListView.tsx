@@ -1,3 +1,4 @@
+import { LoadMoreButton } from "@/shared/components/ui/LoadMoreButton";
 import {
   forwardRef,
   useCallback,
@@ -7,7 +8,7 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
 } from "react";
-import { Box, Button, Flex } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso, type ListRange, type VirtuosoHandle } from "react-virtuoso";
 import { ChatListSkeleton } from "@/shared/components/skeletons/ChatListSkeleton";
@@ -91,7 +92,6 @@ export function ChatListView({
   onPrefetch,
 }: ChatListViewProps) {
   const { t } = useTranslation("conversations");
-  const { t: tc } = useTranslation("common");
   const virtuoso = useRef<VirtuosoHandle>(null);
   // The lines in the page: the keyboard's line is named to a screen reader
   // only while it is one of them (an id must point at an element).
@@ -228,14 +228,7 @@ export function ChatListView({
       {hasNextPage && hasLoadMoreFailed ? (
         // Out of the listbox: a listbox holds only options.
         <Flex justify="center" py={3}>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={retryBlocked || isFetchingNextPage}
-            onClick={onLoadMore}
-          >
-            {tc("actions.retry")}
-          </Button>
+          <LoadMoreButton failed disabled={retryBlocked || isFetchingNextPage} onLoadMore={onLoadMore} />
         </Flex>
       ) : null}
     </Flex>

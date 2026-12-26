@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useMemo } from "react";
 import { Box, Button, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -84,11 +85,7 @@ export function EventTypesField<Type extends AccountEventType>({
           </Box>
         );
       })}
-      {error ? (
-        <Text role="alert" fontSize="xs" color="status.error.fg">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </Stack>
   );
 }

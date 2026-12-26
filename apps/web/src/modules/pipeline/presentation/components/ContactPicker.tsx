@@ -1,7 +1,8 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import { retryDeadline } from "@/core/errors/AppError";
 import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useMemo, useRef, useState } from "react";
-import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useFeature } from "@/core/access/FeatureContext";
 import { FiPlus } from "@/shared/components/icons";
@@ -100,7 +101,7 @@ export function ContactPicker({
         >
           {contacts.isPending ? (
             <Flex justify="center" align="center" flex="1" minH="20">
-              <Spinner size="sm" color="text.muted" />
+              <LoadingIndicator size="sm" muted />
             </Flex>
           ) : rows.length === 0 ? (
             <Flex justify="center" align="center" flex="1" minH="20">

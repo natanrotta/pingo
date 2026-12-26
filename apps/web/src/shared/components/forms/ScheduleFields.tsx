@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { memo } from "react";
 import { Flex, Grid, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -41,9 +42,7 @@ export const ScheduleFields = memo(function ScheduleFields({
         />
       </Grid>
       {error ? (
-        <Text fontSize="sm" color="status.error.fg" role="alert">
-          {error}
-        </Text>
+        <FieldError fontSize="sm">{error}</FieldError>
       ) : (
         <Text fontSize="xs" color="text.muted">
           {t("schedule.helper")}

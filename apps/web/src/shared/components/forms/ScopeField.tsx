@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { Skeleton, Stack, Text } from "@chakra-ui/react";
 import { CheckboxField } from "@/shared/components/forms/CheckboxField";
 import { Notice } from "@/shared/components/ui/Notice";
@@ -77,11 +78,7 @@ export function ScopeField({
           ))}
         </>
       )}
-      {error ? (
-        <Text role="alert" fontSize="xs" color="status.error.fg">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </Stack>
   );
 }

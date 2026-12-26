@@ -62,7 +62,7 @@ for (const scheme of SCHEMES) {
 
     test("the confirmation dialog matches its baseline", async ({ page }) => {
       await openStyleguide(page);
-      await page.getByRole("button", { name: "Abrir confirmação" }).click();
+      await page.getByRole("button", { name: "Abrir confirmação", exact: true }).click();
       const dialog = page.getByTestId("confirm-dialog");
       await expect(dialog).toBeVisible();
       await waitForSettledUi(page);

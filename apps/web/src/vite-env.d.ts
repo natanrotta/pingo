@@ -19,3 +19,8 @@ interface ImportMeta {
 
 /** Build-time version stamp injected by Vite's `define` (see vite.config.ts). */
 declare const __APP_VERSION__: string;
+
+declare module "virtual:pingo-guide-usage" {
+  const usage: Record<string, string[]>;
+  export default usage;
+}

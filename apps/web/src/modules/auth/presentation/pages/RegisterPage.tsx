@@ -1,4 +1,5 @@
-import { Box, Button, Icon, Input, Link, Stack, Text } from "@chakra-ui/react";
+import { AuthSubmitButton } from "../components/AuthSubmitButton";
+import { Box, Icon, Input, Link, Stack, Text } from "@chakra-ui/react";
 import { Field } from "@/components/ui/field";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -149,15 +150,12 @@ export function RegisterPage() {
               <PasswordStrengthIndicator password={password ?? ""} />
             </Box>
 
-            <Button
-              type="submit"
-              size="lg"
+            <AuthSubmitButton
               loading={isSubmitting}
               loadingText={t("register.loading")}
-              mt={2}
             >
               {t("register.button")}
-            </Button>
+            </AuthSubmitButton>
           </form>
         </Stack>
 

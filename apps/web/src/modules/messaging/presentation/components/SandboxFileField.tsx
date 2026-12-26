@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { memo } from "react";
 import { Box, Button, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -152,11 +153,7 @@ export const SandboxFileField = memo(function SandboxFileField({
           )}
         </FilePicker>
       )}
-      {error && (
-        <Text role="alert" fontSize="xs" color="status.error.fg" mt="1.5">
-          {error}
-        </Text>
-      )}
+      {error && <FieldError mt="1.5">{error}</FieldError>}
     </Box>
   );
 });

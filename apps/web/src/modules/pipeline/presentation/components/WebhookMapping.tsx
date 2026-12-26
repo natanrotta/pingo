@@ -1,3 +1,4 @@
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useState } from "react";
 import {
   Box,
@@ -184,9 +185,7 @@ export function WebhookMapping({
                 }
               />
               {error ? (
-                <Text fontSize="xs" color="status.error.fg" role="alert">
-                  {error}
-                </Text>
+                <FieldError>{error}</FieldError>
               ) : isArchived(row) ? (
                 <Text fontSize="xs" color="status.warning.fg">
                   {t("webhooks.form.archived")}
@@ -231,9 +230,9 @@ export function WebhookMapping({
         </Text>
       ) : null}
       {problems?.fields ? (
-        <Text fontSize="xs" color="status.error.fg" role="alert">
+        <FieldError>
           {t(problems.fields, { max: MAX_CUSTOM_TEMPLATES_PER_RECORD })}
-        </Text>
+        </FieldError>
       ) : null}
     </Stack>
   );

@@ -15,17 +15,26 @@ const TONES: Record<StatusTone, Pick<BadgeProps, "bg" | "color">> = {
   neutral: { bg: "status.neutral.bg", color: "status.neutral.fg" },
 };
 
-/** The 8px marker in filter choices uses the same ink as the status badge. */
-export function StatusDot({ tone }: { tone: StatusTone }) {
+type StatusDotProps =
+  { tone: StatusTone } | { color: string; ringColor: string };
+
+/** Filters share the badge ink. Pipeline choices use their tag color and ring. */
+export function StatusDot(props: StatusDotProps) {
   return (
     <Box
       as="span"
       aria-hidden
-      data-tone={tone}
+      display="inline-block"
       boxSize="2"
       flexShrink={0}
       borderRadius="full"
-      bg={TONES[tone].color}
+      {...("tone" in props
+        ? { "data-tone": props.tone, bg: TONES[props.tone].color }
+        : {
+            bg: props.color,
+            outline: "2.5px solid",
+            outlineColor: props.ringColor,
+          })}
     />
   );
 }

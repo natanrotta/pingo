@@ -52,6 +52,11 @@ module.exports = {
   // is a possible follow-up.
   overrides: [
     {
+      // A dev-only catalog exports a descriptor with live examples, not a refresh boundary.
+      files: ['src/**/*.catalog.tsx'],
+      rules: { 'react-refresh/only-export-components': 'off' },
+    },
+    {
       files: ['src/shared/lib/motion/**/*.{ts,tsx}'],
       rules: { 'no-restricted-imports': 'off' },
     },

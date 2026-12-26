@@ -173,8 +173,17 @@ export function createMockChat<T extends { id: string; deviceId: string }>(
     unreadCount: 0,
     windowClosesAt: null,
     lastMessage: null,
+    avatarUrl: null,
+    avatarRef: null,
+    waitingSince: null,
+    hasPostMessages: false,
+    assignee: null,
     ...overrides,
   };
+}
+
+export function createMockInboxPage(chats: unknown[]) {
+  return { chats, nextCursor: null, serverTime: new Date().toISOString() };
 }
 
 /** A `POST /devices/:id/chats/messages` item. */
@@ -198,6 +207,9 @@ export function createMockMessage<T extends { id: string; chatId: string }>(
     error: null,
     editedAt: null,
     deletedAt: null,
+    deletedScope: null,
+    media: null,
+    sentByAgent: null,
     reactions: [] as {
       emoji: string;
       fromMe: boolean;

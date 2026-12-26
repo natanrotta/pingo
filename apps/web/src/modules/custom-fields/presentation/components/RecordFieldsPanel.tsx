@@ -1,3 +1,4 @@
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
 import { useState } from "react";
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -30,22 +31,12 @@ export function RecordFieldsPanel({ form }: RecordFieldsPanelProps) {
 
   if (form.isError)
     return (
-      <Notice
-        tone="error"
+      <RetryNotice
         title={t("loadError.title")}
-        action={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={form.refetch}
-          >
-            {t("loadError.retry")}
-          </Button>
-        }
-      >
-        {t("loadError.description")}
-      </Notice>
+        description={t("loadError.description")}
+        retryLabel={t("loadError.retry")}
+        onRetry={form.refetch}
+      />
     );
   if (form.isLoading)
     return (

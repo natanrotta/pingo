@@ -1,9 +1,9 @@
+import { ReplyLabel } from "./ReplyLabel";
 import type { ReactNode } from "react";
 import { chakra, Icon } from "@chakra-ui/react";
 import type { MediaStatus } from "@pingo/shared-types";
 import { useTranslation } from "react-i18next";
 import {
-  FiCornerUpLeft,
   FiHelpCircle,
   FiSlash,
 } from "@/shared/components/icons";
@@ -179,18 +179,7 @@ export function BubbleBody({
     case "reply":
       return (
         <chakra.span display="inline-flex" flexDirection="column" gap="0.5">
-          <chakra.span
-            display="inline-flex"
-            alignItems="center"
-            gap="1"
-            fontSize="2xs"
-            color="chat.meta"
-          >
-            <Icon boxSize="3" aria-hidden>
-              <FiCornerUpLeft />
-            </Icon>
-            {t("chat.replyChoice")}
-          </chakra.span>
+          <ReplyLabel>{t("chat.replyChoice")}</ReplyLabel>
           <chakra.span fontWeight="500">
             {content.reply?.title ?? content.text}
           </chakra.span>

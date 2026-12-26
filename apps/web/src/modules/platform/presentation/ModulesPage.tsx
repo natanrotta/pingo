@@ -1,5 +1,8 @@
+import { CheckboxField } from "@/shared/components/forms/CheckboxField";
+import { FormField } from "@/shared/components/forms/FormField";
+import { FieldError } from "@/shared/components/forms/FieldError";
 import { useTranslation } from "react-i18next";
-import { Button, Stack, Flex, Text, Input, Heading } from "@chakra-ui/react";
+import { Button, Stack, Flex, Text, Heading } from "@chakra-ui/react";
 import { PLATFORM_FEATURES } from "@pingo/shared-types";
 import { useModules } from "../application/useModules";
 export default function ModulesPage() {
@@ -31,16 +34,17 @@ export default function ModulesPage() {
         }}
       >
         <Flex gap="2">
-          <Input
+          <FormField
+            flex="1"
             required
             placeholder={t("modules.id")}
             aria-label={t("modules.id")}
             value={id}
             disabled={busy}
-            onChange={(e) => {
+            onChange={(value) => {
               reset();
               setAccount(undefined);
-              setId(e.target.value);
+              setId(value);
             }}
           />
           <Button type="submit" disabled={busy}>
@@ -70,22 +74,18 @@ export default function ModulesPage() {
           )}
           <Flex wrap="wrap" gap="4">
             {PLATFORM_FEATURES.map((key) => (
-              <label key={key}>
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={keys.includes(key)}
-                  onChange={(e) => {
-                    reset();
-                    setKeys(
-                      e.target.checked
-                        ? [...keys, key]
-                        : keys.filter((k) => k !== key),
-                    );
-                  }}
-                />{" "}
-                {t(`features.${key}`)}
-              </label>
+              <CheckboxField
+                key={key}
+                label={t(`features.${key}`)}
+                disabled={busy}
+                checked={keys.includes(key)}
+                onChange={(checked) => {
+                  reset();
+                  setKeys(
+                    checked ? [...keys, key] : keys.filter((k) => k !== key),
+                  );
+                }}
+              />
             ))}
           </Flex>
           <Button
@@ -118,16 +118,15 @@ export default function ModulesPage() {
                   invites: review.affectedInvitations,
                 })}
               </Text>
-              {!keys.length && <Text role="alert">{t("modules.empty")}</Text>}
+              {!keys.length && (
+                <FieldError fontSize="sm">{t("modules.empty")}</FieldError>
+              )}
               {review.removed.length > 0 && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />{" "}
-                  {t("modules.confirm")}
-                </label>
+                <CheckboxField
+                  label={t("modules.confirm")}
+                  checked={confirmed}
+                  onChange={setConfirmed}
+                />
               )}
               <Button
                 disabled={

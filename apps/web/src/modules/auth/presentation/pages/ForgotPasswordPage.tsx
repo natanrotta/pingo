@@ -1,3 +1,4 @@
+import { AuthSubmitButton } from "../components/AuthSubmitButton";
 import { useState } from "react";
 import { Button, Flex, Icon, Link, Stack, Text } from "@chakra-ui/react";
 import { Controller, useForm } from "react-hook-form";
@@ -102,15 +103,12 @@ export function ForgotPasswordPage() {
                   />
                 )}
               />
-              <Button
-                type="submit"
-                size="lg"
+              <AuthSubmitButton
                 loading={isSubmitting}
                 loadingText={t("forgotPassword.submitting")}
-                mt={2}
               >
                 {t("forgotPassword.submit")}
-              </Button>
+              </AuthSubmitButton>
               <Text color="text.secondary" fontSize="sm" textAlign="center">
                 <Link asChild color="text.brand" fontWeight="600">
                   <RouterLink to={ROUTE_PATHS.signIn}>

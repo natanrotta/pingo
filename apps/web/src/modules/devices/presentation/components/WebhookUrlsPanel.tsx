@@ -1,3 +1,4 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { memo, useState, type FormEvent } from "react";
 import { Box, Button, chakra, Flex, Icon, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -242,15 +243,12 @@ const WebhookUrlRow = memo(function WebhookUrlRow({
                 error={isInvalid ? t("webhooks.errors.invalid_url") : undefined}
               />
             </Box>
-            <Button
+            <SaveButton
               type="submit"
-              size="sm"
               flexShrink={0}
-              disabled={!draft.trim()}
-              loading={update.isPending}
-            >
-              {tc("actions.save")}
-            </Button>
+              isDirty={!!draft.trim()}
+              isSaving={update.isPending}
+            />
             <Button variant="ghost" size="sm" flexShrink={0} onClick={close}>
               {tc("actions.cancel")}
             </Button>

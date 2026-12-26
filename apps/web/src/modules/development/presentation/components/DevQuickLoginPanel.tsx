@@ -1,10 +1,10 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
 import {
   Badge,
   Box,
   Button,
   Flex,
   Skeleton,
-  Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
@@ -90,7 +90,7 @@ export function DevQuickLoginPanel() {
                 {user.email} · {user.accountName}
               </Text>
             </Box>
-            {impersonatingId === user.id && <Spinner size="sm" />}
+            {impersonatingId === user.id && <LoadingIndicator size="sm" />}
           </Flex>
         </Button>
       ))}

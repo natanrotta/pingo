@@ -1,5 +1,6 @@
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
 import { useState } from "react";
-import { Button, Heading } from "@chakra-ui/react";
+import { Heading } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { ROUTE_PATHS } from "@/app/router/RoutePaths";
@@ -13,7 +14,6 @@ import {
   TEMPLATES_PATH,
 } from "@/modules/custom-fields/presentation/utils/templatePath";
 import { DetailPageSkeleton } from "@/shared/components/skeletons/DetailPageSkeleton";
-import { Notice } from "@/shared/components/ui/Notice";
 
 /** Configurações › Campos personalizados › a template, new or saved. */
 export function CustomFieldTemplatePage() {
@@ -48,21 +48,12 @@ function SavedTemplate({ id, onSaved }: { id: string; onSaved: () => void }) {
       <Heading as="h2" id="settings-section-title" size="lg" mb="4">
         {t("title")}
       </Heading>
-      <Notice
-        tone="error"
+      <RetryNotice
         title={t("loadError.title")}
-        action={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void query.refetch()}
-          >
-            {t("loadError.retry")}
-          </Button>
-        }
-      >
-        {t("loadError.description")}
-      </Notice>
+        description={t("loadError.description")}
+        retryLabel={t("loadError.retry")}
+        onRetry={() => void query.refetch()}
+      />
     </>
   );
 }

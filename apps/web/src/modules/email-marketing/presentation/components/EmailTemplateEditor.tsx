@@ -1,5 +1,6 @@
+import { SaveButton } from "@/shared/components/ui/SaveButton";
 import { useMemo, useRef, useState } from "react";
-import { Box, Button, Flex, Grid, Separator, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, Grid, Separator, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_TEMPLATE_LIMITS } from "@pingo/shared-types";
 import { FormField } from "@/shared/components/forms/FormField";
@@ -62,7 +63,6 @@ interface EmailTemplateEditorProps {
  */
 export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplateEditorProps) {
   const { t } = useTranslation("emailMarketing");
-  const { t: tc } = useTranslation("common");
   const { showSuccess, showError, showWarning } = useNotify();
   const create = useCreateEmailTemplate();
   const update = useUpdateEmailTemplate();
@@ -193,15 +193,13 @@ export function EmailTemplateEditor({ template: initial, onClose }: EmailTemplat
       hideFooter
       headerActions={
         <>
-          <Button
-            size="sm"
+          <SaveButton
             onClick={handleSave}
-            loading={isSaving && !sendTest.isPending}
-            disabled={!isDirty || isBusy}
+            isSaving={isSaving && !sendTest.isPending}
+            isDirty={isDirty}
+            disabled={isBusy}
             data-cy="email-template-save"
-          >
-            {tc("actions.save")}
-          </Button>
+          />
           <ActionMenu
             triggerLabel={t("editor.moreActions")}
             items={[

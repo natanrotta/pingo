@@ -1,3 +1,4 @@
+import { RetryNotice } from "@/shared/components/ui/RetryNotice";
 import { useState } from "react";
 import {
   Box,
@@ -28,7 +29,6 @@ import { ActionMenu } from "@/shared/components/ui/ActionMenu";
 import { DeleteTemplateDialog } from "./DeleteTemplateDialog";
 import { ConfirmDialog } from "@/shared/components/ui/ConfirmDialog";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
-import { Notice } from "@/shared/components/ui/Notice";
 import { Panel } from "@/shared/components/ui/Panel";
 import { StatusBadge } from "@/shared/components/ui/StatusBadge";
 import { searchTemplates } from "../utils/templateSearch";
@@ -80,21 +80,12 @@ export function TemplatesPanel() {
       >
         {query.isError ? (
           <Box p="5">
-            <Notice
-              tone="error"
+            <RetryNotice
               title={t("loadError.title")}
-              action={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void query.refetch()}
-                >
-                  {t("loadError.retry")}
-                </Button>
-              }
-            >
-              {t("loadError.description")}
-            </Notice>
+              description={t("loadError.description")}
+              retryLabel={t("loadError.retry")}
+              onRetry={() => void query.refetch()}
+            />
           </Box>
         ) : query.isPending ? (
           <Stack gap="3" p="5" aria-hidden data-cy="custom-templates-skeleton">

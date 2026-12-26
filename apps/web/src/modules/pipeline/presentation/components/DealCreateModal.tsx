@@ -1,5 +1,8 @@
+import { StatusDot } from "@/shared/components/ui/StatusBadge";
+import { FieldError } from "@/shared/components/forms/FieldError";
+import { GroupTile } from "./GroupTile";
 import { useMemo, useState } from "react";
-import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import {
   DEAL_STATUSES,
@@ -145,9 +148,9 @@ export function DealCreateModal({
             isInvalid={showRequired}
           />
           {showRequired ? (
-            <Text fontSize="xs" color="status.error.fg" role="alert">
+            <FieldError>
               {t("deals.create.contactRequired")}
-            </Text>
+            </FieldError>
           ) : null}
         </Stack>
         <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="4">
@@ -158,7 +161,7 @@ export function DealCreateModal({
             value={
               originGroup ? (
                 <>
-                  <GroupTile emoji={originGroup.emoji} color={originGroup.color} />
+                  <GroupTile group={originGroup} size="lg" />
                   <Flex minW={0} align="center" gap="2">
                     <Text fontSize="sm" fontWeight="semibold" color="text.primary" truncate>
                       {originName}
@@ -256,7 +259,12 @@ export function DealCreateModal({
             options={DEAL_STATUSES.map((value) => ({
               value,
               label: t(`deals.create.statusOption.${value}`),
-              icon: <StatusDot color={STATUS_COLORS[value]} />,
+              icon: (
+                <StatusDot
+                  color={tagColorToken(STATUS_COLORS[value])}
+                  ringColor={tagTint(STATUS_COLORS[value])}
+                />
+              ),
             }))}
             ariaLabel={t("deals.create.status")}
             isFitted
@@ -293,39 +301,5 @@ export function DealCreateModal({
         <NewRecordFields form={newFields} />
       </Stack>
     </AppModal>
-  );
-}
-
-function GroupTile({ emoji, color }: { emoji: string; color: string }) {
-  return (
-    <Flex
-      aria-hidden
-      align="center"
-      justify="center"
-      flexShrink={0}
-      boxSize="8"
-      borderRadius="lg"
-      bg={tagTint(color)}
-      borderWidth="1px"
-      borderColor="border.subtle"
-      fontSize="sm"
-      lineHeight="1"
-    >
-      {emoji}
-    </Flex>
-  );
-}
-
-function StatusDot({ color }: { color: string }) {
-  return (
-    <Box
-      as="span"
-      display="inline-block"
-      boxSize="2"
-      borderRadius="full"
-      bg={tagColorToken(color)}
-      outline="2.5px solid"
-      outlineColor={tagTint(color)}
-    />
   );
 }

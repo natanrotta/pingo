@@ -1,7 +1,9 @@
+import { LoadingIndicator } from "@/shared/components/ui/LoadingIndicator";
+import { RoundCheck } from "@/shared/components/ui/RoundCheck";
 import { retryDeadline } from "@/core/errors/AppError";
 import { LoadMoreFooter } from "@/shared/components/ui/LoadMoreFooter";
 import { useMemo, useState } from "react";
-import { Box, chakra, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Flex, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { MAX_CONTACTS_PER_BATCH } from "@pingo/shared-types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,7 +18,7 @@ import {
 } from "@/modules/contacts";
 import type { PipelineDetail } from "@/modules/pipeline/domain/entities/Pipeline";
 import { useImportDeals } from "@/modules/pipeline/application/query/usePipelineDeals";
-import { FiCheck, FiUsers } from "@/shared/components/icons";
+import { FiUsers } from "@/shared/components/icons";
 import { AppModal } from "@/shared/components/ui/AppModal";
 import { CONTACT_PAGE_SIZE } from "@/modules/pipeline/presentation/utils/contactPicker";
 import { FilterBar } from "@/shared/components/ui/FilterBar";
@@ -235,7 +237,7 @@ export function ImportContactsModal({
       >
         {contacts.isPending ? (
           <Flex justify="center" align="center" flex="1">
-            <Spinner size="sm" color="text.muted" />
+            <LoadingIndicator size="sm" muted />
           </Flex>
         ) : rows.length === 0 ? (
           <Flex justify="center" align="center" flex="1">
@@ -290,7 +292,9 @@ export function ImportContactsModal({
                       </Text>
                     ) : null}
                   </Flex>
-                  <RoundCheck checked={checked} />
+                  <Box ms="1">
+                    <RoundCheck checked={checked} size="md" />
+                  </Box>
                 </chakra.button>
               </Box>
             );
@@ -306,27 +310,5 @@ export function ImportContactsModal({
         ) : null}
       </Stack>
     </AppModal>
-  );
-}
-
-/** The round check at the end of a row. */
-function RoundCheck({ checked }: { checked: boolean }) {
-  return (
-    <Flex
-      aria-hidden
-      align="center"
-      justify="center"
-      flexShrink={0}
-      boxSize="6"
-      ms="1"
-      borderRadius="full"
-      borderWidth="1.5px"
-      borderColor={checked ? "bg.brand.solid" : "border.strong"}
-      bg={checked ? "bg.brand.solid" : "bg.surface"}
-      color="text.onBrand"
-      transition="background-color 0.15s, border-color 0.15s"
-    >
-      {checked ? <FiCheck size={13} strokeWidth={3} /> : null}
-    </Flex>
   );
 }
