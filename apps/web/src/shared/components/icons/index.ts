@@ -20,6 +20,7 @@ import {
   Hash,
   UserRound,
   Shapes,
+  Layers,
   LayoutTemplate,
   Languages,
   CircleDot,
@@ -161,6 +162,7 @@ function lucide(Base: IconType, displayName: string): IconType {
 export const FiActivity = lucide(Activity, "FiActivity");
 export const FiUserRound = lucide(UserRound, "FiUserRound");
 export const FiShapes = lucide(Shapes, "FiShapes");
+export const FiLayers = lucide(Layers, "FiLayers");
 export const FiLayoutTemplate = lucide(LayoutTemplate, "FiLayoutTemplate");
 export const FiLanguages = lucide(Languages, "FiLanguages");
 export const FiCircleDot = lucide(CircleDot, "FiCircleDot");
