@@ -88,7 +88,12 @@ describe.skipIf(noTestDatabase)(
     beforeEach(async () => {
       [device, other] = await Promise.all([seedDevice(), seedDevice()]);
     });
-    afterEach(() => Promise.all([device.remove(), other.remove()]));
+    afterEach(async () => {
+      // A user of one account can also have a seat in the other. Parallel
+      // cascades then lock the same membership and user in opposite order.
+      await device.remove();
+      await other.remove();
+    });
 
     describe("who a chat is with", () => {
       const addUser = ({ accountId }: SeededDevice, name = "Ana") =>
