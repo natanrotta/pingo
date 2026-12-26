@@ -318,6 +318,34 @@ describe.skipIf(noTestDatabase)("the queue of an agent (Postgres)", () => {
     });
   });
 
+  it("numbers every deal copy but wakes the agent once across relay pages", async () => {
+    const agent = await addAgent("pages");
+    const batchId = randomUUID();
+    const chatId = randomUUID();
+    const contactId = randomUUID();
+    await happen(
+      ...Array.from(
+        { length: 201 },
+        () =>
+          ({
+            ...change(randomUUID(), agent, { batchId }),
+            type: "chat.started",
+            contactId,
+            chatId,
+            payload: { chatId, channel: "WHATSAPP", by: "contact" },
+          }) as NewAccountEvent,
+      ),
+    );
+    expect(
+      await prisma.account_event.count({
+        where: { account_id: accountId, batch_id: batchId, seq: { not: null } },
+      }),
+    ).toBe(201);
+    expect(await rows(agent)).toMatchObject([
+      { event_count: 1, subject_id: chatId },
+    ]);
+  });
+
   it("a hundred deals at once are one work, with the batch to read them by", async () => {
     const agent = await addAgent("a");
     const batchId = randomUUID();

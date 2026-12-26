@@ -85,7 +85,7 @@ export class RelayAccountEventsUseCase {
     const grown = new Set<string>();
     events.forEach((event, index) => {
       const seq = fromSeq + index + 1;
-      if (!shown.reads(event)) return;
+      if (event.duplicateStart || !shown.reads(event)) return;
       const batchId = batchOf(event);
       if (batchId) {
         // Nobody to tell: the batch is not followed.
@@ -130,7 +130,7 @@ export class RelayAccountEventsUseCase {
 
     const works = await this.gatherer.gather(
       accountId,
-      events.filter((event) => shown.reads(event)),
+      events.filter((event) => !event.duplicateStart && shown.reads(event)),
       modules,
       now,
     );
