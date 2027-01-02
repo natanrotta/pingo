@@ -14,7 +14,7 @@ import {
   FileText,
   MessagesSquare,
 } from "lucide-react";
-import { useReducedMotion } from "motion/react";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useCopy } from "../content";
 import { useMotion } from "../motion/gsap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -48,15 +48,31 @@ export function Hero({
   const scene = useRef<HTMLElement>(null),
     video = useRef<HTMLVideoElement>(null);
   const compact = useMediaQuery("(max-aspect-ratio: 3/4)");
-  const reduced = useReducedMotion();
-  const [paused, stop] = useState(false);
-  const [visible, show] = useState(true);
+  const reduced = usePrefersReducedMotion();
+  const [paused, stop] = useState(() => {
+    const { connection } = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+    };
+    return connection?.saveData === true;
+  });
+  const [visible, show] = useState(false);
   const moving = !paused && visible && !reduced && !suspended;
   useEffect(() => {
     const el = scene.current!;
-    const observer = new IntersectionObserver(([e]) => show(e.isIntersecting));
-    observer.observe(el);
-    return () => observer.disconnect();
+    // At #plataforma the fixed header still covers a sliver of this section.
+    const threshold = 0.2;
+    const observer = new IntersectionObserver(
+      ([entry]) => show(entry.intersectionRatio >= threshold),
+      { threshold },
+    );
+    // Starting playback earlier can hold up the page's load event.
+    const observe = () => observer.observe(el);
+    if (document.readyState === "complete") observe();
+    else window.addEventListener("load", observe, { once: true });
+    return () => {
+      window.removeEventListener("load", observe);
+      observer.disconnect();
+    };
   }, []);
   useEffect(() => {
     const el = video.current!;
@@ -94,6 +110,7 @@ export function Hero({
       <video
         ref={video}
         src={reduced ? undefined : compact ? portrait : film}
+        preload="none"
         muted
         playsInline
         loop
@@ -103,8 +120,7 @@ export function Hero({
       <div className="introShade" aria-hidden />
       <div className="introCore" key={language}>
         <h1>
-          {c.title}
-          <span>{c.end}</span>
+          {c.title} <span>{c.end}</span>
         </h1>
         <p>{c.lede}</p>
         <a href="#plataforma" className="primary">

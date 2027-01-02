@@ -74,9 +74,13 @@ The examples use local state and never send messages or modify account settings.
 
 ### Opening film
 
-The desktop (2560 × 1440) and portrait (1080 × 1920) edits use 4K sources.
-Their posters match the first frame. The first and last shots come from consecutive
-parts of the same take so the loop resumes in motion.
+The desktop (1600 × 900) and portrait (720 × 1280) videos use H.264 with
+the MP4 index at the beginning for streaming. The posters match their first frames.
+Keep the picture media query in `index.html` in sync with the ratio in
+`Hero.tsx` so the browser downloads only the matching poster. Playback waits
+until the opening is visible. Reduced motion keeps the poster, and data saver
+starts paused with the option to play. The first and last shots come from
+consecutive parts of the same take so the loop resumes in motion.
 
 The exterior shot comes from [Exterior design of an office building](https://www.pexels.com/video/exterior-design-of-an-office-building-6775059/)
 under the [Pexels license](https://www.pexels.com/license/).

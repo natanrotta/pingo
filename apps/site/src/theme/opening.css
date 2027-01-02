@@ -69,6 +69,18 @@ body .mast:not(.solid) {
 .mast .reading {
   background: #22aa69;
 }
+/* The HTML preview paints before Chakra's reset and React's controls. */
+body,
+.introPreview :is(h1, p) {
+  margin: 0;
+}
+.introPreview .introFilm {
+  box-sizing: border-box;
+}
+.introPreview picture {
+  position: absolute;
+  inset: 0;
+}
 .introFilm {
   position: relative;
   min-height: 100svh;
@@ -82,6 +94,7 @@ body .mast:not(.solid) {
   text-align: center;
   transform-origin: center bottom;
 }
+.introPreview img,
 .introFilm video,
 .introShade {
   position: absolute;
@@ -113,8 +126,11 @@ body .mast:not(.solid) {
   justify-items: center;
   max-width: 1300px;
 }
-.introCore > * {
-  animation: arrive 0.95s cubic-bezier(0.2, 0.65, 0.14, 1) backwards;
+@media (prefers-reduced-motion: no-preference) {
+  :where(.introPreview) .introCore > *,
+  .introCore > .primary {
+    animation: arrive 0.95s cubic-bezier(0.2, 0.65, 0.14, 1) backwards;
+  }
 }
 @keyframes arrive {
   from {
@@ -144,13 +160,20 @@ body .introCore h1 {
   animation-delay: 0.165s;
   letter-spacing: -0.02em;
 }
+/* Reserve the action's space until its link mounts. */
+.introPreview .introCore::after {
+  content: "";
+}
+.introPreview .introCore::after,
 .introCore .primary {
   margin-top: 35px;
+  height: 57px;
+}
+.introCore .primary {
   background: white;
   color: #12291e;
   display: inline-flex;
   padding: 0 25px;
-  height: 57px;
   align-items: center;
   gap: 22px;
   border-radius: 50px;
@@ -302,6 +325,7 @@ body .introCore h1 {
     gap: 10px;
     padding-left: 0;
   }
+  .introPreview .introCore::after,
   .introCore .primary {
     height: 52px;
     font-size: 15px;

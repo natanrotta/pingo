@@ -25,13 +25,29 @@
   </head>
   <body>
     <div id="root">
-      <h1>Seu negócio. Sua própria plataforma.</h1>
-      <p>
-        Atendimento, vendas e processos internos em um ambiente só da sua
-        empresa. A gente conecta seus canais, configura os agentes de IA com sua
-        equipe e mantém tudo atualizado. Ative o JavaScript para entrar na lista
-        de espera.
-      </p>
+      <div class="landing introPreview">
+        <div class="introFilm">
+          <picture>
+            <source
+              media="(max-aspect-ratio: 3/4)"
+              srcset="/src/assets/escritorio-vertical.webp"
+            />
+            <img src="/src/assets/escritorio.webp" alt="" />
+          </picture>
+          <div class="introShade" aria-hidden="true"></div>
+          <div class="introCore">
+            <h1>Seu negócio. <span>Sua própria plataforma.</span></h1>
+            <p>
+              Atendimento, vendas e processos internos em um ambiente só da sua
+              empresa. A gente conecta seus canais, configura os agentes de IA
+              com sua equipe e mantém tudo atualizado.
+            </p>
+            <noscript>
+              <p>Ative o JavaScript para entrar na lista de espera.</p>
+            </noscript>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

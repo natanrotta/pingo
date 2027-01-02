@@ -71,7 +71,7 @@ export function Cover({
       <img
         alt=""
         src={poster}
-        loading={small ? "lazy" : "eager"}
+        loading="lazy"
         className="coverScreen"
       />
       <span className="coverTile">
